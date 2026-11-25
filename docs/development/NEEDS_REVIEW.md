@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*128 entries — 71 open, 57 resolved.*
+*129 entries — 72 open, 57 resolved.*
 
 ---
 
@@ -790,6 +790,20 @@ No doc, code or backlog item owned sound. docs/ui/SOUND.md now does, from Ben's 
 > **Recommendation:** Accept, and tune the palette by ear at the first live session.
 
 *Files: `docs/ui/SOUND.md`, `CLAUDE.md`*
+
+### NR-1267 — Virtual playtest: the target bands a healthy 1960-2040 run should hit (proposed)
+*decision · raised 2026-11-25 · from virtual playtest (BL-1747, virtual playtest recorder)*
+
+Ben asked for proposed expected figures to compare typical AI-played games against. They live as the TARGETS table in tools/session/playtest_pool.js, which grades every pooled run green/amber/red. Proposed: GDP real growth 2-4%/yr for majors; population 1-1.5%/yr; >=90% of major-years net positive; net margin 10-30%; <=10% of nation-years in the red, no major red 3+ years running; treasury 0.25-2x a year of income; capex 15-30% of income; buildings per major x2-5 by 2040; processors running >=85%, starved <=5%; tree held 40-60% by 2000 and >=90% at 2040, leader to laggard <=15 years at 50%; first Rocketry 1975-85, first launch 1985-95, half of majors launched by 2000, first station 2000-2020; upkeep 5-15% of outgoings; 1-3 wars a decade, median 1-4 years long; <=1 major ended; Discontent>0.5 in <=10% of nation-years; price index end/start 0.8-1.5; a new build finishes in <=2 years (median), <=10% of new sites unfinished at the end; >=50% of new buildings paid back by 5 years, <=15% losing money at 10 years; <=60 s wall per decade. Men under arms is shown, not banded: a unit count is fighting strength, not a headcount. Also found: --spectate-headless stepped four ticks a year after BL-1642 (monthly tick), so any spectator run made after 2026-11-11 read four months as a year; BL-1747 fixes it. Runs before that (the 2026-11-10 space handoff included) were on the quarterly tick and stand.
+
+**Why it matters.** The bands decide what the playtest calls healthy. The pace bands (space dates) and the war band are the least anchored: they are guesses, and they set what counts as a slow or a violent game.
+
+- Accept the bands as proposed
+- Amend any band (the table moves with this entry)
+
+> **Recommendation:** Accept as a first cut, then re-rule the pace and war bands after reading the first 16-seed run.
+
+*Files: `tools/session/playtest_pool.js`, `docs/CONCEPT.md`, `docs/economy/ERAS.md`*
 
 ---
 

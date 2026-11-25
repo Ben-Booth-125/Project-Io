@@ -79,6 +79,8 @@ tools/session/.timer_state
 
 # BL-1325: --spectate-headless output
 spectate_runs/
+# BL-1747: virtual playtest runs (pooled readings are published, not committed)
+playtest_runs/
 
 # The play log: one JSONL per seated session (src/core/play_log.hpp)
 play_logs/

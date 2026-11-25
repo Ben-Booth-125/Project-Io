@@ -1,5 +1,6 @@
 #include "core/agent_protocol.hpp"
 #include "core/app.hpp"
+#include "core/playtest_recorder.hpp" // BL-1747: the monthly virtual-playtest record
 #include "core/sim_loop.hpp"
 #include "scripting/lua_state.hpp"
 #include "world/budget_system.hpp"
@@ -377,15 +378,16 @@ int run_blackboard_export(const std::string& which, const std::string& out_dir, 
 // one the app opens on -- world_gen.lua's parsed config, make_hard_coded_world,
 // finish_campaign_world (search + settle), then the seat DRAW the app takes
 // when nobody is asked (`seat_player_corporation`, app::seat_player; under
-// spectate the seat is a viewpoint only, AI_OPPONENT.md § 10i). Each quarter
+// spectate the seat is a viewpoint only, AI_OPPONENT.md § 10i). Each month
 // then runs the app's live econ boundary: surveys and orbits aged by the
-// quarter's 90 days, the day mirror, and `run_settle_tick` -- the ONE world
+// month's 30 days (BL-1642; BL-1747 fixed this run's four ticks a year), the day mirror, and `run_settle_tick` -- the ONE world
 // tick app::step_economy runs -- with spectating=true, so the strategic tier
 // evaluates every corporation. The cadence key continues from the settle's
 // twelve steps, exactly as Begin sets it (app.cpp, m_econ_steps).
 //
 // Uncapped: no sim_loop, no frame pacing; the CPU is the clock. Output is
-// DIR/run_<seed>.json, one record per in-game year; wall-clock readings sit
+// DIR/run_<seed>.json, one record per in-game year plus BL-1747's monthly
+// `playtest` record (core/playtest_recorder.hpp); wall-clock readings sit
 // in a separate "timing" object so two runs of one seed compare byte-equal
 // everywhere else.
 std::string json_escape(const std::string& s)
@@ -471,7 +473,7 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
     for (const auto& kv : w.nations) nation_ids.push_back(kv.first);
     std::sort(nation_ids.begin(), nation_ids.end());
 
-    // Per-nation corp sales over the year (sum of the four quarters' clear
+    // Per-nation corp sales over the year (sum of the twelve months' clear
     // income, corps keyed by home nation) -- the nearest output measure the
     // tick already computes; reset at each year record.
     std::map<entity_id, double> sales_year;
@@ -673,8 +675,8 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
                   << ", \"corp_sales_year\": " << json_num(sales_year[n])
                   << ", \"corp_balance_sum\": " << json_num(corp_bal[n])
                   << ", \"corporations\": " << corp_n[n]
-                  << ", \"corp_income_last_q\": " << json_num(corp_inc_q[n])
-                  << ", \"corp_net_last_q\": " << json_num(corp_net_q[n])
+                  << ", \"income_last_month\": " << json_num(corp_inc_q[n]) // BL-1747: a month's return
+                  << ", \"net_last_month\": " << json_num(corp_net_q[n])
                   << ", \"state_assets\": " << nc.state_assets.size()
                   << ", \"tech_held\": " << held
                   << ", \"majors_held\": " << majors
@@ -703,8 +705,13 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
     };
 
     record_year(epoch, 0);
+    playtest_recorder playtest; // BL-1747: reads only
+    const bool playtest_off = std::getenv("IO_PLAYTEST_OFF") != nullptr;
+    playtest.begin(w, reg);
 
-    const int total_ticks = (until_year - epoch) * 4; // 4 quarters of 90 days; 360-day years
+    // BL-1747: twelve monthly ticks a year (BL-1642). This ran four, so each
+    // of its "years" was four months long.
+    const int total_ticks = (until_year - epoch) * k_econ_ticks_per_year;
     std::vector<double> decade_seconds;
     auto decade_t0 = clk::now();
     const auto t_run0 = decade_t0;
@@ -751,8 +758,12 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
                         static_cast<int>(fp.result));
         }
 
-        if (k % 4 != 0) continue;
-        const int year = epoch + k / 4;
+        // IO_PLAYTEST_OFF skips the recorder, so a run can prove it reads only:
+        // the final state hash must match a recorded run's.
+        if (!playtest_off) playtest.after_tick(w, reg, tick, k);
+
+        if (k % k_econ_ticks_per_year != 0) continue;
+        const int year = epoch + k / k_econ_ticks_per_year;
         print_space(year, year == until_year);
         double sales_sum = 0.0; // BL-1335 readout: the year's corp sales, before record_year resets it
         for (const auto& [n, v] : sales_year) sales_sum += v;
@@ -815,10 +826,13 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
       << ",\n  \"seat\": " << seat.seated
       << ",\n  \"first_live_econ_step\": " << first_live_step
       << ",\n  \"space_assets\": " << space_json
+      << ",\n  \"ticks_per_year\": " << k_econ_ticks_per_year
       << ",\n  \"final_state_hash\": \"";
     char hbuf[24];
     std::snprintf(hbuf, sizeof hbuf, "%016llX", final_hash);
-    f << hbuf << "\",\n  \"years\": [" << years.str() << "\n  ],\n  \"timing\": {\"generation_seconds\": "
+    f << hbuf << "\",\n  \"years\": [" << years.str() << "\n  ],\n  \"playtest\": ";
+    playtest.write_json(f, reg);
+    f << ",\n  \"timing\": {\"generation_seconds\": "
       << json_num(gen_seconds) << ", \"run_seconds\": " << json_num(run_seconds)
       << ", \"seconds_per_decade\": [";
     for (std::size_t i = 0; i < decade_seconds.size(); ++i)

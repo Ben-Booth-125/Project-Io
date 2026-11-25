@@ -1,5 +1,15 @@
 # REFINED — active worklist
 
+## BL-1747 (virtual playtest recorder) — opened 2026-11-25
+
+Ben, 2026-11-25: headless AI play over the seed library, gathered monthly.
+
+- [x] `--spectate-headless` steps twelve monthly ticks a year (it stepped four after BL-1642).
+- [x] Read-only monthly recorder: nations, world, building lives, wars, space firsts.
+- [x] Release build; recorder reads only (hash equal with `IO_PLAYTEST_OFF`, seed 0 to 1963).
+- [x] `tools/session/playtest_pool.js`: pool, scorecard against proposed bands, dashboard data.
+- [x] Sixteen library seeds, 1960 → 2040 (`tools/session/playtest_run.sh`); pooled; dashboard published; bands filed as NR-1267.
+
 ## Sprint 67 — far space, the launch (opened 2026-11-14)
 
 ### BL-1637 (launch boost)
