@@ -810,9 +810,13 @@ stale battle selection on the same arm it reconciles a stale province one, and t
 **rung 0** of the repeat-click cycle (see below).
 
 **A battle is keyed by the tile it defends** (MILITARY.md § Battles: identity is *(tile, attacker,
-defender)*), and its glyph draws on that tile, `active_battle::ground_tile`. **More than one battle
-can stand on one tile**: a third nation attacking it opens its **own** battle rather than joining,
-so "the battle here" is a choice. It is made deliberately: **the player's own fight first**, then
+defender)*). **Its glyph draws on the edge between the attacking stack's tile and the defended tile
+(Ben, 2026-11-25)**, at the edge's midpoint: an attack never sets out (MILITARY.md § Marching), so
+both stacks stand at their own tile centres and the edge between them is free for the fight's press.
+Stacks that joined from other adjacent tiles add no glyph of their own. **More than one battle can
+stand on one tile**: a third nation attacking it opens its **own** battle rather than joining. Its
+attacker stands on a different tile, so its glyph is on a different edge, and a press on a glyph
+names one fight. A press on the defended tile itself still has to choose. It is made deliberately: **the player's own fight first**, then
 sorted `(tile, attacker, defender)` order when none of them is the player's — the fight you are in
 is the one you need the card for (NR-468).
 
@@ -837,6 +841,44 @@ hidden**, so the rule reads as a rule instead of as a missing button. Spectator 
 redaction in the UI only, on the spectator pair-test. Whether the *aggregate* should be redacted too
 is open (NR-469) — and it is the opposite call to the one the dispatch stream makes, which skips
 rival fights entirely (NR-470). One question, two surfaces.
+
+### The battle viewer (Ben, 2026-11-25)
+
+**What it answers: how is this fight going, sub-unit by sub-unit, and how did it get here?** The
+card answers whether to stay. The viewer shows the fight that decision rests on: which formations
+still hold the line, which have fallen back, which are gone, and how both sides wore down day by day.
+
+**It opens from the battle glyph.** A press on the glyph on the edge selects the battle (the card)
+and opens the viewer as a popup over the canvas. A second press on the same glyph closes it (the
+toggle rule), as does its close box. The game does not pause for it. It opens only for a fight the
+player is in. A rival-vs-rival glyph opens the card alone, under the card's redaction; the spectator
+god view lifts that, as it does on the card.
+
+**The layout.**
+
+- **The header**: the defended tile's province and ground, whether the player attacks or defends,
+  the phase word (`battle_phase_word`, the card's), and the day of the fight.
+- **The two sides**: the player's units on the left and the opponent's on the right, each unit a
+  labelled block of its **ten sub-units** in two rows of five, front sub-units nearest the centre.
+  Each sub-unit is a tile showing its class's image (ICONS.md) and its readiness bar. A unit that
+  joined from an adjacent tile carries a mark saying so.
+- **Three states**: *in line* (solid), *fallen back* (dashed outline, faded, pulled outward from the
+  centre), *destroyed* (crossed out, faded). A hover names the unit, the sub-unit, its men and its
+  readiness.
+- **Hits are implied, never drawn.** No line or arc goes from one side to the other. A day's change
+  shows on the sub-units that took it: a bar drops, a tile slides out as it falls back, a cross
+  lands as it is destroyed.
+- **The timeline**: a day scrubber under the sides, with both sides' readiness curves above it and
+  the dug-in days shaded. Play and pause, a speed of one or five days a second, and a step of one
+  day. At the live end it follows today.
+- **The figures**: each side's readiness, each side's men lost, and the price of withdrawing now —
+  `quote_withdrawal()`, the card's own number. The Withdraw press stays on the card, the one place
+  that spends men.
+
+**It replays a record; it never simulates.** Each day shown is the battle's own day record (MILITARY.md
+§ Battles, "Sub-units"). Scrubbing back reads an earlier record, so the viewer cannot disagree with the
+fight. **A concluded fight stays open on its last day**, showing the end and who holds the field,
+until the player closes it. The record goes with the battle.
 
 ### The contract element
 

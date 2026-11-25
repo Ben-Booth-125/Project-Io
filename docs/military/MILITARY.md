@@ -99,7 +99,7 @@ Tuning lives in `campaign_battle_params`, as data, on the `corp_ai_params` prece
 | `hp_cost` | 400 | Milli-hits of HP damage that kill one man |
 | `readiness_cost` | 185 | Milli-hits per man that spend a unit's whole readiness |
 | `day_damage_permille` | 125 | Every day's landed damage (men and readiness alike) is scaled by this — what makes a battle weeks long |
-| `rout_ratio_permille` | 1500 | Above this ratio of raw hits (the dealer's over the taker's), the damage the taker takes rises by the excess ratio cubed — a rout stays fast |
+| `rout_ratio_permille` | 1500 | Above this ratio of raw hits (the dealer's over the taker's), the damage the taker takes rises with the excess ratio, to the cap — the dial for an uneven battle's length (2:1 about 30 days, 3:1 about 15) |
 | `rout_cap_permille` | 12000 | The most the rout term multiplies the day's damage by |
 | `entrench_ratio_permille` | 1250 | Within this ratio of raw hits either way, the battle is dug in that day |
 | `entrench_casualty_permille` | 100 | A dug-in day's men losses are scaled by this: the drop falls on the men, the readiness share lands in full |
@@ -132,7 +132,13 @@ is the withdrawal verb, priced as any withdrawal. There is no round cap and no s
 exhaustion of rounds: the attacker's recon (§ Recon) builds within days, always inside a
 battle. **A battle is weeks long, not days (Ben, 2026-10-29):** the daily round's readiness
 damage is scaled so that a battle at parity runs about **30–60 days**, one at 1.5:1 runs longer
-still, and a rout stays fast. **Breaking a defender takes about 1.5:1 in men** (Ben, 2026-10-29,
+still. **An uneven battle is weeks long too (Ben, 2026-11-25):** a battle at **2:1 runs about 30
+days** and one at **3:1 about 15**, so a battle takes one to two months and only a gross mismatch
+ends inside a fortnight. Above 1.5:1 the length falls steadily with the ratio and never steps.
+**A side with no readiness left breaks at once**: once no sub-unit of it stands in the line, it is
+broken at the end of that day (§ Battles, "Sub-units"), however its men compare. The rout term
+(`rout_ratio_permille`, `rout_cap_permille`) is the dial that sets the uneven lengths; the parity
+and 1.5:1 lengths stay where they are. **Breaking a defender takes about 1.5:1 in men** (Ben, 2026-10-29,
 keeping the ratio the uncapped battle produced). The round's damage is calibrated to the day — one round is one day's fighting, so the
 per-round numbers above are a day's — and a commander gets a decision every day of the fight, a
 withdrawal honoured at the next day's boundary.
@@ -153,13 +159,14 @@ too").** No per-round swing and no per-battle roll: the same forces on the same 
 supply fight the same battle, every time. A long battle between unequal forces is therefore
 predictable, and that is accepted: what keeps a fight open is entrenchment and supply, not a draw.
 
-**The measured lengths.** Base infantry, one fight a ratio, with no supply recovery
-(`campaign_battle_harness` C4's sweep and its TARGET rows): **51 days at parity** (the attacker
-breaks; "C4 TARGET a parity battle is fought out in 30-60 days"), 72 at 1.25:1, **90 at 1.5:1** (the
-longest, the contested band; "C4 TARGET a 1.5:1 battle runs longer than parity"), 25 at 1.75:1, 12
-at 2:1 and **2 at 3:1** — a rout ("C4 TARGET a rout (3:1) is fast"). Through the daily pass, modern
-infantry on plains, fully supplied (`move_by_days_harness` D6): parity **entrenches and is still
-live at day 400**, 65 days at 1.5:1, 9 at 2:1 and 2 at 3:1. Two equal fully supplied sides hold a
+**The target lengths.** Base infantry, one fight a ratio, with no supply recovery
+(`campaign_battle_harness` C4's sweep and its TARGET rows): about **50 days at parity** (the attacker
+breaks; "C4 TARGET a parity battle is fought out in 30-60 days"), **about 90 at 1.5:1** (the
+longest, the contested band; "C4 TARGET a 1.5:1 battle runs longer than parity"), then falling
+with the ratio: **about 30 at 2:1 and about 15 at 3:1** (Ben, 2026-11-25). A side whose line is
+empty breaks the same day. Through the daily pass, modern infantry on plains, fully supplied
+(`move_by_days_harness` D6): parity **entrenches and is still live at day 400**, and the uneven
+ratios keep the same ladder. Two equal fully supplied sides hold a
 year (`campaign_battle_harness` "C7 two equal fully supplied sides hold each other for a year"); a
 starved side (supply 300) breaks on day 4 attacking and day 11 defending, because its supply also
 cuts its hits out of the band ("C7 a starved ... breaks"). Every fight that lands hits ends in time,
@@ -1231,6 +1238,31 @@ carries six fields:
 quantities, defined in § The campaign force model. They are the fight's state; what follows is
 the one derived figure the condition subjects and cards read.
 
+**A land unit is 1000 men (Ben, 2026-11-25).** `hire_batch_manpower` is 1000: a hire raises 1000
+men, and a unit's establishment is 1000. **Only the people it takes grow.** A unit's credit price,
+its upkeep, its rations, ordnance, fuel and kit, and the Logistic Points its supply and refill
+draw are what they were for a 50-man unit. Every rate authored *per head* is therefore authored
+per unit and divided by the establishment, so the per-unit figure holds while the head count
+moves. The people move in full:
+
+- A hire spends 1000 recruits from the land pool.
+- A military base makes 1000 land recruits a quarter — one unit's men, as it made one unit's men
+  before — taken from its province's centres (§ Recruits). The pool cap stays fifteen quarters.
+- A refill draws one recruit per man lost, and each recruit's Logistic Point price is a
+  thousandth of a unit's, so refilling a whole unit costs what it did.
+
+The fight does not move. The round is linear in men: hits, absorb and the readiness cost scale with
+men alike, and deaths with landed hits over `hp_cost`. So a battle between two 1000-man units fights
+exactly as one between two 50-man units, and its men lost scale twentyfold. **A source of damage
+that is not linear in men** — an air strike, a missile, a bombardment, a fortification's hits — is
+authored in absolute hits and is rescaled with the unit, or it would fall to a twentieth of its
+effect. Air wings and ships keep their own crews; this rule is land's.
+
+**A land unit is ten sub-units of 100 men (Ben, 2026-11-25).** Each sub-unit carries its own
+readiness and men. They are the battle's grain (§ Battles, "Sub-units") and the battle viewer's
+picture (`../ui/SELECTION.md` § The battle viewer). Out of battle, a unit's readiness is its
+sub-units' men-weighted mean, and every surface that reads unit readiness reads that mean.
+
 **There is no stored strength.** Strength is derived — `unit_strength(w, u)` in
 `src/world/unit_roster.hpp` returns `count × roster_type_quality × carried stocks` at ×100 fixed
 point — the carried stocks as the land round reads them (`carried_attack_permille`, § Carried
@@ -1251,17 +1283,17 @@ by entity id), which is what keeps the container's iteration order off the deter
 
 **Four writers exist**, and no other code creates a unit:
 
-- `src/world/hard_coded_world.cpp` — the Kepler player stub, count 50, type 0. No `muster_base`
+- `src/world/hard_coded_world.cpp` — the Kepler player stub, count `hire_batch_manpower`, type 0. No `muster_base`
   (that world has none), so it is deliberately never orphaned.
 - `src/world/corporation_generation.cpp` — `seed_starting_military`: a starting unit beside a
-  starting base (BL-331, starting military presence; BL-476, rivals start armed), count 50, the
+  starting base (BL-331, starting military presence; BL-476, rivals start armed), count `hire_batch_manpower`, the
   modern infantry row (§ The roster), recorded with that base as its `muster_base`. Its subject was every non-background
   corporation, placed by the HQ; the corporations and the HQ are retired (Ben, 2026-10-23), so the
   unit is a nation's, on its own ground. **Every nation opens with a military base at its capital
   (Ben, 2026-10-27)** — § Nation garrisons — and the opening unit musters there: its base is the
   capital base, never a second one. Which nations also open with the unit is the opening-force
   rule: every rival major does, the seat does not.
-- `src/world/corp_command.cpp` — the `hire_unit` verb, count `hire_batch_manpower` = 50. Records
+- `src/world/corp_command.cpp` — the `hire_unit` verb, count `hire_batch_manpower` (1000). Records
   the tile's qualifying base, lowest entity id first.
 - `src/world/nation_generation.cpp` — a nation's garrisons, owner set to the nation entity. A
   garrison is posted, not raised: the **capital** garrison records its capital's military base as
@@ -1552,6 +1584,14 @@ hold is never taken as a move:
   walked off the same day, or the unit was drawn into another battle first — it keeps its order
   and carries on. A spent unit (readiness 0) starts no fight, so a march that would be an attack by
   one is refused when it is given.
+- **An attack never sets out (Ben, 2026-11-25).** Contact is read against the march's **next hop**,
+  every day, not when the bank fills. On the first day the next hop's tile holds a hostile stack,
+  the battle opens. The marcher banks nothing toward that hop and stays on its own tile's centre for
+  the whole fight. That is true whether the stack was there when the order was given or stepped in
+  mid-hop; progress already banked toward the hop is dropped, since the unit has walked nowhere. A
+  fight is drawn between the two tiles, never inside the attacker's walk, and the edge they share
+  carries the battle's press (`../ui/SELECTION.md` § The battle viewer). If the attacker holds the
+  field, its advance onto the defended tile is an ordinary hop (§ Battles, "The field").
 - **Toward any other nation, the step is blocked.** The march re-paths around the tile; if no path
   remains, the order clears.
 
@@ -1703,6 +1743,53 @@ readiness back to the units, so **conservation is exact**: men removed equal the
 reports. Losses land per round batch, so a battle weakens units while it runs, which is what makes
 a mid-fight withdrawal a real decision.
 
+### Sub-units (Ben, 2026-11-25)
+
+**The day's totals are today's; only where they land is discrete.** A side's raw hits, its
+absorb, the ground, the rout and entrenchment terms and the day's landed damage are computed per
+side exactly as above. What changes is the split onto the target. The side-level split between
+units stays as it is (by men seen). Inside a unit, the damage lands on its **sub-units in line
+order** rather than spread across all its men:
+
+- **The line.** A unit's ten sub-units stand in index order. Every sub-unit with readiness above
+  zero is *in the line*; the lowest-index one in the line is its **front**.
+- **Readiness lands front first.** The unit's share of the day's readiness damage spends its front
+  sub-unit's readiness. When that reaches zero, the remainder carries to the next sub-unit in the
+  line, and so on. Readiness is priced per man as it is now (`readiness_cost`), so emptying one
+  100-man sub-unit costs a tenth of what emptying the unit costs. The unit's mean readiness
+  therefore falls by exactly what it fell by before.
+- **A sub-unit at zero readiness falls back.** It leaves the line, but stays with its unit on its
+  tile, in the battle. It fires as before (below) but takes no readiness damage.
+- **Deaths land front first too.** The unit's share of the day's deaths falls on its front
+  sub-unit, then the next in the line. Where none is in the line, deaths fall on its fallen-back
+  sub-units in index order (the overrun, as now). **A sub-unit at zero men is destroyed.** The
+  sub-unit carries keep their meaning: what does not make a whole point of readiness or a whole man
+  carries to the next day.
+- **A unit is spent when its line is empty.** That is the same state as readiness zero today, so
+  it retreats exactly as it does now (§ Retreat, below). A side whose units' lines are all empty is
+  broken that day.
+- **Entrenched recovery rallies.** On a dug-in day, a unit's recovery goes first to its
+  highest-index fallen-back sub-unit, returning it to the line once its readiness is above zero.
+  What is left goes to the sub-units in the line, from the back. Its total is today's recovery.
+  Out of contact, every sub-unit recovers by the out-of-contact rule (§ Marching) and rejoins the
+  line.
+- **Fire is today's.** A unit's hits are its men's, in line or fallen back, scaled as now. Its
+  sub-units are where those hits *come from* on the viewer. They are not a second source of hits.
+- **Refit fills the emptiest first.** Recruits a unit regains go to its lowest-manned sub-unit,
+  ties to the lowest index, and a destroyed sub-unit is re-formed by them. A unit refits only out
+  of battle, as now.
+
+Nothing here draws: targeting is the line order, a property of the indices. So the rule stays
+inside the battle's determinism (§ What makes it deterministic). The per-side totals are untouched,
+so the calibration above stays what it is. The rule changes only how a unit's state is held — ten
+readiness values instead of one.
+
+**The day's record.** For the battle viewer, the battle keeps one record per day it has fought:
+each sub-unit's readiness, men and state (in line, fallen back, destroyed), and each side's
+readiness. That is ten sub-units per unit per day for a fight of one to two months. It is saved
+with the battle, and it goes when the battle is erased. A concluded battle's record reaches the
+viewer through the day's dispatch, so the viewer can show how the fight ended.
+
 **Retreat.** A unit spent to readiness 0, and every unit of a side that withdrew, steps one tile
 away from its enemies — to a neighbour a march can reach, land, never a foe's tile, preferring
 ground outside the province and then its own nation's — loses morale once, and leaves every battle
@@ -1718,7 +1805,10 @@ non-participant, returns false and mutates nothing — the seam rule for an AI-f
 
 **The field.** A concluded battle names `field_held_by` — the side that stayed — and is erased at
 the end of the tick. **When the attacker holds the field, the stack that attacked advances onto the
-defended tile (Ben, 2026-10-27)**; adjacent stacks that joined stay where they stood. The advance
+defended tile (Ben, 2026-10-27)**; adjacent stacks that joined stay where they stood. **The advance is
+a march (Ben, 2026-11-25):** the attacking stack walks the hop at its class's pace from the day after
+the battle ends, drawn as any other glide, and the march rules apply to it. A stack that steps onto
+the tile first is met as any march meets it. The advance
 never puts two nations on one tile: a defender with nowhere to retreat stays put, and the attacking
 stack then stays where it stood. `world::province_holder` is what tracks *who currently holds a province*
 across battles (BL-569, province holder): seeded at generation from the territorial plurality,
@@ -1843,12 +1933,13 @@ capital opens without a base for this reason or for want of any legal tile, and 
 
 **A major's opening army is fixed (Ben, 2026-11-02).** Every major opens with the same force,
 authored with its kit (`../generation/CORPORATION_GENERATION.md` § A major's opening kit). **It is
-four Rifle Infantry of 50 men, all at the capital post (Ben, 2026-11-22)**, on the class's base kit,
+four Rifle Infantry, 1000 men each, all at the capital post (Ben, 2026-11-22; the unit's size
+Ben, 2026-11-25)**, on the class's base kit,
 for every major alike. No border post is manned at the opening: a border is guarded by what a
 nation raises for it. The opening unit `seed_starting_military` raises is one of the four, not a
 fifth. (The Standard comparison kit keeps its earlier eight: two infantry, the artillery and the
-light armour at the capital, one unit each at the border posts in descending grudge order.) Its land pool opens holding **200 recruits**, about twelve months
-of one base. The army is equal; the threat each major faces is not, and that is the intended
+light armour at the capital, one unit each at the border posts in descending grudge order.) Its land pool opens holding **4000 recruits**, about twelve months
+of one base (Ben, 2026-11-25, scaling the 200 with the unit). The army is equal; the threat each major faces is not, and that is the intended
 asymmetry.
 
 **Taking a seat keeps the army (Ben, 2026-11-04).** A major's opening units are posted as garrisons

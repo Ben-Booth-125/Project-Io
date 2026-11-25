@@ -129,3 +129,6 @@
 {"id":"BL-1661","name":"FAR_ZOOM_CARTOGRAPHIC_MAP","ts":"2026-11-14T20:34:23.089Z","branch":"claude/rendering-sprint"}
 {"id":"BL-1662","name":"COMPRESSED_GROUND_TEXTURES","ts":"2026-11-14T20:34:23.089Z","branch":"claude/rendering-sprint"}
 {"id":"BL-1663","name":"ROAD_PAINT_CHECKS_FAIL","ts":"2026-11-14T21:31:03.192Z","branch":"claude/rendering-sprint"}
+{"id":"BL-1748","name":"LAND_UNIT_THOUSAND_MEN","ts":"2026-11-25T21:30:00Z","branch":"claude/combat-battle-viewer-design-565456"}
+{"id":"BL-1749","name":"SUBUNIT_BATTLES","ts":"2026-11-25T21:30:00Z","branch":"claude/combat-battle-viewer-design-565456"}
+{"id":"BL-1750","name":"BATTLE_VIEWER","ts":"2026-11-25T21:30:00Z","branch":"claude/combat-battle-viewer-design-565456"}

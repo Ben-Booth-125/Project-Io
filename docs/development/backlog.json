@@ -3299,6 +3299,94 @@
     "tools/session/playtest_pool.js"
    ],
    "design": "Ben, 2026-11-25: run the game headless with every nation on the AI and read the economy and the pace before space. Gather MONTHLY data: the tick is a month (BL-1642). WORK: (1) --spectate-headless stepped four ticks a year after BL-1642, so its years were four months; step twelve. (2) A read-only recorder (src/core/playtest_recorder.*) keeps per nation per month: treasury, the filed return flows, GDP (NATIONS.md § GDP, the diplomacy ledger read), population, men, units, buildings, sites, capex, provinces, tech, tax, Discontent; per world: price index, processors running/starved, extractors, wars, provinces changed; per building its life (capex, net at 5/10/20 years of operation); per war its span, men lost, provinces taken; per nation its space firsts. IO_PLAYTEST_OFF skips it, so a run proves it reads only (final state hash equal). (3) tools/session/playtest_pool.js pools run_<seed>.json files into a scorecard against PROPOSED target bands (NR entry: the bands are Ben’s to rule) and a dashboard. CHECK: determinism (hash equal with and without the recorder, and across two runs); 16 library seeds 1960 → 2040."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-25",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-25: slow combat down, sub-units, a battle viewer)",
+   "category": "Military",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/military/MILITARY.md",
+   "requires": [],
+   "id": "BL-1748",
+   "short_name": "LAND_UNIT_THOUSAND_MEN",
+   "difficulty": 3,
+   "title": "A land unit is 1000 men: the people grow, the costs and draws stay per unit",
+   "files": [
+    "src/world/unit_roster.hpp",
+    "scripts/economy.lua",
+    "src/world/recruits.cpp",
+    "src/world/carried_supplies.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/nation_generation.cpp",
+    "docs/ai/ACTIONS.json"
+   ],
+   "design": "MILITARY.md § The unit model, 'A land unit is 1000 men'. WORK: (1) hire_batch_manpower 50 -> 1000. (2) Every per-head rate (credits_per_head, goods_per_head, the three fill rates, the refill goods per man, lp_per_recruit) is divided by 20 so every per-unit figure is unchanged. (3) economy.military.recruits.land_per_base 50 -> 1000; the opening land pool 200 -> 4000. (4) Rescale every damage source authored in absolute hits against land units (air strikes, missiles, bombardment, bunker shelling) by 20. (5) hire_unit's ACTIONS.json entry (the 50s in its refusal text and expected output). CHECK: one unit's monthly upkeep, rations, ordnance and refill LP equal before and after, on a fixed seed; campaign_battle_harness C4 lengths unchanged at 1000 a side; opening_parity before/after (population drawn by bases is the intended mover). A save of 50-man units: decide load (scale count and establishment by 20) and say so."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-25",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-25: slow combat down, sub-units, a battle viewer)",
+   "category": "Military",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/military/MILITARY.md",
+   "requires": [
+    "BL-1748"
+   ],
+   "id": "BL-1749",
+   "short_name": "SUBUNIT_BATTLES",
+   "difficulty": 4,
+   "title": "Sub-unit battles: ten 100-man sub-units, damage front first, uneven fights one to two months",
+   "files": [
+    "src/world/campaign_battle.hpp",
+    "src/world/campaign_battle.cpp",
+    "src/world/battle_system.hpp",
+    "src/world/battle_system.cpp",
+    "src/world/components.hpp",
+    "src/world/save_load.cpp",
+    "tools/verify/campaign_battle_harness.cpp",
+    "tools/verify/move_by_days_harness.cpp"
+   ],
+   "design": "MILITARY.md § Battles, 'Sub-units', and § resolve_campaign_battle (the length ladder). WORK: (1) Per-unit sub-unit state (ten x readiness, men, carries), saved; unit readiness becomes their men-weighted mean everywhere it is read. (2) apply_landed splits a unit's share front first through the line; fallen back at readiness 0; deaths front first; a unit is spent when its line is empty. (3) Entrenched recovery rallies the rearmost fallen-back sub-unit first; out-of-contact recovery rejoins all; refit fills the emptiest. (4) The day record per battle (each sub-unit's readiness, men, state; side readiness), saved, carried on the concluded dispatch. (5) Retune rout_ratio / rout_cap to 2:1 about 30 days and 3:1 about 15, parity and 1.5:1 unmoved, the length falling steadily above 1.5:1. CHECK: C4 TARGET rows for the new ladder; conservation exact; side readiness per day equal to the pre-change aggregate within rounding at every ratio (the 'today's totals' claim); determinism hash; history_sim_harness untouched (the Era -1 resolver is separate)."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-25",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-25: slow combat down, sub-units, a battle viewer)",
+   "category": "UI",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/ui/SELECTION.md",
+   "requires": [
+    "BL-1749"
+   ],
+   "id": "BL-1750",
+   "short_name": "BATTLE_VIEWER",
+   "difficulty": 4,
+   "title": "Battle viewer: a popup from the battle mark on the contact edge; an attack never sets out",
+   "files": [
+    "src/world/economy_system.cpp",
+    "src/ui/body_surface_canvas.cpp",
+    "src/ui/battle_viewer.hpp",
+    "src/ui/battle_viewer.cpp",
+    "src/ui/icons.cpp",
+    "scripts/verify/battle_viewer.lua"
+   ],
+   "design": "SELECTION.md § The battle element and § The battle viewer; MILITARY.md § Marching ('An attack never sets out') and § Battles ('The advance is a march'). WORK: (1) run_unit_march reads contact against the next hop daily: a hostile stack there opens the battle with nothing banked; banked progress toward it is dropped. (2) The winner's advance is an ordinary hop from the day after. (3) The glide never sets out toward a contested hop, and eases back if it had. (4) The battle mark draws at the midpoint of the attacker-defender edge; a press selects the battle and toggles the viewer. (5) The viewer popup: header, two sides of ten-tile unit blocks (in line / fallen back / destroyed), no hit arcs, the scrubber with both readiness curves and dug-in shading, play 1 or 5 days/s, step, the figures with quote_withdrawal(). Own fights only. CHECK: move_by_days_harness contact rows; a verify capture of the viewer mid-fight and on its concluded day; a LIVE CLICK on the edge mark (open, scrub, close by re-press)."
   }
  ]
 }

@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*129 entries — 72 open, 57 resolved.*
+*130 entries — 73 open, 57 resolved.*
 
 ---
 
@@ -804,6 +804,22 @@ Ben asked for proposed expected figures to compare typical AI-played games again
 > **Recommendation:** Accept as a first cut, then re-rule the pace and war bands after reading the first 16-seed run.
 
 *Files: `tools/session/playtest_pool.js`, `docs/CONCEPT.md`, `docs/economy/ERAS.md`*
+
+### NR-1268 — Sub-unit battles and 1000-man units: the calls I made inside your rulings
+*decision · raised 2026-11-25 · from combat and battle viewer design session (BL-1748 (land unit thousand men), BL-1749 (sub-unit battles), BL-1750 (battle viewer))*
+
+You ruled: 1000-man units (population draw changes, costs and item draw do not); sub-units under today's totals; 2:1 about 30 days, 3:1 about 15, an empty line breaks at once; an attack does not set out, and the edge carries the viewer. I wrote these to make it whole, in MILITARY.md and SELECTION.md. (1) A military base makes 1000 land recruits a quarter, not 50, so a base still raises one unit a quarter; the opening pool is 4000, not 200. The alternative keeps 50 a quarter and makes a unit take five years of one base. (2) Logistic Points per recruit fall to a thousandth of a unit's refill, so a whole refill costs what it did. (3) Absolute-hit damage (air, missiles, bombardment) is rescaled with the unit, or it falls to a twentieth. (4) Fallen-back sub-units still fire: today's totals count every man. Making only the line fire is a natural first step toward the fully discrete round. (5) Deaths land front first, entrenched recovery rallies the rearmost fallen-back sub-unit first, and refit fills the emptiest sub-unit first. (6) Progress banked toward a hop is dropped when a hostile stack steps onto it, and the winner's advance is now an ordinary march hop rather than instant. (7) The viewer shows no forecast of the fight's length (the mockup's 'of ~50'), opens only for your own fights, and leaves Withdraw on the card.
+
+**Why it matters.** Item 1 decides how fast a nation can arm and how fast a province empties: a base now takes 1000 heads a quarter, so a 10,000-head centre gives ten quarters. Item 4 decides whether a failing line still hurts the enemy. Item 6 gives a defender a few days to re-take an emptied tile.
+
+- Accept as written
+- Keep base output at 50 a quarter
+- Only the line fires
+- Keep the advance instant
+
+> **Recommendation:** Accept as written
+
+*Files: `docs/military/MILITARY.md`, `docs/ui/SELECTION.md`*
 
 ---
 

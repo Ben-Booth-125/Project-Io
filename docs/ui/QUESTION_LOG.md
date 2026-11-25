@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**99 surfaces** — 4 settled, 95 awaiting Ben's wording.
+**100 surfaces** — 4 settled, 96 awaiting Ben's wording.
 
 ---
 
@@ -60,13 +60,21 @@ alphabetical order.
 
 *Demanded by BL-469, BL-467 · `src/ui/selection_panel.cpp`, `src/ui/ui_state.hpp`, `src/world/battle_system.hpp` · id `battle_card`*
 
-### Battle marker (Planetary canvas, the defended tile)
+### Battle marker (Planetary canvas, the edge between the attacking and defended tiles)
 
 **Answers:** Where on this body is someone actually fighting?
 
-**Because:** A battle is an event with no entity of its own drawn on a tile-grain canvas, so without a mark it has no position at all — the units are visible but nothing says they are in contact rather than merely adjacent. Drawn on the battle's DEFENDED TILE (`active_battle::ground_tile`), once per battle, because a fight is tile contact: the attacker tried to step onto the tile the defender holds (BL-1443, tile contact orders; Ben 2026-10-27, overturning the province envelope that put this mark on the province's anchor tile). Scattering a glyph across every participating tile would say the opposite — that the joined stacks around it are each a battle. The glyph is two crossed blades with cross-guards, deliberately not an X: X is already the 'close this' affordance everywhere else in the chrome, and a mark meaning 'a fight is here' must not read as a button meaning 'dismiss this'.
+**Because:** A battle is an event with no entity of its own drawn on a tile-grain canvas, so without a mark it has no position at all — the units are visible but nothing says they are in contact rather than merely adjacent. Drawn once per battle at the MIDPOINT OF THE EDGE between the attacking stack's tile and the defended tile (Ben, 2026-11-25): an attack never sets out (MILITARY.md § Marching), so both stacks stand at their own tile centres and the edge between them is where the fight is. A fight is tile contact — the attacker tried to step onto the tile the defender holds (BL-1443, tile contact orders) — and the edge is that step. It also names ONE fight: a third nation attacking the same tile stands on another tile, so its mark sits on another edge. Scattering a glyph across every participating tile would say the opposite — that the joined stacks around it are each a battle. A press on it opens the battle viewer. The glyph is two crossed blades with cross-guards, deliberately not an X: X is already the 'close this' affordance everywhere else in the chrome, and a mark meaning 'a fight is here' must not read as a button meaning 'dismiss this'.
 
-*Demanded by BL-469, BL-467, BL-1443 · `src/ui/body_surface_canvas.cpp`, `src/ui/icons.cpp`, `src/ui/icons.hpp` · id `battle_marker`*
+*Demanded by BL-469, BL-467, BL-1443, BL-1750 · `src/ui/body_surface_canvas.cpp`, `src/ui/icons.cpp`, `src/ui/icons.hpp` · id `battle_marker`*
+
+### Battle viewer (popup over the Planetary canvas, from the battle marker)
+
+**Answers:** How is this fight going, sub-unit by sub-unit, and how did it get here?
+
+**Because:** Ben, 2026-11-25: battles take one to two months, and a unit is ten sub-units of 100 men whose line wears down front first (MILITARY.md § Battles, Sub-units). The battle card answers whether to stay; its per-unit bars cannot show which formations still hold the line, which have fallen back and which are gone, or how both sides wore down over weeks. The viewer draws the player's units on the left and the opponent's on the right, each unit a block of its ten sub-units in three states (in line, fallen back, destroyed), with a day scrubber over both sides' readiness curves and the dug-in days shaded. Hits are implied by what changes on the sub-units, never drawn as lines (Ben's call on the mockup). It replays the battle's own day record and never simulates, so it cannot disagree with the fight; its withdrawal figure is quote_withdrawal(), the card's, and the Withdraw press stays on the card, the one place that spends men. It opens only for the player's own fights, so a rival's composition stays as private as the card keeps it (BL-068).
+
+*Demanded by BL-1750, BL-1749 · `src/ui/battle_viewer.cpp`, `src/ui/battle_viewer.hpp`, `src/ui/body_surface_canvas.cpp`, `src/world/battle_system.hpp` · id `battle_viewer`*
 
 ### Capital star (Planetary canvas: every nation's capital tile, on the plain canvas and most lenses)
 
