@@ -152,6 +152,21 @@ int win_rate(const std::vector<land_combatant>& atk, const std::vector<land_comb
     return wins;
 }
 
+const char* class_label(land_class c)
+{
+    switch (c)
+    {
+        case land_class::infantry:     return "infantry";
+        case land_class::motorised:    return "motorised";
+        case land_class::mechanised:   return "mechanised";
+        case land_class::light_armour: return "light armour";
+        case land_class::armour:       return "armour";
+        case land_class::artillery:    return "artillery";
+        case land_class::air_defence:  return "air defence";
+        default:                       return "none";
+    }
+}
+
 } // namespace
 
 int main()
@@ -685,6 +700,49 @@ int main()
               "C8 three fully armed batteries take three times the day's shelling off the bunker");
         check(bunker_shelling_day({500}, p) == p.bunker_shelling_permille / 2 && bunker_shelling_day({}, p) == 0,
               "C8 shelling scales by the battery's carried attack; no artillery, no wear");
+    }
+
+    // --- C9: a unit sized by its class fights as the old 50 did (BL-1748) -----
+    // MILITARY.md § The unit model: a full unit of any class reads as 50 reference men,
+    // so a full 1000-man rifle unit, a full 50-tank unit and a full 24-gun battery each
+    // fight the battle a full 50 of the old model fought. Deaths land as elements, so a
+    // class whose element is finer than the reference man may end a day or so apart.
+    std::printf("\n--- C9 class establishment: a full unit fights as the old 50 ---\n");
+    {
+        const land_class classes[] = { land_class::infantry, land_class::motorised,
+                                       land_class::mechanised, land_class::light_armour,
+                                       land_class::armour, land_class::artillery,
+                                       land_class::air_defence };
+        bool all_same_end = true, all_close = true, exact_at_50 = true, strength_close = true;
+        for (land_class cls : classes)
+        {
+            const int est = land_class_size_of(cls).establishment;
+            const std::vector<land_combatant> foe = side_of(land_class::infantry, 40, 201);
+            std::vector<land_combatant> old_side = side_of(cls, 50);
+            std::vector<land_combatant> new_side = side_of(cls, est);
+            new_side[0].establishment = est;
+            std::vector<land_combatant> oa, na, od, nd;
+            const campaign_battle_outcome o = fight(id_at(3), old_side, foe, withdrawing_side::none, 0,
+                                                    k_plains, &oa, &od);
+            const campaign_battle_outcome n = fight(id_at(3), new_side, foe, withdrawing_side::none, 0,
+                                                    k_plains, &na, &nd);
+            const int old_left = oa.empty() ? 0 : oa[0].men * 1000 / 50;
+            const int new_left = na.empty() ? 0 : na[0].men * 1000 / est;
+            std::printf("      %-12s est %4d %-9s  old %-17s d%-4d left %4d/1000   new %-17s d%-4d left %4d/1000\n",
+                        class_label(cls), est, land_class_size_of(cls).element,
+                        end_name(o.end), o.rounds_fought, old_left,
+                        end_name(n.end), n.rounds_fought, new_left);
+            all_same_end = all_same_end && o.end == n.end;
+            const int dd = o.rounds_fought - n.rounds_fought;
+            all_close = all_close && dd >= -2 && dd <= 2;
+            const int ds = old_left - new_left;
+            strength_close = strength_close && ds >= -40 && ds <= 40;
+            if (est == 50) exact_at_50 = exact_at_50 && same_outcome(o, n);
+        }
+        check(all_same_end, "C9 every class's full unit ends its battle as the old 50 ended it");
+        check(all_close, "C9 and on the same day, within two (deaths land as whole elements)");
+        check(strength_close, "C9 and with the same share of its establishment left, within four hundredths");
+        check(exact_at_50, "C9 a class whose establishment is 50 fights the old battle exactly");
     }
 
     std::printf("\n=== %s (%d pass, %d fail) ===\n",

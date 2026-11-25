@@ -493,6 +493,8 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_u32(h, 0x41524D59u); // "ARMY"
                 fnv1a_u32(h, u.army_group);
             }
+            if (u.class_sized) // BL-1748: only a unit counted in its class's elements
+                fnv1a_u32(h, 0x53495A45u); // "SIZE"
         }
     }
 
@@ -788,6 +790,8 @@ uint64_t world::state_hash(int tick) const
                         fnv1a_i32(h, u.equipment_owed);
                         fnv1a_i32(h, u.fuel_owed);
                     }
+                    if (u.class_sized) // BL-1748: aboard as ashore, only when set
+                        fnv1a_u32(h, 0x53495A45u); // "SIZE"
                 }
             }
         }

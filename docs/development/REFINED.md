@@ -1,5 +1,18 @@
 # REFINED — active worklist
 
+## BL-1748 (land unit establishment) — opened 2026-11-25
+
+Ben, 2026-11-25: a rifle unit is 1000 men in ten sub-units, a tank unit 50 tanks in five; costs and
+item draws stay per unit, the people grow. Requirements: land-unit-establishment.
+
+- [x] Class table: establishment, sub-units, recruits per element, element noun; reference men helper.
+- [x] Hire, muster, opening unit, garrisons raise the class establishment; recruits per hire; base output 1000.
+- [x] Per-head economy readers go through reference men (upkeep, fills, refill kit, LP, AI running cost, strength).
+- [x] The round weights men by reference; outside damage converts reference men to elements.
+- [x] Save: v102 records class-sized units; an older stream counts reference men (pools not scaled).
+- [x] UI names elements; ACTIONS.json hire_unit entry. Live click owed (R7).
+- [x] Harnesses: combat invariance, costs, recruits, save round trip, determinism; cold review.
+
 ## BL-1747 (virtual playtest recorder) — opened 2026-11-25
 
 Ben, 2026-11-25: headless AI play over the seed library, gathered monthly.

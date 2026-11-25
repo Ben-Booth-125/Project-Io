@@ -2878,6 +2878,23 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1737 =====
+    // ===== BEGIN BL-1748 (v102): THE CLASS-SIZED UNITS, the last section =====
+    if (world_stream_has_class_sized(version))
+    {
+        std::vector<entity_id> ids;
+        for (const auto& [uid, u] : w.units)
+            if (u.class_sized)
+                ids.push_back(uid);
+        for (const auto& [sid, sh] : w.ships)
+            for (const auto& [uid, u] : sh.aboard)
+                if (u.class_sized)
+                    ids.push_back(uid);
+        std::sort(ids.begin(), ids.end());
+        w_u32(out, static_cast<uint32_t>(ids.size()));
+        for (const entity_id uid : ids)
+            w_id(out, uid);
+    }
+    // ===== END BL-1748 =====
 }
 
 void write_world_snapshot_pre_missiles(const world& w, std::ostream& out)
@@ -3100,6 +3117,23 @@ void write_world_snapshot_pre_army_groups(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1737): the v100 stream shape - no army groups section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_army_groups);
+}
+
+std::size_t world_save_class_sized_section_bytes(const world& w)
+{
+    std::size_t n = 4;
+    for (const auto& [uid, u] : w.units)
+        n += u.class_sized ? 4 : 0;
+    for (const auto& [sid, sh] : w.ships)
+        for (const auto& [uid, u] : sh.aboard)
+            n += u.class_sized ? 4 : 0;
+    return n;
+}
+
+void write_world_snapshot_pre_land_establishment(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1748): the v101 stream shape - no class-sized section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_land_establishment);
 }
 
 std::size_t world_save_army_group_section_bytes(const world& w)
@@ -3818,6 +3852,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_unit_stocks,  world_save_unit_stocks_section_bytes },      // v100
         // BL-1737: after the unit stocks in writer order.
         { 2 * k_space_key + k_world_save_version_army_groups,  world_save_army_group_section_bytes },       // v101
+        // BL-1748: after the army groups in writer order.
+        { 2 * k_space_key + k_world_save_version_land_establishment, world_save_class_sized_section_bytes }, // v102
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -3826,8 +3862,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1706: v97 adds no trailing section (its sides grow the v69 war records, counted in
     // world_save_war_section_bytes). BL-1708: v98 appends the province names.
     // BL-1712: v99 (the trimmed tree) adds no section. BL-1678: v100 appends the unit stocks.
-    // BL-1737: v101 appends the army groups.
-    static_assert(world_save_version == k_world_save_version_army_groups
+    // BL-1737: v101 appends the army groups. BL-1748: v102 appends the class-sized units.
+    static_assert(world_save_version == k_world_save_version_land_establishment
+                      && k_world_save_version_land_establishment == k_world_save_version_army_groups + 1
                       && k_world_save_version_army_groups == k_world_save_version_unit_stocks + 1
                       && k_world_save_version_unit_stocks == k_world_save_version_tree_trim + 1
                       && k_world_save_version_tree_trim == k_world_save_version_province_names + 1,
@@ -3922,6 +3959,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_province_names // BL-1712: v98, v99's layout, the untrimmed tree
             && version != k_world_save_version_pre_unit_stocks // BL-1678: v99, no unit stocks
             && version != k_world_save_version_pre_army_groups // BL-1737: v100, no army groups
+            && version != k_world_save_version_pre_land_establishment // BL-1748: v101, the old establishment
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -7278,6 +7316,38 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         s.army_groups = std::move(groups);
     }
     // ===== END BL-1737 =====
+    // ===== BEGIN BL-1748 (v102): the class-sized units. Untrusted, refused whole on any
+    // breach of world_save.hpp's v102 paragraph. A v101 (and older) stream ends before it:
+    // every unit counts reference men. Read into scratch, applied only when all pass. =====
+    if (world_stream_has_class_sized(version))
+    {
+        std::map<entity_id, unit_component*> live;
+        for (auto& [uid, u] : s.units)
+            live.emplace(uid, &u);
+        for (auto& [sid, sh] : s.ships)
+            for (auto& [uid, u] : sh.aboard)
+                live.emplace(uid, &u);
+        uint32_t count = 0;
+        if (!r_u32(in, count) || count > live.size())
+            return false;
+        std::vector<unit_component*> sized;
+        sized.reserve(count);
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            entity_id uid = null_entity;
+            if (!r_id(in, uid) || uid == null_entity || (k > 0 && uid <= prev))
+                return false;
+            prev = uid;
+            const auto lit = live.find(uid);
+            if (lit == live.end() || lit->second->establishment <= 0)
+                return false; // a class-sized unit records its establishment
+            sized.push_back(lit->second);
+        }
+        for (unit_component* u : sized)
+            u->class_sized = true;
+    }
+    // ===== END BL-1748 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

@@ -1,6 +1,7 @@
 // War (BL-1459, BL-1428) — see war.hpp and docs/politics/RELATIONS.md § 7.
 
 #include "war.hpp"
+#include "unit_roster.hpp" // BL-1748: unit_reference_men
 
 #include "battle_system.hpp" // battle_tick, battle_dispatch (the daily hook)
 #include "hex_neighbors.hpp"
@@ -767,7 +768,7 @@ void note_war_losses(world& w, const std::vector<war_losses>& losses)
         if (!counted)
         {
             for (const auto& [uid, u] : w.units) // integer sums: order-free
-                if (u.count > 0) standing[u.owner] += u.count;
+                if (u.count > 0) standing[u.owner] += unit_reference_men_milli(u) / 1000; // BL-1748
             counted = true;
         }
         const auto it = standing.find(n);

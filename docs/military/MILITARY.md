@@ -1238,30 +1238,59 @@ carries six fields:
 quantities, defined in § The campaign force model. They are the fight's state; what follows is
 the one derived figure the condition subjects and cards read.
 
-**A land unit is 1000 men (Ben, 2026-11-25).** `hire_batch_manpower` is 1000: a hire raises 1000
-men, and a unit's establishment is 1000. **Only the people it takes grow.** A unit's credit price,
-its upkeep, its rations, ordnance, fuel and kit, and the Logistic Points its supply and refill
-draw are what they were for a 50-man unit. Every rate authored *per head* is therefore authored
-per unit and divided by the establishment, so the per-unit figure holds while the head count
-moves. The people move in full:
+**A land unit is sized by its class (Ben, 2026-11-25).** A rifle unit is 1000 men in ten sub-units
+of 100; a tank unit is 50 tanks in five of 10 — *"50 tanks with 10 tanks per subunit makes more
+sense than 1000 tanks"*. A unit's `count` is its **elements**: men for the foot classes, and
+vehicles, guns or launchers for the others. Its **establishment** is the class's, and a hire raises
+it full:
 
-- A hire spends 1000 recruits from the land pool.
-- A military base makes 1000 land recruits a quarter — one unit's men, as it made one unit's men
-  before — taken from its province's centres (§ Recruits). The pool cap stays fifteen quarters.
-- A refill draws one recruit per man lost, and each recruit's Logistic Point price is a
-  thousandth of a unit's, so refilling a whole unit costs what it did.
+| Class | Element | Establishment | Sub-units | Recruits per element |
+|---|---|---|---|---|
+| Infantry | men | 1000 | 10 × 100 | 1 |
+| Motorised infantry | men | 1000 | 10 × 100 | 1 |
+| Mechanised infantry | men | 1000 | 10 × 100 | 1 |
+| Light armour | vehicles | 50 | 5 × 10 | 3 |
+| Armour | tanks | 50 | 5 × 10 | 4 |
+| Artillery | guns | 24 | 4 × 6 | 8 |
+| Air defence | launchers | 12 | 4 × 3 | 6 |
 
-The fight does not move. The round is linear in men: hits, absorb and the readiness cost scale with
-men alike, and deaths with landed hits over `hp_cost`. So a battle between two 1000-man units fights
-exactly as one between two 50-man units, and its men lost scale twentyfold. **A source of damage
-that is not linear in men** — an air strike, a missile, a bombardment, a fortification's hits — is
-authored in absolute hits and is rescaled with the unit, or it would fall to a twentieth of its
-effect. Air wings and ships keep their own crews; this rule is land's.
+The foot classes count men, because their trucks and fighting vehicles are equipment, not
+elements (§ Land — the classes). A vehicle's recruits are its crew. A row that declares no class
+(every pre-modern row) takes its derived class's line. The table is design data, beside the class
+stats in `land_combat_stats.hpp`.
 
-**A land unit is ten sub-units of 100 men (Ben, 2026-11-25).** Each sub-unit carries its own
-readiness and men. They are the battle's grain (§ Battles, "Sub-units") and the battle viewer's
-picture (`../ui/SELECTION.md` § The battle viewer). Out of battle, a unit's readiness is its
-sub-units' men-weighted mean, and every surface that reads unit readiness reads that mean.
+**Only the people grow.** A unit's credit price, its upkeep, its rations, ordnance, fuel and kit,
+and the Logistic Points its supply and refill draw are what they were for a 50-man unit. Every rate
+authored *per head* is read against a unit's **reference men**: its elements × 50 over its
+*class's* establishment, so a full unit of any class counts 50, and a garrison posted at its own
+size (20 to 200 reference men) counts that size in its class's elements. The people move in full:
+
+- A hire spends its establishment × its recruits per element: 1000 recruits for a rifle unit, 200
+  for a tank unit.
+- A military base makes 1000 land recruits a quarter, taken from its province's centres
+  (§ Recruits) — one rifle unit's men, as it made one unit's men before. The pool cap stays fifteen
+  quarters.
+- A refill draws an element's recruits for each element lost. Its Logistic Point price is read
+  against reference men, so refilling a whole unit costs what it did.
+
+**The fight does not move.** Every number the round reads per man reads per reference man: hits,
+absorb, the readiness cost and the visible weight. Deaths are read in reference men and land as
+elements: a tank unit losing five reference men loses five tanks, and a rifle unit losing five
+loses a hundred men. So two full units fight exactly as two 50-man units did, whatever their
+classes. **The same holds for damage from outside the round** — an air strike, a missile, a
+bombardment — whose men lost are reference men, converted to the target's elements. Air wings and
+ships keep their own crews; this rule is land's.
+
+**A unit from before the class sizes counts reference men.** A unit a save made before the class
+sizes (and a hand-built test unit) is not counted in its class's elements: its count *is* its
+reference men, so an old save's rifle unit reads 50 men and fights, costs and refills exactly as it
+did. Every unit raised, posted or opened now is counted in its class's elements. The recruit pools
+are not scaled.
+
+**Sub-units are the battle's grain (Ben, 2026-11-25).** Each sub-unit carries its own readiness and
+elements (§ Battles, "Sub-units"), and they are the battle viewer's picture
+(`../ui/SELECTION.md` § The battle viewer). Out of battle, a unit's readiness is its sub-units'
+element-weighted mean, and every surface that reads unit readiness reads that mean.
 
 **There is no stored strength.** Strength is derived — `unit_strength(w, u)` in
 `src/world/unit_roster.hpp` returns `count × roster_type_quality × carried stocks` at ×100 fixed
@@ -1751,18 +1780,18 @@ side exactly as above. What changes is the split onto the target. The side-level
 units stays as it is (by men seen). Inside a unit, the damage lands on its **sub-units in line
 order** rather than spread across all its men:
 
-- **The line.** A unit's ten sub-units stand in index order. Every sub-unit with readiness above
+- **The line.** A unit's sub-units (its class's count, § The unit model) stand in index order. Every sub-unit with readiness above
   zero is *in the line*; the lowest-index one in the line is its **front**.
 - **Readiness lands front first.** The unit's share of the day's readiness damage spends its front
   sub-unit's readiness. When that reaches zero, the remainder carries to the next sub-unit in the
-  line, and so on. Readiness is priced per man as it is now (`readiness_cost`), so emptying one
-  100-man sub-unit costs a tenth of what emptying the unit costs. The unit's mean readiness
+  line, and so on. Readiness is priced per reference man as it is now (`readiness_cost`), so emptying one
+  sub-unit costs its share of what emptying the unit costs. The unit's mean readiness
   therefore falls by exactly what it fell by before.
 - **A sub-unit at zero readiness falls back.** It leaves the line, but stays with its unit on its
   tile, in the battle. It fires as before (below) but takes no readiness damage.
-- **Deaths land front first too.** The unit's share of the day's deaths falls on its front
+- **Deaths land front first too.** The unit's share of the day's deaths, in elements, falls on its front
   sub-unit, then the next in the line. Where none is in the line, deaths fall on its fallen-back
-  sub-units in index order (the overrun, as now). **A sub-unit at zero men is destroyed.** The
+  sub-units in index order (the overrun, as now). **A sub-unit with no elements left is destroyed.** The
   sub-unit carries keep their meaning: what does not make a whole point of readiness or a whole man
   carries to the next day.
 - **A unit is spent when its line is empty.** That is the same state as readiness zero today, so
@@ -1785,8 +1814,8 @@ so the calibration above stays what it is. The rule changes only how a unit's st
 readiness values instead of one.
 
 **The day's record.** For the battle viewer, the battle keeps one record per day it has fought:
-each sub-unit's readiness, men and state (in line, fallen back, destroyed), and each side's
-readiness. That is ten sub-units per unit per day for a fight of one to two months. It is saved
+each sub-unit's readiness, elements and state (in line, fallen back, destroyed), and each side's
+readiness. That is at most ten sub-units per unit per day for a fight of one to two months. It is saved
 with the battle, and it goes when the battle is erased. A concluded battle's record reaches the
 viewer through the day's dispatch, so the viewer can show how the fight ended.
 

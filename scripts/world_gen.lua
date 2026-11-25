@@ -273,11 +273,11 @@ world_gen = {
                 logistics = { inland_logistics_hub = 2, railway_station = 1, port = 1 },
                 -- The fixed army (Ben, 2026-11-02; MILITARY.md § Nation garrisons): eight units
                 -- of 50 men, four at the capital post, the rest one each at the border posts in
-                -- descending grudge order, wrapping; the land pool opens on 200 recruits.
+                -- descending grudge order, wrapping; the land pool opens on 4000 recruits.
                 army = {
                     capital = { "infantry", "infantry", "artillery", "light_armour" },
                     border  = { "motorised", "infantry", "infantry", "infantry" },
-                    men = 50, land_recruits = 200,
+                    men = 50, land_recruits = 4000, -- men: REFERENCE men a unit (50 = full; BL-1748)
                 },
                 -- The fixed fleet (Ben, 2026-11-07; MILITARY.md § Sea): all four classes in
                 -- fixed shares, raised on base kit, three to a port from the capital port out;
@@ -315,11 +315,11 @@ world_gen = {
                 logistics = { inland_logistics_hub = 2, railway_station = 1, port = 1 },
                 -- The fixed army (BL-1736, Ben 2026-11-22; MILITARY.md § Nation garrisons): four
                 -- Rifle Infantry of 50 men, all at the capital post; no border posts are manned.
-                -- The land pool opens on 200 recruits.
+                -- The land pool opens on 4000 recruits (Ben, 2026-11-25: the 200 scaled with the unit).
                 army = {
                     capital = { "infantry", "infantry", "infantry", "infantry" },
                     border  = { },
-                    men = 50, land_recruits = 200,
+                    men = 50, land_recruits = 4000, -- men: REFERENCE men a unit (50 = full; BL-1748)
                 },
                 -- The fixed fleet (Ben, 2026-11-07; MILITARY.md § Sea): all four classes in
                 -- fixed shares, raised on base kit, three to a port from the capital port out;

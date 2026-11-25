@@ -859,11 +859,12 @@ god view lifts that, as it does on the card.
 - **The header**: the defended tile's province and ground, whether the player attacks or defends,
   the phase word (`battle_phase_word`, the card's), and the day of the fight.
 - **The two sides**: the player's units on the left and the opponent's on the right, each unit a
-  labelled block of its **ten sub-units** in two rows of five, front sub-units nearest the centre.
+  labelled block of its **sub-units** (ten for a rifle unit, five for a tank unit; MILITARY.md
+  § The unit model) in rows of five, front sub-units nearest the centre.
   Each sub-unit is a tile showing its class's image (ICONS.md) and its readiness bar. A unit that
   joined from an adjacent tile carries a mark saying so.
 - **Three states**: *in line* (solid), *fallen back* (dashed outline, faded, pulled outward from the
-  centre), *destroyed* (crossed out, faded). A hover names the unit, the sub-unit, its men and its
+  centre), *destroyed* (crossed out, faded). A hover names the unit, the sub-unit, its elements (men, tanks, guns) and its
   readiness.
 - **Hits are implied, never drawn.** No line or arc goes from one side to the other. A day's change
   shows on the sub-units that took it: a bar drops, a tile slides out as it falls back, a cross

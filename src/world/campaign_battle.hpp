@@ -306,7 +306,12 @@ struct campaign_battle_outcome
 struct land_combatant
 {
     entity_id         unit      = null_entity;
-    int               men       = 0;    ///< HP: men fit to fight. Mutated by the round.
+    int               men       = 0;    ///< HP: ELEMENTS fit to fight (men, tanks, guns). Mutated by the round.
+    /// BL-1748 (MILITARY.md § The unit model): the unit's CLASS's establishment, the elements
+    /// per 50 reference men (`unit_scale_establishment`). The round reads `men` as REFERENCE
+    /// men (men x k_land_reference_men / establishment) and lands deaths as elements. 0 (a
+    /// caller that records none): men ARE reference men, and the round is exactly what it was.
+    int               establishment = 0;
     int               readiness = 1000; ///< Per-mille. Mutated by the round; 0 = out of the fight.
     int               morale    = 1000; ///< Per-mille. Scales the hits this unit deals.
     /// Per-mille. Scales the hits this unit deals: its CARRIED SUPPLIES' term on

@@ -10,6 +10,41 @@ namespace {
 
 int clamp_permille(int v) { return std::clamp(v, 0, 1000); }
 
+/// BL-1748 (MILITARY.md § The unit model, "The fight does not move"): a combatant's
+/// REFERENCE men, milli. Every per-man number reads this, so a full unit of any class
+/// fights as a 50-man unit did. No establishment recorded: its men are reference men
+/// (men x 1000), and every sum below reduces to the arithmetic it always was.
+int64_t ref_milli(const land_combatant& c)
+{
+    const int64_t men = std::max(0, c.men);
+    return c.establishment > 0 ? men * k_land_reference_men * 1000 / c.establishment : men * 1000;
+}
+
+/// Reference milli-men ONE element of @p c stands for (1000 with no establishment).
+int64_t element_ref_milli(const land_combatant& c)
+{
+    return c.establishment > 0 ? std::max<int64_t>(1, int64_t{k_land_reference_men} * 1000 / c.establishment)
+                               : 1000;
+}
+
+/// Elements of @p c that @p hits_milli milli-hits kill at @p hp_cost milli-hits a
+/// REFERENCE man (floor), and the milli-hits those elements cost (ceil, so the carry
+/// never manufactures a hit).
+int64_t elements_dead(const land_combatant& c, int64_t hits_milli, int64_t hp_cost, int64_t& spent)
+{
+    if (hits_milli <= 0) { spent = 0; return 0; }
+    if (c.establishment <= 0)
+    {
+        const int64_t dead = hits_milli / hp_cost;
+        spent = dead * hp_cost;
+        return dead;
+    }
+    const int64_t den  = hp_cost * k_land_reference_men;
+    const int64_t dead = hits_milli * c.establishment / den;
+    spent = (dead * den + c.establishment - 1) / c.establishment;
+    return dead;
+}
+
 /// splitmix64 — the same shape as continents.cpp / creeds.cpp / body_names.cpp
 /// use, kept local for the same reason they do: a battle's stream must not be
 /// reachable from, or perturbable by, anything else in the world.
@@ -40,8 +75,8 @@ int64_t side_hardness(const std::vector<land_combatant>& side)
     for (const land_combatant& c : side)
         if (land_combatant_fighting(c))
         {
-            men  += c.men;
-            hard += static_cast<int64_t>(c.men) * std::clamp(c.stats.hardness, 0, 1000);
+            men  += ref_milli(c); // BL-1748: weighted by reference men
+            hard += ref_milli(c) * std::clamp(c.stats.hardness, 0, 1000);
         }
     return men > 0 ? hard / men : 0;
 }
@@ -56,8 +91,8 @@ int64_t side_cover(const std::vector<land_combatant>& side)
     for (const land_combatant& c : side)
         if (land_combatant_fighting(c))
         {
-            men   += c.men;
-            cover += static_cast<int64_t>(c.men)
+            men   += ref_milli(c); // BL-1748
+            cover += ref_milli(c)
                    * std::clamp(c.cover, 0, 1000 - std::clamp(c.stats.hardness, 0, 1000));
         }
     return men > 0 ? cover / men : 0;
@@ -77,7 +112,7 @@ int64_t side_hits(const std::vector<land_combatant>& side, int64_t target_hardne
             continue;
         const int64_t per_man = (static_cast<int64_t>(std::max(0, c.stats.soft)) * soft_share
                                + static_cast<int64_t>(std::max(0, c.stats.hard)) * target_hardness) / 1000;
-        hits += static_cast<int64_t>(c.men) * per_man
+        hits += ref_milli(c) * per_man / 1000 // BL-1748: per reference man
               * clamp_permille(c.morale) / 1000 * clamp_permille(c.supply) / 1000
               * clamp_permille(c.terrain) / 1000; // BL-1455: the class's ground
     }
@@ -92,8 +127,8 @@ int64_t side_absorb(const std::vector<land_combatant>& side, bool defending)
     int64_t absorb = 0;
     for (const land_combatant& c : side)
         if (land_combatant_fighting(c))
-            absorb += static_cast<int64_t>(c.men)
-                    * std::max(0, defending ? c.stats.defence : c.stats.breakthrough)
+            absorb += ref_milli(c) // BL-1748: per reference man
+                    * std::max(0, defending ? c.stats.defence : c.stats.breakthrough) / 1000
                     * clamp_permille(c.carried) / 1000
                     * clamp_permille(c.terrain) / 1000; // BL-1455: the class's ground
     return absorb;
@@ -139,7 +174,7 @@ int64_t landed_hits(int64_t hits, int64_t absorb, const campaign_battle_params& 
 /// the split is the men-proportional one exactly.
 int64_t seen_men(const land_combatant& c)
 {
-    return static_cast<int64_t>(c.men) * clamp_permille(c.visible);
+    return ref_milli(c) * clamp_permille(c.visible) / 1000; // BL-1748: reference men seen
 }
 
 /// Kill exactly @p to_remove men across @p targets (indices into @p side),
@@ -159,35 +194,44 @@ int64_t remove_men(std::vector<land_combatant>& side, const std::vector<std::siz
         for (std::size_t k = 0; k < side.size(); ++k) side[k].men = plain[k].men;
         return removed;
     }
+    // BL-1748: @p to_remove is REFERENCE men; each target's share lands as its own
+    // ELEMENTS. With no establishment recorded an element is a reference man and this
+    // is the men split it always was: floor shares, then one at a time in order.
     int64_t total = 0, weight = 0;
     for (const std::size_t k : targets)
     {
-        total  += side[k].men;
+        total  += ref_milli(side[k]);
         weight += seen_men(side[k]);
     }
     if (to_remove <= 0 || total <= 0 || weight <= 0)
         return 0;
-    to_remove = std::min(to_remove, total);
+    int64_t left = std::min(to_remove * 1000, total); // reference milli-men to place
 
     std::vector<int64_t> hit(targets.size(), 0);
-    int64_t assigned = 0;
     for (std::size_t t = 0; t < targets.size(); ++t)
     {
-        hit[t]    = std::min<int64_t>(to_remove * seen_men(side[targets[t]]) / weight,
-                                      side[targets[t]].men);
-        assigned += hit[t];
+        const land_combatant& c = side[targets[t]];
+        const int64_t share = left * seen_men(c) / weight;           // reference milli-men
+        hit[t] = std::min<int64_t>(share / element_ref_milli(c), c.men); // whole elements
     }
-    // Bounded: to_remove <= total, so while assigned < to_remove some unit has room.
-    while (assigned < to_remove)
+    for (std::size_t t = 0; t < targets.size(); ++t)
+        left -= hit[t] * element_ref_milli(side[targets[t]]);
+    // The remainder, one element at a time in vector order (ascending unit id), while
+    // what is left still pays for that element. Bounded: each pass places one or stops.
+    while (left > 0)
     {
         bool progressed = false;
-        for (std::size_t t = 0; t < targets.size() && assigned < to_remove; ++t)
-            if (hit[t] < side[targets[t]].men && seen_men(side[targets[t]]) > 0)
+        for (std::size_t t = 0; t < targets.size() && left > 0; ++t)
+        {
+            const land_combatant& c = side[targets[t]];
+            const int64_t cost = element_ref_milli(c);
+            if (hit[t] < c.men && seen_men(c) > 0 && left >= cost)
             {
                 ++hit[t];
-                ++assigned;
+                left -= cost;
                 progressed = true;
             }
+        }
         if (!progressed)
             break;
     }
@@ -219,10 +263,10 @@ int64_t visible_landed(const std::vector<land_combatant>& side, int64_t landed)
     for (const land_combatant& c : side)
         if (any_fighting ? land_combatant_fighting(c) : c.men > 0)
         {
-            men  += c.men;
+            men  += ref_milli(c); // BL-1748: milli, so the old men x 1000
             seen += seen_men(c);
         }
-    return men > 0 ? landed * seen / (men * 1000) : landed;
+    return men > 0 ? landed * seen / men : landed;
 }
 
 /// Land @p landed milli-hits on @p side. The HP share kills men across the
@@ -275,7 +319,7 @@ void apply_landed(std::vector<land_combatant>& side, int64_t landed, int64_t hp_
     {
         land_combatant& c = side[k];
         const int64_t own  = ready_hits * seen_men(c) / seen;
-        const int64_t cost = static_cast<int64_t>(c.men) * std::max(1, p.readiness_cost);
+        const int64_t cost = ref_milli(c) * std::max(1, p.readiness_cost) / 1000; // BL-1748
         const int64_t num  = own * 1000 + std::max<int64_t>(0, c.ready_carry);
         const int64_t loss = num / cost;
         c.ready_carry = num % cost;
@@ -287,8 +331,11 @@ void apply_landed(std::vector<land_combatant>& side, int64_t landed, int64_t hp_
     {
         land_combatant& c = side[k];
         const int64_t own  = hp_hits * seen_men(c) / seen + std::max<int64_t>(0, c.hp_carry);
-        const int64_t dead = std::min<int64_t>(own / hp_cost, c.men);
-        c.hp_carry = dead < c.men ? own - dead * hp_cost : 0;
+        // BL-1748: read in reference men, landed as ELEMENTS (a tank unit's five
+        // reference men are five tanks; a rifle unit's are a hundred men).
+        int64_t spent = 0;
+        const int64_t dead = std::min<int64_t>(elements_dead(c, own, hp_cost, spent), c.men);
+        c.hp_carry = dead < c.men ? std::max<int64_t>(0, own - spent) : 0;
         c.men     -= static_cast<int>(dead);
     }
 }
@@ -308,8 +355,8 @@ int side_readiness(const std::vector<land_combatant>& side)
     for (const land_combatant& c : side)
         if (c.men > 0)
         {
-            men   += c.men;
-            ready += static_cast<int64_t>(c.men) * clamp_permille(c.readiness);
+            men   += ref_milli(c); // BL-1748: weighted by reference men
+            ready += ref_milli(c) * clamp_permille(c.readiness);
         }
     return men > 0 ? static_cast<int>(ready / men) : 0;
 }
@@ -512,9 +559,9 @@ int withdraw_campaign_battle(campaign_battle_state&        st,
         if (leaving[k].men > 0)
         {
             standing.push_back(k);
-            men += leaving[k].men;
+            men += ref_milli(leaving[k]); // BL-1748: reference milli-men
         }
-    const int removed = static_cast<int>(remove_men(leaving, standing, men * parting / 1000, false));
+    const int removed = static_cast<int>(remove_men(leaving, standing, men * parting / 1000 / 1000, false));
 
     const bool attacker_leaving = (side == withdrawing_side::attacker);
     if (attacker_leaving) st.attacker_strength_permille = side_readiness(leaving);

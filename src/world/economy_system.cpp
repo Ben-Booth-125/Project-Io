@@ -2073,11 +2073,11 @@ void advance_musters_days(world& w, int days, int raised_day_stamp)
         w.units[unit] = unit_component{
             .position = bit->second.tile,
             .owner    = m.owner,
-            .count    = hire_batch_manpower,
+            .count    = row_establishment(m.unit_type), // BL-1748: the class's size
             .type     = m.unit_type,
             .supply_factor_permille = 1000, // raised fully supplied (BL-454)
             .muster_base            = m.base,
-            .establishment          = hire_batch_manpower, // BL-1421: the HP bar's full mark
+            .establishment          = row_establishment(m.unit_type), // BL-1421: the HP bar's full mark
             .kit                    = m.kit, // BL-1434: the design the hire paid for
         };
         // BL-1453 (MILITARY.md § Recon, "Only haste attacks blind"): raised NOW, at the
@@ -2085,6 +2085,7 @@ void advance_musters_days(world& w, int days, int raised_day_stamp)
         // so a raised unit counts toward an opening from the next day on; it has not
         // stood a day before that.
         w.units[unit].tile_since_day = raised_day_stamp;
+        w.units[unit].class_sized    = true; // BL-1748: counted in its class's elements
     }
     w.musters.swap(still);
 }
@@ -4937,7 +4938,10 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
             float kit_per_man = 0.0f;
             for (const float q : refill_goods_per_man(w, u)) // resource order: a fixed sum
                 kit_per_man += q;
-            const float per_recruit = reg.military().recruits.lp_per_recruit + kit_per_man;
+            // BL-1748: per ELEMENT, the authored rate read per reference man, so a whole
+            // unit's refill costs the points it did.
+            const float per_recruit = reg.military().recruits.lp_per_recruit * unit_reference_per_element(u)
+                                    + kit_per_man;
             c.need          += static_cast<float>(pit->planned) * per_recruit;
             c.recruits       = pit->planned; // granted in whole recruits (logistic_points.cpp)
             c.lp_per_recruit = per_recruit;

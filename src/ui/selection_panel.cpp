@@ -2608,7 +2608,7 @@ void draw_battle_side(const world& w, const char* label, entity_id corp,
         if (uit == w.units.end() || uit->second.count <= 0)
             continue;
         const unit_component& u = uit->second;
-        ImGui::Text("%d men", u.count);
+        ImGui::Text("%d %s", u.count, unit_element_noun(u, u.count)); // BL-1748: men, tanks, guns
         ImGui::SameLine();
         ImGui::TextDisabled("x %.2f quality x %.2f supply = %lld",
                             roster_type_quality_permille(u.type) / 1000.0f,
@@ -5534,7 +5534,7 @@ void draw_nation_selection_body(const world& w, const recipe_registry& reg, cons
         int units = 0;
         long long men = 0;
         for (const auto& [uid, u] : w.units)
-            if (u.owner == nid && u.count > 0) { ++units; men += u.count; }
+            if (u.owner == nid && u.count > 0) { ++units; men += unit_personnel(u); } // BL-1748: crews count
         ImGui::Text("Army %d %s, %lld men", units, units == 1 ? "unit" : "units", men);
         ImGui::Text("Treasury %s", fmt::credits(n.treasury).c_str());
     }

@@ -127,7 +127,7 @@ artillery_day_tick run_artillery_day(world& w, const recipe_registry& reg, const
         const int64_t raw = (int64_t{bs.soft} * (1000 - hardness) + int64_t{bs.hard} * hardness) / 1000;
         const int landed = (artillery_traits(b) & k_art_precision) != 0 ? ap.precision_landed_permille
                                                                         : ap.landed_permille;
-        int64_t hits = raw * int64_t{b.count} * std::max(1, land.rounds_per_day);
+        int64_t hits = raw * unit_reference_men_milli(b) / 1000 * std::max(1, land.rounds_per_day); // BL-1748
         hits = hits * std::max(0, land.day_damage_permille) / 1000;
         hits = hits * std::clamp(ap.strike_share_permille, 0, 1000) / 1000;
         hits = hits * std::clamp(landed, 0, 1000) / 1000;
@@ -146,12 +146,15 @@ artillery_day_tick run_artillery_day(world& w, const recipe_registry& reg, const
         const int64_t hp_part = st.hits * land.hp_share_permille / 1000;
         int64_t hp_bank = bank.first + hp_part;
         int64_t rd_bank = bank.second + (st.hits - hp_part);
-        const int64_t men = std::min<int64_t>(hp_bank / std::max(1, land.hp_cost), t.count);
-        hp_bank -= men * std::max(1, land.hp_cost);
-        const int before = t.count;
+        // BL-1748: the bank is read in REFERENCE men and kills elements; the readiness
+        // half is priced per reference man of the unit before the kill.
+        const int64_t per_permille = land_readiness_per_permille(t, land.readiness_cost);
+        const int64_t ref_before = unit_reference_men_milli(t);
+        const int64_t men = land_bank_kill(t, hp_bank, land.hp_cost);
         t.count -= static_cast<int>(men);
+        // BL-1748: what sentiment and war exhaustion weigh is reference men, not elements.
+        const int ref_lost = static_cast<int>((ref_before - unit_reference_men_milli(t)) / 1000);
         out.men_killed += static_cast<int>(men);
-        const int64_t per_permille = int64_t{std::max(1, land.readiness_cost)} * std::max(1, before);
         const int64_t rd_loss = rd_bank * 1000 / per_permille;
         if (rd_loss > 0)
         {
@@ -162,8 +165,11 @@ artillery_day_tick run_artillery_day(world& w, const recipe_registry& reg, const
         bank.second = static_cast<int32_t>(std::clamp<int64_t>(rd_bank, 0, 1 << 30));
         if (men > 0)
         {
-            note_battle_losses(w, st.firer, t.owner, 0, static_cast<int>(men)); // force_used
-            out.losses.push_back({ st.firer, t.owner, static_cast<int>(men) });
+            if (ref_lost > 0)
+            {
+                note_battle_losses(w, st.firer, t.owner, 0, ref_lost); // force_used
+                out.losses.push_back({ st.firer, t.owner, ref_lost });
+            }
         }
     }
     return out;

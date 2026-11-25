@@ -511,10 +511,77 @@ land_combat_stats unit_land_stats(const unit_component& u);
 /// vehicles two quarters. An unknown row musters as infantry.
 int muster_days_for(uint16_t roster_type);
 
-/// The batch size one hire raises — matches the campaign's original unit stub. Shared
-/// by hire_unit (corp_command.cpp) and the muster pass that raises the unit
-/// (economy_system.cpp, BL-1435).
-inline constexpr int hire_batch_manpower = 50;
+/// The unit size every per-head rate, and every per-man combat number, was authored
+/// at: the campaign's original 50-man unit. A unit's REFERENCE MEN are its elements x
+/// this over its establishment (`unit_reference_men_milli`), so a full unit of any
+/// class counts exactly this many (BL-1748; MILITARY.md § The unit model).
+inline constexpr int hire_batch_manpower = k_land_reference_men;
+inline constexpr int k_reference_men     = k_land_reference_men;
+
+/// BL-1748 (Ben, 2026-11-25; MILITARY.md § The unit model): a land class's size. A
+/// unit's `count` is its ELEMENTS (men for the foot classes, else vehicles, guns or
+/// launchers); a hire raises `establishment` of them in `subunits` equal sub-units,
+/// and spends `recruits_per_element` recruits for each (a vehicle's crew).
+struct land_class_size
+{
+    int         establishment        = k_reference_men;
+    int         subunits             = 5;
+    int         recruits_per_element = 1;
+    const char* element              = "men";  ///< Plural noun, for surfaces.
+    const char* element_one          = "man";  ///< Singular.
+};
+
+/// The authored size of @p c. `none` keeps the reference size (a ship ashore).
+const land_class_size& land_class_size_of(land_class c);
+/// The size of roster row @p roster_type, through `land_class_for`. An unknown row
+/// sizes as infantry, as it fights.
+const land_class_size& row_size(uint16_t roster_type);
+/// Elements a hire of @p roster_type raises: its class's establishment.
+inline int row_establishment(uint16_t roster_type) { return row_size(roster_type).establishment; }
+/// Recruits a hire of @p roster_type spends: establishment x recruits per element.
+inline int row_hire_recruits(uint16_t roster_type)
+{
+    const land_class_size& s = row_size(roster_type);
+    return s.establishment * s.recruits_per_element;
+}
+
+/// @p u's REFERENCE MEN in milli-men: count x k_reference_men x 1000 / its recorded
+/// establishment. A unit with NO recorded establishment (a fixture, a pre-BL-1421
+/// save) counts its count directly (count x 1000), the reading it always had. Every
+/// per-head rate and every per-man combat number reads this, never `count`.
+/// BL-1748: the elements per 50 reference men for @p u - its CLASS's establishment, so a
+/// class-sized unit of any size (a 4000-man garrison, a 600-man remnant) reads
+/// elements x 50 / this reference men. 0 when its count IS reference men: the unit is not
+/// `class_sized` (a fixture, a unit from a stream before v102), or records no establishment.
+int unit_scale_establishment(const unit_component& u);
+int64_t unit_reference_men_milli(const unit_component& u);
+/// The same as a float in men, for the float economy readers.
+float unit_reference_men(const unit_component& u);
+/// Recruits one element of @p u takes (a vehicle's crew). A unit with no recorded
+/// establishment reads 1, as it always did.
+int unit_recruits_per_element(const unit_component& u);
+/// Reference men one element of @p u stands for: k_reference_men / establishment, or
+/// 1 with none recorded. A per-recruit rate that must keep its per-unit total (the
+/// refill's Logistic Points) is scaled by this.
+float unit_reference_per_element(const unit_component& u);
+/// BL-1748: the HP half of a banked hit from outside the round (an air strike, a
+/// bombardment): the elements of @p u that @p hp_bank milli-hits kill at @p hp_cost
+/// milli-hits a REFERENCE man, capped at its count; @p hp_bank keeps the remainder.
+/// With no establishment recorded an element is a reference man, as it always was.
+int64_t land_bank_kill(const unit_component& u, int64_t& hp_bank, int hp_cost);
+/// The readiness half's denominator: milli-hits that spend one per-mille of @p u's
+/// readiness, `readiness_cost` per REFERENCE man (count, with none recorded).
+int64_t land_readiness_per_permille(const unit_component& u, int readiness_cost);
+/// BL-1748: @p u's PERSONNEL - its elements x each element's recruits (a tank's crew),
+/// the headcount a sum across classes prints. Its count, with no establishment recorded.
+int64_t unit_personnel(const unit_component& u);
+/// Its establishment's personnel: what `unit_personnel` reads at full.
+int64_t unit_personnel_full(const unit_component& u);
+/// The noun @p u's count is in ("men", "tanks", "guns"), singular when @p n is 1.
+const char* unit_element_noun(const unit_component& u, int64_t n);
+/// Elements of @p u that @p ref_men reference men stand for (floor), for damage
+/// read in reference men (an air strike, a bombardment) landing as elements.
+int64_t unit_elements_for_reference_men(const unit_component& u, int64_t ref_men);
 
 /// BL-1437 (obsolete unit types): a row starts obsolete when it sits below the modern
 /// band — Recruit opens on the modern types (Ben, 2026-10-27).

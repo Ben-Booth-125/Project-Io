@@ -28,12 +28,12 @@ inline constexpr int k_recruit_rate_max = 1000;
 
 struct recruit_params
 {
-    /// Land recruits one completed, running `military_base` makes a quarter. 50 is one
-    /// hire's men (`hire_batch_manpower`): a base sustains one new unit a quarter, the
-    /// muster queue's own cadence.
+    /// Land recruits one completed, running `military_base` makes a quarter. 1000 is one
+    /// rifle unit's men (BL-1748, `row_hire_recruits`): a base sustains one new rifle unit
+    /// a quarter, the muster queue's own cadence.
     /// BL-1642 (the tick is a month): authored a QUARTER and granted month by month by
-    /// `quarter_count_this_tick` (16, 17, 17), so a quarter makes exactly 50.
-    int land_per_base = 50;
+    /// `quarter_count_this_tick` (333, 333, 334), so a quarter makes exactly 1000.
+    int land_per_base = 1000;
     /// Air recruits one completed, running `airbase` makes a quarter. 20 is a fighter
     /// wing's crew (`air_class_stats::crew`): an airbase sustains about one wing a quarter.
     int air_per_base = 20; // a quarter; granted 6, 7, 7 over its months

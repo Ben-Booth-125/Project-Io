@@ -1,4 +1,5 @@
 #include "nation_ai.hpp"
+#include "unit_roster.hpp" // BL-1748: unit_reference_men
 
 #include "components.hpp"
 #include "economy_system.hpp" // BL-1335: economy_report (the tax scorer's budget read)
@@ -406,7 +407,7 @@ force_tables build_force(const world& w, const raster_map& r, const nation_ai_pa
         if (uc.count <= 0)
             continue;
         const float supply = static_cast<float>(uc.supply_factor_permille) / 1000.0f;
-        const float raw    = p.force_scale * static_cast<float>(uc.count) * supply;
+        const float raw    = p.force_scale * unit_reference_men(uc) * supply; // BL-1748: reference men
         if (raw <= 0.0f)
             continue;
 

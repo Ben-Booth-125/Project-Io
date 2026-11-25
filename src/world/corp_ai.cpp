@@ -2957,7 +2957,8 @@ float goods_at_price(const world& w, entity_id nation, const std::array<float, r
     return total;
 }
 
-/// The running cost of ONE land unit of @p heads men: its wage and its goods at posted prices.
+/// The running cost of ONE land unit of @p heads REFERENCE men (BL-1748: a full unit of any
+/// class is k_reference_men): its wage and its goods at posted prices.
 /// BL-1678 (Ben, 2026-11-19): the goods are what the unit BUYS - a month's peace drain of its
 /// four carried stocks (`carried_month_drain`), turned into goods by the one conversion the
 /// monthly draw uses (`carried_stock_goods`), at the base kit a hire of this row takes.
@@ -2995,10 +2996,10 @@ theatre_cost nation_running_by_theatre(const world& w, const recipe_registry& re
     theatre_cost c;
     for (const auto& [uid, u] : w.units)
         if (u.owner == nation && u.count > 0)
-            c.land += land_unit_running(w, reg, nation, u.type, u.count);
+            c.land += land_unit_running(w, reg, nation, u.type, static_cast<int>((unit_reference_men_milli(u) + 500) / 1000));
     for (const muster_order& m : w.musters)
         if (m.owner == nation)
-            c.land += land_unit_running(w, reg, nation, m.unit_type, hire_batch_manpower);
+            c.land += land_unit_running(w, reg, nation, m.unit_type, k_reference_men); // a full unit
     for (const auto& [wid, wg] : w.wings)
         if (wg.owner == nation)
             c.air += wing_running(w, reg, nation, wg.type);
@@ -3007,7 +3008,7 @@ theatre_cost nation_running_by_theatre(const world& w, const recipe_registry& re
         {
             c.sea += ship_running(w, reg, nation, s.type);
             for (const auto& [uid, u] : s.aboard)
-                c.land += land_unit_running(w, reg, nation, u.type, u.count);
+                c.land += land_unit_running(w, reg, nation, u.type, static_cast<int>((unit_reference_men_milli(u) + 500) / 1000));
         }
     return c;
 }
@@ -3405,7 +3406,7 @@ void score_nation_bunkers(world& w, const recipe_registry& reg, entity_id nation
                 && std::binary_search(border_provs.begin(), border_provs.end(), p);
         }
         if (cand)
-            men[u.position] += u.count;
+            men[u.position] += static_cast<int>(unit_reference_men_milli(u) / 1000); // BL-1748
     }
     if (men.empty())
         return;

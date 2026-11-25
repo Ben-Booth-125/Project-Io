@@ -2195,6 +2195,15 @@ struct unit_component
     /// a key of `world::army_groups`, or null for none. One group at most. Set only by
     /// `set_army_group` (army_groups.hpp). Saved (the v101 section) and hashed only when set.
     entity_id army_group = null_entity;
+
+    /// BL-1748 (MILITARY.md § The unit model, Ben 2026-11-25): true when `count` and
+    /// `establishment` are in the CLASS'S ELEMENTS (a rifle unit 1000 men, a tank unit 50
+    /// tanks) - every unit a muster, an opening force or a garrison raises. False (the
+    /// default, a fixture, a unit from a stream before v102): they are REFERENCE men, as
+    /// every land unit's were before the class sizes. Either way the unit costs and fights
+    /// in reference men (`unit_reference_men_milli`). Saved (the v102 section) and hashed
+    /// only when set.
+    bool class_sized = false;
 };
 
 /// BL-1737 (MILITARY.md § Army groups): a named, lasting set of one nation's land units.

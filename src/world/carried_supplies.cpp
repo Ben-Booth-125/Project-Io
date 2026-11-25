@@ -217,7 +217,9 @@ std::array<float, resource_count> carried_stock_goods(const world& w, const carr
                                                       int equip, int fuel)
 {
     std::array<float, resource_count> out{};
-    const float men = static_cast<float>(std::max(0, u.count));
+    // BL-1748: the fills are per REFERENCE man, so a full unit of any class buys what a
+    // 50-man unit did (MILITARY.md § The unit model, "Only the people grow").
+    const float men = unit_reference_men(u);
     if (men <= 0.0f)
         return out;
     const auto frac = [](int pm) { return static_cast<float>(std::max(0, pm)) / 1000.0f; };

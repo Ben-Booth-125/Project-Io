@@ -8673,6 +8673,73 @@
      "verified": "2026-11-14"
     }
    ]
+  },
+  {
+   "brief": "land-unit-establishment",
+   "title": "BL-1748 - Land units sized by class (MILITARY.md § The unit model)",
+   "difficulty": 3,
+   "importance": "A",
+   "evaluated_difficulty": 3,
+   "status": "open",
+   "written": "2026-11-25",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A land unit's establishment, sub-units and recruits per element are its land class's (MILITARY.md § The unit model table); a hire, a muster, an opening unit and a garrison raise it full.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "muster_queue Q2b (a muster raises its class establishment, flagged); recruits_harness R4b (hire = establishment x recruits per element); save_roundtrip PK; capital_military_base totals identical to baseline over 28 seeds (garrisons class-sized, 649 chest cuts as before).",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R2",
+     "text": "A full unit of any class costs per month exactly what a 50-man unit of its row did: credit upkeep, rations, ordnance, fuel and kit fills, refill kit and the Logistic Points of supply and refill, read through reference men.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "unit_upkeep U15a-c: a full class-sized unit of every land class draws the credits and goods, and has the strength, of a 50-man unit of its row; half strength draws half. U14a/b fail identically on the baseline (pre-existing).",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R3",
+     "text": "A hire spends establishment x recruits-per-element from the land pool and is refused before money moves when short; a base makes 1000 land recruits a quarter; the opening pool is 4000; a refill draws an element's recruits per element regained.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "recruits_harness all pass (R4 hire spends and refuses before money moves, R11 refund, R12 sea pool untouched); land_per_base 1000 and the 4000 opening pool in economy.lua / world_gen.lua.",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R4",
+     "text": "The land round fights in reference men: two full units of any classes fight the battle two 50-man units of those rows fought (same days, same readiness curve), and losses land as elements; a combatant with no establishment set fights exactly as before (every existing harness row unchanged).",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness 55/55: C1-C8 unchanged (no establishment recorded fights exactly as before), C9 per class: same end, same day within two, same share left within 4/100, exact at establishment 50. war_harness, tile_contact, unit_march, fronts, army_groups all pass.",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R5",
+     "text": "Damage from outside the round (air strike, missile, artillery bombardment) removes reference men converted to the target's elements.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "artillery_harness and missile_harness all pass; air_combat_harness fails the same 9 AI rows as the baseline, none new. Losses reported to sentiment and war exhaustion are reference men (sentiment_harness, war_join_harness pass).",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R6",
+     "text": "v102 saves which land units count their class's elements (class_sized); a v101 stream reads with none, each unit counting reference men and so fighting and costing exactly as it did; the recruit pools are not scaled (NR-1268 item 9); save round trip and determinism hold.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "save_roundtrip PK (flag round-trips, moves state_hash, v101 strict prefix reads unflagged, malformed section refused whole) plus every prefix-sum harness (base, prospecting, space_*, station, province_names, carried_supplies) pass; world_determinism passes; refit_units, unit_designs (baseline U5g only) pass.",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R7",
+     "text": "Every surface that prints a land unit's count names its element (men, tanks, guns, launchers), and the military ledger's recruit refusal reads the new numbers.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "GUI builds (build_app.bat BUILD_OK). Live click on the unit card, group element and military ledger owed: the element nouns are untested in the running app.",
+     "verified": "2026-11-25"
+    }
+   ]
   }
  ]
 }

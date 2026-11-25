@@ -315,13 +315,14 @@ const roster_row* row_or_null(uint16_t roster_type)
 unit_upkeep_draw resolve_unit_upkeep(const unit_component& u, const unit_upkeep_params& p)
 {
     unit_upkeep_draw d;
-    const int heads = (u.count > 0) ? u.count : 0;
-    if (heads == 0)
+    if (u.count <= 0)
         return d;
 
     const roster_row* row  = row_or_null(u.type);
     const int         powr = row ? row->power_mod : 0;
-    const float       n    = static_cast<float>(heads);
+    // BL-1748: the rates are per REFERENCE man, so a full unit of any class pays what
+    // a 50-man unit of its row paid (MILITARY.md § The unit model, "Only the people grow").
+    const float       n    = unit_reference_men(u);
 
     d.credits = n * (p.credits_per_head
                      + p.credits_per_head_per_power * static_cast<float>(powr));
@@ -353,7 +354,8 @@ int64_t unit_strength(const world& w, const unit_component& u)
     if (u.count <= 0)
         return 0;
 
-    const int64_t heads   = static_cast<int64_t>(u.count);
+    // BL-1748: reference men, milli - a full unit of any class reads as 50 heads.
+    const int64_t heads_milli = unit_reference_men_milli(u);
     const int64_t quality = static_cast<int64_t>(roster_type_quality_permille(u.type));
     // BL-1452: the CARRIED STOCKS, as the land round reads them (`carried_attack_permille`:
     // ammunition x equipment, the flat hunger step) - so a scorer sees a starving,
@@ -363,7 +365,7 @@ int64_t unit_strength(const world& w, const unit_component& u)
     // count x (quality/1000) x (carried/1000) x 100, evaluated as ONE integer
     // expression so there is no rounding step in the middle. At quality 1000 and
     // full stocks this is exactly count * 100 (the documented scale anchor).
-    return heads * quality * supply / 10000;
+    return heads_milli * quality * supply / 10000000;
 }
 
 army_stack_entry unit_to_stack_entry(const world& w, const unit_component& u)
@@ -381,7 +383,7 @@ army_stack_entry unit_to_stack_entry(const world& w, const unit_component& u)
     // matchup already expects it. Putting quality in both would square it
     // against unit_strength.
     const int64_t supply = std::clamp<int64_t>(u.supply_factor_permille, 0, 1000);
-    const int64_t heads  = (u.count > 0) ? static_cast<int64_t>(u.count) : 0;
+    const int64_t heads  = unit_reference_men_milli(u) / 1000; // BL-1748: reference men
     e.count   = static_cast<int>(heads * supply / 1000);
     e.type_power_mod = row ? row->power_mod : 0;
     return e;
@@ -424,6 +426,118 @@ const land_combat_stats& land_class_stats(land_class c)
 {
     const auto i = static_cast<std::size_t>(c);
     return k_land_stats[i < k_land_stats.size() ? i : static_cast<std::size_t>(land_class::none)];
+}
+
+namespace {
+
+// BL-1748 (Ben, 2026-11-25; MILITARY.md § The unit model, the table): design data,
+// beside the class stats. Foot classes count men (their trucks and fighting
+// vehicles are equipment); a vehicle's recruits are its crew.
+const std::array<land_class_size, land_class_count> k_land_sizes = {{
+    // establishment, sub-units, recruits/element, element, one
+    { 1000, 10, 1, "men",       "man"      }, // infantry
+    { 1000, 10, 1, "men",       "man"      }, // motorised
+    { 1000, 10, 1, "men",       "man"      }, // mechanised
+    {   50,  5, 4, "tanks",     "tank"     }, // armour
+    {   50,  5, 3, "vehicles",  "vehicle"  }, // light armour
+    {   24,  4, 8, "guns",      "gun"      }, // artillery
+    {   12,  4, 6, "launchers", "launcher" }, // air defence
+    {   k_reference_men, 5, 1, "men", "man" }, // none: a ship ashore keeps the reference size
+}};
+
+} // namespace
+
+const land_class_size& land_class_size_of(land_class c)
+{
+    const auto i = static_cast<std::size_t>(c);
+    return k_land_sizes[i < k_land_sizes.size() ? i : static_cast<std::size_t>(land_class::none)];
+}
+
+const land_class_size& row_size(uint16_t roster_type)
+{
+    const roster_row* row = row_or_null(roster_type);
+    return land_class_size_of(row ? land_class_for(*row) : land_class::infantry);
+}
+
+int unit_scale_establishment(const unit_component& u)
+{
+    // A unit not counted in its class's elements (a fixture, a unit from a stream before
+    // v102) counts reference men, as every land unit did.
+    if (!u.class_sized || u.establishment <= 0)
+        return 0;
+    return row_establishment(u.type);
+}
+
+int64_t unit_reference_men_milli(const unit_component& u)
+{
+    const int64_t men = std::max(0, u.count);
+    const int     est = unit_scale_establishment(u);
+    if (est <= 0)
+        return men * 1000;
+    return men * k_reference_men * 1000 / est;
+}
+
+float unit_reference_men(const unit_component& u)
+{
+    return static_cast<float>(unit_reference_men_milli(u)) / 1000.0f;
+}
+
+int unit_recruits_per_element(const unit_component& u)
+{
+    if (unit_scale_establishment(u) <= 0)
+        return 1;
+    return std::max(1, row_size(u.type).recruits_per_element);
+}
+
+float unit_reference_per_element(const unit_component& u)
+{
+    const int est = unit_scale_establishment(u);
+    if (est <= 0)
+        return 1.0f;
+    return static_cast<float>(k_reference_men) / static_cast<float>(est);
+}
+
+int64_t land_bank_kill(const unit_component& u, int64_t& hp_bank, int hp_cost)
+{
+    const int64_t cost = std::max(1, hp_cost);
+    const int64_t ref  = std::max<int64_t>(0, hp_bank) / cost;
+    const int64_t el   = std::min<int64_t>(unit_elements_for_reference_men(u, ref), std::max(0, u.count));
+    const int64_t est = unit_scale_establishment(u);
+    hp_bank -= est > 0 ? el * k_reference_men * cost / est : el * cost;
+    return el;
+}
+
+int64_t land_readiness_per_permille(const unit_component& u, int readiness_cost)
+{
+    return std::max<int64_t>(1, int64_t{std::max(1, readiness_cost)} * unit_reference_men_milli(u) / 1000);
+}
+
+int64_t unit_personnel(const unit_component& u)
+{
+    return int64_t{std::max(0, u.count)} * unit_recruits_per_element(u);
+}
+
+int64_t unit_personnel_full(const unit_component& u)
+{
+    return int64_t{std::max(0, unit_establishment(u))} * unit_recruits_per_element(u);
+}
+
+const char* unit_element_noun(const unit_component& u, int64_t n)
+{
+    if (unit_scale_establishment(u) <= 0)
+        return n == 1 ? "man" : "men";
+    const land_class_size& s = row_size(u.type);
+    return n == 1 ? s.element_one : s.element;
+}
+
+int64_t unit_elements_for_reference_men(const unit_component& u, int64_t ref_men)
+{
+    if (ref_men <= 0)
+        return 0;
+    const int64_t est = unit_scale_establishment(u);
+    if (est <= 0)
+        return ref_men;
+    return ref_men * est / k_reference_men;
 }
 
 land_class land_class_for(const roster_row& r)

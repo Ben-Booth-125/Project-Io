@@ -90,6 +90,7 @@ std::vector<land_combatant> build_combatants(const world& w, const std::vector<e
         land_combatant c;
         c.unit      = uid;
         c.men       = u.count;
+        c.establishment = unit_scale_establishment(u); // BL-1748: the class's scale, 0 = count is reference men
         c.readiness = std::clamp(u.readiness_permille, 0, 1000);
         c.morale    = std::clamp(u.morale_permille, 0, 1000);
         // BL-1452: the round reads the CARRIED stocks, not the supply factor (which
@@ -119,19 +120,22 @@ std::vector<land_combatant> build_combatants(const world& w, const std::vector<e
 /// destroy men. `battle_engagement_harness` asserts it.
 int write_back(world& w, const std::vector<land_combatant>& side)
 {
-    int removed = 0;
+    // BL-1748: the losses are REFERENCE men (what sentiment and war exhaustion weigh), the
+    // unit's count its class's elements. Summed in milli so a few riflemen still count.
+    int64_t removed_milli = 0;
     for (const land_combatant& c : side)
     {
         const auto it = w.units.find(c.unit);
         if (it == w.units.end())
             continue;
-        removed += std::max(0, it->second.count - c.men);
+        const int64_t before = unit_reference_men_milli(it->second);
         it->second.count              = std::max(0, c.men);
+        removed_milli += std::max<int64_t>(0, before - unit_reference_men_milli(it->second));
         it->second.readiness_permille = std::clamp(c.readiness, 0, 1000);
         it->second.battle_ready_carry = static_cast<int32_t>(std::clamp<int64_t>(c.ready_carry, 0, 1 << 30));
         it->second.battle_hp_carry    = static_cast<int32_t>(std::clamp<int64_t>(c.hp_carry, 0, 1 << 30));
     }
-    return removed;
+    return static_cast<int>(removed_milli / 1000);
 }
 
 /// True iff a side can START a fight: at least one unit with men and readiness.

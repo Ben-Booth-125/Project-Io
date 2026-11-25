@@ -894,7 +894,17 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// other group, ids strictly ascending; at most 99 groups an owner. Refused whole otherwise.
 /// v100 is a STRICT PREFIX of v101 and is read too (`k_world_save_version_pre_army_groups`),
 /// as a world with no army group (v99 and older as well).
-inline constexpr uint32_t world_save_version = 101;
+/// **102 (BL-1748; MILITARY.md § The unit model) - A LAND UNIT IS SIZED BY ITS CLASS.**
+/// Appended last, after v101's army groups, after a u32 count: the id of every land unit,
+/// standing (`world::units`) or aboard a ship, whose count is in its class's elements
+/// (`unit_component::class_sized`), ascending - 4 bytes each. Untrusted: ids strictly
+/// ascending, each a land unit in the stream recording an establishment. Refused whole
+/// otherwise. v101 is a STRICT
+/// PREFIX of v102 and is read too (`k_world_save_version_pre_land_establishment`), as a
+/// world whose units all count reference men - each fights and costs exactly as it did,
+/// and reads "50 men" where a unit raised now reads its class's elements (v100 and older
+/// as well). The recruit pools are not scaled.
+inline constexpr uint32_t world_save_version = 102;
 
 /// BL-1637: the first version carrying the pad-boost section (see above).
 inline constexpr uint32_t k_world_save_version_launch_boost = 96;
@@ -910,6 +920,12 @@ inline constexpr uint32_t k_world_save_version_army_groups = 101;
 
 /// BL-1737: v100, a strict prefix of v101.
 inline constexpr uint32_t k_world_save_version_pre_army_groups = k_world_save_version_army_groups - 1;
+
+/// BL-1748: the first version whose land units are sized by class (see above).
+inline constexpr uint32_t k_world_save_version_land_establishment = 102;
+
+/// BL-1748: v101, a strict prefix of v102 - no land unit counts its class's elements.
+inline constexpr uint32_t k_world_save_version_pre_land_establishment = k_world_save_version_land_establishment - 1;
 
 /// BL-1637: v95, a strict prefix of v96.
 inline constexpr uint32_t k_world_save_version_pre_launch_boost = k_world_save_version_launch_boost - 1;
@@ -1282,6 +1298,7 @@ inline constexpr bool world_stream_has_province_names(uint32_t v) { return v >= 
 inline constexpr bool world_stream_has_unit_stocks(uint32_t v) { return v >= k_world_save_version_unit_stocks && !world_stream_is_space_line(v); }
 /// BL-1737: from v101 the stream ends with the army groups section.
 inline constexpr bool world_stream_has_army_groups(uint32_t v) { return v >= k_world_save_version_army_groups && !world_stream_is_space_line(v); }
+inline constexpr bool world_stream_has_class_sized(uint32_t v) { return v >= k_world_save_version_land_establishment && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1622,6 +1639,12 @@ std::size_t world_save_unit_stocks_section_bytes(const world& w);
 
 /// BL-1737, VERIFICATION ONLY: the v100 stream shape - no army groups section.
 void write_world_snapshot_pre_army_groups(const world& w, std::ostream& out);
+
+/// BL-1748, VERIFICATION ONLY: the v101 stream shape - no class-sized section.
+void write_world_snapshot_pre_land_establishment(const world& w, std::ostream& out);
+
+/// BL-1748: the v102 section's bytes (4 + 4 per class-sized land unit, standing or aboard).
+std::size_t world_save_class_sized_section_bytes(const world& w);
 
 /// BL-1737: the v101 section's bytes (4 + per group with a member 16 + 4 per member).
 std::size_t world_save_army_group_section_bytes(const world& w);

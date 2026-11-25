@@ -4,6 +4,7 @@
 
 #include "front_view.hpp"
 #include "ui_state.hpp"
+#include "world/unit_roster.hpp" // BL-1748: element nouns, personnel
 #include "world/army_groups.hpp"
 #include "world/world.hpp"
 
@@ -24,8 +25,8 @@ army_group_stats army_group_stats_of(const world& w, entity_id group)
     for (const entity_id uid : members)
     {
         const unit_component& u = w.units.at(uid);
-        s.men           += u.count;
-        s.establishment += unit_establishment(u);
+        s.men           += unit_personnel(u);      // BL-1748: a group mixes classes, so
+        s.establishment += unit_personnel_full(u); // it counts personnel (crews included)
         tiles.insert(u.position);
         owner = u.owner;
         if (uid == members.front())

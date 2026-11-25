@@ -836,11 +836,15 @@ economy = {
         -- one head taken from the population centres of the base's province, largest
         -- first. They go to the nation's one land pool and one air pool, each capped at
         -- 15 quarters of its theatre's output. A hire spends its men (a land unit's
-        -- 50, `hire_batch_manpower`) or its crew (air.classes.*.crew); a unit below its
+        -- establishment x recruits per element: 1000 for a rifle unit, 200 for a tank unit,
+        -- BL-1748) or its crew (air.classes.*.crew); a unit below its
         -- full men refills from the land pool, each recruit costing `lp_per_recruit`
         -- Logistic Points at the unit's paying road, as its supply does. The same
         -- numbers are the C++ defaults (src/world/recruit_params.hpp).
-        --   land_per_base 50: one hire's men a quarter, the muster queue's own cadence.
+        --   land_per_base 1000: one rifle unit's men a quarter (BL-1748, Ben 2026-11-25:
+        --                     50 before, when a unit was 50 men), the muster queue's cadence.
+        --   lp_per_recruit is read per REFERENCE man (unit_reference_per_element), so a
+        --                     whole unit's refill costs the points it did at 50 men.
         --   air_per_base  20: a fighter wing's crew a quarter.
         --   lp_per_recruit 1: one point admits one unit of cargo (LOGISTICS.md); a
         --                     recruit is priced as one unit of it.
@@ -848,10 +852,10 @@ economy = {
         --                     recruits into the nation's one sea pool (cap 15 quarters).
         --                     20 matches an airbase; a ship's hire spends the pool.
         -- Per QUARTER (BL-1642: the tick is a month). Each month grants its share of
-        -- the quarter's rate (quarter_count_this_tick: 50 -> 16, 17, 17; 20 -> 6, 7, 7),
-        -- so a quarter makes exactly 50 / 20 / 20 and the cap stays fifteen quarters.
+        -- the quarter's rate (quarter_count_this_tick: 20 -> 6, 7, 7), so a quarter makes
+        -- exactly 1000 / 20 / 20 and the cap stays fifteen quarters.
         recruits = {
-            land_per_base  = 50,
+            land_per_base  = 1000,
             air_per_base   = 20,
             sea_per_port   = 20,
             lp_per_recruit = 1.0,

@@ -4,6 +4,7 @@
 #include "player_side.hpp" // is_player_side
 #include "presentation.hpp"
 
+#include "world/unit_roster.hpp" // BL-1748: element nouns, personnel
 #include "world/air_combat.hpp" // wing_stats, wing_class
 
 #include <algorithm>
@@ -392,7 +393,8 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
                                  const std::vector<entity_id>& group)
 {
     acc hp, ready, morale, food, ammo, equip, soft, hard, def, brk, hardness, recon, stealth, speed;
-    int est_sum = 0, men_sum = 0;
+    long long est_sum = 0, men_sum = 0; // BL-1748: elements for one unit, personnel for a group
+    const char* noun = "men";
     bool own = false;
     for (const entity_id uid : group)
     {
@@ -405,8 +407,17 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
             own = true;
             const int est = unit_establishment(u);
             hp.add(u.count, est > 0 ? static_cast<double>(u.count) / est : 0.0);
-            men_sum += u.count;
-            est_sum += est;
+            if (group.size() == 1)
+            {
+                men_sum += u.count;
+                est_sum += est;
+                noun = unit_element_noun(u, est);
+            }
+            else
+            {
+                men_sum += unit_personnel(u);
+                est_sum += unit_personnel_full(u);
+            }
             ready.add(u.readiness_permille, share_of(u.readiness_permille));
             morale.add(u.morale_permille, share_of(u.morale_permille));
             food.add(u.food_permille, share_of(u.food_permille));
@@ -444,7 +455,8 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
     if (own)
     {
         char buf[48];
-        std::snprintf(buf, sizeof buf, single ? "%d of %d men" : "%d of %d men in all", men_sum, est_sum);
+        if (single) std::snprintf(buf, sizeof buf, "%lld of %lld %s", men_sum, est_sum, noun);
+        else        std::snprintf(buf, sizeof buf, "%lld of %lld men in all", men_sum, est_sum);
         cond.cells[0].detail = buf + (single ? std::string() : std::string(". ") + cond.cells[0].detail);
     }
     out.push_back(std::move(cond));

@@ -8,7 +8,13 @@
 // with it (campaign_battle.hpp, which world.hpp includes). Pulling the roster
 // header into world.hpp would leak its forward declarations into every TU.
 
-/// One class's numbers, PER MAN PER ROUND, in milli-hits (attacks, defence,
+/// BL-1748 (MILITARY.md § The unit model): the unit size every per-man number below was
+/// authored at - the campaign's original 50-man unit. A unit's REFERENCE men are its
+/// elements x this over its establishment, and the round reads every per-man number per
+/// reference man, so a full unit of any class fights as a 50-man unit did.
+inline constexpr int k_land_reference_men = 50;
+
+/// One class's numbers, PER (REFERENCE) MAN PER ROUND, in milli-hits (attacks, defence,
 /// breakthrough) and per-mille (hardness). Authored data; the scale is set by the
 /// round's own params (campaign_battle_params), which are tuned against it.
 struct land_combat_stats
