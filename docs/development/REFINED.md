@@ -1,5 +1,17 @@
 # REFINED — active worklist
 
+## BL-1749 (sub-unit battles) — opened 2026-11-25
+
+Ben, 2026-11-25: hits land sub-unit to sub-unit under today's totals; 2:1 about 30 days, 3:1
+about 15. Requirements: subunit-battles.
+
+- [x] Sub-unit state on units and combatants (elements, readiness pool); v103 save; hashed when held.
+- [x] The line: readiness and deaths front first, fallen back at zero, rally from the back, refit the emptiest.
+- [x] Out of contact the sub-units level and rejoin the line.
+- [x] The day record per battle, saved, copied onto the concluded dispatch.
+- [x] Rout line 1500 → 3000: parity 51, 1.5:1 92, 2:1 35, 3:1 14 days.
+- [x] Harnesses (C4, C10, D6c-e, save round trip PL, prefix sums), cold review and its fixes. C5 held failing for Ben (NR-1268 item 12).
+
 ## BL-1748 (land unit establishment) — opened 2026-11-25
 
 Ben, 2026-11-25: a rifle unit is 1000 men in ten sub-units, a tank unit 50 tanks in five; costs and

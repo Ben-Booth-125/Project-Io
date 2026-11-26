@@ -2895,6 +2895,52 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
             w_id(out, uid);
     }
     // ===== END BL-1748 =====
+    // ===== BEGIN BL-1749 (v103): THE SUB-UNITS AND THE DAY RECORDS, the last section =====
+    if (world_stream_has_sub_units(version))
+    {
+        const auto w_subs = [&out](const std::vector<sub_unit_state>& v) {
+            w_u8(out, static_cast<uint8_t>(v.size()));
+            for (const sub_unit_state& s : v)
+            {
+                w_u16(out, s.elements);
+                w_i32(out, s.pool);
+            }
+        };
+        std::vector<std::pair<entity_id, const unit_component*>> held;
+        for (const auto& [uid, u] : w.units)
+            if (!u.sub_units.empty())
+                held.emplace_back(uid, &u);
+        for (const auto& [sid, sh] : w.ships)
+            for (const auto& [uid, u] : sh.aboard)
+                if (!u.sub_units.empty())
+                    held.emplace_back(uid, &u);
+        std::sort(held.begin(), held.end(),
+                  [](const auto& a, const auto& b) { return a.first < b.first; });
+        w_u32(out, static_cast<uint32_t>(held.size()));
+        for (const auto& [uid, u] : held)
+        {
+            w_id(out, uid);
+            w_subs(u->sub_units);
+        }
+        w_u32(out, static_cast<uint32_t>(w.battles.size()));
+        for (const active_battle& b : w.battles)
+        {
+            w_u32(out, static_cast<uint32_t>(b.days.size()));
+            for (const battle_day_record& d : b.days)
+            {
+                w_i32(out, d.attacker_readiness);
+                w_i32(out, d.defender_readiness);
+                w_u32(out, static_cast<uint32_t>(d.units.size()));
+                for (const battle_day_unit& du : d.units)
+                {
+                    w_id(out, du.unit);
+                    w_u8(out, du.side);
+                    w_subs(du.subs);
+                }
+            }
+        }
+    }
+    // ===== END BL-1749 =====
 }
 
 void write_world_snapshot_pre_missiles(const world& w, std::ostream& out)
@@ -3134,6 +3180,34 @@ void write_world_snapshot_pre_land_establishment(const world& w, std::ostream& o
 {
     // VERIFICATION ONLY (BL-1748): the v101 stream shape - no class-sized section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_land_establishment);
+}
+
+std::size_t world_save_sub_unit_section_bytes(const world& w)
+{
+    std::size_t n = 8; // the two counts
+    const auto subs = [](const std::vector<sub_unit_state>& v) { return 1 + 6 * v.size(); };
+    for (const auto& [uid, u] : w.units)
+        n += u.sub_units.empty() ? 0 : 4 + subs(u.sub_units);
+    for (const auto& [sid, sh] : w.ships)
+        for (const auto& [uid, u] : sh.aboard)
+            n += u.sub_units.empty() ? 0 : 4 + subs(u.sub_units);
+    for (const active_battle& b : w.battles)
+    {
+        n += 4;
+        for (const battle_day_record& d : b.days)
+        {
+            n += 12;
+            for (const battle_day_unit& du : d.units)
+                n += 5 + subs(du.subs);
+        }
+    }
+    return n;
+}
+
+void write_world_snapshot_pre_sub_units(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1749): the v102 stream shape - no sub-unit section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_sub_units);
 }
 
 std::size_t world_save_army_group_section_bytes(const world& w)
@@ -3854,6 +3928,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_army_groups,  world_save_army_group_section_bytes },       // v101
         // BL-1748: after the army groups in writer order.
         { 2 * k_space_key + k_world_save_version_land_establishment, world_save_class_sized_section_bytes }, // v102
+        // BL-1749: after the class-sized units in writer order.
+        { 2 * k_space_key + k_world_save_version_sub_units, world_save_sub_unit_section_bytes },            // v103
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -3863,7 +3939,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // world_save_war_section_bytes). BL-1708: v98 appends the province names.
     // BL-1712: v99 (the trimmed tree) adds no section. BL-1678: v100 appends the unit stocks.
     // BL-1737: v101 appends the army groups. BL-1748: v102 appends the class-sized units.
-    static_assert(world_save_version == k_world_save_version_land_establishment
+    // BL-1749: v103 appends the sub-units and the day records.
+    static_assert(world_save_version == k_world_save_version_sub_units
+                      && k_world_save_version_sub_units == k_world_save_version_land_establishment + 1
                       && k_world_save_version_land_establishment == k_world_save_version_army_groups + 1
                       && k_world_save_version_army_groups == k_world_save_version_unit_stocks + 1
                       && k_world_save_version_unit_stocks == k_world_save_version_tree_trim + 1
@@ -3960,6 +4038,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_unit_stocks // BL-1678: v99, no unit stocks
             && version != k_world_save_version_pre_army_groups // BL-1737: v100, no army groups
             && version != k_world_save_version_pre_land_establishment // BL-1748: v101, the old establishment
+            && version != k_world_save_version_pre_sub_units // BL-1749: v102, no unit has fought in sub-units
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -7348,6 +7427,81 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             u->class_sized = true;
     }
     // ===== END BL-1748 =====
+    // ===== BEGIN BL-1749 (v103): the sub-units and the battles' day records. Untrusted,
+    // refused whole on any breach of world_save.hpp's v103 paragraph. A v102 (and older)
+    // stream ends before it: no unit has fought in sub-units, no battle has a record. =====
+    if (world_stream_has_sub_units(version))
+    {
+        const auto r_subs = [&in](std::vector<sub_unit_state>& v) {
+            uint8_t n = 0;
+            if (!r_u8(in, n) || n == 0 || n > k_max_sub_units)
+                return false;
+            v.assign(n, sub_unit_state{});
+            for (sub_unit_state& s : v)
+                if (!r_u16(in, s.elements) || !r_i32(in, s.pool) || s.pool < 0
+                    || int64_t{s.pool} > int64_t{1000} * s.elements)
+                    return false;
+            return true;
+        };
+        std::map<entity_id, unit_component*> live;
+        for (auto& [uid, u] : s.units)
+            live.emplace(uid, &u);
+        for (auto& [sid, sh] : s.ships)
+            for (auto& [uid, u] : sh.aboard)
+                live.emplace(uid, &u);
+        uint32_t count = 0;
+        if (!r_u32(in, count) || count > live.size())
+            return false;
+        std::vector<std::pair<unit_component*, std::vector<sub_unit_state>>> held;
+        held.reserve(count);
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            entity_id uid = null_entity;
+            if (!r_id(in, uid) || uid == null_entity || (k > 0 && uid <= prev))
+                return false;
+            prev = uid;
+            const auto lit = live.find(uid);
+            if (lit == live.end())
+                return false;
+            std::vector<sub_unit_state> v;
+            if (!r_subs(v))
+                return false;
+            held.emplace_back(lit->second, std::move(v));
+        }
+        uint32_t nb = 0;
+        if (!r_u32(in, nb) || nb != s.battles.size())
+            return false;
+        std::vector<std::vector<battle_day_record>> records(nb);
+        constexpr uint32_t k_max_days  = static_cast<uint32_t>(k_battle_day_max_days);
+        constexpr uint32_t k_max_units = static_cast<uint32_t>(k_battle_day_max_units);
+        for (uint32_t bi = 0; bi < nb; ++bi)
+        {
+            uint32_t nd = 0;
+            if (!r_u32(in, nd) || nd > k_max_days)
+                return false;
+            records[bi].resize(nd);
+            for (battle_day_record& d : records[bi])
+            {
+                uint32_t nu = 0;
+                if (!r_i32(in, d.attacker_readiness) || !r_i32(in, d.defender_readiness)
+                    || d.attacker_readiness < 0 || d.attacker_readiness > 1000
+                    || d.defender_readiness < 0 || d.defender_readiness > 1000
+                    || !r_u32(in, nu) || nu > k_max_units)
+                    return false;
+                d.units.resize(nu);
+                for (battle_day_unit& du : d.units)
+                    if (!r_id(in, du.unit) || du.unit == null_entity || !r_u8(in, du.side) || du.side > 1
+                        || !r_subs(du.subs))
+                        return false;
+            }
+        }
+        for (auto& [u, v] : held)
+            u->sub_units = std::move(v);
+        for (uint32_t bi = 0; bi < nb; ++bi)
+            s.battles[bi].days = std::move(records[bi]);
+    }
+    // ===== END BL-1749 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

@@ -115,7 +115,7 @@ struct campaign_battle_params
     ///     3:1 the beaten side takes 8x the base, about the old pace.
     /// Measured in campaign_battle_harness C4 and move_by_days_harness D6.
     int day_damage_permille = 125;
-    int rout_ratio_permille = 1500;
+    int rout_ratio_permille = 3000;
     int rout_cap_permille   = 12000;
 
     /// LIKE FORCES ENTRENCH, AND SUPPLY DECIDES THE STALEMATE (Ben, 2026-10-29;
@@ -348,6 +348,79 @@ struct land_combatant
     /// in the open. Held inside 1000 - stats.hardness. Set by `fortify_combatant` on a
     /// defender; 0 elsewhere, which leaves the round exactly as it was.
     int               cover       = 0;
+    /// BL-1749 (MILITARY.md § Battles, "Sub-units"): the unit's class's sub-unit count,
+    /// and its sub-units in line order, held in step with `men` and `readiness` by the
+    /// round (`reconcile_sub_units`). 0: the caller models none, and the round is
+    /// exactly what it was - the sub-units only say where the day's totals land.
+    int                         subunit_count = 0;
+    std::vector<sub_unit_state> subs;
+};
+
+/// BL-1749: where a sub-unit stands - in the line (readiness above zero), fallen back
+/// (no readiness, still with its unit and still firing) or destroyed (no elements).
+enum class sub_unit_line : uint8_t
+{
+    in_line     = 0,
+    fallen_back = 1,
+    destroyed   = 2,
+};
+
+inline sub_unit_line sub_unit_status(const sub_unit_state& s)
+{
+    return s.elements == 0 ? sub_unit_line::destroyed
+         : s.pool > 0      ? sub_unit_line::in_line
+                           : sub_unit_line::fallen_back;
+}
+
+/// A sub-unit's readiness, per-mille (its pool over its elements; 0 when destroyed).
+inline int sub_unit_readiness(const sub_unit_state& s)
+{
+    return s.elements > 0 ? static_cast<int>(s.pool / s.elements) : 0;
+}
+
+/// BL-1749 (MILITARY.md § Battles, "Sub-units"): bring @p subs into step with a unit of
+/// @p count elements at @p readiness per-mille. Pure, integer, no draw.
+///   - EMPTY: @p n sub-units (at least 1, at most `k_max_sub_units`), the elements split evenly, the
+///     remainder to the lowest indices, levelled.
+///   - ELEMENTS LOST fall front first: the lowest-index sub-unit in the line, then the next;
+///     with none in the line, the lowest-index one standing. Each takes the UNIT's readiness
+///     with it, so the unit's readiness is unchanged by its deaths. ELEMENTS GAINED (a refit) go to the emptiest, ties to the lowest index.
+///   - READINESS: the pools sum to exactly @p readiness x @p count. An excess is spent front
+///     first; a shortfall RALLIES - the highest-index fallen-back sub-unit first, to full,
+///     then the rest from the back. @p level instead sets every sub-unit to @p readiness
+///     (out of contact, every sub-unit recovers and rejoins the line).
+void reconcile_sub_units(std::vector<sub_unit_state>& subs, int count, int readiness, int n, bool level);
+
+/// BL-1749: one unit in one day's record - its side (0 attacker, 1 defender) and its
+/// sub-units as the day ended.
+struct battle_day_unit
+{
+    entity_id                   unit = null_entity;
+    uint8_t                     side = 0;
+    std::vector<sub_unit_state> subs;
+    bool operator==(const battle_day_unit& o) const { return unit == o.unit && side == o.side && subs == o.subs; }
+};
+
+/// BL-1749: the day record's bounds - at most this many days a battle, units a day. The
+/// recorder stops at them and the v103 reader refuses past them.
+inline constexpr std::size_t k_battle_day_max_days  = std::size_t{1} << 16;
+inline constexpr std::size_t k_battle_day_max_units = std::size_t{1} << 12;
+/// The most sub-units a unit may hold (a class's count is at most ten).
+inline constexpr int k_max_sub_units = 64;
+
+/// BL-1749 (MILITARY.md § Battles, "Sub-units", the day's record): what the battle viewer
+/// draws for one day fought - every unit's sub-units and each side's readiness after the
+/// day's damage, before the day's retreats.
+struct battle_day_record
+{
+    int32_t                      attacker_readiness = 0;
+    int32_t                      defender_readiness = 0;
+    std::vector<battle_day_unit> units;
+    bool operator==(const battle_day_record& o) const
+    {
+        return attacker_readiness == o.attacker_readiness && defender_readiness == o.defender_readiness
+            && units == o.units;
+    }
 };
 
 /// BL-1453 (MILITARY.md § Recon, Ben 2026-10-29): THE VISIBLE SHARE of a defending
@@ -492,6 +565,11 @@ struct active_battle
     /// is asked for would make breaking off free of the round you are already in.
     /// Cleared once honoured.
     withdrawing_side withdraw_requested = withdrawing_side::none;
+
+    /// BL-1749 (MILITARY.md § Battles, "Sub-units"): ONE RECORD PER DAY FOUGHT, oldest
+    /// first - the battle viewer's history. Saved (the v103 section); not hashed (it is a
+    /// display buffer, as `state.rounds` is); erased with the battle.
+    std::vector<battle_day_record> days;
 };
 
 /// Ordering for `world::battles` — (tile, attacker, defender), ascending.

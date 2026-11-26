@@ -43,6 +43,7 @@
 #include <array>
 #include <algorithm>
 #include <cstdio>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -384,8 +385,17 @@ int main()
         check(end_at[0] == campaign_battle_end::attacker_broken && days_at[0] >= 30 && days_at[0] <= 60,
               "C4 TARGET a parity battle is fought out in 30-60 days");
         check(days_at[2] > days_at[0], "C4 TARGET a 1.5:1 battle runs longer than parity");
-        check(end_at[8] == campaign_battle_end::defender_broken && days_at[8] < 10,
-              "C4 TARGET a rout (3:1) is fast: under ten days");
+        // BL-1749 (Ben, 2026-11-25): an uneven battle is weeks long too - 2:1 about 30
+        // days, 3:1 about 15, falling steadily from the contested band. Was "a rout (3:1)
+        // is fast: under ten days", when 2:1 ran 12 and 3:1 two.
+        check(end_at[4] == campaign_battle_end::defender_broken && days_at[4] >= 25 && days_at[4] <= 40,
+              "C4 TARGET a 2:1 battle runs about 30 days (25-40)");
+        check(end_at[8] == campaign_battle_end::defender_broken && days_at[8] >= 10 && days_at[8] <= 20,
+              "C4 TARGET a 3:1 battle runs about 15 days (10-20)");
+        bool falls = true;
+        for (int k = 2; k < 8; ++k)
+            falls = falls && days_at[k + 1] < days_at[k];
+        check(falls, "C4 TARGET above 1.5:1 the length falls steadily with the ratio, never a step");
         check(end_at[1] == campaign_battle_end::attacker_broken && end_at[2] == campaign_battle_end::defender_broken,
               "C4 TARGET the break sits at about 1.5:1 in men (1.25:1 fails, 1.5:1 breaks the defender)");
     }
@@ -450,6 +460,11 @@ int main()
             std::printf("      2:1 assault: plains %s in %d days losing %d men; mountain %s in %d days losing %d men\n",
                         end_name(op.end), op.rounds_fought, 1000 - men_of(ap),
                         end_name(om.end), om.rounds_fought, 1000 - men_of(am));
+            // FAILS since the BL-1749 ladder retune, held for Ben's call (NR-1268 item 12): with
+            // 2:1 weeks long on plains (35 days, 29 men; it was 12 days, 10 men) the mountain's
+            // assault runs 141 days but loses 14 men - the ground halves the attacker's hits,
+            // pulling the fight toward the dug-in band, where few die. Not re-scoped ahead of
+            // the ruling.
             check(moun < plain || (om.rounds_fought > op.rounds_fought && men_of(am) < men_of(ap)),
                   "C5 a mountain costs an attacker: the same assault loses, or takes longer and costs more men");
         }
@@ -551,8 +566,10 @@ int main()
                                     supplied(d500, true), k_plains.sub, k_plains.cov, k_plains.density,
                                     k_plains.lf, withdrawing_side::none, 0, p, nullptr, nullptr, 3650);
         std::printf("      3:1, both fed: %s on day %d\n", end_name(rout.end), rout.rounds_fought);
-        check(rout.end == campaign_battle_end::defender_broken && rout.rounds_fought <= 10,
-              "C7 a rout stays fast (3:1 breaks the defender within ten days)");
+        // BL-1749 (Ben, 2026-11-25): 3:1 runs about 15 days. Was "within ten days" (day 2).
+        check(rout.end == campaign_battle_end::defender_broken && rout.rounds_fought >= 10
+                  && rout.rounds_fought <= 20,
+              "C7 a 3:1 battle, both fed, breaks the defender in about fifteen days (10-20)");
 
         // THE FREEZE (cold review, 2026-10-29): at supply 50 on both sides, 300 men a
         // side, a day lands a fraction of a man and of a per-mille of readiness. With
@@ -743,6 +760,128 @@ int main()
         check(all_close, "C9 and on the same day, within two (deaths land as whole elements)");
         check(strength_close, "C9 and with the same share of its establishment left, within four hundredths");
         check(exact_at_50, "C9 a class whose establishment is 50 fights the old battle exactly");
+    }
+
+    // --- C10 (BL-1749; MILITARY.md § Battles, "Sub-units"): the day's totals are today's;
+    // only where they land is discrete. Rifle units of 1000 men in ten sub-units fight the
+    // same battle, day by day, as the same units with no sub-units; inside each unit the
+    // readiness lands front first, a sub-unit at zero falls back, and the unit is spent
+    // exactly when its line is empty.
+    {
+        std::printf("\n-- C10 sub-units (BL-1749) --\n");
+        const auto rifles = [](int n, entity_id first) {
+            std::vector<land_combatant> v;
+            for (int i = 0; i < n; ++i)
+            {
+                land_combatant c = unit_of(first + static_cast<entity_id>(i), land_class::infantry, 1000);
+                c.establishment = 1000;
+                v.push_back(c);
+            }
+            return v;
+        };
+        const auto with_subs = [](std::vector<land_combatant> v) {
+            for (land_combatant& c : v)
+            {
+                c.subunit_count = 10;
+                reconcile_sub_units(c.subs, c.men, c.readiness, 10, true);
+            }
+            return v;
+        };
+        bool same = true, conserved = true, front_first = true, spent_iff_empty = true;
+        bool deterministic = true, any_fallen = false, any_dead = false;
+        std::printf("      ratio  days (no sub-units / sub-units)\n");
+        for (const int na : { 2, 3, 4, 6 })
+        {
+            std::vector<land_combatant> a0 = rifles(na, 100), d0 = rifles(2, 201);
+            std::vector<land_combatant> a1 = with_subs(a0), d1 = with_subs(d0);
+            std::vector<land_combatant> a2 = a1, d2 = d1;
+            campaign_battle_state s0 = begin_campaign_battle(id_at(30000), a0, d0, k_plains.sub, k_plains.cov,
+                                                             k_plains.density, k_plains.lf);
+            campaign_battle_state s1 = s0, s2 = s0;
+            for (int day = 0; day < 400 && s0.end == campaign_battle_end::in_progress; ++day)
+            {
+                step_campaign_battle(s0, a0, d0, {});
+                step_campaign_battle(s1, a1, d1, {});
+                step_campaign_battle(s2, a2, d2, {});
+                same = same && s0.attacker_strength_permille == s1.attacker_strength_permille
+                            && s0.defender_strength_permille == s1.defender_strength_permille
+                            && s0.end == s1.end;
+                for (auto [x, y, z] : { std::tuple{ &a0, &a1, &a2 }, std::tuple{ &d0, &d1, &d2 } })
+                    for (std::size_t k = 0; k < x->size(); ++k)
+                    {
+                        const land_combatant& c0 = (*x)[k];
+                        const land_combatant& c  = (*y)[k];
+                        same = same && c0.men == c.men && c0.readiness == c.readiness;
+                        deterministic = deterministic && c.subs == (*z)[k].subs;
+                        int64_t el = 0, pool = 0;
+                        bool in_line = false;
+                        std::size_t front = c.subs.size();
+                        for (std::size_t i = 0; i < c.subs.size(); ++i)
+                        {
+                            el += c.subs[i].elements;
+                            pool += c.subs[i].pool;
+                            const sub_unit_line st = sub_unit_status(c.subs[i]);
+                            any_fallen = any_fallen || st == sub_unit_line::fallen_back;
+                            any_dead   = any_dead || c.subs[i].elements < 100;
+                            if (st == sub_unit_line::in_line && front == c.subs.size()) front = i;
+                            in_line = in_line || st == sub_unit_line::in_line;
+                        }
+                        conserved = conserved && el == c.men && pool == int64_t{c.readiness} * c.men;
+                        spent_iff_empty = spent_iff_empty && ((c.readiness == 0 || c.men == 0) == !in_line);
+                        // No supply recovery here, so nothing rallies: every sub-unit behind
+                        // the front is out of the line, every one past it untouched.
+                        for (std::size_t i = 0; i < c.subs.size(); ++i)
+                        {
+                            const sub_unit_line st = sub_unit_status(c.subs[i]);
+                            if (i < front)
+                                front_first = front_first && st != sub_unit_line::in_line;
+                            else if (i > front && st != sub_unit_line::destroyed)
+                                front_first = front_first && sub_unit_readiness(c.subs[i]) == 1000;
+                        }
+                    }
+            }
+            same = same && s0.rounds_fought == s1.rounds_fought;
+            std::printf("      %.1f:1  %d / %d\n", na / 2.0, s0.rounds_fought, s1.rounds_fought);
+        }
+        check(same, "C10a sub-units change nothing in the day's totals: every unit's men and readiness, and each side's, equal to the battle without them, every day, at 1:1, 1.5:1, 2:1 and 3:1");
+        check(conserved, "C10b conservation is exact: a unit's sub-units hold its elements, and their pools its readiness x elements, every day");
+        check(front_first && any_fallen, "C10c readiness lands front first: behind the front every sub-unit has fallen back, past it every one is untouched");
+        check(spent_iff_empty, "C10d a unit is spent exactly when its line is empty");
+        check(any_dead, "C10 anchor: the deaths reach the sub-units");
+        check(deterministic, "C10e the same battle lands on the same sub-units, every time");
+
+        // The rules on their own (reconcile_sub_units), on hand-built lines.
+        std::vector<sub_unit_state> r(4, sub_unit_state{ 10, 0 });
+        r[2].pool = 5000;
+        r[3].pool = 10000;
+        reconcile_sub_units(r, 40, 500, 4, false);
+        check(r[0].pool == 0 && r[1].pool == 5000 && r[2].pool == 5000 && r[3].pool == 10000,
+              "C10f a recovery rallies the highest-index fallen-back sub-unit first");
+        reconcile_sub_units(r, 40, 250, 4, false);
+        check(r[0].pool == 0 && r[1].pool == 0 && r[2].pool == 0 && r[3].pool == 10000,
+              "C10g readiness lost is spent front first");
+        std::vector<sub_unit_state> f{ { 10, 10000 }, { 3, 3000 }, { 7, 7000 } };
+        reconcile_sub_units(f, 25, 1000, 3, false);
+        check(f[0].elements == 10 && f[1].elements == 8 && f[2].elements == 7 && f[1].pool == 8000,
+              "C10h a refit's recruits fill the emptiest sub-unit first, ties to the lowest index");
+        std::vector<sub_unit_state> o{ { 10, 0 }, { 10, 0 } };
+        reconcile_sub_units(o, 15, 0, 2, false);
+        check(o[0].elements == 5 && o[1].elements == 10,
+              "C10i with none in the line, deaths fall on the fallen-back sub-units in index order");
+        // Deaths one element at a time: the front takes them only until its readiness is
+        // gone, the rest fall on the next in the line. Unit readiness 603 over 300 men.
+        std::vector<sub_unit_state> pe{ { 100, 1000 }, { 100, 79900 }, { 100, 100000 } };
+        reconcile_sub_units(pe, 295, 603, 3, false);
+        std::printf("      deaths through the line: %d/%d  %d/%d  %d/%d\n", pe[0].elements, pe[0].pool,
+                    pe[1].elements, pe[1].pool, pe[2].elements, pe[2].pool);
+        check(pe[0].elements == 98 && pe[0].pool == 0 && pe[1].elements == 97 && pe[2] == sub_unit_state{ 100, 100000 }
+                  && pe[1].pool == 603 * 295 - 100000,
+              "C10k deaths fall on the front until it falls back, then on the next in the line");
+        std::vector<sub_unit_state> e;
+        reconcile_sub_units(e, 1003, 700, 10, false);
+        check(e.size() == 10 && e[0].elements == 101 && e[2].elements == 101 && e[3].elements == 100
+                  && e[9].pool == 70000,
+              "C10j a unit that has never fought stands in its class's sub-units, evenly, levelled");
     }
 
     std::printf("\n=== %s (%d pass, %d fail) ===\n",

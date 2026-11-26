@@ -495,6 +495,16 @@ uint64_t world::state_hash(int tick) const
             }
             if (u.class_sized) // BL-1748: only a unit counted in its class's elements
                 fnv1a_u32(h, 0x53495A45u); // "SIZE"
+            if (!u.sub_units.empty()) // BL-1749: only a unit that has fought
+            {
+                fnv1a_u32(h, 0x53554255u); // "SUBU"
+                fnv1a_u32(h, static_cast<uint32_t>(u.sub_units.size()));
+                for (const sub_unit_state& s : u.sub_units)
+                {
+                    fnv1a_u32(h, s.elements);
+                    fnv1a_i32(h, s.pool);
+                }
+            }
         }
     }
 
@@ -792,6 +802,16 @@ uint64_t world::state_hash(int tick) const
                     }
                     if (u.class_sized) // BL-1748: aboard as ashore, only when set
                         fnv1a_u32(h, 0x53495A45u); // "SIZE"
+                    if (!u.sub_units.empty()) // BL-1749: aboard as ashore
+                    {
+                        fnv1a_u32(h, 0x53554255u); // "SUBU"
+                        fnv1a_u32(h, static_cast<uint32_t>(u.sub_units.size()));
+                        for (const sub_unit_state& s : u.sub_units)
+                        {
+                            fnv1a_u32(h, s.elements);
+                            fnv1a_i32(h, s.pool);
+                        }
+                    }
                 }
             }
         }

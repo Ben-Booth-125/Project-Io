@@ -2321,7 +2321,8 @@ int main()
         // and v88 is read as its strict prefix; every PG size below adds that section.
         // The space merge: today is v93 (every space section after the missiles); v89 is read
         // as its prefix less the space sections.
-        static_assert(world_save_version == k_world_save_version_land_establishment && k_world_save_version_land_establishment == 102 // BL-1748: no section, the class-sized units
+        static_assert(world_save_version == k_world_save_version_sub_units && k_world_save_version_sub_units == 103 // BL-1749: the sub-units and day records
+                          && k_world_save_version_land_establishment == 102 // BL-1748: the class-sized units
                           && k_world_save_version_army_groups == 101 // BL-1737: the army groups, after the stocks
                           && k_world_save_version_unit_stocks == 100 // BL-1678: the unit stocks, after the names
                           && k_world_save_version_tree_trim == 99 // BL-1712: the trimmed tree, v98's layout
@@ -2424,7 +2425,7 @@ int main()
 
         // The space merge gave v84..v87 and v90..v92 the space line's layouts, so no version
         // in 81..93 is unclaimed any more; a stream stamped past today is refused.
-        for (const uint32_t v : {103u, 104u}) // BL-1748: v102 is today (class-sized units); BL-1737: v101 is today (the army groups); BL-1678: v100 is today (the stocks are bought); BL-1712: v99 the tree trim; BL-1708: v98 the names; BL-1706: v97 the sides
+        for (const uint32_t v : {104u, 105u}) // BL-1749: v103 is today (the sub-units); BL-1748: v102 is today (class-sized units); BL-1737: v101 is today (the army groups); BL-1678: v100 is today (the stocks are bought); BL-1712: v99 the tree trim; BL-1708: v98 the names; BL-1706: v97 the sides
         {
             std::string other = b88;
             std::memcpy(&other[4], &v, sizeof v);
@@ -2443,7 +2444,7 @@ int main()
     {
         // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
         // monthly tick), so today's stream is v93's layout.
-        static_assert(world_save_version == 102 /* BL-1748: v102 adds no section; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
+        static_assert(world_save_version == 103 /* BL-1749: v103 the sub-units; BL-1748: v102 the class-sized units; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
                           && k_world_save_version_pre_space_merge == 89,
                       "PH pins v93 as the space merge over main's v89");
         static_assert(world_stream_is_space_line(84) && world_stream_is_space_line(87)
@@ -2473,7 +2474,7 @@ int main()
         world w92;
         const bool ok92 = s92 == 92 && from_bytes(b92, w92) && !w92.nations.at(gone).ended
             && w92.ships.empty() && w92.missile_magazines.empty()
-            && b93.size() - b92.size() == world_save_space_line_gap_bytes(k) + world_save_launch_boost_section_bytes(k) + world_save_province_names_section_bytes(k) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(k) /* BL-1678 (v100) */ + world_save_army_group_section_bytes(k) /* BL-1737 (v101) */ + world_save_class_sized_section_bytes(k) /* BL-1748 (v102) */; // BL-1637 (v96)
+            && b93.size() - b92.size() == world_save_space_line_gap_bytes(k) + world_save_launch_boost_section_bytes(k) + world_save_province_names_section_bytes(k) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(k) /* BL-1678 (v100) */ + world_save_army_group_section_bytes(k) /* BL-1737 (v101) */ + (world_save_class_sized_section_bytes(k) + world_save_sub_unit_section_bytes(k) /* BL-1749 (v103) */) /* BL-1748 (v102) */; // BL-1637 (v96)
         check(ok92, "PH a space-line v92 stream loads: 55 wide, no naval, carry, ended or missile section; v93 is v92 plus those");
         world again92;
         check(ok92 && from_bytes(to_bytes(w92), again92) && to_bytes(again92) == to_bytes(w92),
@@ -2497,7 +2498,7 @@ int main()
     // strict prefix and reads as a world with no group; a malformed section is refused whole.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_land_establishment
+        static_assert(world_save_version == k_world_save_version_sub_units
                           && k_world_save_version_pre_army_groups == 100
                           && world_stream_has_army_groups(101) && !world_stream_has_army_groups(100),
                       "PJ pins v101 as the army groups over v100");
@@ -2537,12 +2538,12 @@ int main()
             world w100;
             const bool ok100 = from_bytes(o100.str(), w100);
             check(ok100 && w100.army_groups.empty() && w100.units.at(ids[0]).army_group == null_entity
-                      && o100.str().size() + world_save_army_group_section_bytes(k) + world_save_class_sized_section_bytes(k) /* BL-1748 (v102) */ == b.size(),
+                      && o100.str().size() + world_save_army_group_section_bytes(k) + (world_save_class_sized_section_bytes(k) + world_save_sub_unit_section_bytes(k) /* BL-1749 (v103) */) /* BL-1748 (v102) */ == b.size(),
                   "PJ a v100 stream (the strict prefix) reads as a world with no army group");
 
             // Refusals: the section's last group record starts 16 + 4 bytes from the end
             // (g3, one member). Owner, ordinal and member are each corrupted in turn.
-            const std::size_t at = b.size() - (16 + 4);
+            const std::size_t at = b.size() - world_save_class_sized_section_bytes(k) - world_save_sub_unit_section_bytes(k) - (16 + 4); // BL-1748, BL-1749: the sections after it
             const auto refused = [&](std::size_t off, uint32_t v) {
                 std::string bad = b;
                 std::memcpy(&bad[at + off], &v, sizeof v);
@@ -2564,7 +2565,7 @@ int main()
     // counting reference men, so fighting and costing exactly as it did.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_land_establishment
+        static_assert(k_world_save_version_land_establishment == 102
                           && k_world_save_version_pre_land_establishment == 101
                           && world_stream_has_class_sized(102) && !world_stream_has_class_sized(101),
                       "PK pins v102 as the class-sized units over v101");
@@ -2600,10 +2601,11 @@ int main()
             write_world_snapshot_pre_land_establishment(k, o101);
             world w101;
             const bool ok101 = from_bytes(o101.str(), w101);
-            check(ok101 && o101.str().size() + world_save_class_sized_section_bytes(k) == b.size()
+            check(ok101 && o101.str().size() + world_save_class_sized_section_bytes(k)
+                               + world_save_sub_unit_section_bytes(k) /* BL-1749 (v103) */ == b.size()
                       && w101.state_hash(1) == unflagged.state_hash(1),
                   "PK a v101 stream (the strict prefix) reads as a world with no unit class-sized");
-            const std::size_t at = b.size() - 4; // the last id in the section
+            const std::size_t at = b.size() - world_save_sub_unit_section_bytes(k) - 4; // the last id in the section
             const auto refused = [&](uint32_t v) {
                 std::string bad = b;
                 std::memcpy(&bad[at], &v, sizeof v);
@@ -2613,6 +2615,72 @@ int main()
             check(world_save_class_sized_section_bytes(k) < 8 || refused(0u),
                   "PK a null or repeated id in the section is REFUSED whole");
             check(refused(0x7FFFFFF0u), "PK an id naming no unit is REFUSED whole");
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // PL (BL-1749; MILITARY.md § Battles, "Sub-units") - v103 appends each unit's sub-units
+    // and each battle's day records. They round-trip by value; v102 is the strict prefix
+    // and reads with neither; a malformed record refuses the stream whole.
+    // -----------------------------------------------------------------------
+    {
+        static_assert(world_save_version == k_world_save_version_sub_units
+                          && k_world_save_version_pre_sub_units == 102
+                          && world_stream_has_sub_units(103) && !world_stream_has_sub_units(102),
+                      "PL pins v103 as the sub-units over v102");
+        world k = w;
+        check(!k.units.empty() && k.tiles.count(777) != 0, "PL anchor: the fixture has a land unit and tile 777");
+        if (!k.units.empty() && k.tiles.count(777) != 0)
+        {
+            const entity_id uid = k.units.begin()->first;
+            k.units.at(uid).sub_units = { { 7, 3500 }, { 5, 0 }, { 0, 0 } };
+            active_battle ab;
+            ab.tile = ab.ground_tile = 777;
+            ab.attacker = 11;
+            ab.defender = 22;
+            battle_day_record d1;
+            d1.attacker_readiness = 640;
+            d1.defender_readiness = 910;
+            d1.units = { { uid, 0, { { 7, 3500 }, { 5, 0 } } } };
+            ab.days = { d1 };
+            k.battles = { ab };
+            const std::string b = to_bytes(k);
+            world back;
+            const bool ok = from_bytes(b, back);
+            check(ok && to_bytes(back) == b && back.state_hash(1) == k.state_hash(1)
+                      && back.units.at(uid).sub_units == k.units.at(uid).sub_units
+                      && back.battles.size() == 1 && back.battles[0].days == ab.days,
+                  "PL a unit's sub-units and a battle's day record round-trip by value (bytes and hash equal)");
+            world bare = k;
+            bare.units.at(uid).sub_units.clear();
+            check(bare.state_hash(1) != k.state_hash(1), "PL a unit's sub-units move state_hash");
+            world nodays = k;
+            nodays.battles[0].days.clear();
+            check(nodays.state_hash(1) == k.state_hash(1), "PL the day record does not (a display buffer)");
+            std::ostringstream o102(std::ios::binary);
+            write_world_snapshot_pre_sub_units(k, o102);
+            world w102;
+            const bool ok102 = from_bytes(o102.str(), w102);
+            check(ok102 && o102.str().size() + world_save_sub_unit_section_bytes(k) == b.size()
+                      && w102.units.at(uid).sub_units.empty() && w102.battles.size() == 1
+                      && w102.battles[0].days.empty(),
+                  "PL a v102 stream (the strict prefix) reads with no sub-units and no day record");
+            // The tail: nb(4), nd(4), the day (12), its unit: id(4) side(1) n(1) 2 x (u16, i32).
+            const auto refused_at = [&](std::size_t from_end, const void* v, std::size_t len) {
+                std::string bad = b;
+                std::memcpy(&bad[b.size() - from_end], v, len);
+                world sentinel;
+                return !from_bytes(bad, sentinel) && sentinel.tiles.empty();
+            };
+            const int32_t big = 5001;  // 5 elements hold at most 5000
+            const uint8_t side2 = 2, n0 = 0;
+            const uint32_t nb2 = 2;
+            const int32_t r1001 = 1001;
+            check(refused_at(4, &big, 4), "PL a pool above 1000 x its elements is REFUSED whole");
+            check(refused_at(14, &side2, 1), "PL a side other than 0 or 1 is REFUSED whole");
+            check(refused_at(13, &n0, 1), "PL a unit with no sub-units in a record is REFUSED whole");
+            check(refused_at(38, &nb2, 4), "PL a battle count unlike the stream's is REFUSED whole");
+            check(refused_at(30, &r1001, 4), "PL a side readiness above 1000 is REFUSED whole");
         }
     }
 

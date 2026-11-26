@@ -128,6 +128,11 @@ struct battle_dispatch
     /// index to pick a phrase, so wording is stable for a given fight and varies
     /// between fights — WITHOUT consuming a draw (the BL-290 tongue-bank idiom).
     uint64_t stream_seed = 0;
+
+    /// BL-1749 (MILITARY.md § Battles, "Sub-units"): a CONCLUDED battle's day record,
+    /// copied out before the battle is erased, so the viewer can show how it ended.
+    /// Empty on every other dispatch (a live battle's record is on the battle).
+    std::vector<battle_day_record> days;
 };
 
 /// The phase a battle reads as, given its state and what just happened. Pure.

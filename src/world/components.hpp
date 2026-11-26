@@ -2021,6 +2021,19 @@ struct unit_design
     bool operator!=(const unit_design& o) const { return fit != o.fit; }
 };
 
+/// BL-1749 (MILITARY.md § Battles, "Sub-units", Ben 2026-11-25): ONE SUB-UNIT of a land
+/// unit - its class's count of them stand in index order, the lowest-index one with
+/// readiness its front. `pool` is the sub-unit's readiness times its elements (element
+/// per-mille), so the unit's readiness is exactly the pools' sum over its elements.
+/// Elements 0: destroyed. Elements and pool 0: fallen back, out of the line.
+struct sub_unit_state
+{
+    uint16_t elements = 0;
+    int32_t  pool     = 0;
+    bool operator==(const sub_unit_state& o) const { return elements == o.elements && pool == o.pool; }
+    bool operator!=(const sub_unit_state& o) const { return !(*this == o); }
+};
+
 struct unit_component
 {
     entity_id position;      ///< Tile the unit currently occupies (BL-157: tile-canonical).
@@ -2204,6 +2217,12 @@ struct unit_component
     /// in reference men (`unit_reference_men_milli`). Saved (the v102 section) and hashed
     /// only when set.
     bool class_sized = false;
+
+    /// BL-1749 (MILITARY.md § Battles, "Sub-units"): the unit's sub-units in line order,
+    /// or EMPTY for a unit that has never fought - read as its class's count, levelled
+    /// (`reconcile_sub_units`). Held in step with `count` and `readiness_permille` by the
+    /// battle, levelled out of contact. Saved (the v103 section) and hashed only when held.
+    std::vector<sub_unit_state> sub_units;
 };
 
 /// BL-1737 (MILITARY.md § Army groups): a named, lasting set of one nation's land units.

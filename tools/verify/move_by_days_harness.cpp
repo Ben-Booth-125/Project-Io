@@ -443,6 +443,11 @@ int main()
         constexpr int k_window = 400;
         double mean_parity = 0.0, mean_one_half = 0.0, mean_two = 0.0, mean_three = 0.0;
         int unfinished_all = 0, unfinished_parity = 0;
+        // BL-1749 (MILITARY.md § Battles, "Sub-units"): the concluded dispatch carries one
+        // day record per day fought; the units come out holding sub-units in step with
+        // them, and out of contact the sub-units level.
+        bool record_per_day = true, record_held = false, units_in_step = true, levelled = true;
+        int concluded_seen = 0;
         for (const int ratio_x100 : { 100, 150, 200, 300 })
         {
             const int trials = 40;
@@ -466,8 +471,31 @@ int main()
                             {
                                 decided += bd.end != campaign_battle_end::stalemate ? 1 : 0;
                                 att_won += bd.field_held_by == d.att ? 1 : 0;
+                                ++concluded_seen;
+                                record_per_day = record_per_day
+                                    && bd.days.size() == static_cast<std::size_t>(bd.rounds_fought);
+                                for (const battle_day_record& rec : bd.days)
+                                    record_held = record_held || !rec.units.empty();
                             }
+                            else
+                                record_per_day = record_per_day && bd.days.empty();
                     }
+                }
+                if (end >= 0 && s == 0)
+                {
+                    const auto in_step = [](const unit_component& u) {
+                        int64_t el = 0, pool = 0;
+                        for (const sub_unit_state& x : u.sub_units) { el += x.elements; pool += x.pool; }
+                        return u.sub_units.empty()
+                            || (el == u.count && pool == int64_t{u.readiness_permille} * u.count);
+                    };
+                    for (const auto& [uid, u] : d.w.units)
+                        units_in_step = units_in_step && in_step(u);
+                    run_military_day(d.w, reg, base + end + 1); // a day out of contact
+                    for (const auto& [uid, u] : d.w.units)
+                        for (const sub_unit_state& x : u.sub_units)
+                            levelled = levelled && in_step(u)
+                                    && int64_t{x.pool} == int64_t{u.readiness_permille} * x.elements;
                 }
                 const int len = (end >= open && open >= 0) ? (end - open) : k_window;
                 if (end < 0) ++unfinished;
@@ -500,6 +528,10 @@ int main()
         // growing edge shortens the fight from there.
         check(mean_three < mean_two && mean_two < mean_one_half,
               "D6b past the contested band a bigger edge ends sooner (3:1 < 2:1 < 1.5:1)");
+        check(concluded_seen > 0 && record_per_day && record_held,
+              "D6c a concluded battle's dispatch carries one day record per day fought, each holding the units' sub-units; a live one's carries none (BL-1749)");
+        check(units_in_step, "D6d the units leave the battle holding sub-units in step with their elements and readiness (BL-1749)");
+        check(levelled, "D6e out of contact a unit's sub-units level: every one at the unit's readiness (BL-1749)");
     }
 
     // -----------------------------------------------------------------------

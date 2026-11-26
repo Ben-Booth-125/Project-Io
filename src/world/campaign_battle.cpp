@@ -172,6 +172,14 @@ int64_t landed_hits(int64_t hits, int64_t absorb, const campaign_battle_params& 
 /// share of it the enemy sees, so every hit on a unit is scaled by its own visible
 /// share (MILITARY.md § Recon). With every unit fully seen this is men x 1000, and
 /// the split is the men-proportional one exactly.
+/// BL-1749: hold a combatant's sub-units in step with its men and readiness (a caller
+/// that models none is untouched).
+void sync_subs(land_combatant& c)
+{
+    if (c.subunit_count > 0)
+        reconcile_sub_units(c.subs, c.men, c.readiness, c.subunit_count, false);
+}
+
 int64_t seen_men(const land_combatant& c)
 {
     return ref_milli(c) * clamp_permille(c.visible) / 1000; // BL-1748: reference men seen
@@ -300,6 +308,8 @@ void apply_landed(std::vector<land_combatant>& side, int64_t landed, int64_t hp_
     if (overrun)
     {
         remove_men(side, targets, landed / std::max(1, p.hp_cost));
+        for (const std::size_t k : targets)
+            sync_subs(side[k]); // BL-1749: on its fallen-back sub-units, in index order
         return;
     }
 
@@ -326,6 +336,7 @@ void apply_landed(std::vector<land_combatant>& side, int64_t landed, int64_t hp_
         c.readiness   = static_cast<int>(std::max<int64_t>(0, c.readiness - loss));
         if (c.readiness == 0)
             c.ready_carry = 0; // spent: nothing left to carry against
+        sync_subs(c); // BL-1749: the readiness lands front first, before the deaths do
     }
     for (const std::size_t k : targets)
     {
@@ -337,10 +348,105 @@ void apply_landed(std::vector<land_combatant>& side, int64_t landed, int64_t hp_
         const int64_t dead = std::min<int64_t>(elements_dead(c, own, hp_cost, spent), c.men);
         c.hp_carry = dead < c.men ? std::max<int64_t>(0, own - spent) : 0;
         c.men     -= static_cast<int>(dead);
+        sync_subs(c); // BL-1749: the deaths land front first
     }
 }
 
 } // namespace
+
+void reconcile_sub_units(std::vector<sub_unit_state>& subs, int count, int readiness, int n, bool level)
+{
+    count     = std::max(0, count);
+    readiness = std::clamp(readiness, 0, 1000);
+    if (subs.empty())
+    {
+        const int k = std::clamp(n, 1, k_max_sub_units);
+        subs.assign(static_cast<std::size_t>(k), sub_unit_state{});
+        for (int i = 0; i < k; ++i)
+            subs[static_cast<std::size_t>(i)].elements =
+                static_cast<uint16_t>(std::min(65535, count / k + (i < count % k ? 1 : 0)));
+        level = true;
+    }
+    const std::size_t m = subs.size();
+    for (sub_unit_state& s : subs) // the pool never exceeds full readiness on what stands
+        s.pool = std::clamp<int32_t>(s.pool, 0, 1000 * static_cast<int32_t>(s.elements));
+
+    // ELEMENTS: lost front first, gained by the emptiest.
+    int64_t have = 0;
+    for (const sub_unit_state& s : subs) have += s.elements;
+    int64_t lose = have - count;
+    while (lose > 0)
+    {
+        std::size_t k = m;
+        for (std::size_t i = 0; i < m && k == m; ++i)
+            if (subs[i].elements > 0 && subs[i].pool > 0) k = i; // the front
+        for (std::size_t i = 0; i < m && k == m; ++i)
+            if (subs[i].elements > 0) k = i;                     // none in the line
+        if (k == m) break;
+        // Each element lost takes the UNIT's readiness with it, so the unit's readiness
+        // is what it was (what the sub-unit cannot pay is spent front first, below).
+        // A sub-unit in the line takes deaths only until its readiness is gone (the death
+        // that empties it included); the rest fall on the next in the line.
+        const int64_t e = subs[k].elements;
+        int64_t d = std::min(lose, e);
+        if (subs[k].pool > 0 && readiness > 0)
+            d = std::min<int64_t>(d, (int64_t{subs[k].pool} + readiness - 1) / readiness);
+        subs[k].pool    -= static_cast<int32_t>(std::min<int64_t>(subs[k].pool, int64_t{readiness} * d));
+        subs[k].elements = static_cast<uint16_t>(e - d);
+        subs[k].pool     = std::min<int32_t>(subs[k].pool, 1000 * static_cast<int32_t>(subs[k].elements));
+        lose -= d;
+    }
+    for (int64_t gain = count - have; gain > 0; --gain)
+    {
+        std::size_t k = 0;
+        for (std::size_t i = 1; i < m; ++i)
+            if (subs[i].elements < subs[k].elements) k = i;
+        if (subs[k].elements == 65535) break;
+        ++subs[k].elements;
+    }
+
+    // READINESS: the pools sum to readiness x elements standing.
+    if (level)
+    {
+        for (sub_unit_state& s : subs)
+            s.pool = readiness * static_cast<int32_t>(s.elements);
+        return;
+    }
+    int64_t target = 0, pool = 0;
+    for (const sub_unit_state& s : subs)
+    {
+        target += int64_t{readiness} * s.elements;
+        pool   += s.pool;
+    }
+    if (pool > target) // spent front first
+    {
+        int64_t spend = pool - target;
+        for (std::size_t i = 0; i < m && spend > 0; ++i)
+        {
+            const int64_t take = std::min<int64_t>(spend, subs[i].pool);
+            subs[i].pool -= static_cast<int32_t>(take);
+            spend        -= take;
+        }
+    }
+    else if (pool < target) // rallies: the rearmost fallen-back first, then from the back
+    {
+        int64_t give = target - pool;
+        for (std::size_t i = m; i-- > 0;)
+            if (subs[i].elements > 0 && subs[i].pool == 0)
+            {
+                const int64_t add = std::min<int64_t>(give, int64_t{1000} * subs[i].elements);
+                subs[i].pool += static_cast<int32_t>(add);
+                give         -= add;
+                break;
+            }
+        for (std::size_t i = m; i-- > 0 && give > 0;)
+        {
+            const int64_t add = std::min<int64_t>(give, int64_t{1000} * subs[i].elements - subs[i].pool);
+            subs[i].pool += static_cast<int32_t>(add);
+            give         -= add;
+        }
+    }
+}
 
 int visible_share_permille(int64_t recon_milli, int target_stealth)
 {
@@ -485,8 +591,11 @@ bool step_campaign_battle(campaign_battle_state&        st,
         for (auto* side : {&attacker, &defender})
             for (land_combatant& c : *side)
                 if (land_combatant_fighting(c) && c.readiness < c.morale)
+                {
                     c.readiness = std::min(clamp_permille(c.morale),
                                            c.readiness + std::max(0, c.entrench_recovery) / rpd);
+                    sync_subs(c); // BL-1749: the recovery rallies the rearmost fallen-back first
+                }
     }
 
     st.attacker_strength_permille = side_readiness(attacker);
@@ -562,6 +671,8 @@ int withdraw_campaign_battle(campaign_battle_state&        st,
             men += ref_milli(leaving[k]); // BL-1748: reference milli-men
         }
     const int removed = static_cast<int>(remove_men(leaving, standing, men * parting / 1000 / 1000, false));
+    for (const std::size_t k : standing)
+        sync_subs(leaving[k]); // BL-1749
 
     const bool attacker_leaving = (side == withdrawing_side::attacker);
     if (attacker_leaving) st.attacker_strength_permille = side_readiness(leaving);

@@ -8740,6 +8740,65 @@
      "verified": "2026-11-25"
     }
    ]
+  },
+  {
+   "brief": "subunit-battles",
+   "title": "BL-1749 - Sub-unit battles (MILITARY.md § Battles, Sub-units; the length ladder)",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "open",
+   "written": "2026-11-25",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Sub-units change nothing in the day's totals: every unit's men and readiness, and each side's readiness, equal the battle without them, every day.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10a at 1:1, 1.5:1, 2:1 and 3:1, day by day, exact.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R2",
+     "text": "Inside a unit the damage lands in line order: readiness and deaths front first, a sub-unit at zero falls back, a unit is spent exactly when its line is empty; recovery rallies the rearmost fallen-back first; a refit fills the emptiest; out of contact the sub-units level. Conservation exact.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10b-k (conservation, front first, spent iff empty, rally, refit, overrun, per-element deaths, initial split); move_by_days D6d (units leave in step) and D6e (levelled out of contact).",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R3",
+     "text": "Each battle keeps one record per day fought (every unit's sub-units, each side's readiness), saved; a concluded battle's dispatch carries it, a live one's carries none.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "move_by_days D6c through the daily military pass; save_roundtrip PL.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R4",
+     "text": "v103 saves the sub-units and the day records; v102 is the strict prefix and reads with neither; a malformed record refuses the stream whole; the sub-units move state_hash, the record does not.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "save_roundtrip PL (round trip by value, hash, prefix, five refusals) and PJ/PK/PH with the new section; every prefix-sum harness (base, carried_supplies, prospecting, province_names, space_assets, space_convoy, space_units, station) passes.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R5",
+     "text": "The length ladder: parity about 50 days, 1.5:1 about 90 (the longest), 2:1 about 30, 3:1 about 15, falling steadily above 1.5:1.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "rout_ratio 1500 -> 3000. C4 sweep: 51, 72, 92, 49, 35, 27, 23, 18, 14 (1:1 to 3:1 by 0.25); C4 TARGET rows pass; C7 3:1 fed 14 days; move_by_days D6a/b pass. C5 (a mountain costs more men) fails, held for Ben (NR-1268 item 12).",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R6",
+     "text": "Determinism holds and the Era -1 resolver is untouched.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "world_determinism passes. history_sim_harness fails R3a2/R3a3, identically on the HEAD baseline (pre-existing; the Era -1 resolver is not touched). nation_tech R0h pacing fails as on the baseline.",
+     "verified": "2026-11-26"
+    }
+   ]
   }
  ]
 }

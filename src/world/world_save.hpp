@@ -904,7 +904,19 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// world whose units all count reference men - each fights and costs exactly as it did,
 /// and reads "50 men" where a unit raised now reads its class's elements (v100 and older
 /// as well). The recruit pools are not scaled.
-inline constexpr uint32_t world_save_version = 102;
+/// **103 (BL-1749; MILITARY.md § Battles, "Sub-units") - A UNIT FIGHTS IN SUB-UNITS.**
+/// Appended last, after v102's class-sized units. A u32 count, then every land unit holding
+/// sub-unit state (`unit_component::sub_units`, standing or aboard), ascending by id: its
+/// id, a u8 n, then n x (u16 elements, i32 pool). Then a u32 battle count equal to the
+/// stream's battles, and per battle in stream order its day records (`active_battle::days`):
+/// a u32 days, per day two i32 side readinesses, a u32 units, per unit its id, a u8 side and
+/// the same n-prefixed sub-unit list. Untrusted: unit ids strictly ascending and in the
+/// stream; n 1..64; each pool 0..1000 x its elements; readinesses 0..1000; sides 0 or 1;
+/// at most 65536 days and 4096 units a day. Refused whole otherwise. v102 is a STRICT PREFIX
+/// of v103 and is read too (`k_world_save_version_pre_sub_units`), as a world in which no
+/// unit has fought in sub-units (each reads levelled at its class's count) and no battle has
+/// a day record (v101 and older as well).
+inline constexpr uint32_t world_save_version = 103;
 
 /// BL-1637: the first version carrying the pad-boost section (see above).
 inline constexpr uint32_t k_world_save_version_launch_boost = 96;
@@ -926,6 +938,12 @@ inline constexpr uint32_t k_world_save_version_land_establishment = 102;
 
 /// BL-1748: v101, a strict prefix of v102 - no land unit counts its class's elements.
 inline constexpr uint32_t k_world_save_version_pre_land_establishment = k_world_save_version_land_establishment - 1;
+
+/// BL-1749: the first version carrying the sub-unit section (see above).
+inline constexpr uint32_t k_world_save_version_sub_units = 103;
+
+/// BL-1749: v102, a strict prefix of v103 - no unit has fought in sub-units.
+inline constexpr uint32_t k_world_save_version_pre_sub_units = k_world_save_version_sub_units - 1;
 
 /// BL-1637: v95, a strict prefix of v96.
 inline constexpr uint32_t k_world_save_version_pre_launch_boost = k_world_save_version_launch_boost - 1;
@@ -1299,6 +1317,8 @@ inline constexpr bool world_stream_has_unit_stocks(uint32_t v) { return v >= k_w
 /// BL-1737: from v101 the stream ends with the army groups section.
 inline constexpr bool world_stream_has_army_groups(uint32_t v) { return v >= k_world_save_version_army_groups && !world_stream_is_space_line(v); }
 inline constexpr bool world_stream_has_class_sized(uint32_t v) { return v >= k_world_save_version_land_establishment && !world_stream_is_space_line(v); }
+/// BL-1749: from v103 the stream ends with the sub-unit section.
+inline constexpr bool world_stream_has_sub_units(uint32_t v) { return v >= k_world_save_version_sub_units && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1645,6 +1665,13 @@ void write_world_snapshot_pre_land_establishment(const world& w, std::ostream& o
 
 /// BL-1748: the v102 section's bytes (4 + 4 per class-sized land unit, standing or aboard).
 std::size_t world_save_class_sized_section_bytes(const world& w);
+
+/// BL-1749, VERIFICATION ONLY: the v102 stream shape - no sub-unit section.
+void write_world_snapshot_pre_sub_units(const world& w, std::ostream& out);
+
+/// BL-1749: the v103 section's bytes (8, + per unit holding sub-units 5 + 6n, + per battle
+/// 4, per day 12, per unit in it 6 + 6n).
+std::size_t world_save_sub_unit_section_bytes(const world& w);
 
 /// BL-1737: the v101 section's bytes (4 + per group with a member 16 + 4 per member).
 std::size_t world_save_army_group_section_bytes(const world& w);

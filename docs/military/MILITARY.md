@@ -99,7 +99,7 @@ Tuning lives in `campaign_battle_params`, as data, on the `corp_ai_params` prece
 | `hp_cost` | 400 | Milli-hits of HP damage that kill one man |
 | `readiness_cost` | 185 | Milli-hits per man that spend a unit's whole readiness |
 | `day_damage_permille` | 125 | Every day's landed damage (men and readiness alike) is scaled by this — what makes a battle weeks long |
-| `rout_ratio_permille` | 1500 | Above this ratio of raw hits (the dealer's over the taker's), the damage the taker takes rises with the excess ratio, to the cap — the dial for an uneven battle's length (2:1 about 30 days, 3:1 about 15) |
+| `rout_ratio_permille` | 3000 | Above this ratio of raw hits (the dealer's over the taker's), the damage the taker takes rises with the excess ratio, to the cap — the dial for an uneven battle's length (2:1 about 30 days, 3:1 about 15) |
 | `rout_cap_permille` | 12000 | The most the rout term multiplies the day's damage by |
 | `entrench_ratio_permille` | 1250 | Within this ratio of raw hits either way, the battle is dug in that day |
 | `entrench_casualty_permille` | 100 | A dug-in day's men losses are scaled by this: the drop falls on the men, the readiness share lands in full |
@@ -1791,7 +1791,9 @@ order** rather than spread across all its men:
   tile, in the battle. It fires as before (below) but takes no readiness damage.
 - **Deaths land front first too.** The unit's share of the day's deaths, in elements, falls on its front
   sub-unit, then the next in the line. Where none is in the line, deaths fall on its fallen-back
-  sub-units in index order (the overrun, as now). **A sub-unit with no elements left is destroyed.** The
+  sub-units in index order (the overrun, as now). Each element lost takes the unit's readiness with it, so
+  the deaths leave the unit's readiness where it was; what the sub-unit cannot pay is spent front first.
+  **A sub-unit with no elements left is destroyed.** The
   sub-unit carries keep their meaning: what does not make a whole point of readiness or a whole man
   carries to the next day.
 - **A unit is spent when its line is empty.** That is the same state as readiness zero today, so

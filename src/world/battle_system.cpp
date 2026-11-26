@@ -100,6 +100,11 @@ std::vector<land_combatant> build_combatants(const world& w, const std::vector<e
         c.stats     = unit_land_stats(u);
         c.ready_carry = std::max(0, u.battle_ready_carry); // BL-1453: the day-to-day remainders
         c.hp_carry    = std::max(0, u.battle_hp_carry);
+        // BL-1749 (MILITARY.md § Battles, "Sub-units"): the class's sub-units, in step
+        // with the unit as it stands now (a refit or a shelling since they were written).
+        c.subunit_count = row_size(u.type).subunits;
+        c.subs          = u.sub_units;
+        reconcile_sub_units(c.subs, c.men, c.readiness, c.subunit_count, false);
         if (ground_tc != nullptr)
             c.terrain = terrain_fight_permille(terrain_class_effects_for_type(*mil, u.type, *ground_tc));
         // BL-1453 x BL-1455 (MILITARY.md § Terrain and the classes): the unit's stealth
@@ -134,6 +139,12 @@ int write_back(world& w, const std::vector<land_combatant>& side)
         it->second.readiness_permille = std::clamp(c.readiness, 0, 1000);
         it->second.battle_ready_carry = static_cast<int32_t>(std::clamp<int64_t>(c.ready_carry, 0, 1 << 30));
         it->second.battle_hp_carry    = static_cast<int32_t>(std::clamp<int64_t>(c.hp_carry, 0, 1 << 30));
+        if (c.subunit_count > 0) // BL-1749: the sub-units as the day left them
+        {
+            it->second.sub_units = c.subs;
+            reconcile_sub_units(it->second.sub_units, it->second.count, it->second.readiness_permille,
+                                c.subunit_count, false);
+        }
     }
     return static_cast<int>(removed_milli / 1000);
 }
@@ -388,6 +399,11 @@ void recover_out_of_contact(world& w, const campaign_battle_params& p)
         capped_recovery_step(u, p, ceil, morale, ready);
         u.morale_permille    = morale;
         u.readiness_permille = ready;
+        // BL-1749 (MILITARY.md § Battles, "Sub-units"): out of contact every sub-unit
+        // recovers and rejoins the line; a refit's recruits fill the emptiest.
+        if (!u.sub_units.empty())
+            reconcile_sub_units(u.sub_units, u.count, u.readiness_permille,
+                                static_cast<int>(u.sub_units.size()), true);
     }
 }
 
@@ -1301,6 +1317,22 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
         const int lost_a = write_back(w, atk);
         const int lost_d = write_back(w, def);
         out.losses += lost_a + lost_d;
+
+        // BL-1749 (MILITARY.md § Battles, "Sub-units", the day's record): every unit's
+        // sub-units and each side's readiness as the day's damage left them, before the
+        // day's retreats - what the battle viewer draws for this day.
+        if (fought > 0 || left != withdrawing_side::none)
+        {
+            battle_day_record day;
+            day.attacker_readiness = side_readiness(atk);
+            day.defender_readiness = side_readiness(def);
+            for (const auto& [side, tag] : { std::pair{ &atk, uint8_t{0} }, std::pair{ &def, uint8_t{1} } })
+                for (const land_combatant& c : *side)
+                    if (!c.subs.empty() && day.units.size() < k_battle_day_max_units)
+                        day.units.push_back({ c.unit, tag, c.subs });
+            if (b.days.size() < k_battle_day_max_days) // the v103 reader's bounds, kept by the writer
+                b.days.push_back(std::move(day));
+        }
         // BL-1458 (RELATIONS.md § Who emits): force_used, the side that lost
         // men toward the other, magnitude the men lost. Queued, folded at the
         // next tick's fold.
@@ -1390,6 +1422,8 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
             d.defender_men_lost = lost_d;
             d.end               = b.state.end;
             d.stream_seed       = b.state.stream_seed;
+            if (b.state.end != campaign_battle_end::in_progress)
+                d.days = b.days; // BL-1749: a concluded battle's record reaches the viewer
             if (b.state.end == campaign_battle_end::attacker_withdrew)
                 d.withdrew = withdrawing_side::attacker;
             else if (b.state.end == campaign_battle_end::defender_withdrew)
