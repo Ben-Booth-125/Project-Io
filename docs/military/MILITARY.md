@@ -1839,7 +1839,8 @@ the end of the tick. **When the attacker holds the field, the stack that attacke
 defended tile (Ben, 2026-10-27)**; adjacent stacks that joined stay where they stood. **The advance is
 a march (Ben, 2026-11-25):** the attacking stack walks the hop at its class's pace from the day after
 the battle ends, drawn as any other glide, and the march rules apply to it. A stack that steps onto
-the tile first is met as any march meets it. The advance
+the tile first is met as any march meets it. A unit in the surf of a contested landing comes ashore at
+once instead: it stands on its ship's water tile, and its step is the landing. The advance
 never puts two nations on one tile: a defender with nowhere to retreat stays put, and the attacking
 stack then stays where it stood. `world::province_holder` is what tracks *who currently holds a province*
 across battles (BL-569, province holder): seeded at generation from the territorial plurality,

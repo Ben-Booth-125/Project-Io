@@ -5107,7 +5107,8 @@ bool march_glide_point(const world& w, const recipe_registry& reg, const unit_co
     return false;
 }
 
-unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tick)
+unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tick,
+                               const std::vector<entity_id>* hold_today)
 {
     unit_march_tick out;
     if (w.units.empty())
@@ -5131,7 +5132,11 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
     // A unit in a live battle does not march: walking away from contact is a
     // priced withdrawal, never a march (MILITARY.md § Marching). Its order, if it
     // has one, waits until the fight releases it.
-    const std::set<entity_id> fighting = units_in_live_battles(w);
+    std::set<entity_id> fighting = units_in_live_battles(w);
+    // BL-1750 (MILITARY.md § Battles, "The field"): a stack that won its field today walks
+    // its advance from tomorrow - held today, as a unit in a battle holds.
+    if (hold_today != nullptr)
+        fighting.insert(hold_today->begin(), hold_today->end());
 
     // ONE NATION PER TILE (Ben, 2026-10-27). Who stands where, kept current as units
     // step: tile -> owner -> standing units there. Built in ascending unit id.
@@ -5459,7 +5464,7 @@ military_day_result run_military_day(world& w, const recipe_registry& reg, int d
     out.disbanded = disband_orphaned_units(w);
     // BL-1737 (MILITARY.md § Army groups): a group whose last unit fell today ends today.
     prune_army_groups(w);
-    out.march   = run_unit_march(w, reg, day_tick);
+    out.march   = run_unit_march(w, reg, day_tick, &out.battles.advancing); // BL-1750
     // OUT OF CONTACT, READINESS AND MORALE RECOVER DAILY (Ben, 2026-10-28), after the
     // march, so a unit whose march opened a battle today is in contact and does not.
     recover_out_of_contact(w);

@@ -8799,6 +8799,65 @@
      "verified": "2026-11-26"
     }
    ]
+  },
+  {
+   "brief": "battle-viewer",
+   "title": "BL-1750 - Battle viewer; an attack never sets out (SELECTION.md § The battle viewer; MILITARY.md § Marching, § Battles 'The field')",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "open",
+   "written": "2026-11-26",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "An attack never sets out: the battle opens on the day the next hop holds the hostile stack, the attacker on its own tile with nothing banked toward it, and it stands there for the whole fight.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "move_by_days D6f, D6g.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R2",
+     "text": "The advance is a march: the winning stack is given the one hop onto the field, walks none of it that day, and walks it at its class's pace from the next (a contested landing still comes ashore at once).",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "move_by_days D6h, D6i; tile_contact T9b, T9b2; battle_engagement B23b/i/j re-scoped to the hop order.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R3",
+     "text": "The day record carries the dug-in flag (the round's own test) and each side's men lost (the resolver's count), saved in v103 and refused whole when malformed.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "move_by_days D6j, D6k; save_roundtrip PL (round trip, two new refusals).",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R4",
+     "text": "The glide never sets out toward a contested hop, and a glide that stops short eases back to its tile.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Built (owners_on/foreign_on skip a contested hop; s_glide_ease eases a stopped glide back). Live check owed: Ben declined computer-use access 2026-11-26.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R5",
+     "text": "The battle mark draws at the midpoint of the attacker-defender edge, one per battle; a press selects the battle and toggles the viewer on the player's own fight; a rival's opens the card alone.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "scripts/verify/battle_viewer.lua (mark off the tile centre, press opens, second press closes, third reopens) passes 2026-11-26: mark 28.9 px off the defended centre; the popup opens beside the mark so the re-press reaches it. Live click owed.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R6",
+     "text": "The viewer: header, the two sides' sub-unit blocks in three states, the timeline with both readiness curves and dug-in shading, play 1 or 5 days/s, step, scrub, the figures with quote_withdrawal; replays the record; a concluded fight stays open on its last day.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "scripts/verify/battle_viewer.lua captures battle_viewer_mid (day 6 of 6, one sub-unit fallen back) and battle_viewer_concluded (day 60 of 60, Ended line, all ten fallen back) inspected 2026-11-26. Live click (open, scrub, close by re-press) owed.",
+     "verified": "2026-11-26"
+    }
+   ]
   }
  ]
 }

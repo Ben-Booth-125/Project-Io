@@ -174,6 +174,11 @@ struct battle_tick
     /// dispatch stream (BL-468) and the card (BL-469) read. Includes battles that
     /// CONCLUDED this tick, which the record itself no longer holds.
     std::vector<battle_dispatch> dispatches;
+
+    /// BL-1750 (MILITARY.md § Battles, "The field": the advance is a march): the units
+    /// given today the one hop onto a field they won, ascending battle then unit order.
+    /// Today's march holds them (`run_unit_march`'s @p hold_today); they walk from tomorrow.
+    std::vector<entity_id> advancing;
 };
 
 /// Step every live battle by ONE DAY: `rounds_per_day` rounds each (BL-1445, move

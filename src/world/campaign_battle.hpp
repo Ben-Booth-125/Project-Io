@@ -415,11 +415,19 @@ struct battle_day_record
 {
     int32_t                      attacker_readiness = 0;
     int32_t                      defender_readiness = 0;
+    /// BL-1750 (SELECTION.md § The battle viewer): the day's last round was fought
+    /// ENTRENCHED (`campaign_round_entrenched`) - the viewer's dug-in shading.
+    uint8_t                      entrenched = 0;
+    /// BL-1750: each side's men lost since the battle opened, the resolver's own count
+    /// (reference men, as the dispatch's `*_men_lost`), summed day by day.
+    int32_t                      attacker_lost = 0;
+    int32_t                      defender_lost = 0;
     std::vector<battle_day_unit> units;
     bool operator==(const battle_day_record& o) const
     {
         return attacker_readiness == o.attacker_readiness && defender_readiness == o.defender_readiness
-            && units == o.units;
+            && entrenched == o.entrenched && attacker_lost == o.attacker_lost
+            && defender_lost == o.defender_lost && units == o.units;
     }
 };
 
@@ -588,6 +596,14 @@ inline bool battle_order_less(const active_battle& a, const active_battle& b)
 /// Two sides that deal nothing are not (a fight with no hits has nothing to dig in
 /// against; it runs until the attacker withdraws).
 bool battle_entrenched(int64_t a, int64_t b, const campaign_battle_params& params = {});
+
+/// BL-1750: would the NEXT round of @p st, between these sides as they stand, be fought
+/// entrenched? The round's own test (`step_campaign_battle` reads it through this), so the
+/// day record's dug-in flag cannot drift from what the round did.
+bool campaign_round_entrenched(const campaign_battle_state&       st,
+                               const std::vector<land_combatant>& attacker,
+                               const std::vector<land_combatant>& defender,
+                               const campaign_battle_params&      params = {});
 
 /// Fold @p id into the battle's stream seed. Exposed so a caller can log it
 /// and so a harness can assert that two different identities really do produce

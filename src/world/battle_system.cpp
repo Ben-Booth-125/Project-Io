@@ -1269,6 +1269,7 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
         }
 
         const int budget = std::max(1, params.rounds_per_day);
+        bool dug_in_today = false; // BL-1750: the day's last round, for the day record
         while (b.state.end == campaign_battle_end::in_progress
                && b.state.rounds_fought - rounds_before < budget)
         {
@@ -1278,6 +1279,7 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
             for (auto* side : {&atk, &def}) // entrenched recovery, from each unit's supplies
                 for (land_combatant& c : *side)
                     c.entrench_recovery = unit_entrench_recovery_permille(w, c.unit, params);
+            dug_in_today = campaign_round_entrenched(b.state, atk, def, params);
             step_campaign_battle(b.state, atk, def, params);
             grow_recon(w, reg, b, atk, def);
         }
@@ -1326,6 +1328,9 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
             battle_day_record day;
             day.attacker_readiness = side_readiness(atk);
             day.defender_readiness = side_readiness(def);
+            day.entrenched         = (fought > 0 && dug_in_today) ? 1u : 0u; // BL-1750
+            day.attacker_lost      = (b.days.empty() ? 0 : b.days.back().attacker_lost) + lost_a;
+            day.defender_lost      = (b.days.empty() ? 0 : b.days.back().defender_lost) + lost_d;
             for (const auto& [side, tag] : { std::pair{ &atk, uint8_t{0} }, std::pair{ &def, uint8_t{1} } })
                 for (const land_combatant& c : *side)
                     if (!c.subs.empty() && day.units.size() < k_battle_day_max_units)
@@ -1479,6 +1484,13 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
                 // units of it still in the fight and standing. Joined stacks stay where
                 // they stood. Never onto a tile another nation still holds: a defender
                 // with nowhere to retreat to stays put, and the advance waits on it.
+                // THE ADVANCE IS A MARCH (Ben, 2026-11-25; MILITARY.md § Battles, "The
+                // field"): the stack is given the one hop as an ordinary order, walked at
+                // its class's pace from tomorrow (`battle_tick::advancing` holds it out of
+                // today's march), and the march rules - occupation on entry, a stack that
+                // steps there first - apply to it. A unit in the surf of a contested
+                // landing (BL-1531) still comes ashore at once: it stands on its ship's
+                // water tile, and its step is the landing, not a march.
                 if (atk_won && !b.attacking_units.empty())
                 {
                     bool foreign = false;
@@ -1499,6 +1511,18 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
                                 && terrain_class_effects_for_type(reg.military(), it->second.type,
                                                                   tt->second).walled)
                                 continue;
+                            if (it->second.landing_ship == null_entity
+                                && it->second.position != b.tile && it->second.position != null_entity)
+                            {
+                                movement_order mo;
+                                mo.dest       = b.tile;
+                                mo.path       = { it->second.position, b.tile };
+                                mo.next_index = 1;
+                                mo.progress   = 0.0f;
+                                it->second.order = std::move(mo);
+                                out.advancing.push_back(uid);
+                                continue;
+                            }
                             it->second.position       = b.tile;
                             it->second.order          = movement_order{};
                             it->second.tile_since_day = tick; // BL-1453: it advanced today

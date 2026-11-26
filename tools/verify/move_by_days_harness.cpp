@@ -535,6 +535,82 @@ int main()
     }
 
     // -----------------------------------------------------------------------
+    // BL-1750 (MILITARY.md § Marching, "An attack never sets out"; § Battles, "The field":
+    // the advance is a march). A 3:1 infantry attack one tile short of the defender: it
+    // walks the free tile, opens the battle on the day the next hop is the stack's, banks
+    // nothing toward it and stands on its own tile for the whole fight; having won, it is
+    // given the one hop and walks it at its class's pace from the next day.
+    std::printf("\nD6f - an attack never sets out; the advance is a march (BL-1750)\n");
+    {
+        duel d;
+        build_duel(d, 2, 900, 300, modern(land_class::infantry));
+        const entity_id start = d.w.units.at(d.ua).position;
+        const entity_id stand = tile_at(d.w, d.body, 1), target = tile_at(d.w, d.body, 2);
+        int open = -1, end = -1, arrived = -1;
+        bool stood = true, banked_nothing = true, losses_climb = true, losses_match = true;
+        int64_t lost_a = 0, lost_d = 0;
+        bool order_on_end = false, held_end_day = false;
+        std::vector<battle_day_record> record;
+        for (int day = 1; day <= 400 && arrived < 0; ++day)
+        {
+            const military_day_result r = run_military_day(d.w, reg, day);
+            const unit_component& u = d.w.units.at(d.ua);
+            if (open < 0 && r.march.battles_opened > 0)
+            {
+                open = day;
+                banked_nothing = u.position == stand && u.order.dest == null_entity && u.order.progress == 0.0f;
+            }
+            for (const battle_dispatch& bd : r.battles.dispatches)
+            {
+                lost_a += bd.attacker_men_lost;
+                lost_d += bd.defender_men_lost;
+                if (bd.end != campaign_battle_end::in_progress)
+                    record = bd.days;
+            }
+            if (open >= 0 && end < 0)
+                stood = stood && u.position == stand;
+            if (open >= 0 && end < 0 && r.battles.concluded > 0)
+            {
+                end = day;
+                order_on_end = u.order.dest == target && u.order.path.size() == 2 && u.order.next_index == 1;
+                held_end_day = u.position == stand; // today's march held it
+            }
+            if (end >= 0 && u.position == target)
+                arrived = day;
+        }
+        for (std::size_t i = 1; i < record.size(); ++i)
+            losses_climb = losses_climb && record[i].attacker_lost >= record[i - 1].attacker_lost
+                                        && record[i].defender_lost >= record[i - 1].defender_lost;
+        losses_match = !record.empty() && record.back().attacker_lost == lost_a && record.back().defender_lost == lost_d;
+        std::printf("      walked from %u to %u, contact day %d, field won day %d, on the won tile day %d; "
+                    "record %zu days, men lost %lld / %lld\n",
+                    static_cast<unsigned>(start), static_cast<unsigned>(stand), open, end, arrived, record.size(),
+                    static_cast<long long>(lost_a), static_cast<long long>(lost_d));
+        check(open > 0 && banked_nothing,
+              "D6f the battle opens the day the next hop is the stack's, the attacker on its own tile with nothing banked toward it");
+        check(end > open && stood, "D6g the attacker stands on its own tile for the whole fight");
+        check(order_on_end && held_end_day,
+              "D6h having won, it is given the one hop onto the field as an order, and walks none of it that day");
+        // Infantry: three days a plains tile (D1), walked from the day after.
+        check(arrived == end + 3, "D6i it walks the hop at its class's pace from the next day: three days for infantry");
+        check(losses_climb && losses_match,
+              "D6j the day record's losses climb day by day and end at the dispatches' own sum (BL-1750)");
+    }
+    {
+        // Parity digs in (D6a), and the record says so: the viewer's shading.
+        duel d;
+        build_duel(d, 1, 300, 300, modern(land_class::infantry));
+        for (int day = 1; day <= 60; ++day)
+            (void)run_military_day(d.w, reg, day);
+        bool any_dug = false;
+        if (!d.w.battles.empty())
+            for (const battle_day_record& rec : d.w.battles.front().days)
+                any_dug = any_dug || rec.entrenched != 0;
+        check(!d.w.battles.empty() && any_dug,
+              "D6k a parity fight's day record marks its dug-in days (BL-1750)");
+    }
+
+    // -----------------------------------------------------------------------
     std::printf("\nD7 - determinism: the same fixture twice\n");
     {
         duel a, b;

@@ -3296,6 +3296,33 @@
    "reason_to_select": "Reach a unit already on the move, to redirect it."
   },
   {
+   "id": "canvas.battle_mark_press",
+   "family": "canvas",
+   "surface": "The Planetary canvas: a battle mark (two crossed blades on a dark disc) at the midpoint of the edge between the attacking stack's tile and the defended tile, one per live battle (BL-1750; SELECTION.md § The battle element, § The battle viewer). A white ring round it while its viewer is open.",
+   "press": "Left-click the mark. A second press on the same mark closes the viewer (the toggle rule).",
+   "args": [],
+   "preconditions": [
+    "A battle is live on the active body.",
+    "No lens is active, no construction tool or march pick is armed (those presses take their own branches first).",
+    "Zoomed in to at least the unit counters' draw (a hex radius of 6 px)."
+   ],
+   "expected_output": "Selects the battle: its card (phase, both sides, the withdrawal price and the Withdraw press) on the Selection band. On a fight the player is in it also opens the battle viewer popup over the canvas (ui.battle_viewer), or closes it when it is already open on that fight. A rival-vs-rival mark opens the card alone, under its redaction, unless the spectator god view is on. No world state changes; the game does not pause.",
+   "reason_to_select": "See how a fight of yours is going, sub-unit by sub-unit, and how it got there, before deciding whether to stay."
+  },
+  {
+   "id": "canvas.battle_viewer_controls",
+   "family": "canvas",
+   "surface": "The battle viewer popup (BL-1750; SELECTION.md § The battle viewer): a header (province, ground, attack or defend, phase word, day k of n), the two sides' units as blocks of sub-unit tiles (yours left), the day timeline with both readiness curves and the dug-in days shaded, and the controls under it.",
+   "press": "Drag on the timeline to scrub to a day. The left and right arrows step a day. 'Play' plays the record from the shown day at the speed button's rate ('1 day/s' or '5 days/s', a toggle) and stops at the last day. 'Today' (or 'Last day' once the fight has ended) returns to the live end, which then follows today. Hover a sub-unit tile to name its unit, its index, its elements and its readiness. The close box closes the viewer.",
+   "args": [],
+   "preconditions": [
+    "The viewer is open (canvas.battle_mark_press on a fight the player is in, or any fight under the spectator god view).",
+    "The controls need at least two recorded days."
+   ],
+   "expected_output": "View state only: the day shown changes and the sides, curves and figures redraw from that day's record (sub-units in line solid, fallen back dashed and pulled outward, destroyed crossed out). The figures read each side's readiness and men lost on the day shown, and while the fight is live the price of withdrawing now (quote_withdrawal, the card's number). After the battle concludes the viewer stays open on its last day, saying who holds the field, until closed. Nothing is sent to the world; the Withdraw press stays on the card.",
+   "reason_to_select": "Read back how a fight wore down - where the line broke, when a side dug in - to judge whether staying in it is worth the men."
+  },
+  {
    "id": "canvas.convoy_select",
    "family": "canvas",
    "surface": "The Planetary canvas: a convoy marker at a lane's head: a rectangle holding the convoy chevron in the owner's colour and the count of convoys on that tile, a lone convoy's reading 1; the press answers on the rectangle (BL-1506; Ben 2026-11-10; SELECTION.md § The convoy element).",

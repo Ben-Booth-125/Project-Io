@@ -460,9 +460,17 @@ int main()
         bool won = false;
         for (const battle_dispatch& d : bt.dispatches) won = won || (d.tile == T && d.field_held_by == f.A);
         check(won, "T9a the attacker held the field");
-        check(f.w.units.at(atk).position == T, "T9b THE ATTACKING STACK ADVANCED onto the defended tile");
+        // THE ADVANCE IS A MARCH (Ben, 2026-11-25; MILITARY.md § Battles, "The field"):
+        // the stack is given the one hop onto the tile and walks it, at its pace. It was
+        // "advanced onto the defended tile", the same pass, before BL-1750.
+        const unit_component& au = f.w.units.at(atk);
+        check(au.position != T && au.order.dest == T && au.order.path.size() == 2,
+              "T9b THE ATTACKING STACK ADVANCES: it is given the one hop onto the defended tile");
         check(f.w.units.at(joiner).position == beside[0], "T9c the joined stack STAYED where it stood");
         check(f.w.units.at(du).position != T, "T9d the broken defender left the tile");
+        for (int d = 0; d < 12 && f.w.units.at(atk).position != T; ++d)
+            (void)step_march(f, reg);
+        check(f.w.units.at(atk).position == T, "T9b2 ...and walks onto it");
         check(shared_tiles(f.w) == 0, "T9e no tile holds two nations");
 
         // A defender with nowhere to retreat stays on its tile: the advance waits.

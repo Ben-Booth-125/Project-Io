@@ -766,6 +766,14 @@
    "The Planetary canvas: a marching unit's counter, drawn apart from its tile's stack on the hop it is walking (BL-1507; MILITARY.md § Land — on the canvas)."
   ],
   [
+   "canvas.battle_mark_press",
+   "The Planetary canvas: a battle mark (two crossed blades on a dark disc) at the midpoint of the edge between the attacking stack's tile and the defended tile, one per live battle (BL-1750; SELECTION.md § The battle element, § The battle viewer). A white ring round it while its viewer is open."
+  ],
+  [
+   "canvas.battle_viewer_controls",
+   "The battle viewer popup (BL-1750; SELECTION.md § The battle viewer): a header (province, ground, attack or defend, phase word, day k of n), the two sides' units as blocks of sub-unit tiles (yours left), the day timeline with both readiness curves and the dug-in days shaded, and the controls under it."
+  ],
+  [
    "canvas.convoy_select",
    "The Planetary canvas: a convoy marker at a lane's head: a rectangle holding the convoy chevron in the owner's colour and the count of convoys on that tile, a lone convoy's reading 1; the press answers on the rectangle (BL-1506; Ben 2026-11-10; SELECTION.md § The convoy element)."
   ],

@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*309 entries — 90 gameplay · 45 canvas · 16 lens · 111 ledger · 47 chrome.*
+*311 entries — 90 gameplay · 47 canvas · 16 lens · 111 ledger · 47 chrome.*
 
 ---
 
@@ -2213,6 +2213,31 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Expected output.** Selects that counter's lowest-id unit, with its card on the Selection band. The counter's units stand apart from the stack on the tile they are leaving. No world state changes.
 
 **Reason to select.** Reach a unit already on the move, to redirect it.
+
+### `canvas.battle_mark_press` — The Planetary canvas: a battle mark (two crossed blades on a dark disc) at the midpoint of the edge between the attacking stack's tile and the defended tile, one per live battle (BL-1750; SELECTION.md § The battle element, § The battle viewer). A white ring round it while its viewer is open.
+
+**Press.** Left-click the mark. A second press on the same mark closes the viewer (the toggle rule).
+
+**Valid when:**
+- A battle is live on the active body.
+- No lens is active, no construction tool or march pick is armed (those presses take their own branches first).
+- Zoomed in to at least the unit counters' draw (a hex radius of 6 px).
+
+**Expected output.** Selects the battle: its card (phase, both sides, the withdrawal price and the Withdraw press) on the Selection band. On a fight the player is in it also opens the battle viewer popup over the canvas (ui.battle_viewer), or closes it when it is already open on that fight. A rival-vs-rival mark opens the card alone, under its redaction, unless the spectator god view is on. No world state changes; the game does not pause.
+
+**Reason to select.** See how a fight of yours is going, sub-unit by sub-unit, and how it got there, before deciding whether to stay.
+
+### `canvas.battle_viewer_controls` — The battle viewer popup (BL-1750; SELECTION.md § The battle viewer): a header (province, ground, attack or defend, phase word, day k of n), the two sides' units as blocks of sub-unit tiles (yours left), the day timeline with both readiness curves and the dug-in days shaded, and the controls under it.
+
+**Press.** Drag on the timeline to scrub to a day. The left and right arrows step a day. 'Play' plays the record from the shown day at the speed button's rate ('1 day/s' or '5 days/s', a toggle) and stops at the last day. 'Today' (or 'Last day' once the fight has ended) returns to the live end, which then follows today. Hover a sub-unit tile to name its unit, its index, its elements and its readiness. The close box closes the viewer.
+
+**Valid when:**
+- The viewer is open (canvas.battle_mark_press on a fight the player is in, or any fight under the spectator god view).
+- The controls need at least two recorded days.
+
+**Expected output.** View state only: the day shown changes and the sides, curves and figures redraw from that day's record (sub-units in line solid, fallen back dashed and pulled outward, destroyed crossed out). The figures read each side's readiness and men lost on the day shown, and while the fight is live the price of withdrawing now (quote_withdrawal, the card's number). After the battle concludes the viewer stays open on its last day, saying who holds the field, until closed. Nothing is sent to the world; the Withdraw press stays on the card.
+
+**Reason to select.** Read back how a fight wore down - where the line broke, when a side dug in - to judge whether staying in it is worth the men.
 
 ### `canvas.convoy_select` — The Planetary canvas: a convoy marker at a lane's head: a rectangle holding the convoy chevron in the owner's colour and the count of convoys on that tile, a lone convoy's reading 1; the press answers on the rectangle (BL-1506; Ben 2026-11-10; SELECTION.md § The convoy element).
 

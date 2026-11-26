@@ -1,5 +1,17 @@
 # REFINED — active worklist
 
+## BL-1750 (battle viewer) — opened 2026-11-26
+
+Ben, 2026-11-25: an attack never sets out; the contact edge carries a battle mark whose press opens a
+viewer of the fight, sub-unit by sub-unit. Requirements: battle-viewer.
+
+- [x] The advance is a march: the won hop as an order, held out of that day's march.
+- [x] The day record carries the dug-in flag and each side's men lost (v103, unreleased).
+- [x] The glide never sets out toward a contested hop; a stopped glide eases back.
+- [x] The battle mark on the contact edge; a press selects the battle and toggles the viewer.
+- [x] The viewer popup, fed by the record and the concluded dispatch.
+- [ ] Harnesses, verify script, ACTIONS entries, cold review, live click. (All done but the live click, owed.)
+
 ## BL-1749 (sub-unit battles) — opened 2026-11-25
 
 Ben, 2026-11-25: hits land sub-unit to sub-unit under today's totals; 2:1 about 30 days, 3:1

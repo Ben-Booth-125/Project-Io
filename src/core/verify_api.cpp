@@ -16,6 +16,8 @@
 #include "world/nation_tech.hpp"
 #include "world/economy_system.hpp" // BL-1453: advance_quarter_to for day_step
 #include "core/session_history.hpp" // BL-1453: day_step posts battle dispatches
+#include "ui/battle_viewer.hpp" // BL-1750: battle_viewer_note_dispatches, the viewer read
+#include "ui/player_side.hpp"   // BL-1750: is_player_side, the viewer read
 
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
@@ -1951,8 +1953,11 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 step_economy(); // closes the quarter, as econ_step does
             // A day passes, as the live loop's day tick does (BL-1453 cold review).
             ++m_world.current_day_tick;
+            std::vector<battle_dispatch> day_dispatches; // BL-1750: as the day loop hands them on
             advanced += advance_quarter_to(m_world, m_registry, m_world.construction_quarter_day + 1,
-                                           military_quarter_day_base(static_cast<int>(m_econ_steps)));
+                                           military_quarter_day_base(static_cast<int>(m_econ_steps)),
+                                           &day_dispatches);
+            ui::battle_viewer_note_dispatches(m_ui, day_dispatches);
             SDL_PumpEvents(); // heartbeat, as econ_step's
         }
         return advanced;
@@ -8525,6 +8530,54 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             return pid;
         }
         return 0u;
+    });
+    // BL-1750 (SELECTION.md § The battle viewer): WHAT THE VIEWER DRAWS, and nothing else -
+    // whether it is open and whether its fight is the player's (as attacker or defender),
+    // the day shown of the days recorded, whether
+    // the fight has ended, and per side the count of sub-units in each state on the day
+    // shown. No tile data. And the battle
+    // marks this frame drew: their screen position and whether the fight is the player's,
+    // so a check can press the mark it is testing. Verify-only, behind --verify.
+    v.set_function("battle_viewer", [this]() {
+        sol::state& st = m_lua.state();
+        sol::table out = st.create_table();
+        const battle_viewer_state& bv = m_ui.battle_viewer;
+        out["open"]      = bv.open;
+        out["concluded"] = bv.concluded;
+        out["days"]      = static_cast<int>(bv.days.size());
+        out["shown"]     = bv.shown < 0 ? static_cast<int>(bv.days.size()) : bv.shown + 1; // 1-based
+        out["following"] = bv.shown < 0;
+        // Whose fight it is, never where: the read names no tile.
+        out["attacker_is_player"] = bv.open && ui::is_player_side(m_world, bv.attacker);
+        out["defender_is_player"] = bv.open && ui::is_player_side(m_world, bv.defender);
+        int counts[2][3] = {};
+        if (!bv.days.empty())
+        {
+            const std::size_t k = bv.shown < 0 ? bv.days.size() - 1 : static_cast<std::size_t>(bv.shown);
+            for (const battle_day_unit& du : bv.days[std::min(k, bv.days.size() - 1)].units)
+                for (const sub_unit_state& s : du.subs)
+                    ++counts[du.side & 1][static_cast<int>(sub_unit_status(s))];
+        }
+        for (int side = 0; side < 2; ++side)
+        {
+            sol::table t = st.create_table();
+            t["in_line"]     = counts[side][0];
+            t["fallen_back"] = counts[side][1];
+            t["destroyed"]   = counts[side][2];
+            out[side == 0 ? "attacker" : "defender"] = t;
+        }
+        sol::table marks = st.create_table();
+        int i = 1;
+        for (const battle_mark_drawn& m : m_ui.battle_marks)
+        {
+            sol::table r = st.create_table();
+            r["x"]    = m.screen.x; // where it is drawn, as verify.click takes it
+            r["y"]    = m.screen.y;
+            r["mine"] = m.mine;
+            marks[i++] = r;
+        }
+        out["marks"] = marks;
+        return out;
     });
     v.set_function("select_battle", [this](int col, int row) -> bool {
         // BL-469's rider (NR-345). BL-521's click injection CAN reach a battle

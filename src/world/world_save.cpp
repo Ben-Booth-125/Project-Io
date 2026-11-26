@@ -2930,6 +2930,9 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
             {
                 w_i32(out, d.attacker_readiness);
                 w_i32(out, d.defender_readiness);
+                w_u8(out, d.entrenched);     // BL-1750
+                w_i32(out, d.attacker_lost); // BL-1750
+                w_i32(out, d.defender_lost);
                 w_u32(out, static_cast<uint32_t>(d.units.size()));
                 for (const battle_day_unit& du : d.units)
                 {
@@ -3196,7 +3199,7 @@ std::size_t world_save_sub_unit_section_bytes(const world& w)
         n += 4;
         for (const battle_day_record& d : b.days)
         {
-            n += 12;
+            n += 21; // two readinesses, BL-1750's flag and two losses, the unit count
             for (const battle_day_unit& du : d.units)
                 n += 5 + subs(du.subs);
         }
@@ -7487,6 +7490,9 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 if (!r_i32(in, d.attacker_readiness) || !r_i32(in, d.defender_readiness)
                     || d.attacker_readiness < 0 || d.attacker_readiness > 1000
                     || d.defender_readiness < 0 || d.defender_readiness > 1000
+                    || !r_u8(in, d.entrenched) || d.entrenched > 1 // BL-1750
+                    || !r_i32(in, d.attacker_lost) || !r_i32(in, d.defender_lost)
+                    || d.attacker_lost < 0 || d.defender_lost < 0
                     || !r_u32(in, nu) || nu > k_max_units)
                     return false;
                 d.units.resize(nu);

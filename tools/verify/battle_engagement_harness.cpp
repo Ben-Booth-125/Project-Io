@@ -972,13 +972,21 @@ int main()
         // (1000 men on 500): the day it ended, and whether the attacker took the tile.
         // A whole fight, not one day: on day one recon is still building and a near-
         // parity day is dug in (its readiness recovered), so one day measures neither.
-        const auto fight_out = [&reg](fixture& f) {
+        // THE TILE TAKEN: the attacking stack advances onto it. Since BL-1750 (Ben,
+        // 2026-11-25: the advance is a march) that is the one-hop order onto the tile,
+        // walked from the next day; run_battles alone never walks it.
+        const auto took_tile = [](const fixture& f) {
+            const auto it = f.w.units.find(f.ua);
+            return it != f.w.units.end()
+                && (it->second.position == f.tile || it->second.order.dest == f.tile);
+        };
+        const auto fight_out = [&reg, &took_tile](fixture& f) {
             f.w.units.at(f.ua).count = 1000;
             open_tile_battle(f.w, 0, f.tile, f.att, f.def, { f.ua });
             int day = 0;
             for (; day < 400 && !f.w.battles.empty(); ++day)
                 run_battles(f.w, reg, day);
-            return std::pair<int, bool>{ day, f.w.units.count(f.ua) != 0 && f.w.units.at(f.ua).position == f.tile };
+            return std::pair<int, bool>{ day, took_tile(f) };
         };
         fixture open, bunk, foreign;
         build_fixture(open);
@@ -1005,7 +1013,7 @@ int main()
         // it. The battery adds force in the open too, so the reading is the DELAY the
         // bunker costs (bunker day minus open day), with guns against without.
         {
-            const auto fight_out_guns = [&reg](fixture& f) {
+            const auto fight_out_guns = [&reg, &took_tile](fixture& f) {
                 f.w.units.at(f.ua).count = 1000;
                 const entity_id g = add_unit(f.w, f.att, tile_at(f.w, f.body, 2, 2), 300);
                 f.w.units.at(g).type = static_cast<uint16_t>(modern_row_for(land_class::artillery));
@@ -1013,7 +1021,7 @@ int main()
                 int day = 0;
                 for (; day < 400 && !f.w.battles.empty(); ++day)
                     run_battles(f.w, reg, day);
-                return std::pair<int, bool>{ day, f.w.units.count(f.ua) != 0 && f.w.units.at(f.ua).position == f.tile };
+                return std::pair<int, bool>{ day, took_tile(f) };
             };
             fixture og, bg;
             build_fixture(og);

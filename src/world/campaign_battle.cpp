@@ -542,6 +542,34 @@ campaign_battle_state begin_campaign_battle(const campaign_battle_identity&    i
     return st;
 }
 
+namespace {
+/// The round's raw hits, both sides, from the state before it (the ground included).
+/// THE GROUND DIVIDES THE ATTACKER'S HITS: x 1000 / (1000 + terrain_defence x scale /
+/// 1000), so at the default scale a mountain halves them. On the hits rather than the
+/// absorb, so the ground counts in every fight — a raise to the absorb would matter only
+/// where hits already exceed it.
+void round_raw_hits(const campaign_battle_state& st, const std::vector<land_combatant>& attacker,
+                    const std::vector<land_combatant>& defender, const campaign_battle_params& params,
+                    int64_t& atk_hits, int64_t& def_hits)
+{
+    const int64_t terrain_d = terrain_defence(st.terrain_sub, st.terrain_cov,
+                                              st.terrain_density, st.terrain_lf);
+    const int64_t ground = 1000 + std::max<int64_t>(0, terrain_d) * params.terrain_attack_scale / 1000;
+    atk_hits = side_hits(attacker, side_hardness(defender), side_cover(defender)) * 1000 / ground;
+    def_hits = side_hits(defender, side_hardness(attacker));
+}
+} // namespace
+
+bool campaign_round_entrenched(const campaign_battle_state&       st,
+                               const std::vector<land_combatant>& attacker,
+                               const std::vector<land_combatant>& defender,
+                               const campaign_battle_params&      params)
+{
+    int64_t a = 0, d = 0;
+    round_raw_hits(st, attacker, defender, params, a, d);
+    return battle_entrenched(a, d, params);
+}
+
 bool step_campaign_battle(campaign_battle_state&        st,
                           std::vector<land_combatant>&  attacker,
                           std::vector<land_combatant>&  defender,
@@ -553,16 +581,9 @@ bool step_campaign_battle(campaign_battle_state&        st,
     // NO DRAW (Ben, 2026-10-29): the round is the deterministic arithmetic alone.
 
     // BOTH SIDES' HITS FROM THE STATE BEFORE THE ROUND, applied together: neither
-    // side's losses this round weaken what it deals this round.
-    // THE GROUND DIVIDES THE ATTACKER'S HITS: x 1000 / (1000 + terrain_defence x
-    // scale / 1000), so at the default scale a mountain halves them. On the hits
-    // rather than the absorb, so the ground counts in every fight — a raise to the
-    // absorb would matter only where hits already exceed it.
-    const int64_t terrain_d = terrain_defence(st.terrain_sub, st.terrain_cov,
-                                              st.terrain_density, st.terrain_lf);
-    const int64_t ground = 1000 + std::max<int64_t>(0, terrain_d) * params.terrain_attack_scale / 1000;
-    const int64_t atk_hits = side_hits(attacker, side_hardness(defender), side_cover(defender)) * 1000 / ground;
-    const int64_t def_hits = side_hits(defender, side_hardness(attacker));
+    // side's losses this round weaken what it deals this round (`round_raw_hits`).
+    int64_t atk_hits = 0, def_hits = 0;
+    round_raw_hits(st, attacker, defender, params, atk_hits, def_hits);
     // The rout and entrenchment terms read the raw hits (the ground included).
     const int64_t atk_raw = atk_hits;
     const int64_t def_raw = def_hits;

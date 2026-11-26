@@ -2641,6 +2641,9 @@ int main()
             battle_day_record d1;
             d1.attacker_readiness = 640;
             d1.defender_readiness = 910;
+            d1.entrenched         = 1;  // BL-1750: the dug-in flag and the losses ride too
+            d1.attacker_lost      = 37;
+            d1.defender_lost      = 12;
             d1.units = { { uid, 0, { { 7, 3500 }, { 5, 0 } } } };
             ab.days = { d1 };
             k.battles = { ab };
@@ -2665,7 +2668,8 @@ int main()
                       && w102.units.at(uid).sub_units.empty() && w102.battles.size() == 1
                       && w102.battles[0].days.empty(),
                   "PL a v102 stream (the strict prefix) reads with no sub-units and no day record");
-            // The tail: nb(4), nd(4), the day (12), its unit: id(4) side(1) n(1) 2 x (u16, i32).
+            // The tail: nb(4), nd(4), the day (21: two readinesses, BL-1750's flag and two
+            // losses, the unit count), its unit: id(4) side(1) n(1) 2 x (u16, i32).
             const auto refused_at = [&](std::size_t from_end, const void* v, std::size_t len) {
                 std::string bad = b;
                 std::memcpy(&bad[b.size() - from_end], v, len);
@@ -2679,8 +2683,12 @@ int main()
             check(refused_at(4, &big, 4), "PL a pool above 1000 x its elements is REFUSED whole");
             check(refused_at(14, &side2, 1), "PL a side other than 0 or 1 is REFUSED whole");
             check(refused_at(13, &n0, 1), "PL a unit with no sub-units in a record is REFUSED whole");
-            check(refused_at(38, &nb2, 4), "PL a battle count unlike the stream's is REFUSED whole");
-            check(refused_at(30, &r1001, 4), "PL a side readiness above 1000 is REFUSED whole");
+            check(refused_at(47, &nb2, 4), "PL a battle count unlike the stream's is REFUSED whole");
+            check(refused_at(39, &r1001, 4), "PL a side readiness above 1000 is REFUSED whole");
+            const uint8_t ent2 = 2;
+            const int32_t neg = -1;
+            check(refused_at(31, &ent2, 1), "PL a dug-in flag other than 0 or 1 is REFUSED whole (BL-1750)");
+            check(refused_at(30, &neg, 4), "PL a negative loss is REFUSED whole (BL-1750)");
         }
     }
 
