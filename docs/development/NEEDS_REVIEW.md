@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*129 entries — 72 open, 57 resolved.*
+*132 entries — 73 open, 59 resolved.*
 
 ---
 
@@ -804,6 +804,11 @@ Ben asked for proposed expected figures to compare typical AI-played games again
 > **Recommendation:** Accept as a first cut, then re-rule the pace and war bands after reading the first 16-seed run.
 
 *Files: `tools/session/playtest_pool.js`, `docs/CONCEPT.md`, `docs/economy/ERAS.md`*
+
+### NR-1270 — Building price rule: calibration calls taken inside the ruled ranges
+*decision · raised 2026-11-25 · from BL-1751 (building price rule)*
+
+Taken on Ben's behalf while repricing (PRODUCTION.md § What a building costs and earns). (1) THE RESCALE is exactly /3: an iron mine nets 10.2 a month, so a 200 mine earns twice its cost in 3.3 years; every credit figure in scripts/ and src/world moved together, every credits->X conversion x3 (wealth_scale, wage_weight, trade_conducted, count_per_credit, the survey score), the C++ bare-registry defaults left as they were (a harness world prices itself), and the history sim's own unit untouched (treasury_credit_per_mille carries it across). (2) HEAVY WORKS make twice the goods a batch from twice the inputs (recipes.lua), window 6 years, every heavy good cut to fit 2,500: 34-56% cheaper; machinery and consumer goods 13%, alloys 23%, propellant 15%. (3) SPACECRAFT COMPONENTS priced at the plain route's break-even (57.5) so it does not lose; the heavy route then pays back in 3.5 years, and the plain route goes red on M2 (floor price). (4) CAMPS priced at their rule cost on a 4-year window, at most 150 (stone/sand 85, clay/peat 105, fibre 115, timber 140, hides 150). (5) THE DEPOT's steel 30 -> 25: at 30 the steel alone topped its 150. (6) INFRASTRUCTURE UPKEEP raised to 1% of cost a month where under it (launchpad 25, silo 30, orbital battery 40, astronaut centre 12, university and institute 8, port 6), the two bases kept at none (BL-1463). (7) THE LARGE-FACILITY ALARM threshold is 700 of a building's own credits: launchpad, airbase and silo as before, now also the orbital battery, astronaut centre and university. (8) THE OPENING COST CURVE is retired (credit and material scale 1, curve_materials removed): one bill for live builds and foundings. Units' goods upkeep now reads 0.78x of twice their wage at base prices, inside the value anchor's +/-25% (tools/verify/value_anchor itself fails on main: it does not know small_arms).
 
 ---
 
@@ -1683,4 +1688,18 @@ The spike measured BC1 with stb_dxt on 18 chunks of 512 px: a median 3.32 ms a c
 > **RESOLVED.** Ben, 2026-11-17: option B. Close the spike unbuilt; the BC1 measurements stay on BL-1662 (compressed ground textures) for when ground memory binds again.
 
 *Files: `src/core/ground_slice_3d.cpp`, `docs/ui/RENDERING.md`*
+
+### NR-1268 — Building price rule: which lever brings a 200-credit mine to ~11 a month
+*question · raised 2026-11-25 · from BL-1751 (building price rule)*
+
+PRODUCTION.md § What a building costs and earns asks a 200-credit mine to net ~11/month at base prices (twice its cost in 3 years). An iron mine nets ~31/month today. Options: (A) rescale the currency, every price, wage and credit figure about /2.8, goods volumes unchanged, touches the most figures and every credit-denominated gate; (B) keep prices, raise maintenance and wages until each building nets its band, more money leaves the economy; (C) keep prices, cut output rates, the world gets scarcer. Recommended A. Either way each product building needs its own cost and net figure: advanced and military recipes earn 5-10x their band today.
+
+> **RESOLVED.** Ben, 2026-11-25: rescale the currency.
+
+### NR-1269 — Heavy works: near break-even with a large goods surplus, or more output so they profit
+*question · raised 2026-11-25 · from BL-1751 (building price rule)*
+
+Ben, 2026-11-25: "heavy works provide a larger surplus of goods, since we will have to buy them directly, making these unprofitable buildings for the most part". Written into PRODUCTION.md as: rated for a large goods surplus for their cost, not for the rule return; most read unprofitable at base prices. Reading to confirm: (a) near break-even, high output per credit; or (b) raise output so they turn a profit. Today they net 250-950/month on a 6,132 capex, far above any band.
+
+> **RESOLVED.** Ben, 2026-11-25: more output so they turn a profit.
 

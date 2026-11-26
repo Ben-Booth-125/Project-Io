@@ -3299,6 +3299,50 @@
     "tools/session/playtest_pool.js"
    ],
    "design": "Ben, 2026-11-25: run the game headless with every nation on the AI and read the economy and the pace before space. Gather MONTHLY data: the tick is a month (BL-1642). WORK: (1) --spectate-headless stepped four ticks a year after BL-1642, so its years were four months; step twelve. (2) A read-only recorder (src/core/playtest_recorder.*) keeps per nation per month: treasury, the filed return flows, GDP (NATIONS.md § GDP, the diplomacy ledger read), population, men, units, buildings, sites, capex, provinces, tech, tax, Discontent; per world: price index, processors running/starved, extractors, wars, provinces changed; per building its life (capex, net at 5/10/20 years of operation); per war its span, men lost, provinces taken; per nation its space firsts. IO_PLAYTEST_OFF skips it, so a run proves it reads only (final state hash equal). (3) tools/session/playtest_pool.js pools run_<seed>.json files into a scorecard against PROPOSED target bands (NR entry: the bands are Ben’s to rule) and a dashboard. CHECK: determinism (hash equal with and without the recorder, and across two runs); 16 library seeds 1960 → 2040."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-25",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (Ben, 2026-11-25: building price and profit rule)",
+   "category": "Economy",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/economy/PRODUCTION.md",
+   "id": "BL-1751",
+   "short_name": "BUILDING_PRICE_RULE",
+   "difficulty": 4,
+   "title": "Reprice buildings to the earn-twice-its-cost rule: 200-credit extraction, family bands, 1,000 opening credits",
+   "files": [
+    "scripts/economy.lua",
+    "scripts/world_gen.lua",
+    "scripts/recipes.lua",
+    "src/world/recipe_registry.hpp",
+    "src/world/recipe_registry.cpp",
+    "src/world/construction.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/budget_system.cpp",
+    "src/world/corp_ai.cpp",
+    "src/world/corp_ai.hpp",
+    "src/world/space_assets.hpp",
+    "src/world/space_units.cpp",
+    "src/world/survey_system.cpp",
+    "src/world/missiles.cpp",
+    "src/world/missile_params.hpp",
+    "src/world/nation_generation.hpp",
+    "src/world/corporation_generation.hpp",
+    "src/world/state_industry.cpp",
+    "src/ui/construction_sites.cpp",
+    "tools/verify/recipe_margin.cpp",
+    "tools/verify/build_payback_census.cpp",
+    "tools/session/building_price_rule.lua",
+    "tools/session/playtest_pool.js"
+   ],
+   "design": "Ben, 2026-11-25; the rule is PRODUCTION.md § What a building costs and earns. A building earns twice its cost over its window at base prices and full staffing: 3 years extraction, 5 years processing. Extraction costs 200; camps 120-150; basic processing 400-600; advanced 800-1,200; heavy works 1,500-2,500, rated for goods surplus not profit; non-earning buildings priced by role (table in the doc), upkeep 1-2% of cost a month. Opening credits 1,000 (NATION_GENERATION.md § Pass 7); the wait to the first construction is MEASURED by the playtest, not targeted. Replaces the twelve-month wait (BL-1734). WORK: (1) pick the lever (NR-1268); (2) per-product-building cost and net fields so each family lands in its band (today advanced and military recipes earn 5-10x their band); (3) retire or reset construction.credit_cost_mult 5.3 and material_cost_mult 12.6 and maintenance_mult 2.0; (4) handoff_treasury 1000; (5) recipe_margin anchor still green; (6) re-run the 16-seed playtest (tools/session/playtest_run.sh) and read payback buckets, first-construction month, spend share; (7) re-bless. Evidence (lib16_2040 build funnel): majors floor-gated on 1425 of 2397 candidates; staple payback 10-25 years at base prices. RULINGS (Ben, 2026-11-25): rescale the currency (NR-1268); heavy works turn a profit on volume (NR-1269); top-tier goods prices are cut to fit their band, and thin buildings are priced under it. Calibration calls: NR-1270. STATE: tables repriced; 16-seed playtest reprice16 read against lib16_2040: median first construction month 8; new builds paid back by 5 years 2% -> 40%; median build 3.2 -> 0.4 years; buildings growth 1.07x -> 1.22x over 80 years; invest rate 6.4% -> 1.3% of income (buildings are far cheaper); treasuries still hoard 3.9 years of income. OWED: the digest re-bless (Ben authorises), the corpus sweep of credit figures quoted in other docs, the value_anchor harness (fails on main: does not know small_arms)."
   }
  ]
 }

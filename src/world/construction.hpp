@@ -64,7 +64,7 @@ float construction_capex(const world& w, const recipe_registry& reg, entity_id t
                          std::uint16_t recipe = no_recipe);
 
 /// What generation prices a FOUNDING at: the authored bill, without the live cost scales
-/// (PRODUCTION.md § What construction costs at the opening). The curve prices what a nation
+/// (PRODUCTION.md § What a building costs and earns). The curve prices what a nation
 /// builds in play and never what its ground opens with.
 float construction_founding_capex(const world& w, const recipe_registry& reg, entity_id tile,
                                   building_type type, resource_type target,

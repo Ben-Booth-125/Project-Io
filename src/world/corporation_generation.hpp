@@ -73,7 +73,7 @@ struct corporation_params
     /// 0 from 2026-07-06; 400 from 2026-08-26.)
     /// `compute_capital`/`compute_starting_stockpile` guard base_capital <= 0, so the
     /// zero remains a supported value rather than a special case.
-    float base_capital = 400.0f;
+    float base_capital = 400.0f / 3.0f; // BL-1751 currency rescale (was 400)
 
     /// Fractional spread around base_capital. A value of 0.4 means each
     /// corporation's capital is drawn from [base × (1 − 0.4), base × (1 + 0.4)].

@@ -40,7 +40,7 @@ economy = {
     -- the market's own supply discipline. First-cut thresholds: three years
     -- of deep insolvency; the sweep battery owns tuning them.
     firm_exit = {
-        balance_floor        = -2000.0,
+        balance_floor        = -666.666667,
         consecutive_quarters = 36, -- months (BL-1642: three years, was 12 quarters)
     },
 
@@ -104,11 +104,23 @@ economy = {
             -- 4.5 of costs) without touching a raw price; it also halves the
             -- wage per unit. tools/verify/recipe_margin R3/R4 are the check.
             base_rate   = 13.333333, -- /3 per month (was 40.0 a quarter, BL-1642)
-            maintenance = 0.666667, -- /3 per month (was 2.0 a quarter, BL-1642)
-            base_wage   = 1.333333, -- /3 per month (was 4.0 a quarter, BL-1642)
-            build_cost  = 100.0,
+            maintenance = 0.222222, -- /3 per month (was 2.0 a quarter, BL-1642)
+            base_wage   = 0.444444, -- /3 per month (was 4.0 a quarter, BL-1642)
+            build_cost  = 92.66666,
             build_duration_days = 120,
             resource_costs = { steel = 20.0 },
+            -- A mine costs 200 at base prices, its steel included (Ben, 2026-11-25). A camp is
+            -- priced at its rule cost on a four-year window, at most 150, its basket included
+            -- (tools/session/building_price_rule.lua).
+            credit_overrides = {
+                stone = 79.00, -- a camp: 85
+                timber = 138.00, -- a camp: 140
+                sand = 80.00, -- a camp: 85
+                clay = 100.00, -- a camp: 105
+                peat = 101.00, -- a camp: 105
+                hides = 145.00, -- a camp: 150
+                fibre = 111.00, -- a camp: 115
+            },
 
             -- BL-436: how a deposit's richness becomes an extraction RATE.
             --
@@ -179,20 +191,6 @@ economy = {
                 hides  = { timber = 10.0 },
                 fibre  = { timber = 8.0  },
             },
-            -- THE CAMPS' OWN BILL (Ben, 2026-11-07; PRODUCTION.md § What construction costs at
-            -- the opening): added to a live build's scaled basket above. Their timber and stone
-            -- are too cheap for any scale to matter, so steel is what carries the curve to
-            -- them. About half a mine's: a camp is lighter than a shaft. Not on the settle's or
-            -- a founding's bill.
-            curve_materials = {
-                stone  = { steel = 42.0 },
-                timber = { steel = 42.0 },
-                sand   = { steel = 42.0 },
-                clay   = { steel = 42.0 },
-                peat   = { steel = 42.0 },
-                hides  = { steel = 42.0 },
-                fibre  = { steel = 42.0 },
-            },
         },
         processing_facility = {
             -- BL-744 (Ben, 2026-09-02): base_rate 8 -> 16 (ruled), halving the
@@ -204,11 +202,50 @@ economy = {
             -- 2026-09-01 ledger named maintenance as 80% of every credit
             -- leaving the field. recipe_margin R1/R2 are the check.
             base_rate   = 5.333333, -- /3 per month (was 16.0 a quarter, BL-1642)
-            maintenance = 0.666667, -- /3 per month (was 2.0 a quarter, BL-1642)
-            base_wage   = 4.0, -- /3 per month (was 12.0 a quarter, BL-1642)
-            build_cost  = 200.0,
+            maintenance = 0.222222, -- /3 per month (was 2.0 a quarter, BL-1642)
+            base_wage   = 1.333333, -- /3 per month (was 12.0 a quarter, BL-1642)
+            build_cost  = 66.666667,
             build_duration_days = 180,
             resource_costs = { steel = 25.0 },
+            -- THE BUILDING'S OWN CREDITS (Ben, 2026-11-25; PRODUCTION.md § What a building
+            -- costs and earns): each product building's flat credits, so its whole bill (these
+            -- plus the steel above at base) is the cost the rule gives it. Derived by
+            -- tools/session/building_price_rule.lua, every recipe of a building at its anchor
+            -- route's figure. An ancient recipe keeps the type's build_cost.
+            credit_overrides = {
+                steel = 350.83, -- Steel Mill: 485
+                refined_fuel = 270.83, -- Fuel Refinery: 405
+                food_rations = 215.83, -- Food Processor: 350
+                hydroponics_bay = 60.83, -- Hydroponics Bay: 195
+                steel_from_iron_nickel = 350.83, -- Steel Mill: 485
+                propellant_atmospheric = 1065.83, -- Propellant Plant: 1200
+                propellant_electrolysis = 1065.83, -- Propellant Plant: 1200
+                silicon = 110.83, -- Silicon Works: 245
+                refined_copper = 215.83, -- Copper Refinery: 350
+                ree_alloy = 535.83, -- Rare Earth Refinery: 670
+                machinery = 1065.83, -- Machine Works: 1200
+                alloys = 1065.83, -- Alloy Works: 1200
+                electronics = 965.83, -- Electronics Lab: 1100
+                spacecraft_components = 2365.83, -- Spacecraft Assembly Plant: 2500
+                clean_water = 60.83, -- Water Treatment Plant: 195
+                consumer_goods = 1065.83, -- Consumer Goods Factory: 1200
+                medical_supplies = 320.83, -- Pharmaceutical Lab: 455
+                spacecraft_components_heavy = 2365.83, -- Spacecraft Assembly Plant: 2500
+                electronics_contact_grade = 965.83, -- Electronics Lab: 1100
+                steel_from_regolith = 350.83, -- Steel Mill: 485
+                ordnance = 2365.83, -- Ordnance Works: 2500
+                steel_bessemer = 350.83, -- Steel Mill: 485
+                oil_power_plant = 90.83, -- Power Plant: 225
+                coal_power_plant = 90.83, -- Power Plant: 225
+                small_arms = 2365.83, -- Small Arms Works: 2500
+                armoured_vehicles = 2365.83, -- Armoured Vehicle Works: 2500
+                artillery_pieces = 2365.83, -- Artillery Works: 2500
+                guided_weapons = 2365.83, -- Guided Weapons Works: 2500
+                drones = 2365.83, -- Drone Works: 2500
+                airframes = 2365.83, -- Airframe Works: 2500
+                wind_turbine = 90.83, -- Power Plant: 225
+                ship_hulls = 2365.83, -- Hull Works: 2500
+            },
 
             -- BL-590 (2026-08-24): keyed by RECIPE — every industrial recipe is
             -- unchanged (still steel=25.0, the default above); the ancient
@@ -251,8 +288,8 @@ economy = {
         port = {
             base_rate   = 0.0,
             maintenance = 2.666667, -- /3 per month (was 8.0 a quarter, BL-1642)
-            base_wage   = 2.0, -- /3 per month (was 6.0 a quarter, BL-1642)
-            build_cost  = 150.0,
+            base_wage   = 0.666667, -- /3 per month (was 6.0 a quarter, BL-1642)
+            build_cost  = 492.66666,
             build_duration_days = 120,
             resource_costs = { steel = 20.0 },
         },
@@ -264,9 +301,9 @@ economy = {
         launchpad = {
             era         = "industrial",
             base_rate   = 0.0,
-            maintenance = 6.666667, -- /3 per month (was 20.0 a quarter, BL-1642)
-            base_wage   = 5.0, -- /3 per month (was 15.0 a quarter, BL-1642)
-            build_cost  = 500.0,
+            maintenance = 11.666667, -- /3 per month (was 20.0 a quarter, BL-1642)
+            base_wage   = 1.666667, -- /3 per month (was 15.0 a quarter, BL-1642)
+            build_cost  = 2127.66665,
             build_duration_days = 360,
             resource_costs = { steel = 50.0, refined_fuel = 20.0 },
         },
@@ -278,9 +315,9 @@ economy = {
         railway_station = {
             era         = "industrial",
             base_rate   = 0.0,
-            maintenance = 2.0, -- /3 per month (was 6.0 a quarter, BL-1642)
+            maintenance = 1.5, -- /3 per month (was 6.0 a quarter, BL-1642)
             base_wage   = 0.0,
-            build_cost  = 120.0,
+            build_cost  = 219.499995,
             build_duration_days = 120,
             resource_costs = { steel = 15.0 },
             requires_centre = true, -- a city tile; touching track is checked at the door
@@ -291,11 +328,11 @@ economy = {
         -- Cheaper than a launchpad but dearer than a port, reflecting its network reach.
         inland_logistics_hub = {
             base_rate   = 0.0,
-            maintenance = 4.0, -- /3 per month (was 12.0 a quarter, BL-1642)
-            base_wage   = 2.666667, -- /3 per month (was 8.0 a quarter, BL-1642)
-            build_cost  = 250.0,
+            maintenance = 1.333333, -- /3 per month (was 12.0 a quarter, BL-1642)
+            base_wage   = 0.888889, -- /3 per month (was 8.0 a quarter, BL-1642)
+            build_cost  = 15.83,
             build_duration_days = 180,
-            resource_costs = { steel = 30.0 },
+            resource_costs = { steel = 25.0 }, -- 25 (was 30): at 30 the steel alone topped the Depot's 150 (BL-1751)
         },
         -- BL-325 S1: Military Base — the unit muster building. Produces nothing
         -- (base_rate 0, staffs at zero like the port/hub); its value is where
@@ -310,7 +347,7 @@ economy = {
             base_rate   = 0.0,
             maintenance = 0.0,
             base_wage   = 0.0,
-            build_cost  = 300.0,
+            build_cost  = 412.166655,
             build_duration_days = 240,
             resource_costs = { steel = 35.0 },
         },
@@ -323,7 +360,7 @@ economy = {
             base_rate   = 0.0,
             maintenance = 0.0, -- BL-1463: bases carry no upkeep (above)
             base_wage   = 0.0,
-            build_cost  = 450.0,
+            build_cost  = 731.66665,
             build_duration_days = 240,
             resource_costs = { steel = 50.0 },
         },
@@ -335,9 +372,9 @@ economy = {
         -- military base: stone and a little steel, a short build, small upkeep.
         bunker = {
             base_rate   = 0.0,
-            maintenance = 1.666667, -- /3 per month (was 5.0 a quarter, BL-1642)
+            maintenance = 1.0, -- /3 per month (was 5.0 a quarter, BL-1642)
             base_wage   = 0.0,
-            build_cost  = 120.0,
+            build_cost  = 150.400004,
             build_duration_days = 60,
             resource_costs = { stone = 20.0, steel = 8.0 },
         },
@@ -349,9 +386,9 @@ economy = {
         -- installation, not a waypoint.
         research_institute = {
             base_rate   = 0.0,
-            maintenance = 5.0, -- /3 per month (was 15.0 a quarter, BL-1642)
-            base_wage   = 3.333333, -- /3 per month (was 10.0 a quarter, BL-1642)
-            build_cost  = 300.0,
+            maintenance = 3.444445, -- /3 per month (was 15.0 a quarter, BL-1642)
+            base_wage   = 1.111111, -- /3 per month (was 10.0 a quarter, BL-1642)
+            build_cost  = 612.166655,
             build_duration_days = 240,
             resource_costs = { steel = 35.0 },
         },
@@ -366,9 +403,9 @@ economy = {
         astronaut_training_centre = {
             era         = "industrial",
             base_rate   = 0.0,
-            maintenance = 5.0, -- /3 per month (was 15.0 a quarter, BL-1642)
-            base_wage   = 3.333333, -- /3 per month (was 10.0 a quarter, BL-1642)
-            build_cost  = 300.0,
+            maintenance = 5.444445, -- /3 per month (was 15.0 a quarter, BL-1642)
+            base_wage   = 1.111111, -- /3 per month (was 10.0 a quarter, BL-1642)
+            build_cost  = 1012.166655,
             build_duration_days = 240,
             resource_costs = { steel = 35.0 },
         },
@@ -382,9 +419,9 @@ economy = {
         orbital_defence_battery = {
             era         = "industrial",
             base_rate   = 0.0,
-            maintenance = 6.666667, -- /3 per month (was 20.0 a quarter, BL-1642)
+            maintenance = 20.0, -- /3 per month (was 20.0 a quarter, BL-1642)
             base_wage   = 0.0,
-            build_cost  = 400.0,
+            build_cost  = 3541.22899,
             build_duration_days = 240,
             resource_costs = { steel = 30.0, ordnance = 10.0 },
         },
@@ -402,9 +439,9 @@ economy = {
         missile_silo = {
             era         = "industrial",
             base_rate   = 0.0,
-            maintenance = 3.333333, -- /3 per month (was 10.0 a quarter, BL-1642)
+            maintenance = 15.0, -- /3 per month (was 10.0 a quarter, BL-1642)
             base_wage   = 0.0,
-            build_cost  = 600.0,
+            build_cost  = 2579.66666,
             build_duration_days = 300,
             resource_costs = { stone = 40.0, steel = 50.0, electronics = 10.0 },
         },
@@ -419,9 +456,9 @@ economy = {
         -- stratum (POPULATION.md § Strata gate buildings).
         schooling = {
             base_rate   = 0.0,
-            maintenance = 2.666667, -- /3 per month (was 8.0 a quarter, BL-1642)
-            base_wage   = 2.0, -- /3 per month (was 6.0 a quarter, BL-1642)
-            build_cost  = 150.0,
+            maintenance = 1.166667, -- /3 per month (was 8.0 a quarter, BL-1642)
+            base_wage   = 0.666667, -- /3 per month (was 6.0 a quarter, BL-1642)
+            build_cost  = 291.333336,
             build_duration_days = 180,
             resource_costs = { timber = 12.0, stone = 8.0 },
             requires_centre = true,
@@ -434,9 +471,9 @@ economy = {
         -- reason as the schooling basket.
         university = {
             base_rate   = 0.0,
-            maintenance = 6.0, -- /3 per month (was 18.0 a quarter, BL-1642)
-            base_wage   = 4.0, -- /3 per month (was 12.0 a quarter, BL-1642)
-            build_cost  = 400.0,
+            maintenance = 3.333334, -- /3 per month (was 18.0 a quarter, BL-1642)
+            base_wage   = 1.333333, -- /3 per month (was 12.0 a quarter, BL-1642)
+            build_cost  = 784.00001,
             build_duration_days = 300,
             resource_costs = { stone = 30.0, timber = 12.0 },
             requires_centre  = true,
@@ -451,9 +488,9 @@ economy = {
         -- building materials is in building_upkeep.goods below.
         planetary_marketplace = {
             base_rate   = 0.0,
-            maintenance = 3.333333, -- /3 per month (was 10.0 a quarter, BL-1642)
-            base_wage   = 2.666667, -- /3 per month (was 8.0 a quarter, BL-1642)
-            build_cost  = 200.0,
+            maintenance = 1.111111, -- /3 per month (was 10.0 a quarter, BL-1642)
+            base_wage   = 0.888889, -- /3 per month (was 8.0 a quarter, BL-1642)
+            build_cost  = 289.66667,
             build_duration_days = 180,
             resource_costs = { timber = 14.0, stone = 10.0 },
         },
@@ -731,7 +768,7 @@ economy = {
         -- (build_payback_census, 16 seeds, rulings 1+2+3) drew 3,909.4 points for
         -- 3,909.4 units carrying 15,544.1 credits of base value; holding those
         -- units, 15,544.1 / 3,909.4 = 3.976 draws the same 3,909 by value.
-        lp_value_per_point = 3.98,
+        lp_value_per_point = 1.326667,
         -- Per month (BL-1642): a third of the quarter's 20 / 4.
         points = {
             planetary_marketplace = 6.666667,
@@ -827,8 +864,8 @@ economy = {
         -- (power 380) costs 230. First-cut authored constants; retune by
         -- playtest. Standing-force UPKEEP is deliberately absent — flagged to
         -- BL-377's contract loop, not decided here.
-        hire_base_cost      = 240.0, -- Ben 2026-11-19 playtest: x2, a large army was too quick to raise (was 120.0; 40.0 before BL-744)
-        hire_cost_per_power = 2.8,   -- same x2 (was 1.4; 0.5 before BL-744). Air and sea hire_cost x2 too
+        hire_base_cost      = 80.0, -- Ben 2026-11-19 playtest: x2, a large army was too quick to raise (was 120.0; 40.0 before BL-744)
+        hire_cost_per_power = 0.933333,   -- same x2 (was 1.4; 0.5 before BL-744). Air and sea hire_cost x2 too
 
         -- BL-1463 (MILITARY.md § Recruits, Ben 2026-10-30): soldiers are RECRUITS, and
         -- bases make them. Each quarter a completed, running military base makes
@@ -1038,8 +1075,8 @@ economy = {
             -- BL-1642 (the tick is a month): every rate below is a third of its per-quarter
             -- figure, so a year's keep is unchanged ("a year's keep < a fresh hire" reads
             -- 12 x 50 x 0.0347 = 20.8 < 120 as before).
-            credits_per_head           = 0.1388,    -- Ben 2026-11-19 playtest: x4 (was 0.0347), upkeep was near free. flat wage per head per tick (a quarter 0.1041; BL-1191 x0.25; was 0.4164; 0.15 before BL-744; 6.0 before BL-635)
-            credits_per_head_per_power = 0.0000932, -- x4 with it (was 0.0000233). wage scaled by the roster row's power_mod (a quarter 0.00007; BL-1191 x0.25; was 0.00028)
+            credits_per_head           = 0.046267,    -- Ben 2026-11-19 playtest: x4 (was 0.0347), upkeep was near free. flat wage per head per tick (a quarter 0.1041; BL-1191 x0.25; was 0.4164; 0.15 before BL-744; 6.0 before BL-635)
+            credits_per_head_per_power = 0.0000310667, -- x4 with it (was 0.0000233). wage scaled by the roster row's power_mod (a quarter 0.00007; BL-1191 x0.25; was 0.00028)
 
             -- The goods half of the vector, per head per tick. ORDNANCE is the
             -- good (BL-457 added it as the roster's first terminal MILITARY
@@ -1235,7 +1272,7 @@ economy = {
         -- 50 x (0.00625 + 0.000875) = 0.356 points a quarter, so 0.014 credits - the
         -- march's old per-tile charge (8.0 credits for 200 heads a plains tile) is gone
         -- with the march's draw.
-        active_lp_credit_per_unit_distance = 0.04,
+        active_lp_credit_per_unit_distance = 0.013333,
 
         -- BL-1449 (MILITARY.md § Air, Ben 2026-10-28): the air theatre. A FIRST CUT,
         -- authored inside the doc's characterisation; the same numbers are the C++
@@ -1269,28 +1306,28 @@ economy = {
             classes = {
                 submarine = {
                     hp = 60, attack = 3000, detection = 20, stealth = 600, range = 40,
-                    days_per_tile_permille = 700, muster_days = 180, crew = 20, hire_cost = 2400.0,
+                    days_per_tile_permille = 700, muster_days = 180, crew = 20, hire_cost = 800.0,
                     hire_goods = { steel = 4.0, machinery = 3.0, electronics = 2.0 },
                     missions = { "raid" },
                     targets = { "capital", "transport" },
                 },
                 destroyer = {
                     hp = 80, attack = 2000, detection = 200, stealth = 50, range = 25,
-                    days_per_tile_permille = 400, muster_days = 180, crew = 30, hire_cost = 1800.0,
+                    days_per_tile_permille = 400, muster_days = 180, crew = 30, hire_cost = 600.0,
                     hire_goods = { steel = 5.0, machinery = 3.0, electronics = 1.0 },
                     missions = { "patrol", "escort", "raid", "blockade" },
                     targets = { "submarine", "destroyer", "capital", "transport" },
                 },
                 capital = {
                     hp = 200, attack = 6000, detection = 50, stealth = 30, range = 30,
-                    days_per_tile_permille = 500, muster_days = 360, crew = 100, hire_cost = 7000.0,
+                    days_per_tile_permille = 500, muster_days = 360, crew = 100, hire_cost = 2333.333333,
                     hire_goods = { steel = 14.0, alloys = 4.0, machinery = 6.0, electronics = 2.0 },
                     missions = { "patrol", "escort", "raid", "blockade" },
                     targets = { "destroyer", "capital", "transport" },
                 },
                 transport = {
                     hp = 80, attack = 0, detection = 10, stealth = 30, range = 30,
-                    days_per_tile_permille = 600, muster_days = 135, crew = 20, hire_cost = 1400.0,
+                    days_per_tile_permille = 600, muster_days = 135, crew = 20, hire_cost = 466.666667,
                     capacity = 2,
                     hire_goods = { steel = 6.0, machinery = 2.0 },
                     missions = {},
@@ -1311,37 +1348,37 @@ economy = {
             classes = {
                 fighter = {
                     hp = 100, air = 2000, superiority_permille = 1000, range = 15,
-                    ad_vulnerability_permille = 700, muster_days = 135, hire_cost = 1800.0, crew = 20,
+                    ad_vulnerability_permille = 700, muster_days = 135, hire_cost = 600.0, crew = 20,
                     hire_goods = { alloys = 4.0, electronics = 3.0, machinery = 2.0, refined_fuel = 2.0 },
                     missions = { "superiority" },
                 },
                 multirole = {
                     hp = 100, air = 1500, superiority_permille = 600, soft = 80, hard = 60,
-                    range = 12, ad_vulnerability_permille = 1000, muster_days = 135, hire_cost = 2200.0, crew = 24,
+                    range = 12, ad_vulnerability_permille = 1000, muster_days = 135, hire_cost = 733.333333, crew = 24,
                     hire_goods = { alloys = 4.0, electronics = 3.0, machinery = 2.0, ordnance = 2.0 },
                     missions = { "tactical", "superiority" },
                 },
                 bomber = {
                     hp = 140, strategic = 12, superiority_permille = 0, range = 40,
-                    ad_vulnerability_permille = 1600, muster_days = 180, hire_cost = 3200.0, crew = 40,
+                    ad_vulnerability_permille = 1600, muster_days = 180, hire_cost = 1066.666667, crew = 40,
                     hire_goods = { alloys = 6.0, electronics = 3.0, machinery = 3.0, ordnance = 3.0 },
                     missions = { "strategic" },
                 },
                 helicopter = {
                     hp = 60, soft = 50, hard = 120, superiority_permille = 0, range = 6,
-                    ad_vulnerability_permille = 1300, muster_days = 90, hire_cost = 1000.0, crew = 12,
+                    ad_vulnerability_permille = 1300, muster_days = 90, hire_cost = 333.333333, crew = 12,
                     hire_goods = { alloys = 2.0, machinery = 2.0, electronics = 1.0 },
                     missions = { "tactical" },
                 },
                 drone = {
                     hp = 40, soft = 40, hard = 40, recon = 150, superiority_permille = 0, range = 10,
-                    ad_vulnerability_permille = 1200, has_morale = false, muster_days = 90, hire_cost = 800.0, crew = 6,
+                    ad_vulnerability_permille = 1200, has_morale = false, muster_days = 90, hire_cost = 266.666667, crew = 6,
                     hire_goods = { electronics = 2.0, alloys = 1.0 },
                     missions = { "tactical", "recon" },
                 },
                 recon = {
                     hp = 80, recon = 300, superiority_permille = 0, range = 20,
-                    ad_vulnerability_permille = 800, muster_days = 135, hire_cost = 1600.0, crew = 30,
+                    ad_vulnerability_permille = 800, muster_days = 135, hire_cost = 533.333333, crew = 30,
                     hire_goods = { alloys = 3.0, electronics = 4.0 },
                     missions = { "recon" },
                 },
@@ -1612,7 +1649,7 @@ economy = {
         -- SINGLE-SITE FACILITY for facility_visible. 450 picks the launchpad (500)
         -- and the airbase (450): the sites a rival cannot miss and has reason to
         -- fear. A university (400) is not. Calibration.
-        alarm_large_facility_cost = 450.0,
+        alarm_large_facility_cost = 700.0,
         -- Every weight below is a FIRST CUT (BL-1458 / BL-1432, 2026-10-30): small,
         -- signed per RELATIONS.md § Who emits each factor, and calibration only.
         -- At a decay r a factor emitted EVERY tick at weight w and magnitude m
@@ -1627,7 +1664,7 @@ economy = {
             -- way. 0.002 a credit: a pair landing 500 a quarter (~167 a month) settles
             -- near +13.2 Access and, at Trust's slower decay, near +26.1 Trust - the
             -- level is w x m / r, and both m and r are a month's (BL-1642).
-            trade_conducted     = { access = 0.002, trust = 0.002, alarm = -0.002 },
+            trade_conducted     = { access = 0.006, trust = 0.006, alarm = -0.006 },
             -- Lane W emits these from declare_war and the peace (BL-1459, BL-1428).
             hostility_declared  = { access = -5.0, trust = -10.0, alarm = 5.0 },
             war_declared        = { trust = -4.0, alarm = 3.0 },
@@ -1682,10 +1719,10 @@ economy = {
     -- by try_switch_recipe (economy_system.cpp); a different product is a
     -- different building, dismantled and rebuilt.
     recipe_switch = {
-        switch_cost    = 12.0,
+        switch_cost    = 4.0,
         -- An upgrade is a quarter of the processing building's 200-credit build
         -- cost: a real commitment, far short of rebuilding. Playtest-tunable.
-        upgrade_cost   = 50.0,
+        upgrade_cost   = 16.666667,
         -- Was 6 (Ben's playtest, 2026-08-16): 6 ticks x 90 days/tick is ~1.5
         -- in-game years to change what a building makes, which read as "not
         -- possible" rather than as a deliberate commitment. Dropped to 1 tick
@@ -1706,9 +1743,9 @@ economy = {
     -- places any tier and may upgrade in place. Cost mirrors a building's shape (credits +
     -- materials from the local market) but is far cheaper — a road tile is a small reach step.
     roads = {
-        track   = { build_cost = 25.0, resource_costs = { steel = 3.0  } },
-        road    = { build_cost = 45.0, resource_costs = { steel = 6.0  } },
-        highway = { build_cost = 90.0, resource_costs = { steel = 14.0 } },
+        track   = { build_cost = 8.333333, resource_costs = { steel = 3.0  } },
+        road    = { build_cost = 15.0, resource_costs = { steel = 6.0  } },
+        highway = { build_cost = 30.0, resource_costs = { steel = 14.0 } },
     },
 
     -- BL-365: the old BL-078 elastic nation-substrate model is GONE — the
@@ -1750,7 +1787,7 @@ economy = {
     migration = {
         rate_permille         = 3.333333, -- share of a below-mean centre's heads seeking to move per tick (month; a quarter 10)
         neutral_gate_permille = 250,  -- throttle between NEUTRAL nations (friendly 1000, hostile 0)
-        wage_weight           = 0.02, -- credits -> attractiveness on the clearing-wage signal
+        wage_weight           = 0.06, -- credits -> attractiveness on the clearing-wage signal
         qualified_selectivity = 1.5,  -- movers skew qualified: migrants carry min(1, origin_q x this)
     },
 
@@ -1959,7 +1996,7 @@ economy = {
         demand_elasticity = 0.80, -- the population basket's elasticity shape, reused
         elasticity_min    = 0.30,
         elasticity_max    = 2.50,
-        wealth_scale      = 0.0033333, -- credits of national wealth -> demand units a month (a quarter 0.01, BL-1642)
+        wealth_scale      = 0.01, -- credits of national wealth -> demand units a month (a quarter 0.01, BL-1642)
         preference_spread = 0.90, -- craving in [0.1, 1.9): near-ignore to near-double
     },
 
@@ -2209,6 +2246,15 @@ economy = {
         profit_over_marginal           = 1.0,
         alternate_profit_over_marginal = 0.0,
         typical_workforce              = 0.5,
+        -- THE BUILDING RULE CAPS THE TOP TIERS (Ben, 2026-11-25; PRODUCTION.md § The recipe
+        -- margin anchor): these goods are priced so their building earns twice its band's top
+        -- over its window, below what k = 1 would ask, so their anchor routes clear k_alt.
+        -- tools/session/building_price_rule.lua derives the prices.
+        rule_priced = {
+            "machinery", "alloys", "consumer_goods", "propellant",
+            "ordnance", "small_arms", "armoured_vehicles", "artillery_pieces", "guided_weapons",
+            "drones", "airframes", "ship_hulls", "spacecraft_components",
+        },
     },
 
     -- BL-263 (2026-08-11): spontaneous market emergence — a market appears the
@@ -2248,8 +2294,8 @@ economy = {
         -- Foundings stay on the authored bills: the curve never prices what ground opens with.
         -- BL-1734 (Ben, 2026-11-22): the hybrid's price half, x2.65 on both, so with
         -- maintenance x2 a mine costs about twelve months of opening net (was 2.0 / 4.75).
-        credit_cost_mult   = 5.3,
-        material_cost_mult = 12.6,
+        credit_cost_mult   = 1.0,
+        material_cost_mult = 1.0,
 
         -- BL-323 S2 — LOGISTICAL MAX BUILDING RANGE.
         -- The furthest a new building may sit from its nearest supply anchor (a
@@ -2315,10 +2361,10 @@ economy = {
 -- again (0.0040): a road through cities is the one land haul sea never beats.
 logistics = {
     base_cost_per_unit_distance = {
-        land  = 0.02,
-        sea   = 0.002,
-        air   = 0.15,
-        space = 1.00,
+        land  = 0.006667,
+        sea   = 0.00066667,
+        air   = 0.05,
+        space = 0.333333,
     },
 
     -- BL-148 / BL-149: logistics-node discount. An intra-body convoy's haul cost is discounted
@@ -2348,7 +2394,7 @@ logistics = {
     -- It is what makes a short coastal hop lose to a road. 0.10 is a first cut: five plains
     -- tiles of land haul (5 x 0.02) per port, so a crossing pays ten tiles' worth to start.
     -- Measure; the loader refuses a negative or non-finite value and keeps 0.10.
-    port_handling = 0.10,
+    port_handling = 0.033333,
 
     -- BL-1255 (LOGISTICS.md § 4c, railways): a rail leg is priced per TRACK STEP
     -- (graded track: no terrain weight, no road discount), plus a handling fee at
@@ -2375,11 +2421,11 @@ logistics = {
     --   0.0020/0.10:  9.1% 69.0% | 0%   | 0%   | 0%   (costs the long shift)
     --   0.0015/0.08 and 0.0018/0.07: 22.7% 86.2%
     rail = {
-        cost_per_step         = 0.0020,
-        station_handling      = 0.08,
-        track_build_cost      = 20.0,
+        cost_per_step         = 0.00066667,
+        station_handling      = 0.026667,
+        track_build_cost      = 6.666667,
         track_steel_per_tile  = 2.0,
-        track_upkeep_per_tile = 0.083333, -- per tile per month (a quarter 0.25, BL-1642)
+        track_upkeep_per_tile = 0.027778, -- per tile per month (a quarter 0.25, BL-1642)
     },
 }
 

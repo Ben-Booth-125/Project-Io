@@ -190,7 +190,7 @@ struct corp_ai_params
     /// per-tick wage bill). A tick is one month (BL-1642), so the default is six
     /// months (two quarters) of wages — the accepted design's "≈ 2× quarterly wage bill".
     float floor_wage_mult = 6.0f; ///< BL-1642: six months of wages, the two quarters.
-    float floor_constant  = 50.0f;
+    float floor_constant  = 50.0f / 3.0f; // BL-1751 currency rescale (was 50)
 
     /// Seed folded into the per-corp personality hash. The world does not store
     /// its generation seed, so this is supplied by the caller (0 by default —
@@ -233,7 +233,7 @@ struct corp_ai_params
         // holds technology), so the component reads 0 and this weight
         // multiplies nothing; it is kept so a corporation research stake —
         // RESEARCH.md's open question — lands as data, not a rewrite.
-        25.0f,
+        25.0f / 3.0f, // BL-1751 currency rescale (was 25)
         // MILITARY — 1.35 credits per point of `unit_strength`. The anchor is
         // the SUSTAINED cost of a fielded regiment over its service life, not
         // its one-off raise price: `unit_upkeep` pays `credits_per_head` (0.15)
@@ -277,7 +277,7 @@ struct corp_ai_params
         // STILL A COST ANCHOR, not a combat valuation, because the world
         // prices no such thing yet. What changed is WHICH cost: what holding
         // an army commits a corp to, rather than what buying it took.
-        1.35f,
+        1.35f / 3.0f, // BL-1751 currency rescale (was 1.35)
     };
 
     /// Projected supply/demand ratio at which a build's score starts to taper

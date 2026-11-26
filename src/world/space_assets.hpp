@@ -216,16 +216,16 @@ struct space_asset_params
 {
     /// Per class: the payload's BASE credits, before thrust and goods.
     /// BL-1583: the station core (index 4) is priced above a module — it opens the grid.
-    std::array<float, space_asset_class_count> launch_cost{10000.0f, 20000.0f, 60000.0f, 40000.0f, 50000.0f};
+    std::array<float, space_asset_class_count> launch_cost{10000.0f / 3.0f, 20000.0f / 3.0f, 20000.0f, 40000.0f / 3.0f, 50000.0f / 3.0f}; // BL-1751 rescale;
 
     /// Per class: upkeep a tick (a month), fixed onto the asset at launch. A third of
     /// the quarter tick's {500, 1000, 3000, 2000, 2500} (BL-1642).
-    std::array<float, space_asset_class_count> upkeep{500.0f / 3.0f, 1000.0f / 3.0f, 1000.0f,
-                                                      2000.0f / 3.0f, 2500.0f / 3.0f};
+    std::array<float, space_asset_class_count> upkeep{500.0f / 9.0f, 1000.0f / 9.0f, 1000.0f / 3.0f,
+                                                      2000.0f / 9.0f, 2500.0f / 9.0f}; // BL-1751 currency rescale: a third again;
 
     /// BL-1581: credits per Δv unit of the path (the thrust cost's own price,
     /// beside the propellant it burns). Home low orbit climbs ~10 Δv.
-    float credits_per_dv = 250.0f;
+    float credits_per_dv = 250.0f / 3.0f; // BL-1751 currency rescale (was 250)
 
     /// BL-1582: `spacecraft_components` per launch, by class (the payload).
     std::array<float, space_asset_class_count> components_lot{25.0f, 40.0f, 60.0f, 30.0f, 50.0f};

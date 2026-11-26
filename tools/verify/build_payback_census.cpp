@@ -210,7 +210,7 @@ void site_census(world& w, const recipe_registry& reg, int seed, int tt, int mt,
                     if (row[g] > 0.0f)
                         mats += row[g] * (mi->second.price[g] > 0.0f ? mi->second.price[g] : mi->second.base_price[g]);
             }
-            const double authored = reg.live_build_credits(o.type) + mats;
+            const double authored = reg.live_build_credits(o.type, o.target, o.recipe) + mats;
             sites.push_back({static_cast<double>(bp.net()), capex, static_cast<double>(sq.profit.net()), sq.starved ? 1 : 0,
                              authored > 0.0 ? mats * capex / authored : 0.0});
         }

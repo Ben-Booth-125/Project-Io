@@ -1246,7 +1246,7 @@ public:
     }
 
     /// The row as AUTHORED: what generation prices a founding at and what the settle's sites
-    /// draw (PRODUCTION.md § What construction costs at the opening). The live row where no
+    /// draw (PRODUCTION.md § What a building costs and earns). The live row where no
     /// curve is loaded, so a harness's hand-built economics answer one bill.
     const std::array<float, resource_count>&
     authored_build_cost_for(building_type type, resource_type target, std::uint16_t recipe) const
@@ -1379,11 +1379,32 @@ public:
     /// BL-095 construction-gate tunables (economy.construction in Lua).
     const construction_params& construction() const { return m_construction; }
 
-    /// The flat credits a LIVE build pays, before the site multiplier. Not `build_cost`,
-    /// which is the authored figure: book value and a founding's price.
-    float live_build_credits(building_type type) const
+    /// The flat credits a building is authored at: its own figure where the table names one
+    /// (an extraction target's or a processing recipe's `credit_overrides`, PRODUCTION.md
+    /// § What a building costs and earns), else the type's `build_cost`. Book value and a
+    /// founding's price.
+    float build_credits_for(building_type type, resource_type target, std::uint16_t recipe) const
     {
-        return economics(type).build_cost * m_construction.credit_cost_mult;
+        if (type == building_type::extraction_site)
+        {
+            const auto it = m_extraction_credit_overrides.find(target);
+            if (it != m_extraction_credit_overrides.end())
+                return it->second;
+        }
+        else if (type == building_type::processing_facility)
+        {
+            const auto it = m_processing_credit_overrides.find(recipe);
+            if (it != m_processing_credit_overrides.end())
+                return it->second;
+        }
+        return economics(type).build_cost;
+    }
+
+    /// The flat credits a LIVE build pays, before the site multiplier: the authored figure
+    /// times the construction curve's credit scale.
+    float live_build_credits(building_type type, resource_type target, std::uint16_t recipe) const
+    {
+        return build_credits_for(type, target, recipe) * m_construction.credit_cost_mult;
     }
 
     /// BL-332 capability-point accumulation rates (economy.military in Lua).
@@ -1953,6 +1974,10 @@ private:
     /// in either key.
     std::map<resource_type, std::array<float, resource_count>> m_extraction_material_overrides;
     std::map<std::uint16_t, std::array<float, resource_count>> m_processing_material_overrides;
+    /// Per-building flat credits (PRODUCTION.md § What a building costs and earns): an extraction
+    /// target's or a processing recipe's own `credit_overrides`, read by build_credits_for.
+    std::map<resource_type, float> m_extraction_credit_overrides;
+    std::map<std::uint16_t, float> m_processing_credit_overrides;
     /// The rows above before the cost curve (`authored_build_cost_for`), and each type's own.
     std::map<resource_type, std::array<float, resource_count>> m_authored_extraction_overrides;
     std::map<std::uint16_t, std::array<float, resource_count>> m_authored_processing_overrides;

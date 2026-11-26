@@ -26,23 +26,23 @@ world_gen = {
     kepler_market = {
         -- Starting per-resource base price on Kepler's seeded markets.
         base_price = {
-            iron_ore             = 2.5,
-            petroleum             = 3.5,
-            water                 = 1.5,
-            agricultural_produce  = 3.0,
-            steel                 = 16.1,
-            refined_fuel          = 15.6,
-            food_rations          = 13.6,
+            iron_ore             = 0.833333,
+            petroleum             = 1.166667,
+            water                 = 0.5,
+            agricultural_produce  = 1.0,
+            steel                 = 5.366667,
+            refined_fuel          = 5.2,
+            food_rations          = 4.533333,
 
             -- BL-340: closing the minable-but-unsellable asymmetry. These
             -- raws had authored deposits (BL-040) but no base price, so a
             -- processing building drawing on them stalled forever.
-            coal                  = 2.0,  -- also the steel reagent, see recipes.lua
-            silica                = 2.0,
-            copper_ore            = 3.0,
-            rare_earth_ore        = 6.0,  -- low concentration, high base price
-            iron_nickel_ore       = 3.0,
-            platinum_group_metals = 40.0, -- terminal: the belt's high-value trade good
+            coal                  = 0.666667,  -- also the steel reagent, see recipes.lua
+            silica                = 0.666667,
+            copper_ore            = 1.0,
+            rare_earth_ore        = 2.0,  -- low concentration, high base price
+            iron_nickel_ore       = 1.0,
+            platinum_group_metals = 13.333333, -- terminal: the belt's high-value trade good
 
             -- BL-340: the processing-chain roster. Margin widens up the tiers
             -- (Tier 3 promises "widest price divergence" per RESOURCES.md) -
@@ -51,27 +51,27 @@ world_gen = {
             -- good's cheapest in-band route needs under the recipe margin anchor
             -- (PRODUCTION.md § The recipe margin anchor; tools/verify/recipe_margin
             -- is the check) - re-derive there, never nudge here.
-            silicon                = 9.6,
-            refined_copper         = 13.6,
-            ree_alloy              = 25.6,
-            machinery              = 61,
-            alloys                 = 85,
-            electronics            = 41.6,
-            spacecraft_components  = 310,
+            silicon                = 3.2,
+            refined_copper         = 4.533333,
+            ree_alloy              = 8.533333,
+            machinery              = 17.7333,
+            alloys                 = 21.7333,
+            electronics            = 13.866667,
+            spacecraft_components  = 57.5,
 
             -- BL-368: the habitability tranche - welfare goods, not high-margin
             -- industrial products (RESOURCES.md § Habitability goods). Priced by
             -- the anchor like everything else: consumer_goods carries food_rations
             -- + steel + cloth-grade inputs, hence its size.
-            clean_water            = 7.7,
-            consumer_goods         = 61,
-            medical_supplies       = 14.0,
+            clean_water            = 2.566667,
+            consumer_goods         = 17.7333,
+            medical_supplies       = 4.666667,
 
             -- BL-457: the military terminal good. DERIVED, not picked: what the
             -- Fabricator's route (steel + machinery) needs under the anchor. The
             -- military value anchor (unit_upkeep, economy.lua; tools/verify/
             -- value_anchor) reads this number, so a move here moves the head wage.
-            ordnance               = 155.8,
+            ordnance               = 29.7771,
 
             -- Propellant has a base price (Ben, 2026-10-08; BL-1217;
             -- RESOURCES.md § What trades). Unpriced, every propellant plant
@@ -85,7 +85,7 @@ world_gen = {
             -- anchored price does. propellant_electrolysis (water x3 +
             -- refined_fuel x1, 20.85 marginal) runs only on airless bodies and
             -- clears k_alt = 0 at it. tools/verify/recipe_margin is the check.
-            propellant             = 64.0,
+            propellant             = 18.2333,
 
             -- BL-429: the ANCIENT tier. BL-340 closed the minable-but-unsellable
             -- asymmetry for the space chain and left it wide open here — every one
@@ -96,11 +96,11 @@ world_gen = {
             -- Priced as bulk commons: cheap, heavy, worth something only in volume
             -- or after work. Stone and timber sit below iron ore (2.5) because they
             -- are everywhere; peat below both, being the poor fuel.
-            stone                  = 1.0,
-            timber                 = 1.5,
-            sand                   = 1.0,
-            clay                   = 1.2,
-            peat                   = 1.2,
+            stone                  = 0.333333,
+            timber                 = 0.5,
+            sand                   = 0.333333,
+            clay                   = 0.4,
+            peat                   = 0.4,
 
             -- NR-257 (2026-08-16, Ben's call). Regolith had no price by design —
             -- RESOURCES.md had it "excluded from market tables", present only so
@@ -123,25 +123,25 @@ world_gen = {
             -- clears 5.1 - still the worst of the three industrial routes, which
             -- is the shape the recipe was authored for. Pricing a good is not
             -- separable from the recipes that consume it.
-            regolith               = 1,
+            regolith               = 0.333333,
 
             -- The ancient intermediates. Charcoal is dearer than the timber it
             -- comes from (a burn takes days and loses mass); blooms carry the
             -- charcoal plus the ore.
-            charcoal               = 6.5,
-            iron_blooms            = 24.6,
+            charcoal               = 2.166667,
+            iron_blooms            = 8.2,
 
             -- BL-286's placeholder luxury, given a producer at last (the potter's
             -- and weaver's output). Priced as a modest trade good, not a treasure.
-            trade_goods_misc       = 8.0,
+            trade_goods_misc       = 2.666667,
 
             -- BL-585/BL-586 (2026-08-24) - the wide ancient roster's first slice.
             -- Priced by the anchor off each good's only route; the old ~1.433x
             -- markup derivation is superseded (BL-744).
-            ceramics               = 6.5,
-            dressed_stone          = 6.1,
-            planks                 = 7.6,
-            tools                  = 90.6,
+            ceramics               = 2.166667,
+            dressed_stone          = 2.033333,
+            planks                 = 2.533333,
+            tools                  = 30.2,
 
             -- BL-586 slice 2 (2026-08-24) — Tannery/Weaver/Shipwright. `hides`
             -- and `fibre` are raws, priced like the ambient/endemic bulk
@@ -150,11 +150,11 @@ world_gen = {
             -- unpriced tobacco/spices/coffee/furs would be); `fibre` at the
             -- plain ambient-crop tier, alongside clay/peat. `leather`/`cloth`/
             -- `rigging` priced by the anchor off their single routes.
-            hides                  = 2.5,  -- endemic raw, dearer than the ambient bulk floor
-            fibre                  = 1.3,  -- ambient crop, same tier as clay/peat
-            leather                = 11.6,
-            cloth                  = 6.8,
-            rigging                = 38,
+            hides                  = 0.833333,  -- endemic raw, dearer than the ambient bulk floor
+            fibre                  = 0.433333,  -- ambient crop, same tier as clay/peat
+            leather                = 3.866667,
+            cloth                  = 2.266667,
+            rigging                = 12.666667,
 
             -- BL-708 (2026-08-31) — POWER, the grid good. It HAS a price, and
             -- that is the design's whole first claim: power clears on the market
@@ -171,13 +171,13 @@ world_gen = {
             -- price. Cheaper PER UNIT than either fuel because one unit of fuel
             -- makes about two of power: power is the divided, distributed form
             -- of the same energy, and the price says so.
-            power                  = 2.6,
+            power                  = 0.866667,
 
             -- RETIRED SLOT: construction capacity (BL-709 priced it; the system is
             -- retired, Ben 2026-10-27, BL-1438). Nothing produces or draws it;
             -- the price stays so an old save's leftover shelf stock still reads a
             -- finite price while it spoils away. Not a sizing anchor any more.
-            construction_capacity  = 6.6,
+            construction_capacity  = 2.2,
 
             -- BL-1422 — the kit goods by kind (MILITARY.md § Land — equipment,
             -- refit and manpower). DERIVED, not picked: what each Arms Works
@@ -186,17 +186,17 @@ world_gen = {
             -- 2 x (inputs at base + 0.75 wage a batch) + the table's usual 0.1:
             -- small arms 2 x 47.35, armoured vehicles 2 x 178.95, artillery pieces
             -- 2 x 93.95, guided weapons 2 x 120.25, drones 2 x 84.85.
-            small_arms             = 94.8,
-            armoured_vehicles      = 358,
-            artillery_pieces       = 188,
-            guided_weapons         = 240.6,
-            drones                 = 169.8,
+            small_arms             = 20.9104,
+            armoured_vehicles      = 56.8771,
+            artillery_pieces       = 35.1438,
+            guided_weapons         = 35.4323,
+            drones                 = 31.4104,
             -- BL-1436, the sixth kit good, derived the same way: airframes
             -- 2 x (85 + 30.5 + 20.8 + 0.75) + 0.1.
-            airframes              = 274.2,
+            airframes              = 44.2104,
             -- BL-1527, the seventh kit good, derived the same way: ship hulls
             -- 2 x (16.1 + 42.5 + 30.5 + 0.75) + 0.1.
-            ship_hulls             = 179.8,
+            ship_hulls             = 31.7771,
         },
 
         -- Nation tradeable-resource concentration gates (BL-096): a nation
@@ -215,7 +215,7 @@ world_gen = {
         -- Endemic-good distance pricing (BL-191): cheap at the source tile,
         -- dearer by distance_gain across the globe.
         endemic = {
-            source_price  = 1.5,
+            source_price  = 0.5,
             distance_gain = 7.0,
         },
     },
@@ -268,7 +268,7 @@ world_gen = {
         active = "rich_core",
         configs = {
             standard = {
-                treasury = 8000,
+                treasury = 2666.666667,
                 -- The logistics slots beside the capital's source: a cap (Ben, 2026-11-03).
                 logistics = { inland_logistics_hub = 2, railway_station = 1, port = 1 },
                 -- The fixed army (Ben, 2026-11-02; MILITARY.md § Nation garrisons): eight units
@@ -308,10 +308,10 @@ world_gen = {
             -- 2026-11-03): the spread each processing slot needs to pass the
             -- spare-input rule on the quick tier (opening_parity seeds 0/28/46/12).
             rich_core = {
-                treasury = 12000,
+                treasury = 4000.0,
                 -- Every major starts play on this (Ben, 2026-11-05 and 2026-11-07), set after the
                 -- settle as the kit's grant; `treasury` above only carries it through the settle.
-                handoff_treasury = 2000, -- BL-1734 (Ben, 2026-11-22)
+                handoff_treasury = 1000.0, -- Ben, 2026-11-25 (BL-1751); was 2000 before the currency rescale (BL-1734)
                 logistics = { inland_logistics_hub = 2, railway_station = 1, port = 1 },
                 -- The fixed army (BL-1736, Ben 2026-11-22; MILITARY.md § Nation garrisons): four
                 -- Rifle Infantry of 50 men, all at the capital post; no border posts are manned.

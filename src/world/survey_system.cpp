@@ -9,9 +9,9 @@ namespace {
 // One sim tick = one day. Target feel: a near small body is cheap and fast; a far
 // large body is very expensive and slow. These are deliberately legible round
 // numbers — recalibrate in the harness, not by feel.
-constexpr float base_dispatch       = 500.0f;  ///< Flat dispatch cost (credits).
-constexpr float dist_cost_per_au    = 2000.0f; ///< Credits per AU of distance.
-constexpr float scan_cost_per_tile  = 0.5f;    ///< Credits per tile scanned.
+constexpr float base_dispatch       = 500.0f / 3.0f;  ///< Flat dispatch cost (credits).
+constexpr float dist_cost_per_au    = 2000.0f / 3.0f; ///< Credits per AU of distance.
+constexpr float scan_cost_per_tile  = 0.5f / 3.0f;  ///< Credits per tile scanned.
 
 constexpr int   base_transit        = 5;       ///< Minimum transit days.
 constexpr float transit_per_au      = 30.0f;   ///< Transit days per AU.

@@ -768,7 +768,7 @@ void score_nation_missiles(world& w, const recipe_registry& reg, entity_id natio
     }
 
     const sentiment_params& sp = reg.sentiment();
-    const float man_value = 20.0f; // credits per man a strike kills: a first cut, logged with BL-1431
+    const float man_value = 20.0f / 3.0f; // credits per man a strike kills: a first cut, logged with BL-1431
     double best = 0.0;
     corp_command best_cmd;
     bool found = false;

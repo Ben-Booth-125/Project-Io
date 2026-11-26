@@ -2590,7 +2590,7 @@ struct quarterly_return
     /// `nation_component::state_assets.size()` — the building count.
     uint32_t holdings = 0;
 
-    /// Sum of `recipe_registry::economics(type).build_cost` over the holdings.
+    /// Sum of `recipe_registry::build_credits_for` over the holdings (the building's own authored credits).
     float book_value = 0.0f;
 
     /// The exact balance delta this tick — closing balance less opening balance,

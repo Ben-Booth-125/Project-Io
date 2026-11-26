@@ -67,7 +67,7 @@ struct missile_params
     /// other nation once (RELATIONS.md § 6: severe, above a declaration of war).
     float nuclear_struck_magnitude = 2.0f;
     /// What a rival scorer charges itself per point of Alarm a strike raises, credits.
-    float rival_alarm_price = 100.0f;
+    float rival_alarm_price = 100.0f / 3.0f; // BL-1751 currency rescale (was 100)
     /// A rival fires only when the strike's value beats its missiles' cost by this.
     float rival_value_margin = 1.25f;
     /// A rival stocks toward these, per kind, while mobilised; and its air defence

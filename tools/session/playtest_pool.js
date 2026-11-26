@@ -62,6 +62,7 @@ const TARGETS = [
     { key: 'majors_eliminated',   label: 'Majors ended by the last year',         lo: null, hi: 1,    fmt: 'num' },
     { key: 'discontent_share',    label: 'Nation-years with Discontent > 0.5',    lo: null, hi: 0.10, fmt: 'pct' },
     { key: 'price_drift',         label: 'Price index, end / first month',        lo: 0.8,  hi: 1.5,  fmt: 'x' },
+    { key: 'first_build_month',   label: 'Months to first construction, majors', lo: null, hi: null, fmt: 'num' }, // BL-1751: measured, not targeted (Ben, 2026-11-25)
     { key: 'build_years',         label: 'Construction time, median new build (yrs)', lo: null, hi: 2, fmt: 'num' },
     { key: 'unfinished_share',    label: 'New sites unfinished at the end',       lo: null, hi: 0.10, fmt: 'pct' },
     { key: 'payback_5y_share',    label: 'New buildings paid back by 5 yrs',      lo: 0.5,  hi: null, fmt: 'pct' },
@@ -133,6 +134,9 @@ function analyseSeed(r) {
     out.invest_rate = income > 0 ? invest / income : null;
     out.upkeep_share = outgo > 0 ? upkeep / outgo : null;
     out.max_neg_run_major = Math.max(0, ...majors.map(n => n.maxNeg));
+    // BL-1751 (Ben, 2026-11-25): how long a major's kit takes to afford its first construction on
+    // top of the opening credits - the first month it pays capex. A major that never builds reads M.
+    out.first_build_month = median(majors.map(n => { for (let m = 1; m <= M; ++m) if (at(n, 'capex', m) > 0) return m; return M; }));
     let red = 0, ny = 0, disc = 0;
     for (const n of nations) for (let y = 0; y < Y; ++y) {
         if (!alive(n, yEnd(y))) continue;

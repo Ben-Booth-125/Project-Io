@@ -708,6 +708,17 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
     playtest_recorder playtest; // BL-1747: reads only
     const bool playtest_off = std::getenv("IO_PLAYTEST_OFF") != nullptr;
     playtest.begin(w, reg);
+    // BL-1747: the scorer's build funnel - its own write-only traces (corp_ai.hpp:
+    // nation_build_tally, the extraction trace, the processor trace), counted from
+    // the first live month. Nothing in the sim reads them.
+    std::vector<extraction_trace_row> ext_rows;
+    std::map<std::pair<entity_id, int>, long long> ext_funnel; // (nation, outcome) -> count
+    if (!playtest_off)
+    {
+        nation_build_tally_log().clear();
+        proc_trace_armed() = true;
+        corp_extraction_trace_sink() = &ext_rows;
+    }
 
     // BL-1747: twelve monthly ticks a year (BL-1642). This ran four, so each
     // of its "years" was four months long.
@@ -761,6 +772,8 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
         // IO_PLAYTEST_OFF skips the recorder, so a run can prove it reads only:
         // the final state hash must match a recorded run's.
         if (!playtest_off) playtest.after_tick(w, reg, tick, k);
+        for (const extraction_trace_row& r : ext_rows) ++ext_funnel[{r.corp, static_cast<int>(r.outcome)}];
+        ext_rows.clear();
 
         if (k % k_econ_ticks_per_year != 0) continue;
         const int year = epoch + k / k_econ_ticks_per_year;
@@ -830,7 +843,54 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
       << ",\n  \"final_state_hash\": \"";
     char hbuf[24];
     std::snprintf(hbuf, sizeof hbuf, "%016llX", final_hash);
-    f << hbuf << "\",\n  \"years\": [" << years.str() << "\n  ],\n  \"playtest\": ";
+    corp_extraction_trace_sink() = nullptr;
+    proc_trace_armed() = false;
+    // BL-1747: the build funnel, per nation, summed over the run.
+    std::ostringstream funnel;
+    {
+        static const char* const k_ext[] = {"placement", "net_le0", "materials", "veto_listed",
+                                            "veto_dead", "veto_ratio", "emitted", "no_chain"};
+        funnel << "{\"note\": \"scorer traces summed over the run (corp_ai.hpp); tally = nation_build_tally, "
+                  "extraction = extraction_trace_outcome per site visit, processor = proc_trace stages per method visit\", \"nations\": [";
+        bool first_f = true;
+        for (const entity_id n : nation_ids)
+        {
+            const auto tit = nation_build_tally_log().find(n);
+            funnel << (first_f ? "\n    " : ",\n    ") << "{\"id\": " << n;
+            first_f = false;
+            if (tit != nation_build_tally_log().end())
+            {
+                const nation_build_tally& t = tit->second;
+                funnel << ", \"tally\": {\"evals\": " << t.evals << ", \"cands\": " << t.cands << ", \"applied\": " << t.applied
+                       << ", \"floor_gated\": " << t.floor_gated << ", \"room_gated\": " << t.room_gated
+                       << ", \"refused\": " << t.refused << ", \"rechecked\": " << t.rechecked
+                       << ", \"uncommitted_sum\": " << json_num(t.uncommitted) << ", \"floor_sum\": " << json_num(t.floor)
+                       << ", \"treasury_sum\": " << json_num(t.treasury) << ", \"spend_gated\": " << json_num(t.spend_gated) << "}";
+                nation_build_tally::proc_trace pt;
+                for (const auto& [prod, s] : t.by_product)
+                {
+                    pt.visit += s.visit; pt.locked += s.locked; pt.air += s.air; pt.stacked += s.stacked;
+                    pt.supply += s.supply; pt.ceiling += s.ceiling; pt.arrive += s.arrive; pt.nodata += s.nodata;
+                    pt.veto += s.veto; pt.best += s.best; pt.placement += s.placement; pt.net += s.net;
+                    pt.materials += s.materials; pt.cand += s.cand;
+                }
+                funnel << ", \"processor\": {\"visit\": " << pt.visit << ", \"locked\": " << pt.locked << ", \"air\": " << pt.air
+                       << ", \"stacked\": " << pt.stacked << ", \"supply\": " << pt.supply << ", \"ceiling\": " << pt.ceiling
+                       << ", \"arrive\": " << pt.arrive << ", \"nodata\": " << pt.nodata << ", \"veto\": " << pt.veto
+                       << ", \"best\": " << pt.best << ", \"placement\": " << pt.placement << ", \"net\": " << pt.net
+                       << ", \"materials\": " << pt.materials << ", \"cand\": " << pt.cand << "}";
+            }
+            funnel << ", \"extraction\": {";
+            for (int o = 0; o < 8; ++o)
+            {
+                const auto it = ext_funnel.find({n, o});
+                funnel << (o ? ", " : "") << "\"" << k_ext[o] << "\": " << (it != ext_funnel.end() ? it->second : 0);
+            }
+            funnel << "}}";
+        }
+        funnel << "\n  ]}";
+    }
+    f << hbuf << "\",\n  \"build_funnel\": " << funnel.str() << ",\n  \"years\": [" << years.str() << "\n  ],\n  \"playtest\": ";
     playtest.write_json(f, reg);
     f << ",\n  \"timing\": {\"generation_seconds\": "
       << json_num(gen_seconds) << ", \"run_seconds\": " << json_num(run_seconds)

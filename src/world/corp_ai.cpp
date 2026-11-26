@@ -687,7 +687,7 @@ float standing_economic(const world& w, const recipe_registry& reg,
         const auto bit = w.buildings.find(bid);
         if (bit == w.buildings.end())
             continue;
-        worth += reg.economics(bit->second.type).build_cost;
+        worth += reg.build_credits_for(bit->second.type, bit->second.target_resource, bit->second.recipe);
     }
 
     // BL-1265 (MARKETS.md § The shelf economy): corporations hold no stock —
@@ -6365,7 +6365,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 if (cost <= 0.0f)
                     continue;
                 const float area  = static_cast<float>(b.grid_width * b.grid_height);
-                const float score = (area / cost) * 0.05f *
+                const float score = (area / cost) * (0.05f / 3.0f) * // BL-1751: cost is in rescaled credits
+                                   
                                     focus_weight(actor.focus, corp_verb::survey) * jitter;
                 if (score <= 0.0f)
                     continue;

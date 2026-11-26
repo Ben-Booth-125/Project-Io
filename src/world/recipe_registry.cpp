@@ -733,6 +733,45 @@ void recipe_registry::load_from_lua(lua_state& lua)
 
             m_building_econ[static_cast<std::size_t>(nt.type)] = e;
 
+            // Per-building flat credits (Ben, 2026-11-25; PRODUCTION.md § What a building
+            // costs and earns): an extraction target or a processing recipe may carry its own
+            // credit figure, so each product building lands in its family's band. Keyed as
+            // material_overrides is; an unknown name or a non-finite or negative figure throws.
+            if (sol::optional<sol::table> credits = (*b)["credit_overrides"])
+            {
+                if (nt.type != building_type::extraction_site
+                    && nt.type != building_type::processing_facility)
+                    throw std::runtime_error(std::string("recipe_registry: buildings.") + nt.key
+                                             + ".credit_overrides is only read on extraction_site"
+                                               " and processing_facility");
+                for (const auto& kv : *credits)
+                {
+                    const std::string key = kv.first.as<std::string>();
+                    const sol::optional<float> v = kv.second.as<sol::optional<float>>();
+                    if (!v || !std::isfinite(*v) || *v < 0.0f)
+                        throw std::runtime_error(std::string("recipe_registry: buildings.") + nt.key
+                                                 + ".credit_overrides." + key
+                                                 + " must be a finite number >= 0");
+                    if (nt.type == building_type::extraction_site)
+                    {
+                        bool ok = false;
+                        const resource_type target = resource_names::resource_from_name(key, ok);
+                        if (!ok)
+                            throw std::runtime_error("recipe_registry: buildings.extraction_site."
+                                                     "credit_overrides has an unknown target '" + key + "'");
+                        m_extraction_credit_overrides[target] = *v;
+                    }
+                    else
+                    {
+                        const std::uint16_t rid = recipe_id(key);
+                        if (rid == no_recipe)
+                            throw std::runtime_error("recipe_registry: buildings.processing_facility."
+                                                     "credit_overrides names an unknown recipe '" + key + "'");
+                        m_processing_credit_overrides[rid] = *v;
+                    }
+                }
+            }
+
             // BL-590: per-named-building material overrides, authored beside the
             // type's own resource_costs. extraction_site is keyed by target
             // resource NAME; processing_facility by recipe NAME (resolved to an

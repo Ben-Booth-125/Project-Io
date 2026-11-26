@@ -25,7 +25,7 @@ settle_tick_result run_settle_tick(world& w, const recipe_registry& live_reg, in
                                    const settle_tick_hooks* hooks)
 {
     // THE SETTLE IS GENERATION'S (Ben, 2026-11-07: raising prices must not change what a major
-    // opens with; PRODUCTION.md § What construction costs at the opening). Its ticks build at the
+    // opens with; PRODUCTION.md § What a building costs and earns). Its ticks build at the
     // authored bills, so the opening position is what it would be with no cost curve at all.
     std::optional<recipe_registry> settle_reg;
     if (econ_step < k_campaign_settle_ticks && live_reg.has_cost_curve())

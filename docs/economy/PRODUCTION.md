@@ -471,6 +471,18 @@ can still lose under glut.
   authored constant at workforce target 100; goods upkeep is the band's per-type basket valued at
   base. This is BL-740's anchor stated once for extraction and processing alike.
 
+**The building rule caps the top tiers (Ben, 2026-11-25).** At `k = 1` a recipe's profit grows with
+the value of its inputs, so an advanced or heavy building would earn far more than § What a building
+costs and earns allows at its band's top. Ben chose to **cut those goods' prices** rather than lift
+their buildings' costs or their upkeep. So an advanced or heavy good whose anchor route, at `k = 1`,
+would need a building above its band's top is priced instead so that route earns twice the band's
+top over its window. Its anchor route then clears `alternate_profit_over_marginal`, not
+`profit_over_marginal`. Every other route to it must still clear the alternate margin, so where a
+second route would lose, the price is set at that route's break-even instead. A basic good is never
+cut: one whose rule cost falls below its band has its building priced lower, at the rule cost.
+The derivation is `tools/session/building_price_rule.lua`, and `tools/verify/recipe_margin` is
+the check.
+
 **The anchor route.** A good with several in-band routes is priced off its **cheapest** — the
 lowest marginal cost per unit of primary output — and that route must clear `profit_over_marginal`.
 Every other route clears `alternate_profit_over_marginal` instead (`0` = profitable at base), and
@@ -478,7 +490,7 @@ the floor half regardless. A recipe whose primary output is an extractable raw i
 alternate: extraction is that good's cheapest route. The anchor is chosen among the routes a
 **home body can run**, since the base-price table prices home-body markets: a route that runs only
 on an airless body (§ Propellant Plant, "And it runs only there") is always an alternate (Ben,
-2026-10-09) — so propellant anchors on `propellant_atmospheric`, at 64.0.
+2026-10-09) — so propellant anchors on `propellant_atmospheric`.
 
 **One price table for both bands.** A good's price is the larger of the two bands' anchor-route
 needs, and the bands are kept compatible by keeping their routes to a shared good at comparable
@@ -967,39 +979,70 @@ are paid for across the build. The front door shows the analog rate/ETA/paused s
 binary reject. Tunables live in `scripts/economy.lua` § `construction`. A build stalled for want
 of an input registers that want as demand, so the stall is visible to the price signal.
 
-### What construction costs at the opening (Ben, 2026-11-05)
+### What a building costs and earns (Ben, 2026-11-25)
 
-**Construction is the opening's scarce decision.** At the opening a mine costs about **twelve months
-of a major's net** (Ben, 2026-11-22: *"we want the player to have to wait about 12 months to afford a
-building"*; six months before). Two levers carry it together (Ben, 2026-11-22). **Building profit
-falls:** every building's maintenance carries one authored scale (FINANCE.md § Building operating
-cost), doubled, which cuts a major's opening net by about two fifths. **The live price rises:** the
-two scales below carry the rest. Profit alone was measured first and refused: the maintenance that
-reached twelve months put a third of the majors in the red in their first year, and the hybrid
-keeps that near the old count. That net reads **before research** (Ben, 2026-11-07): research is a choice a
-nation makes against construction, so the price is set against what its economy earns, not against
-how hard it is researching. A nation researching hard reads a longer wait, and that wait is true.
-Construction comes back to about one month of that net only after **10-20 years of play**. No timer
-and no era gate carries that curve: it is reinvestment, income growing as the buildings a nation
-chose pay back.
+**A building earns twice its cost over its window, at base prices.** Ben's rule: a building's
+profit takes about five years to pay for the building and make an equal profit again. The window is
+**five years for processing** and **three years for extraction**. So a processor pays back in about
+two and a half years, and a mine in about a year and a half. Profit here is the building's net at
+base prices and **full staffing**: output less inputs, wages and maintenance. A building opens below
+full staffing, so its first months read slower than the rule, and that is true. Different markets
+hold different supply, so a live site earns more or less than the rule; the rule sets the default.
 
-**Two authored scales set the live price.** A live build pays `build_cost` times
-`credit_cost_mult`, plus materials at the row times `material_cost_mult`
-(`economy.construction`, `scripts/economy.lua`). The authored `build_cost` itself stays the book
-value (FINANCE.md § The monthly return) and the size of a building for what reads it as a size.
+**Credits are counted so a building costs hundreds (Ben, 2026-11-25).** The whole currency is
+scaled to it: prices, wages, upkeep and treasuries together, so goods volumes are what they were. An extraction site costs **200 credits** at base
+prices. Every family has a band:
 
-**The curve never prices what a nation's ground opens with (Ben, 2026-11-07).** A founding and every
-site the settle places are on the authored bills, so the kit, the minors' walks and the opening
-position are what they would be with no curve. A site still building at the handoff draws the live
-bill for the days it has left. The days the settle built are the settle's: their materials,
-drawn in arrears at the first play tick, are billed at the authored bill they were admitted at.
+| Family | Cost at base prices | Window |
+|---|---|---|
+| Camps: stone, timber, sand, clay, peat, hides, fibre | 120-150 | 3-4 years, varying by good |
+| Extraction: ores, coal, petroleum, water, farms, crops | 200 | 2.5-4 years, varying by good |
+| Basic processing: steel, fuel, copper, food, silicon, water, power | 400-600 | 5 years |
+| Advanced processing: machinery, alloys, electronics, consumer goods, medical, rare earth alloy, propellant | 800-1,200 | 5 years |
+| Heavy works: arms, vehicles, artillery, drones, airframes, hulls, ordnance, spacecraft | 1,500-2,500 | 6 years |
 
-**The extra cost lives mostly in materials.** Materials are bought off the shelf at the tile market's
+**A band is a ceiling for the top tiers and a guide below (Ben, 2026-11-25).** An advanced or heavy
+building whose margin would earn more than its band's top allows has its good's price cut to fit (§ The
+recipe margin anchor). A building whose margin earns too little for its band, such as silicon, water
+treatment or power, is priced lower instead, at the cost the rule gives it.
+
+**Processing is the better long hold.** It costs more and earns more per month, and it does not run
+out, where a mine's deposit does. So a nation that climbs the chain out-earns one that only digs.
+
+**Heavy works turn a profit on volume (Ben, 2026-11-25).** A nation buys heavy goods to raise its own
+forces, and a works that only broke even would not be built. So a heavy works makes a **large surplus
+of goods** for its cost, and that volume is what turns its profit. A heavy works' batch makes twice
+the goods of a processor's, from twice the inputs, and its window is six years.
+
+**Buildings that earn nothing are priced by role:**
+
+| Building | Cost | Building | Cost |
+|---|---|---|---|
+| Depot | 150 | University | 800 |
+| Bunker | 200 | Research Institute | 800 |
+| Marketplace | 300 | Airbase | 1,000 |
+| Railway station | 300 | Astronaut training centre | 1,200 |
+| Schooling | 300 | Launchpad | 2,500 |
+| Port | 600 | Missile silo | 3,000 |
+| Military base | 600 | Orbital defence battery | 4,000 |
+
+Their upkeep is about 1-2% of their cost a month.
+
+**The opening wait is measured, not targeted.** Every major opens on 1,000 credits (`../generation/
+NATION_GENERATION.md` § Pass 7). How long a major's kit takes to afford its first construction on
+top of that is a reading of the playtest (`tools/session/playtest_run.sh`), not a figure the prices
+are tuned to. This replaces the twelve-month wait (Ben, 2026-11-22), which priced a mine at about a
+year of a major's net and stopped reinvestment compounding.
+
+**One bill for every build.** A live build, a founding and every site the settle places pay the same
+authored bill: the building's own credits plus its materials at the tile market's price. There is no
+price curve on top of it, so the kit, the minors' walks and the opening position read the prices the
+player builds at.
+
+**The cost lives partly in materials.** Materials are bought off the shelf at the tile market's
 price, so a nation that planned a steel chain has a real edge over one that did not, and a nation
-building hard moves the price it pays. **The camps carry steel too (Ben, 2026-11-07):** a timber, stone,
-sand, clay, peat, hides or fibre site is built of goods too cheap for any scale to matter, so a live
-build of one adds its own steel (`curve_materials`), about half a mine's, since a camp is lighter than
-a shaft.
+building hard moves the price it pays. A mine's steel is about half its bill; a camp is built of
+cheap timber and stone, so its bill is mostly its own credits.
 
 **Searching is rewarded by the sites themselves.** A good site pays back in years and a poor one
 barely. The site finder stays open from the start (`../ui/ledgers/construction.md` § The site ledger;
@@ -1014,7 +1057,7 @@ site multiplier (§ Construction site time), rounded to a whole day.
 
 **Durations scale together (Ben, 2026-11-05).** Every type's days scale by the same factor, anchored
 so an extraction site takes **120 days** (a ×2/3 scale), and the differences between types stand. Time
-is not the opening's brake; money and materials are (§ What construction costs at the opening).
+is not the opening's brake; money and materials are (§ What a building costs and earns).
 
 - **Construction starts on the placement day (Ben, 2026-10-25).** A site begins building the day it
   is placed. A 120-day build placed on day 10 of a month completes on day 130.

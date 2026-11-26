@@ -1115,8 +1115,8 @@ namespace {
 float opening_cut_base_bill(const world& w, const recipe_registry& reg, const building_component& b)
 {
     building_economics e = reg.economics(b.type);
-    if (b.type == building_type::military_base)    { e.maintenance = 15.0f; e.base_wage = 10.0f; }
-    else if (b.type == building_type::airbase)     { e.maintenance = 20.0f; e.base_wage = 10.0f; }
+    if (b.type == building_type::military_base)    { e.maintenance = 5.0f; e.base_wage = 10.0f / 3.0f; }
+    else if (b.type == building_type::airbase)     { e.maintenance = 20.0f / 3.0f; e.base_wage = 10.0f / 3.0f; }
     else                                           return 0.0f;
     const auto tit = w.tiles.find(b.tile);
     const float hab = (tit != w.tiles.end()) ? body_mean_habitability(w, tit->second.body) : 1.0f;

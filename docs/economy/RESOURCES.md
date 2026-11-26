@@ -146,7 +146,7 @@ Found predominantly on moons, asteroids, and outer bodies; reachable in Era 1 an
 |----------|-----------------|-------|
 | Water | **Substrate**: icy; **or** fresh-water adjacency | Deposits on icy ground, extracted as liquid water by the Ice Extractor; on a habitable world also drawn by the **Well** from any land tile on a river or beside a lake, with no deposit (Ben, 2026-10-05, NR-971; `PRODUCTION.md` § Extraction buildings). Also the baseline life-support input for off-world populations. Trades terrestrially from tick 0 — see note above. |
 | Iron-nickel ore | Rocky (metallic asteroid) | Found in metallic asteroids; feeds the same smelting chain as iron ore and eliminates dependence on Earth-side steel once accessible. |
-| Platinum group metals | Rocky, volcanic (asteroid) | Ultra-rare catalytic and industrial metals. Very low deposit concentration; extremely high base price (40.0). The primary high-value trade good of the asteroid belt — a good to be *sold*. It also has one consumer, `electronics_contact_grade`, a contact-grade/catalytic route to electronics at 0.5 PGM per unit: at base price 40 a premium alternative rather than a cheap bypass, so the belt export remains the obvious use. |
+| Platinum group metals | Rocky, volcanic (asteroid) | Ultra-rare catalytic and industrial metals. Very low deposit concentration; extremely high base price (13.33). The primary high-value trade good of the asteroid belt — a good to be *sold*. It also has one consumer, `electronics_contact_grade`, a contact-grade/catalytic route to electronics at 0.5 PGM per unit: at base price 13.33 a premium alternative rather than a cheap bypass, so the belt export remains the obvious use. |
 | Regolith | All terrain (airless bodies) | Loose surface dust and broken rock, present on every tile of every airless body at deposits of 20–50. Its purpose is **in-situ construction** — the route for building where you already are, not a trade good. |
 
 **Regolith pricing and its one consumer are one decision (Ben, 2026-08-16, NR-257).** Regolith
@@ -165,11 +165,11 @@ Ambient resources are present at low deposit values on almost every eligible til
 
 | Resource | Found on | Extraction building | Base price | Notes |
 |----------|----------|---------------------|-----------|-------|
-| Stone | **Substrate**: everything except ocean and icy | Quarry | 1.0 | Universal construction aggregate. |
-| Timber | **Cover**: forest or marsh, scaled by `cover_density` — on ANY substrate, so a forested crag yields timber without giving up its ore | Lumber Camp | 1.5 | Construction material and fuel. |
-| Sand | Barren plains, barren canyon | Quarry | 1.0 | Glass precursor; construction aggregate. |
-| Clay | **Cover**: marsh; or the valley **landform** on any ground | Quarry | 1.2 | Ceramics and construction. |
-| Peat | **Pair**: scrub cover on sedimentary substrate, plains or valley | Mine (surface layer) | 1.2 | Fuel; pre-industrial energy source. |
+| Stone | **Substrate**: everything except ocean and icy | Quarry | 0.33 | Universal construction aggregate. |
+| Timber | **Cover**: forest or marsh, scaled by `cover_density` — on ANY substrate, so a forested crag yields timber without giving up its ore | Lumber Camp | 0.50 | Construction material and fuel. |
+| Sand | Barren plains, barren canyon | Quarry | 0.33 | Glass precursor; construction aggregate. |
+| Clay | **Cover**: marsh; or the valley **landform** on any ground | Quarry | 0.40 | Ceramics and construction. |
+| Peat | **Pair**: scrub cover on sedimentary substrate, plains or valley | Mine (surface layer) | 0.40 | Fuel; pre-industrial energy source. |
 
 Ambient goods are priced as bulk commons: cheap, heavy, worth something only in volume or after
 work. Stone and timber sit below iron ore (2.5) because they are everywhere; peat below both,
@@ -182,9 +182,9 @@ Three Tier 2 goods belong to the ancient (pre-coal) chain rather than the indust
 
 | Resource | Tier | Base price | Produced by | Notes |
 |----------|------|-----------|-------------|-------|
-| Charcoal | 2 (refined) | 6.5 | Charcoal Burner / Peat Kiln / Coking Kiln | Refined fuel-wood; pre-coal smelting/heating input. Dearer than the timber it comes from — a burn takes days and loses mass. All three are methods of the Charcoal Works: the Peat Kiln a variant of the Burner, the Coking Kiln (BL-587) its upgrade — see PRODUCTION.md § Upgrades and variants. |
-| Iron blooms | 2 (refined) | 24.6 | Bloomery | Bloomery-refined iron intermediate — distinct from raw iron ore / iron-nickel ore. Carries the charcoal plus the ore. |
-| Trade goods (misc) | 1 (endemic, placeholder) | 8.0 | Potter & Weaver, Glassworks | Generic endemic-luxury-class placeholder, priced as a modest trade good, not a treasure. A specific luxury name is a separate design step. |
+| Charcoal | 2 (refined) | 2.17 | Charcoal Burner / Peat Kiln / Coking Kiln | Refined fuel-wood; pre-coal smelting/heating input. Dearer than the timber it comes from — a burn takes days and loses mass. All three are methods of the Charcoal Works: the Peat Kiln a variant of the Burner, the Coking Kiln (BL-587) its upgrade — see PRODUCTION.md § Upgrades and variants. |
+| Iron blooms | 2 (refined) | 8.20 | Bloomery | Bloomery-refined iron intermediate — distinct from raw iron ore / iron-nickel ore. Carries the charcoal plus the ore. |
+| Trade goods (misc) | 1 (endemic, placeholder) | 2.67 | Potter & Weaver, Glassworks | Generic endemic-luxury-class placeholder, priced as a modest trade good, not a treasure. A specific luxury name is a separate design step. |
 
 **Adding a resource is an append at the END of the enum, with its behaviour filed in the same
 change** — never an insertion at an interior position, which would repoint every id after it.
@@ -197,10 +197,10 @@ a new extractable raw with real tile-generation deposits, deliberately not attem
 
 | Resource | Tier | Base price | Produced by | Notes |
 |----------|------|-----------|-------------|-------|
-| Ceramics | 2 (refined) | 6.5 | Potter's Kiln | Clay's second consumer, alongside Potter & Weaver's `trade_goods_misc`. Terminal — sold, not reprocessed. |
-| Dressed stone | 2 (refined) | 6.1 | Stonemason | Stone's second consumer, alongside the Miller. Terminal — sold, not reprocessed. |
-| Planks | 2 (refined) | 7.6 | Sawmill | Timber's third consumer. NOT terminal — feeds the Toolmaker below. |
-| Tools | 2 (refined) | 90.6 | Toolmaker (blooms + planks) | Required depth 2 (both inputs' depth), so `depth(tools) = 3` — tied with the existing ancient ceiling, not past it. Terminal for now; BL-590 (per-building materials) gives it a real construction-material consumer. |
+| Ceramics | 2 (refined) | 2.17 | Potter's Kiln | Clay's second consumer, alongside Potter & Weaver's `trade_goods_misc`. Terminal — sold, not reprocessed. |
+| Dressed stone | 2 (refined) | 2.03 | Stonemason | Stone's second consumer, alongside the Miller. Terminal — sold, not reprocessed. |
+| Planks | 2 (refined) | 2.53 | Sawmill | Timber's third consumer. NOT terminal — feeds the Toolmaker below. |
+| Tools | 2 (refined) | 30.2 | Toolmaker (blooms + planks) | Required depth 2 (both inputs' depth), so `depth(tools) = 3` — tied with the existing ancient ceiling, not past it. Terminal for now; BL-590 (per-building materials) gives it a real construction-material consumer. |
 
 Every price above is what the good's cheapest route needs under `docs/economy/PRODUCTION.md`
 § The recipe margin anchor, not picked.
@@ -215,11 +215,11 @@ case: a grass/marsh crop, generated by the SAME cover-based ambient/biotic mecha
 
 | Resource | Tier | Base price | Produced by | Notes |
 |----------|------|-----------|-------------|-------|
-| Hides | 1 (endemic) | 2.5 | Endemic (temperate/subtropical grassland) | Dearer than the ambient bulk floor for being endemic — rarer, regional. Consumed by the Tannery. |
-| Fibre | 1 (ambient) | 1.3 | Ambient (grassland, wetland), alongside Agricultural Produce | Same tier as Clay/Peat. Consumed by the Weaver. |
-| Leather | 2 (refined) | 11.6 | Tannery (hides) | Terminal — sold, not reprocessed. |
-| Cloth | 2 (refined) | 6.8 | Weaver (fibre) | NOT terminal — feeds the Shipwright below, alongside Planks. |
-| Rigging | 2 (refined) | 38.0 | Shipwright (planks + cloth) | Required depth 1 (both inputs' depth), so `depth(rigging) = 2` — past the flat depth-1 ceiling every other slice-2 chain sits at. The roster's chosen name for the "terminal trade good" the design table calls for: ropework/cordage/tackle, in the same generic-material-noun register as Ceramics/Dressed Stone/Tools. Terminal — sold, not reprocessed. |
+| Hides | 1 (endemic) | 0.83 | Endemic (temperate/subtropical grassland) | Dearer than the ambient bulk floor for being endemic — rarer, regional. Consumed by the Tannery. |
+| Fibre | 1 (ambient) | 0.43 | Ambient (grassland, wetland), alongside Agricultural Produce | Same tier as Clay/Peat. Consumed by the Weaver. |
+| Leather | 2 (refined) | 3.87 | Tannery (hides) | Terminal — sold, not reprocessed. |
+| Cloth | 2 (refined) | 2.27 | Weaver (fibre) | NOT terminal — feeds the Shipwright below, alongside Planks. |
+| Rigging | 2 (refined) | 12.7 | Shipwright (planks + cloth) | Required depth 1 (both inputs' depth), so `depth(rigging) = 2` — past the flat depth-1 ceiling every other slice-2 chain sits at. The roster's chosen name for the "terminal trade good" the design table calls for: ropework/cordage/tackle, in the same generic-material-noun register as Ceramics/Dressed Stone/Tools. Terminal — sold, not reprocessed. |
 
 Every price above is set the same way as slice 1's: raws priced as bulk commons (hides a little
 dearer for being endemic), refined goods at what their cheapest route needs under
@@ -307,12 +307,12 @@ Refined goods are the primary goods in inter-body trade during the early game.
 
 | Resource | Primary inputs | Processing building | Base price |
 |----------|---------------|---------------------|-----------|
-| Steel | Iron ore or iron-nickel ore (+ coal as reagent) | Smelter; also the **Bloomery Furnace** on the ancient roster | 16.1 |
-| Refined fuel | Petroleum | Refinery | 15.6 |
-| Silicon | Silica | Refinery | 9.6 |
-| Refined copper | Copper ore | Smelter | 13.6 |
-| REE alloy | Rare earth ore | Refinery | 25.6 |
-| Food rations | Agricultural produce | Food Processor | 13.6 |
+| Steel | Iron ore or iron-nickel ore (+ coal as reagent) | Smelter; also the **Bloomery Furnace** on the ancient roster | 5.37 |
+| Refined fuel | Petroleum | Refinery | 5.20 |
+| Silicon | Silica | Refinery | 3.20 |
+| Refined copper | Copper ore | Smelter | 4.53 |
+| REE alloy | Rare earth ore | Refinery | 8.53 |
+| Food rations | Agricultural produce | Food Processor | 4.53 |
 
 **Liquid oxygen has no enum value of its own.** It is folded into the Chemical Plant's two
 propellant recipes — separated cryogenically from the local air on the Era 1 route, electrolysed
@@ -327,21 +327,21 @@ Products are the highest-value goods and the primary driver of market price dive
 
 | Resource | Primary inputs | Processing building | Base price |
 |----------|---------------|---------------------|-----------|
-| Machinery | Steel + refined copper | Fabricator | 61.0 |
-| Electronics | Silicon + refined copper + REE alloy | Electronics Lab | 41.6 |
-| Propellant | Refined fuel + liquid oxygen | Chemical Plant | 64.0 |
-| Alloys | Steel + REE alloy | Fabricator | 85.0 |
-| Spacecraft components | Alloys + electronics | Assembly Plant | 310.0 |
-| **Ordnance** | **Steel + machinery** | **Fabricator**; also the **Smithy** on the ancient roster | 155.8 |
-| Small arms | Steel + machinery | Arms Works | 94.8 |
-| Armoured vehicles | Steel + machinery + alloys | Arms Works | 358.0 |
-| Artillery pieces | Steel + machinery | Arms Works | 188.0 |
-| Guided weapons | Electronics + ordnance | Arms Works | 240.6 |
-| Drones | Electronics + alloys | Arms Works | 169.8 |
-| Airframes | Alloys + machinery + electronics | Arms Works | 274.2 |
-| Ship hulls | Steel + alloys + machinery | Arms Works | 179.8 |
+| Machinery | Steel + refined copper | Fabricator | 17.7 |
+| Electronics | Silicon + refined copper + REE alloy | Electronics Lab | 13.9 |
+| Propellant | Refined fuel + liquid oxygen | Chemical Plant | 18.2 |
+| Alloys | Steel + REE alloy | Fabricator | 21.7 |
+| Spacecraft components | Alloys + electronics | Assembly Plant | 57.5 |
+| **Ordnance** | **Steel + machinery** | **Fabricator**; also the **Smithy** on the ancient roster | 29.8 |
+| Small arms | Steel + machinery | Arms Works | 20.9 |
+| Armoured vehicles | Steel + machinery + alloys | Arms Works | 56.9 |
+| Artillery pieces | Steel + machinery | Arms Works | 35.1 |
+| Guided weapons | Electronics + ordnance | Arms Works | 35.4 |
+| Drones | Electronics + alloys | Arms Works | 31.4 |
+| Airframes | Alloys + machinery + electronics | Arms Works | 44.2 |
+| Ship hulls | Steel + alloys + machinery | Arms Works | 31.8 |
 
-The margin ladder widens up the tiers — spacecraft components sits 123× iron ore — which is the
+The margin ladder widens up the tiers — spacecraft components sits about 69× iron ore — which is the
 value gradient the space-equipment premise rests on. Propellant and spacecraft components are the
 key outputs enabling space access. Propellant is the operating cost of any launch; spacecraft
 components are consumed by infrastructure construction in orbit and on remote bodies.
@@ -408,9 +408,9 @@ budget cost with no resource identity of its own.
 
 | Resource | Primary inputs | Building | Base price | Effect if undersupplied |
 |----------|---------------|----------|-----------|------------------------|
-| Clean water | Water | Water Treatment Plant | 7.7 | Reduces habitability; suppresses population growth |
-| Consumer goods | Food rations + steel | Consumer Goods Factory | 61.0 | Reduces workforce efficiency |
-| Medical supplies | Water + agricultural produce | Pharmaceutical Lab | 14.0 | Reduces habitability; raises mortality (long-term) |
+| Clean water | Water | Water Treatment Plant | 2.57 | Reduces habitability; suppresses population growth |
+| Consumer goods | Food rations + steel | Consumer Goods Factory | 17.7 | Reduces workforce efficiency |
+| Medical supplies | Water + agricultural produce | Pharmaceutical Lab | 4.67 | Reduces habitability; raises mortality (long-term) |
 
 The three carry recipes (`scripts/recipes.lua` ids 14–16, all on the generic
 `processing_facility` — no dedicated `building_type` enum values) and are priced modestly above

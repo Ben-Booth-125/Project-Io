@@ -264,7 +264,7 @@ void apply_budget(world& w,
                     const building_component& b = bit->second;
                     // Historical cost over the holdings (FINANCE.md: book value),
                     // in stored order; touches no term of `delta`.
-                    book_value += reg.economics(b.type).build_cost;
+                    book_value += reg.build_credits_for(b.type, b.target_resource, b.recipe);
                     if (b.state_idle)
                         continue; // unfunded: ran nothing, pays nothing
                     if (capital_free_source(w, bid))

@@ -95,14 +95,14 @@ float capex_at(const world& w, const recipe_registry& reg, entity_id tile, build
 float construction_capex(const world& w, const recipe_registry& reg, entity_id tile,
                          building_type type, resource_type target, std::uint16_t recipe)
 {
-    return capex_at(w, reg, tile, type, target, reg.live_build_credits(type),
+    return capex_at(w, reg, tile, type, target, reg.live_build_credits(type, target, recipe),
                     reg.resource_build_cost_for(type, target, recipe));
 }
 
 float construction_founding_capex(const world& w, const recipe_registry& reg, entity_id tile,
                                   building_type type, resource_type target, std::uint16_t recipe)
 {
-    return capex_at(w, reg, tile, type, target, reg.economics(type).build_cost,
+    return capex_at(w, reg, tile, type, target, reg.build_credits_for(type, target, recipe),
                     reg.authored_build_cost_for(type, target, recipe));
 }
 

@@ -219,10 +219,9 @@ BL-049 (wage/maintenance split).
 
 **Maintenance carries one authored scale (Ben, 2026-11-22).** Every building type's maintenance
 constant is multiplied at load by `economy.operating_cost.maintenance_mult` (`scripts/economy.lua`).
-It is one of the two levers that set how long an opening major saves for a building, about twelve
-months of net; the construction price curve is the other (PRODUCTION.md § What construction costs at
-the opening). It lowers every building's profit, rivals' included, so it is held at twice the
-authored constants: higher, and thin sites tip into the red and idle, taking their buyers with them.
+It is one of the figures that set what a building earns at base prices (PRODUCTION.md § What a
+building costs and earns). It lowers every building's profit, rivals' included: set high, and thin
+sites tip into the red and idle, taking their buyers with them.
 
 - **Material maintenance** — the **idle floor**, `economy.thresholds.idle_maintenance_floor`
   (`scripts/economy.lua`, reached in code as `recipe_registry::idle_maintenance_floor`): the
@@ -304,7 +303,7 @@ profitability, updated each month with company balance sheets."*
 | `taxes` | the tier's share of the month's wages, returned to the treasury (`NATIONS.md` § Taxes and Discontent) |
 | `research` | Credits spent buying research since the last return. Research is free (Ben, 2026-11-13; `RESEARCH.md` § Research points), so the field is zero; it keeps its slot in the saved record |
 | `refunds` | Credits refunded to the nation since its last return, booked on the next one — a cancelled construction. A credit: `net` = the flows **+ refunds**, and the return's opening is taken from before the refund so it still telescopes |
-| `net` | The difference of two consecutive treasuries across the money loop, research included — see below. Construction, hiring, retooling and the other movers listed below debit the treasury outside it, so a nation at +100 net can still lose treasury. The header's NET reads after research. The opening's construction price is the one figure set against net before research (`PRODUCTION.md` § What construction costs at the opening) |
+| `net` | The difference of two consecutive treasuries across the money loop, research included — see below. Construction, hiring, retooling and the other movers listed below debit the treasury outside it, so a nation at +100 net can still lose treasury. The header's NET reads after research. |
 | `treasury` | the closing `nation_component::treasury` |
 | `holdings` | the nation's building count |
 | `book_value` | Sum of `build_cost` over the holdings, from the recipe registry — historical cost, deliberately **not** what the build press charges |

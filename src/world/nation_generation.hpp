@@ -141,7 +141,7 @@ struct nation_params
     /// Named in docs/generation/NATION_GENERATION.md § Pass 7 and nowhere
     /// else; the doc owns the figure and the reasoning, this field only
     /// carries it.
-    float treasury_credit_per_mille = 0.01f;
+    float treasury_credit_per_mille = 0.01f / 3.0f; // BL-1751 currency rescale (was 0.01)
 
     /// BL-975 — where a nation with NO folded polity starts (a Voronoi cell
     /// the history never held, or a body with no settlement pass): the same
@@ -500,7 +500,7 @@ struct nation_garrison_params
     int min_count = 20;
 
     /// Additional garrison head per credit of `nation_component::treasury`.
-    float count_per_credit = 0.05f;
+    float count_per_credit = 0.05f * 3.0f; // BL-1751 currency rescale: heads per (rescaled) credit (was 0.05)
 
     /// Ceiling so a large treasury cannot field an unbounded garrison.
     int max_count = 200;

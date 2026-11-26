@@ -238,8 +238,8 @@ recipes = {
         name    = "spacecraft_components",
         era     = "industrial", -- BL-433
         group   = "Spacecraft Assembly Plant", -- BL-1641: the product building
-        inputs  = { alloys = 2.0, electronics = 1.0 },
-        outputs = { spacecraft_components = 1.0 },
+        inputs  = { alloys = 4.0, electronics = 2.0 },
+        outputs = { spacecraft_components = 2.0 },
         qualified_workforce = 0.50, -- BL-613: the roster's deepest chain terminal
     },
 
@@ -438,8 +438,8 @@ recipes = {
         era          = "industrial",
         group        = "Spacecraft Assembly Plant", -- BL-1641: the product building
         variant_of   = "spacecraft_components", -- BL-1641: same product, other raws, both ways
-        inputs       = { machinery = 2.0, steel = 2.0 },
-        outputs      = { spacecraft_components = 1.0 },
+        inputs       = { machinery = 4.0, steel = 4.0 },
+        outputs      = { spacecraft_components = 2.0 },
         qualified_workforce = 0.40, -- BL-613: below id 13's 0.50 — the crude route needs fewer specialists, a real trade
     },
 
@@ -517,8 +517,8 @@ recipes = {
         name    = "ordnance",
         era     = "industrial", -- BL-433
         group   = "Ordnance Works", -- BL-1641: the product building
-        inputs  = { steel = 1.0, machinery = 1.0 },
-        outputs = { ordnance = 1.0 },
+        inputs  = { steel = 2.0, machinery = 2.0 },
+        outputs = { ordnance = 2.0 },
         qualified_workforce = 0.25, -- BL-613: same depth tier as machinery/alloys
     },
 
@@ -872,8 +872,8 @@ recipes = {
         display_name = "Small Arms Works",
         era          = "industrial",
         group        = "Small Arms Works", -- BL-1641: the product building
-        inputs       = { steel = 1.0, machinery = 0.5 },
-        outputs      = { small_arms = 1.0 },
+        inputs       = { steel = 2.0, machinery = 1.0 },
+        outputs      = { small_arms = 2.0 },
         qualified_workforce = 0.25,
     },
     {
@@ -881,8 +881,8 @@ recipes = {
         display_name = "Armoured Vehicle Works",
         era          = "industrial",
         group        = "Armoured Vehicle Works", -- BL-1641: the product building
-        inputs       = { steel = 2.0, machinery = 1.0, alloys = 1.0 },
-        outputs      = { armoured_vehicles = 1.0 },
+        inputs       = { steel = 4.0, machinery = 2.0, alloys = 2.0 },
+        outputs      = { armoured_vehicles = 2.0 },
         qualified_workforce = 0.25,
     },
     {
@@ -890,8 +890,8 @@ recipes = {
         display_name = "Artillery Works",
         era          = "industrial",
         group        = "Artillery Works", -- BL-1641: the product building
-        inputs       = { steel = 2.0, machinery = 1.0 },
-        outputs      = { artillery_pieces = 1.0 },
+        inputs       = { steel = 4.0, machinery = 2.0 },
+        outputs      = { artillery_pieces = 2.0 },
         qualified_workforce = 0.25,
     },
     {
@@ -899,8 +899,8 @@ recipes = {
         display_name = "Guided Weapons Works",
         era          = "industrial",
         group        = "Guided Weapons Works", -- BL-1641: the product building
-        inputs       = { electronics = 1.0, ordnance = 0.5 },
-        outputs      = { guided_weapons = 1.0 },
+        inputs       = { electronics = 2.0, ordnance = 1.0 },
+        outputs      = { guided_weapons = 2.0 },
         qualified_workforce = 0.25,
     },
     {
@@ -908,8 +908,8 @@ recipes = {
         display_name = "Drone Works",
         era          = "industrial",
         group        = "Drone Works", -- BL-1641: the product building
-        inputs       = { electronics = 1.0, alloys = 0.5 },
-        outputs      = { drones = 1.0 },
+        inputs       = { electronics = 2.0, alloys = 1.0 },
+        outputs      = { drones = 2.0 },
         qualified_workforce = 0.25,
     },
     -- BL-1436 (Ben, 2026-11-03, kit tree form ruling 6): THE SIXTH KIT GOOD,
@@ -921,8 +921,8 @@ recipes = {
         display_name = "Airframe Works",
         era          = "industrial",
         group        = "Airframe Works", -- BL-1641: the product building
-        inputs       = { alloys = 1.0, machinery = 0.5, electronics = 0.5 },
-        outputs      = { airframes = 1.0 },
+        inputs       = { alloys = 2.0, machinery = 1.0, electronics = 1.0 },
+        outputs      = { airframes = 2.0 },
         qualified_workforce = 0.25,
     },
 
@@ -956,8 +956,8 @@ recipes = {
         display_name = "Hull Works",
         era          = "industrial",
         group        = "Hull Works", -- BL-1641: the product building
-        inputs       = { steel = 1.0, alloys = 0.5, machinery = 0.5 },
-        outputs      = { ship_hulls = 1.0 },
+        inputs       = { steel = 2.0, alloys = 1.0, machinery = 1.0 },
+        outputs      = { ship_hulls = 2.0 },
         qualified_workforce = 0.25,
     },
 }

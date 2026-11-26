@@ -33,15 +33,15 @@ constexpr space_good none() { return {rt::spacecraft_components, 0.0f}; }
 /// points, crew drawn from the astronaut pool, credits of upkeep a QUARTER (a tick,
 /// a month, pays a third: evaluate_space_design, BL-1642).
 const std::array<space_hull_spec, space_hull_count> k_hulls{{
-    {"Hauler",  10.0f,  20.0f, 1,  400.0f, true,  space_keys::hull_hauler,
+    {"Hauler",  10.0f,  20.0f, 1,  400.0f / 3.0f, true,  space_keys::hull_hauler,
      {g(rt::spacecraft_components, 10.0f), g(rt::alloys, 4.0f), none()}},
-    {"Lander",   8.0f,  15.0f, 2,  500.0f, true,  space_keys::hull_lander,
+    {"Lander",   8.0f,  15.0f, 2,  500.0f / 3.0f, true,  space_keys::hull_lander,
      {g(rt::spacecraft_components, 8.0f), g(rt::alloys, 4.0f), none()}},
-    {"Tug",      8.0f,  20.0f, 1,  400.0f, true,  space_keys::hull_tug,
+    {"Tug",      8.0f,  20.0f, 1,  400.0f / 3.0f, true,  space_keys::hull_tug,
      {g(rt::spacecraft_components, 8.0f), g(rt::machinery, 4.0f), none()}},
-    {"Frigate", 14.0f,  40.0f, 3,  900.0f, true,  space_keys::hull_frigate,
+    {"Frigate", 14.0f,  40.0f, 3,  900.0f / 3.0f, true,  space_keys::hull_frigate,
      {g(rt::spacecraft_components, 14.0f), g(rt::alloys, 8.0f), none()}},
-    {"Cruiser", 40.0f, 120.0f, 8, 3000.0f, false, space_keys::hull_cruiser,
+    {"Cruiser", 40.0f, 120.0f, 8, 1000.0f, false, space_keys::hull_cruiser,
      {g(rt::spacecraft_components, 40.0f), g(rt::alloys, 30.0f), g(rt::electronics, 10.0f)}},
 }};
 

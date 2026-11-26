@@ -138,6 +138,7 @@ struct anchor_params
 {
     double profit_over_marginal           = 0.0; ///< k in M1, the anchor route.
     double alternate_profit_over_marginal = 0.0; ///< k_alt in M1, every other route.
+    std::array<bool, resource_count> rule_priced{}; ///< goods the building rule prices: anchor at k_alt
     double typical_workforce              = 0.0; ///< W in M2.
     bool   ok                   = false;
 };
@@ -219,6 +220,22 @@ int main()
                     anchor.typical_workforce              = *w;
                     anchor.ok                             = true;
                 }
+                // The building rule caps the top tiers (Ben, 2026-11-25; PRODUCTION.md § The
+                // recipe margin anchor): a good named here is priced by its building's band, so
+                // its anchor route clears k_alt, not k.
+                if (sol::optional<sol::table> rp = (*a)["rule_priced"])
+                    for (const auto& kv : *rp)
+                    {
+                        bool known = false;
+                        const resource_type g =
+                            resource_names::resource_from_name(kv.second.as<std::string>(), known);
+                        if (!known)
+                        {
+                            std::printf("FATAL: recipe_margin_anchor.rule_priced names an unknown good\n");
+                            return 2;
+                        }
+                        anchor.rule_priced[static_cast<std::size_t>(g)] = true;
+                    }
             }
         }
     }
@@ -328,7 +345,9 @@ int main()
                     primary_is_raw = true;
             const bool   is_anchor = !primary_is_raw
                 && anchor_of[static_cast<std::size_t>(primary_output_resource(rc))] == i;
-            const double kk        = is_anchor ? k : k_alt;
+            const bool   rule_cap  =
+                anchor.rule_priced[static_cast<std::size_t>(primary_output_resource(rc))];
+            const double kk        = (is_anchor && !rule_cap) ? k : k_alt;
 
             double rev = 0.0, inp = 0.0;
             bool   any_out_priced = false, any_out = false;
