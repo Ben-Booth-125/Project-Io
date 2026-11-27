@@ -771,7 +771,7 @@
   ],
   [
    "canvas.battle_viewer_controls",
-   "The battle viewer popup (BL-1750; SELECTION.md § The battle viewer): a header (province, ground, attack or defend, phase word, day k of n), the two sides' units as blocks of sub-unit tiles (yours left), the day timeline with both readiness curves and the dug-in days shaded, and the controls under it."
+   "The battle viewer popup (BL-1750; SELECTION.md § The battle viewer): a header (province, ground, attack or defend, phase word, day n), the two sides' units as blocks of sub-unit tiles (yours left) as they stand today, and the timeline with both readiness curves over the whole fight and the dug-in days shaded. Live only (Ben, 2026-11-27): no scrub, step or play."
   ],
   [
    "canvas.convoy_select",

@@ -248,10 +248,8 @@ struct battle_viewer_state
     };
     std::vector<unit_info> units;
     std::size_t units_noted = 0; ///< Days of the record already walked for units.
-    int    shown = -1;     ///< Index into `days`; -1 follows the live end.
-    bool   playing = false;
-    int    speed = 1;      ///< Days a second: 1 or 5.
-    double play_carry = 0.0;
+    // Live only (Ben, 2026-11-27): the viewer always shows the latest recorded day; the
+    // timeline draws the history behind it, and nothing scrubs or replays it.
     /// The day the smoke last started on, and when (ImGui time): a sub-unit hit on the
     /// day shown puffs smoke once each time that day comes up.
     int    smoke_day = -1;

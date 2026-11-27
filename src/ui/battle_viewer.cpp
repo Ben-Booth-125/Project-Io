@@ -423,29 +423,10 @@ void draw_battle_viewer(const world& w, const recipe_registry& reg, ui_state& ui
     }
 
     const int n_days = static_cast<int>(v.days.size());
-    if (v.shown >= n_days) v.shown = n_days - 1;
-    // PLAY: one or five days a second; at the live end it follows today.
-    if (v.playing && n_days > 0)
-    {
-        v.play_carry += static_cast<double>(ImGui::GetIO().DeltaTime) * v.speed;
-        int k = v.shown < 0 ? n_days - 1 : v.shown;
-        while (v.play_carry >= 1.0)
-        {
-            v.play_carry -= 1.0;
-            ++k;
-        }
-        if (k >= n_days - 1)
-        {
-            k = n_days - 1;
-            v.playing = false;
-            v.shown = -1;
-        }
-        else
-            v.shown = k;
-    }
-    const int k = v.shown < 0 ? n_days - 1 : v.shown;
-    // The smoke restarts whenever the day shown changes (a new day at the live end, a step,
-    // a scrub, play).
+    // LIVE ONLY (Ben, 2026-11-27): the day shown is always the latest recorded, today's while
+    // the fight runs and its last once it has ended.
+    const int k = n_days - 1;
+    // The smoke restarts whenever a new day is recorded.
     if (k != v.smoke_day)
     {
         v.smoke_day = k;
@@ -546,48 +527,7 @@ void draw_battle_viewer(const world& w, const recipe_registry& reg, ui_state& ui
             const float cx = xat(k);
             dl->AddLine({ cx, p.y }, { cx, q.y }, IM_COL32(255, 255, 255, 180), 1.0f);
         }
-        ImGui::InvisibleButton("##battle_timeline", { wd, ht });
-        if (ImGui::IsItemActive() && n_days > 1)
-        {
-            const float f = std::clamp((ImGui::GetIO().MousePos.x - p.x) / wd, 0.0f, 1.0f);
-            const int d = static_cast<int>(std::lround(f * static_cast<float>(n_days - 1)));
-            v.shown = (d >= n_days - 1 && !v.concluded) ? -1 : d;
-            v.playing = false;
-        }
-    }
-    {
-        ImGui::BeginDisabled(n_days < 2);
-        if (ImGui::ArrowButton("##day_back", ImGuiDir_Left) && k > 0)
-        {
-            v.shown = k - 1;
-            v.playing = false;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button(v.playing ? "Pause" : "Play"))
-        {
-            v.playing = !v.playing;
-            if (v.playing && k >= n_days - 1)
-                v.shown = 0; // play from the first day when at the end
-            v.play_carry = 0.0;
-        }
-        ImGui::SameLine();
-        if (ImGui::ArrowButton("##day_fwd", ImGuiDir_Right) && k < n_days - 1)
-        {
-            v.shown = (k + 1 >= n_days - 1) ? -1 : k + 1;
-            v.playing = false;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button(v.speed == 1 ? "1 day/s" : "5 days/s"))
-            v.speed = v.speed == 1 ? 5 : 1;
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        if (v.shown < 0 && !v.concluded)
-            ImGui::TextDisabled("Following today");
-        else if (ImGui::SmallButton(v.concluded ? "Last day" : "Today"))
-        {
-            v.shown = -1;
-            v.playing = false;
-        }
+        ImGui::Dummy({ wd, ht }); // the history, drawn; nothing scrubs it
     }
 
     // --- the figures --------------------------------------------------------

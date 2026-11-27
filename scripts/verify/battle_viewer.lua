@@ -7,13 +7,12 @@
 --   1. the battle mark draws on the CONTACT EDGE, and a press on it - a real click,
 --      through the input path - opens the viewer on the fight (the toggle rule's
 --      first half), with the card selected;
---   2. the viewer replays the day record: mid-fight it follows today, and a capture
---      shows both sides' sub-units, the readiness curves and the scrubber;
+--   2. the viewer reads the day record live: mid-fight it shows today, and a capture
+--      shows both sides' sub-units and the readiness curves (live only, Ben 2026-11-27);
 --   3. once the battle concludes the viewer stays open on its last day;
 --   4. a second press on the mark closes it (the toggle rule's second half) - taken
 --      mid-fight, before the conclusion, since a concluded fight's mark is gone.
 --
--- Scrubbing and play are the live click's (BL-1750's CHECK): the timeline is a drag.
 -- Nothing here hard-codes a grid coordinate.
 
 local VERB_DECLARE_HOSTILE = 17

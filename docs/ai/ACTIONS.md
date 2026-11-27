@@ -2227,17 +2227,16 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** See how a fight of yours is going, sub-unit by sub-unit, and how it got there, before deciding whether to stay.
 
-### `canvas.battle_viewer_controls` — The battle viewer popup (BL-1750; SELECTION.md § The battle viewer): a header (province, ground, attack or defend, phase word, day k of n), the two sides' units as blocks of sub-unit tiles (yours left), the day timeline with both readiness curves and the dug-in days shaded, and the controls under it.
+### `canvas.battle_viewer_controls` — The battle viewer popup (BL-1750; SELECTION.md § The battle viewer): a header (province, ground, attack or defend, phase word, day n), the two sides' units as blocks of sub-unit tiles (yours left) as they stand today, and the timeline with both readiness curves over the whole fight and the dug-in days shaded. Live only (Ben, 2026-11-27): no scrub, step or play.
 
-**Press.** Drag on the timeline to scrub to a day. The left and right arrows step a day. 'Play' plays the record from the shown day at the speed button's rate ('1 day/s' or '5 days/s', a toggle) and stops at the last day. 'Today' (or 'Last day' once the fight has ended) returns to the live end, which then follows today. Hover a sub-unit tile to name its unit, its index, its elements and its readiness. The close box closes the viewer.
+**Press.** Hover a sub-unit tile to name its unit, its index, its elements and its readiness. The close box closes the viewer.
 
 **Valid when:**
 - The viewer is open (canvas.battle_mark_press on a fight the player is in, or any fight under the spectator god view).
-- The controls need at least two recorded days.
 
-**Expected output.** View state only: the day shown changes and the sides, curves and figures redraw from that day's record (sub-units in line solid, fallen back dashed and pulled outward, destroyed crossed out). The figures read each side's readiness and men lost on the day shown, and while the fight is live the price of withdrawing now (quote_withdrawal, the card's number). After the battle concludes the viewer stays open on its last day, saying who holds the field, until closed. Nothing is sent to the world; the Withdraw press stays on the card.
+**Expected output.** View state only: a hover card on the tile. The viewer always shows the latest recorded day and redraws as each new day is fought; a sub-unit hit that day puffs smoke from its corner. The figures read each side's readiness and men lost today, and while the fight is live the price of withdrawing now (quote_withdrawal, the card's number). After the battle concludes the viewer stays open on its last day, saying who holds the field, until closed. Nothing is sent to the world; the Withdraw press stays on the card.
 
-**Reason to select.** Read back how a fight wore down - where the line broke, when a side dug in - to judge whether staying in it is worth the men.
+**Reason to select.** Read how a fight stands sub-unit by sub-unit, and how it wore down to here, to judge whether staying in it is worth the men.
 
 ### `canvas.convoy_select` — The Planetary canvas: a convoy marker at a lane's head: a rectangle holding the convoy chevron in the owner's colour and the count of convoys on that tile, a lone convoy's reading 1; the press answers on the rectangle (BL-1506; Ben 2026-11-10; SELECTION.md § The convoy element).
 

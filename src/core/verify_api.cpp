@@ -8533,7 +8533,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     });
     // BL-1750 (SELECTION.md § The battle viewer): WHAT THE VIEWER DRAWS, and nothing else -
     // whether it is open and whether its fight is the player's (as attacker or defender),
-    // the day shown of the days recorded, whether
+    // the day shown of the days recorded (always the latest: live only), whether
     // the fight has ended, and per side the count of sub-units in each state on the day
     // shown. No tile data. And the battle
     // marks this frame drew: their screen position and whether the fight is the player's,
@@ -8545,15 +8545,15 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["open"]      = bv.open;
         out["concluded"] = bv.concluded;
         out["days"]      = static_cast<int>(bv.days.size());
-        out["shown"]     = bv.shown < 0 ? static_cast<int>(bv.days.size()) : bv.shown + 1; // 1-based
-        out["following"] = bv.shown < 0;
+        out["shown"]     = static_cast<int>(bv.days.size()); // 1-based: live only, the latest day
+        out["following"] = true; // live only (Ben, 2026-11-27)
         // Whose fight it is, never where: the read names no tile.
         out["attacker_is_player"] = bv.open && ui::is_player_side(m_world, bv.attacker);
         out["defender_is_player"] = bv.open && ui::is_player_side(m_world, bv.defender);
         int counts[2][3] = {};
         if (!bv.days.empty())
         {
-            const std::size_t k = bv.shown < 0 ? bv.days.size() - 1 : static_cast<std::size_t>(bv.shown);
+            const std::size_t k = bv.days.size() - 1;
             for (const battle_day_unit& du : bv.days[std::min(k, bv.days.size() - 1)].units)
                 for (const sub_unit_state& s : du.subs)
                     ++counts[du.side & 1][static_cast<int>(sub_unit_status(s))];
