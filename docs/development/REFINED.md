@@ -1,5 +1,13 @@
 # REFINED — active worklist
 
+## BL-1765 (faster recovery) — opened 2026-11-27
+
+Ben, 2026-11-27: readiness and morale recover faster out of battle, so wars are long attrition.
+Requirements: faster-recovery.
+
+- [x] readiness 200 a day, morale 25 a day; MILITARY.md's parameter row.
+- [x] Harness set; B21b restated.
+
 ## BL-1764 (battle fought sound) — opened 2026-11-27
 
 Ben, 2026-11-27: remove the won/lost sound; a longer sound while battles are fought.

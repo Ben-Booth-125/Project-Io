@@ -961,8 +961,9 @@ int main()
         f.w.units.at(f.ua).supply_factor_permille = 900;
         const uint64_t h1 = f.w.state_hash(0);
         recover_out_of_contact(f.w); // a day's recovery
-        check(f.w.state_hash(0) != h1 && f.w.units.at(f.ua).morale_permille == 990,
-              "B21b an unsupplied unit's morale moves without a fight (10 toward its supply), so the hash does");
+        const int step = std::min(campaign_battle_params{}.morale_recovery_permille, 100); // the day's step, capped by the 100 gap to supply
+        check(f.w.state_hash(0) != h1 && f.w.units.at(f.ua).morale_permille == 1000 - step,
+              "B21b an unsupplied unit's morale moves without a fight (one day's step toward its supply), so the hash does");
     }
 
     // -----------------------------------------------------------------------

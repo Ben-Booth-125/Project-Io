@@ -148,11 +148,12 @@ struct campaign_battle_params
     /// Out of contact, PER DAY (Ben, 2026-10-28: readiness and morale recover daily,
     /// on the day step with the march and the battles): readiness regained (scaled by
     /// supply, never above morale), and the most morale moves toward the unit's
-    /// supply. The values are the per-tick figures carried onto the day unchanged, so
-    /// a spent unit at full supply is fit again in ten days and a lost battle's morale
-    /// (100) is regained in ten - a first cut on the day grain, not a measured one.
-    int readiness_recovery_permille = 100;
-    int morale_recovery_permille    = 10;
+    /// supply. RAISED FOR ATTRITION (Ben, 2026-11-27): readiness recovers only out of a
+    /// battle, so a beaten line must come back quickly for a war to be a long contest of
+    /// attrition rather than a spiral of lost fights - a spent unit at full supply is fit
+    /// again in five days, and a lost battle's morale (100) is regained in four.
+    int readiness_recovery_permille = 200;
+    int morale_recovery_permille    = 25;
 
     /// WITHDRAWAL COST. Disengaging is a first-class verb, not a failure state,
     /// but it is never free — otherwise committing force carries no risk and

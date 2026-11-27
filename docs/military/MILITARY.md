@@ -104,7 +104,7 @@ Tuning lives in `campaign_battle_params`, as data, on the `corp_ai_params` prece
 | `terrain_attack_scale` | 1000 | How far `terrain_defence` divides the attacker's hits — a mountain halves them |
 | `wavering_readiness` | 300 | Side readiness at or below which the phase reads wavering |
 | `morale_win` / `morale_loss` | 50 / 100 | Morale a battle's winners gain, and its losers and every retreating unit lose |
-| `readiness_recovery_permille` / `morale_recovery_permille` | 100 / 10 | Out of contact, per day (§ Marching, Ben 2026-10-28): readiness regained (by supply, never above morale), and morale's step toward supply |
+| `readiness_recovery_permille` / `morale_recovery_permille` | 200 / 25 | Out of contact, per day (§ Marching, Ben 2026-10-28; raised for attrition, Ben 2026-11-27: fit in five days, a lost battle's morale back in four): readiness regained (by supply, never above morale), and morale's step toward supply |
 | `withdraw_base_permille` | 20 | Flat price of turning your back at all |
 | `withdraw_per_round_permille` | 6 | Added per round already fought |
 | `withdraw_per_round_cap_permille` | 250 | The most the per-round term reaches (day 42, about a parity battle's length), so the dearest exit is 670 per-mille of the leaving side's men |

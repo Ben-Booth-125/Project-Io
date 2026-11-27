@@ -9250,6 +9250,25 @@
      "evidence": "Release build passes and loads the cue table. A live listen is owed."
     }
    ]
+  },
+  {
+   "brief": "faster-recovery",
+   "title": "BL-1765 - Faster recovery out of battle (MILITARY.md § The parameters)",
+   "difficulty": 1,
+   "importance": "A",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Out of contact, readiness regains 200 a day and morale moves 25 a day toward supply.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "Pass: move_by_days, land_recon, war, war_fix, fronts, tile_contact, sea_theatre, artillery, carried_supplies, corp_ai_predictive, world_determinism, save_roundtrip; battle_engagement B21b restated against the parameter (it named the old step, 990). Pre-existing: campaign_battle C5, war_bodies W6p. war_saturated 60 days: the player keeps 32 units (29 at the old rates), 20785 men to 28528."
+    }
+   ]
   }
  ]
 }

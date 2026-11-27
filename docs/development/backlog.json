@@ -3731,6 +3731,30 @@
     "docs/ui/SOUND.md"
    ],
    "design": "SOUND.md § 3, Conflict (Ben, 2026-11-27). WORK: battle_begin retired; battle_fought (~3 s distant rumble) plays when a player battle is on the canvas with time running, then every 5 s of wall clock while one lasts; won and lost stay silent. CHECK: release build; a live listen."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: random sub-unit targeting, retreat stops firing, join and flank)",
+   "category": "Military",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/military/MILITARY.md",
+   "requires": [],
+   "id": "BL-1765",
+   "short_name": "FASTER_RECOVERY",
+   "difficulty": 1,
+   "title": "Readiness and morale recover faster out of battle, for wars of attrition",
+   "files": [
+    "src/world/campaign_battle.hpp",
+    "tools/verify/battle_engagement_harness.cpp",
+    "docs/military/MILITARY.md"
+   ],
+   "design": "MILITARY.md § The parameters (Ben, 2026-11-27): readiness 100 -> 200 a day out of contact, morale 10 -> 25. CHECK: the battle and war harness set; the war scenario run 60 days."
   }
  ]
 }
