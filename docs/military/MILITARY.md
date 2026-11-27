@@ -1816,8 +1816,9 @@ so the calibration above stays what it is. The rule changes only how a unit's st
 readiness values instead of one.
 
 **The day's record.** For the battle viewer, the battle keeps one record per day it has fought:
-each sub-unit's readiness, elements and state (in line, fallen back, destroyed), and each side's
-readiness. That is at most ten sub-units per unit per day for a fight of one to two months. It is saved
+each sub-unit's readiness, elements and state (in line, fallen back, destroyed), each side's
+readiness, whether the day was fought dug in, and the men each side has lost so far. Those men are
+counted as the player counts them, the men in the units, not the reference men that sentiment weighs. That is at most ten sub-units per unit per day for a fight of one to two months. It is saved
 with the battle, and it goes when the battle is erased. A concluded battle's record reaches the
 viewer through the day's dispatch, so the viewer can show how the fight ended.
 

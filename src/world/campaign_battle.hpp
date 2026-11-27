@@ -418,8 +418,9 @@ struct battle_day_record
     /// BL-1750 (SELECTION.md § The battle viewer): the day's last round was fought
     /// ENTRENCHED (`campaign_round_entrenched`) - the viewer's dug-in shading.
     uint8_t                      entrenched = 0;
-    /// BL-1750: each side's men lost since the battle opened, the resolver's own count
-    /// (reference men, as the dispatch's `*_men_lost`), summed day by day.
+    /// BL-1750: each side's men lost since the battle opened, as the player counts them
+    /// (`unit_personnel`, the sum the viewer's header shows) - NOT the dispatch's
+    /// `*_men_lost`, which are reference men for sentiment. Summed day by day.
     int32_t                      attacker_lost = 0;
     int32_t                      defender_lost = 0;
     std::vector<battle_day_unit> units;

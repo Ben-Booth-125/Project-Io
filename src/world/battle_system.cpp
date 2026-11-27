@@ -123,10 +123,12 @@ std::vector<land_combatant> build_combatants(const world& w, const std::vector<e
 /// CONSERVATION: the men the resolver removed are exactly the men the units
 /// lose — the count is copied, never re-derived — so the pass cannot mint or
 /// destroy men. `battle_engagement_harness` asserts it.
-int write_back(world& w, const std::vector<land_combatant>& side)
+int write_back(world& w, const std::vector<land_combatant>& side, int64_t* personnel_lost = nullptr)
 {
     // BL-1748: the losses are REFERENCE men (what sentiment and war exhaustion weigh), the
     // unit's count its class's elements. Summed in milli so a few riflemen still count.
+    // BL-1750: @p personnel_lost, when given, gains the men the units lost as the player
+    // counts them (`unit_personnel`) - what the battle viewer's figures say.
     int64_t removed_milli = 0;
     for (const land_combatant& c : side)
     {
@@ -134,8 +136,11 @@ int write_back(world& w, const std::vector<land_combatant>& side)
         if (it == w.units.end())
             continue;
         const int64_t before = unit_reference_men_milli(it->second);
+        const int64_t before_personnel = unit_personnel(it->second);
         it->second.count              = std::max(0, c.men);
         removed_milli += std::max<int64_t>(0, before - unit_reference_men_milli(it->second));
+        if (personnel_lost != nullptr)
+            *personnel_lost += std::max<int64_t>(0, before_personnel - unit_personnel(it->second));
         it->second.readiness_permille = std::clamp(c.readiness, 0, 1000);
         it->second.battle_ready_carry = static_cast<int32_t>(std::clamp<int64_t>(c.ready_carry, 0, 1 << 30));
         it->second.battle_hp_carry    = static_cast<int32_t>(std::clamp<int64_t>(c.hp_carry, 0, 1 << 30));
@@ -1316,8 +1321,9 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
         // Men and readiness land on the units as the batch fought them, so a
         // battle weakens units while it runs — which is what makes a mid-fight
         // withdrawal a real decision.
-        const int lost_a = write_back(w, atk);
-        const int lost_d = write_back(w, def);
+        int64_t men_a = 0, men_d = 0; // BL-1750: personnel, for the day record
+        const int lost_a = write_back(w, atk, &men_a);
+        const int lost_d = write_back(w, def, &men_d);
         out.losses += lost_a + lost_d;
 
         // BL-1749 (MILITARY.md § Battles, "Sub-units", the day's record): every unit's
@@ -1329,8 +1335,13 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
             day.attacker_readiness = side_readiness(atk);
             day.defender_readiness = side_readiness(def);
             day.entrenched         = (fought > 0 && dug_in_today) ? 1u : 0u; // BL-1750
-            day.attacker_lost      = (b.days.empty() ? 0 : b.days.back().attacker_lost) + lost_a;
-            day.defender_lost      = (b.days.empty() ? 0 : b.days.back().defender_lost) + lost_d;
+            // The men the player counts (the viewer's header sums the same), not the
+            // reference men sentiment weighs: a 1000-man unit's 588 riflemen read 588.
+            const auto add = [](int32_t prior, int64_t today) {
+                return static_cast<int32_t>(std::min<int64_t>(int64_t{prior} + today, std::numeric_limits<int32_t>::max()));
+            };
+            day.attacker_lost      = add(b.days.empty() ? 0 : b.days.back().attacker_lost, men_a);
+            day.defender_lost      = add(b.days.empty() ? 0 : b.days.back().defender_lost, men_d);
             for (const auto& [side, tag] : { std::pair{ &atk, uint8_t{0} }, std::pair{ &def, uint8_t{1} } })
                 for (const land_combatant& c : *side)
                     if (!c.subs.empty() && day.units.size() < k_battle_day_max_units)

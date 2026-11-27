@@ -549,6 +549,10 @@ int main()
         int open = -1, end = -1, arrived = -1;
         bool stood = true, banked_nothing = true, losses_climb = true, losses_match = true;
         int64_t lost_a = 0, lost_d = 0;
+        // The record counts personnel (what the viewer's header sums), so it must end at
+        // the drop in each side's personnel over the fight.
+        const int64_t men0_a = unit_personnel(d.w.units.at(d.ua)), men0_d = unit_personnel(d.w.units.at(d.ud));
+        int64_t men1_a = -1, men1_d = -1;
         bool order_on_end = false, held_end_day = false;
         std::vector<battle_day_record> record;
         for (int day = 1; day <= 400 && arrived < 0; ++day)
@@ -572,6 +576,9 @@ int main()
             if (open >= 0 && end < 0 && r.battles.concluded > 0)
             {
                 end = day;
+                const auto pa = d.w.units.find(d.ua), pd = d.w.units.find(d.ud);
+                men1_a = pa == d.w.units.end() ? 0 : unit_personnel(pa->second);
+                men1_d = pd == d.w.units.end() ? 0 : unit_personnel(pd->second);
                 order_on_end = u.order.dest == target && u.order.path.size() == 2 && u.order.next_index == 1;
                 held_end_day = u.position == stand; // today's march held it
             }
@@ -581,7 +588,13 @@ int main()
         for (std::size_t i = 1; i < record.size(); ++i)
             losses_climb = losses_climb && record[i].attacker_lost >= record[i - 1].attacker_lost
                                         && record[i].defender_lost >= record[i - 1].defender_lost;
-        losses_match = !record.empty() && record.back().attacker_lost == lost_a && record.back().defender_lost == lost_d;
+        losses_match = !record.empty() && men1_a >= 0
+                    && record.back().attacker_lost == men0_a - men1_a
+                    && record.back().defender_lost == men0_d - men1_d;
+        if (!record.empty())
+            std::printf("      record lost %d / %d; personnel lost %lld / %lld\n", record.back().attacker_lost,
+                        record.back().defender_lost, static_cast<long long>(men0_a - men1_a),
+                        static_cast<long long>(men0_d - men1_d));
         std::printf("      walked from %u to %u, contact day %d, field won day %d, on the won tile day %d; "
                     "record %zu days, men lost %lld / %lld\n",
                     static_cast<unsigned>(start), static_cast<unsigned>(stand), open, end, arrived, record.size(),
@@ -594,7 +607,7 @@ int main()
         // Infantry: three days a plains tile (D1), walked from the day after.
         check(arrived == end + 3, "D6i it walks the hop at its class's pace from the next day: three days for infantry");
         check(losses_climb && losses_match,
-              "D6j the day record's losses climb day by day and end at the dispatches' own sum (BL-1750)");
+              "D6j the day record's losses climb day by day and end at each side's personnel lost, as the viewer's header counts men (BL-1750)");
     }
     {
         // Parity digs in (D6a), and the record says so: the viewer's shading.
