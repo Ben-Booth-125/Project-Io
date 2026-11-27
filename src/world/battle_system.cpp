@@ -1582,6 +1582,12 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
                 // water tile, and its step is the landing, not a march.
                 if (atk_won && !b.attacking_units.empty())
                 {
+                    // A PUSH KEEPS ITS LINE (Ben, 2026-11-27; MILITARY.md § Fronts): a unit
+                    // assigned to a front advances only onto supported ground - the tile
+                    // touching at least 2 its nation controls - as its push targets only
+                    // such ground. Otherwise it holds the field from where it stood. A unit
+                    // on a hand march advances as before.
+                    const bool supported = push_tile_supported(w, b.attacker, b.tile);
                     bool foreign = false;
                     for (const auto& [uid, u] : w.units) // a test, so the walk order cannot matter
                         foreign = foreign || (u.count > 0 && u.position == b.tile && u.owner != b.attacker);
@@ -1594,6 +1600,8 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
                             const auto it = w.units.find(uid);
                             if (it == w.units.end() || it->second.count <= 0)
                                 continue;
+                            if (!supported && it->second.front != null_entity)
+                                continue; // a front unit holds short of unsupported ground
                             // BL-1455: never onto ground the unit's class cannot enter (its
                             // march refused such a tile, so this guards a road lost mid-fight).
                             if (const auto tt = w.tiles.find(b.tile); tt != w.tiles.end()

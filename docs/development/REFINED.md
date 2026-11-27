@@ -1,5 +1,23 @@
 # REFINED — active worklist
 
+## BL-1764 (battle fought sound) — opened 2026-11-27
+
+Ben, 2026-11-27: remove the won/lost sound; a longer sound while battles are fought.
+Requirements: battle-fought-sound.
+
+- [x] battle_fought in sounds.lua; the cue watcher repeats it while fought.
+- [x] SOUND.md § 3 and the density line.
+- [ ] Live listen.
+
+## BL-1763 (advance supported) — opened 2026-11-27
+
+Ben, 2026-11-27: bind the battle advance by the push's support rule. Requirements:
+advance-supported.
+
+- [x] push_tile_supported; the advance skips unsupported ground for a front unit.
+- [x] battle_engagement B25a-c; MILITARY.md § Battles, The field.
+- [ ] The scenario's breaks: not this rule; cause untraced.
+
 ## BL-1762 (rival push waves) — opened 2026-11-27
 
 Ben, 2026-11-27: option 3 - the AI pushes while its line is fresh, then holds and refills.

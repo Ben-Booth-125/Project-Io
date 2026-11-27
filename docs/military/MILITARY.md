@@ -1909,7 +1909,10 @@ defended tile (Ben, 2026-10-27)**; adjacent stacks that joined stay where they s
 a march (Ben, 2026-11-25):** the attacking stack walks the hop at its class's pace from the day after
 the battle ends, drawn as any other glide, and the march rules apply to it. A stack that steps onto
 the tile first is met as any march meets it. A unit in the surf of a contested landing comes ashore at
-once instead: it stands on its ship's water tile, and its step is the landing. The advance
+once instead: it stands on its ship's water tile, and its step is the landing. **A unit assigned
+to a front advances only onto supported ground (Ben, 2026-11-27)** — a tile touching at least 2
+its nation controls, the push's own test (§ Fronts, "A push keeps its line"); otherwise it holds
+the field from where it stood. A unit on a hand march advances as before. The advance
 never puts two nations on one tile: while another nation's unit with men still stands there, the
 attacking stack stays where it stood. A beaten defender with nowhere to retreat does not stay — it
 is encircled and destroyed (§ Retreat). `world::province_holder` is what tracks *who currently holds a province*

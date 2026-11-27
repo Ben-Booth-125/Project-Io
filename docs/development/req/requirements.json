@@ -9205,6 +9205,51 @@
      "evidence": "Pass: fronts, corp_ai_predictive, front_scorer_timing, war, war_fix, world_determinism, save_roundtrip. corp_ai fails BL-202/BL-1395 as at HEAD. war_saturated run 60 days: days 0-30 as before (both lines start rested); by day 60 the line has broken in two places and the player holds 5 fronts - the advance after a won battle is not bound by the supported-ground rule."
     }
    ]
+  },
+  {
+   "brief": "advance-supported",
+   "title": "BL-1763 - A front unit's advance takes only supported ground (MILITARY.md § Battles, The field)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A unit assigned to a front that wins onto a tile touching fewer than 2 tiles its nation controls does not advance; supported, it does; a hand march advances as before.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B25a-c: hand march won/took 1/1; front unit unsupported 1/0; front unit supported 1/1. Pass: fronts, war, war_fix, sea_theatre, tile_contact, move_by_days, corp_ai_predictive, world_determinism, save_roundtrip; war_bodies W6p as before."
+    },
+    {
+     "id": "R2",
+     "text": "The scenario's line no longer breaks.",
+     "kind": "headless",
+     "status": "failed",
+     "verified": "2026-11-27",
+     "evidence": "war_saturated run 60 days is identical with and without the rule (29 vs 34 units, 5 player fronts at day 60): the advance is not what breaks this line. The cause is untraced."
+    }
+   ]
+  },
+  {
+   "brief": "battle-fought-sound",
+   "title": "BL-1764 - A longer cue while a battle is fought (SOUND.md § 3)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "battle_begin is gone; battle_fought plays while the player's battle is on the canvas with time running, every 5 s; won and lost are silent.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Release build passes and loads the cue table. A live listen is owed."
+    }
+   ]
   }
  ]
 }

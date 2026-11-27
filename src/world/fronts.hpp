@@ -134,6 +134,12 @@ void clear_occupation_at_peace(world& w);
 /// directed test). A push order toward a neighbour it is not hostile to is held.
 bool front_may_push(const world& w, const front& f);
 
+/// A PUSH TAKES SUPPORTED GROUND (Ben, 2026-11-27; MILITARY.md § Fronts, "A push keeps its
+/// line"): true iff @p tile touches at least 2 tiles @p nation controls (owner or occupier).
+/// The push's own test, tile by tile; the advance after a front unit's won battle reads it
+/// too, so a won field beyond the line is not stepped onto.
+bool push_tile_supported(const world& w, entity_id nation, entity_id tile);
+
 /// The weakest tile a push across `f` could march onto (Ben, 2026-10-27): of the
 /// neighbour's LAND tiles with a hex side onto the span that `f.nation`'s own units
 /// do not already stand on, the one whose standing stack (summed `unit_strength` of

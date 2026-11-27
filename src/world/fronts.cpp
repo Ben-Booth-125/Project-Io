@@ -901,6 +901,20 @@ void clear_occupation_at_peace(world& w)
     reanchor_fronts(w);
 }
 
+bool push_tile_supported(const world& w, entity_id nation, entity_id tile)
+{
+    const auto tit = w.tiles.find(tile);
+    if (tit == w.tiles.end())
+        return false;
+    raster_source rs{ w, {} };
+    int ours = 0;
+    for (int side = 0; side < 6; ++side)
+        if (const entity_id n = neighbour_of(w, rs, tit->second, side);
+            n != null_entity && owner_of(w, n) == nation)
+            ++ours;
+    return ours >= k_push_support_min;
+}
+
 bool front_may_push(const world& w, const front& f)
 {
     return is_hostile(w, f.nation, f.neighbour);

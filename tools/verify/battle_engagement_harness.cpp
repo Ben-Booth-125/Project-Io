@@ -1239,6 +1239,46 @@ int main()
               "B24f its sub-units are shared: fighting two battles wears it more than one");
     }
 
+    // -----------------------------------------------------------------------
+    std::printf("\nB25 - a front unit advances only onto supported ground (Ben, 2026-11-27)\n");
+    {
+        // B23's fight, 2:1 for the attacker, fought out. The defended tile touches no
+        // ground the attacker controls (the fixture owns no tiles), so it is unsupported.
+        const auto fight = [&reg](bool on_front, bool support) {
+            fixture f;
+            build_fixture(f);
+            f.w.units.at(f.ua).count = 1000;
+            if (on_front)
+                f.w.units.at(f.ua).front = f.w.units.at(f.ua).position; // any key: assigned
+            if (support)
+            {
+                int given = 0;
+                for (int side = 0; side < 6 && given < 2; ++side)
+                    if (const entity_id n = road_edge_neighbour(f.w, f.tile, side); n != null_entity)
+                    {
+                        f.w.set_tile_nation(n, f.att);
+                        ++given;
+                    }
+            }
+            open_tile_battle(f.w, 0, f.tile, f.att, f.def, { f.ua });
+            int day = 0;
+            for (; day < 400 && !f.w.battles.empty(); ++day)
+                run_battles(f.w, reg, day);
+            const unit_component& u = f.w.units.at(f.ua);
+            const bool won = f.w.units.at(f.ub).count <= 0 || f.w.units.at(f.ub).position != f.tile;
+            const bool took = u.position == f.tile || u.order.dest == f.tile;
+            return std::make_pair(won, took);
+        };
+        const auto hand   = fight(false, false);
+        const auto front  = fight(true, false);
+        const auto backed = fight(true, true);
+        std::printf("        won/took: hand march %d/%d; front unit, unsupported %d/%d; front unit, supported %d/%d\n",
+                    hand.first, hand.second, front.first, front.second, backed.first, backed.second);
+        check(hand.first && hand.second, "B25a control: a unit on a hand march takes the tile it won, as before");
+        check(front.first && !front.second, "B25b a front unit that wins onto unsupported ground holds where it stood");
+        check(backed.first && backed.second, "B25c ...and advances once the tile touches 2 tiles its nation controls");
+    }
+
     std::printf("\n%d checks, %d failures\n", checks, failures);
     std::printf("%s\n", failures == 0 ? "ALL PASS (0 failures)" : "FAILURES PRESENT");
     return failures == 0 ? 0 : 1;
