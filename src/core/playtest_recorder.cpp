@@ -48,6 +48,19 @@ const char* const k_world_fields[wf_count] = {
     "ext_idle", "ext_exhausted", "wars_active", "province_changes", "buildings_completed",
     "buildings_ended"};
 
+// Per good, per month, over every market (the public aggregates any rival
+// reads, MARKETS.md): listed supply, posted demand, shelf stock, the
+// demand-weighted price over base, markets whose supply is at least twice their
+// demand (the scorer's glut veto ratio), and the extraction sites working it.
+enum goods_field : int
+{
+    gf_supply, gf_demand, gf_inventory, gf_price_ratio, gf_glut_markets, gf_mines, gf_mines_idle,
+    gf_mines_active, gf_output, gf_count
+};
+const char* const k_goods_fields[gf_count] = {
+    "supply", "demand", "inventory", "price_ratio", "glut_markets", "mines", "mines_idle",
+    "mines_active", "output"};
+
 constexpr int k_age_months[3] = {60, 120, 240};
 
 void put_num(std::ostream& o, double v)
@@ -88,6 +101,7 @@ void playtest_recorder::begin(const world& w, const recipe_registry& reg)
     for (const entity_id n : m_nations) m_major[n] = is_major_nation(w, n);
     m_series.assign(m_nations.size(), std::vector<std::vector<double>>(nf_count));
     m_world.assign(wf_count, {});
+    m_goods.assign(resource_count * gf_count, {});
     m_prev_holder = w.province_holder;
     sample(w, reg, nullptr, 0);
 }
@@ -108,6 +122,8 @@ void playtest_recorder::sample(const world& w, const recipe_registry& reg, const
     std::vector<double> gdp(nn, 0.0), capex(nn, 0.0), men(nn, 0.0), units(nn, 0.0), pop(nn, 0.0);
     std::vector<double> built(nn, 0.0), sites(nn, 0.0), provinces(nn, 0.0);
     double world_row[wf_count] = {};
+    std::vector<double> goods_row(resource_count * gf_count, 0.0);
+    const auto G = [&](std::size_t r, int f) -> double& { return goods_row[r * gf_count + f]; };
 
     // --- Buildings: whose, and their month. -------------------------------
     std::map<entity_id, entity_id> owner_of; // building -> nation (state_assets)
@@ -197,6 +213,8 @@ void playtest_recorder::sample(const world& w, const recipe_registry& reg, const
             }
             else if (b.type == building_type::extraction_site)
             {
+                const std::size_t gr = static_cast<std::size_t>(b.target_resource);
+                if (r.active) { G(gr, gf_mines_active) += 1; G(gr, gf_output) += r.output_quantity; }
                 if (r.exhausted) world_row[wf_ext_exhausted] += 1;
                 else if (r.active) world_row[wf_ext_active] += 1;
                 else world_row[wf_ext_idle] += 1;
@@ -343,6 +361,33 @@ void playtest_recorder::sample(const world& w, const recipe_registry& reg, const
         row[nf_discontent] = nc.discontent;
         for (int f = 0; f < nf_count; ++f) m_series[i][f].push_back(row[f]);
     }
+    // --- Goods: the markets' public aggregates, and the sites working each. ----
+    for (const auto& [bid, b] : w.buildings)
+    {
+        if (b.type != building_type::extraction_site || !site_finished(b)) continue;
+        const std::size_t gr = static_cast<std::size_t>(b.target_resource);
+        G(gr, b.decommissioned ? gf_mines_idle : gf_mines) += 1;
+    }
+    {
+        std::vector<double> wsum(resource_count, 0.0);
+        for (const auto& [mid, m] : w.markets)
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                G(r, gf_supply) += m.supply[r];
+                G(r, gf_demand) += m.demand[r];
+                G(r, gf_inventory) += m.inventory[r];
+                if (m.demand[r] > 0.0f && m.supply[r] >= 2.0f * m.demand[r]) G(r, gf_glut_markets) += 1;
+                if (m.base_price[r] > 0.0f && m.demand[r] > 0.0f && std::isfinite(m.price[r]))
+                {
+                    G(r, gf_price_ratio) += m.demand[r] * (m.price[r] / m.base_price[r]);
+                    wsum[r] += m.demand[r];
+                }
+            }
+        for (std::size_t r = 0; r < resource_count; ++r)
+            G(r, gf_price_ratio) = wsum[r] > 0.0 ? G(r, gf_price_ratio) / wsum[r] : 0.0;
+    }
+    for (std::size_t i = 0; i < goods_row.size(); ++i) m_goods[i].push_back(goods_row[i]);
+
     for (int f = 0; f < wf_count; ++f) m_world[f].push_back(world_row[f]);
 }
 
@@ -419,6 +464,21 @@ void playtest_recorder::write_json(std::ostream& o, const recipe_registry& reg) 
     for (std::size_t r = 0; r < resource_count; ++r)
         o << (r ? ", " : "") << "\"" << escape(resource_names::name_of(static_cast<resource_type>(r))) << "\"";
 
+    o << "],\n    \"goods_fields\": [";
+    for (int f = 0; f < gf_count; ++f) o << (f ? ", " : "") << "\"" << k_goods_fields[f] << "\"";
+    o << "],\n    \"goods\": [";
+    for (std::size_t r = 0; r < resource_count; ++r)
+    {
+        o << (r ? ",\n      [" : "\n      [");
+        for (int f = 0; f < gf_count; ++f)
+        {
+            o << (f ? ", [" : "[");
+            const std::vector<double>& s = m_goods[r * gf_count + f];
+            for (std::size_t m = 0; m < s.size(); ++m) { if (m) o << ","; put_num(o, s[m]); }
+            o << "]";
+        }
+        o << "]";
+    }
     o << "],\n    \"wars\": [";
     for (std::size_t i = 0; i < m_wars.size(); ++i)
     {

@@ -87,6 +87,7 @@ private:
     /// m_series[nation index][field][month].
     std::vector<std::vector<std::vector<double>>> m_series;
     std::vector<std::vector<double>> m_world; ///< [field][month]
+    std::vector<std::vector<double>> m_goods; ///< [resource * goods field][month], summed over markets
     std::map<entity_id, building_life> m_buildings;
     std::vector<war_life> m_wars;
     std::map<std::pair<entity_id, entity_id>, std::size_t> m_open_wars;
