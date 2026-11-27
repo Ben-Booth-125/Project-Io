@@ -67,7 +67,7 @@ make no cue (Ben, 2026-11-22). A trade problem that needs the player reaches the
 | **UI presses** | press · toggle on · toggle off · refused press · ledger open/close |
 | **Alerts** | one cue as an alert *first* appears, per severity tier — not per kind, not on repaint |
 | **Construction** | building complete · construction stalled |
-| **Conflict** | war declared · battle begins — a battle's end is silent (Ben, 2026-11-22) |
+| **Conflict** | war declared · battle fought — a longer cue (about 3 s) while the player's battle is fought on the canvas, again every 5 s while it lasts (Ben, 2026-11-27); a battle's start and end make no cue of their own |
 | **Research** | research complete |
 | **Time** | pause · resume · speed change — **no per-tick sound** |
 | **Space** | launch · arrival in orbit or at a body |
@@ -81,7 +81,7 @@ speed plays that cue, not the plain press as well.
 
 **Density is the middle setting (Ben, 2026-11-22, 3 on a 1-5 scale).** Every press makes a
 sound, as does every event in the families above that is the player's own. Nothing sounds
-continuously, nothing sounds per unit or per tick, and no cue plays for something the player
+continuously save a battle being fought (§ 3), nothing sounds per unit or per tick, and no cue plays for something the player
 can't act on.
 
 ## 4. Whose events are heard — own only (Ben, 2026-11-22)

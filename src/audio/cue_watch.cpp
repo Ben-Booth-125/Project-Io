@@ -149,17 +149,27 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
     for (auto it = m_wars.begin(); it != m_wars.end();)
         it = w.wars.count(*it) ? std::next(it) : m_wars.erase(it);
 
-    // ---- Battles: one cue as a battle begins (on canvas). Won and lost are silent (Ben,
-    //      2026-11-22: "drop the sound for a battle being won or lost").
-    std::set<std::tuple<entity_id, entity_id, entity_id>> battles;
-    for (const active_battle& b : w.battles)
+    // ---- Battles: a longer cue WHILE the player's battles are fought (Ben, 2026-11-27,
+    //      replacing the cue as one begins). Plays as the first is on the canvas and time
+    //      runs, then once every k_battle_period_ms of wall clock while any lasts; won and
+    //      lost stay silent (Ben, 2026-11-22). Wall clock, so the pace is the same at every
+    //      speed, and the merge window never stacks it.
+    constexpr std::uint64_t k_battle_period_ms = 5000;
+    bool fighting = false;
+    if (me != null_entity && f.speed > 0)
+        for (const active_battle& b : w.battles)
+            if ((b.attacker == me || b.defender == me) && on_canvas(w, ui, tile_body(w, b.tile)))
+            {
+                fighting = true;
+                break;
+            }
+    if (!fighting)
+        m_battle_ms = 0;
+    else if (m_battle_ms == 0 || now_ms - m_battle_ms >= k_battle_period_ms)
     {
-        if (me == null_entity || (b.attacker != me && b.defender != me)) continue;
-        auto key = std::make_tuple(b.tile, b.attacker, b.defender);
-        battles.insert(key);
-        if (!m_battles.count(key) && on_canvas(w, ui, tile_body(w, b.tile))) fire("battle_begin");
+        fire("battle_fought");
+        m_battle_ms = now_ms == 0 ? 1 : now_ms;
     }
-    m_battles = std::move(battles);
 
     // ---- Once a day: construction, stalls, research, space --------------------------------
     bool stall_fired = false;
