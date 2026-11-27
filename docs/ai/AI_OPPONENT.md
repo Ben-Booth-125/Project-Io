@@ -764,7 +764,10 @@ nobody mines, or as a building type no rival ever constructs.
 **The rule:** a pre-filter may narrow *within* a category; it may not decide *between* categories.
 Rank scale-free — normalise within resource, within recipe family, within building class — or take a
 per-category top-K rather than a global top-M, so every category reaches the scorer and **the scorer
-decides**. That is what the scorer is for.
+decides**. That is what the scorer is for. And a top-K counts only entries the placement rule
+admits: a slot held by a tile that is already full is the category taken away again, the moment its
+best ground fills (2026-11-27, the build funnel: a resource's richest tiles kept their slots after
+they filled, and richness never moves).
 
 **A cheap good can never win an absolute contest, however badly the world needs it.** A good wanted
 by every building on the map is precisely the profile of one with a thin per-unit margin, so any

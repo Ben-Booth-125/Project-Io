@@ -1373,6 +1373,10 @@ ranked_site_map rank_extraction_sites(const world& w, const recipe_registry& reg
         // Pre-selecting the richest was a TILE-LOCAL heuristic answering a
         // WORLD-level question. Enumerating is what lets the demand weight (and
         // the existing net/glut/solvency scoring downstream) decide instead.
+        // A land tile with no road takes no building (BL-1347, can_place_in_world's
+        // needs_road), and the buckets below keep only tiles that pass placement, so
+        // a roadless tile is dropped here, before the sort, with the same answer.
+        if (tile_has_road(tc))
         for (const resource_type rt : placement_rules::k_extractable)
         {
             const std::size_t ri   = static_cast<std::size_t>(rt);
@@ -1417,6 +1421,10 @@ ranked_site_map rank_extraction_sites(const world& w, const recipe_registry& reg
     for (const extraction_site& s : sites)
         by_target[s.nation][static_cast<std::size_t>(s.target)].push_back(s);
 
+    // The province-ceiling memo (BL-1079) holds every placement read below to one
+    // building walk; nothing in this function writes the world.
+    const province_ceiling_scope ceiling_memo(w);
+
     ranked_site_map out;
     for (auto& [nation, buckets] : by_target) // ascending nation id
     {
@@ -1424,13 +1432,42 @@ ranked_site_map rank_extraction_sites(const world& w, const recipe_registry& reg
         for (std::size_t r = 0; r < resource_count; ++r)
         {
             std::vector<extraction_site>& bucket = buckets[r];
-            const std::size_t keep = std::min(bucket.size(), k);
-            if (keep == 0)
+            if (bucket.empty())
                 continue;
-            std::partial_sort(bucket.begin(), bucket.begin() + static_cast<std::ptrdiff_t>(keep),
-                              bucket.end(), cmp);
-            list.insert(list.end(), bucket.begin(),
-                        bucket.begin() + static_cast<std::ptrdiff_t>(keep));
+            // A FULL TILE DOES NOT HOLD A SLOT (2026-11-27, the build funnel): the
+            // bucket is walked in suitability order, running the world placement
+            // check (slot, stack, province ceiling; reach and tech stay per-actor, in
+            // the scorer), until K pass - the Wells rule below, now every bucket's.
+            // Ranked by richness alone, the K richest tiles of a resource kept their
+            // slots after they filled, and richness never moves, so that resource
+            // offered no mine for the rest of the campaign: over 16 seeds to 2040 a
+            // major's every evaluation walked ~20 sites and placement refused ~18.
+            // A partial sort of the first 4K, so a bucket whose head is free costs
+            // what it did; past that, the rest is sorted once.
+            std::size_t kept = 0, sorted = 0, i = 0;
+            while (kept < k && i < bucket.size())
+            {
+                if (i == sorted)
+                {
+                    const auto from = bucket.begin() + static_cast<std::ptrdiff_t>(sorted);
+                    if (sorted == 0)
+                    {
+                        sorted = std::min(bucket.size(), 4 * k);
+                        std::partial_sort(from, bucket.begin() + static_cast<std::ptrdiff_t>(sorted),
+                                          bucket.end(), cmp);
+                    }
+                    else
+                    {
+                        std::sort(from, bucket.end(), cmp);
+                        sorted = bucket.size();
+                    }
+                }
+                const extraction_site& s = bucket[i++];
+                if (!placement_rules::can_place_in_world(w, s.tile, building_type::extraction_site, s.target))
+                    continue;
+                list.push_back(s);
+                ++kept;
+            }
         }
     }
     // BL-1198: the Well bucket, K of its own, appended last so every deposit
@@ -1449,7 +1486,6 @@ ranked_site_map rank_extraction_sites(const world& w, const recipe_registry& reg
             if (a.habitability != b.habitability) return a.habitability > b.habitability;
             return a.tile < b.tile;
         });
-        const province_ceiling_scope ceiling_memo(w);
         // BL-1401: K Wells per nation, each nation's from its own ground.
         std::map<entity_id, std::size_t> kept;
         for (const well_candidate& c : wells)
