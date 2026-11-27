@@ -1,5 +1,13 @@
 # REFINED — active worklist
 
+## BL-1770 (surf back aboard) — opened 2026-11-27
+
+Ben, 2026-11-27, ruling NR-1274 (b): a surf unit marches back aboard, free. Requirements: surf-back-aboard.
+
+- [x] march_check and the march verb; the right-click on the units' own water.
+- [x] sea_theatre L27; MILITARY.md, SELECTION.md, ACTIONS.json.
+- [ ] Live click.
+
 ## BL-1769 (withdraw retired) — opened 2026-11-27
 
 Ben, 2026-11-27, ruling NR-1273 (a): retire Withdraw. Requirements: withdraw-retired.

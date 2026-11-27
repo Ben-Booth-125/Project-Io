@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*134 entries — 75 open, 59 resolved.*
+*134 entries — 74 open, 60 resolved.*
 
 ---
 
@@ -834,21 +834,6 @@ You ruled: a seeded draw picks each shot's target among the enemy's in-line sub-
 > **Recommendation:** Keep both as built: they are the legible readings, and the harness rows (campaign_battle C10m, battle_engagement B24c, B24f) will move with either change.
 
 *Files: `docs/military/MILITARY.md`, `src/world/campaign_battle.cpp`, `src/world/battle_system.cpp`*
-
-### NR-1274 — With Withdraw retired, a landing in the surf cannot be called off
-*question · raised 2026-11-27 · from combat and battle viewer design session (BL-1769 (withdraw retired))*
-
-A unit in the surf of a contested landing takes no march, so it cannot break off. Withdraw was its one way back aboard before it breaks. Now it fights on until it is beaten, or its transport sails and leaves it.
-
-**Why it matters.** A player who sees a landing going badly has no lever but losing the men or the unit.
-
-- (a) Leave it: a landing is a commitment.
-- (b) Let a surf unit's march back aboard count as breaking off, free.
-- (c) Let the transport's own order recall its units in the surf.
-
-> **Recommendation:** (b): it keeps one rule for leaving - march away, free.
-
-*Files: `src/world/corp_command.cpp`, `src/world/battle_system.cpp`, `docs/military/MILITARY.md`*
 
 ---
 
@@ -1758,4 +1743,21 @@ Under your ruling a unit leaves a battle by marching away, free, and a side whos
 > **RESOLVED.** Ben, 2026-11-27: (a) - 'Retire withdraw'. Done as BL-1769 (withdraw retired). The verb keeps its wire number and is refused. Consequence raised as NR-1274: a unit in the surf now has no way to abort a landing.
 
 *Files: `src/world/battle_system.cpp`, `src/world/corp_command.cpp`, `docs/military/MILITARY.md`*
+
+### NR-1274 — With Withdraw retired, a landing in the surf cannot be called off
+*question · raised 2026-11-27 · from combat and battle viewer design session (BL-1769 (withdraw retired))*
+
+A unit in the surf of a contested landing takes no march, so it cannot break off. Withdraw was its one way back aboard before it breaks. Now it fights on until it is beaten, or its transport sails and leaves it.
+
+**Why it matters.** A player who sees a landing going badly has no lever but losing the men or the unit.
+
+- (a) Leave it: a landing is a commitment.
+- (b) Let a surf unit's march back aboard count as breaking off, free.
+- (c) Let the transport's own order recall its units in the surf.
+
+> **Recommendation:** (b): it keeps one rule for leaving - march away, free.
+
+> **RESOLVED.** Ben, 2026-11-27: (b) - 'March back aboard'. Done as BL-1770 (surf back aboard): a right-click on the units' own water.
+
+*Files: `src/world/corp_command.cpp`, `src/world/battle_system.cpp`, `docs/military/MILITARY.md`*
 

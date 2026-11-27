@@ -607,6 +607,7 @@ every unit of the group, one command each in ascending id.
 | Land, empty or holding the player's own units | **Move** — `march_unit` to the tile. |
 | Another nation's stack, toward which the player is hostile | **Attack** — the same march onto that tile; contact opens the battle (MILITARY.md § Battles). There is no attack verb. |
 | Another nation's stack, toward which the player is not hostile | **Declare and attack** — the Diplomacy ledger's **declaration** opens (`ledgers/diplomacy.md` § The declaration) against that nation, with the attacked province already chosen as a goal. **Declare** there sends `declare_war` with the chosen goals (or `answer_war`, when that nation declared on the player and the player has not answered), then the march. |
+| The units' own water, when every unit of the selection is in the surf of a landing | **Back aboard** — `march_unit` onto that tile: the units break off, free, and go back aboard (MILITARY.md § Sea, landings). |
 | Water, or the tile the units already stand on | Nothing. |
 
 **A unit assigned to a front is unassigned and obeys**: `assign_front` with a null tile goes first,
@@ -617,7 +618,7 @@ building owns the canvas.
 **The hover says which before the press.** While the order would apply, the hovered hex is outlined
 in the order's colour — green for a move (`palette::order_move`, the March pick's green), red with
 the battle glyph for an attack, orange for a declare — and a line at the cursor names it:
-*Right-click: move*, *Right-click: attack ‹nation›*, *Right-click: declare hostility and attack
+*Right-click: move*, *Right-click: break off, back aboard* (green), *Right-click: attack ‹nation›*, *Right-click: declare hostility and attack
 ‹nation›*. The preview and the press read one resolver, so they cannot disagree.
 
 **One status line reports the stack**: *3 marching*, *2 marching, 1 refused*, *2 attacking*. A

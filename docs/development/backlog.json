@@ -3896,6 +3896,36 @@
     "docs/ui/question_log.json"
    ],
    "design": "MILITARY.md § Battles, 'The priced withdrawal is retired' (Ben, 2026-11-27, NR-1273 (a)). WORK: request_withdraw, quote_withdrawal and the honour branch in run_battles deleted; withdraw_from_battle keeps wire number 24 and is refused (rejected_invalid), mutating nothing; an older save's pending request is dropped on load; the card's Withdraw press and the viewer's quote removed, the card saying 'To break off, march your units away.'. withdraw_campaign_battle stays a resolver primitive (campaign_battle C3). CHECK: battle_engagement B8 restated, B12 retired; tile_contact T12 restated; sea_theatre L27 and war_fix W4b retired; save_roundtrip, world_determinism and the battle, war and front harnesses."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: march back aboard)",
+   "category": "Military",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/military/MILITARY.md",
+   "requires": [
+    "BL-1769"
+   ],
+   "id": "BL-1770",
+   "short_name": "SURF_BACK_ABOARD",
+   "difficulty": 1,
+   "title": "A unit in the surf breaks off by marching back aboard, free",
+   "files": [
+    "src/world/corp_command.cpp",
+    "src/ui/body_surface_canvas.cpp",
+    "tools/verify/sea_theatre_harness.cpp",
+    "docs/military/MILITARY.md",
+    "docs/ui/SELECTION.md",
+    "docs/ai/ACTIONS.json",
+    "docs/ai/ACTIONS.md"
+   ],
+   "design": "MILITARY.md § Sea, landings, 'Back aboard is its break-off' (Ben, 2026-11-27, NR-1274 (b)). WORK: march_check admits a surf unit's march onto its own tile while it fights; the march verb strips it from the battle, free, with no order, and settle_surf embarks it; the right-click on the units' own water reads 'break off, back aboard'. CHECK: sea_theatre L27-L27f; battle_engagement, tile_contact, unit_march, war, world_determinism, save_roundtrip."
   }
  ]
 }

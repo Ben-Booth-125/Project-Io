@@ -2168,7 +2168,8 @@ std::vector<entity_id> order_units_of(const world& w, const ui_state& state)
 /// What a right-click on @p tile would order @p units to do.
 struct unit_order_target
 {
-    int       kind   = 0;           ///< 0 none, 1 move, 2 attack, 3 declare hostility and attack.
+    int       kind   = 0;           ///< 0 none, 1 move, 2 attack, 3 declare hostility and attack,
+                                    ///< 4 back aboard (units in the surf, on their own water).
     entity_id nation = null_entity; ///< The nation whose stack stands on the tile (2, 3).
 };
 
@@ -2179,6 +2180,20 @@ unit_order_target resolve_unit_order(const world& w, const std::vector<entity_id
     if (units.empty() || tile == null_entity)
         return t;
     const auto tit = w.tiles.find(tile);
+    // BACK ABOARD (Ben, 2026-11-27, NR-1274 (b)): units in the surf of a landing, pressed
+    // on their own water - their transport's tile - break off and go back aboard, free.
+    {
+        bool all_surf = true;
+        for (entity_id u : units)
+            if (const auto uit = w.units.find(u); uit == w.units.end() || uit->second.landing_ship == null_entity
+                                                   || uit->second.position != tile)
+                all_surf = false;
+        if (all_surf)
+        {
+            t.kind = 4;
+            return t;
+        }
+    }
     if (tit == w.tiles.end() || is_water(tit->second.substrate))
         return t; // a land march only: water is ignored
     bool all_here = true;
@@ -9310,12 +9325,12 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     state.unit_order_hover = order_target.kind;
     if (order_target.kind != 0)
     {
-        const ImU32 oc = order_target.kind == 1 ? palette::order_move
+        const ImU32 oc = (order_target.kind == 1 || order_target.kind == 4) ? palette::order_move
                        : order_target.kind == 2 ? palette::order_attack
                                                 : palette::order_declare;
         for (int s = 0; s < 6; ++s)
             dl->AddLine(hover_verts[s], hover_verts[(s + 1) % 6], oc, 3.0f);
-        if (order_target.kind != 1)
+        if (order_target.kind == 2 || order_target.kind == 3)
         {
             float gx = 0.0f, gy = 0.0f;
             for (const ImVec2& v : hover_verts) { gx += v.x; gy += v.y; }
@@ -9331,6 +9346,8 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             std::snprintf(line, sizeof line, "Click: march here");
         else if (order_target.kind == 1)
             std::snprintf(line, sizeof line, "Right-click: move");
+        else if (order_target.kind == 4)
+            std::snprintf(line, sizeof line, "Right-click: break off, back aboard");
         else if (order_target.kind == 2)
             std::snprintf(line, sizeof line, "Right-click: attack %s", who);
         else

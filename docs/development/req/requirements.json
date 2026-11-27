@@ -9405,6 +9405,32 @@
      "evidence": "A live look is owed."
     }
    ]
+  },
+  {
+   "brief": "surf-back-aboard",
+   "title": "BL-1770 - A unit in the surf breaks off by marching back aboard (MILITARY.md § Sea, landings)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A surf unit's march onto its own water while it fights applies: it leaves the fight free and goes back aboard with every man; any other march in the surf is refused, mutating nothing.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "sea_theatre L27-L27f. Pass: sea_theatre, battle_engagement, tile_contact, unit_march, war, world_determinism, save_roundtrip; the canvas and verb objects compile in release."
+    },
+    {
+     "id": "R2",
+     "text": "In play, a right-click on the surf units' own water reads 'break off, back aboard' and sends them aboard.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live click is owed."
+    }
+   ]
   }
  ]
 }

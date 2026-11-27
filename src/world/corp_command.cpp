@@ -1017,9 +1017,21 @@ corp_command_result march_check(world& w, entity_id actor, entity_id unit, entit
     // A retreating unit walks its fall-back out before it takes an order (Ben, 2026-11-27).
     if (uit->second.order.retreat)
         return corp_command_result::rejected_state;
-    // BL-1531: a unit in the surf comes ashore by winning, or goes back aboard.
+    // BL-1531: a unit in the surf comes ashore by winning, or goes back aboard. BACK
+    // ABOARD IS A BREAK-OFF (Ben, 2026-11-27, NR-1274 (b)): a march onto the unit's own
+    // tile - the water its transport stands on - while it fights takes it out of the fight,
+    // free, and the day's surf pass puts it back aboard (settle_surf). Any other march in
+    // the surf is refused: it takes no march along the shore.
     if (uit->second.landing_ship != null_entity)
+    {
+        if (tile == uit->second.position && !fights.empty())
+        {
+            if (out_path != nullptr)
+                *out_path = { tile };
+            return corp_command_result::applied;
+        }
         return corp_command_result::rejected_state;
+    }
     // BL-1678 (Ben, 2026-11-19; MILITARY.md § Carried supplies): a unit whose fuel is gone
     // cannot march until it is resupplied.
     if (unit_out_of_fuel(uit->second))
@@ -1778,6 +1790,20 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
                 march_check(w, cmd.corp, cmd.subject, cmd.tile, null_entity, &path, &reg.military());
             if (r != corp_command_result::applied)
                 return r;
+            if (unit_component& su = w.units.at(cmd.subject); su.landing_ship != null_entity)
+            {
+                // BACK ABOARD (Ben, 2026-11-27, NR-1274 (b)): out of every fight, free,
+                // carrying nothing, and no order; settle_surf embarks it on the day's sea
+                // pass, and sails the transport home once none of its units still fights.
+                for (active_battle& b : w.battles)
+                    if (b.state.end == campaign_battle_end::in_progress)
+                        for (std::vector<entity_id>* side : { &b.attacker_units, &b.defender_units, &b.attacking_units })
+                            side->erase(std::remove(side->begin(), side->end(), cmd.subject), side->end());
+                su.order              = movement_order{};
+                su.battle_ready_carry = 0;
+                su.battle_hp_carry    = 0;
+                return corp_command_result::applied;
+            }
             movement_order mo;
             mo.dest       = cmd.tile;
             mo.path       = path; // travel order: path[0] is the tile the unit occupies

@@ -903,8 +903,11 @@ over whenever the water is lost. A coast held by a stack that is not hostile bar
 the water beside the coast. Its first days are at an authored penalty to the units still in the surf, on
 what they deal and what they absorb, and it opens blind (§ Recon). A second transport's units join the same
 fight. Winning brings the units ashore, unless a beaten defender with nowhere to go still stands there. A unit
-in the surf takes no march and does not fall back along the shore: repulsed, it goes back
-aboard, and once none of its units is left fighting the transport sails home. It is lost if the transport is
+in the surf takes no march along the shore and does not fall back along it: repulsed, it goes back
+aboard, and once none of its units is left fighting the transport sails home. **Back aboard is its
+break-off (Ben, 2026-11-27):** a march onto its own water, the tile its transport stands on, takes it
+out of the fight at once, free, and the day's surf pass puts it back aboard with every man. Its side
+gone, the battle concludes as on any break-off. It is lost if the transport is
 sunk, or has broken off and left it there.
 
 A unit that has sailed answers to no muster base it left behind. A transport with no own port left to call

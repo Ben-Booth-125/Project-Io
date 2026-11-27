@@ -2179,8 +2179,38 @@ int main()
             check(f.w.units.at(u2).landing_ship == t2 && f.w.ships.at(t2).landing_tile != null_entity, "L26d off their own transport, which stays");
             (void)ship;
         }
-        // L27 (withdrawn from the surf, back aboard) is RETIRED with the priced withdrawal
-        // (Ben, 2026-11-27). A beaten unit in the surf still goes back aboard (its retreat).
+        {
+            // BACK ABOARD IS A BREAK-OFF (Ben, 2026-11-27, NR-1274 (b)): a march onto the surf
+            // unit's own water takes it out of the fight, free; the surf pass embarks it.
+            fixture f; entity_id att = null_entity, def = null_entity;
+            const entity_id ship = contested(f, 400, 400, &att, &def);
+            const int men = f.w.units.at(att).count;
+            corp_command mc; mc.tick = 1; mc.corp = f.a; mc.verb = corp_verb::march_unit; mc.subject = att;
+            mc.tile = tile(f, 31, 3);
+            refused(f, [&] { return apply_corp_command(f.w, reg, mc); }, corp_command_result::rejected_state,
+                    "L27 in the surf, a march onto any other tile is refused, mutating nothing");
+            mc.tile = tile(f, 30, 3);
+            refused(f, [&] { return apply_corp_command(f.w, reg, mc); }, corp_command_result::rejected_state,
+                    "L27a nor onto the defended shore");
+            mc.tile = f.w.units.at(att).position;
+            check(apply_corp_command(f.w, reg, mc) == corp_command_result::applied, "L27b a march onto its own water applies");
+            const active_battle& b = f.w.battles.at(0);
+            check(std::count(b.attacker_units.begin(), b.attacker_units.end(), att) == 0
+                  && std::count(b.attacking_units.begin(), b.attacking_units.end(), att) == 0
+                  && f.w.units.at(att).count == men && f.w.units.at(att).order.dest == null_entity,
+                  "L27c it leaves the fight at once, free, with no order");
+            for (int d = 0; d < 5 && f.w.units.count(att) != 0; ++d)
+                war_days(f, reg, 1, 700 + d);
+            check(f.w.units.count(att) == 0 && f.w.ships.at(ship).aboard.size() == 1
+                  && f.w.ships.at(ship).aboard[0].second.count == men,
+                  "L27d it goes back aboard with every man");
+            check(f.w.battles.empty() || f.w.battles[0].state.end != campaign_battle_end::in_progress,
+                  "L27e its side gone, the battle is over");
+            for (int d = 0; d < 60 && f.w.ships.at(ship).landing_tile != null_entity; ++d)
+                (void)run_sea_day(f.w, reg, 710 + d);
+            check(f.w.ships.at(ship).landing_tile == null_entity, "L27f and the transport gives up the landing");
+            (void)def;
+        }
         {
             // A transport that breaks off leaves its men in the surf to be lost.
             fixture f; entity_id att = null_entity, def = null_entity;

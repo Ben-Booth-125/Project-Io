@@ -2405,7 +2405,7 @@
    "title": "With Withdraw retired, a landing in the surf cannot be called off",
    "raised": "2026-11-27",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "combat and battle viewer design session (BL-1769 (withdraw retired))",
    "what": "A unit in the surf of a contested landing takes no march, so it cannot break off. Withdraw was its one way back aboard before it breaks. Now it fights on until it is beaten, or its transport sails and leaves it.",
    "why_it_matters": "A player who sees a landing going badly has no lever but losing the men or the unit.",
@@ -2420,7 +2420,7 @@
     "src/world/battle_system.cpp",
     "docs/military/MILITARY.md"
    ],
-   "resolution": ""
+   "resolution": "Ben, 2026-11-27: (b) - 'March back aboard'. Done as BL-1770 (surf back aboard): a right-click on the units' own water."
   }
  ]
 }
