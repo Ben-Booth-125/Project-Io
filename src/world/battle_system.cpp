@@ -893,9 +893,38 @@ int open_tile_battles(world& w, int tick, std::vector<tile_attack> attacks, cons
                && attacks[j].attacker == attacks[i].attacker
                && attacks[j].defender == attacks[i].defender)
             stack.push_back(attacks[j++].unit);
-        const bool ok =
-            open_tile_battle(w, tick, attacks[i].tile, attacks[i].attacker, attacks[i].defender, stack, rp);
-        if (ok)
+        // BL-1752 (MILITARY.md § Battles, "Units join and leave one at a time"): an attack
+        // onto a tile this pair is already fighting over JOINS that battle - every unit of
+        // the group out of every other battle, with readiness left - instead of opening a
+        // second one (which the pair rule would refuse, handing the order back daily).
+        bool joined = false;
+        for (const active_battle& b : w.battles)
+            if (b.tile == attacks[i].tile && b.attacker == attacks[i].attacker
+                && b.defender == attacks[i].defender && b.state.end == campaign_battle_end::in_progress)
+            {
+                // Busy means in ANOTHER battle (cold review): a unit beside the tile that
+                // joined on the opening day may still join the attacking stack.
+                std::set<entity_id> busy;
+                for (const active_battle& o : w.battles)
+                    if (&o != &b && o.state.end == campaign_battle_end::in_progress)
+                    {
+                        busy.insert(o.attacker_units.begin(), o.attacker_units.end());
+                        busy.insert(o.defender_units.begin(), o.defender_units.end());
+                    }
+                std::vector<entity_id> in;
+                for (const entity_id uid : stack)
+                    if (const auto uit = w.units.find(uid);
+                        uit != w.units.end() && uit->second.owner == attacks[i].attacker
+                        && uit->second.count > 0 && uit->second.readiness_permille > 0
+                        && uit->second.position != null_entity && busy.count(uid) == 0)
+                        in.push_back(uid);
+                joined = !in.empty()
+                      && join_tile_battle(w, attacks[i].tile, attacks[i].attacker, attacks[i].defender, in);
+                break;
+            }
+        const bool ok = joined
+            || open_tile_battle(w, tick, attacks[i].tile, attacks[i].attacker, attacks[i].defender, stack, rp);
+        if (ok && !joined)
             ++opened;
         // An order is spent only by the battle it opens: every unit of this group the
         // opened battle does not hold as its attacking stack (all of them on a refusal)
@@ -1235,6 +1264,41 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
         if (b.state.end != campaign_battle_end::in_progress)
             continue;
 
+        // BL-1752 (MILITARY.md § Battles, "Units join and leave one at a time"): A DEFENDER
+        // JOINS BY ARRIVING. Every unit of the defending nation with men standing on the
+        // defended tile is in the defence, so one that marched there since joins it today.
+        {
+            std::vector<entity_id> arrived;
+            for (const auto& [uid, u] : w.units)
+                if (u.owner == b.defender && u.count > 0 && u.readiness_permille > 0 && u.position == b.tile
+                    && std::find(b.defender_units.begin(), b.defender_units.end(), uid) == b.defender_units.end())
+                    arrived.push_back(uid);
+            if (!arrived.empty())
+            {
+                b.defender_units.insert(b.defender_units.end(), arrived.begin(), arrived.end());
+                std::sort(b.defender_units.begin(), b.defender_units.end());
+                b.defender_units.erase(std::unique(b.defender_units.begin(), b.defender_units.end()),
+                                       b.defender_units.end());
+            }
+        }
+
+        // BL-1753 (MILITARY.md § Battles, "Flanking"): THE EDGES THE ATTACK HOLDS, read
+        // today from where its units in the fight stand. Two or more flank the defender.
+        bool flanked = false;
+        {
+            std::set<int> edges;
+            for (const entity_id uid : b.attacker_units)
+                if (const auto uit = w.units.find(uid); uit != w.units.end() && uit->second.count > 0)
+                    for (int side = 0; side < 6; ++side)
+                        if (const entity_id n = road_edge_neighbour(w, b.tile, side);
+                            n != null_entity && n != b.tile && n == uit->second.position)
+                        {
+                            edges.insert(side);
+                            break;
+                        }
+            flanked = edges.size() >= 2;
+        }
+
         // The side's units AS THEY STAND NOW: men lost, readiness spent and supply
         // moved since the last batch all carry into this one.
         // BL-1455: each unit's fight scale on the battle ground (the defended tile).
@@ -1285,7 +1349,7 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
                 for (land_combatant& c : *side)
                     c.entrench_recovery = unit_entrench_recovery_permille(w, c.unit, params);
             dug_in_today = campaign_round_entrenched(b.state, atk, def, params);
-            step_campaign_battle(b.state, atk, def, params);
+            step_campaign_battle(b.state, atk, def, params, flanked);
             grow_recon(w, reg, b, atk, def);
         }
         const int fought = b.state.rounds_fought - rounds_before;

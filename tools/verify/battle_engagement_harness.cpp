@@ -1092,6 +1092,105 @@ int main()
         }
     }
 
+    // -----------------------------------------------------------------------
+    std::printf("\nB24 - units join and leave one at a time; two edges flank; a unit fights in several battles (BL-1752, BL-1753)\n");
+    {
+        // An attacker ordered onto a tile its nation is already fighting over joins that
+        // battle and its attacking stack, and opens nothing.
+        fixture f;
+        build_fixture(f);
+        check(engage(f), "B24 setup: the first attack opens");
+        const entity_id late = add_unit(f.w, f.att, tile_at(f.w, f.body, 4, 2));
+        const int opened = open_tile_battles(f.w, 1, { tile_attack{ f.tile, f.att, f.def, late, movement_order{} } });
+        const active_battle& b = f.w.battles.front();
+        const auto has = [](const std::vector<entity_id>& v, entity_id u) {
+            return std::find(v.begin(), v.end(), u) != v.end();
+        };
+        check(opened == 0 && f.w.battles.size() == 1 && has(b.attacker_units, late) && has(b.attacking_units, late),
+              "B24a a late attacker JOINS the battle and its attacking stack, opening no second battle");
+
+        // A defender that arrives on the defended tile joins the defence that day.
+        const entity_id arrived = add_unit(f.w, f.def, f.tile);
+        run_battles(f.w, reg, 1);
+        check(!f.w.battles.empty() && has(f.w.battles.front().defender_units, arrived),
+              "B24b a defender arriving on the defended tile joins the defence");
+    }
+    {
+        // (cold review) A unit that joined beside the tile on the opening day, later
+        // ordered onto it, joins the attacking stack; and a spent defender on the tile
+        // that could not retreat is not drawn back in.
+        fixture f;
+        build_fixture(f);
+        const entity_id beside = add_unit(f.w, f.att, tile_at(f.w, f.body, 4, 2));
+        check(engage(f), "B24 setup: the attack opens with a stack beside the tile");
+        const auto has = [](const std::vector<entity_id>& v, entity_id u) {
+            return std::find(v.begin(), v.end(), u) != v.end();
+        };
+        const active_battle& b = f.w.battles.front();
+        check(has(b.attacker_units, beside) && !has(b.attacking_units, beside),
+              "B24 setup: the stack beside fights but is not the attacking stack");
+        open_tile_battles(f.w, 1, { tile_attack{ f.tile, f.att, f.def, beside, movement_order{} } });
+        check(has(f.w.battles.front().attacking_units, beside),
+              "B24g a unit already in the fight, ordered onto the tile, joins the attacking stack");
+        const entity_id spent = add_unit(f.w, f.def, f.tile);
+        f.w.units.at(spent).readiness_permille = 0;
+        run_battles(f.w, reg, 2);
+        check(f.w.battles.empty() || !has(f.w.battles.front().defender_units, spent),
+              "B24h a spent defender on the tile is not drawn back into the defence");
+    }
+    {
+        // Two attackers from ONE edge against two from TWO edges: the same men, the same
+        // fire, and the flanked defender loses about 30% more readiness in a day.
+        const auto one_day = [&](bool second_edge) {
+            fixture f;
+            build_fixture(f);
+            add_unit(f.w, f.att, tile_at(f.w, f.body, second_edge ? 4 : 2, 2)); // joins at open, beside the tile
+            open_tile_battle(f.w, 0, f.tile, f.att, f.def, { f.ua });
+            run_battles(f.w, reg, 1);
+            return 1000 - f.w.units.at(f.ub).readiness_permille;
+        };
+        const int lost = one_day(false), lost_f = one_day(true);
+        std::printf("      a day's readiness lost by the defender: one edge %d, two edges %d\n", lost, lost_f);
+        check(lost > 0 && lost_f * 1000 >= lost * 1250 && lost_f * 1000 <= lost * 1350,
+              "B24c two edges flank: the defender loses about 30% more readiness to the same attack");
+    }
+    {
+        // A unit already in a battle that is then attacked fights in BOTH: a new battle
+        // opens over its tile, and its one set of sub-units carries the wear of each.
+        fixture f;
+        build_fixture(f);
+        const entity_id third = add_corp(f.w, "Third");
+        declare_hostile(f.w, third, f.def);
+        declare_hostile(f.w, third, f.att);
+        add_unit(f.w, f.att, tile_at(f.w, f.body, 2, 2)); // 2:1 in each fight, so neither digs in
+        check(engage(f), "B24 setup: the first battle opens");
+        const entity_id uc = add_unit(f.w, third, tile_at(f.w, f.body, 3, 3));
+        add_unit(f.w, third, tile_at(f.w, f.body, 3, 3));
+        const bool second = open_tile_battle(f.w, 0, f.tile, third, f.def, { uc });
+        int in = 0;
+        for (const active_battle& b : f.w.battles)
+            in += std::find(b.defender_units.begin(), b.defender_units.end(), f.ub) != b.defender_units.end();
+        check(second && f.w.battles.size() == 2 && in == 2,
+              "B24d a defender already fighting is attacked again: a new battle opens and it defends in both");
+        const entity_id ud = add_unit(f.w, third, tile_at(f.w, f.body, 1, 2));
+        const entity_id att_tile = f.w.units.at(f.ua).position;
+        check(open_tile_battle(f.w, 0, att_tile, third, f.att, { ud }) && f.w.battles.size() == 3,
+              "B24e an attacker already fighting is attacked on its own tile: it defends there too");
+
+        fixture g; // the same first battle alone
+        build_fixture(g);
+        add_unit(g.w, g.att, tile_at(g.w, g.body, 2, 2));
+        engage(g);
+        run_battles(f.w, reg, 1);
+        run_battles(g.w, reg, 1);
+        const unit_component& both = f.w.units.at(f.ub);
+        const unit_component& one  = g.w.units.at(g.ub);
+        std::printf("      defender readiness after a day: one battle %d, two battles %d\n",
+                    one.readiness_permille, both.readiness_permille);
+        check(both.readiness_permille < one.readiness_permille,
+              "B24f its sub-units are shared: fighting two battles wears it more than one");
+    }
+
     std::printf("\n%d checks, %d failures\n", checks, failures);
     std::printf("%s\n", failures == 0 ? "ALL PASS (0 failures)" : "FAILURES PRESENT");
     return failures == 0 ? 0 : 1;
