@@ -3755,6 +3755,40 @@
     "docs/military/MILITARY.md"
    ],
    "design": "MILITARY.md § The parameters (Ben, 2026-11-27): readiness 100 -> 200 a day out of contact, morale 10 -> 25. CHECK: the battle and war harness set; the war scenario run 60 days."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: random sub-unit targeting, retreat stops firing, join and flank)",
+   "category": "Military",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/military/MILITARY.md",
+   "requires": [],
+   "id": "BL-1766",
+   "short_name": "RETREAT_WALKS",
+   "difficulty": 2,
+   "title": "A beaten unit falls back only onto its own ground, and walks the step",
+   "files": [
+    "src/world/components.hpp",
+    "src/world/battle_system.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/corp_command.cpp",
+    "src/world/fronts.cpp",
+    "src/world/world.cpp",
+    "src/world/world_save.cpp",
+    "tools/verify/battle_engagement_harness.cpp",
+    "tools/verify/tile_contact_harness.cpp",
+    "tools/verify/war_fix_harness.cpp",
+    "tools/verify/war_harness.cpp",
+    "docs/military/MILITARY.md",
+    "tools/verify/move_by_days_harness.cpp"
+   ],
+   "design": "MILITARY.md § Battles, Retreat and The field (Ben, 2026-11-27). WORK: retreat_tile takes only tiles the nation controls; the retreat is a one-hop movement_order with retreat=true, walked from the next day whatever the fuel; march, halt and fronts leave it alone; it joins no adjacent fight; a march onto a tile whose holder is only retreating waits; the advance ignores retreating units; the flag rides the unit record's retired province slot and the hash off its default. CHECK: battle_engagement B18i-p, B26a-f; tile_contact T9d, T11a; war_fix W4b; war F1e; move_by_days D6i; the battle, war and front harnesses; world_determinism, save_roundtrip."
   }
  ]
 }

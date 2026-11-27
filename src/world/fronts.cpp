@@ -984,7 +984,8 @@ std::vector<entity_id> front_push_tiles(world& w, const recipe_registry& reg, co
             continue; // a battery: no push target
         const std::size_t i = static_cast<std::size_t>(li - line.begin());
         const unit_component& u = w.units.at(members[m]);
-        if (u.count <= 0 || u.position == null_entity || unit_refitting(u) || unit_in_battle(w, members[m]))
+        if (u.count <= 0 || u.position == null_entity || unit_refitting(u) || unit_in_battle(w, members[m])
+            || u.order.retreat)
             continue;
         if (owner_of(w, u.position) == f.neighbour && !at_war(w, f.nation, f.neighbour))
             continue;
@@ -1380,7 +1381,8 @@ front_step advance_fronts(world& w, const recipe_registry& reg)
         return march_check(w, owner, uid, tile, null_entity, nullptr, &reg.military());
     };
     const auto busy = [&](entity_id uid, const unit_component& u) {
-        return u.count <= 0 || u.position == null_entity || unit_refitting(u) || unit_in_battle(w, uid);
+        return u.count <= 0 || u.position == null_entity || unit_refitting(u) || unit_in_battle(w, uid)
+            || u.order.retreat; // walking its fall-back out (Ben, 2026-11-27)
     };
 
     for (const auto& [nk, uids] : groups)

@@ -487,9 +487,17 @@ battle_run fight(fixture& f, const recipe_registry& reg, entity_id attacker_unit
         out.days = d + 1;
         if (out.concluded)
         {
-            // One more march day for the advance to settle on the won tile.
-            (void)run_unit_march(f.w, reg);
-            reanchor_fronts(f.w);
+            // March days for the advance to settle on the won tile. A RETREAT WALKS (Ben,
+            // 2026-11-27): the beaten defender walks its fall-back off first, and the winner
+            // waits on the edge, so the advance can take more than the one day it once did.
+            for (int m = 0; m < 12; ++m)
+            {
+                const auto au = f.w.units.find(attacker_unit);
+                if (m > 0 && (au == f.w.units.end() || au->second.order.dest == null_entity))
+                    break;
+                (void)run_unit_march(f.w, reg);
+                reanchor_fronts(f.w);
+            }
             break;
         }
     }

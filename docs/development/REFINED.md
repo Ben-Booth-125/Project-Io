@@ -1,5 +1,14 @@
 # REFINED — active worklist
 
+## BL-1766 (retreat walks) — opened 2026-11-27
+
+Ben, 2026-11-27: retreat only into owned tiles; a beaten unit takes time to move back.
+Requirements: retreat-walks.
+
+- [x] Own ground only; the retreat is a walked order; marches wait for the tile to clear.
+- [x] Harness rows restated and added; MILITARY.md § Retreat.
+- [ ] Live look.
+
 ## BL-1765 (faster recovery) — opened 2026-11-27
 
 Ben, 2026-11-27: readiness and morale recover faster out of battle, so wars are long attrition.

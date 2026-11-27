@@ -425,9 +425,12 @@ int main()
         const entity_id here = f.at(5, 4);
         const entity_id ua = add_unit(f, f.A, f.at(5, 2));
         const entity_id ub = add_unit(f, f.B, here);
+        // OWN GROUND (Ben, 2026-11-27): a withdrawal falls back only onto ground its nation
+        // CONTROLS, so every tile but one is A's occupation; the one, (6,4), B still holds.
+        const entity_id kept = f.at(6, 4);
         for (int y = 3; y < H; ++y)
             for (int x = 0; x < W; ++x)
-                if (f.at(x, y) != here)
+                if (f.at(x, y) != here && f.at(x, y) != kept)
                     f.w.tile_occupier[f.at(x, y)] = f.A;
         active_battle b;
         b.tile = here; b.attacker = f.A; b.defender = f.B;
@@ -437,9 +440,9 @@ int main()
         f.w.battles.push_back(b);
         const bool asked = request_withdraw(f.w, f.B, here, f.A);
         (void)run_battles(f.w, reg, 1);
-        const entity_id to = f.w.units.at(ub).position;
-        check(asked && to != here && f.w.tile_to_nation.at(to) == f.B && f.w.tile_controller(to) == f.B,
-              "W4b a withdrawal onto its own occupied ground frees it");
+        const entity_id to = f.w.units.at(ub).order.dest;
+        check(asked && f.w.units.at(ub).order.retreat && to == kept,
+              "W4b a withdrawal never falls back onto its own ground the enemy occupies: it takes the tile it controls");
     }
     {
         // The peace walk, through conclude_peace: A's stack on B's goal walks home onto

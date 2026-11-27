@@ -345,6 +345,11 @@ bool r_market(std::istream& i, market_component& m)
         && std::isfinite(m.trade_lp_spare) && m.trade_lp_spare >= 0.0f;
 }
 
+/// The unit record's retired march-province slot (2026-10-27) carries one mark since the
+/// walked retreat (Ben, 2026-11-27): this value when the order is a retreat, else 0. No
+/// province id is ever this value, so a pre-v63 stream's province still reads as no retreat.
+constexpr uint32_t k_order_retreat_mark = 0xFFFFFFFEu;
+
 void w_unit(std::ostream& o, const unit_component& u)
 {
     w_id(o, u.position);
@@ -352,7 +357,7 @@ void w_unit(std::ostream& o, const unit_component& u)
     w_int(o, u.count);
     w_u16(o, u.type);
     w_id(o, u.order.dest);
-    w_u32(o, 0u); // the retired march province (2026-10-27): every march ends on its tile
+    w_u32(o, u.order.retreat ? k_order_retreat_mark : 0u); // the retired march-province slot
     w_ids(o, u.order.path);
     w_count(o, u.order.next_index);
     w_f32(o, u.order.progress);
@@ -373,6 +378,7 @@ bool r_unit(std::istream& i, unit_component& u)
           && r_i32(i, u.supply_factor_permille) && r_id(i, u.muster_base)))
         return false;
     u.order.next_index = static_cast<std::size_t>(next_index);
+    u.order.retreat    = retired_province == k_order_retreat_mark && u.order.dest != null_entity;
     return true;
 }
 

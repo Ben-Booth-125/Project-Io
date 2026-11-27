@@ -453,6 +453,11 @@ int main()
         const entity_id joiner = add_unit(f, f.A, beside[0]);
         const entity_id du = add_unit(f, f.B, T);
         f.w.units.at(du).readiness_permille = 0; // spent: broken on round 1, by construction
+        // OWN GROUND (Ben, 2026-11-27): B holds the ground behind T, so it has a retreat.
+        f.w.set_tile_nation(T, f.B);
+        for (const entity_id n : beside)
+            if (n != beside[0])
+                f.w.set_tile_nation(n, f.B);
         (void)march(f, reg, f.A, atk, T);
         step_march(f, reg);
         check(battle_over(f.w, T) != nullptr, "T9 setup: the attack opened");
@@ -467,9 +472,14 @@ int main()
         check(au.position != T && au.order.dest == T && au.order.path.size() == 2,
               "T9b THE ATTACKING STACK ADVANCES: it is given the one hop onto the defended tile");
         check(f.w.units.at(joiner).position == beside[0], "T9c the joined stack STAYED where it stood");
-        check(f.w.units.at(du).position != T, "T9d the broken defender left the tile");
+        // A RETREAT WALKS (Ben, 2026-11-27): the broken defender is given its fall-back
+        // and walks it; the attacker's advance waits for the tile to clear.
+        check(f.w.units.at(du).order.retreat && f.w.units.at(du).position == T,
+              "T9d the broken defender is walking off the tile (not stepped at once)");
         for (int d = 0; d < 12 && f.w.units.at(atk).position != T; ++d)
             (void)step_march(f, reg);
+        check(f.w.units.at(du).position != T && f.w.tile_controller(f.w.units.at(du).position) == f.B,
+              "T9d2 ...it left, onto its own nation's ground, before the attacker walked on");
         check(f.w.units.at(atk).position == T, "T9b2 ...and walks onto it");
         check(shared_tiles(f.w) == 0, "T9e no tile holds two nations");
 
@@ -549,6 +559,11 @@ int main()
         for (std::size_t k = 1; k + 1 < crossable.size(); ++k)
             add_unit(f, f.C, crossable[k]);
         f.w.units.at(au).readiness_permille = 0;
+        // OWN GROUND (Ben, 2026-11-27): every way out is A's own ground, so the row reads
+        // the other rule - a tile another nation holds is never taken, owned or not.
+        f.w.set_tile_nation(S, f.A);
+        for (const entity_id n : crossable)
+            f.w.set_tile_nation(n, f.A);
         active_battle b{};
         b.tile = crossable[0]; b.province = f.w.provinces.province_of(crossable[0]);
         b.ground_tile = b.tile; b.attacker = f.A; b.defender = f.B;
@@ -556,8 +571,11 @@ int main()
         b.state.stream_seed = 0x1443u; b.state.rng_state = b.state.stream_seed;
         f.w.battles.push_back(b);
         (void)run_battles(f.w, reg, 0);
-        check(f.w.units.at(au).position == free_tile,
-              "T11a the spent unit retreated onto the one tile no other nation holds (not the neutral's)");
+        check(f.w.units.at(au).order.retreat && f.w.units.at(au).order.dest == free_tile,
+              "T11a the spent unit retreats onto the one tile no other nation holds (not the neutral's)");
+        for (int d = 0; d < 12 && f.w.units.at(au).position != free_tile; ++d)
+            (void)step_march(f, reg);
+        check(f.w.units.at(au).position == free_tile, "T11a2 ...and walks there");
         check(shared_tiles(f.w) == 0, "T11b no tile holds two nations");
 
         // Every crossable side held: it stays put.

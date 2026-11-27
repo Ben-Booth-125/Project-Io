@@ -1996,6 +1996,12 @@ struct movement_order
     std::vector<entity_id>  path;
     std::size_t             next_index = 1;
     float                   progress   = 0.0f;
+    /// A RETREAT WALKS (Ben, 2026-11-27; MILITARY.md § Battles, Retreat): a beaten unit's
+    /// fall-back is this order, walked at its class's pace from the next day. While it is
+    /// set the unit takes no other order (march_check, halt_unit refuse it, a front leaves
+    /// it alone) and joins no fight beside it; it clears with the order on arrival. Saved
+    /// in the unit record's retired march-province slot (world_save.cpp, w_unit).
+    bool                    retreat    = false;
 };
 
 /// BL-1434 (unit designs; MILITARY.md § The kit): the kit fitted to a land class's

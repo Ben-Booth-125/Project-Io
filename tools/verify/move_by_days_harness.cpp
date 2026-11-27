@@ -548,6 +548,7 @@ int main()
         const entity_id start = d.w.units.at(d.ua).position;
         const entity_id stand = tile_at(d.w, d.body, 1), target = tile_at(d.w, d.body, 2);
         int open = -1, end = -1, arrived = -1;
+        int left = -1; // the day the beaten defender left the won tile
         bool stood = true, banked_nothing = true, losses_climb = true, losses_match = true;
         int64_t lost_a = 0, lost_d = 0;
         // The record counts personnel (what the viewer's header sums), so it must end at
@@ -585,6 +586,9 @@ int main()
             }
             if (end >= 0 && u.position == target)
                 arrived = day;
+            if (end >= 0 && left < 0)
+                if (const auto pd = d.w.units.find(d.ud); pd == d.w.units.end() || pd->second.position != target)
+                    left = day;
         }
         for (std::size_t i = 1; i < record.size(); ++i)
             losses_climb = losses_climb && record[i].attacker_lost >= record[i - 1].attacker_lost
@@ -605,8 +609,14 @@ int main()
         check(end > open && stood, "D6g the attacker stands on its own tile for the whole fight");
         check(order_on_end && held_end_day,
               "D6h having won, it is given the one hop onto the field as an order, and walks none of it that day");
-        // Infantry: three days a plains tile (D1), walked from the day after.
-        check(arrived == end + 3, "D6i it walks the hop at its class's pace from the next day: three days for infantry");
+        // Infantry: three days a plains tile (D1), walked from the day after. A RETREAT WALKS
+        // (Ben, 2026-11-27): the beaten defender walks its own fall-back off the tile at the
+        // same pace, and the winner waits on the edge until the tile is clear - so it steps
+        // on the day after the defender leaves, if that is later.
+        std::printf("      the defender walked off day %d\n", left);
+        check(left >= end && arrived == std::max(end + 3, left + 1),
+              "D6i it walks the hop at its class's pace from the next day: three days for infantry, "
+              "or the day after the beaten defender walks off");
         check(losses_climb && losses_match,
               "D6j the day record's losses climb day by day and end at each side's personnel lost, as the viewer's header counts men (BL-1750)");
     }

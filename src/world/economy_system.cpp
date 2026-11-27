@@ -5141,9 +5141,26 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
     // ONE NATION PER TILE (Ben, 2026-10-27). Who stands where, kept current as units
     // step: tile -> owner -> standing units there. Built in ascending unit id.
     std::map<entity_id, std::map<entity_id, int>> occupancy;
+    // A RETREAT WALKS (Ben, 2026-11-27): of those, the units walking a retreat off the
+    // tile. A tile whose holder has only such units there is being vacated: a march onto
+    // it waits for it to clear - it neither attacks the retreating units nor steps on.
+    std::map<entity_id, std::map<entity_id, int>> leaving;
     for (const auto& [uid, uu] : w.units)
         if (uu.count > 0 && uu.position != null_entity)
+        {
             ++occupancy[uu.position][uu.owner];
+            if (uu.order.retreat)
+                ++leaving[uu.position][uu.owner];
+        }
+    const auto vacating = [&](entity_id tile, entity_id holder) {
+        const auto o = occupancy.find(tile);
+        const auto l = leaving.find(tile);
+        if (o == occupancy.end() || l == leaving.end())
+            return false;
+        const auto on = o->second.find(holder);
+        const auto ln = l->second.find(holder);
+        return on != o->second.end() && ln != l->second.end() && on->second > 0 && on->second == ln->second;
+    };
     const auto foreign_holder = [&](entity_id tile, entity_id owner, bool hostile_first) {
         // The nation holding @p tile against @p owner: one nation per tile, so at
         // most one in a world that keeps the rule; should two ever stand there, a
@@ -5183,8 +5200,9 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
             continue; // halted / never ordered
         if (fighting.count(id) != 0)
             continue; // in a battle: it holds
-        if (unit_out_of_fuel(u))
+        if (unit_out_of_fuel(u) && !u.order.retreat)
             continue; // BL-1678: its fuel is gone - it holds, its order kept, until resupplied
+                      // (a retreat's one hop is walked whatever the fuel, Ben 2026-11-27)
 
         ++out.marching;
 
@@ -5253,6 +5271,7 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
                 mo.path = rp; // travel order already (march_path)
                 mo.next_index = 1;
                 mo.progress   = 0.0f;
+                mo.retreat    = u.order.retreat;
                 u.order = mo;
                 continue; // re-evaluate the loop condition against the fresh path
             }
@@ -5261,6 +5280,20 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
             // onto a tile another nation's units hold is never taken as a move.
             if (const entity_id holder = foreign_holder(next_id, u.owner, true); holder != null_entity)
             {
+                if (u.order.retreat)
+                {
+                    // A retreat never attacks: another nation took the tile first, so the
+                    // unit stands where it is and the retreat ends (Ben, 2026-11-27).
+                    u.order = movement_order{};
+                    break;
+                }
+                if (vacating(next_id, holder))
+                {
+                    // Its holder's units there are all walking a retreat off it: wait for
+                    // the tile to clear, the day's points banked (Ben, 2026-11-27).
+                    u.order.progress = std::max(0.0f, points);
+                    break;
+                }
                 if (is_hostile(w, u.owner, holder))
                 {
                     // AN ATTACK, wherever on the path it meets the stack: the march
@@ -5310,6 +5343,8 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
                 {
                     --occupancy[u.position][u.owner];
                     ++occupancy[next_id][u.owner];
+                    if (u.order.retreat)
+                        --leaving[u.position][u.owner]; // it has left (its order clears on arrival)
                 }
                 u.position = next_id;
                 // BL-1502 (MILITARY.md § Occupation): at war, the ground it enters.

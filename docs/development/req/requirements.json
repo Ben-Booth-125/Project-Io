@@ -9269,6 +9269,48 @@
      "evidence": "Pass: move_by_days, land_recon, war, war_fix, fronts, tile_contact, sea_theatre, artillery, carried_supplies, corp_ai_predictive, world_determinism, save_roundtrip; battle_engagement B21b restated against the parameter (it named the old step, 990). Pre-existing: campaign_battle C5, war_bodies W6p. war_saturated 60 days: the player keeps 32 units (29 at the old rates), 20785 men to 28528."
     }
    ]
+  },
+  {
+   "brief": "retreat-walks",
+   "title": "BL-1766 - A beaten unit falls back onto its own ground, walked (MILITARY.md § Battles, Retreat)",
+   "difficulty": 2,
+   "importance": "B",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A retreat takes only a tile its nation controls; with none it is encircled.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B18i, B18p, B18e-h; tile_contact T11a; war_fix W4b."
+    },
+    {
+     "id": "R2",
+     "text": "The step is an order walked from the next day; while walking the unit takes no march, halt or front order and joins no fight beside it; it clears on arrival; the flag round-trips the save.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B18j-o (1 day's walk for infantry), B22; tile_contact T9d/T9d2. move_by_days D6i (the winner steps on the day after the defender walks off). war_bodies W6d (its advance given march days to settle)."
+    },
+    {
+     "id": "R3",
+     "text": "The winner's advance waits for a retreating unit to walk off, attacking nothing, then takes the tile.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B26a-f; tile_contact T9b2. Pass: fronts, war, war_fix, war_bodies (W6p fails as at HEAD), sea_theatre, tile_contact, move_by_days, unit_march, land_recon, artillery, corp_ai_predictive, world_determinism, save_roundtrip; campaign_battle C5 as at HEAD. war_saturated 60-day watch: units 31 vs 31 at day 60, 4 player fronts (5 before)."
+    },
+    {
+     "id": "R4",
+     "text": "In play, a beaten unit is seen walking back and cannot turn round onto the tile it lost.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live look is owed."
+    }
+   ]
   }
  ]
 }

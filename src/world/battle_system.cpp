@@ -200,7 +200,8 @@ void move_morale(world& w, const std::vector<entity_id>& units, int delta)
 entity_id retreat_tile(world& w, const unit_component& u, uint32_t province,
                        const std::set<entity_id>& foreign_tiles, bool province_term = true,
                        const military_capability_params* mil = nullptr,
-                       const std::function<int(entity_id)>* tie = nullptr)
+                       const std::function<int(entity_id)>* tie = nullptr,
+                       bool own_only = false)
 {
     const auto here = w.tiles.find(u.position);
     if (here == w.tiles.end())
@@ -222,6 +223,8 @@ entity_id retreat_tile(world& w, const unit_component& u, uint32_t province,
             continue;
         if (mil != nullptr && terrain_class_effects_for_type(*mil, u.type, tit->second).walled)
             continue; // a retreat never steps onto ground its class cannot enter
+        if (own_only && w.tile_controller(n) != u.owner)
+            continue; // Ben, 2026-11-27: a beaten unit falls back only onto its own nation's ground
         const auto nat  = w.tile_to_nation.find(n);
         const int  rank = (province_term && w.provinces.province_of(n) != province ? 2 : 0)
                         + (nat != w.tile_to_nation.end() && nat->second == u.owner ? 1 : 0);
@@ -252,9 +255,16 @@ entity_id retreat_tile(world& w, const unit_component& u, uint32_t province,
 /// @p ref_destroyed (when given) gain the personnel and reference men it held, so the
 /// day's record and the sentiment note count them. A unit in the surf (BL-1531) falls
 /// back on its transport and is never encircled.
+///
+/// OWN GROUND, WALKED (Ben, 2026-11-27; MILITARY.md § Battles, Retreat): the step is only
+/// onto a tile the unit's nation controls (owner or occupier), and it is not taken at once:
+/// the unit is given a one-hop retreat order (`movement_order::retreat`), held out of today's
+/// march (@p walking) and walked at its class's pace from tomorrow. Until it arrives it takes
+/// no other order and joins no fight beside it; on the lost tile it can still be caught.
 int retreat_side(world& w, std::vector<entity_id>& units, entity_id owner, uint32_t province,
                  bool all, const campaign_battle_params& p, const military_capability_params* mil,
-                 int day, int64_t* men_destroyed = nullptr, int64_t* ref_destroyed_milli = nullptr)
+                 int day, int64_t* men_destroyed = nullptr, int64_t* ref_destroyed_milli = nullptr,
+                 std::vector<entity_id>* walking = nullptr)
 {
     std::vector<entity_id> leaving;
     for (const entity_id uid : units)
@@ -274,12 +284,18 @@ int retreat_side(world& w, std::vector<entity_id>& units, entity_id owner, uint3
         unit_component& u = w.units.at(uid);
         // BL-1531: a unit in the surf falls back on its transport, never along the shore.
         if (const entity_id to = u.landing_ship != null_entity ? null_entity
-                                 : retreat_tile(w, u, province, foreign, true, mil);
+                                 : retreat_tile(w, u, province, foreign, true, mil, nullptr, true);
             to != null_entity)
         {
-            u.position       = to;
-            u.tile_since_day = day; // BL-1453: it came onto this tile today
-            (void)occupy_on_entry(w, u.owner, u.type, to, occupation_batch);
+            movement_order mo;
+            mo.dest       = to;
+            mo.path       = { u.position, to };
+            mo.next_index = 1;
+            mo.progress   = 0.0f;
+            mo.retreat    = true;
+            u.order = std::move(mo);
+            if (walking != nullptr)
+                walking->push_back(uid); // walked from tomorrow, as an advance is
         }
         else if (u.landing_ship == null_entity)
         {
@@ -291,7 +307,8 @@ int retreat_side(world& w, std::vector<entity_id>& units, entity_id owner, uint3
             u.count = 0;
             u.sub_units.clear();
         }
-        u.order           = movement_order{};
+        if (!u.order.retreat)
+            u.order = movement_order{};
         u.morale_permille = std::clamp(u.morale_permille - p.morale_loss, 0, 1000);
         u.battle_ready_carry = 0; // BL-1453: out of the battle, no carry
         u.battle_hp_carry    = 0;
@@ -826,15 +843,16 @@ bool open_tile_battle(world& w, int tick, entity_id tile, entity_id attacker, en
         const unit_component& u = w.units.at(uid);
         if (u.count <= 0 || u.position == null_entity)
             continue;
+        const bool leaving = u.order.retreat; // a retreating unit joins no fight beside it
         if (u.owner == attacker)
         {
             if (std::binary_search(stack.begin(), stack.end(), uid)
-                || (adjacent(u.position) && busy.count(uid) == 0))
+                || (adjacent(u.position) && busy.count(uid) == 0 && !leaving))
                 attacker_units.push_back(uid);
         }
         else if (u.owner == defender)
         {
-            if (u.position == tile || (adjacent(u.position) && busy.count(uid) == 0))
+            if (u.position == tile || (adjacent(u.position) && busy.count(uid) == 0 && !leaving))
                 defender_units.push_back(uid);
         }
     }
@@ -1273,6 +1291,7 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
             std::vector<entity_id> arrived;
             for (const auto& [uid, u] : w.units)
                 if (u.owner == b.defender && u.count > 0 && u.readiness_permille > 0 && u.position == b.tile
+                    && !u.order.retreat
                     && std::find(b.defender_units.begin(), b.defender_units.end(), uid) == b.defender_units.end())
                     arrived.push_back(uid);
             if (!arrived.empty())
@@ -1418,10 +1437,10 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
         int64_t enc_men_a = 0, enc_men_d = 0, enc_ref_a = 0, enc_ref_d = 0;
         retreat_side(w, b.attacker_units, b.attacker, b.province,
                      left == withdrawing_side::attacker, params, &reg.military(), tick,
-                     &enc_men_a, &enc_ref_a);
+                     &enc_men_a, &enc_ref_a, &out.advancing);
         retreat_side(w, b.defender_units, b.defender, b.province,
                      left == withdrawing_side::defender, params, &reg.military(), tick,
-                     &enc_men_d, &enc_ref_d);
+                     &enc_men_d, &enc_ref_d, &out.advancing);
         const int all_lost_a = lost_a + static_cast<int>(enc_ref_a / 1000);
         const int all_lost_d = lost_d + static_cast<int>(enc_ref_d / 1000);
         out.losses += (all_lost_a - lost_a) + (all_lost_d - lost_d);
@@ -1589,8 +1608,11 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
                     // on a hand march advances as before.
                     const bool supported = push_tile_supported(w, b.attacker, b.tile);
                     bool foreign = false;
+                    // A unit walking a retreat off the tile does not hold it (Ben, 2026-11-27):
+                    // the advance is ordered, and its march waits for the tile to clear.
                     for (const auto& [uid, u] : w.units) // a test, so the walk order cannot matter
-                        foreign = foreign || (u.count > 0 && u.position == b.tile && u.owner != b.attacker);
+                        foreign = foreign || (u.count > 0 && u.position == b.tile && u.owner != b.attacker
+                                              && !u.order.retreat);
                     if (!foreign)
                         for (const entity_id uid : b.attacking_units)
                         {

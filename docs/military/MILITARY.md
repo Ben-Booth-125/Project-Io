@@ -1645,7 +1645,8 @@ hold is never taken as a move:
 
 A unit in a battle does not march: an order it holds waits until the fight releases it. A muster
 that finishes while another nation's units stand on its base's tile waits for the tile to clear, and
-a retreat never steps onto a tile another nation holds (§ Battles).
+a retreat never steps onto a tile another nation holds, and only onto ground its nation controls
+(§ Battles).
 
 A right-click on a tile with a unit selected is a march to that tile; on another nation's stack it is
 an attack, and on a nation the player is not hostile to it first offers to declare hostility
@@ -1886,12 +1887,20 @@ counted as the player counts them, the men in the units, not the reference men t
 with the battle, and it goes when the battle is erased. A concluded battle's record reaches the
 viewer through the day's dispatch, so the viewer can show how the fight ended.
 
-**Retreat.** A unit spent to readiness 0, and every unit of a side that withdrew, steps one tile
-away from its enemies — to a neighbour a march can reach, land, never a foe's tile, preferring
-ground outside the province and then its own nation's — loses morale once, and leaves every battle
-it was in. **A unit with nowhere to go is encircled, and loses every soldier (Ben, 2026-11-27).**
-Beaten — spent, or leaving with its side's withdrawal — with no neighbour to fall back to, its
-count goes to 0 where it stands. Its men are counted in that day's losses, in the battle record
+**Retreat.** A unit spent to readiness 0, and every unit of a side that withdrew, falls back one
+tile away from its enemies — to a neighbour a march can reach, land, never a tile another nation
+holds, preferring ground outside the province — loses morale once, and leaves every battle it was
+in. **It falls back only onto its own ground (Ben, 2026-11-27):** a tile its nation controls, as
+owner or occupier. Its own land the enemy occupies is not its own ground. **The fall-back is
+walked (Ben, 2026-11-27):** the unit is given a one-hop retreat order and walks it at its class's
+pace from the next day, as an advance is walked, whatever its fuel. Until it arrives it takes no
+other order — no march, no halt, no front's — so it cannot turn back onto the tile it lost, and it
+joins no fight beside it. A unit walking a retreat off a tile does not hold it: the winner's advance
+is ordered, and a march onto that tile waits for it to clear, attacking nothing. If another nation
+takes the fall-back tile first, the retreat ends where the unit stands.
+**A unit with nowhere to go is encircled, and loses every soldier (Ben, 2026-11-27).**
+Beaten — spent, or leaving with its side's withdrawal — with no tile of its own ground to fall back
+to, its count goes to 0 where it stands. Its men are counted in that day's losses, in the battle record
 and in what sentiment weighs. A unit in the surf of a contested landing falls back on its
 transport instead, and is never encircled. The side's strength reading is then re-read over the
 units still in it.
@@ -1914,7 +1923,8 @@ to a front advances only onto supported ground (Ben, 2026-11-27)** — a tile to
 its nation controls, the push's own test (§ Fronts, "A push keeps its line"); otherwise it holds
 the field from where it stood. A unit on a hand march advances as before. The advance
 never puts two nations on one tile: while another nation's unit with men still stands there, the
-attacking stack stays where it stood. A beaten defender with nowhere to retreat does not stay — it
+attacking stack stays where it stood. A beaten unit walking its retreat off the tile is the
+exception: the advance is ordered, and its march waits on the tile's edge until the tile clears. A beaten defender with nowhere to retreat does not stay — it
 is encircled and destroyed (§ Retreat). `world::province_holder` is what tracks *who currently holds a province*
 across battles (BL-569, province holder): seeded at generation from the territorial plurality,
 moved by a decisive battle's `field_held_by`, and left untouched by a stalemate (which a saved
@@ -2339,13 +2349,16 @@ it. B10–B11: a battle that fought emits a dispatch naming the fight, rounds/ma
 seed; a concluded dispatch names who held the field after the record is gone. B12: the three
 withdrawal terms sum to the total and **the quote matches the charge**. B13: twin worlds emit
 byte-identical dispatch sequences and stay identical. B14: every phase produces a line. B18: a spent
-unit retreats one marchable tile and leaves the fight, losing morale; B18e-h: one walled in on
+unit retreats one marchable tile onto its own ground and leaves the fight, losing morale; the step
+is an order walked from the next day, refusing march and halt, saved, cleared on arrival (B18i-o);
+with one tile of its own behind it, that is the tile it takes (B18p); B18e-h: one walled in on
 every side loses every soldier where it stands, and the day's record counts them. B19: the winner gains morale,
 the loser loses it. B20: out of contact readiness climbs toward morale, never above it, and morale
 moves toward supply either way, a day's recovery at a time. B21: a world of fully supplied units
 at full readiness and morale hashes as it did; an unsupplied one moves. B22: a unit in two battles
 retreats once and pays the morale loss once; the battle pass itself recovers nothing, a day's recovery
-one step.
+one step. B26: the winner's advance waits for a retreating defender to walk off, attacks nothing,
+then takes the tile.
 
 **`unit_upkeep.cpp`** — the upkeep pass and derived strength. U1: the credit charge is exactly N ×
 the type's rate and nothing else in the budget moves; the goods debit is exactly N × each authored

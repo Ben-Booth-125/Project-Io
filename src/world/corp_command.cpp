@@ -1004,6 +1004,9 @@ corp_command_result march_check(world& w, entity_id actor, entity_id unit, entit
     // A unit refitting to a newer type re-equips in place (Ben, 2026-10-27).
     if (unit_refitting(uit->second))
         return corp_command_result::rejected_state;
+    // A retreating unit walks its fall-back out before it takes an order (Ben, 2026-11-27).
+    if (uit->second.order.retreat)
+        return corp_command_result::rejected_state;
     // BL-1531: a unit in the surf comes ashore by winning, or goes back aboard.
     if (uit->second.landing_ship != null_entity)
         return corp_command_result::rejected_state;
@@ -1913,6 +1916,8 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
                 return corp_command_result::rejected_not_owner;
             if (uit->second.order.dest == null_entity)
                 return corp_command_result::rejected_state; // nothing to halt
+            if (uit->second.order.retreat)
+                return corp_command_result::rejected_state; // a retreat is walked out (Ben, 2026-11-27)
             uit->second.order = movement_order{};
             // BL-1504: a hand order ends a defend order (ACTIONS.json), or the next day
             // would reverse it. advance_defenders' own orders put it back (fronts.cpp).

@@ -1447,8 +1447,10 @@ int main()
             rounds    += r.battles.rounds;
         }
         const auto gbit = g.w.units.find(gb);
+        // A RETREAT WALKS (Ben, 2026-11-27): a broken defender is given its fall-back and
+        // walks it at its class's pace - this registry authors none, so it is still walking.
         const bool spent = gbit == g.w.units.end() || gbit->second.count <= 0 || gbit->second.readiness_permille <= 0
-                        || gbit->second.position != t;
+                        || gbit->second.position != t || gbit->second.order.retreat;
         std::printf("    [F1e] battles=%zu concluded=%d rounds=%d defender spent or gone=%d holder=%s\n",
                     g.w.battles.size(), concluded, rounds, (int)spent,
                     province_holder_for(g.w, goal) == g.A ? "A" : "B");
