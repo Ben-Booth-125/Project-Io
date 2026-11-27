@@ -1524,6 +1524,16 @@ ranked_site_map rank_extraction_sites(const world& w, const recipe_registry& reg
 constexpr int64_t k_front_push_margin_num = 3;
 constexpr int64_t k_front_push_margin_den = 2;
 
+/// A RIVAL PUSHES IN WAVES (Ben, 2026-11-27; AI_OPPONENT.md § 11, the fronts grant; MILITARY.md
+/// § Fronts). Readiness recovers only out of a battle, so a line that pushes without pause
+/// arrives worn at every fight. A rival STARTS a push only when its line is rested - its
+/// strength-weighted readiness at least this share of what the line can recover to (each
+/// unit's morale, under its stock's cap) - and KEEPS a push it holds until the line's mean
+/// readiness falls under the stop mark; then it holds and refills before the next wave. The
+/// stored order is the memory, so the gap between the marks is what makes it a wave.
+constexpr int64_t k_front_wave_start_permille = 750; // of the recoverable ceiling
+constexpr int64_t k_front_wave_stop_permille  = 400; // absolute mean readiness
+
 // BL-1504 (AI_OPPONENT.md § 11, "Defend province moves units", Ben 2026-11-05): the grant
 // and nothing wider. The nation's OWN idle units standing in its capital province, the
 // force § Fronts keeps home, defend it from where they stand. No other province is weighed;
@@ -2149,6 +2159,32 @@ void score_nation_fronts(world& w, const recipe_registry& reg, entity_id nation,
                 // marches only onto fed ground, so a front none of whose units has a fed target
                 // would push nowhere. It holds rather than store a push nobody can walk.
                 push = any_target && score >= 0 && land;
+                bool waved = false;
+                // THE WAVE: rested to start, worn to stop (k_front_wave_*). Read over the
+                // front's assigned units by strength, so a fresh battalion weighs as it fights.
+                {
+                    int64_t ready = 0, ceiling = 0, weight = 0;
+                    for (const entity_id uid : assigned[i])
+                    {
+                        const unit_component& wu = w.units.at(uid);
+                        if (wu.count <= 0)
+                            continue;
+                        const int64_t s = std::max<int64_t>(1, unit_strength(w, wu));
+                        ready   += s * std::clamp(wu.readiness_permille, 0, 1000);
+                        ceiling += s * std::clamp(std::min(wu.morale_permille, carried_readiness_cap(wu)), 0, 1000);
+                        weight  += s;
+                    }
+                    const bool pushing = front_order_of(w, nation, f.key) == front_order::push;
+                    const bool rested  = ceiling > 0 && ready * 1000 >= ceiling * k_front_wave_start_permille;
+                    const bool worn    = weight > 0 && ready < weight * k_front_wave_stop_permille;
+                    if (push && !(pushing ? !worn : rested))
+                    {
+                        push  = false;
+                        waved = true;
+                        if (tally != nullptr)
+                            ++tally->wave_rest;
+                    }
+                }
                 if (tally != nullptr)
                 {
                     if (push)
@@ -2156,13 +2192,13 @@ void score_nation_fronts(world& w, const recipe_registry& reg, entity_id nation,
                            : !priced   ? tally->fed_push
                            : goal_priced ? tally->prize_push
                                          : tally->priced_push);
-                    else if (raw && score < 0)
+                    else if (!waved && raw && score < 0)
                     {
                         ++tally->refused_supply;
                         if (!goals_left[i].empty())
                             ++tally->refused_supply_goal;
                     }
-                    else if (raw)
+                    else if (!waved && raw)
                         ++tally->refused_battle;
                 }
             }

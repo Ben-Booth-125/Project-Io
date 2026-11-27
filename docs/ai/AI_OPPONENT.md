@@ -2409,6 +2409,12 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   `march_unit`. **Not admitted:** any unit or front of another nation, the player's included;
   declaring the hostility a push needs (that stays the stance scorer's, BL-450); a campaign planned
   beyond the next order. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.
+  **The order comes in waves (Ben, 2026-11-27).** Inside this grant's hold-or-push choice, a rival
+  starts a push only when the front's line is rested — its strength-weighted readiness at least
+  **750‰** of what it can recover to (each unit's morale, under its stock's cap) — and keeps a
+  push it holds until the line's mean readiness falls under **400‰**; then it holds and refills.
+  It reads only its own units and the order it already stored, so it is one more term of the
+  same choice, not a plan.
   **Narrowed to live play (Ben, 2026-10-29; `../military/MILITARY.md` § Nation garrisons, "No unit
   is assigned to a front by default").** Neither generation nor the settle assigns any nation's units
   to a front; a rival's scorer assigns its own only after the handoff.

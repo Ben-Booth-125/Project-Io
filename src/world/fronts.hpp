@@ -174,6 +174,7 @@ struct rival_march_tally
     long long refused_supply = 0; ///< 3:2 passes, and the hunger outweighs the ground: holds.
     long long refused_supply_goal = 0; ///< Of them, with a goal of its war left to take.
     long long refused_battle = 0; ///< The ground is worth it, and 3:2 fails only on the men the march loses.
+    long long wave_rest = 0; ///< A push that passed every test, held for the wave: the line not rested to start, or worn (Ben, 2026-11-27).
     long long fall_back = 0;      ///< A unit marched off priced ground to its own fed ground.
     long long fall_back_home = 0; ///< Of them, into its capital province, where the defence scorer posts it.
     long long reweigh = 0;        ///< A unit taken off a front with no reason left, its slot priced.

@@ -629,6 +629,9 @@ for every nation's fronts alike:
   any, so the rule spaces an advance and never freezes a front.
 
 The rival's reading of a push (the weakest target it prices) reads the same supported tiles.
+**A rival pushes in waves (Ben, 2026-11-27):** since readiness recovers only out of a battle, it
+starts a push with its line rested and holds once the line is worn, to refill before the next
+(`../ai/AI_OPPONENT.md` § 11 holds the marks). The player's fronts push as ordered.
 
 **A push stops where supply stops (Ben, 2026-11-19).** A push target must be ground the pushing
 unit would be fed on: its nation's cover there at or past **break-even**, the share at which food

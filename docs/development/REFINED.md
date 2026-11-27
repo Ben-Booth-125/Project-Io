@@ -5,9 +5,9 @@
 Ben, 2026-11-27: option 3 - the AI pushes while its line is fresh, then holds and refills.
 Requirements: rival-push-waves.
 
-- [ ] corp_ai: the wave gate (start rested, stop worn) and its tally.
-- [ ] AI_OPPONENT.md § 11 and MILITARY.md § Fronts.
-- [ ] Harnesses and the scenario run.
+- [x] corp_ai: the wave gate (start rested, stop worn) and its tally.
+- [x] AI_OPPONENT.md § 11 and MILITARY.md § Fronts.
+- [x] Harnesses and the scenario run (fronts F16a-d).
 
 ## BL-1761 (push keeps line) — opened 2026-11-27
 

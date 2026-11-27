@@ -9178,6 +9178,33 @@
      "evidence": "Pass: fronts, corp_ai_predictive, front_scorer_timing, carried_supplies, move_by_days, sea_theatre, tile_contact, war_fix, war, artillery, battle_engagement, world_determinism, save_roundtrip. Same as at HEAD: terrain_class T7b/T10e/T10f, corp_ai BL-202/BL-1395, war_bodies W6p. ai_skill fails its golden net-worth band; its HEAD baseline timed out, and it runs no war, so no push. war_saturated run 30 days: one front, both lines whole, fights along the border."
     }
    ]
+  },
+  {
+   "brief": "rival-push-waves",
+   "title": "BL-1762 - A rival pushes in waves (AI_OPPONENT.md § 11, the fronts grant)",
+   "difficulty": 2,
+   "importance": "B",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A rival starts a push only with its line rested (>= 750 permille of its recoverable ceiling) and keeps one until the line's mean readiness falls under 400.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "fronts F16a-d: F8h's front pushes fresh; worn to 300 it does not start (the wave tally counts the rest, so the gate held it, not the 3:2); a stored push keeps going at 600 and stops at 300."
+    },
+    {
+     "id": "R2",
+     "text": "Nothing else moves.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "Pass: fronts, corp_ai_predictive, front_scorer_timing, war, war_fix, world_determinism, save_roundtrip. corp_ai fails BL-202/BL-1395 as at HEAD. war_saturated run 60 days: days 0-30 as before (both lines start rested); by day 60 the line has broken in two places and the player holds 5 fronts - the advance after a won battle is not bound by the supported-ground rule."
+    }
+   ]
   }
  ]
 }

@@ -1179,6 +1179,51 @@ int main()
               what);
     }
 
+    // F16 - A RIVAL PUSHES IN WAVES (Ben, 2026-11-27; AI_OPPONENT.md § 11, the fronts grant):
+    // F8h's front, which pushes when fresh. A line worn to 300 does not START a push; a
+    // push already stored keeps going at 600 and stops at 300.
+    std::printf("\nF16 - a rival pushes in waves: rested to start, worn to stop\n");
+    {
+        const auto run = [&](int readiness, bool stored_push) {
+            fixture f; build(f); feed(f);
+            f.w.player_entity = f.C;
+            (void)declare_hostile(f.w, f.A, f.B);
+            for (int x = 0; x < W; ++x)
+                (void)add_unit(f, f.B, f.at(x, 3), x == 4 ? 10 : 200);
+            std::vector<entity_id> us;
+            for (int x : { 2, 6, 10 })
+                us.push_back(add_unit(f, f.A, f.at(x, 0)));
+            for (const entity_id u : us)
+                f.w.units.at(u).readiness_permille = readiness;
+            reanchor_fronts(f.w);
+            const entity_id key = f.at(0, 2);
+            if (stored_push)
+            {
+                for (const entity_id u : us) (void)cmd_assign(f.w, reg, f.A, u, key);
+                (void)cmd_order(f.w, reg, f.A, key, 1);
+            }
+            corp_ai_params p; p.cadence_k = 1;
+            economy_report r;
+            rival_march_tally tally;
+            rival_march_tally_sink() = &tally;
+            run_corp_strategic_step(f.w, reg, r, k_live_front_tick, p);
+            rival_march_tally_sink() = nullptr;
+            return std::make_pair(front_order_of(f.w, f.A, key), tally.wave_rest);
+        };
+        const auto [fresh, fresh_rest]       = run(1000, false);
+        const auto [worn, worn_rest]         = run(300, false);
+        const auto [keep, keep_rest]         = run(600, true);
+        const auto [spent, spent_rest]       = run(300, true);
+        std::printf("        fresh %s, worn %s (rests %lld); pushing at 600 %s, at 300 %s (rests %lld)\n",
+                    fresh == front_order::push ? "PUSH" : "HOLD", worn == front_order::push ? "PUSH" : "HOLD",
+                    worn_rest, keep == front_order::push ? "PUSH" : "HOLD",
+                    spent == front_order::push ? "PUSH" : "HOLD", spent_rest);
+        check(fresh == front_order::push && fresh_rest == 0, "F16a a rested line pushes (F8h's front)");
+        check(worn == front_order::hold && worn_rest > 0, "F16b a line worn to 300 does not start a push: it rests");
+        check(keep == front_order::push && keep_rest == 0, "F16c a push under way keeps going at 600");
+        check(spent == front_order::hold && spent_rest > 0, "F16d ...and stops once the line is worn under 400");
+    }
+
     // -----------------------------------------------------------------------
     // F10 - BL-1503 (MILITARY.md § Fronts, Slots): a land unit on hold never takes a
     // water slot, bridges excepted. Ben, 2026-11-09: a front fits land tiles only, at the
