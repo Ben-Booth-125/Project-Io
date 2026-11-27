@@ -245,9 +245,16 @@ entity_id retreat_tile(world& w, const unit_component& u, uint32_t province,
 /// pass's orphan cleanup. The foreign-held tiles are read once, before anyone moves, so
 /// the order units retreat in cannot change where they go (a side is one nation, so
 /// its own units sharing a tile is a stack, never a breach). @return units retreated.
+///
+/// ENCIRCLED (Ben, 2026-11-27; MILITARY.md § Battles, "The field"): a unit that leaves
+/// beaten - spent, or with its side's withdrawal - and has NO tile to fall back to
+/// loses every soldier. Its count goes to 0 where it stands; @p men_destroyed and
+/// @p ref_destroyed (when given) gain the personnel and reference men it held, so the
+/// day's record and the sentiment note count them. A unit in the surf (BL-1531) falls
+/// back on its transport and is never encircled.
 int retreat_side(world& w, std::vector<entity_id>& units, entity_id owner, uint32_t province,
                  bool all, const campaign_battle_params& p, const military_capability_params* mil,
-                 int day)
+                 int day, int64_t* men_destroyed = nullptr, int64_t* ref_destroyed_milli = nullptr)
 {
     std::vector<entity_id> leaving;
     for (const entity_id uid : units)
@@ -273,6 +280,16 @@ int retreat_side(world& w, std::vector<entity_id>& units, entity_id owner, uint3
             u.position       = to;
             u.tile_since_day = day; // BL-1453: it came onto this tile today
             (void)occupy_on_entry(w, u.owner, u.type, to, occupation_batch);
+        }
+        else if (u.landing_ship == null_entity)
+        {
+            // Encircled: nowhere to fall back to, and the battle lost - every soldier.
+            if (men_destroyed != nullptr)
+                *men_destroyed += unit_personnel(u);
+            if (ref_destroyed_milli != nullptr)
+                *ref_destroyed_milli += unit_reference_men_milli(u);
+            u.count = 0;
+            u.sub_units.clear();
         }
         u.order           = movement_order{};
         u.morale_permille = std::clamp(u.morale_permille - p.morale_loss, 0, 1000);
@@ -1395,17 +1412,32 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
             if (b.days.size() < k_battle_day_max_days) // the v103 reader's bounds, kept by the writer
                 b.days.push_back(std::move(day));
         }
+        // A spent unit leaves the fight one tile away from its enemies; a side that
+        // withdrew leaves whole. An encircled one - beaten with no tile to step to -
+        // loses every soldier (Ben, 2026-11-27), and its men join the day's losses.
+        int64_t enc_men_a = 0, enc_men_d = 0, enc_ref_a = 0, enc_ref_d = 0;
+        retreat_side(w, b.attacker_units, b.attacker, b.province,
+                     left == withdrawing_side::attacker, params, &reg.military(), tick,
+                     &enc_men_a, &enc_ref_a);
+        retreat_side(w, b.defender_units, b.defender, b.province,
+                     left == withdrawing_side::defender, params, &reg.military(), tick,
+                     &enc_men_d, &enc_ref_d);
+        const int all_lost_a = lost_a + static_cast<int>(enc_ref_a / 1000);
+        const int all_lost_d = lost_d + static_cast<int>(enc_ref_d / 1000);
+        out.losses += (all_lost_a - lost_a) + (all_lost_d - lost_d);
+        if ((enc_men_a > 0 || enc_men_d > 0) && !b.days.empty())
+        {
+            battle_day_record& last = b.days.back();
+            const auto add = [](int32_t prior, int64_t more) {
+                return static_cast<int32_t>(std::min<int64_t>(int64_t{prior} + more, std::numeric_limits<int32_t>::max()));
+            };
+            last.attacker_lost = add(last.attacker_lost, enc_men_a);
+            last.defender_lost = add(last.defender_lost, enc_men_d);
+        }
         // BL-1458 (RELATIONS.md § Who emits): force_used, the side that lost
         // men toward the other, magnitude the men lost. Queued, folded at the
         // next tick's fold.
-        note_battle_losses(w, b.attacker, b.defender, lost_a, lost_d);
-
-        // A spent unit leaves the fight one tile away from its enemies; a side that
-        // withdrew leaves whole.
-        retreat_side(w, b.attacker_units, b.attacker, b.province,
-                     left == withdrawing_side::attacker, params, &reg.military(), tick);
-        retreat_side(w, b.defender_units, b.defender, b.province,
-                     left == withdrawing_side::defender, params, &reg.military(), tick);
+        note_battle_losses(w, b.attacker, b.defender, all_lost_a, all_lost_d);
 
         // The strength reading follows the units STILL IN the fight, so the next
         // withdrawal price and phase are read against the force that is there, not

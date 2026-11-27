@@ -1,5 +1,23 @@
 # REFINED — active worklist
 
+## BL-1760 (war line at declaration) — opened 2026-11-27
+
+Ben, 2026-11-27: restart the scenario before the 45 days, with a saturated front as the war is
+declared. Requirements: war-line-at-declaration.
+
+- [x] war_fixture sets every facing front's units on their hold slots.
+- [x] war_saturated.lua saves at day 0 and captures the front.
+- [ ] Live look at war_saturated.iosave.
+
+## BL-1759 (encircled loss) — opened 2026-11-27
+
+Ben, 2026-11-27: a unit that cannot fall back and is encircled loses every soldier when it loses
+the battle. Requirements: encircled-loss.
+
+- [x] retreat_side: no retreat tile, count to 0, men into the day's record.
+- [x] battle_engagement B18e-h; MILITARY.md § Retreat and its two siblings.
+- [x] Harness set.
+
 ## BL-1758 (war fixture) — opened 2026-11-27
 
 Ben, 2026-11-27: an example with fully saturated fronts, lots of supply, an active war and a more

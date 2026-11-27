@@ -9090,6 +9090,59 @@
      "evidence": "Live look owed."
     }
    ]
+  },
+  {
+   "brief": "encircled-loss",
+   "title": "BL-1759 - An encircled loser loses every soldier (MILITARY.md § Battles, Retreat)",
+   "difficulty": 2,
+   "importance": "A",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A beaten unit with no tile to fall back to loses every soldier where it stands; its men are counted in the day's record and the sentiment note; a unit in the surf is never encircled.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B18e-h: an attacker walled in by water on every other side leaves the fight without moving, count 0, and the day's attacker_lost grows. B18a-d (an open retreat) unchanged."
+    },
+    {
+     "id": "R2",
+     "text": "No other battle behaviour moves; determinism and the save hold.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "campaign_battle (but C5, pre-existing NR-1268), save_roundtrip, move_by_days, tile_contact, fronts, sea_theatre, war_bodies (but W6p, pre-existing), war_fix, unit_march, war, land_recon, artillery, world_determinism and battle_engagement all pass."
+    }
+   ]
+  },
+  {
+   "brief": "war-line-at-declaration",
+   "title": "BL-1760 - The saturated front stands as the war is declared (verify.war_fixture)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Both sides' units stand on their front's hold slots at declaration, and the scenario saves at day 0.",
+     "kind": "visual",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "war_saturated.lua on seed 22: 30 a side raised, assigned and placed (6 classes x 5), 1 front each, pushes 2; saved at 1960 Jan 1st; war_saturated_front.png shows the two lines along the border."
+    },
+    {
+     "id": "R2",
+     "text": "war_saturated.iosave loads in the live app and the war plays on from day 0.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Live look owed."
+    }
+   ]
   }
  ]
 }

@@ -838,6 +838,54 @@ int main()
     }
 
     // -----------------------------------------------------------------------
+    std::printf("\nB18e — ENCIRCLED (Ben, 2026-11-27): a beaten unit with nowhere to fall back loses every soldier\n");
+    {
+        // B18's fight, with every neighbour of the attacker's tile but the defended
+        // one turned to water: a spent attacker has no tile to step to.
+        fixture f;
+        build_fixture(f);
+        engage(f);
+        for (active_battle& b : f.w.battles)
+            b.attacker_recon_milli = 1 << 20;
+        f.w.units.at(f.ua).ammo_permille = 200;
+        const entity_id start = f.w.units.at(f.ua).position;
+        int walled = 0;
+        for (int side = 0; side < 6; ++side)
+        {
+            const entity_id n = road_edge_neighbour(f.w, start, side);
+            if (n == null_entity || n == f.tile)
+                continue;
+            f.w.tiles.at(n).substrate = terrain_substrate::ocean;
+            ++walled;
+        }
+        const int men_before = f.w.units.at(f.ua).count;
+        int32_t lost_before = 0, lost_after = 0;
+        bool gone = false;
+        for (int i = 0; i < 200 && !gone; ++i)
+        {
+            if (!f.w.battles.empty() && !f.w.battles.front().days.empty())
+                lost_before = f.w.battles.front().days.back().attacker_lost;
+            const int64_t pers = unit_personnel(f.w.units.at(f.ua));
+            run_battles(f.w, reg, i);
+            const unit_component& u = f.w.units.at(f.ua);
+            if (u.count == 0 || !unit_in_battle(f.w, f.ua))
+            {
+                gone = true;
+                if (!f.w.battles.empty() && !f.w.battles.front().days.empty())
+                    lost_after = f.w.battles.front().days.back().attacker_lost;
+                std::printf("        walled %d sides; %d men before the fight, %lld personnel on the last day\n",
+                            walled, men_before, static_cast<long long>(pers));
+            }
+        }
+        const unit_component& u = f.w.units.at(f.ua);
+        check(walled > 0 && gone, "B18e the spent attacker left the fight");
+        check(u.position == start, "B18f ...without moving: it had nowhere to go");
+        check(u.count == 0, "B18g ...and lost every soldier (encircled)");
+        check(f.w.battles.empty() || lost_after >= lost_before + 1,
+              "B18h ...and the day's record counts the men it lost");
+    }
+
+    // -----------------------------------------------------------------------
     std::printf("\nB19 — BL-1421: the winner gains morale, the loser loses it\n");
     {
         // B15's construction: a spent defender, so the attacker wins on round 1.

@@ -1765,7 +1765,7 @@ open").** A battle is not a fixed pair of stacks; each unit is in it or out of i
   field is won. Its march stops on its own tile, as any attack's does (§ Marching).
 - **A defender joins by arriving.** Every unit of the defending nation standing on the defended
   tile with readiness left is in the defence, so one that steps onto it joins the defence that day.
-  A spent unit pinned there with nowhere to retreat is not drawn back in. Its own nation's
+  A spent unit there with nowhere to retreat is encircled and destroyed (§ Retreat). Its own nation's
   tile is never a foreign one, so the march takes it there as any march.
 - **Only units ordered into the fight join.** An idle unit beside the tile joins only on the day
   the battle opens (the adjacent stacks of ruling 1); after that, standing next to a battle joins
@@ -1872,8 +1872,12 @@ viewer through the day's dispatch, so the viewer can show how the fight ended.
 **Retreat.** A unit spent to readiness 0, and every unit of a side that withdrew, steps one tile
 away from its enemies — to a neighbour a march can reach, land, never a foe's tile, preferring
 ground outside the province and then its own nation's — loses morale once, and leaves every battle
-it was in. A unit with nowhere to go stays put, out of the fight. The side's strength reading is
-then re-read over the units still in it.
+it was in. **A unit with nowhere to go is encircled, and loses every soldier (Ben, 2026-11-27).**
+Beaten — spent, or leaving with its side's withdrawal — with no neighbour to fall back to, its
+count goes to 0 where it stands. Its men are counted in that day's losses, in the battle record
+and in what sentiment weighs. A unit in the surf of a contested landing falls back on its
+transport instead, and is never encircled. The side's strength reading is then re-read over the
+units still in it.
 
 **Withdrawal** is `request_withdraw(w, actor, tile, against)`, the battle named by its defended
 tile. `against` names the fight, because a nation can be in more than one battle over one tile;
@@ -1889,8 +1893,9 @@ a march (Ben, 2026-11-25):** the attacking stack walks the hop at its class's pa
 the battle ends, drawn as any other glide, and the march rules apply to it. A stack that steps onto
 the tile first is met as any march meets it. A unit in the surf of a contested landing comes ashore at
 once instead: it stands on its ship's water tile, and its step is the landing. The advance
-never puts two nations on one tile: a defender with nowhere to retreat stays put, and the attacking
-stack then stays where it stood. `world::province_holder` is what tracks *who currently holds a province*
+never puts two nations on one tile: while another nation's unit with men still stands there, the
+attacking stack stays where it stood. A beaten defender with nowhere to retreat does not stay — it
+is encircled and destroyed (§ Retreat). `world::province_holder` is what tracks *who currently holds a province*
 across battles (BL-569, province holder): seeded at generation from the territorial plurality,
 moved by a decisive battle's `field_held_by`, and left untouched by a stalemate (which a saved
 battle alone can carry). **A won battle
@@ -2314,7 +2319,8 @@ it. B10–B11: a battle that fought emits a dispatch naming the fight, rounds/ma
 seed; a concluded dispatch names who held the field after the record is gone. B12: the three
 withdrawal terms sum to the total and **the quote matches the charge**. B13: twin worlds emit
 byte-identical dispatch sequences and stay identical. B14: every phase produces a line. B18: a spent
-unit retreats one marchable tile and leaves the fight, losing morale. B19: the winner gains morale,
+unit retreats one marchable tile and leaves the fight, losing morale; B18e-h: one walled in on
+every side loses every soldier where it stands, and the day's record counts them. B19: the winner gains morale,
 the loser loses it. B20: out of contact readiness climbs toward morale, never above it, and morale
 moves toward supply either way, a day's recovery at a time. B21: a world of fully supplied units
 at full readiness and morale hashes as it did; an unsupplied one moves. B22: a unit in two battles
