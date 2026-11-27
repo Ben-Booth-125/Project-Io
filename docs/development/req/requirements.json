@@ -8680,7 +8680,7 @@
    "difficulty": 3,
    "importance": "A",
    "evaluated_difficulty": 3,
-   "status": "open",
+   "status": "complete",
    "written": "2026-11-25",
    "requirements": [
     {
@@ -8735,8 +8735,8 @@
      "id": "R7",
      "text": "Every surface that prints a land unit's count names its element (men, tanks, guns, launchers), and the military ledger's recruit refusal reads the new numbers.",
      "kind": "visual",
-     "status": "pending",
-     "evidence": "GUI builds (build_app.bat BUILD_OK). Live click on the unit card, group element and military ledger owed: the element nouns are untested in the running app.",
+     "status": "complete",
+     "evidence": "GUI builds (build_app.bat BUILD_OK). Live click on the unit card, group element and military ledger owed: the element nouns are untested in the running app. LIVE CLICK PASSED 2026-11-27 (Ben, release build, seed 22 folded save): unit men in thousands, sub-unit splits by class.",
      "verified": "2026-11-25"
     }
    ]
@@ -8806,7 +8806,7 @@
    "difficulty": 4,
    "importance": "A",
    "evaluated_difficulty": 4,
-   "status": "open",
+   "status": "complete",
    "written": "2026-11-26",
    "requirements": [
     {
@@ -8837,25 +8837,133 @@
      "id": "R4",
      "text": "The glide never sets out toward a contested hop, and a glide that stops short eases back to its tile.",
      "kind": "visual",
-     "status": "pending",
-     "evidence": "Built (owners_on/foreign_on skip a contested hop; s_glide_ease eases a stopped glide back). Live check owed: Ben declined computer-use access 2026-11-26.",
+     "status": "complete",
+     "evidence": "Built (owners_on/foreign_on skip a contested hop; s_glide_ease eases a stopped glide back). Live check owed: Ben declined computer-use access 2026-11-26. LIVE CLICK PASSED 2026-11-27 (Ben, release build, seed 22 folded save): the attacker held its tile, no glide toward the contested hop.",
      "verified": "2026-11-26"
     },
     {
      "id": "R5",
      "text": "The battle mark draws at the midpoint of the attacker-defender edge, one per battle; a press selects the battle and toggles the viewer on the player's own fight; a rival's opens the card alone.",
      "kind": "visual",
-     "status": "pending",
-     "evidence": "scripts/verify/battle_viewer.lua (mark off the tile centre, press opens, second press closes, third reopens) passes 2026-11-26: mark 28.9 px off the defended centre; the popup opens beside the mark so the re-press reaches it. Live click owed.",
+     "status": "complete",
+     "evidence": "scripts/verify/battle_viewer.lua (mark off the tile centre, press opens, second press closes, third reopens) passes 2026-11-26: mark 28.9 px off the defended centre; the popup opens beside the mark so the re-press reaches it. Live click owed. LIVE CLICK PASSED 2026-11-27 (Ben, release build, seed 22 folded save): the edge mark opened the viewer beside it; a second press closed it.",
      "verified": "2026-11-26"
     },
     {
      "id": "R6",
      "text": "The viewer: header, the two sides' sub-unit blocks in three states, the timeline with both readiness curves and dug-in shading, play 1 or 5 days/s, step, scrub, the figures with quote_withdrawal; replays the record; a concluded fight stays open on its last day.",
      "kind": "visual",
-     "status": "pending",
-     "evidence": "scripts/verify/battle_viewer.lua captures battle_viewer_mid (day 6 of 6, one sub-unit fallen back) and battle_viewer_concluded (day 60 of 60, Ended line, all ten fallen back) inspected 2026-11-26. Live click (open, scrub, close by re-press) owed.",
+     "status": "complete",
+     "evidence": "scripts/verify/battle_viewer.lua captures battle_viewer_mid (day 6 of 6, one sub-unit fallen back) and battle_viewer_concluded (day 60 of 60, Ended line, all ten fallen back) inspected 2026-11-26. Live click (open, scrub, close by re-press) owed. LIVE CLICK PASSED 2026-11-27 (Ben, release build, seed 22 folded save): header, sub-units, readiness curves, dug-in shading, scrub, play and step.",
      "verified": "2026-11-26"
+    }
+   ]
+  },
+  {
+   "brief": "subunit-targeting",
+   "title": "BL-1752 - Sub-unit targeting: drawn targets, a fallen-back sub-unit neither fires nor is fired at (MILITARY.md § Battles, 'Sub-units')",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A fallen-back sub-unit fires nothing and is not fired at while its side holds a line; a side whose whole line has fallen back breaks that day.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10c (fallen-back untouched while a line stands), C10l (half the line out deals less, and some), C10d (spent exactly when the line is empty).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R2",
+     "text": "Each shot draws its target off the battle's seed, round, side and shooter: the same battle lands on the same sub-units every time, another seed spreads it elsewhere, and a world replays byte-identically.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10e, C10e2, C10c2 (the shots spread across the line); world_determinism all pass; save_roundtrip all pass (no new state: the draw reads stream_seed).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R3",
+     "text": "Conservation is exact: a unit's elements are its sub-units', its readiness their reading, and men removed equal the losses reported.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10b; battle_engagement_harness B5a-c.",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R4",
+     "text": "The target lengths hold with ten sub-units a unit: parity 30-60 days, 2:1 about 30, 3:1 about 15.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10a TARGET: parity 51, 1.5:1 91, 2:1 34, 3:1 13 days (after the cold review's reference-men weighting); C4 TARGET rows unchanged; move_by_days all pass. No retune needed.",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R5",
+     "text": "Recon still decides what lands: a blind attack lands nothing on day 1, and a stealthier unit is hit less.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "land_recon_harness all pass (R2b, R6c: 4094 plain vs 3597 in plates).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R6",
+     "text": "The battle viewer shows the spread: part-spent sub-units across a unit, not a front-first wall.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "scripts/verify/battle_viewer.lua passes on the rebuilt app 2026-11-27: battle_viewer_concluded shows the defender's ten sub-units each part-spent (the spread) and the attacker's line all fallen back, concluded after 43 days. Live click owed."
+    }
+   ]
+  },
+  {
+   "brief": "battle-join-flank",
+   "title": "BL-1753 - Battles take joiners; two edges flank; a unit fights in several battles (MILITARY.md § Battles)",
+   "difficulty": 3,
+   "importance": "A",
+   "evaluated_difficulty": 3,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "An attacker ordered onto a tile its nation is already fighting over joins that battle and its attacking stack, opening no second battle.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "battle_engagement_harness B24a, B24g (a stack beside the tile from the opening day joins the attacking stack when ordered in; cold review); B3a-b (the pair rule) unchanged.",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R2",
+     "text": "A defending-nation unit arriving on the defended tile joins the defence.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "battle_engagement_harness B24b; B24h (a spent defender pinned on the tile is not drawn back in; cold review).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R3",
+     "text": "While the attack holds two or more edges, the defender loses 30% more readiness to the same fire, and no more men; it does not stack.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10m (x1.299), C10n (men equal over five days); battle_engagement_harness B24c through run_battles (18 vs 23 a day).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R4",
+     "text": "A unit already fighting that is attacked fights both battles; its one set of sub-units carries the wear of each.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "battle_engagement_harness B24d (defender in two), B24e (an attacker attacked on its own tile), B24f (982 in one battle vs 965 in two).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R5",
+     "text": "In the live app a late joiner appears in the viewer mid-fight, and a flanked fight reads faster on the defender's curve.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Live click owed."
     }
    ]
   }

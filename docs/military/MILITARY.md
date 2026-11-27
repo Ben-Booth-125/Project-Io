@@ -68,12 +68,13 @@ forces over a tile, fought round by round until a side breaks or withdraws, with
 production caller is `run_battles` (§ Battles); `tools/verify/campaign_battle_harness.cpp`
 asserts it in isolation.
 
-**A battle has no randomness** (Ben, 2026-10-29; § Battles): no draw, no swing, no per-battle
-roll, so the same forces on the same ground with the same supply fight the same battle, and the
-same save replays it. The battle's identity is still folded into a **seed** —
-`campaign_battle_identity`, `{attacker, defender, tile, tick, world_seed}`, the pair packed in role
-order — but nothing in the fight reads it: it only varies the wording of the battle's phase lines
-(§ Dispatches and the card). `world_seed` is the province partition's seed — `world` carries none
+**A battle draws only where a shot lands** (Ben, 2026-11-27, overturning 2026-10-29's "no
+draw"; § Battles, "Sub-units"): each sub-unit in the line picks the enemy sub-unit it fires at by a
+draw. There is no swing and no per-battle roll: a side's totals are arithmetic, and only where they
+land is drawn. The battle's identity is folded into a **seed** — `campaign_battle_identity`,
+`{attacker, defender, tile, tick, world_seed}`, the pair packed in role order — and every draw is a
+pure function of that seed, the round and the shooter, so the same save replays the same battle. The
+seed also varies the wording of the battle's phase lines (§ Dispatches and the card). `world_seed` is the province partition's seed — `world` carries none
 of its own, and the partition's is stable for the world's lifetime.
 
 **The span is modelled explicitly.** `begin_campaign_battle` opens a fight and resolves nothing;
@@ -85,10 +86,9 @@ window is a real window rather than a parameter pretending to be one.
 plan. It adds no rules of its own, so a scripted run and a stepped one resolve identically; its one
 extra is a ten-year round budget, so a scripted harness run always returns. The live daily pass has no cap.
 
-**Each round.** Every participating unit deals its hits by the soft/hard arithmetic (§ The
-campaign force model), with **no draw and no swing** (Ben, 2026-10-29: battles carry no
-randomness). A side breaks when its units' readiness is spent, not at a strength
-threshold.
+**Each round.** Every sub-unit in the line deals its hits by the soft/hard arithmetic (§ The
+campaign force model), with **no swing**; the only draw is each shot's target (Ben, 2026-11-27).
+A side breaks when none of its sub-units stands in the line, not at a strength threshold.
 
 Tuning lives in `campaign_battle_params`, as data, on the `corp_ai_params` precedent:
 
@@ -154,10 +154,12 @@ other for as long as the attacker presses: that is the stalemate, and its price 
 networks pay to keep it. A battle that leaves the near-parity band leaves entrenchment, and fights
 on at the ordinary rate.
 
-**A battle has no randomness (Ben, 2026-10-29: "Let's not add battle randomness … remove the swing
-too").** No per-round swing and no per-battle roll: the same forces on the same ground with the same
-supply fight the same battle, every time. A long battle between unequal forces is therefore
-predictable, and that is accepted: what keeps a fight open is entrenchment and supply, not a draw.
+**A battle has no swing (Ben, 2026-10-29: "remove the swing too"), and draws only its targets
+(Ben, 2026-11-27).** No per-round swing and no per-battle roll: a side's damage each day is the same
+arithmetic on the same forces, ground and supply. Which enemy sub-unit each shot lands on is drawn
+from the battle's seed (§ Battles, "Sub-units"), so two battles on the same inputs spread their
+damage differently but replay exactly from a save. What keeps a fight open is entrenchment and
+supply, not the draw.
 
 **The target lengths.** Base infantry, one fight a ratio, with no supply recovery
 (`campaign_battle_harness` C4's sweep and its TARGET rows): about **50 days at parity** (the attacker
@@ -182,7 +184,7 @@ dear. Because a battle has no cap, the per-round term is bounded so that a late 
 never costs more men than the side has. Rounds already fought have separately cost their own attrition, so a late exit is expensive
 twice over.
 
-Withdrawing is a decision, not a gamble — no battle step draws at all.
+Withdrawing is a decision, not a gamble — its price draws nothing.
 
 **Who holds the field.** On a withdrawal, the side that stayed holds it, even if it was losing on
 points; ground is held by being on it. Breaking is checked *after* a round resolves, so a routed
@@ -1750,9 +1752,42 @@ garrisons, below.
 **Identity is (tile, attacker, defender)**, the tile being the defended one. A nation pair fights at
 most one battle per tile at a time; two attacks onto one tile in one tick open it once, in the
 direction whose attacker sorts lower — a property of the ids, not of who moved first. A third
-nation attacking the same tile opens its **own** battle rather than joining. **Membership is snapshotted at
-open** — a unit marching in after the first round reinforces nothing — and the participating unit
+nation attacking the same tile opens its **own** battle rather than joining. The participating unit
 ids are stored ascending per side.
+
+**Units join and leave one at a time (Ben, 2026-11-27, overturning "membership is snapshotted at
+open").** A battle is not a fixed pair of stacks; each unit is in it or out of it on its own:
+
+- **An attacker joins by attacking.** A unit of the attacking nation whose march next steps onto the
+  defended tile, out of every other battle and with readiness left, joins the attack that day (a
+  stack that joined beside the tile on the opening day joins the attacking stack the same way)
+  instead of opening a second battle. It joins the attacking stack, so it advances with it if the
+  field is won. Its march stops on its own tile, as any attack's does (§ Marching).
+- **A defender joins by arriving.** Every unit of the defending nation standing on the defended
+  tile with readiness left is in the defence, so one that steps onto it joins the defence that day.
+  A spent unit pinned there with nowhere to retreat is not drawn back in. Its own nation's
+  tile is never a foreign one, so the march takes it there as any march.
+- **Only units ordered into the fight join.** An idle unit beside the tile joins only on the day
+  the battle opens (the adjacent stacks of ruling 1); after that, standing next to a battle joins
+  nothing.
+- **A unit leaves alone.** A unit whose line is empty retreats on its own (§ Retreat, below) while
+  the rest of its side fights on. A side breaks only when none of its units has a sub-unit in the line.
+
+**A unit can be in several battles at once (Ben, 2026-11-27: "important for larger fronts").** A
+unit already fighting that is then attacked does not leave its first battle: a new battle opens over
+the tile it stands on, and it defends there too, as every unit on a defended tile does. Its
+sub-units are one record, held on the unit, so the readiness and men it loses in one battle are gone
+in the other, the same day. It fires in each battle it is in. It retreats from all of them at once
+when its line empties (§ Retreat). An attacking unit opens or joins only one attack at a time; only
+being attacked adds a battle.
+
+**Flanking (Ben, 2026-11-27).** Each attacking unit fights across one **edge** of the defended tile:
+the side its own tile shares with it. **While the attack holds two or more edges, the defender is
+flanked**, and every point of readiness the attacker's fire spends on it costs **30% more**
+(`flank_readiness_permille`, 1300). The bonus is on readiness only, never on deaths. It does not
+stack: three edges flank as two do. It is read each day from where the attacking units in the fight
+stand, so it holds exactly as long as a unit stays on a second edge, and it ends the day that unit
+leaves.
 
 **Who can fight.** A battle opens only where the attacker has a unit with readiness left and an
 attack to make; the defender need only have men standing — spent defenders are caught and overrun.
@@ -1763,57 +1798,72 @@ unit is weaker with no second mechanism. The round reads no doctrine and no seas
 stage recovers order explicitly: candidates are sorted by (tile, attacker, defender) before any
 battle opens; `world::battles` is kept in that order (`battle_order_less`); unit ids are ascending;
 the terrain pick is an argmax broken by tile id; and no stage consumes a draw outside
-`step_campaign_battle`. `state_hash` folds the battle list.
+`step_campaign_battle`, whose only draws are each shot's target (§ Sub-units). `state_hash` folds the battle list.
 
-**Per-unit hits.** The round kills men across a side's fighting units in proportion to their men —
-floor shares, then the remainder one man at a time in ascending unit id, integer arithmetic
-throughout — and spends each one's readiness by its share of the hits. The pass copies the men and
-readiness back to the units, so **conservation is exact**: men removed equal the losses the pass
-reports. Losses land per round batch, so a battle weakens units while it runs, which is what makes
+**Per-unit hits.** The round's damage lands sub-unit by sub-unit (§ Sub-units, below), in integer
+arithmetic throughout. The pass copies each unit's elements and readiness back from its sub-units,
+so **conservation is exact**: men removed equal the losses the pass reports. Losses land per round batch, so a battle weakens units while it runs, which is what makes
 a mid-fight withdrawal a real decision.
 
 ### Sub-units (Ben, 2026-11-25)
 
-**The day's totals are today's; only where they land is discrete.** A side's raw hits, its
-absorb, the ground, the rout and entrenchment terms and the day's landed damage are computed per
-side exactly as above. What changes is the split onto the target. The side-level split between
-units stays as it is (by men seen). Inside a unit, the damage lands on its **sub-units in line
-order** rather than spread across all its men:
+**A sub-unit is the grain of fire (Ben, 2026-11-27).** A side's absorb, the ground, the rout and
+entrenchment terms and the day's landed damage are computed per side exactly as above, from the
+side's raw hits. Those raw hits are the sum of what its **sub-units in the line** fire, and the
+day's landed damage is shared back out to them by what each fired:
 
 - **The line.** A unit's sub-units (its class's count, § The unit model) stand in index order. Every sub-unit with readiness above
   zero is *in the line*; the lowest-index one in the line is its **front**.
-- **Readiness lands front first.** The unit's share of the day's readiness damage spends its front
-  sub-unit's readiness. When that reaches zero, the remainder carries to the next sub-unit in the
-  line, and so on. Readiness is priced per reference man as it is now (`readiness_cost`), so emptying one
-  sub-unit costs its share of what emptying the unit costs. The unit's mean readiness
-  therefore falls by exactly what it fell by before.
+- **Each sub-unit in the line fires once a round.** Its hits are its own elements' share of its
+  unit's, scaled by the unit's morale, supply and ground as a unit's are. A **fallen-back sub-unit
+  fires nothing.** So a side's fire falls as its line thins, and a losing side loses faster.
+- **Each shot carries its share of the side's day.** The side's landed damage is scaled by the
+  visible share of the enemy (§ Recon) and split into readiness and deaths as before, and each shot
+  carries the share of both that matches what it fired. The shares sum exactly to the side's day.
+- **Each shot picks one enemy sub-unit in the line, by a draw.** The pool is every sub-unit in the
+  line on the whole enemy side, in ascending unit id and then index order. Each is drawn in
+  proportion to the reference men in it that the enemy sees — its elements, times what each element
+  counts, times its unit's visible share — so a full sub-unit is hit more often than a depleted one,
+  a class's sub-units soak fire by the men they hold rather than by their count, a unit half seen is
+  hit half as often and one unseen is never hit. A fallen-back sub-unit is never a target. The shot
+  spends that sub-unit's readiness, then kills its elements.
+- **A shot retargets.** If the shot empties its target's readiness and has damage left, the rest
+  redraws among the sub-units still in the line, and again, until it is spent or the line is empty.
+  Deaths land on the sub-unit the readiness damage last reached; what that sub-unit cannot hold
+  redraws the same way. Once the line is empty, the deaths still to land fall on the sub-units left
+  standing, by the same draw: the day a side breaks costs it the men the day dealt.
 - **A sub-unit at zero readiness falls back.** It leaves the line, but stays with its unit on its
-  tile, in the battle. It fires as before (below) but takes no readiness damage.
-- **Deaths land front first too.** The unit's share of the day's deaths, in elements, falls on its front
-  sub-unit, then the next in the line. Where none is in the line, deaths fall on its fallen-back
-  sub-units in index order (the overrun, as now). Each element lost takes the unit's readiness with it, so
-  the deaths leave the unit's readiness where it was; what the sub-unit cannot pay is spent front first.
-  **A sub-unit with no elements left is destroyed.** The
-  sub-unit carries keep their meaning: what does not make a whole point of readiness or a whole man
-  carries to the next day.
-- **A unit is spent when its line is empty.** That is the same state as readiness zero today, so
-  it retreats exactly as it does now (§ Retreat, below). A side whose units' lines are all empty is
-  broken that day.
+  tile, in the battle. It is not fired at and does not fire. **A sub-unit with no elements left is
+  destroyed.**
+- **Readiness is priced per reference man as it is now** (`readiness_cost`), so emptying one
+  sub-unit costs its share of what emptying the unit costs. What does not make a whole point of
+  readiness or a whole man carries in its unit to the next day.
+- **A unit is spent when its line is empty.** It retreats on its own (§ Retreat, below). A side
+  whose units' lines are all empty is broken that day. **The overrun** is the one case a fallen-back
+  sub-unit is hit: a battle opened on a defender with no line at all lands its first day's deaths
+  across the defender's sub-units in index order, and the defender breaks that day.
 - **Entrenched recovery rallies.** On a dug-in day, a unit's recovery goes first to its
   highest-index fallen-back sub-unit, returning it to the line once its readiness is above zero.
   What is left goes to the sub-units in the line, from the back. Its total is today's recovery.
   Out of contact, every sub-unit recovers by the out-of-contact rule (§ Marching) and rejoins the
   line.
-- **Fire is today's.** A unit's hits are its men's, in line or fallen back, scaled as now. Its
-  sub-units are where those hits *come from* on the viewer. They are not a second source of hits.
 - **Refit fills the emptiest first.** Recruits a unit regains go to its lowest-manned sub-unit,
   ties to the lowest index, and a destroyed sub-unit is re-formed by them. A unit refits only out
   of battle, as now.
 
-Nothing here draws: targeting is the line order, a property of the indices. So the rule stays
-inside the battle's determinism (§ What makes it deterministic). The per-side totals are untouched,
-so the calibration above stays what it is. The rule changes only how a unit's state is held — ten
-readiness values instead of one.
+**The draw.** Each target is drawn from the battle's seed, the round, the firing side, the shooter's
+unit id and index, and a redraw counter, through one mixing function. It reads no other state and
+advances nothing saved, so the battle stays inside its determinism (§ What makes it deterministic)
+and a save replays it exactly. A unit's readiness is the mean over its sub-units' readiness, held
+by them — rounded down, and never below 1 while any sub-unit holds the line — and the unit's figure
+is never spread back over them in battle.
+
+**The lengths hold (Ben, 2026-11-27: "retune to hold 30 and 15 days").** A thinning line fires
+less, which shortens a fight, but the readiness a fight spends is what decides it, and the spread
+shots spend it at the same daily rate. Rifle units of ten sub-units fight the target lengths with
+the round's damage and the rout term unchanged (`campaign_battle_harness` "C10a TARGET": about 50
+days at parity, 30 at 2:1, 15 at 3:1). The dials stay the ones named above if a later change moves
+them.
 
 **The day's record.** For the battle viewer, the battle keeps one record per day it has fought:
 each sub-unit's readiness, elements and state (in line, fallen back, destroyed), each side's

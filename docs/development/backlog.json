@@ -3387,6 +3387,60 @@
     "scripts/verify/battle_viewer.lua"
    ],
    "design": "SELECTION.md § The battle element and § The battle viewer; MILITARY.md § Marching ('An attack never sets out') and § Battles ('The advance is a march'). WORK: (1) run_unit_march reads contact against the next hop daily: a hostile stack there opens the battle with nothing banked; banked progress toward it is dropped. (2) The winner's advance is an ordinary hop from the day after. (3) The glide never sets out toward a contested hop, and eases back if it had. (4) The battle mark draws at the midpoint of the attacker-defender edge; a press selects the battle and toggles the viewer. (5) The viewer popup: header, two sides of ten-tile unit blocks (in line / fallen back / destroyed), no hit arcs, the scrubber with both readiness curves and dug-in shading, play 1 or 5 days/s, step, the figures with quote_withdrawal(). Own fights only. CHECK: move_by_days_harness contact rows; a verify capture of the viewer mid-fight and on its concluded day; a LIVE CLICK on the edge mark (open, scrub, close by re-press)."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: random sub-unit targeting, retreat stops firing, join and flank)",
+   "category": "Military",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/military/MILITARY.md",
+   "requires": [
+    "BL-1749"
+   ],
+   "id": "BL-1752",
+   "short_name": "SUBUNIT_TARGETING",
+   "difficulty": 4,
+   "title": "Sub-unit targeting: each sub-unit in the line fires at a drawn enemy sub-unit; a fallen-back one neither fires nor is fired at",
+   "files": [
+    "src/world/campaign_battle.hpp",
+    "src/world/campaign_battle.cpp",
+    "tools/verify/campaign_battle_harness.cpp",
+    "tools/verify/move_by_days_harness.cpp",
+    "tools/verify/battle_engagement_harness.cpp"
+   ],
+   "design": "MILITARY.md § resolve_campaign_battle ('A battle draws only where a shot lands') and § Battles, 'Sub-units' ('A sub-unit is the grain of fire', 'The draw', 'The calibration holds the lengths'). WORK: (1) side_hits counts only the elements in the line. (2) Each in-line sub-unit is a shot carrying its share of the side's landed damage. (3) Each shot draws one enemy in-line sub-unit off the battle's stream seed, round, side, shooter and a redraw counter; it spends readiness, redraws once its target falls back, and lands deaths on the last target reached. (4) A unit's readiness is its sub-units' reading and is not spread back over them. (5) Retune day_damage and the rout term so 2:1 runs about 30 days and 3:1 about 15. CHECK: campaign_battle_harness C4 TARGET rows, a determinism row (same seed, same battle; a different seed spreads differently), a row that a fallen-back sub-unit fires nothing and takes no hit; move_by_days D6; world_determinism; save_roundtrip."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: random sub-unit targeting, retreat stops firing, join and flank)",
+   "category": "Military",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/military/MILITARY.md",
+   "requires": [
+    "BL-1752"
+   ],
+   "id": "BL-1753",
+   "short_name": "BATTLE_JOIN_FLANK",
+   "difficulty": 3,
+   "title": "Battles take joiners: an attacker ordered onto the tile joins the attack, a defender arriving joins the defence; two edges flank (+30% readiness)",
+   "files": [
+    "src/world/battle_system.hpp",
+    "src/world/battle_system.cpp",
+    "tools/verify/battle_engagement_harness.cpp"
+   ],
+   "design": "MILITARY.md § Battles ('Units join and leave one at a time', 'Flanking'). WORK: (1) open_tile_battles joins an attack onto a tile whose (tile, attacker, defender) battle is in progress to that battle and its attacking stack, the order spent. (2) Each day a defending-nation unit on the defended tile not yet in the defence joins it. (3) run_battles reads the edges the attacking units in the fight hold; two or more flank the defender, and step_campaign_battle raises the readiness the attacker's fire spends on it by flank_readiness_permille (1300), not stacking. CHECK: battle_engagement rows for a late attacker joining, a defender reinforcing, a flank raising the defender's readiness loss by 30% and only readiness; a LIVE CLICK in the viewer that a joiner appears mid-fight."
   }
  ]
 }

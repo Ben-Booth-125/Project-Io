@@ -118,6 +118,11 @@ struct campaign_battle_params
     int rout_ratio_permille = 3000;
     int rout_cap_permille   = 12000;
 
+    /// FLANKING (Ben, 2026-11-27; MILITARY.md § Battles, "Flanking"): while the attack
+    /// holds two or more edges of the defended tile, the readiness its fire spends on
+    /// the defender is x this. Readiness only, never deaths; it does not stack.
+    int flank_readiness_permille = 1300;
+
     /// LIKE FORCES ENTRENCH, AND SUPPLY DECIDES THE STALEMATE (Ben, 2026-10-29;
     /// MILITARY.md § Battles). When neither side out-hits the other by more than
     /// `entrench_ratio_permille` (raw hits, the ground included —
@@ -336,8 +341,8 @@ struct land_combatant
     /// (`unit_entrench_recovery_permille`); 0 for a caller that models none.
     int               entrench_recovery = 0;
     /// BL-1453 (cold review): the sub-unit remainders carried day to day - readiness
-    /// in (milli-hits x 1000) against men x readiness_cost, men in milli-hits against
-    /// hp_cost. Built from and written back to the unit (`unit_component::
+    /// in (milli-hits x 10^6) against one element's reference milli-men x readiness_cost
+    /// (BL-1752: one sub-unit pool point), men in milli-hits against hp_cost. Built from and written back to the unit (`unit_component::
     /// battle_ready_carry` / `battle_hp_carry`, saved).
     int64_t           ready_carry = 0;
     int64_t           hp_carry    = 0;
@@ -390,6 +395,12 @@ inline int sub_unit_readiness(const sub_unit_state& s)
 ///     then the rest from the back. @p level instead sets every sub-unit to @p readiness
 ///     (out of contact, every sub-unit recovers and rejoins the line).
 void reconcile_sub_units(std::vector<sub_unit_state>& subs, int count, int readiness, int n, bool level);
+
+/// BL-1752: a unit's readiness as its sub-units hold it - their pools' mean over their
+/// elements, floored, and at least 1 while any sub-unit stands in the line. 0 when the
+/// line is empty. A readiness equal to this is the sub-units' own, and reconciling with
+/// it leaves their spread alone.
+int sub_units_readiness(const std::vector<sub_unit_state>& subs);
 
 /// BL-1749: one unit in one day's record - its side (0 attacker, 1 defender) and its
 /// sub-units as the day ended.
@@ -628,12 +639,16 @@ campaign_battle_state begin_campaign_battle(const campaign_battle_identity&    i
 /// round deals nothing and absorbs nothing — its spent units are overrun, the
 /// enemy's hits landing on them in full — and is broken. Returns false once the
 /// battle is over (@p st.end set), at which point further calls are no-ops.
-/// Consumes NO draw (Ben, 2026-10-29: battles carry no randomness): the round is
-/// the deterministic arithmetic of its inputs.
+/// BL-1752 (Ben, 2026-11-27): the side totals are the deterministic arithmetic of its
+/// inputs; the one draw is where each sub-unit's shot lands, off @p st.stream_seed, the
+/// round and the shooter, so a replay fights the same battle. @p defender_flanked: the
+/// attack holds two or more edges of the defended tile, and the readiness its fire
+/// spends on the defender costs `flank_readiness_permille`.
 bool step_campaign_battle(campaign_battle_state&        st,
                           std::vector<land_combatant>&  attacker,
                           std::vector<land_combatant>&  defender,
-                          const campaign_battle_params& params = {});
+                          const campaign_battle_params& params = {},
+                          bool                          defender_flanked = false);
 
 /// Break off. The withdrawing side pays the three-term parting cost IN MEN —
 /// `quote_withdrawal`'s total, per-mille of its standing men, floor shares then

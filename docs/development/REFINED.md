@@ -1,5 +1,28 @@
 # REFINED — active worklist
 
+## BL-1753 (battle join and flank) — opened 2026-11-27
+
+Ben, 2026-11-27: units join and leave a battle one at a time; a flank costs the defender 30% more
+readiness; a unit can be in several battles, its sub-units shared. Requirements: battle-join-flank.
+
+- [x] A late attacker joins the battle and its attacking stack; a defender arriving joins the defence.
+- [x] The edges the attack holds, read daily; two or more flank (flank_readiness_permille 1300).
+- [x] A unit in two battles: harness rows for both roles and the shared wear.
+- [ ] Live click: a joiner in the viewer mid-fight.
+
+## BL-1752 (sub-unit targeting) — opened 2026-11-27
+
+Ben, 2026-11-27: each sub-unit fires at a drawn enemy sub-unit in the line; a fallen-back one stops
+firing and is never a target; a side breaks when its whole line has fallen back. Overturns
+2026-10-29's no-draw. Requirements: subunit-targeting.
+
+- [x] side_hits counts the line only; shots carry exact shares of the side's day.
+- [x] The seeded draw, weighted by the target unit's visible share; retargeting; deaths on the last target.
+- [x] A unit's readiness is its sub-units' reading; reconcile keeps their spread.
+- [x] C10 re-expressed for the new rule; lengths hold without a retune.
+- [x] Verify capture of the viewer on the rebuilt app (battle_viewer.lua passes).
+- [ ] Live click: the spread in the viewer.
+
 ## BL-1750 (battle viewer) — opened 2026-11-26
 
 Ben, 2026-11-25: an attack never sets out; the contact edge carries a battle mark whose press opens a
@@ -10,7 +33,7 @@ viewer of the fight, sub-unit by sub-unit. Requirements: battle-viewer.
 - [x] The glide never sets out toward a contested hop; a stopped glide eases back.
 - [x] The battle mark on the contact edge; a press selects the battle and toggles the viewer.
 - [x] The viewer popup, fed by the record and the concluded dispatch.
-- [ ] Harnesses, verify script, ACTIONS entries, cold review, live click. (All done but the live click, owed.)
+- [x] Harnesses, verify script, ACTIONS entries, cold review, live click (passed 2026-11-27).
 
 ## BL-1749 (sub-unit battles) — opened 2026-11-25
 
@@ -34,7 +57,7 @@ item draws stay per unit, the people grow. Requirements: land-unit-establishment
 - [x] Per-head economy readers go through reference men (upkeep, fills, refill kit, LP, AI running cost, strength).
 - [x] The round weights men by reference; outside damage converts reference men to elements.
 - [x] Save: v102 records class-sized units; an older stream counts reference men (pools not scaled).
-- [x] UI names elements; ACTIONS.json hire_unit entry. Live click owed (R7).
+- [x] UI names elements; ACTIONS.json hire_unit entry. Live click passed 2026-11-27 (R7).
 - [x] Harnesses: combat invariance, costs, recruits, save round trip, determinism; cold review.
 
 ## BL-1747 (virtual playtest recorder) — opened 2026-11-25

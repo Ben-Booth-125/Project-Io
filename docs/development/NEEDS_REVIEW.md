@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*130 entries — 73 open, 57 resolved.*
+*131 entries — 74 open, 57 resolved.*
 
 ---
 
@@ -823,6 +823,17 @@ You ruled: 1000-man units (population draw changes, costs and item draw do not);
 > **Recommendation:** Accept as written
 
 *Files: `docs/military/MILITARY.md`, `docs/ui/SELECTION.md`*
+
+### NR-1271 — Drawn targets, joiners, flanks and multi-battle units: the calls I made inside your rulings
+*decision · raised 2026-11-27 · from combat and battle viewer design session (BL-1752 (sub-unit targeting), BL-1753 (battle join and flank))*
+
+You ruled: a seeded draw picks each shot's target among the enemy's in-line sub-units; a fallen-back one neither fires nor is fired at, and a side breaks when its whole line has fallen back; units ordered in join on either side; a flank is any edge no attacker holds, +30% readiness on all attacker fire while held, no stacking; and a unit can be in several battles, its sub-units shared. I wrote these to make it whole, in MILITARY.md § Battles. (1) FLANK READING: the defender is flanked while the attacking units in the fight stand on two or more edges, read daily. That counts a stack beside the tile that joined on the opening day as a flank too, not only a later joiner. (2) VISIBILITY: the side's day is scaled by the enemy's visible share as before, and a sub-unit is drawn in proportion to its unit's visible share, so a half-seen unit is hit half as often; per-shot scaling instead lost most of each shot to rounding. (3) A DEFENDER JOINS whatever else it fights: every defending unit on the defended tile is in the defence, matching ruling 1's defending stack. (4) A UNIT IN TWO BATTLES FIRES IN FULL IN EACH, as the defending stack always has; it is worn in both. (5) NO RETUNE: with ten sub-units the lengths hold unchanged (parity 51 days, 2:1 34, 3:1 13), so day_damage and the rout term stay. (6) AN ATTACKER opens or joins only one attack at a time; only being attacked adds a battle. (7) TARGET WEIGHT (cold review): a sub-unit is drawn by the reference men in it the enemy sees, not one ticket per sub-unit. Uniform tickets made a 10-sub-unit rifle unit soak about twice the fire per man of a 5-sub-unit tank unit, and a depleted sub-unit as likely a target as a full one. (8) THE BREAKING DAY: deaths left when the line empties land on the sub-units still standing rather than being dropped.
+
+**Why it matters.** (1) decides whether a stack waiting beside the tile when the fight opens already flanks; (4) decides whether holding a unit at a junction of two fronts doubles its fire, which favours wide fronts. (7) is the literal reading of 'randomly fires at one opponent' versus fire that finds men.
+
+> **Recommendation:** Keep both as built: they are the legible readings, and the harness rows (campaign_battle C10m, battle_engagement B24c, B24f) will move with either change.
+
+*Files: `docs/military/MILITARY.md`, `src/world/campaign_battle.cpp`, `src/world/battle_system.cpp`*
 
 ---
 
