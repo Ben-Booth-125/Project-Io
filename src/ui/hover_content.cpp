@@ -12,6 +12,8 @@
 #include "world/sea_combat.hpp"
 #include "world/air_combat.hpp"
 #include "world/components.hpp"
+#include "world/economy_system.hpp" // k_workers_per_labour_unit: workers, not units
+#include "format.hpp"
 #include "world/resource_names.hpp"
 #include "world/recipe_registry.hpp" // the processing card names its recipe
 #include "world/logistics.hpp" // landform_logistics_cost — the landform's real cost (BL-232)
@@ -276,7 +278,9 @@ void hover_building_detail(const world& w, const recipe_registry* reg,
     // Stat line 2: workforce (proxy for output rate).
     {
         char wf[32];
-        std::snprintf(wf, sizeof wf, "{lab} %.0f%%", static_cast<double>(b.workforce_assigned) * 100.0);
+        // People, not units (Ben, 2026-11-25): a labour unit is a thousand workers.
+        std::snprintf(wf, sizeof wf, "{lab} %s",
+                      fmt::abbreviate(static_cast<double>(b.workforce_assigned) * k_workers_per_labour_unit).c_str());
         glyph_text(wf);
     }
 

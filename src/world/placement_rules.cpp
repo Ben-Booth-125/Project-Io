@@ -7,6 +7,7 @@
 #include "world/space_assets.hpp"    // space_home_body_of (BL-1604: the Ice Extractor gate)
 #include "world/space_tech_keys.hpp" // space_keys::ice_extractor
 #include "world/world.hpp"
+#include "world/population_generation.hpp" // k_population_for_scale (BL-1749: the promotion thresholds)
 
 #include <algorithm>
 
@@ -40,6 +41,12 @@ const char* placement_reason_text(placement_reason r)
         case placement_reason::foreign_ground: return "A road may cross a border, but not run on past it - this ground is not your nation's";
         case placement_reason::not_own_ground: return "A nation builds only on its own ground - this tile is not your nation's";
         case placement_reason::site_under_construction: return "A building is already under construction on this tile - one site at a time";
+        case placement_reason::centre_at_top: return "This centre is a Metropolis - there is no tier above it";
+        case placement_reason::centre_short_of_heads: return "This centre has not reached the next tier's population";
+        case placement_reason::province_centre_short: return "The province's centre has no people to spare for a new Outpost";
+        case placement_reason::promotion_under_way: return "This centre's promotion is already under way";
+        case placement_reason::centre_tier_held: return "This centre has already reached this tier";
+        case placement_reason::centre_tier_ahead: return "A centre rises one tier at a time - promote it to the tier below first";
     }
     return "Cannot build here";
 }
@@ -299,6 +306,7 @@ placement_result can_place(const tile_component& tc, building_type type, resourc
         case building_type::airbase:              // BL-1449: as the military base — any non-ocean land tile.
         case building_type::bunker:               // BL-1426: any non-ocean land tile; one to a tile (world level).
         case building_type::missile_silo:         // BL-1643: any non-ocean land tile of the nation's own ground.
+        case building_type::centre_works:         // BL-1749: any land tile; its centre gate is world-level.
         case building_type::research_institute:  // BL-332: same shape as military_base — passive,
                                                   // no deposit needed, any non-ocean land tile.
         case building_type::none:
@@ -505,6 +513,69 @@ bool centre_within_radius(const world& w, const tile_component& tc, int radius)
 
 } // namespace
 
+entity_id live_centre_on_tile(const world& w, entity_id tile)
+{
+    entity_id best = null_entity;
+    for (const auto& [cid, ct] : w.population_centre_tile)
+    {
+        if (ct != tile || (best != null_entity && cid >= best))
+            continue;
+        if (const auto pit = w.population_centres.find(cid);
+            pit != w.population_centres.end() && !pit->second.razed)
+            best = cid;
+    }
+    return best;
+}
+
+entity_id province_seed_centre(const world& w, entity_id tile)
+{
+    const uint32_t pid = w.provinces.province_of(tile);
+    if (pid == 0)
+        return null_entity;
+    const province* pr = w.provinces.find(pid);
+    if (pr == nullptr)
+        return null_entity;
+    const entity_id anchor = ::province_anchor_tile(w, *pr);
+    if (anchor == null_entity || anchor == tile)
+        return null_entity;
+    return live_centre_on_tile(w, anchor);
+}
+
+int promotion_tier_at(const world& w, entity_id tile)
+{
+    bool any = false;
+    for (const auto& [cid, ct] : w.population_centre_tile)
+        if (ct == tile && w.population_centres.count(cid) != 0)
+            any = true;
+    if (!any)
+        return 1;
+    const entity_id c = live_centre_on_tile(w, tile);
+    if (c == null_entity)
+        return 0; // razed: it re-settles itself
+    const int scale = w.population_centres.at(c).scale;
+    return scale >= 1 && scale < 5 ? scale + 1 : 0;
+}
+
+int promotion_threshold(const world& w, entity_id tile, int tier)
+{
+    if (tier >= 2 && tier <= 5)
+        return k_population_for_scale[static_cast<std::size_t>(tier - 1)];
+    if (tier != 1)
+        return 0;
+    // A village is seeded by the province's centre from its spare heads: it keeps
+    // its own rung and gives a village's worth.
+    const entity_id seed = province_seed_centre(w, tile);
+    const auto sit = seed != null_entity ? w.population_centres.find(seed) : w.population_centres.end();
+    return sit != w.population_centres.end() ? village_seed_threshold(sit->second.scale)
+                                             : k_population_for_scale[0];
+}
+
+int village_seed_threshold(int seed_scale)
+{
+    return k_population_for_scale[static_cast<std::size_t>(std::clamp(seed_scale, 1, 5) - 1)]
+         + k_population_for_scale[0];
+}
+
 placement_result can_place_site(const tile_component& tc, building_type type, resource_type target)
 {
     // BL-1522 (Ben, 2026-11-10; TILES.md § Water kinds): an Oil Platform stands on SHELF
@@ -520,7 +591,7 @@ placement_result can_place_site(const tile_component& tc, building_type type, re
 placement_result can_place_in_world(const world& w, entity_id tile_id,
                                     building_type type, resource_type target,
                                     float max_reach, entity_id corp,
-                                    placement_gate gate)
+                                    placement_gate gate, bool queueing)
 {
     const auto tc_it = w.tiles.find(tile_id);
     if (tc_it == w.tiles.end())
@@ -621,6 +692,37 @@ placement_result can_place_in_world(const world& w, entity_id tile_id,
         }
     }
 
+    // CENTRE PROMOTION (Ben, 2026-11-25; POPULATION.md § Promotion is a build): the
+    // works need a tier to raise to, reached by headcount alone, and one promotion
+    // to a tile at a time (a site or an order of it).
+    if (type == building_type::centre_works)
+    {
+        const int tier = promotion_tier_at(w, tile_id);
+        if (tier <= 0)
+            return live_centre_on_tile(w, tile_id) != null_entity
+                ? placement_reason::centre_at_top
+                : placement_reason::centre_short_of_heads; // a ruin: it re-settles itself
+        if (tier == 1)
+        {
+            const entity_id seed = province_seed_centre(w, tile_id);
+            const auto sit = seed != null_entity ? w.population_centres.find(seed)
+                                                 : w.population_centres.end();
+            if (sit == w.population_centres.end()
+                || sit->second.population < promotion_threshold(w, tile_id, 1))
+                return placement_reason::province_centre_short;
+        }
+        else if (const entity_id c = live_centre_on_tile(w, tile_id);
+                 c == null_entity
+                 || w.population_centres.at(c).population < promotion_threshold(w, tile_id, tier))
+            return placement_reason::centre_short_of_heads;
+        for (const auto& [bid, b] : w.buildings)
+            if (b.type == building_type::centre_works && b.tile == tile_id)
+                return placement_reason::promotion_under_way;
+        for (const world::queued_build& q : w.build_queue)
+            if (q.type == building_type::centre_works && q.tile == tile_id)
+                return placement_reason::promotion_under_way;
+    }
+
     // BL-615 stratum placement gates (POPULATION.md § Strata gate buildings):
     // where the workforce lives decides where some buildings may stand. Checked
     // after the terrain/type reasons (which teach more about THIS tile) and
@@ -701,7 +803,8 @@ placement_result can_place_in_world(const world& w, entity_id tile_id,
     // in the one world-level placement check, so the build door, the scorer's
     // candidates and every preview refuse it alike. Generation is not touched: every
     // generated building stands complete, so no generated tile holds a site.
-    if (tile_has_site_under_construction(w, tile_id))
+    // A queued order waits for the site instead (Ben, 2026-11-25), so `queueing` passes it.
+    if (!queueing && tile_has_site_under_construction(w, tile_id))
         return placement_reason::site_under_construction;
 
     // ONE BUNKER TO A TILE (BL-1426; MILITARY.md § Fortifications): the cover is the
@@ -714,6 +817,11 @@ placement_result can_place_in_world(const world& w, entity_id tile_id,
                 return placement_reason::slot_full; // a decommissioned one gives no cover either
         }
 
+    // A Centre Works stands on no stack and under no province ceiling (Ben, 2026-11-25):
+    // it is the settlement growing, not a building taking the land's room.
+    if (type == building_type::centre_works)
+        return placement_reason::ok;
+
     // Stack ceiling: a tile carries several sites working one deposit, but not
     // without limit. Checked last — a full stack is the least interesting reason
     // to refuse, and the terrain reasons above teach the player more.
@@ -722,9 +830,24 @@ placement_result can_place_in_world(const world& w, entity_id tile_id,
     // combined) against the tile's cap, not per building type — the cap
     // bounds the whole non-extraction stack, which is what fires the urban
     // transform.
-    const int occupancy = (type == building_type::extraction_site)
+    int occupancy = (type == building_type::extraction_site)
         ? buildings_on_tile(w, tile_id, type, target)
         : non_extraction_buildings_on_tile(w, tile_id);
+    // The orders already queued here take their room too (Ben, 2026-11-25: "up to the
+    // tile's room"), counted in the same class the stack counts.
+    int queued_in_province = 0;
+    const uint32_t own_province = queueing ? w.provinces.province_of(tile_id) : 0u;
+    if (queueing)
+        for (const world::queued_build& q : w.build_queue)
+        {
+            if (q.tile == tile_id
+                && (type == building_type::extraction_site
+                        ? (q.type == type && q.target == target)
+                        : q.type != building_type::extraction_site))
+                ++occupancy;
+            if (own_province != 0 && w.provinces.province_of(q.tile) == own_province)
+                ++queued_in_province;
+        }
     if (occupancy >= stack_capacity(tc_it->second, type, target))
         return placement_reason::slot_full;
 
@@ -754,7 +877,7 @@ placement_result can_place_in_world(const world& w, entity_id tile_id,
         // grant), so a full province can always take the depot that would open it up.
         const int ceiling = ::province_building_ceiling(w, province_id);
         const int own     = ::raises_province_ceiling(type) ? k_province_infrastructure_grant : 0;
-        if (ceiling >= 0 && ::province_buildings_standing(w, province_id) >= ceiling + own)
+        if (ceiling >= 0 && ::province_buildings_standing(w, province_id) + queued_in_province >= ceiling + own)
             return placement_reason::province_full;
     }
 
@@ -817,8 +940,10 @@ int non_extraction_stack_cap(terrain_substrate sub, terrain_cover cov)
     // geology the city happens to stand on.
     if (is_water(sub)) // BL-516: every water kind takes nothing
         return 0;
+    // BL-1710 doubled it to 24 (Ben, 2026-11-19); Ben, 2026-11-25: "let's increase the
+    // building cap for population centres by another 20" - 44, the multiplier still over it.
     if (cov == terrain_cover::urban) // Soft-bounded in practice by workforce contention, not this number.
-        return k_tile_capacity_multiplier * 12; // BL-1710: 24 (Ben, 2026-11-19)
+        return k_tile_capacity_multiplier * 22;
 
     int base = 4;
     switch (sub)
@@ -884,7 +1009,8 @@ int non_extraction_buildings_on_tile(const world& w, entity_id tile_id)
     int n = 0;
     for (const auto& [bid, bc] : w.buildings)
     {
-        if (bc.tile == tile_id && bc.type != building_type::extraction_site)
+        if (bc.tile == tile_id && bc.type != building_type::extraction_site
+            && bc.type != building_type::centre_works) // BL-1749: the works take no room
             ++n;
     }
     return n;

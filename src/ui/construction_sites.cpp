@@ -359,7 +359,8 @@ struct site_gate_result
 };
 
 site_gate_result gate_site(const world& w, const recipe_registry& reg, const site_option& o, const recipe* rc,
-                           const placement_gate& gate, entity_id tid, float reach, entity_id actor, float balance)
+                           const placement_gate& gate, entity_id tid, float reach, entity_id actor, float balance,
+                           bool queueing = false)
 {
     site_gate_result out;
     if (rc != nullptr && !recipe_runs_at_tile(w, *rc, tid))
@@ -368,7 +369,7 @@ site_gate_result gate_site(const world& w, const recipe_registry& reg, const sit
         return out;
     }
     const placement_rules::placement_result pr =
-        placement_rules::can_place_in_world(w, tid, o.type, o.target, reach, actor, gate);
+        placement_rules::can_place_in_world(w, tid, o.type, o.target, reach, actor, gate, queueing);
     if (!pr)
     {
         out.why = pr.reason;
@@ -1603,8 +1604,22 @@ const char* construction_fold_of(const recipe_registry& reg, building_type t, st
     case building_type::processing_facility:
         // A Power Plant is infrastructure (Ben, 2026-11-05; SELECTION.md § The tile
         // construction ledger): a grid is what other plants stand on.
-        if (const recipe* rc = reg.get_recipe(recipe_id); rc != nullptr && rc->group == "Power Plant")
-            return "Infrastructure";
+        if (const recipe* rc = reg.get_recipe(recipe_id); rc != nullptr)
+        {
+            if (rc->group == "Power Plant")
+                return "Infrastructure";
+            // MILITARY EQUIPMENT (Ben, 2026-11-25: "A lot of the buildings in processing can
+            // be put into the header 'Military Equipment'"): the seven Arms Works that make
+            // the kit goods (PRODUCTION.md § One building per product), and the Ordnance
+            // Works that makes every unit's ammunition (MILITARY.md § Carried supplies).
+            static constexpr const char* k_equipment[] = {
+                "Small Arms Works", "Armoured Vehicle Works", "Artillery Works", "Guided Weapons Works",
+                "Drone Works",      "Airframe Works",         "Hull Works",      "Ordnance Works",
+            };
+            for (const char* g : k_equipment)
+                if (rc->group == g)
+                    return "Military Equipment";
+        }
         return "Processing";
     case building_type::military_base:
     case building_type::airbase:
@@ -1612,6 +1627,7 @@ const char* construction_fold_of(const recipe_registry& reg, building_type t, st
     case building_type::orbital_defence_battery: // BL-1599
     case building_type::missile_silo:        // BL-1643
     case building_type::research_institute:  return "Military";
+    case building_type::centre_works:        return "Population Centres"; // BL-1749: one row per tier
     default:                                 return "Infrastructure";
     }
 }
@@ -2395,6 +2411,194 @@ void draw_site_finder(world& w, const recipe_registry& reg, ui_state& ui)
         }
     ImGui::EndTable();
     ImGui::PopStyleVar();
+}
+// ── THE TILE CARD'S BUILD HERE LIST (Ben, 2026-11-24; SELECTION.md § The tile element's
+// layout, item 4): "use the third section for a list of constructible buildings". The
+// finder's options, the door's gates on ONE tile, the finder's quote - nothing new is
+// estimated here, so the card and the finder read one Net.
+namespace {
+
+/// How the finder keys a building: an extraction site by its good, a processing facility
+/// by its recipe, anything else by its type alone.
+std::tuple<int, int, int> build_option_key(building_type t, resource_type target, std::uint16_t recipe)
+{
+    return { static_cast<int>(t),
+             t == building_type::extraction_site ? static_cast<int>(target) : -1,
+             t == building_type::processing_facility ? static_cast<int>(recipe) : -1 };
+}
+
+struct tile_build_cache
+{
+    entity_id         tile = null_entity;
+    door_stamp        stamp;
+    float             balance = -1.0f;
+    float             reach   = -1.0f;
+    std::size_t       options = 0;
+    std::uint64_t     epoch   = 0; ///< quote_epoch: a new world or an invalidation empties it
+    std::uint64_t     queue   = 0; ///< The build queue and the tile's site, folded (Ben, 2026-11-25)
+    bool              valid   = false;
+    tile_build_list   list;
+};
+
+/// What the Build here list must re-read when it moves: the queue's orders and whether
+/// a site still builds on the tile, and how many buildings stand there.
+std::uint64_t queue_stamp(const world& w, entity_id tile)
+{
+    std::uint64_t h = 1469598103934665603ull;
+    const auto mix = [&](std::uint64_t v) { h = (h ^ v) * 1099511628211ull; };
+    mix(w.build_queue.size());
+    for (const world::queued_build& q : w.build_queue)
+    {
+        mix(q.tile);
+        mix(static_cast<std::uint64_t>(q.type) << 32 | static_cast<std::uint64_t>(q.target) << 16 | q.recipe);
+    }
+    int here = 0, sites = 0;
+    for (const auto& [bid, b] : w.buildings)
+        if (b.tile == tile)
+        {
+            ++here;
+            if (b.ticks_remaining > 0)
+                ++sites;
+        }
+    mix(static_cast<std::uint64_t>(here));
+    mix(static_cast<std::uint64_t>(sites));
+    return h;
+}
+
+tile_build_cache& tile_builds()
+{
+    static tile_build_cache c;
+    return c;
+}
+
+} // namespace
+
+const tile_build_list& tile_build_rows(world& w, const recipe_registry& reg, const ui_state& ui, entity_id tile)
+{
+    tile_build_cache& tc = tile_builds();
+    const entity_id actor   = player_actor(w);
+    const float     balance = purse_room_of(w, actor); // what construct_nation pays from
+    const door_stamp now    = make_door_stamp(w);
+    const std::vector<site_option> opts = site_options(w, reg);
+    const std::uint64_t qs  = queue_stamp(w, tile);
+    if (tc.valid && tc.tile == tile && tc.stamp == now && tc.balance == balance
+        && tc.reach == ui.max_logistics_reach && tc.options == opts.size() && tc.epoch == quote_epoch()
+        && tc.queue == qs)
+        return tc.list;
+
+    tc.valid   = true;
+    tc.tile    = tile;
+    tc.stamp   = now;
+    tc.balance = balance;
+    tc.reach   = ui.max_logistics_reach;
+    tc.options = opts.size();
+    tc.epoch   = quote_epoch();
+    tc.queue   = qs;
+    tc.list    = tile_build_list{};
+    tc.list.tile = tile;
+    if (w.tiles.find(tile) == w.tiles.end())
+        return tc.list;
+
+    // OWNED, NATIONWIDE (Ben, 2026-11-24): every building the actor holds, keyed as the
+    // finder keys an option, standing and under way.
+    std::map<std::tuple<int, int, int>, std::pair<int, int>> owned;
+    if (const std::vector<entity_id>* mine = assets_of(w, actor); mine != nullptr)
+        for (const entity_id bid : *mine)
+            if (const auto bit = w.buildings.find(bid); bit != w.buildings.end())
+            {
+                const building_component& b = bit->second;
+                auto& n = owned[build_option_key(b.type, b.target_resource, b.recipe)];
+                ++n.first;
+                if (b.ticks_remaining > 0)
+                    ++n.second;
+            }
+    // THE BUILD QUEUE (Ben, 2026-11-25): an order is owned too, as one more under way.
+    for (const world::queued_build& q : w.build_queue)
+        if (q.nation == actor)
+        {
+            auto& n = owned[build_option_key(q.type, q.target, q.recipe)];
+            ++n.first;
+            ++n.second;
+        }
+    // A tile whose site still builds, or with orders waiting, QUEUES the press (Ben,
+    // 2026-11-25: "keep the build here table, and attempting another building would add it
+    // to the queue rather than refuse outright"), so its rows are gated as an order is.
+    const bool queueing = placement_rules::tile_has_site_under_construction(w, tile)
+                       || tile_has_queued_build(w, tile);
+    tc.list.queueing = queueing;
+
+    std::vector<placement_rules::placement_reason> refusals;
+    bool air_only = false;
+    const float cover = site_lp_cover(w, tile);
+    for (const site_option& o : opts)
+    {
+        const recipe* rc = (o.type == building_type::processing_facility) ? reg.get_recipe(o.recipe) : nullptr;
+        const site_gate_result sg = gate_site(w, reg, o, rc, reg.placement_gate_for(o.type, o.recipe), tile,
+                                              ui.max_logistics_reach, actor, balance, queueing);
+        if (sg.verdict == site_verdict::air)
+        {
+            air_only = true;
+            continue;
+        }
+        // A kind already on the tile keeps its row though the tile takes no more of it, so
+        // its "-" stays in reach at the cap (Ben, 2026-11-25: "when reaching the building
+        // cap, it may be more profitable to decrease the size of some buildings").
+        const tile_kind_count here = count_kind_on_tile(w, reg, actor, tile, o.type, o.target, o.recipe);
+        const int here_total = here.standing + here.building + here.queued;
+        if (sg.verdict == site_verdict::refused && here_total == 0)
+        {
+            refusals.push_back(sg.why);
+            continue;
+        }
+        tile_build_row r;
+        r.option     = o;
+        r.here       = here_total;
+        r.here_building = here.building;
+        r.here_queued   = here.queued;
+        r.can_add    = sg.verdict != site_verdict::refused;
+        if (!r.can_add)
+            r.add_refusal = placement_rules::placement_reason_text(sg.why);
+        r.capex      = r.can_add ? sg.capex : construction_capex(w, reg, tile, o.type, o.target, o.recipe);
+        r.affordable = sg.verdict == site_verdict::ok;
+        r.earns      = option_earns(o);
+        if (r.earns)
+        {
+            const site_quote q = quote_for_tile(w, reg, tile, o.type, o.target, o.recipe, cover);
+            r.priced   = q.profit.has_data;
+            r.net      = q.profit.net();
+            r.starved  = q.starved;
+            r.short_of = q.short_of;
+        }
+        if (const auto it = owned.find(build_option_key(o.type, o.target, o.recipe)); it != owned.end())
+        {
+            r.owned          = it->second.first;
+            r.owned_building = it->second.second;
+        }
+        tc.list.rows.push_back(std::move(r));
+    }
+
+    // No row: the tile's shared gate where one refused (it bars every building at once),
+    // else the first building's own refusal - the retired Construct press's rule.
+    if (tc.list.rows.empty())
+    {
+        using pr = placement_rules::placement_reason;
+        if (refusals.empty())
+            tc.list.refusal = air_only ? "The air here runs none of the methods on offer."
+                                       : "Nothing can be built on this tile.";
+        else
+        {
+            pr why = refusals.front();
+            for (const pr gate : {pr::not_own_ground, pr::site_under_construction, pr::needs_road,
+                                  pr::province_full, pr::out_of_logistics_range})
+                if (std::find(refusals.begin(), refusals.end(), gate) != refusals.end())
+                {
+                    why = gate;
+                    break;
+                }
+            tc.list.refusal = std::string("Nothing can be built here: ") + placement_rules::placement_reason_text(why);
+        }
+    }
+    return tc.list;
 }
 
 } // namespace ui

@@ -3,6 +3,7 @@
 
 #include "icons.hpp"
 #include "presentation.hpp"
+#include "audio/ui_cues.hpp" // SOUND.md: the press sounds on mouse down
 
 #include <imgui.h>
 
@@ -13,6 +14,13 @@
 namespace ui {
 
 namespace {
+
+/// SOUND.md: a rail slot's press sounds on mouse down - closing its ledger if it is open,
+/// opening it otherwise (close_all_panels leaves nothing else standing).
+void hint_slot(const char* id, bool open)
+{
+    audio::hint_ui(ImGui::GetID(id), open ? "ui_ledger_close" : "ui_ledger_open");
+}
 
 /// A rail slot's hover text: the slot's name, then one line saying what the
 /// system is FOR (BL-174). The rail is icon-only per LAYOUT.md container 8 — at
@@ -278,6 +286,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
         switch (slot)
         {
         case 1: // Corporation overview (BL-022)
+            hint_slot(id, state.show_corporation_panel);
             if (ImGui::Selectable(id, state.show_corporation_panel, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_corporation_panel;
                 close_all_panels(state);
@@ -286,6 +295,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
             slot_tooltip("Nation overview", "How well your nation is doing - its treasury, what it earns and what it spends.", false);
             break;
         case 2: // Budget (BL-028)
+            hint_slot(id, state.show_balance_ledger);
             if (ImGui::Selectable(id, state.show_balance_ledger, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_balance_ledger;
                 close_all_panels(state);
@@ -299,6 +309,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
         // former occupant was a provisional host for a panel that no longer
         // exists.
         case 3: // Construction (BL-029, renamed BL-143)
+            hint_slot(id, state.show_construction_panel);
             if (ImGui::Selectable(id, state.show_construction_panel, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_construction_panel;
                 close_all_panels(state);
@@ -309,6 +320,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
         case 4: // Research (BL-1276): the research panel — the Digitisation
                 // tree's ring on the canvas, the mode strip and the seat's
                 // nation's queue in the column. Same flag F9 drives.
+            hint_slot(id, state.show_tech_tree);
             if (ImGui::Selectable(id, state.show_tech_tree, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_tech_tree;
                 close_all_panels(state);
@@ -319,6 +331,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
                          false);
             break;
         case 5: // Market Ledger (BL-027)
+            hint_slot(id, state.show_market_ledger);
             if (ImGui::Selectable(id, state.show_market_ledger, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_market_ledger;
                 close_all_panels(state);
@@ -338,6 +351,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
             slot_tooltip("Market Ledger", "Prices, supply and demand on the bodies you trade on.", false);
             break;
         case 6: // Convoys ledger (BL-689) — directly after Market
+            hint_slot(id, state.show_convoys_ledger);
             if (ImGui::Selectable(id, state.show_convoys_ledger, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_convoys_ledger;
                 close_all_panels(state);
@@ -358,6 +372,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
         // that subject retired with the corporations. Recruit and Design tabs
         // (docs/ui/ledgers/military.md). No lens on open (§ 3).
         case 7:
+            hint_slot(id, state.show_military_ledger);
             if (ImGui::Selectable(id, state.show_military_ledger, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_military_ledger;
                 close_all_panels(state);
@@ -381,6 +396,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
         // Nations and Wars. The Nations view arms the Nations lens (§ 3), on the edge the
         // ledger's own draw watches (BL-1511).
         case 8:
+            hint_slot(id, state.show_diplomacy_ledger);
             if (ImGui::Selectable(id, state.show_diplomacy_ledger, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_diplomacy_ledger;
                 close_all_panels(state);
@@ -389,6 +405,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
             slot_tooltip("Diplomacy", "Who you could fight, who might fight you, and what it would cost.", false);
             break;
         case 9: // Space ledger (ledgers/space.md): Launch / Assets / Stations / Crew. No lens on open.
+            hint_slot(id, state.show_space_ledger);
             if (ImGui::Selectable(id, state.show_space_ledger, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_space_ledger;
                 close_all_panels(state);
@@ -397,6 +414,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
             slot_tooltip("Space", "What your nation has in space, and what it can launch next.", false);
             break;
         case 10: // History (Tile Ledger lives here per MENU.md renaming)
+            hint_slot(id, state.show_tile_ledger);
             if (ImGui::Selectable(id, state.show_tile_ledger, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_tile_ledger;
                 close_all_panels(state);
@@ -405,6 +423,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
             slot_tooltip("History", "How this world was generated - its biography and its numbers.", false);
             break;
         case 11: // Generation Ledger (BL-303) — the developer tuning surface
+            hint_slot(id, state.show_generation_ledger);
             if (ImGui::Selectable(id, state.show_generation_ledger, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_generation_ledger;
                 close_all_panels(state);
@@ -413,6 +432,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
             slot_tooltip("Generation Ledger", "Why a tile generated as it did - the per-pass derivation and the body's histograms.", false);
             break;
         case 12: // AI decisions (BL-407) — the scorer's rationale, finally readable
+            hint_slot(id, state.show_decision_feed);
             if (ImGui::Selectable(id, state.show_decision_feed, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_decision_feed;
                 close_all_panels(state);
@@ -421,6 +441,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
             slot_tooltip("AI decisions", "What the rival nations decided, and how close the call was.", false);
             break;
         case 13: // Strategy readout (BL-411) — the shape of each corp's run
+            hint_slot(id, state.show_strategy_readout);
             if (ImGui::Selectable(id, state.show_strategy_readout, 0, {slot_size, slot_size})) {
                 const bool was_open = state.show_strategy_readout;
                 close_all_panels(state);

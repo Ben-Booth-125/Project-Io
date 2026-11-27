@@ -3441,6 +3441,122 @@ void score_nation_bunkers(world& w, const recipe_registry& reg, entity_id nation
 }
 
 // ---------------------------------------------------------------------------
+// BL-1749 — a rival nation promotes its own centres (AI_OPPONENT.md § 11, "Rival
+// nations promote their centres", Ben 2026-11-25; POPULATION.md § Promotion is a
+// build). The grant and nothing wider: a Centre Works on its OWN ground, through the
+// build verb the player uses, paid from its treasury, scored as a building is. Never
+// for the player's nation, never on another nation's centre, and never a line: one
+// promotion in flight at a time, at most one build an evaluation. Pure integer
+// arithmetic on sorted ids; no RNG.
+//
+//   PROMOTE first. Every centre on its own ground whose tile admits the works (the
+//   door's own gate: the next tier's headcount reached, a road, one site to a tile).
+//   Score = heads x 1000 / capex - the most people raised per credit - ties to the
+//   lowest tile id.
+//   FOUND otherwise. The province whose centre has the most heads to spare past a
+//   village's seed; in it, the own-ground tile the door admits with the best
+//   habitability, ties to the lowest tile id.
+//   PAY. Its uncommitted treasury holds twice the capex, the bunker's margin.
+// ---------------------------------------------------------------------------
+
+void score_nation_promotion(world& w, const recipe_registry& reg, entity_id nation, int tick)
+{
+    if (nation == null_entity || nation == player_nation(w) || w.nations.find(nation) == w.nations.end())
+        return;
+    if (!reg.building_available(building_type::centre_works))
+        return;
+    for (const entity_id bid : w.nations.at(nation).state_assets)
+        if (const auto bit = w.buildings.find(bid);
+            bit != w.buildings.end() && bit->second.type == building_type::centre_works)
+            return; // one in flight at a time
+    const auto own = [&](entity_id tile) {
+        const auto it = w.tile_to_nation.find(tile);
+        return it != w.tile_to_nation.end() && it->second == nation;
+    };
+    const float reach_budget = reg.construction().max_logistics_reach;
+    const auto admits = [&](entity_id tile) {
+        const auto tit = w.tiles.find(tile);
+        if (tit == w.tiles.end())
+            return false;
+        body_reach_field(w, tit->second.body);
+        return static_cast<bool>(placement_rules::can_place_in_world(
+            w, tile, building_type::centre_works, resource_type::iron_ore, reach_budget, nation));
+    };
+
+    // PROMOTE: its own centres' tiles, ascending.
+    std::vector<std::pair<entity_id, entity_id>> centres; // (tile, centre)
+    for (const auto& [cid, ctile] : w.population_centre_tile)
+        if (own(ctile))
+            centres.push_back({ctile, cid});
+    std::sort(centres.begin(), centres.end());
+    entity_id best = null_entity;
+    int64_t   best_s = 0;
+    float     best_capex = 0.0f;
+    for (const auto& [tile, cid] : centres)
+    {
+        if (placement_rules::promotion_tier_at(w, tile) < 2 || !admits(tile))
+            continue;
+        const auto pit = w.population_centres.find(cid);
+        if (pit == w.population_centres.end())
+            continue;
+        const float capex = construction_capex(w, reg, tile, building_type::centre_works, resource_type::iron_ore);
+        const int64_t s = static_cast<int64_t>(pit->second.population) * 1000
+                        / std::max<int64_t>(1, static_cast<int64_t>(std::lround(capex)));
+        if (best == null_entity || s > best_s)
+        {
+            best = tile;
+            best_s = s;
+            best_capex = capex;
+        }
+    }
+
+    // FOUND: the province whose centre has the most to spare.
+    if (best == null_entity)
+    {
+        const province* seed_prov = nullptr;
+        int64_t spare_best = 0;
+        for (const province& pr : w.provinces.provinces) // ascending id: ties keep the lowest
+        {
+            const entity_id anchor = province_anchor_tile(w, pr);
+            if (anchor == null_entity || !own(anchor))
+                continue;
+            const entity_id c = placement_rules::live_centre_on_tile(w, anchor);
+            if (c == null_entity)
+                continue;
+            const int64_t spare = static_cast<int64_t>(w.population_centres.at(c).population)
+                                - placement_rules::village_seed_threshold(w.population_centres.at(c).scale);
+            if (spare >= 0 && (seed_prov == nullptr || spare > spare_best))
+            {
+                seed_prov = &pr;
+                spare_best = spare;
+            }
+        }
+        if (seed_prov != nullptr)
+        {
+            float best_hab = -1.0f;
+            for (const entity_id tile : seed_prov->tiles) // ascending: ties keep the lowest
+            {
+                if (!own(tile) || placement_rules::promotion_tier_at(w, tile) != 1)
+                    continue;
+                const auto tit = w.tiles.find(tile);
+                if (tit == w.tiles.end() || !(tit->second.habitability > best_hab) || !admits(tile))
+                    continue;
+                best = tile;
+                best_hab = tit->second.habitability;
+            }
+            if (best != null_entity)
+                best_capex = construction_capex(w, reg, best, building_type::centre_works, resource_type::iron_ore);
+        }
+    }
+    if (best == null_entity || state_uncommitted_treasury(w, nation) < 2.0f * best_capex)
+        return;
+    corp_command cmd;
+    cmd.tick = tick; cmd.corp = nation; cmd.as_nation = nation;
+    cmd.verb = corp_verb::build; cmd.tile = best; cmd.type = building_type::centre_works;
+    (void)apply_corp_command(w, reg, cmd);
+}
+
+// ---------------------------------------------------------------------------
 // BL-1615 — a rival nation lays its own space groundwork (AI_OPPONENT.md § 11,
 // "Rival nations go to space as the player does", Ben 2026-11-10, which names
 // astronaut training among the verbs; "Every AI nation builds its own economy",
@@ -4829,6 +4945,12 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         // and the settle itself as well.
         if (actor.is_nation)
             score_nation_bunkers(w, reg, corp, tick);
+
+        // BL-1749 (AI_OPPONENT.md § 11, "Rival nations promote their centres", Ben
+        // 2026-11-25): one Centre Works in flight, on its own ground. Refuses the
+        // player's nation itself as well.
+        if (actor.is_nation)
+            score_nation_promotion(w, reg, corp, tick);
 
         // BL-1615 (AI_OPPONENT.md § 11, "Rival nations go to space as the player does",
         // Ben 2026-11-10): its own Launchpad, then its own Astronaut Training Centre,

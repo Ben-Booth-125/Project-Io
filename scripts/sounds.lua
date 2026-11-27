@@ -80,7 +80,7 @@ return {
       { wave = "tri", f = 784, at = 0.42, a = 0.005, h = 0.05, r = 0.15, g = 0.7 },
       { wave = "tri", f = 622, at = 0.55, a = 0.005, h = 0.05, r = 0.25, g = 0.7 },
     }},
-    alert_high = { when = "A high-tier alert first appears: at war, low runway.",
+    alert_high = { when = "A high-tier alert first appears: at war. (Low runway is silent.)",
       group = "event", priority = 8, gain = 0.45, notes = {
       { wave = "sine",   f = 988, a = 0.003, h = 0.06, r = 0.12, g = 0.9 },
       { wave = "square", f = 494, a = 0.003, h = 0.06, r = 0.1,  g = 0.12, lp = 1500 },

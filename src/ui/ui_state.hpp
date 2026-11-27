@@ -241,6 +241,10 @@ struct construction_state
     /// `construct_building`; `no_recipe` (the default, and what a canvas placement
     /// leaves) falls back to the seeded "steel". Cleared with `pending_tile`.
     std::uint16_t pending_recipe = no_recipe;
+    /// The request came from the tile card's Build here "+" (Ben, 2026-11-25: "Clicking a +
+    /// shouldn't open the building page, it should stay on the same selection element"):
+    /// the tile stays selected after the build. Cleared with `pending_tile`.
+    bool          pending_keeps_tile = false;
 
     /// Pending road-placement request (BL-147 core, BL-172 tier) — set by the build front door's
     /// Track/Road/Highway affordances and executed by `app::render` via `place_road` (a road is a
@@ -264,6 +268,16 @@ struct construction_state
     /// disarms. `null_entity` = not armed. VIEW state, not serialised.
     entity_id     road_arm_tile = null_entity;
     std::uint8_t  road_arm_tier = 1;
+
+    /// THE BUILD A ROAD DOOR (Ben, 2026-11-25): the tile card's press on a roadless tile
+    /// opens the construction ledger "scrolled to the bottom", the Road fold open. Frames
+    /// left to hold the scroll: a scroll lands the frame after it is asked, against the
+    /// height the ledger laid out the frame before. VIEW state, not serialised.
+    int           scroll_to_roads = 0;
+
+    /// The tile card's Build here search (Ben, 2026-11-25: "let's put a search box at the
+    /// top"): rows whose name holds this text, any case. Kept across tiles. VIEW state.
+    char          build_here_search[64] = {};
 
     /// BL-1255 (rail construction UI). Rail is built from the per-tile building
     /// list like anything else (LOGISTICS.md 4c). `pending_track_tile` is a Track
@@ -289,6 +303,18 @@ struct construction_state
     /// `const world&`), and additionally because erasing from `w.buildings` while a
     /// draw pass is iterating it would invalidate the iteration.
     entity_id     pending_demolish = null_entity;
+
+    /// THE BUILD HERE "-" (Ben, 2026-11-25): one fewer of this kind on this tile, executed
+    /// by `app::render` via `reduce_on_tile` - the newest queued order first, then a site
+    /// still building, and only then a standing building. `null_entity` = nothing pending.
+    entity_id     pending_reduce_tile   = null_entity;
+    building_type pending_reduce_type   = building_type::extraction_site;
+    resource_type pending_reduce_target = resource_type::iron_ore;
+    std::uint16_t pending_reduce_recipe = no_recipe;
+
+    /// A Construction ledger queue row's cancel (Ben, 2026-11-25: shown in the construction
+    /// queue only): the index into `world::build_queue`, or -1 for none.
+    int           pending_cancel_queued = -1;
 
     /// Pending withdraw-from-battle request (BL-469) — set by the battle card's
     /// Withdraw press and executed by `app::render` via `apply_corp_command`'s
@@ -2228,6 +2254,10 @@ struct ui_state
         /// standing on the tile, against `non_extraction_stack_cap`.
         int         capacity_used    = 0;
         int         capacity_cap     = 0;
+        /// The people cells (Ben, 2026-11-25): the tile's centre's population in
+        /// thousands (-1, no centre) and the workers its buildings employ (-1, none).
+        int         tile_population_k = -1;
+        float       tile_employed     = -1.0f;
     };
     tile_card_readout tile_card;
 

@@ -30,6 +30,7 @@
 #include "workforce.hpp"
 #include "campaign_settle.hpp" // BL-1452: k_campaign_settle_ticks - the settle keeps the stocks full
 #include "carried_supplies.hpp" // BL-1678: the stocks the monthly draw buys
+#include "construction.hpp"     // the build queue (Ben, 2026-11-25): start_queued_builds
 
 #include <algorithm>
 #include <array>
@@ -1802,6 +1803,8 @@ int advance_construction_to(world& w, const recipe_registry& reg, int day_in_qua
     // The sites with paid work this quarter. None can be added mid-walk (nothing
     // here places a building), so the list is taken once.
     std::vector<entity_id> ids;
+    // Centre Works completed on day d promote at the day's end (BL-1749), ascending id.
+    std::vector<entity_id> works_done;
     for (auto& [bid, b] : w.buildings)
         if (b.ticks_remaining > 0)
         {
@@ -1812,6 +1815,7 @@ int advance_construction_to(world& w, const recipe_registry& reg, int day_in_qua
     std::sort(ids.begin(), ids.end());
 
     for (int d = from + 1; d <= to; ++d)
+    {
         for (const entity_id bid : ids)
         {
             const auto bit = w.buildings.find(bid);
@@ -1850,6 +1854,12 @@ int advance_construction_to(world& w, const recipe_registry& reg, int day_in_qua
             const building_type   type = b.type;
             const entity_id       tile = b.tile;
             const entity_id       body = building_body(w, b);
+            // CENTRE PROMOTION (Ben, 2026-11-25): the works promote or found today.
+            if (type == building_type::centre_works)
+            {
+                works_done.push_back(bid);
+                continue;
+            }
             // COMPLETION is when a port/hub starts anchoring supply
             // (is_supply_anchor's ticks_remaining contract, 2026-08-08), so the
             // reach field goes stale on this day too, not only at placement.
@@ -1874,6 +1884,10 @@ int advance_construction_to(world& w, const recipe_registry& reg, int day_in_qua
             // BEFORE plan_state_funding, so the next gate funds it as a running
             // building, at its prorated share.
         }
+        for (const entity_id bid : works_done) // promoted today; taken down after the next draw
+            (void)complete_centre_works(w, bid);
+        works_done.clear();
+    }
 
     w.construction_quarter_day = to;
     return to - from;
@@ -2305,9 +2319,16 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // becomes the output share this tick reads. Before the funding plan, so a
     // state site that completed last quarter is funded as a running building.
     close_construction_quarter(w, reg, &report.battle_dispatches);
+    // THE BUILD QUEUE (Ben, 2026-11-25; PRODUCTION.md § The build queue): a tile whose
+    // site completed in the quarter just closed takes its next queued order now, on the
+    // fresh quarter - before the funding plan, as any placement made today would be.
+    start_queued_builds(w, reg);
     plan_state_funding(w, reg);
 
     run_construction(w, reg, report);
+    // CENTRE PROMOTION (BL-1749): a Centre Works that completed is taken down once the
+    // draw above has charged the goods its last days owed.
+    (void)take_down_centre_works(w);
     phase_stamp(1); // construction (sentiment decay included)
 
     // BL-430: tick down every building's player-recipe-switch cooldown. Order-
@@ -2387,9 +2408,9 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // refuses the quote / accept / cancel verbs, so no contract can exist).
     phase_stamp(2); // credits+contracts (cooldowns, research, education, procurement)
 
-    // BL-042: Derive per-body workforce supply from population centres.
-    // Scale → labour-force table (units available to industry on this body).
-    static constexpr float labour_by_scale[6] = { 0.0f, 1.0f, 3.0f, 10.0f, 30.0f, 100.0f };
+    // BL-042: Derive per-body workforce supply from population centres. LABOUR FOLLOWS
+    // THE PEOPLE (Ben, 2026-11-25): a centre supplies a fixed share of its own heads
+    // (centre_labour_units), in units of a thousand workers - no longer a table by scale.
     std::map<entity_id, float> pop_supply_by_body;
     // BL-613: the same labour, attributed to the NATION whose tile the centre
     // stands on — the base the qualified pool below is a fraction of. A centre
@@ -2419,10 +2440,11 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
         const auto tc_it = w.tiles.find(tile_it->second);
         if (tc_it == w.tiles.end())
             continue;
-        const int sc = std::clamp(pcc.scale, 1, 5);
-        pop_supply_by_body[tc_it->second.body] += labour_by_scale[sc];
+        const int   sc     = std::clamp(pcc.scale, 1, 5);
+        const float labour = centre_labour_units(pcc);
+        pop_supply_by_body[tc_it->second.body] += labour;
         if (const auto tn = w.tile_to_nation.find(tile_it->second); tn != w.tile_to_nation.end())
-            pop_supply_by_body_nation[{tc_it->second.body, tn->second}] += labour_by_scale[sc];
+            pop_supply_by_body_nation[{tc_it->second.body, tn->second}] += labour;
         const entity_id body = tc_it->second.body;
         const float weight = static_cast<float>(sc);
         // BL-1601: a fed base's life support makes up its body's shortfall.
@@ -3282,11 +3304,10 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     //    owning nation's qualification, times (1 + bonus x upper-rung fill)
     //    while the staples and habitability floors hold, else -decline_rate —
     //    with the fractional thousands carried in `growth_carry`.
-    //  - PROMOTION: population held above the NEXT tier's rung
-    //    (k_population_for_scale, population_generation.hpp) with conditions
-    //    met for at least k_promotion_window_ticks promotes ONE scale tier;
-    //    the streak restarts. Since centres anchor provinces (BL-611),
-    //    promotion moves the political map's value during play.
+    //  - PROMOTION is no longer this pass's (Ben, 2026-11-25): a centre rises a
+    //    tier only when its nation's Centre Works completes on its tile
+    //    (construction.cpp complete_centre_works; POPULATION.md § Promotion is a
+    //    build). The window below survives as the razed re-settle's base.
     //  - DECLINE: a failing tick sheds at the decline rate (above), and a
     //    population below its CURRENT tier's rung
     //    demotes one tier. Asymmetric by design: passive failure only shrinks
@@ -3410,16 +3431,10 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
 
         if (conditions_met)
         {
-            // Extend (or restart) the positive streak.
+            // Extend (or restart) the positive streak. PROMOTION IS A BUILD (Ben,
+            // 2026-11-25; POPULATION.md § Promotion is a build): a centre past the next
+            // tier's headcount waits for its nation's Centre Works, never rising here.
             pcc.growth_accumulator = std::max(pcc.growth_accumulator, 0) + 1;
-            // PROMOTION: population held above the next rung for the window.
-            if (pcc.scale >= 1 && pcc.scale < 5
-                && pcc.population >= k_population_for_scale[pcc.scale] // index scale == next tier's rung
-                && pcc.growth_accumulator >= k_promotion_window_ticks)
-            {
-                ++pcc.scale;
-                pcc.growth_accumulator = 0; // the window restarts at the new tier
-            }
         }
         else
         {

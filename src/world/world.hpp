@@ -428,6 +428,21 @@ struct world
     /// (`unit_component::army_group`). Saved (v101).
     std::map<entity_id, army_group_component> army_groups;
 
+    /// THE BUILD QUEUE (Ben, 2026-11-25; PRODUCTION.md § The build queue): buildings a
+    /// nation has ordered on a tile whose one site is still building. In issue order,
+    /// which is each tile's start order. The flat build cost left the treasury at the
+    /// order and is held here (`escrow`), returned on a cancel. Saved (v102).
+    struct queued_build
+    {
+        entity_id     nation = null_entity;
+        entity_id     tile   = null_entity;
+        building_type type   = building_type::extraction_site;
+        resource_type target = resource_type::iron_ore;
+        std::uint16_t recipe = no_recipe;
+        float         escrow = 0.0f;
+    };
+    std::vector<queued_build> build_queue;
+
     /// BL-1430 (MILITARY.md § Sea): every ship, keyed by its entity id. ORDERED, so every
     /// walk is ascending id. Deliberately NOT in `units`: no land pass may see a ship.
     /// Saved (v80).

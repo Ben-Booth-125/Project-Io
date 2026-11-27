@@ -52,7 +52,7 @@ constexpr auto max_cover      = terrain_cover::urban;
 constexpr auto max_landform   = terrain_landform::rift;
 constexpr auto max_body_type  = body_type::star;
 constexpr auto max_atmosphere = atmosphere_class::thick;
-constexpr auto max_building   = building_type::missile_silo; // BL-1643 (no bump: a widened gate, as BL-1426); BL-1599 (v88); BL-1585 (v81); BL-1426 (no bump: an older reader refuses the new type at this gate); BL-1449 (v65); BL-1255 (v49); BL-1266 (v46); BL-615 before it.
+constexpr auto max_building   = building_type::centre_works; // BL-1749 (no bump: a widened gate, as BL-1643);// BL-1643 (no bump: a widened gate, as BL-1426); BL-1599 (v88); BL-1585 (v81); BL-1426 (no bump: an older reader refuses the new type at this gate); BL-1449 (v65); BL-1255 (v49); BL-1266 (v46); BL-615 before it.
                                                            // A WIDENED range gate, not a format
                                                            // change: no serialised array is sized
                                                            // by building_type (unlike resource_
@@ -2878,6 +2878,21 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1737 =====
+    // ===== BEGIN THE BUILD QUEUE (v102; Ben, 2026-11-25): the last section =====
+    if (world_stream_has_build_queue(version))
+    {
+        w_u32(out, static_cast<uint32_t>(w.build_queue.size()));
+        for (const world::queued_build& q : w.build_queue)
+        {
+            w_id(out, q.nation);
+            w_id(out, q.tile);
+            w_u8(out, static_cast<uint8_t>(q.type));
+            w_u8(out, static_cast<uint8_t>(q.target));
+            w_u16(out, q.recipe);
+            w_f32(out, q.escrow);
+        }
+    }
+    // ===== END THE BUILD QUEUE =====
 }
 
 void write_world_snapshot_pre_missiles(const world& w, std::ostream& out)
@@ -3094,6 +3109,17 @@ void write_world_snapshot_pre_unit_stocks(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1678): the v99 stream shape - no unit stocks section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_unit_stocks);
+}
+
+void write_world_snapshot_pre_build_queue(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (the build queue): the v101 stream shape - no build queue section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_build_queue);
+}
+
+std::size_t world_save_build_queue_section_bytes(const world& w)
+{
+    return 4 + 16 * w.build_queue.size();
 }
 
 void write_world_snapshot_pre_army_groups(const world& w, std::ostream& out)
@@ -3818,6 +3844,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_unit_stocks,  world_save_unit_stocks_section_bytes },      // v100
         // BL-1737: after the unit stocks in writer order.
         { 2 * k_space_key + k_world_save_version_army_groups,  world_save_army_group_section_bytes },       // v101
+        // The build queue: after the army groups in writer order.
+        { 2 * k_space_key + k_world_save_version_build_queue,  world_save_build_queue_section_bytes },      // v102
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -3826,8 +3854,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1706: v97 adds no trailing section (its sides grow the v69 war records, counted in
     // world_save_war_section_bytes). BL-1708: v98 appends the province names.
     // BL-1712: v99 (the trimmed tree) adds no section. BL-1678: v100 appends the unit stocks.
-    // BL-1737: v101 appends the army groups.
-    static_assert(world_save_version == k_world_save_version_army_groups
+    // BL-1737: v101 appends the army groups. The build queue: v102 appends the queue.
+    static_assert(world_save_version == k_world_save_version_build_queue
+                      && k_world_save_version_build_queue == k_world_save_version_army_groups + 1
                       && k_world_save_version_army_groups == k_world_save_version_unit_stocks + 1
                       && k_world_save_version_unit_stocks == k_world_save_version_tree_trim + 1
                       && k_world_save_version_tree_trim == k_world_save_version_province_names + 1,
@@ -3922,6 +3951,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_province_names // BL-1712: v98, v99's layout, the untrimmed tree
             && version != k_world_save_version_pre_unit_stocks // BL-1678: v99, no unit stocks
             && version != k_world_save_version_pre_army_groups // BL-1737: v100, no army groups
+            && version != k_world_save_version_pre_build_queue // v101, no build queue (Ben, 2026-11-25)
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -7278,6 +7308,36 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         s.army_groups = std::move(groups);
     }
     // ===== END BL-1737 =====
+    // ===== BEGIN THE BUILD QUEUE (v102; Ben, 2026-11-25). Untrusted, refused whole on any
+    // breach of world_save.hpp's v102 paragraph. A v101 (and older) stream ends before it: no
+    // order is queued. =====
+    if (world_stream_has_build_queue(version))
+    {
+        uint32_t count = 0;
+        if (!r_u32(in, count) || count > k_build_queue_max)
+            return false;
+        std::vector<world::queued_build> queue;
+        queue.reserve(count);
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            world::queued_build q;
+            uint8_t type = 0, target = 0;
+            if (!r_id(in, q.nation) || !r_id(in, q.tile) || !r_u8(in, type) || !r_u8(in, target)
+                || !r_u16(in, q.recipe) || !r_f32(in, q.escrow))
+                return false;
+            if (s.nations.count(q.nation) == 0 || s.tiles.count(q.tile) == 0
+                || type == static_cast<uint8_t>(building_type::none)
+                || type > static_cast<uint8_t>(max_building)
+                || target >= static_cast<uint8_t>(resource_count)
+                || !std::isfinite(q.escrow) || q.escrow < 0.0f)
+                return false;
+            q.type   = static_cast<building_type>(type);
+            q.target = static_cast<resource_type>(target);
+            queue.push_back(q);
+        }
+        s.build_queue = std::move(queue);
+    }
+    // ===== END THE BUILD QUEUE =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

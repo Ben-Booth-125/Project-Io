@@ -19,6 +19,11 @@
 //   R11 ONE SITE PER TILE (Ben, 2026-10-26): the door refuses a second site on a tile
 //       with one under construction; and the quote is the flat credit the site pays
 //       plus its materials at the market's price
+//   R12 THE BUILD QUEUE (Ben, 2026-11-25)
+//   R13 PROMOTION IS A BUILD (Ben, 2026-11-25; POPULATION.md § Promotion is a build): the
+//       headcount gate, the tier's days, one promotion a tile, the centre rising only when
+//       the works complete, the works coming down, and an Outpost founded with people
+//       moved from the province's centre
 //
 // BL-1642 (the tick is a month): a "quarter" below is one econ tick, Q = 30 days.
 // The fixture type is authored at 6 ticks (180 days), so its day figures are the
@@ -32,6 +37,7 @@
 #include "world/economy_system.hpp"
 #include "world/market_clearing.hpp" // clear_markets: R10 bills the tick
 #include "world/placement_rules.hpp" // k_richness_per_site: R11
+#include "world/population_generation.hpp" // k_population_for_scale: R13
 #include "world/recipe_registry.hpp"
 #include "world/world.hpp"
 
@@ -566,6 +572,225 @@ int main()
         check(construct_nation(s.w, reg, s.nation, tile, building_type::extraction_site,
                                resource_type::iron_ore, no_recipe, third) == construction_result::site_busy,
               "R11 ...and that new site blocks the tile in turn", 0.0, 0.0);
+    }
+
+    // R12 (Ben, 2026-11-25; PRODUCTION.md § The build queue): THE BUILD QUEUE. "When a
+    // building is in progress ... attempting another building would add it to the queue
+    // rather than refuse outright." Calls: paid when queued, waits when short, any number up
+    // to the tile's room, cancelled from the queue, and the "-" cancels before it demolishes.
+    {
+        scene s = make_scene(1000.0f, 180);
+        const entity_id tile = s.w.buildings.at(s.site).tile;
+        s.w.tiles.at(tile).road_edges = road_edges_on_every_side(1);
+        s.w.tiles.at(tile).resource_deposit[ri(resource_type::iron_ore)] = 2.0f * placement_rules::k_richness_per_site;
+        const int room = placement_rules::stack_capacity(s.w.tiles.at(tile), building_type::extraction_site,
+                                                         resource_type::iron_ore);
+        const float t0 = s.w.nations.at(s.nation).treasury;
+        const float credit = construction_capex(s.w, reg, tile, building_type::extraction_site, resource_type::iron_ore);
+        entity_id built = null_entity;
+        const construction_result r1 = construct_or_queue_nation(s.w, reg, s.nation, tile,
+            building_type::extraction_site, resource_type::iron_ore, no_recipe, built);
+        check(r1 == construction_result::queued && built == null_entity && s.w.build_queue.size() == 1,
+              "R12 a press on a tile whose site builds QUEUES the order", static_cast<double>(r1),
+              static_cast<double>(construction_result::queued));
+        const float held = s.w.build_queue.empty() ? -1.0f : s.w.build_queue[0].escrow;
+        check(held > 0.0f && std::fabs((t0 - s.w.nations.at(s.nation).treasury) - held) < 1e-3f && held < credit,
+              "R12 its flat cost leaves the treasury at the order and is held", t0 - s.w.nations.at(s.nation).treasury, held);
+
+        // Any number up to the tile's room: the standing site plus the orders fill it.
+        int queued = 1;
+        while (queue_nation_build(s.w, reg, s.nation, tile, building_type::extraction_site,
+                                  resource_type::iron_ore, no_recipe) == construction_result::queued)
+            ++queued;
+        check(1 + queued == room, "R12 orders queue up to the tile's room, the site included",
+              1 + queued, room);
+        const construction_result r_full = queue_nation_build(s.w, reg, s.nation, tile,
+            building_type::extraction_site, resource_type::iron_ore, no_recipe);
+        check(r_full == construction_result::invalid_tile || r_full == construction_result::slot_occupied
+                  || r_full != construction_result::queued,
+              "R12 ...and one past it is refused", static_cast<double>(r_full), 0.0);
+
+        // Cancel the newest: its held cost returns, nothing else moves.
+        const float tc0 = s.w.nations.at(s.nation).treasury;
+        const float last = s.w.build_queue.back().escrow;
+        const tile_reduce_result rr = reduce_on_tile(s.w, reg, s.nation, tile, building_type::extraction_site,
+                                                     resource_type::iron_ore, no_recipe);
+        check(rr == tile_reduce_result::order_cancelled
+                  && std::fabs(s.w.nations.at(s.nation).treasury - tc0 - last) < 1e-3f
+                  && s.w.buildings.count(s.site) == 1,
+              "R12 \"-\" cancels the newest order first, its cost returned, the site untouched",
+              s.w.nations.at(s.nation).treasury - tc0, last);
+        while (s.w.build_queue.size() > 1)
+            cancel_queued_build(s.w, s.w.build_queue.size() - 1);
+
+        // Nothing starts while the site builds.
+        check(start_queued_builds(s.w, reg).started == 0 && s.w.build_queue.size() == 1,
+              "R12 an order waits while the tile's site still builds", 0.0, 0.0);
+
+        // IT WAITS when short: the site completes, the treasury cannot cover the whole build.
+        building_component& b = s.w.buildings.at(s.site);
+        b.ticks_remaining = 0; b.days_remaining = 0;
+        const float keep = s.w.nations.at(s.nation).treasury;
+        s.w.nations.at(s.nation).treasury = 0.0f;
+        const queued_start_report short_r = start_queued_builds(s.w, reg);
+        check(short_r.started == 0 && short_r.waiting == 1 && s.w.build_queue.size() == 1
+                  && s.w.nations.at(s.nation).treasury == 0.0f,
+              "R12 short of the whole build, the order keeps its place and its held cost", short_r.waiting, 1);
+
+        // Funded, it starts: the held cost returns and the door pays from the treasury.
+        s.w.nations.at(s.nation).treasury = keep;
+        const std::size_t n0 = s.w.buildings.size();
+        const queued_start_report go = start_queued_builds(s.w, reg);
+        check(go.started == 1 && s.w.build_queue.empty() && s.w.buildings.size() == n0 + 1
+                  && placement_rules::tile_has_site_under_construction(s.w, tile),
+              "R12 once the tile is free and funded, the order starts as a site", go.started, 1);
+        entity_id fresh = null_entity;
+        for (const auto& [bid, bb] : s.w.buildings)
+            if (bb.tile == tile && bb.ticks_remaining > 0) fresh = bid;
+        if (fresh != null_entity)
+            check(std::fabs(s.w.buildings.at(fresh).build_credit_paid - held) < 1e-2f
+                      && std::fabs(keep - s.w.nations.at(s.nation).treasury) < 1e-2f,
+                  "R12 ...its flat cost paid once: the held cost is the site's credit, the start moves no more money",
+                  s.w.buildings.at(fresh).build_credit_paid, held);
+
+        // "-" with no order cancels the site before any standing building.
+        const tile_reduce_result rs = reduce_on_tile(s.w, reg, s.nation, tile, building_type::extraction_site,
+                                                     resource_type::iron_ore, no_recipe);
+        check(rs == tile_reduce_result::site_cancelled && s.w.buildings.count(s.site) == 1
+                  && !placement_rules::tile_has_site_under_construction(s.w, tile),
+              "R12 \"-\" then cancels the site still building, not the standing building", 0.0, 0.0);
+        const tile_reduce_result rd = reduce_on_tile(s.w, reg, s.nation, tile, building_type::extraction_site,
+                                                     resource_type::iron_ore, no_recipe);
+        check(rd == tile_reduce_result::demolished && s.w.buildings.count(s.site) == 0,
+              "R12 ...and only then demolishes a standing one", 0.0, 0.0);
+    }
+
+    // R13 PROMOTION IS A BUILD.
+    {
+        recipe_registry preg = make_reg();
+        building_economics cw;
+        cw.base_rate = 0.0f; cw.maintenance = 0.0f; cw.base_wage = 0.0f;
+        cw.build_cost = 150.0f;
+        cw.build_duration_ticks = 3.0f; // 90 days: an Outpost's founding
+        cw.resource_build_cost[ri(resource_type::steel)] = 3.0f;
+        preg.set_economics(building_type::centre_works, cw);
+
+        scene s = make_scene(1000.0f, 180);
+        world& w = s.w;
+        std::vector<entity_id> tiles;
+        for (const auto& [tid, tc] : w.tiles) { (void)tc; tiles.push_back(tid); }
+        std::sort(tiles.begin(), tiles.end());
+        for (const entity_id t : tiles) w.tiles.at(t).road_edges = road_edges_on_every_side(1);
+        province pr;
+        pr.body = w.tiles.at(tiles[0]).body;
+        pr.tiles = tiles;
+        pr.id = static_cast<std::uint32_t>(tiles.front());
+        w.provinces.provinces = { pr };
+        for (const entity_id t : tiles) w.provinces.tile_province[t] = pr.id;
+
+        // tiles[2] is the rival scorer's pick (best habitability, lowest id); the row's
+        // own founding uses tiles[3], so the two never share a tile.
+        const entity_id town_tile = tiles[1], empty_tile = tiles[3];
+        const entity_id centre = w.create_entity();
+        {
+            population_centre_component pcc;
+            pcc.scale = 2; pcc.population = 100; pcc.habitability = 1.0f;
+            pcc.growth_accumulator = 100000; // the old window long passed: a self-promotion would fire
+            w.population_centres[centre] = pcc;
+            w.population_centre_tile[centre] = town_tile;
+        }
+        using placement_rules::placement_reason;
+        const auto gate = [&](entity_id t) {
+            return placement_rules::can_place_in_world(w, t, building_type::centre_works,
+                                                       resource_type::iron_ore, -1.0f, s.nation).reason;
+        };
+        check(placement_rules::promotion_tier_at(w, town_tile) == 3 && gate(town_tile) == placement_reason::centre_short_of_heads,
+              "R13 a Settlement of 100k cannot be promoted: a Town needs 200k", static_cast<double>(gate(town_tile)),
+              static_cast<double>(placement_reason::centre_short_of_heads));
+        w.population_centres.at(centre).population = k_population_for_scale[2] + 100; // 300k
+        check(gate(town_tile) == placement_reason::ok, "R13 ...at 300k the works are admitted, by headcount alone",
+              static_cast<double>(gate(town_tile)), 0.0);
+        entity_id works = null_entity;
+        const construction_result rp = construct_nation(w, preg, s.nation, town_tile, building_type::centre_works,
+                                                        resource_type::iron_ore, no_recipe, works);
+        check(rp == construction_result::placed && works != null_entity
+                  && w.buildings.at(works).days_remaining == 2 * 90,
+              "R13 the works are placed, and a Town takes twice an Outpost's 90 days",
+              works != null_entity ? w.buildings.at(works).days_remaining : -1, 180);
+        check(gate(town_tile) == placement_reason::promotion_under_way,
+              "R13 one promotion to a tile at a time", static_cast<double>(gate(town_tile)),
+              static_cast<double>(placement_reason::promotion_under_way));
+
+        // Walk days and steps until the works complete; the centre must not rise before.
+        int  ticks = 0;
+        bool early = false, risen = false, down = false;
+        for (; ticks < 12 && !down; ++ticks)
+        {
+            for (int d = 1; d <= Q; ++d)
+            {
+                const bool was_site = w.buildings.count(works) != 0 && w.buildings.at(works).ticks_remaining > 0;
+                advance_construction_to(w, preg, d);
+                if (w.population_centres.at(centre).scale != 2 && was_site
+                    && w.buildings.at(works).ticks_remaining > 0)
+                    early = true;
+            }
+            risen = w.population_centres.at(centre).scale == 3;
+            run_economy_step(w, preg);
+            down = w.buildings.count(works) == 0;
+        }
+        check(!early, "R13 the centre never rises while the works still build (no self-promotion)", early ? 1 : 0, 0);
+        check(risen && w.population_centres.at(centre).scale == 3,
+              "R13 the day the works complete the Settlement becomes a Town", w.population_centres.at(centre).scale, 3);
+        check(down, "R13 ...and the works come down at the next economy step", down ? 1 : 0, 1);
+
+        // THE GRANT (AI_OPPONENT.md § 11, Ben 2026-11-25): this nation is no player's, so
+        // its scorer founds an Outpost by the same works once the Town has heads to spare.
+        bool scored = false;
+        for (const auto& [bid, b] : w.buildings)
+            if (b.type == building_type::centre_works && b.tile == tiles[2]) scored = true;
+        check(scored, "R13 a rival nation's scorer proposes the works itself, on its best tile", scored ? 1 : 0, 1);
+
+        // FOUNDING: no centre on the tile, the province's Town has people to spare.
+        check(placement_rules::promotion_tier_at(w, empty_tile) == 1 && gate(empty_tile) == placement_reason::ok,
+              "R13 a tile with no centre takes the works to found an Outpost", static_cast<double>(gate(empty_tile)), 0.0);
+        entity_id fw = null_entity;
+        (void)construct_nation(w, preg, s.nation, empty_tile, building_type::centre_works,
+                               resource_type::iron_ore, no_recipe, fw);
+        const int seed_before = w.population_centres.at(centre).population;
+        const auto centre_on = [&](entity_id t) {
+            for (const auto& [cid, ct] : w.population_centre_tile)
+                if (ct == t) return true;
+            return false;
+        };
+        const auto heads = [&]() {
+            long long n = 0;
+            for (const auto& [cid, pc] : w.population_centres) n += pc.population;
+            return n;
+        };
+        long long conjured = -1;
+        for (int t = 0; t < 8 && !centre_on(empty_tile); ++t)
+        {
+            for (int d = 1; d <= Q; ++d)
+            {
+                const long long pre = heads();
+                advance_construction_to(w, preg, d);
+                if (centre_on(empty_tile) && conjured < 0)
+                    conjured = heads() - pre; // the founding day moves people, it makes none
+            }
+            run_economy_step(w, preg);
+        }
+        entity_id outpost = null_entity;
+        for (const auto& [cid, ct] : w.population_centre_tile)
+            if (ct == empty_tile) outpost = cid;
+        const bool founded = outpost != null_entity;
+        check(founded && w.population_centres.at(outpost).scale == 1
+                  && w.population_centres.at(outpost).population == k_population_for_scale[0],
+              "R13 the works found an Outpost of a village's 10k",
+              founded ? w.population_centres.at(outpost).population : -1, k_population_for_scale[0]);
+        check(conjured == 0 && w.population_centres.at(centre).population < seed_before,
+              "R13 ...moved from the province's centre, so no head is conjured", static_cast<double>(conjured), 0.0);
+        check(founded && !w.population_centre_name[outpost].empty(), "R13 ...and it is named", 0.0, 0.0);
+        (void)seed_before;
     }
 
     std::printf("\n%s (%d failure%s)\n", g_failures == 0 ? "ALL PASS" : "FAILURES",

@@ -128,6 +128,7 @@ static const char* construction_result_name(construction_result r)
         case construction_result::needs_road:             return "needs_road";
         case construction_result::foreign_ground:         return "foreign_ground";
         case construction_result::site_busy:              return "site_busy";
+        case construction_result::queued:                 return "queued";
     }
     return "result?";
 }
@@ -528,8 +529,9 @@ int app::run(autostart_mode autostart)
             render();
             m_audio.set_bed(false);
             m_audio_was_in_game = false;
-            if (audio::cue_watch::generic_press_this_frame())
-                m_audio.request("ui_press", SDL_GetTicks());
+            if (const char* down = audio::cue_watch::press_down_cue()) // SOUND.md: on mouse down
+                m_audio.request(down, SDL_GetTicks());
+            audio::ui_hints().clear();
             bench_ground_frame(); // BL-1247: no-op unless --bench-ground
             continue;
         }
@@ -643,6 +645,18 @@ int app::run(autostart_mode autostart)
         // the tick everywhere, and anything the day's passes stamp off it reads today.
         m_world.current_day_tick = static_cast<int>(m_sim_loop.day_tick());
         advance_construction_today();
+        // THE BUILD QUEUE (Ben, 2026-11-25): a site that completed today frees its tile,
+        // and the tile's next order starts now - the press the player already gave, made
+        // the day it can be. The economy step starts any order this frame did not.
+        if (!m_world.build_queue.empty())
+            if (const queued_start_report qr = start_queued_builds(m_world, m_registry);
+                qr.started > 0 || qr.dropped > 0)
+            {
+                m_ground.touch();
+                if (qr.dropped > 0)
+                    m_ui.construction.last_message =
+                        "A queued building could no longer be built there; its cost was returned.";
+            }
 
         // Continuous sim time for the intra-body vision beam (BL-152/154). The actual
         // vision refresh (update_body_vision) runs in render(), so both the live loop
@@ -3300,11 +3314,14 @@ void app::render()
         // BL-1402: once the world is folded the player builds AS ITS NATION
         // (construct_nation, paid from the treasury); before, as the seat corp.
         // BL-1407: the player IS its nation, so every build is the nation's own.
+        // THE BUILD QUEUE (Ben, 2026-11-25): a press on a tile whose site is still building
+        // QUEUES the order rather than refusing it (construct_or_queue_nation).
         const construction_result r =
-            construct_nation(m_world, m_registry, player_actor(m_world), m_ui.construction.pending_tile,
-                             m_ui.construction.pending_type, m_ui.construction.pending_target,
-                             m_ui.construction.pending_recipe, built);
-        if (r != construction_result::placed) audio::note_ui("ui_refused"); // SOUND.md § 3
+            construct_or_queue_nation(m_world, m_registry, player_actor(m_world), m_ui.construction.pending_tile,
+                                      m_ui.construction.pending_type, m_ui.construction.pending_target,
+                                      m_ui.construction.pending_recipe, built);
+        if (r != construction_result::placed && r != construction_result::queued)
+            audio::note_ui("ui_refused"); // SOUND.md § 3
         m_play_log.direct(m_world, "build", construction_result_name(r), m_sim_loop.day_tick(),
                           m_ui.construction.pending_tile, built,
                           static_cast<int>(m_ui.construction.pending_type),
@@ -3334,7 +3351,9 @@ void app::render()
                     const bool bar_showing = m_ui.show_construction_panel &&
                                              (m_ui.construction.panel_view == 0
                                               || m_ui.construction.panel_view == 2);
-                    if (!bar_showing)
+                    // The Build here "+" keeps its tile too (Ben, 2026-11-25): the
+                    // list it was pressed on is the tile's, and stays up.
+                    if (!bar_showing && !m_ui.construction.pending_keeps_tile)
                         m_ui.selected_entity = built;         // inspect the new building
                 }
                 break;
@@ -3373,10 +3392,15 @@ void app::render()
                 // One site per tile (Ben, 2026-10-26; PRODUCTION.md).
                 m_ui.construction.last_message =
                     "A building is already under construction on this tile."; break;
+            case construction_result::queued:
+                // The build queue (Ben, 2026-11-25): its flat cost is held until it starts.
+                m_ui.construction.last_message =
+                    "Queued - it starts when this tile's site completes."; break;
             default:
                 m_ui.construction.last_message = "Construction failed."; break;
         }
         m_ui.construction.pending_tile   = null_entity; // consume the request
+        m_ui.construction.pending_keeps_tile = false;
         m_ui.construction.pending_recipe = no_recipe;   // and the recipe it carried
     }
 
@@ -3570,6 +3594,49 @@ void app::render()
             m_ui.construction.last_message = "Couldn't demolish that.";
         }
         m_ui.construction.pending_demolish = null_entity; // consume the request
+    }
+
+    // THE BUILD HERE "-" (Ben, 2026-11-25): one fewer of a kind on a tile - an order
+    // cancelled before a site, a site before a standing building.
+    if (m_ui.construction.pending_reduce_tile != null_entity)
+    {
+        const tile_reduce_result rr =
+            reduce_on_tile(m_world, m_registry, player_actor(m_world), m_ui.construction.pending_reduce_tile,
+                           m_ui.construction.pending_reduce_type, m_ui.construction.pending_reduce_target,
+                           m_ui.construction.pending_reduce_recipe);
+        if (rr == tile_reduce_result::none) audio::note_ui("ui_refused"); // SOUND.md § 3
+        m_play_log.direct(m_world, "reduce",
+                          rr == tile_reduce_result::order_cancelled ? "order_cancelled"
+                          : rr == tile_reduce_result::site_cancelled ? "site_cancelled"
+                          : rr == tile_reduce_result::demolished     ? "demolished" : "refused",
+                          m_sim_loop.day_tick(), m_ui.construction.pending_reduce_tile, null_entity,
+                          static_cast<int>(m_ui.construction.pending_reduce_type),
+                          static_cast<int>(m_ui.construction.pending_reduce_target), 0);
+        switch (rr)
+        {
+            case tile_reduce_result::order_cancelled:
+                m_ui.construction.last_message = "Queued order cancelled; its cost returned."; break;
+            case tile_reduce_result::site_cancelled:
+                m_ui.construction.last_message = "Construction cancelled."; break;
+            case tile_reduce_result::demolished:
+                m_ui.construction.last_message = "Demolished."; break;
+            default:
+                m_ui.construction.last_message = "Nothing of that kind here to remove."; break;
+        }
+        if (rr == tile_reduce_result::site_cancelled || rr == tile_reduce_result::demolished)
+            m_ground.touch();
+        m_ui.construction.pending_reduce_tile = null_entity; // consume the request
+    }
+
+    // A Construction ledger queue row's cancel (Ben, 2026-11-25).
+    if (m_ui.construction.pending_cancel_queued >= 0)
+    {
+        const bool ok = cancel_queued_build(m_world, static_cast<std::size_t>(m_ui.construction.pending_cancel_queued));
+        if (!ok) audio::note_ui("ui_refused");
+        m_play_log.direct(m_world, "cancel_queued", ok ? "applied" : "refused", m_sim_loop.day_tick(),
+                          null_entity, null_entity, m_ui.construction.pending_cancel_queued, -1, 0);
+        m_ui.construction.last_message = ok ? "Queued order cancelled; its cost returned." : "";
+        m_ui.construction.pending_cancel_queued = -1;
     }
 
     // (BL-343's law enact/repeal executor lived here until BL-480: a law has an

@@ -142,9 +142,10 @@ A selected **Tile** takes a dedicated layout (`draw_tile_selection`,
 (Ben, 2026-10-13, the sprint 54 tile pass; it supersedes the 2026-07-28 three-column layout
 and the 2026-08-24 six-section nav). The preview that was its first column is the **locator**
 in the bottom-left tile (Ben, 2026-11-20; `LAYOUT.md` § The locator), so the province and tile
-cards take its width:
+cards take its width. **The three columns take equal thirds of the band** (Ben, 2026-11-24:
+"split the width into 3 sections instead of two"):
 
-> **Province → Tile → Actions** (the preview, below, draws in the locator)
+> **Province → Tile → Build here** (the preview, below, draws in the locator)
 
 **The tile element draws no header row.** The shared `[icon] Tile [x, y] · type  [>]` row
 spent a line of the band on a name the canvas already shows and a 'go to' that is a no-op for
@@ -211,7 +212,7 @@ a tile keep the shared header (§ Layout & chrome).
    is the Market ledger's question. **The title is the word "Tile" alone**, with the road tier
    beside it where one meets the tile — no grid coordinates (Ben, 2026-11-22): the canvas marks
    which tile is selected, and a coordinate pair answers no question the player asks.
-   - **A figure row, between the title and the grid** — four glyph cells across, each a
+   - **A figure row, between the title and the grid** — five glyph cells across, each a
      figure with its words in its hover, never a labelled list (Ben, 2026-11-20: "a grid with
      glyphs above the list of buildings, capacity can go next to logistics points usage, and we
      can use tooltips rather than listing it"). The Logistic Points cells answer Ben's
@@ -221,21 +222,28 @@ a tile keep the shared header (§ Layout & chrome).
      - **Made** (the logistics-hub glyph) — what a source standing on this tile (depot, station
        or port) makes this tick, upkeep folded in; a dash where no source stands.
      - **Used** (the Logistics lens's truck) — the points granted to this tile's producing
-       buildings **over** what they need, so a shortfall reads as one (glyph and figure in the
-       warning colour when granted falls short).
+       buildings, the figure alone (Ben, 2026-11-25: "drop the logistics points needed and just
+       display used"); glyph and figure turn the warning colour when granted falls short of need,
+       and the need is read in the hover.
+     The five cells spread across the whole row at equal gaps, the first flush left and the last
+     flush right (Ben, 2026-11-25: "space out the buttons on the tile header now so they fill the
+     whole space"); each hover runs to the next cell's start.
      - **Capacity** (the capacity glyph) — the tile's non-extraction buildings over its
        `non_extraction_stack_cap` (`../economy/PRODUCTION.md`), warning-coloured when full. Its
        hover names what counts, that filling it turns the tile urban, and each readable
        deposit's extraction sites over its own `stack_capacity`.
-     - **Workforce** (the population glyph) — the tile's population, as the labour its producing
-       buildings were granted this tick, in labour units: each building's requested share
-       (`workforce_assigned`) times its pool grant (`economy_report.building_labour`); a dash where
-       no building here employs labour (Ben, 2026-11-22: "show tile population at the top of the
-       tile selection element, next to logistics and building capacity" — the figure is the
-       buildings' workforce, because population lives on centres, not tiles,
-       `../economy/POPULATION.md`). Warning-coloured when any building is granted less than it
-       wants. Its hover lists each building's grant against its want. Like **Used**, it counts
-       the player's own buildings only, and names how many rival buildings it left out.
+     The two people cells take the wider share of the row (Ben, 2026-11-25: "improve visibility
+     on the population of a tile and allocate more space in the header for it"), and both are
+     written in people, never labour units (`../economy/POPULATION.md` § The labour pool):
+     - **Population** (the population glyph) — the people of the centre standing on this tile,
+       abbreviated ("84k"); a dash where no centre stands. Its hover gives the headcount and the
+       twentieth of it that works in industry.
+     - **Employed** (the industry glyph) — the workers this tile's producing buildings were granted
+       this tick: each building's requested share (`workforce_assigned`) times its pool grant
+       (`economy_report.building_labour`), in workers; a dash where no building here employs
+       anyone. Warning-coloured when any building is granted less than it wants. Its hover lists
+       each building's workers against its want. Like **Used**, it counts the player's own
+       buildings only, and names how many rival buildings it left out.
      Hovering either Logistic Points cell opens the detail: **whose pool** this ground draws on — every building
      on a nation's ground draws *that nation's* pool, and is that nation's — with the pool and its
      claim; the **coverage** a building here would get (`lp_coverage_at`, the one genuinely
@@ -245,34 +253,77 @@ a tile keep the shared header (§ Layout & chrome).
      which the competitor-visibility rule keeps private (DISCOVERY.md), so the detail names how
      many rival buildings were left out rather than folding them into the figure. Spectator god
      view counts every building, as it opens every rival card.
-   - **A grid of building buttons, three across**, one button per **stack** (grouped by type,
-     what it makes, and owner — `placement_rules::stack_members`; a rival's stacks group by
-     type and owner only, since splitting them by recipe would itself reveal the recipes). Each
-     button carries the **type glyph** (`icons::building`, with the stack's count when above
-     one), the **building name**, and its **net profit per month** (`estimate_building_profit`,
-     the figure the Profitability page charts), coloured by sign. A **rival's** button shows
-     glyph and name, with profit reading *private* (DISCOVERY.md, the competitor-visibility
-     rule). A stack still under construction shows its ETA in place of profit.
-   - Running state (Understaffed, Idle and its reason) is **not** on the button. It is read on
+   - **A grid of the tile's buildings, one row per stack** (grouped by type, what it makes, and
+     owner — `placement_rules::stack_members`; a rival's stacks group by type and owner only, since
+     splitting them by recipe would itself reveal the recipes). **It is a grid with a header row**
+     (Ben, 2026-11-24: "rework the existing buildings list to be more of a grid, with number owned in
+     its own column, dropping the 'x'"): the **type glyph** (`icons::building`), the **building
+     name**, **Here** — how many of the stack stand on this tile, a plain number on every row, never
+     a ×N mark — what it **makes** (a resource pip), its **Net** per month
+     (`estimate_building_profit`, the figure the Profitability page charts, coloured by sign) and
+     the **state mark**. A **rival's** row shows glyph, name and count, its pip empty and its Net a
+     dash (DISCOVERY.md, the competitor-visibility rule). A stack still under construction leaves
+     Net empty, and its state mark names the good that holds it.
+   - Running state (Understaffed, Idle and its reason) is **not** in the row. It is read on
      the building's own Status page, one press away, and in the building hover card.
    - **An unbuilt tile states *Nothing built here* positively.**
    - **Pressing a button expands that building in place** — § The building element's layout.
      The province card and the preview stay where they are; only the tile card and the action
      grid change.
-4. **Actions — a 2×3 button grid** (2 columns × 3 rows). For the tile: **Construct Buildings**
-   (opens the **tile construction ledger** — `draw_construction_ledger`, see below; drawn with
-   a "primed" accent ring when something is placeable and nothing is under way), **History**
-   and **Supply** (both drawn disabled — History has no surface; supply routing is the Supply
-   lens's subject, LENSES.md), and reserved slots so the grid's shape never changes. There is
-   no **Manage Buildings** button: the building grid *is* the tile's buildings. **While a
-   building is expanded, the grid retargets to that building's actions** (§ The building
-   element's layout).
-   **Every cell carries a hover tooltip, enabled or not** (Ben, 2026-11-09): an enabled one
-   says what it does; a disabled one says why it is disabled. A disabled **Construct** names
-   the placement rules' own refusal (`placement_reason_text`) — the tile's shared gate where
-   one refused (not your nation's ground, a site already under way, no road reaches it, the
-   province full, out of logistics reach), since that bars every type at once; else the
-   first type's refusal. The same holds on the building and unit grids.
+4. **Build here — the buildings this tile takes, one row each** (Ben, 2026-11-24: "use the third
+   section for a list of constructible buildings. We should be able to sort this list by
+   profitability, number of owned buildings, and by name"). It replaced the 2×3 action grid,
+   whose only live cell was Construct. **An alternate door, not a replacement**: the
+   construction ledger keeps its own route, and the column's heading carries the ledger glyph that
+   opens it, with the primed accent ring when something is placeable and nothing is under way.
+   - **The rows** are the Site Finder's options (`site_options`) that pass the **Build door's own
+     gates on this tile** — the body's air, then `placement_rules::can_place_in_world` with the
+     player's actor named — so the list never offers what the press would refuse. A building
+     that passes but costs more than the treasury holds stays listed, its "+" disabled, its
+     hover the cost against the purse. **While a site builds on the tile the list stays**, gated
+     as a queued order is (Ben, 2026-11-25: "keep the build here table"): the one-site rule is
+     passed and the orders already waiting take their room (`../economy/PRODUCTION.md` § The build
+     queue). **A kind already on the tile keeps its row** though the tile takes no more of it, its
+     "+" disabled and its hover the rule's words, so its "−" stays in reach at the cap.
+   - **The columns**: the type glyph, the **name**, **Owned** — how many the player's nation holds
+     of that building **nationwide**, standing and under way (Ben, 2026-11-24: "nationwide for
+     this"), keyed as the finder keys a building (an extraction site by its good, a processing
+     facility by its recipe, anything else by type) — what it **makes**, the **Net** a new one
+     would earn **on this tile** (`quote_for_tile` at the tile's Logistic Point cover: the
+     Site Finder's figure, so the two surfaces can never quote one building two ways; a dash
+     where the building sells nothing, as the finder's grid has no figure for it), and on the
+     row's end **"−" and "+" side by side** (Ben, 2026-11-25: "let's show a '-' and a '+' side by
+     side, rather than the construct glyph"). **"+"** adds one: its hover is the cost, and its
+     press is the map press's own path (`construction.pending_*`), as the finder's cell press is.
+     On a tile whose site still builds, the press **queues** the building, and the hover says it
+     waits and that its flat cost is held now. **"−"** removes one of that kind from this tile:
+     the newest queued order first, its cost returned; then a site still building; and only then
+     a standing building, demolished (Ben: "If a building is queued or in progress, decreasing the
+     size cancels the build order rather than demolishing an existing building"). Its hover names
+     which of the three it will do; it is disabled where none of the kind stands or waits here.
+     Owned counts a queued order too, as one more under way.
+   - **Sort** by **Net**, **Owned** or **Name**, by pressing the header. Pressing the active
+     header flips its order; the list opens on Net, highest first, with unpriced rows last. Ties
+     fall to the option order.
+   - **A search box heads the list** (Ben, 2026-11-25: "let's put a search box at the top"): it keeps the
+     rows whose name holds the typed text, in any case, and says so when none does. It narrows the view
+     only, and keeps its text from tile to tile.
+   - **The list scrolls inside its own rows**; the heading stays.
+   - **Build a Road** (Ben, 2026-11-25: "For tiles with no roads, let's add a 'Build a Road' button
+     that opens the construction menu on roads"): on the player's own land where no road meets the
+     tile, a full-width press under the heading opens the construction ledger **scrolled to the
+     bottom**, its Road fold open. A road is laid outward from a tile that carries one
+     (`../economy/LOGISTICS.md`), so the press lays nothing itself: it takes the player to where
+     roads are built.
+   - **No row** says why in the placement rules' own words: the tile's shared gate where one
+     refused every building (not your nation's ground, a site already under way, no road reaches
+     it, the province full, out of logistics reach), else the first building's refusal.
+   - History and Supply, the two disabled cells of the retired grid, had no surface; they leave
+     with it. **While a building is expanded, the column holds that building's action grid**
+     (§ The building element's layout).
+   **Every press carries a hover tooltip, enabled or not** (Ben, 2026-11-09): an enabled one
+   says what it does; a disabled one says why it is disabled. The same holds on the building and
+   unit grids.
 
 **What retired, and why** (Ben, 2026-10-13):
 
@@ -354,7 +405,7 @@ consequences (settled 2026-08-11; the drill and click model re-ruled Ben, 2026-1
 
 **Construct Buildings** opens the **tile construction ledger** (BL-162, tile construction
 panel; `draw_construction_ledger`): a fold-out-column list of every building type placeable
-on the selected tile, folded by family (Extraction / Processing / Infrastructure / Military —
+on the selected tile, folded by family (Extraction / Processing / Military Equipment / Infrastructure / Military —
 Ben rejected a profit-ranked flat list) — each row its type glyph (`icons::building`), full
 cost (budget + materials), a reason-coded validity read (e.g. *"A port must sit on the
 coast"*), an **expected-profit** bar (`quote_site`, `ledgers/construction.md` § What the quote asks, one ceiling shared across
@@ -373,7 +424,11 @@ same grid and at the same row height. **Railroad** is the rail track row, in Ben
 first road tier, and the two share the fold. The **Railway Station** stays in Infrastructure. The door
 and the finder read one mapping (`construction_fold_of`), so they cannot file a building twice.
 **Schooling** and **University** sit in Infrastructure (Ben, 2026-11-07: both are offered, and their stratum
-gate refuses a tile with its reason, as any row does).
+gate refuses a tile with its reason, as any row does). **Military Equipment** is cut from Processing (Ben,
+2026-11-25: "A lot of the buildings in processing can be put into the header 'Military Equipment'"): the
+seven Arms Works that make the kit goods (Small Arms, Armoured Vehicle, Artillery, Guided Weapons, Drone,
+Airframe and Hull Works) and the **Ordnance Works**, which makes every unit's ammunition. Processing keeps
+the goods an economy runs on, the Spacecraft Assembly Plant and Propellant Plant among them.
 
 Placeability is gated by `placement_rules::can_place`, and a type's cost is **budget *and*
 materials** (e.g. `100 cr · 20 Steel`, from the registry `build_cost` + `resource_build_cost`).

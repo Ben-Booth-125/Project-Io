@@ -55,11 +55,40 @@ enum class placement_reason : uint8_t
     foreign_ground,    ///< BL-1357: a road may cross a border and no further -- the named tile is another nation's.
     not_own_ground,    ///< BL-1399: a nation builds only on its own ground -- the tile is another nation's, or no nation's.
     site_under_construction, ///< One site per tile (Ben, 2026-10-26): a building is already under construction here.
+    centre_at_top,     ///< BL-1749: the tile's centre is a megacity - no tier above it.
+    centre_short_of_heads, ///< BL-1749: the tile's centre has not reached the next tier's headcount.
+    province_centre_short, ///< BL-1749: no centre here, and the province's centre has no heads to spare for a village.
+    promotion_under_way, ///< BL-1749: this tile's promotion is already building or queued.
+    centre_tier_held,  ///< BL-1749 (a ledger row): the settlement has reached this tier already.
+    centre_tier_ahead, ///< BL-1749 (a ledger row): a rung ahead of the next - one tier at a time.
 };
 
 /// Human-readable one-line explanation for a placement reason, for surfacing on
 /// the hover card and the Selection panel's build front door.
 const char* placement_reason_text(placement_reason r);
+
+/// CENTRE PROMOTION (Ben, 2026-11-25; POPULATION.md § Promotion is a build). The tier
+/// a Centre Works on @p tile would raise its centre TO: 1 founds a village (no centre
+/// stands here), 2..5 promotes the centre one rung. 0 where nothing can be raised: the
+/// tile's centre is a megacity, or razed (a ruin re-settles of its own accord). Pure.
+int promotion_tier_at(const world& w, entity_id tile);
+
+/// The heads a centre needs to promote to @p tier (2..5): the tier's own rung,
+/// `k_population_for_scale[tier - 1]`, in thousands. For tier 1, the heads the
+/// province's centre must hold to seed a village: its own rung plus the village's.
+int promotion_threshold(const world& w, entity_id tile, int tier);
+
+/// The heads a province centre of scale @p seed_scale must hold to seed a village:
+/// its own rung plus a village's (promotion_threshold's tier 1).
+int village_seed_threshold(int seed_scale);
+
+/// The centre standing on @p tile that is not razed (the lowest id where two share
+/// it), or null_entity.
+entity_id live_centre_on_tile(const world& w, entity_id tile);
+
+/// The centre a village founded on @p tile would draw its heads from: the anchor
+/// centre of the tile's province (`province_anchors`' pick), or null_entity.
+entity_id province_seed_centre(const world& w, entity_id tile);
 
 /// The outcome of a placement check: a reason code plus its human string. Converts
 /// implicitly to `bool` (true iff `ok`) so every existing `if (can_place(...))` /
@@ -389,11 +418,18 @@ inline constexpr const char* k_offshore_mechanic = "offshore_drilling";
 ///                   tile), `centre_too_small` (a centre, but below
 ///                   `min_centre_scale`), `far_from_centre` (no centre within
 ///                   `centre_proximity_radius` grid steps on this body).
+/// @param queueing   THE BUILD QUEUE (Ben, 2026-11-25; PRODUCTION.md § The build
+///                   queue): asks whether the building may be QUEUED here rather than
+///                   placed now. The one-site rule is passed (the order waits for the
+///                   site), and the tile's stack and the province's ceiling count every
+///                   order already queued, so "up to the tile's room" holds the orders
+///                   too. False (the default) is the placement check unchanged.
 placement_result can_place_in_world(const world& w, entity_id tile_id,
                                     building_type type, resource_type target,
                                     float max_reach = -1.0f,
                                     entity_id corp = null_entity,
-                                    placement_gate gate = {});
+                                    placement_gate gate = {},
+                                    bool queueing = false);
 
 // ---------------------------------------------------------------------------
 // Building stacks (Ben's 2026-07-22 call: "buildings can be stacked, so you can

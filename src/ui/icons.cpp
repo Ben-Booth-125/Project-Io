@@ -1046,6 +1046,7 @@ void building(ImDrawList* dl, ImVec2 centre, float r, building_type type,
         // icon vocabulary gives them their own (ICONS.md owns that call).
         case building_type::schooling:            research(dl, centre, r, fill);  break; // BL-615
         case building_type::university:           research(dl, centre, r, fill);  break; // BL-615
+        case building_type::centre_works:         square(dl, centre, r, fill);    break; // BL-1749: a block until a glyph is drawn; told apart by its sandstone colour
         default:
             dl->AddCircleFilled(centre, r, fill);
             dl->AddCircle(centre, r, outline, 0, 1.0f);

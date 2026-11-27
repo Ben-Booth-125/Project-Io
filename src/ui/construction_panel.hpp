@@ -273,8 +273,11 @@ bool construction_row_hovered(ImVec2 mn, ImVec2 mx);
 
 /// The shared hover card, drawn for a construction row: `ui::draw_hover_card` at
 /// the live cursor with @p content as its body. @p title is drawn first in the
-/// selection ink (the row's name, which the grid itself may have elided).
-void construction_row_card(const char* title, const std::function<void()>& content);
+/// selection ink (the row's name, which the grid itself may have elided). A
+/// non-empty @p title_figure is drawn on the title's own line after it, in
+/// @p figure_ink (the Build press's cost, Ben 2026-11-25).
+void construction_row_card(const char* title, const std::function<void()>& content,
+                           const char* title_figure = nullptr, ImU32 figure_ink = 0);
 
 // --- EACH ELEMENT EXPLAINS ITSELF, AND ONLY ITSELF (BL-1368) -----------------
 //
@@ -305,6 +308,8 @@ struct grid_explainer
     ImVec2      mx{0.0f, 0.0f};
     std::string text;              ///< One or two short sentences.
     ImU32       ink = 0;           ///< 0 = the disabled ink; otherwise the body's colour.
+    std::string title_figure;      ///< Drawn beside the card's title, e.g. the press's cost.
+    ImU32       title_ink = 0;     ///< The figure's colour.
 };
 
 /// The cell occupied by a column @p w px wide drawn at @p cursor (the

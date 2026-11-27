@@ -22,6 +22,7 @@ enum class construction_result : uint8_t
     needs_road,          ///< BL-1347: no road reaches the tile (a building), or the named tile carries none to lay from (BL-1348, a road).
     foreign_ground,      ///< BL-1357: a road may cross a border and no further -- the named tile is another nation's.
     site_busy,           ///< One site per tile (Ben, 2026-10-26): a building is already under construction on the tile.
+    queued,              ///< The build queue (Ben, 2026-11-25): the order waits for the tile's site; its flat cost is held.
     // BL-692 removed `depth_locked` (BL-428): chain depth no longer gates a
     // build, so the value became unreachable. Tech is the only method lock now.
 };
@@ -31,6 +32,25 @@ enum class construction_result : uint8_t
 /// time). It scales the build's duration in days, and since the quarter's draw is the
 /// authored cost over the AUTHORED duration, it scales the materials and cash drawn too.
 /// Const: reads the reach field without building it (an unbuilt field reads 1.0).
+/// CENTRE PROMOTION (Ben, 2026-11-25): the multiplier a Centre Works' days, and with
+/// them its credits and goods, carry for the tier it raises to - 1 for a village or a
+/// town, 2 a city, 4 a metropolis, 8 a megacity (POPULATION.md § Promotion is a build).
+int promotion_tier_factor(int tier);
+
+/// CENTRE PROMOTION: what a completed Centre Works does, on its completion day - the
+/// tile's centre rises one tier, or (no centre on the tile) a village is founded with a
+/// village's heads taken from the province's centre. Then the works are taken down.
+/// Returns the centre raised or founded (null when the tile no longer admits it, the
+/// cost spent all the same). Deterministic: no draw. The works stay standing,
+/// complete, until `take_down_centre_works`.
+entity_id complete_centre_works(world& w, entity_id building);
+
+/// Take down every COMPLETE Centre Works (BL-1749). Called by the economy step after
+/// the construction draw, so the goods its last days owed are drawn first, at the
+/// price then; a debt the market could not fill goes with the works, as a demolished
+/// site's does. Returns how many came down.
+int take_down_centre_works(world& w);
+
 float construction_site_multiplier(const world& w, const recipe_registry& reg,
                                    entity_id tile, building_type type, resource_type target);
 
@@ -249,3 +269,63 @@ bool demolish_state_building(world& w, entity_id nation, entity_id building);
 construction_result place_road(world& w, const recipe_registry& reg,
                                entity_id corp, entity_id tile, std::uint8_t tier = 1,
                                std::uint8_t side = k_road_side_auto);
+
+// ===== THE BUILD QUEUE (Ben, 2026-11-25; PRODUCTION.md § The build queue) =====
+// A tile builds one site at a time; an order given while the site builds WAITS in
+// `world::build_queue` and starts the day the tile is free. The flat build cost leaves the
+// treasury at the order and is returned on a cancel; an order short of the whole build when
+// its turn comes keeps its place. The orders count against the tile's room and the province's.
+
+/// Two builds are the same kind on a tile: the same type, and for extraction the same good,
+/// for processing the same product (a stack runs one method).
+bool same_build_kind(const recipe_registry& reg,
+                     building_type a_type, resource_type a_target, std::uint16_t a_recipe,
+                     building_type b_type, resource_type b_target, std::uint16_t b_recipe);
+
+/// True when an order waits on @p tile.
+bool tile_has_queued_build(const world& w, entity_id tile);
+
+/// Queue a build on @p tile for @p nation: every check the door makes, the one-site rule
+/// passed and the queue counted in the tile's room. `queued` on success (the flat cost
+/// held); the door's own refusal otherwise, mutating nothing.
+construction_result queue_nation_build(world& w, const recipe_registry& reg,
+                                       entity_id nation, entity_id tile,
+                                       building_type type, resource_type target,
+                                       std::uint16_t recipe);
+
+/// The player's build press: builds now when the tile is free and nothing is queued on it,
+/// otherwise queues (`queued`).
+construction_result construct_or_queue_nation(world& w, const recipe_registry& reg,
+                                              entity_id nation, entity_id tile,
+                                              building_type type, resource_type target,
+                                              std::uint16_t recipe, entity_id& out_building);
+
+struct queued_start_report
+{
+    int       started   = 0;
+    int       waiting   = 0;
+    int       dropped   = 0;  ///< The tile no longer takes it; its cost was returned.
+    entity_id last_tile = null_entity;
+};
+
+/// Start every order whose tile is free, each tile's in the order given. Called by the
+/// economy step after the quarter closes, and by the app after each day's construction.
+queued_start_report start_queued_builds(world& w, const recipe_registry& reg);
+
+/// Cancel the order at @p index, returning its held cost. False for a bad index.
+bool cancel_queued_build(world& w, std::size_t index);
+
+enum class tile_reduce_result : uint8_t { none, order_cancelled, site_cancelled, demolished };
+
+/// The Build here list's "-" (Ben, 2026-11-25): one fewer of this kind on the tile - the
+/// newest ORDER first, then a site still building, and only then a standing building.
+tile_reduce_result reduce_on_tile(world& w, const recipe_registry& reg, entity_id nation,
+                                  entity_id tile, building_type type, resource_type target,
+                                  std::uint16_t recipe);
+
+struct tile_kind_count { int standing = 0, building = 0, queued = 0; };
+
+/// How many of this kind @p nation has on @p tile: standing, building, and queued.
+tile_kind_count count_kind_on_tile(const world& w, const recipe_registry& reg, entity_id nation,
+                                   entity_id tile, building_type type, resource_type target,
+                                   std::uint16_t recipe);

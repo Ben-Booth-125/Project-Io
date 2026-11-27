@@ -42,8 +42,9 @@ const char* alert_cue(ui::alert_kind k)
 {
     switch (k)
     {
-    case ui::alert_kind::wars:
-    case ui::alert_kind::low_runway:           return "alert_high";
+    case ui::alert_kind::wars:                 return "alert_high";
+    // Silent (Ben, 2026-11-25: "remove the 'Runway Nmo' sound ... it's not useful").
+    case ui::alert_kind::low_runway:           return nullptr;
     case ui::alert_kind::research_not_set:     return "alert_low";
     default:                                   return "alert_mid";
     }
@@ -89,6 +90,19 @@ bool cue_watch::generic_press_this_frame()
         && g.HoveredId == g.ActiveIdPreviousFrame;
 }
 
+const char* cue_watch::press_down_cue()
+{
+    // Down, not release (Ben, 2026-11-25): an item made active this frame by a fresh click.
+    // A press on a window's empty ground makes its move id active; that is no press.
+    ImGuiContext& g = *ImGui::GetCurrentContext();
+    if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left) || g.ActiveId == 0 || !g.ActiveIdIsJustActivated)
+        return nullptr;
+    if (g.ActiveIdWindow != nullptr && g.ActiveId == g.ActiveIdWindow->MoveId)
+        return nullptr;
+    if (const char* hint = hinted_cue(g.ActiveId)) return hint;
+    return "ui_press";
+}
+
 bool cue_watch::disabled_click_this_frame()
 {
     // A click on a disabled button: ImGui swallows it, but flags the item it discarded.
@@ -109,19 +123,37 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
     std::vector<std::string> ui_notes;
     ui_notes.swap(ui_cue_notes());
     bool ui_claimed = !ui_notes.empty();
+
+    // THE PRESS SOUNDS ON MOUSE DOWN (Ben, 2026-11-25). The control's own hint names what the
+    // press will do; the state change it causes on release is then silent, so one press is one
+    // cue. The gesture ends the frame after the release, so a key (Esc, the speed keys) still
+    // sounds its change. A refusal still sounds: the sim answers it after the press.
+    if (const char* down = press_down_cue())
+    {
+        fire(down);
+        m_gesture = true;
+    }
+    else if (m_gesture && !ImGui::IsMouseDown(ImGuiMouseButton_Left)
+             && !ImGui::IsMouseReleased(ImGuiMouseButton_Left))
+        m_gesture = false;
+    const auto state_cue = [&](const char* c) { if (!m_gesture) fire(c); };
+    if (m_gesture)
+        ui_notes.erase(std::remove_if(ui_notes.begin(), ui_notes.end(),
+                                      [](const std::string& n) { return n != "ui_refused"; }),
+                       ui_notes.end());
     const std::uint32_t ledgers = ledger_mask(ui);
     if (ledgers != m_ledgers)
     {
         // A switch from one ledger to another is an open; only "none left open" is a close.
-        if (ledgers & ~m_ledgers) fire("ui_ledger_open");
-        else if (ledgers == 0)    fire("ui_ledger_close");
+        if (ledgers & ~m_ledgers) state_cue("ui_ledger_open");
+        else if (ledgers == 0)    state_cue("ui_ledger_close");
         ui_claimed = true;
         m_ledgers = ledgers;
     }
     const int overlay = static_cast<int>(ui.overlay);
     if (overlay != m_overlay)
     {
-        fire(overlay != 0 ? "ui_toggle_on" : "ui_toggle_off");
+        state_cue(overlay != 0 ? "ui_toggle_on" : "ui_toggle_off");
         ui_claimed = true;
         m_overlay = overlay;
     }
@@ -129,16 +161,16 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
     // ---- Time ------------------------------------------------------------------------------
     if (f.speed != m_speed)
     {
-        if (m_speed == 0)      fire("time_resume");
-        else if (f.speed == 0) fire("time_pause");
-        else                   fire(f.speed > m_speed ? "time_faster" : "time_slower");
+        if (m_speed == 0)      state_cue("time_resume");
+        else if (f.speed == 0) state_cue("time_pause");
+        else                   state_cue(f.speed > m_speed ? "time_faster" : "time_slower");
         ui_claimed = true;
         m_speed = f.speed;
     }
     if (m_armed)
         for (const std::string& n : ui_notes) cues.push_back(n.c_str());
-    if (!ui_claimed && generic_press_this_frame()) fire("ui_press");
-    else if (!ui_claimed && disabled_click_this_frame()) fire("ui_refused");
+    if (!ui_claimed && !m_gesture && disabled_click_this_frame()) fire("ui_refused");
+    ui_hints().clear(); // a hint lasts the frame it was drawn in
 
     // ---- Wars the player is a party to (global) -------------------------------------------
     for (const auto& [key, war] : w.wars)
@@ -234,7 +266,7 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
         const auto kind = static_cast<ui::alert_kind>(k);
         // A stall heard on the canvas this frame already speaks for its alert.
         if (kind == ui::alert_kind::construction_stalled && stall_fired) continue;
-        fire(alert_cue(kind));
+        if (const char* c = alert_cue(kind)) fire(c);
     }
     m_alerts = std::move(alerts);
 

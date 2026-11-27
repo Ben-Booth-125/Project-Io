@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*309 entries — 90 gameplay · 45 canvas · 16 lens · 111 ledger · 47 chrome.*
+*313 entries — 90 gameplay · 45 canvas · 16 lens · 115 ledger · 47 chrome.*
 
 ---
 
@@ -2655,6 +2655,40 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Will eventually set corporate wage policy; today it is display-only.
 
+### `ledger.construction_queue_cancel` — Construction ledger, CONSTRUCTION view, the Queue section (open): under the sites in flight, one row per queued order of the player's nation, in start order - an 'x' press then the building's name; the name's hover gives the province and the held cost
+
+**Press.** Click a queued order's 'x'
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `order` | `index` | The queued order, by its row |
+
+**Valid when:**
+- The Queue section is open
+- The player's nation has at least one queued order
+
+**Expected output.** Cancels the order (cancel_queued_build): its held flat cost returns to the treasury and it leaves the queue. The tile's later orders keep their places. Non-toggling.
+
+**Reason to select.** Takes back an order queued behind a busy tile, cost and all, to spend it elsewhere.
+
+### `ledger.construction_promote_tier` — Construction ledger, CONSTRUCTION view, the tile build bar's 'Population Centres' fold: five rows named by tier alone, 'Outpost', 'Settlement', 'Town', 'City', 'Metropolis', each with the grid's cost, stack, state, bar and Build press; only the tile's next tier is pressable
+
+**Press.** Click the Build press on the tile's next-tier row
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `tier` | `int` | The row: 1 founds an Outpost, 2-5 promote to that tier |
+
+**Valid when:**
+- A tile of the player's own ground is selected, a road reaches it, and no other promotion stands or waits on it
+- The row is the tile's next tier; a tier held reads 'already reached', one further reads 'one tier at a time'
+- Promote: the centre on the tile has reached the tier's headcount (POPULATION.md § Promotion is a build). Found: no centre stands on the tile, and the province's centre holds its own rung and an Outpost's more
+- The treasury covers the capex
+
+**Expected output.** Places a Centre Works site on the tile through the build door (or queues it behind the tile's site), the flat cost charged now and the goods drawn as it builds. The day it completes the centre rises one tier, or an Outpost is founded with people moved from the province's centre; the works come down at the next economy step. A refused press changes nothing and its hover names the reason. Non-toggling.
+
+**Reason to select.** The only way a centre grows a tier: promote a centre that has the people for it, or seed a new Outpost from a crowded province.
+
 ### `ledger.construction_view_tab` — Construction ledger, view tab strip
 
 **Press.** Click the 'Buildings', 'Construction' or 'Site Finder' tab button
@@ -3074,18 +3108,17 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** Clears the bottom band to see the canvas; costs nothing since any click re-summons it.
 
-### `ledger.selection_construct_open` — Selection band, tile element's right-hand 2x3 action grid (shown while no building is expanded), Construct (hammer) button
+### `ledger.selection_construct_open` — Selection band, tile element's third column, Build here (shown while no building is expanded): the ledger glyph at the right end of its 'Build here' heading
 
-**Press.** Click the hammer icon button
+**Press.** Click the ledger glyph button at the end of the Build here heading
 
 **Valid when:**
-- A tile is selected
-- Something is actually placeable on the tile (otherwise the button disables with 'Nothing can be built on this tile')
-- On water: a port, or on SHELF sea (coast water) the nation owns an Oil Platform (BL-1522 (offshore drilling)), is placeable. On owned shelf sea a disabled button names the Oil Platform's own refusal - not researched (Offshore Drilling) or no oil on the tile
+- A tile is selected and no building is expanded
+- Always enabled: the construction ledger is an alternate door to the same buildings, and it opens whether or not this tile takes any (Ben, 2026-11-24)
 
-**Expected output.** Opens the Construction ledger on its CONSTRUCTION view - the collapsible queue above the build bar for THIS tile: every building type placeable here, each row carrying its cost in credits AND in materials, what the building gives (output resource, or its effect in one phrase), an expected-profit bar, how many of that type already stand on the tile and how many more fit, and reason-coded validity. The same view the nav rail's slot 3 opens, so the two doors cannot show two different build bars. Opening it is non-mutating; the Build presses inside it belong to the construction action family. The button carries an accent ring ('primed') when the player has nothing under construction anywhere. On a shelf tile the view's one extraction row is the Oil Platform, listed whether or not the tile bears oil so a refusal reads as a land row's; a placeable rig with no own port within 6 water tiles carries the warning that it would stand idle until one is built.
+**Expected output.** Opens the Construction ledger on its CONSTRUCTION view for THIS tile - the same view the nav rail's slot 3 opens, so the two doors cannot show two different build bars. Opening it is non-mutating; the Build presses inside it belong to the construction action family. The button carries an accent ring ('primed') when the tile takes at least one building and the player has nothing under construction anywhere.
 
-**Reason to select.** The front door to building on a specific tile - answers 'what could I put here and what would it earn?' before committing.
+**Reason to select.** The full build door for a tile - recipes, the full quote and the road ladder - when the Build here list's one figure per building is not enough.
 
 ### `ledger.selection_goto` — Selection band header, '>' (go-to) button
 
@@ -3110,9 +3143,9 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** Places the abstract row on the map - where IS this market or unit, and what surrounds it?
 
-### `ledger.selection_tile_building` — Selection band, tile element, the TILE CARD (third column): a grid of building buttons, three across, one per stack on the tile (grouped by type, what it makes and owner; a rival's by type and owner only). Each button carries the type glyph with the stack's count, the building's name, and its net profit per month coloured by sign - 'private' on a rival's, and while the stack is still under construction an ETA or a named stall ('ETA 270 days', 'Paused - no Steel', 'ETA 810 days - Steel priced out') over a thin progress strip along the button's bottom edge.
+### `ledger.selection_tile_building` — Selection band, tile element, the TILE CARD (second column): a headed grid, one row per stack on the tile (grouped by type, what it makes and owner; a rival's by type and owner only). Columns: the type glyph, Building (the name), Here (how many of the stack stand on this tile, a plain number on every row - no x mark, Ben 2026-11-24), what it makes (a resource pip), Net per month coloured by sign (a dash on a rival's; empty while it builds), and the state mark (its hover names the good a building site waits on, with how far it has got).
 
-**Press.** Click a building button.
+**Press.** Click a building row (the press spans the row).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -3124,6 +3157,35 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Expected output.** Selects a building of that stack. The band redraws the SAME tile's card with that stack EXPANDED in the tile column - a header of an unlabelled '‹' back control, the building name and the stack count (×N); the production method (active recipe, or the good an extraction site extracts; a building with no recipe names what it does - a Port its trade points, a hub its haul discount) and a status line (running state with its reason, or the construction ETA with the good holding it where it is short or priced out), always - and, while it is still building, a 'Built' progress bar of the capex already paid; then, for the player's own completed building, a profit row (a short 'Net, 6 mo.' chart beside net profit per month and expenses per month, expenses splitting into input cost / maintenance / wages on hover; a building with no output reads its negative net and expenses) and a READ-ONLY workforce bar with its percentage (the game sets it; BL-1322). A rival's card shows owner and 'private'. The action grid retargets to the building's Mothball / Dismantle / Open in ledger (Auto's cell is Reserved, BL-1322). The repeat-click cycle's Building rung and a ledger row reach the identical view. Pure re-selection - nothing in the world changes.
 
 **Reason to select.** The route from ground to operator: read what each stack on this tile earns at a glance, then open the one that needs attention.
+
+### `ledger.selection_tile_build_here` — Selection band, tile element, the third column, Build here (Ben, 2026-11-24): a sortable grid of every building this tile takes by the Build door's own gates (the body's air, placement with the player's actor named). Columns: the type glyph, Name, Owned (how many the player's nation holds of that building nationwide, standing and under way), what it makes, Net (the estimated net per month a new one would earn on THIS tile - the Site Finder's quote at the tile's Logistic Point cover; a dash where it sells nothing or no market prices it; amber where it would stand idle short of an input), and a '-' and a '+' press side by side (Ben, 2026-11-25). Headers Name, Owned and Net sort; pressing the active header flips its order; it opens on Net, highest first, unpriced rows last. While a site builds on the tile the rows stay, gated as a queued order (the one-site rule passed, queued orders counted in the tile's room); a kind already on the tile keeps its row though the tile takes no more, its '+' disabled. A tile that takes nothing reads the placement rules' own refusal instead of rows. A search box above the rows (hint 'Search buildings') keeps only the rows whose name holds the typed text, any case.
+
+**Press.** Press a row's '+' to build that building on this tile (or queue it behind the tile's site); its '-' to remove one of that kind here; Name, Owned or Net in the header to sort.
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `building` | `enum` | The row's building, in the Build door's vocabulary - an extraction good, a processing recipe, or an infrastructure / military type |
+
+**Valid when:**
+- A tile is selected and no building is expanded
+- '+': the row's building passes the Build door's gates on the tile (as an order, while a site builds there) and the treasury covers its capex; otherwise it is disabled and its hover names why
+- '-': at least one of that kind stands, builds or waits on this tile; otherwise disabled
+
+**Expected output.** '+' runs construct_or_queue_nation through the map press's path: on a free tile it places the building (the treasury pays its flat cost, materials in arrears); on a tile whose site still builds, or with orders waiting, it QUEUES the order, the flat cost leaving the treasury now and held, and the order starts the day the tile frees (PRODUCTION.md § The build queue). A refusal changes nothing and names the reason. '-' runs reduce_on_tile: it cancels the newest queued order of that kind here (its cost returned), else cancels a site of that kind still building, else demolishes a standing one. A header press re-sorts the rows and changes nothing in the world. Nothing stays lit: both presses are doors, not toggles.
+
+**Reason to select.** Answers 'what should I build here?' in one press, and 'one fewer here' in the other - the way to free a full tile's room for something worth more.
+
+### `ledger.selection_tile_build_road` — Selection band, tile element, the Build here column: a full-width 'Build a Road' button under the heading, shown on the player's own land tile where no road meets the tile
+
+**Press.** Click 'Build a Road'
+
+**Valid when:**
+- A land tile of the player's own ground is selected, no building expanded
+- No road meets the tile (it carries no crossing)
+
+**Expected output.** Opens the Construction ledger on its CONSTRUCTION view for this tile, scrolled to the bottom with the Road fold (Track, Road, Highway, Railroad) open. It lays nothing: a road is laid outward from a roaded tile toward its neighbour, so the fold's rows on a roadless tile name that refusal. Non-mutating; a door, not a toggle.
+
+**Reason to select.** A roadless tile takes no building (a building needs a road); this is the shortest route to the road rows.
 
 ### `ledger.selection_building_back` — Selection band, tile element, the expanded building card's header: the unlabelled '‹' control at its left (tooltip 'Back to the buildings on this tile')
 

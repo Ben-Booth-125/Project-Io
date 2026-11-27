@@ -280,7 +280,8 @@ bool construction_row_hovered(ImVec2 mn, ImVec2 mx)
         && ImGui::IsMouseHoveringRect(mn, mx, /*clip=*/false);
 }
 
-void construction_row_card(const char* title, const std::function<void()>& content)
+void construction_row_card(const char* title, const std::function<void()>& content,
+                           const char* title_figure, ImU32 figure_ink)
 {
     // The SHARED primitive (TOOLTIP.md § The frame), not a bespoke tooltip: one
     // frame, one max width, one position rule, so a ledger row's read looks like
@@ -289,6 +290,11 @@ void construction_row_card(const char* title, const std::function<void()>& conte
     draw_hover_card(ImGui::GetMousePos(), [&]() {
         if (title != nullptr && title[0] != '\0')
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s", title);
+        if (title_figure != nullptr && title_figure[0] != '\0')
+        {
+            ImGui::SameLine();
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(figure_ink), "%s", title_figure);
+        }
         content();
     });
 }
@@ -329,7 +335,7 @@ int construction_column_card(const char* title, const std::vector<grid_explainer
             else
                 ImGui::TextDisabled("%s", c.text.c_str());
             ImGui::PopTextWrapPos();
-        });
+        }, c.title_figure.c_str(), c.title_ink);
         return static_cast<int>(i);
     }
     return -1;
@@ -526,7 +532,40 @@ void construction_site_card(const world& w, const recipe_registry& reg, entity_i
     const construction_site_reading rd = read_construction_site(w, reg, bit->second);
     const std::string title = building_group_name(w, reg, bit->second);
     std::string text;
-    construction_row_card(title.c_str(), [&]() { text = draw_construction_site_card_body(rd); });
+    construction_row_card(title.c_str(), [&]() {
+        text = draw_construction_site_card_body(rd);
+        // THE QUEUE BEHIND THIS SITE (Ben, 2026-11-25: "when hovering a progress bar for
+        // building a building, we should see the queue as well"): the tile's orders waiting
+        // on it, in the order they will start (PRODUCTION.md § The build queue), each with
+        // the credits it holds. The player's own sites only: a rival's orders are private.
+        if (!is_player_owned(w, id))
+            return;
+        int n = 0;
+        for (const world::queued_build& q : w.build_queue)
+        {
+            if (q.tile != bit->second.tile)
+                continue;
+            if (n++ == 0)
+            {
+                ImGui::Separator();
+                ImGui::TextUnformatted("Queued on this tile");
+                text += "\nQueued on this tile";
+            }
+            const recipe* r = q.recipe != no_recipe ? reg.get_recipe(q.recipe) : nullptr;
+            const std::string name = r != nullptr ? r->display_name : std::string(building_type_name(q.type));
+            char line[160];
+            std::snprintf(line, sizeof line, "%d. %s  (%s held)", n, name.c_str(),
+                          fmt::credits(q.escrow).c_str());
+            ImGui::TextDisabled("%s", line);
+            text += "\n";
+            text += line;
+        }
+        if (n == 0)
+        {
+            ImGui::TextDisabled("Nothing queued on this tile.");
+            text += "\nNothing queued on this tile.";
+        }
+    });
     ui.construction_ui.site_card_for  = id;
     ui.construction_ui.site_card_text = title + "\n" + text;
     ui.construction_ui.site_card_frame = ImGui::GetFrameCount();
@@ -577,6 +616,53 @@ float estimated_quarterly_construction_cost(const world& w, const recipe_registr
 // FOUR columns, not the five the dead header declared: the fold-out column is
 // ~380 px and Body never fitted beside the name, the progress, the ETA and the
 // cost. The body and the tile ride the row's hover instead, with the stall reason.
+// THE QUEUED ORDERS (Ben, 2026-11-25; PRODUCTION.md § The build queue): the player's
+// orders waiting behind a tile's site, in the order they start, each with its held cost and
+// a cancel. Shown here only (Ben: "Construction queue only"). Returns the rows drawn.
+static int draw_queued_orders(const world& w, const recipe_registry& reg, ui_state& ui)
+{
+    const entity_id actor = player_actor(w);
+    int drawn = 0;
+    for (std::size_t i = 0; i < w.build_queue.size(); ++i)
+    {
+        const world::queued_build& q = w.build_queue[i];
+        if (q.nation != actor)
+            continue;
+        if (drawn == 0)
+            ImGui::TextDisabled("Waiting for a site to finish:");
+        ++drawn;
+        building_component probe;
+        probe.tile            = q.tile;
+        probe.type            = q.type;
+        probe.target_resource = q.target;
+        probe.recipe          = q.recipe;
+        std::string where;
+        if (const auto tit = w.tiles.find(q.tile); tit != w.tiles.end())
+            where = province_display_name(w, w.provinces.province_of(q.tile));
+        ImGui::PushID(static_cast<int>(i));
+        const float x_w = ImGui::GetFrameHeight();
+        if (ImGui::Button("x##cancel_queued", {x_w, x_w}))
+        {
+            ui.construction.pending_cancel_queued = static_cast<int>(i);
+            ui.construction.last_message.clear();
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Cancel this order. Its held cost, %s, returns to the treasury.",
+                              fmt::credits(static_cast<double>(q.escrow)).c_str());
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s",
+                           building_group_name(w, reg, probe).c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Queued%s%s. It starts when the site building there completes;\n"
+                              "%s of its cost is held, the rest is paid as it builds.",
+                              where.empty() ? "" : " at ", where.c_str(),
+                              fmt::credits(static_cast<double>(q.escrow)).c_str());
+        ImGui::PopID();
+    }
+    return drawn;
+}
+
 void draw_queue_section(const world& w, const recipe_registry& reg, ui_state& ui)
 {
     // COLLAPSIBLE, and collapsed by default: the queue is empty most of the time,
@@ -665,7 +751,8 @@ void draw_queue_section(const world& w, const recipe_registry& reg, ui_state& ui
 
     if (rows.empty())
     {
-        ImGui::TextDisabled("No active construction.");
+        if (draw_queued_orders(w, reg, ui) == 0)
+            ImGui::TextDisabled("No active construction.");
         return;
     }
 
@@ -867,6 +954,7 @@ void draw_queue_section(const world& w, const recipe_registry& reg, ui_state& ui
 
     ImGui::EndTable();
     ImGui::PopStyleVar();
+    draw_queued_orders(w, reg, ui);
 }
 
 

@@ -510,6 +510,25 @@ uint64_t world::state_hash(int tick) const
         }
     }
 
+    // The build queue (Ben, 2026-11-25): issue order, folded only when there is one, so a
+    // world nobody queues in hashes as it did.
+    if (!build_queue.empty())
+    {
+        fnv1a_u32(h, 0x42515545u); // "BQUE"
+        fnv1a_u32(h, static_cast<uint32_t>(build_queue.size()));
+        for (const queued_build& q : build_queue)
+        {
+            fnv1a_u32(h, q.nation);
+            fnv1a_u32(h, q.tile);
+            fnv1a_u32(h, static_cast<uint32_t>(q.type));
+            fnv1a_u32(h, static_cast<uint32_t>(q.target));
+            fnv1a_u32(h, q.recipe);
+            uint32_t bits = 0;
+            std::memcpy(&bits, &q.escrow, sizeof bits);
+            fnv1a_u32(h, bits);
+        }
+    }
+
     // BL-1427 (fronts): the stored front orders (sorted by (nation, key) by
     // contract), folded only when there are any, so a world that never pushes
     // hashes as it did.
