@@ -349,6 +349,9 @@ bool r_market(std::istream& i, market_component& m)
 /// walked retreat (Ben, 2026-11-27): this value when the order is a retreat, else 0. No
 /// province id is ever this value, so a pre-v63 stream's province still reads as no retreat.
 constexpr uint32_t k_order_retreat_mark = 0xFFFFFFFEu;
+/// The same slot since the break-off (Ben, 2026-11-27): a unit that marched out of a battle
+/// carries that battle's tile there, with this bit set. A pre-v63 province id never has it.
+constexpr uint32_t k_order_leaving_bit = 0x80000000u;
 
 void w_unit(std::ostream& o, const unit_component& u)
 {
@@ -357,7 +360,10 @@ void w_unit(std::ostream& o, const unit_component& u)
     w_int(o, u.count);
     w_u16(o, u.type);
     w_id(o, u.order.dest);
-    w_u32(o, u.order.retreat ? k_order_retreat_mark : 0u); // the retired march-province slot
+    w_u32(o, u.order.retreat ? k_order_retreat_mark
+             : (u.order.leaving != null_entity && u.order.leaving < k_order_leaving_bit)
+                 ? (k_order_leaving_bit | u.order.leaving)
+                 : 0u); // the retired march-province slot
     w_ids(o, u.order.path);
     w_count(o, u.order.next_index);
     w_f32(o, u.order.progress);
@@ -379,6 +385,9 @@ bool r_unit(std::istream& i, unit_component& u)
         return false;
     u.order.next_index = static_cast<std::size_t>(next_index);
     u.order.retreat    = retired_province == k_order_retreat_mark && u.order.dest != null_entity;
+    u.order.leaving    = retired_province != k_order_retreat_mark && (retired_province & k_order_leaving_bit) != 0
+                           ? static_cast<entity_id>(retired_province & ~k_order_leaving_bit)
+                           : null_entity;
     return true;
 }
 

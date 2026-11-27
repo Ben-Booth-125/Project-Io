@@ -2002,6 +2002,14 @@ struct movement_order
     /// it alone) and joins no fight beside it; it clears with the order on arrival. Saved
     /// in the unit record's retired march-province slot (world_save.cpp, w_unit).
     bool                    retreat    = false;
+    /// A BATTLE IS LEFT BY MARCHING AWAY (Ben, 2026-11-27; MILITARY.md § Battles, "Breaking
+    /// off"): the defended tile of the battle this unit marched out of, else null. While it is
+    /// set the unit's marches may not go onto or through that tile; while the unit still
+    /// stands on it, it does not hold it (a march onto it waits for it to clear, as for a
+    /// retreat) and does not rejoin the defence there. A re-issued march and a halt keep it;
+    /// it clears with the order when a march arrives. Saved in the same retired slot as
+    /// `retreat` (world_save.cpp, w_unit), as the tile id with the high bit set.
+    entity_id               leaving    = null_entity;
 };
 
 /// BL-1434 (unit designs; MILITARY.md § The kit): the kit fitted to a land class's

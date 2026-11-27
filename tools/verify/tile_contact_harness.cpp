@@ -631,7 +631,9 @@ int main()
             { "a tile that does not exist", f.A, idle, 0x7FFFFFF0u,       corp_command_result::rejected_invalid },
             { "a tile on another body",     f.A, idle, off,               corp_command_result::rejected_invalid },
             { "already there",              f.A, idle, f.at(0, 7),        corp_command_result::rejected_state },
-            { "in a battle",                f.A, u, f.at(5, 5),           corp_command_result::rejected_state },
+            // BREAKING OFF (Ben, 2026-11-27): a unit in a battle may march away, free; the
+            // march still refused it is one onto the defended tile.
+            { "in a battle, onto the defended tile", f.A, u, f.at(3, 2), corp_command_result::rejected_state },
             { "refitting",                  f.A, fitting, f.at(5, 5),     corp_command_result::rejected_state },
         };
         for (const row& r : rows)

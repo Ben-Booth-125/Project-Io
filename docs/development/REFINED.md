@@ -1,5 +1,16 @@
 # REFINED — active worklist
 
+## BL-1768 (battle break-off) — opened 2026-11-27
+
+Ben, 2026-11-27: a battle ends early if a side moves away; a defender leaving forfeits the tile.
+Free; one unit leaving leaves the rest; an attacker anywhere but the defended tile; a defender by
+a first step onto its own ground; re-orders allowed, never back onto the tile. Requirements:
+battle-break-off.
+
+- [x] march_check and the march verb; the bar; the free withdrawn conclusion.
+- [x] battle_engagement B27, B9 restated; MILITARY.md § Breaking off; ACTIONS.json.
+- [ ] Live click.
+
 ## BL-1767 (gunfire layer) — opened 2026-11-27
 
 Ben, 2026-11-27: the battle clip sounds like drums and repeats; make it continuous gunfire.

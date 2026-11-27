@@ -999,8 +999,18 @@ corp_command_result march_check(world& w, entity_id actor, entity_id unit, entit
     // Note the state is on the BATTLE, not on unit_component: the flag
     // that comment predicted would have been a second place for the same
     // fact to live, and a second place to forget to clear.
-    if (unit_in_battle(w, unit))
-        return corp_command_result::rejected_state;
+    //
+    // A BATTLE IS LEFT BY MARCHING AWAY (Ben, 2026-11-27; MILITARY.md § Battles, "Breaking
+    // off"), free: a unit in a fight may march, and the march takes it out of the fight. An
+    // attacking unit may go anywhere but onto the defended tile; a defending unit only by a
+    // march whose first step is onto ground its nation controls. Both are read below, once
+    // the path is solved. The priced withdrawal verb stays the way out for a whole side.
+    std::vector<const active_battle*> fights;
+    for (const active_battle& b : w.battles)
+        if (b.state.end == campaign_battle_end::in_progress
+            && (std::find(b.attacker_units.begin(), b.attacker_units.end(), unit) != b.attacker_units.end()
+                || std::find(b.defender_units.begin(), b.defender_units.end(), unit) != b.defender_units.end()))
+            fights.push_back(&b);
     // A unit refitting to a newer type re-equips in place (Ben, 2026-10-27).
     if (unit_refitting(uit->second))
         return corp_command_result::rejected_state;
@@ -1104,6 +1114,27 @@ corp_command_result march_check(world& w, entity_id actor, entity_id unit, entit
                           dwall ? &dwall : nullptr).size() >= 2)
             return corp_command_result::rejected_terrain; // only the walls stand in the way
         return corp_command_result::rejected_invalid; // unreachable
+    }
+    // BREAKING OFF (Ben, 2026-11-27): the battle's tile is not where a unit leaving it goes,
+    // and a defender leaves onto its own ground. A unit that left a battle may not march
+    // back onto that tile (its order's `leaving`), and one still standing on it leaves by
+    // the defender's rule.
+    {
+        const entity_id owner = uit->second.owner;
+        const auto on_path = [&](entity_id t) { return std::find(path.begin() + 1, path.end(), t) != path.end(); };
+        for (const active_battle* b : fights)
+        {
+            if (on_path(b->tile))
+                return corp_command_result::rejected_state;
+            if (std::find(b->defender_units.begin(), b->defender_units.end(), unit) != b->defender_units.end()
+                && w.tile_controller(path[1]) != owner)
+                return corp_command_result::rejected_state;
+        }
+        const entity_id barred = uit->second.order.leaving;
+        if (barred != null_entity && on_path(barred))
+            return corp_command_result::rejected_state;
+        if (barred != null_entity && uit->second.position == barred && w.tile_controller(path[1]) != owner)
+            return corp_command_result::rejected_state;
     }
     if (out_path != nullptr)
         *out_path = path;
@@ -1762,6 +1793,30 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
                 && path.size() > 1 && mu.order.path[mu.order.next_index] == path[1]
                 && std::isfinite(mu.order.progress) && mu.order.progress > 0.0f)
                 mo.progress = mu.order.progress;
+            // BREAKING OFF (Ben, 2026-11-27): the march takes the unit out of every fight it
+            // is in, free, carrying nothing; the battle's tile becomes its bar. A side left
+            // with no units concludes as withdrawn on the next day's pass (run_battles). A
+            // re-issued march keeps the bar it had.
+            mo.leaving = mu.order.leaving;
+            for (active_battle& b : w.battles)
+            {
+                if (b.state.end != campaign_battle_end::in_progress)
+                    continue;
+                bool was_in = false;
+                for (std::vector<entity_id>* side : { &b.attacker_units, &b.defender_units, &b.attacking_units })
+                    if (const auto it = std::find(side->begin(), side->end(), cmd.subject); it != side->end())
+                    {
+                        side->erase(it);
+                        was_in = true;
+                    }
+                if (was_in && (mo.leaving == null_entity || b.tile == mu.position))
+                    mo.leaving = b.tile;
+            }
+            if (mo.leaving != null_entity && mo.leaving != mu.order.leaving)
+            {
+                mu.battle_ready_carry = 0;
+                mu.battle_hp_carry    = 0;
+            }
             mu.order = mo;
             // BL-1504: a hand order ends a defend order (ACTIONS.json), or the next day would
             // reverse it. advance_defenders' own orders put it back (fronts.cpp).
@@ -1918,7 +1973,11 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
                 return corp_command_result::rejected_state; // nothing to halt
             if (uit->second.order.retreat)
                 return corp_command_result::rejected_state; // a retreat is walked out (Ben, 2026-11-27)
-            uit->second.order = movement_order{};
+            {
+                const entity_id bar = uit->second.order.leaving; // a halt keeps the break-off's bar
+                uit->second.order = movement_order{};
+                uit->second.order.leaving = bar;
+            }
             // BL-1504: a hand order ends a defend order (ACTIONS.json), or the next day
             // would reverse it. advance_defenders' own orders put it back (fronts.cpp).
             uit->second.defend_province = no_province;

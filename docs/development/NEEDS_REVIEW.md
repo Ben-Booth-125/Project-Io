@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*132 entries — 74 open, 58 resolved.*
+*133 entries — 75 open, 58 resolved.*
 
 ---
 
@@ -834,6 +834,21 @@ You ruled: a seeded draw picks each shot's target among the enemy's in-line sub-
 > **Recommendation:** Keep both as built: they are the legible readings, and the harness rows (campaign_battle C10m, battle_engagement B24c, B24f) will move with either change.
 
 *Files: `docs/military/MILITARY.md`, `src/world/campaign_battle.cpp`, `src/world/battle_system.cpp`*
+
+### NR-1273 — Free break-off makes the priced Withdraw command redundant
+*question · raised 2026-11-27 · from combat and battle viewer design session (BL-1768 (battle break-off))*
+
+Under your ruling a unit leaves a battle by marching away, free, and a side whose last unit has gone concludes as withdrawn at no price. The Withdraw command (withdraw_from_battle) still charges the three-term price in men. A player can now march every unit of a side away and get the same ending for nothing, so the priced command is never the better choice.
+
+**Why it matters.** The pursuit term was the brake on a losing side escaping. Free break-off removes it, so the priced command is now never the better choice.
+
+- (a) Retire Withdraw and its price.
+- (b) Keep Withdraw as a one-press whole-side break-off, made free to match.
+- (c) Put a price on the march-away (your answer was free).
+
+> **Recommendation:** (b): one press for a whole side is still useful, and it keeps one rule for leaving.
+
+*Files: `src/world/battle_system.cpp`, `src/world/corp_command.cpp`, `docs/military/MILITARY.md`*
 
 ---
 

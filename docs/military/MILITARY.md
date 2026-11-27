@@ -1610,8 +1610,10 @@ BL-314's unit verb family resolves to this seam, extended):
   a march once had is retired. Rejects
   `rejected_not_owner` (not the caller's unit), `rejected_invalid` (unknown unit/tile, ocean dest,
   dest off the unit's own body, or unreachable), `rejected_state` (dest already `== position`, the
-  unit is refitting, or the unit is in a battle — `unit_in_battle`; walking away from contact is a
-  priced withdrawal, never a march). A command that names a province and no tile names no
+  unit is refitting, or the march is no break-off — a unit in a battle marches only out of it,
+  § Battles, "Breaking off": an attacker anywhere but onto the defended tile, a defender only by a
+  path whose first step is onto ground its nation controls, and no unit back onto a battle's tile
+  it left). A command that names a province and no tile names no
   destination and is refused.
 - **`halt_unit {subject: unit}`.** Clears the order. `rejected_state` on a unit with none.
 - **`disband_unit {subject: unit}`.** Erases the unit outright. No refund — manpower walks away;
@@ -1643,7 +1645,8 @@ hold is never taken as a move:
 - **Toward any other nation, the step is blocked.** The march re-paths around the tile; if no path
   remains, the order clears.
 
-A unit in a battle does not march: an order it holds waits until the fight releases it. A muster
+A unit in a battle does not march on an order it held: that order waits until the fight releases
+it. A new march out of the fight is a break-off (§ Battles, "Breaking off"). A muster
 that finishes while another nation's units stand on its base's tile waits for the tile to clear, and
 a retreat never steps onto a tile another nation holds, and only onto ground its nation controls
 (§ Battles).
@@ -1904,6 +1907,18 @@ to, its count goes to 0 where it stands. Its men are counted in that day's losse
 and in what sentiment weighs. A unit in the surf of a contested landing falls back on its
 transport instead, and is never encircled. The side's strength reading is then re-read over the
 units still in it.
+
+**Breaking off (Ben, 2026-11-27).** A unit leaves a battle by marching away, free: no men, no
+morale, no price. An attacking unit may march anywhere but onto the defended tile. A defending unit
+may march only by a path whose first step is onto ground its nation controls. The march takes the
+unit out of the fight at once, carrying nothing, and it walks at its class's pace. One unit leaving
+leaves the rest fighting. **A side whose last unit has gone has left the field**: on the next
+day's pass the battle concludes as that side withdrawn, with no price and no rounds, and the side
+that stayed holds it. A defender gone forfeits the tile: the attacking stack is given the advance
+onto it, as on any won field, and its march waits for the departing units to walk off. A unit that
+broke off may be given new orders, but **never back onto the battle's tile**: its order carries
+that tile as a bar, through a re-issued march and a halt, until a march arrives. While it still
+stands on the tile it does not hold it, and does not rejoin the defence there.
 
 **Withdrawal** is `request_withdraw(w, actor, tile, against)`, the battle named by its defended
 tile. `against` names the fight, because a nation can be in more than one battle over one tile;
@@ -2344,8 +2359,12 @@ duplicate. B4: province and role order each change the stream. B5: no count goes
 conservation is exact, per tick and end to end. B6: five ticks twice gives identical strengths and
 an identical `state_hash`. B7: the battle anchors on the defender's best tile, ties on ascending
 tile id. B8: a bogus or non-participant withdraw mutates nothing; a participant's request is
-honoured on the following day. B9: a unit in contact reads as in-battle and `march_unit` refuses
-it. B10–B11: a battle that fought emits a dispatch naming the fight, rounds/max and the stream
+honoured on the following day. B9: a unit in contact reads as in-battle, and a march that is no
+break-off is refused, mutating nothing. B27: an attacking unit marches out of a fight free, the
+battle concluding as withdrawn once its side is empty; one of two leaving leaves the fight going; a
+defender breaks off only onto its own ground, forfeiting the tile to the advance, which waits for it
+to walk off; a unit that broke off is barred from the battle's tile through a halt and a save, until
+a march arrives. B10–B11: a battle that fought emits a dispatch naming the fight, rounds/max and the stream
 seed; a concluded dispatch names who held the field after the record is gone. B12: the three
 withdrawal terms sum to the total and **the quote matches the charge**. B13: twin worlds emit
 byte-identical dispatch sequences and stay identical. B14: every phase produces a line. B18: a spent

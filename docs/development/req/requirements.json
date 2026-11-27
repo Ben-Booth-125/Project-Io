@@ -9329,6 +9329,48 @@
      "evidence": "Ben listened 2026-11-27 and preferred it; asked for viewer-only and more bursts and artillery. Release build owed after the change, and a second listen."
     }
    ]
+  },
+  {
+   "brief": "battle-break-off",
+   "title": "BL-1768 - A unit breaks off a battle by marching away (MILITARY.md § Battles, Breaking off)",
+   "difficulty": 2,
+   "importance": "B",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A unit in a battle may march away, free: an attacker anywhere but the defended tile, a defender only by a first step onto its own ground; it leaves the fight at once.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B27a-c, B27e, B27m-n, B9."
+    },
+    {
+     "id": "R2",
+     "text": "One unit leaving leaves the rest fighting; a side with none left concludes as withdrawn at no price; a defender gone forfeits the tile to the attacker's advance.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B27d, B27k-l, B27o-q."
+    },
+    {
+     "id": "R3",
+     "text": "A unit that broke off may take new orders but never back onto the battle's tile, through a halt and a save, until a march arrives.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B27f-j. Pass: battle_engagement, tile_contact, save_roundtrip, world_determinism, move_by_days, fronts, sea_theatre, war_fix, unit_march, war, land_recon, artillery, corp_ai_predictive; war_bodies W6p and campaign_battle C5 as at HEAD. The 60-day watch is unchanged (no AI marches a unit out of a fight)."
+    },
+    {
+     "id": "R4",
+     "text": "In play, a right-click march on a unit in battle breaks it off, and the viewer shows the side leaving.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live click is owed."
+    }
+   ]
   }
  ]
 }

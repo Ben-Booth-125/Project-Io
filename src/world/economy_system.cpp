@@ -5149,8 +5149,8 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
         if (uu.count > 0 && uu.position != null_entity)
         {
             ++occupancy[uu.position][uu.owner];
-            if (uu.order.retreat)
-                ++leaving[uu.position][uu.owner];
+            if (uu.order.retreat || (uu.order.leaving != null_entity && uu.order.leaving == uu.position))
+                ++leaving[uu.position][uu.owner]; // a retreat, or a unit breaking off a battle here
         }
     const auto vacating = [&](entity_id tile, entity_id holder) {
         const auto o = occupancy.find(tile);
@@ -5272,6 +5272,7 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
                 mo.next_index = 1;
                 mo.progress   = 0.0f;
                 mo.retreat    = u.order.retreat;
+                mo.leaving    = u.order.leaving;
                 u.order = mo;
                 continue; // re-evaluate the loop condition against the fresh path
             }
@@ -5343,8 +5344,8 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
                 {
                     --occupancy[u.position][u.owner];
                     ++occupancy[next_id][u.owner];
-                    if (u.order.retreat)
-                        --leaving[u.position][u.owner]; // it has left (its order clears on arrival)
+                    if (u.order.retreat || (u.order.leaving != null_entity && u.order.leaving == u.position))
+                        --leaving[u.position][u.owner]; // it has left the tile
                 }
                 u.position = next_id;
                 // BL-1502 (MILITARY.md § Occupation): at war, the ground it enters.

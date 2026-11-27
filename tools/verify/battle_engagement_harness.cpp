@@ -417,16 +417,19 @@ int main()
     }
 
     // -----------------------------------------------------------------------
-    std::printf("\nB9 — a unit in contact cannot march\n");
+    std::printf("\nB9 — a unit in contact marches only out of the fight\n");
     {
+        // BREAKING OFF (Ben, 2026-11-27) overturned "a unit in contact cannot march": it may
+        // march away, free (B27). What stays refused, mutating nothing, is a march that is
+        // not a break-off - here a defender's onto ground its nation does not control.
         fixture f;
         build_fixture(f);
         engage(f);
         check(unit_in_battle(f.w, f.ua), "B9a the attacking unit reads as in-battle");
         const uint64_t h = f.w.state_hash(1);
-        const auto r = apply_corp_command(f.w, reg, march_cmd(f.att, f.ua, tile_at(f.w, f.body, 0, 0)));
-        check(r == corp_command_result::rejected_state && f.w.state_hash(1) == h,
-              "B9b march_unit is refused for a unit in contact — walking away is a priced withdrawal");
+        const auto r = apply_corp_command(f.w, reg, march_cmd(f.def, f.ub, tile_at(f.w, f.body, 5, 5)));
+        check(r == corp_command_result::rejected_state && f.w.state_hash(1) == h && unit_in_battle(f.w, f.ub),
+              "B9b a defender's march that does not start onto its own ground is refused, mutating nothing");
     }
 
     // -----------------------------------------------------------------------
@@ -1383,6 +1386,130 @@ int main()
         check(f.w.units.at(f.ua).position == f.tile, "B26e the winner then steps onto the tile it won");
         check(f.w.tile_controller(f.w.units.at(f.ub).position) == f.def,
               "B26f the defender ended on its own nation's ground");
+    }
+
+    // -----------------------------------------------------------------------
+    std::printf("\nB27 - BREAKING OFF (Ben, 2026-11-27): a unit marches out of a battle, free; a side gone leaves the field\n");
+    {
+        const auto march_to = [&reg](fixture& f, entity_id actor, entity_id unit, entity_id tile) {
+            corp_command c; c.corp = actor; c.verb = corp_verb::march_unit; c.subject = unit; c.tile = tile;
+            return apply_corp_command(f.w, reg, c);
+        };
+        const auto concluded = [](const battle_tick& bt, entity_id tile, campaign_battle_end& end, entity_id& field) {
+            for (const battle_dispatch& d : bt.dispatches)
+                if (d.tile == tile && d.end != campaign_battle_end::in_progress)
+                {
+                    end = d.end;
+                    field = d.field_held_by;
+                    return true;
+                }
+            return false;
+        };
+        // A side tile of the attacker's own tile that is neither the defended tile nor water.
+        const auto away_from = [](fixture& f, entity_id from, entity_id not_this) {
+            for (int side = 0; side < 6; ++side)
+                if (const entity_id n = road_edge_neighbour(f.w, from, side);
+                    n != null_entity && n != not_this && road_side_is_crossable(side, f.w.tiles.at(from).grid_y))
+                    return n;
+            return null_entity;
+        };
+
+        // The attacker's only unit marches away.
+        {
+            fixture f;
+            build_fixture(f);
+            engage(f);
+            run_battles(f.w, reg, 0); // a day fought
+            const entity_id start = f.w.units.at(f.ua).position;
+            const entity_id to = away_from(f, start, f.tile);
+            check(march_to(f, f.att, f.ua, f.tile) == corp_command_result::rejected_state
+                      && unit_in_battle(f.w, f.ua),
+                  "B27a control: a march onto the defended tile is not a break-off");
+            const int men = f.w.units.at(f.ua).count;
+            check(march_to(f, f.att, f.ua, to) == corp_command_result::applied,
+                  "B27b an attacking unit in a battle may march away (anywhere but the defended tile)");
+            check(!unit_in_battle(f.w, f.ua) && f.w.units.at(f.ua).order.leaving == f.tile,
+                  "B27c ...it is out of the fight at once, the battle's tile its bar");
+            campaign_battle_end end = campaign_battle_end::in_progress;
+            entity_id field = null_entity;
+            const battle_tick bt = run_battles(f.w, reg, 1);
+            check(concluded(bt, f.tile, end, field) && end == campaign_battle_end::attacker_withdrew && field == f.def,
+                  "B27d its side empty, the battle concludes the next day: the attacker withdrew, the defender holds the field");
+            check(f.w.units.at(f.ua).count == men,
+                  "B27e ...free: the unit lost no men to leaving");
+            check(march_to(f, f.att, f.ua, f.tile) == corp_command_result::rejected_state,
+                  "B27f it may not march back onto the battle's tile");
+            corp_command halt; halt.corp = f.att; halt.verb = corp_verb::halt_unit; halt.subject = f.ua;
+            check(apply_corp_command(f.w, reg, halt) == corp_command_result::applied
+                      && f.w.units.at(f.ua).order.leaving == f.tile
+                      && march_to(f, f.att, f.ua, f.tile) == corp_command_result::rejected_state,
+                  "B27g ...nor after a halt: the halt keeps the bar");
+            {
+                std::stringstream ss;
+                write_world_snapshot(f.w, ss);
+                world back;
+                check(read_world_snapshot(back, ss) && back.units.at(f.ua).order.leaving == f.tile
+                          && back.state_hash(0) == f.w.state_hash(0),
+                      "B27h the bar round-trips the save, the hash unchanged");
+            }
+            check(march_to(f, f.att, f.ua, to) == corp_command_result::applied, "B27i a march elsewhere is taken");
+            for (int d = 0; d < 10 && f.w.units.at(f.ua).order.dest != null_entity; ++d)
+                run_unit_march(f.w, reg);
+            check(f.w.units.at(f.ua).position == to && f.w.units.at(f.ua).order.leaving == null_entity,
+                  "B27j ...and on arrival the bar clears");
+        }
+
+        // One of two attacking units marches away: the fight goes on.
+        {
+            fixture f;
+            build_fixture(f);
+            const entity_id start = f.w.units.at(f.ua).position;
+            const entity_id second = add_unit(f.w, f.att, start);
+            open_tile_battle(f.w, 0, f.tile, f.att, f.def, { f.ua, second });
+            run_battles(f.w, reg, 0);
+            check(march_to(f, f.att, second, away_from(f, start, f.tile)) == corp_command_result::applied,
+                  "B27k one of two attacking units marches away");
+            run_battles(f.w, reg, 1);
+            check(!f.w.battles.empty() && f.w.battles.front().state.end == campaign_battle_end::in_progress
+                      && unit_in_battle(f.w, f.ua) && !unit_in_battle(f.w, second),
+                  "B27l ...the battle goes on with the unit that stayed");
+        }
+
+        // The defender's only unit marches away: only onto its own ground; the tile is forfeit.
+        {
+            fixture f;
+            build_fixture(f);
+            const entity_id start = f.w.units.at(f.ua).position;
+            entity_id mine = null_entity, open = null_entity;
+            for (int side = 0; side < 6; ++side)
+                if (const entity_id n = road_edge_neighbour(f.w, f.tile, side);
+                    n != null_entity && n != start && road_side_is_crossable(side, f.w.tiles.at(f.tile).grid_y))
+                {
+                    if (mine == null_entity) mine = n;
+                    else if (open == null_entity) open = n;
+                }
+            f.w.set_tile_nation(f.tile, f.def);
+            f.w.set_tile_nation(mine, f.def);
+            engage(f);
+            run_battles(f.w, reg, 0);
+            check(march_to(f, f.def, f.ub, open) == corp_command_result::rejected_state && unit_in_battle(f.w, f.ub),
+                  "B27m a defending unit may not break off onto ground its nation does not control");
+            check(march_to(f, f.def, f.ub, mine) == corp_command_result::applied && !unit_in_battle(f.w, f.ub),
+                  "B27n ...it may onto its own ground, and is out of the fight");
+            campaign_battle_end end = campaign_battle_end::in_progress;
+            entity_id field = null_entity;
+            const battle_tick bt = run_battles(f.w, reg, 1);
+            const unit_component& a = f.w.units.at(f.ua);
+            check(concluded(bt, f.tile, end, field) && end == campaign_battle_end::defender_withdrew && field == f.att,
+                  "B27o the defender gone, the battle concludes: the attacker holds the field");
+            check(a.order.dest == f.tile, "B27p ...the tile is forfeit: the attacking stack is given the advance onto it");
+            const std::size_t before = f.w.battles.size();
+            for (int d = 0; d < 12 && f.w.units.at(f.ua).position != f.tile; ++d)
+                run_unit_march(f.w, reg, 2 + d);
+            check(f.w.units.at(f.ub).position == mine && f.w.units.at(f.ua).position == f.tile
+                      && f.w.battles.size() == before,
+                  "B27q the defender walks off, the attacker walks on after it, and no new battle opens");
+        }
     }
 
     std::printf("\n%d checks, %d failures\n", checks, failures);

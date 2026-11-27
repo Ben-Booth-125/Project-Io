@@ -393,6 +393,11 @@ uint64_t world::state_hash(int tick) const
             fnv1a_f32(h, u.order.progress);
             if (u.order.retreat) // off its default only: a world with no retreat hashes as it did
                 fnv1a_u32(h, 0x52455452u);
+            if (u.order.leaving != null_entity) // the break-off's bar, off its default only
+            {
+                fnv1a_u32(h, 0x4C454156u);
+                fnv1a_u32(h, u.order.leaving);
+            }
             // BL-1421: the fight's state, folded ONLY OFF ITS DEFAULTS — the
             // battles precedent below. A unit raised to its count, at full
             // readiness and morale, hashes exactly as it did before this item,

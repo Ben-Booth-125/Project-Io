@@ -843,7 +843,8 @@ bool open_tile_battle(world& w, int tick, entity_id tile, entity_id attacker, en
         const unit_component& u = w.units.at(uid);
         if (u.count <= 0 || u.position == null_entity)
             continue;
-        const bool leaving = u.order.retreat; // a retreating unit joins no fight beside it
+        // A retreating unit, or one breaking off a battle, joins no fight beside it.
+        const bool leaving = u.order.retreat || u.order.leaving != null_entity;
         if (u.owner == attacker)
         {
             if (std::binary_search(stack.begin(), stack.end(), uid)
@@ -1291,7 +1292,7 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
             std::vector<entity_id> arrived;
             for (const auto& [uid, u] : w.units)
                 if (u.owner == b.defender && u.count > 0 && u.readiness_permille > 0 && u.position == b.tile
-                    && !u.order.retreat
+                    && !u.order.retreat && u.order.leaving != b.tile // breaking off, not rejoining
                     && std::find(b.defender_units.begin(), b.defender_units.end(), uid) == b.defender_units.end())
                     arrived.push_back(uid);
             if (!arrived.empty())
@@ -1349,6 +1350,23 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
         // resolver's own three-term cost, charged in men; this pass adds no
         // second rule.
         withdrawing_side left = withdrawing_side::none;
+        // BREAKING OFF (Ben, 2026-11-27; MILITARY.md § Battles, "Breaking off"): a side whose
+        // last unit has marched out of the fight has left the field, free - no price, no
+        // rounds. The side that stayed holds it: a defender gone forfeits the tile, and the
+        // attacking stack advances as on any won field.
+        if (b.withdraw_requested == withdrawing_side::none)
+        {
+            if (!side_has_men(atk))
+                left = withdrawing_side::attacker;
+            else if (!side_has_men(def))
+                left = withdrawing_side::defender;
+            if (left != withdrawing_side::none)
+            {
+                b.state.end = left == withdrawing_side::attacker ? campaign_battle_end::attacker_withdrew
+                                                                 : campaign_battle_end::defender_withdrew;
+                ++out.withdrew;
+            }
+        }
         if (b.withdraw_requested != withdrawing_side::none)
         {
             left = b.withdraw_requested;
@@ -1612,7 +1630,7 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
                     // the advance is ordered, and its march waits for the tile to clear.
                     for (const auto& [uid, u] : w.units) // a test, so the walk order cannot matter
                         foreign = foreign || (u.count > 0 && u.position == b.tile && u.owner != b.attacker
-                                              && !u.order.retreat);
+                                              && !u.order.retreat && u.order.leaving != b.tile);
                     if (!foreign)
                         for (const entity_id uid : b.attacking_units)
                         {

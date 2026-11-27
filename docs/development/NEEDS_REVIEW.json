@@ -2377,6 +2377,28 @@
     "docs/military/MILITARY.md"
    ],
    "resolution": "Ben, 2026-11-27: 'Let's remove this. Battles with more attackers than defenders should be quicker just because there are more attackers.' The rout term is retired (BL-1755 (no rout term)); the length targets hold without it (parity 51, 2:1 35, 3:1 17 days). The supply drain question (option c) stays open as an observation, not filed."
+  },
+  {
+   "id": "NR-1273",
+   "title": "Free break-off makes the priced Withdraw command redundant",
+   "raised": "2026-11-27",
+   "kind": "question",
+   "status": "open",
+   "source": "combat and battle viewer design session (BL-1768 (battle break-off))",
+   "what": "Under your ruling a unit leaves a battle by marching away, free, and a side whose last unit has gone concludes as withdrawn at no price. The Withdraw command (withdraw_from_battle) still charges the three-term price in men. A player can now march every unit of a side away and get the same ending for nothing, so the priced command is never the better choice.",
+   "why_it_matters": "The pursuit term was the brake on a losing side escaping. Free break-off removes it, so the priced command is now never the better choice.",
+   "options": [
+    "(a) Retire Withdraw and its price.",
+    "(b) Keep Withdraw as a one-press whole-side break-off, made free to match.",
+    "(c) Put a price on the march-away (your answer was free)."
+   ],
+   "recommendation": "(b): one press for a whole side is still useful, and it keeps one rule for leaving.",
+   "files": [
+    "src/world/battle_system.cpp",
+    "src/world/corp_command.cpp",
+    "docs/military/MILITARY.md"
+   ],
+   "resolution": ""
   }
  ]
 }
