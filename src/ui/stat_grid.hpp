@@ -69,13 +69,15 @@ void draw_stat_grid(const char* id, const stat_bands& bands, float width);
 
 // ---- The builders -----------------------------------------------------------
 
-/// Has the player SEEN @p unit (a rival's)? Seen while it fights one of the player's
-/// units in a live battle, or while the last air day revealed it to the player's nation
-/// (`world::air_revealed`) - military.md § The stat grid: "in a battle ... or revealed
-/// by recon". The player's own units are always seen.
+/// Has the player SEEN @p unit (a rival's)? Seen while one of the player's units stands
+/// on a tile beside it (Ben, 2026-11-27), while it fights one of the player's units in a
+/// live battle, or while the last air day revealed it to the player's nation
+/// (`world::air_revealed`) - military.md § The stat grid. A seen rival shows its
+/// condition (HP, readiness, morale) and combat stats; its stocks stay private. The
+/// player's own units are always seen. A read of what is drawn: it moves nothing.
 bool unit_seen_by_player(const world& w, entity_id unit);
 
-/// One land unit's bands: Condition, Supply, Combat, Field. A rival's internals read
+/// One land unit's bands: Condition, Supply, Combat, Field. A rival's stocks read
 /// "—"; an unseen rival's every cell does.
 stat_bands unit_stat_bands(const world& w, const recipe_registry& reg, entity_id unit);
 

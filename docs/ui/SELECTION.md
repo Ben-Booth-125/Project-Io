@@ -559,8 +559,10 @@ unit rung); any selection made elsewhere clears it.
    **A row is the door to that unit's card** (DRILL_THROUGH.md), whose `< Group (N)` press
    comes back.
 
-A rival's rows name each unit, its class and its men, and **nothing of its condition** — no HP,
-readiness or morale (BL-068, the counter's own rule).
+A rival's rows name each unit, its class and its men, and **nothing of its condition** until the
+unit is seen — beside one of the player's units, in a battle with them, or revealed by recon (Ben,
+2026-11-27; `ledgers/military.md` § The stat grid). A seen row reads its establishment, HP,
+readiness and morale as the player's own do.
 
 A counter stands below its hex centre and can overhang the hex beneath. A press on it takes the
 counter, never a repeat-click step on the ground under the pointer.

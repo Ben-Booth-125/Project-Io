@@ -2299,25 +2299,28 @@ void draw_unit_group_selection(const world& w, const recipe_registry& reg, ui_st
 
             ImGui::TableSetColumnIndex(c0 + 2);
             const int est = unit_establishment(u);
-            if (own)
+            // A rival's row shows its condition once SIGHTED (Ben, 2026-11-27): beside one of
+            // the player's units, in a battle with them, or revealed by recon (stat_grid.hpp).
+            const bool shown = own || unit_seen_by_player(w, uid);
+            if (shown)
                 ImGui::Text("%d / %d", u.count, est);
             else
                 ImGui::Text("%d", u.count);
 
             ImGui::TableSetColumnIndex(c0 + 3);
-            if (own)
+            if (shown)
                 draw_unit_cell_bar(est > 0 ? static_cast<float>(u.count) / est : 0.0f, palette::unit_hp);
             else
                 ImGui::TextDisabled("\xe2\x80\x94");
 
             ImGui::TableSetColumnIndex(c0 + 4);
-            if (own)
+            if (shown)
                 draw_unit_cell_bar(u.readiness_permille / 1000.0f, palette::unit_readiness);
             else
                 ImGui::TextDisabled("\xe2\x80\x94");
 
             ImGui::TableSetColumnIndex(c0 + 5);
-            if (own)
+            if (shown)
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::unit_morale),
                                    "%.0f%%", u.morale_permille / 10.0f);
             else

@@ -6,6 +6,7 @@
 
 #include "world/unit_roster.hpp" // BL-1748: element nouns, personnel
 #include "world/air_combat.hpp" // wing_stats, wing_class
+#include "world/logistics.hpp" // road_edge_neighbour: a sighting is one hex
 
 #include <algorithm>
 #include <cfloat>
@@ -182,8 +183,9 @@ float march_days(const recipe_registry& reg, land_class c)
 
 float share_of(int permille) { return static_cast<float>(permille) / 1000.0f; }
 
-const char* k_private = "A rival's condition and stocks are not seen.";
-const char* k_unseen  = "Not seen: shown once met in a battle or revealed by recon.";
+const char* k_private = "A rival's condition is seen only from a unit beside it, in a battle or by recon.";
+const char* k_stocks  = "A rival's stocks are not seen.";
+const char* k_unseen  = "Not seen: shown from a unit beside it, once met in a battle, or revealed by recon.";
 
 std::vector<drawn_stat_grid>& record()
 {
@@ -374,6 +376,20 @@ bool unit_seen_by_player(const world& w, entity_id unit)
     // the player's air superiority or a recon wing over the unit's province.
     if (const entity_id me = player_nation(w); me != null_entity && w.air_revealed.count({me, unit}) != 0)
         return true;
+    // SIGHTED (Ben, 2026-11-27): one of the player's units stands on a tile beside it - the
+    // six hexes a march crosses, the battle's own "adjacent".
+    if (const entity_id at = it->second.position; at != null_entity)
+    {
+        entity_id beside[6];
+        int       n = 0;
+        for (int side = 0; side < 6; ++side)
+            if (const entity_id t = road_edge_neighbour(w, at, side); t != null_entity && t != at)
+                beside[n++] = t;
+        for (const auto& [oid, o] : w.units)
+            if (o.count > 0 && o.position != null_entity && is_player_side(w, o.owner)
+                && std::find(beside, beside + n, o.position) != beside + n)
+                return true;
+    }
     for (const active_battle& b : w.battles)
     {
         const bool att = std::binary_search(b.attacker_units.begin(), b.attacker_units.end(), unit);
@@ -395,16 +411,22 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
     acc hp, ready, morale, food, ammo, equip, soft, hard, def, brk, hardness, recon, stealth, speed;
     long long est_sum = 0, men_sum = 0; // BL-1748: elements for one unit, personnel for a group
     const char* noun = "men";
-    bool own = false;
+    bool own = false, sighted = false;
     for (const entity_id uid : group)
     {
         const auto it = w.units.find(uid);
         if (it == w.units.end())
             continue;
         const unit_component& u = it->second;
-        if (is_player_side(w, u.owner))
+        const bool mine = is_player_side(w, u.owner);
+        const bool seen = unit_seen_by_player(w, uid);
+        // CONDITION - HP, readiness, morale - is seen on the player's own units and on a
+        // rival's the player has SEEN (Ben, 2026-11-27): beside one of its units, in a battle
+        // with it, or revealed by recon. Stocks stay the owner's alone.
+        if (mine || seen)
         {
-            own = true;
+            own = own || mine;
+            sighted = true;
             const int est = unit_establishment(u);
             hp.add(u.count, est > 0 ? static_cast<double>(u.count) / est : 0.0);
             if (group.size() == 1)
@@ -420,11 +442,14 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
             }
             ready.add(u.readiness_permille, share_of(u.readiness_permille));
             morale.add(u.morale_permille, share_of(u.morale_permille));
+        }
+        if (mine)
+        {
             food.add(u.food_permille, share_of(u.food_permille));
             ammo.add(u.ammo_permille, share_of(u.ammo_permille));
             equip.add(u.equipment_permille, share_of(u.equipment_permille));
         }
-        if (!unit_seen_by_player(w, uid))
+        if (!seen)
             continue;
         const land_combat_stats st = unit_land_stats(u);
         soft.add(st.soft);
@@ -437,7 +462,8 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
         speed.add(march_days(reg, unit_land_class(u)));
     }
     const bool  single = group.size() == 1;
-    const char* none   = own ? "" : k_private;
+    const char* none   = sighted ? "" : k_private;
+    const char* stocks = own ? "" : k_stocks;
     auto pick = [&](const spec& s, const acc& a, const char* why) {
         if (a.n == 0)
             return hidden(s, why);
@@ -452,7 +478,7 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
 
     stat_bands out;
     stat_band cond{"Condition", {pick(k_hp, hp, none), pick(k_readiness, ready, none), pick(k_morale, morale, none)}};
-    if (own)
+    if (sighted)
     {
         char buf[48];
         if (single) std::snprintf(buf, sizeof buf, "%lld of %lld %s", men_sum, est_sum, noun);
@@ -460,7 +486,7 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
         cond.cells[0].detail = buf + (single ? std::string() : std::string(". ") + cond.cells[0].detail);
     }
     out.push_back(std::move(cond));
-    out.push_back({"Supply", {pick(k_food, food, none), pick(k_ammo, ammo, none), pick(k_equipment, equip, none)}});
+    out.push_back({"Supply", {pick(k_food, food, stocks), pick(k_ammo, ammo, stocks), pick(k_equipment, equip, stocks)}});
     out.push_back({"Combat", {pick(k_soft, soft, unseen), pick(k_hard, hard, unseen), pick(k_defence, def, unseen),
                               pick(k_break, brk, unseen), pick(k_hardness, hardness, unseen)}});
     out.push_back({"Field", {pick(k_recon, recon, unseen), pick(k_stealth, stealth, unseen), pick(k_speed, speed, unseen)}});

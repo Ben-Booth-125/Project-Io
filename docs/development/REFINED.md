@@ -1,5 +1,14 @@
 # REFINED — active worklist
 
+## BL-1771 (unit sighting) — opened 2026-11-27
+
+Ben, 2026-11-27: a unit adjacent to an enemy shows its strength, morale and readiness on the card.
+Requirements: unit-sighting.
+
+- [x] unit_seen_by_player reads adjacency; the card's Condition band and the group rows.
+- [x] stat_grid.lua restated and the sighted row added; ledgers/military.md, SELECTION.md, MILITARY.md, question log.
+- [ ] Live click.
+
 ## BL-1770 (surf back aboard) — opened 2026-11-27
 
 Ben, 2026-11-27, ruling NR-1274 (b): a surf unit marches back aboard, free. Requirements: surf-back-aboard.

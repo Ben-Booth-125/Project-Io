@@ -9431,6 +9431,31 @@
      "evidence": "A live click is owed."
     }
    ]
+  },
+  {
+   "brief": "unit-sighting",
+   "title": "BL-1771 - A sighted rival shows its condition (ledgers/military.md § The stat grid)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A rival with a player unit beside it, or in battle with one, shows HP, readiness and morale and its design stats; its stocks read a dash; an unseen rival reads a dash in every cell.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "stat_grid.lua 2, 2b, 2c: 12 rows PASS on the release build (captures stat_grid_rival_sighted, stat_grid_rival_seen). The script then errors in its later stack section: a fixture military base stalls in construction (lib.lua:298, BL-1066), which this item does not touch; not re-run at HEAD."
+    },
+    {
+     "id": "R2",
+     "text": "In play, selecting an enemy unit beside one of yours shows its strength, readiness and morale.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live click is owed."
+    }
+   ]
   }
  ]
 }

@@ -10,9 +10,12 @@
 --    breakthrough, hardness), Field (recon, stealth, speed) - in that order; the six
 --    stored stats barred, none of the rest; no dash on the player's own unit. A
 --    hover on a cell shows its tooltip (captured).
--- 2. A rival's unit: its internals read a dash; unseen (in no battle against the
---    player), every cell does.
--- 2b. A rival in battle with the player (seen): design stats shown, internals a dash.
+-- 2. A rival's unit: unseen (no unit of the player's beside it, in no battle against
+--    the player, not revealed), every cell reads a dash; its stocks always do.
+-- 2b. A rival SIGHTED (Ben, 2026-11-27): the day the marching unit stands beside it,
+--    before contact, its condition (HP, readiness, morale) and design stats show and
+--    its stocks read a dash.
+-- 2c. A rival in battle with the player (seen): the same.
 -- 3. The land designer with a delta: Combat and Field only; hovering a live kit
 --    pick previews it with a signed delta; the pick drafts and the delta stays;
 --    speed never carries one. The kit-lock waive is staging and is turned off.
@@ -122,16 +125,16 @@ if theirs ~= nil then
     g = grid("unit_card")
     dump("rival", g)
     if g ~= nil then
-        local internals_hidden, all_hidden = true, true
+        local stocks_hidden, all_hidden = true, true
         for _, c in ipairs(g) do
             if c.value ~= DASH then
                 all_hidden = false
-                if c.band == "Condition" or c.band == "Supply" then internals_hidden = false end
+                if c.band == "Supply" then stocks_hidden = false end
             end
         end
-        if internals_hidden then ok("a rival's internals read a dash") else fail("a rival's internals are shown") end
+        if stocks_hidden then ok("a rival's stocks read a dash") else fail("a rival's stocks are shown") end
         if all_hidden then ok("an unseen rival reads a dash in every cell") else
-            print("stat_grid: the rival shows design stats (it stands in a battle against the player)") end
+            print("stat_grid: the rival is seen (beside a unit of the player's, in a battle or revealed)") end
         verify.capture("stat_grid_rival_unit")
     else
         fail("the rival's unit card drew no stat grid")
@@ -157,6 +160,16 @@ local function hex_steps(a, b)
     local ax, ay, az = cube(a.col, a.row)
     local bx, by, bz = cube(b.col, b.row)
     return math.max(math.abs(ax - bx), math.abs(ay - by), math.abs(az - bz))
+end
+-- A SEEN rival's grid: condition and design stats drawn, stocks a dash.
+local function seen_grid_ok(g)
+    local cond, stocks, design = true, true, true
+    for _, c in ipairs(g) do
+        if c.band == "Condition" and c.value == DASH then cond = false end
+        if c.band == "Supply" and c.value ~= DASH then stocks = false end
+        if (c.band == "Combat" or c.band == "Field") and c.value == DASH then design = false end
+    end
+    return cond, stocks, design
 end
 local function section6()
     local player = nil
@@ -187,11 +200,35 @@ local function section6()
     if foe == nil then fail("every march onto a rival stack was refused"); return end
     verify.corp_command{ verb = VERB_DECLARE_HOSTILE, corp = player, counterparty = foe.owner }
     verify.corp_command{ verb = VERB_DECLARE_HOSTILE, corp = foe.owner, counterparty = player }
-    local fighting = false
+    local fighting, sighted = false, false
     for _ = 1, 720 do
         verify.day_step(1)
+        if not sighted then
+            -- 2b. The day the marcher stands beside the rival, before contact.
+            local me = nil
+            for _, u in ipairs(verify.units()) do if u.id == mine.id then me = u end end
+            if me ~= nil and me.col ~= nil and hex_steps(me, foe) == 1 then
+                sighted = true
+                verify.center_tile(foe.col, foe.row, 10.0)
+                verify.clear_selection()
+                verify.select_unit(foe.id, false)
+                settle()
+                local gb = grid("unit_card")
+                dump("sighted rival", gb)
+                if gb == nil then fail("the sighted rival's card drew no stat grid") else
+                    local cond, stocks, design = seen_grid_ok(gb)
+                    if cond then ok("a rival beside the player's unit shows its HP, readiness and morale") else
+                        fail("a rival beside the player's unit still hides its condition") end
+                    if stocks then ok("a sighted rival's stocks still read a dash") else fail("a sighted rival's stocks show") end
+                    if design then ok("a sighted rival shows its design stats") else fail("a sighted rival hides its design stats") end
+                    verify.capture("stat_grid_rival_sighted")
+                end
+                verify.clear_selection()
+            end
+        end
         if verify.select_battle(foe.col, foe.row) then fighting = true; break end
     end
+    if not sighted then print("stat_grid: the march made contact without a day beside the rival; 2b not taken") end
     if not fighting then fail("no battle opened within 720 days of marching into contact"); return end
     verify.center_tile(foe.col, foe.row, 10.0)
     verify.clear_selection()
@@ -207,13 +244,10 @@ local function section6()
     local gs = grid("unit_card")
     dump("seen rival", gs)
     if gs == nil then fail("the seen rival's card drew no stat grid"); return end
-    local internals, design = true, true
-    for _, c in ipairs(gs) do
-        local inside = c.band == "Condition" or c.band == "Supply"
-        if inside and c.value ~= DASH then internals = false end
-        if not inside and c.value == DASH then design = false end
-    end
-    if internals then ok("a seen rival's internals still read a dash") else fail("a seen rival's internals show") end
+    local cond, stocks, design = seen_grid_ok(gs)
+    if cond then ok("a rival fighting the player shows its HP, readiness and morale") else
+        fail("a rival in battle with the player still hides its condition") end
+    if stocks then ok("a seen rival's stocks still read a dash") else fail("a seen rival's stocks show") end
     if design then ok("a rival fighting the player shows its design stats") else
         fail("a rival in battle with the player still hides its design stats") end
     verify.capture("stat_grid_rival_seen")
