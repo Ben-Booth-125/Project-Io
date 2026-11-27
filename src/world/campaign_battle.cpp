@@ -881,22 +881,9 @@ bool step_campaign_battle(campaign_battle_state&        st,
     else
         apply_landed(attacker, on_atk, casualties, params);
 
-    // ENTRENCHED RECOVERY: every unit still fighting after the day's damage regains
-    // its supplies' share of readiness, never above its morale. Per round, a day's
-    // worth spread over `rounds_per_day`. A spent unit (readiness 0) is out of the
-    // fight and recovers nothing here.
-    if (dug_in)
-    {
-        const int rpd = std::max(1, params.rounds_per_day);
-        for (auto* side : {&attacker, &defender})
-            for (land_combatant& c : *side)
-                if (land_combatant_fighting(c) && c.readiness < c.morale)
-                {
-                    c.readiness = std::min(clamp_permille(c.morale),
-                                           c.readiness + std::max(0, c.entrench_recovery) / rpd);
-                    sync_subs(c); // BL-1749: the recovery rallies the rearmost fallen-back first
-                }
-    }
+    // NO READINESS RECOVERS IN A BATTLE (Ben, 2026-11-27): a unit regains readiness
+    // only out of contact (`recover_out_of_contact`). Its stocks still refill in the
+    // fight (MILITARY.md § Carried supplies), which keeps its fire up, not its line.
 
     st.attacker_strength_permille = side_readiness(attacker);
     st.defender_strength_permille = side_readiness(defender);

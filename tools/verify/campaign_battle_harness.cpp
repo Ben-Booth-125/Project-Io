@@ -367,9 +367,9 @@ int main()
         // THE INSTRUMENT: a finer sweep, reporting BOTH the result (which counts
         // a stalemate the attacker leads on readiness) and the DECISIVE rate (the
         // defender broken — what moves a province's holder). Printed, not asserted.
-        // No seed changes a fight, so one fight a ratio is the whole curve. Without
-        // supply recovery (entrench_recovery 0) — C7 measures the supplied case.
-        std::printf("      finer sweep (one fight each, no supply recovery): ratio  end  days\n");
+        // No seed changes a fight, so one fight a ratio is the whole curve. No readiness
+        // recovers in a battle (Ben, 2026-11-27); C7 measures the supplied case.
+        std::printf("      finer sweep (one fight each): ratio  end  days\n");
         int days_at[9] = {};
         campaign_battle_end end_at[9] = {};
         for (int atk_men = 500; atk_men <= 1500; atk_men += 125)
@@ -513,18 +513,15 @@ int main()
               "C6 spent units deal nothing and are overrun - the enemy's hits land on them in full");
     }
 
-    // --- C7: like forces entrench, supply decides the stalemate ----------------
+    // --- C7: like forces entrench; supply decides through the fire it keeps up ---
     {
         const campaign_battle_params p{};
         auto supplied = [&](std::vector<land_combatant> s, bool fed) {
-            // As the battle pass builds a unit: its supply factor scales its hits, and
-            // its recovery is `unit_entrench_recovery_permille`'s (the stand-in reads
-            // the same factor). A starved unit is at supply 300.
+            // As the battle pass builds a unit: its supply factor scales its hits. No
+            // readiness recovers in a battle (Ben, 2026-11-27). A starved unit is at
+            // supply 300.
             for (land_combatant& c : s)
-            {
-                c.supply            = fed ? 1000 : 300;
-                c.entrench_recovery = fed ? p.entrench_recovery_permille : 0;
-            }
+                c.supply = fed ? 1000 : 300;
             return s;
         };
         const std::vector<land_combatant> a500 = side_of(land_class::infantry, 500);
@@ -533,15 +530,18 @@ int main()
                   && !battle_entrenched(0, 0),
               "C7 the entrenchment band: within 1.25:1 either way; a fight with no hits is not dug in");
 
-        // Two equal, fully supplied sides: a year, run on the round budget.
+        // Two equal, fully supplied sides. Was "hold each other for a year" (Ben,
+        // 2026-10-29), from the dug-in readiness recovery; retired (Ben, 2026-11-27: "readiness
+        // should only recover outside of a battle"), so a fed parity fight is fought out
+        // like any parity fight, inside the 30-60 days.
         const campaign_battle_outcome year =
             resolve_campaign_battle(id_at(1), supplied(a500, true), supplied(d500, true), k_plains.sub,
                                     k_plains.cov, k_plains.density, k_plains.lf, withdrawing_side::none, 0, p,
                                     nullptr, nullptr, 365);
         std::printf("      equal, both supplied: %s after %d days; readiness %d / %d\n", end_name(year.end),
                     year.rounds_fought, year.attacker_strength_permille, year.defender_strength_permille);
-        check(year.end == campaign_battle_end::in_progress && year.rounds_fought == 365,
-              "C7 two equal fully supplied sides hold each other for a year (live at day 365)");
+        check(year.end != campaign_battle_end::in_progress && year.rounds_fought >= 30 && year.rounds_fought <= 60,
+              "C7 two equal fully supplied sides fight it out in 30-60 days: no readiness recovers in a battle");
 
         // The attacker starved, the defender fed; then the reverse.
         const campaign_battle_outcome atk_starved =

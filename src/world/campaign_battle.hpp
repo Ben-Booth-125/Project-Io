@@ -117,30 +117,19 @@ struct campaign_battle_params
     /// the defender is x this. Readiness only, never deaths; it does not stack.
     int flank_readiness_permille = 1300;
 
-    /// LIKE FORCES ENTRENCH, AND SUPPLY DECIDES THE STALEMATE (Ben, 2026-10-29;
-    /// MILITARY.md § Battles). When neither side out-hits the other by more than
-    /// `entrench_ratio_permille` (raw hits, the ground included), the battle is DUG IN
-    /// for that day:
-    ///   - the day's landed damage KILLS fewer men: its men share is scaled by
-    ///     `entrench_casualty_permille` (dug-in troops lose cohesion, not lives); the
-    ///     readiness share lands in full, so it is the stocks that decide;
-    ///   - every fighting unit regains `land_combatant::entrench_recovery` readiness
-    ///     after the day's damage, never above its morale - the caller sets it from
-    ///     the unit's carried supplies (`unit_entrench_recovery_permille`), so a fed,
-    ///     armed side holds and a starved one erodes and breaks.
-    /// Leaving the band leaves entrenchment the same day. No randomness is added (Ben,
-    /// 2026-10-29): a battle has no draw at all.
-    /// THE CALIBRATION (BL-1453): 1250 sits just off parity. An
-    /// open parity fight of base infantry spends the attacker's readiness at about
-    /// 20 a day (day_damage 125: some fifty days with no recovery - the 30-60 the
-    /// ruling asks of a parity battle its supplies do not cover); a fully supplied
-    /// unit regains 40 a day, above the 28 or so a modern row (quality 1.44) loses at
-    /// parity, so two fed sides hold (move_by_days D6: live at day 400); and a dug-in day
-    /// kills a tenth of the men an open one does, so a year of holding does not
-    /// bleed the fed side out.
+    /// LIKE FORCES ENTRENCH (Ben, 2026-10-29; MILITARY.md § Battles). When neither side
+    /// out-hits the other by more than `entrench_ratio_permille` (raw hits, the ground
+    /// included), the battle is DUG IN for that day: the day's landed damage KILLS fewer
+    /// men - its men share is scaled by `entrench_casualty_permille` (dug-in troops lose
+    /// cohesion, not lives); the readiness share lands in full. Leaving the band leaves
+    /// entrenchment the same day.
+    /// NO READINESS RECOVERS IN A BATTLE (Ben, 2026-11-27, retiring the dug-in recovery
+    /// of 2026-10-29): stocks refill in the fight, readiness only out of contact. So no
+    /// fight holds forever: a parity fight is fought out in some fifty days (day_damage
+    /// 125, base infantry spending about 20 readiness a day), and supply decides it
+    /// through the fire it keeps up (`land_combatant::supply`, `carried`).
     int entrench_ratio_permille    = 1250;
     int entrench_casualty_permille = 100;
-    int entrench_recovery_permille = 40;
 
     /// How much the battle ground's terrain_defence divides the ATTACKER's hits:
     /// hits x 1000 / (1000 + terrain_defence x this / 1000). At 1000 a mountain
@@ -330,10 +319,6 @@ struct land_combatant
     /// each round (`visible_share_permille`); 1000 (fully seen) for a caller that
     /// models no recon, which leaves the round exactly as it was.
     int               visible   = 1000;
-    /// BL-1453 (entrenchment): readiness, per-mille, this unit regains each DAY of
-    /// an entrenched fight, from its carried supplies. Set by the caller
-    /// (`unit_entrench_recovery_permille`); 0 for a caller that models none.
-    int               entrench_recovery = 0;
     /// BL-1453 (cold review): the sub-unit remainders carried day to day - readiness
     /// in (milli-hits x 10^6) against one element's reference milli-men x readiness_cost
     /// (BL-1752: one sub-unit pool point), men in milli-hits against hp_cost. Built from and written back to the unit (`unit_component::

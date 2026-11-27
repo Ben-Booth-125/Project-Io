@@ -224,15 +224,6 @@ entity_id tile_bunker(const world& w, entity_id tile, entity_id owner);
 entity_id fortify_defenders(const world& w, const active_battle& b, std::vector<land_combatant>& def,
                             const campaign_battle_params& p = {});
 
-/// BL-1453 (MILITARY.md § Battles, "Like forces entrench, and supply decides the
-/// stalemate"): the readiness, per-mille, unit @p unit regains each DAY of an
-/// entrenched fight from its CARRIED STOCKS (BL-1452) — `p.entrench_recovery_permille`
-/// when it is fed (food full) and its ammunition is above its floor, else 0 (a hungry
-/// unit, or one at the ammunition floor, does not recover). THE ONE PREDICATE the
-/// battle pass reads. 0 for an unknown unit.
-int unit_entrench_recovery_permille(const world& w, entity_id unit,
-                                    const campaign_battle_params& p = {});
-
 /// BL-1453: the day of battle @p b the next round is fought on, 1-based - its rounds
 /// fought / `rounds_per_day`, plus one. What the battle card shows.
 int battle_day(const active_battle& b, const campaign_battle_params& p = {});

@@ -1,5 +1,23 @@
 # REFINED — active worklist
 
+## BL-1758 (war fixture) — opened 2026-11-27
+
+Ben, 2026-11-27: an example with fully saturated fronts, lots of supply, an active war and a more
+diverse military; the staging call granted (the standing rules' twelfth). Requirements: war-fixture.
+
+- [x] verify.war_fixture: neighbour, war chests, war, bases, six-class hires, fronts on Push.
+- [x] war_saturated.lua: seed 22, 5 a class, 45 days, saved and captured.
+- [ ] Live look at war_saturated.iosave.
+
+## BL-1757 (no battle recovery) — opened 2026-11-27
+
+Ben, 2026-11-27: units restock in battle (they already do), readiness recovers only outside one.
+Requirements: no-battle-recovery.
+
+- [x] The dug-in readiness recovery deleted; stocks refill unchanged.
+- [x] C7, D6a, D6k restated; R9a retired; MILITARY.md rewritten.
+- [x] Harness set: no retune needed.
+
 ## BL-1756 (battle viewer live) — opened 2026-11-27
 
 Ben, 2026-11-27: the viewer opened paused at the battle's start; make it live only, with the history

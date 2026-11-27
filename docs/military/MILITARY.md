@@ -101,7 +101,6 @@ Tuning lives in `campaign_battle_params`, as data, on the `corp_ai_params` prece
 | `day_damage_permille` | 125 | Every day's landed damage (men and readiness alike) is scaled by this — what makes a battle weeks long |
 | `entrench_ratio_permille` | 1250 | Within this ratio of raw hits either way, the battle is dug in that day |
 | `entrench_casualty_permille` | 100 | A dug-in day's men losses are scaled by this: the drop falls on the men, the readiness share lands in full |
-| `entrench_recovery_permille` | 40 | Readiness a fed, armed unit regains each dug-in day (`unit_entrench_recovery_permille`), never above its morale |
 | `terrain_attack_scale` | 1000 | How far `terrain_defence` divides the attacker's hits — a mountain halves them |
 | `wavering_readiness` | 300 | Side readiness at or below which the phase reads wavering |
 | `morale_win` / `morale_loss` | 50 / 100 | Morale a battle's winners gain, and its losers and every retreating unit lose |
@@ -116,8 +115,7 @@ Tuning lives in `campaign_battle_params`, as data, on the `corp_ai_params` prece
 units still in the fight. The withdrawal price is charged **in men**, per-mille of the side's
 standing men.
 
-**The curve** (`campaign_battle_harness` C4, base infantry on plains, one fight a ratio, no supply
-recovery): attacking is dear, and the break is a **step at about 1.5:1 in men** — at 1:1 and 1.25:1
+**The curve** (`campaign_battle_harness` C4, base infantry on plains, one fight a ratio): attacking is dear, and the break is a **step at about 1.5:1 in men** — at 1:1 and 1.25:1
 the attacker breaks, from 1.5:1 the defender does (row "C4 TARGET the break sits at about 1.5:1").
 With no swing (Ben, 2026-10-29, overturning NR-204's "a narrower swing made the edge too safe"), the
 same inputs always give the same battle.
@@ -143,16 +141,18 @@ keeping the ratio the uncapped battle produced). The round's damage is calibrate
 per-round numbers above are a day's — and a commander gets a decision every day of the fight, a
 withdrawal honoured at the next day's boundary.
 
-**Like forces entrench, and supply decides the stalemate (Ben, 2026-10-29).** When the two sides'
-raw hits stand near parity — neither side dealing much more than the other — the
-battle **digs in**: the damage that lands drops further, and each side **recovers readiness from its
-carried supplies** (§ Carried supplies) while it fights — a unit that is fed and holds ammunition
-above its floor recovers; a hungry unit, or one at the ammunition floor, does not. An entrenched
-battle spends ammunition and food every day like any other, so it is **decided by which side's
-stocks give out first** — by its network, not its dice. Two sides both fully supplied hold each
-other for as long as the attacker presses: that is the stalemate, and its price is the supply both
-networks pay to keep it. A battle that leaves the near-parity band leaves entrenchment, and fights
-on at the ordinary rate.
+**Like forces entrench (Ben, 2026-10-29).** When the two sides' raw hits stand near parity —
+neither side dealing much more than the other — the battle **digs in**: the deaths that land drop to
+a tenth (`entrench_casualty_permille`), and the readiness lands in full. A battle that leaves the
+near-parity band leaves entrenchment, and fights on at the ordinary rate.
+
+**Stocks refill in a battle; readiness does not (Ben, 2026-11-27).** A unit in a fight is restocked
+every day like any other (§ Carried supplies), at its supply share, so a well-supplied side keeps its
+fire up while a starved one's falls. Its **readiness recovers only out of contact** (§ Marching): no
+battle restores it, dug in or not. So no fight holds forever — two fully supplied equal sides fight
+it out like any parity battle — and supply decides a fight through the fire each side can keep
+putting out. This retires the dug-in readiness recovery of 2026-10-29, under which two fed sides
+held each other indefinitely.
 
 **A battle has no swing (Ben, 2026-10-29: "remove the swing too"), and draws only its targets
 (Ben, 2026-11-27).** No per-round swing and no per-battle roll: a side's damage each day is the same
@@ -161,17 +161,17 @@ from the battle's seed (§ Battles, "Sub-units"), so two battles on the same inp
 damage differently but replay exactly from a save. What keeps a fight open is entrenchment and
 supply, not the draw.
 
-**The target lengths.** Base infantry, one fight a ratio, with no supply recovery
-(`campaign_battle_harness` C4's sweep and its TARGET rows): about **50 days at parity** (the attacker
+**The target lengths.** Base infantry, one fight a ratio (`campaign_battle_harness` C4's sweep and
+its TARGET rows): about **50 days at parity** (the attacker
 breaks; "C4 TARGET a parity battle is fought out in 30-60 days"), **about 90 at 1.5:1** (the
 longest, the contested band; "C4 TARGET a 1.5:1 battle runs longer than parity"), then falling
 with the ratio: **about 30 at 2:1 and about 15 at 3:1** (Ben, 2026-11-25). A side whose line is
 empty breaks the same day. Through the daily pass, modern infantry on plains, fully supplied
-(`move_by_days_harness` D6): parity **entrenches and is still live at day 400**, and the uneven
-ratios keep the same ladder. Two equal fully supplied sides hold a
-year (`campaign_battle_harness` "C7 two equal fully supplied sides hold each other for a year"); a
-starved side (supply 300) breaks on day 4 attacking and day 11 defending, because its supply also
-cuts its hits out of the band ("C7 a starved ... breaks"). Every fight that lands hits ends in time,
+(`move_by_days_harness` D6): parity is fought out in about 36 days, and the uneven ratios keep the
+same ladder. Two equal fully supplied sides fight it out inside the parity lengths
+(`campaign_battle_harness` "C7 two equal fully supplied sides fight it out in 30-60 days"); a starved
+side (supply 300) breaks first, attacking or defending, because its supply cuts its hits ("C7 a
+starved ... breaks"). Every fight that lands hits ends in time,
 however slowly — a day's sub-unit losses carry to the next ("C7 ... no freeze by truncation": supply
 50 a side, 300 men, breaks on day 2922); only a fight in which neither side lands anything runs on
 until the attacker withdraws. **Recon decides how a battle opens, not how long it lasts**
@@ -1842,11 +1842,8 @@ day's landed damage is shared back out to them by what each fired:
   whose units' lines are all empty is broken that day. **The overrun** is the one case a fallen-back
   sub-unit is hit: a battle opened on a defender with no line at all lands its first day's deaths
   across the defender's sub-units in index order, and the defender breaks that day.
-- **Entrenched recovery rallies.** On a dug-in day, a unit's recovery goes first to its
-  highest-index fallen-back sub-unit, returning it to the line once its readiness is above zero.
-  What is left goes to the sub-units in the line, from the back. Its total is today's recovery.
-  Out of contact, every sub-unit recovers by the out-of-contact rule (§ Marching) and rejoins the
-  line.
+- **No sub-unit rallies in a battle.** Readiness recovers only out of contact (Ben, 2026-11-27):
+  there every sub-unit recovers by the out-of-contact rule (§ Marching) and rejoins the line.
 - **Refit fills the emptiest first.** Recruits a unit regains go to its lowest-manned sub-unit,
   ties to the lowest index, and a destroyed sub-unit is re-formed by them. A unit refits only out
   of battle, as now.

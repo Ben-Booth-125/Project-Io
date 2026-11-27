@@ -1149,21 +1149,6 @@ entity_id fortify_defenders(const world& w, const active_battle& b, std::vector<
     return bunker;
 }
 
-int unit_entrench_recovery_permille(const world& w, entity_id unit, const campaign_battle_params& p)
-{
-    const auto it = w.units.find(unit);
-    if (it == w.units.end() || it->second.count <= 0)
-        return 0;
-    const unit_component& u = it->second;
-    // BL-1452 (MILITARY.md § Battles, "Like forces entrench, and supply decides the
-    // stalemate"): FROM THE CARRIED STOCKS. "A unit that is fed and holds ammunition
-    // above its floor recovers; a hungry unit, or one at the ammunition floor, does
-    // not." Full rate or nothing.
-    if (unit_hungry(u) || u.ammo_permille <= k_ammo_floor_permille)
-        return 0;
-    return std::max(0, p.entrench_recovery_permille);
-}
-
 int battle_day(const active_battle& b, const campaign_battle_params& p)
 {
     return std::max(0, b.state.rounds_fought) / std::max(1, p.rounds_per_day) + 1;
@@ -1345,9 +1330,6 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
             // BL-1453: the round fights on what each side has SEEN so far; the day's
             // gain is added after it, so tomorrow sees more.
             set_battle_vision(b, atk, def);
-            for (auto* side : {&atk, &def}) // entrenched recovery, from each unit's supplies
-                for (land_combatant& c : *side)
-                    c.entrench_recovery = unit_entrench_recovery_permille(w, c.unit, params);
             dug_in_today = campaign_round_entrenched(b.state, atk, def, params);
             step_campaign_battle(b.state, atk, def, params, flanked);
             grow_recon(w, reg, b, atk, def);

@@ -3520,6 +3520,60 @@
     "docs/ai/ACTIONS.json"
    ],
    "design": "SELECTION.md § The battle viewer ('Live only'). WORK: the day shown is always the latest record; the scrub, step, play, speed and Today controls and their state are deleted; the timeline keeps both readiness curves and the dug-in shading. CHECK: battle_viewer.lua capture; a LIVE CLICK that the viewer opens on today and follows each new day."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: random sub-unit targeting, retreat stops firing, join and flank)",
+   "category": "Military",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/military/MILITARY.md",
+   "requires": [
+    "BL-1755"
+   ],
+   "id": "BL-1757",
+   "short_name": "NO_BATTLE_RECOVERY",
+   "difficulty": 2,
+   "title": "Readiness recovers only out of a battle; stocks still refill in it",
+   "files": [
+    "src/world/campaign_battle.hpp",
+    "src/world/campaign_battle.cpp",
+    "src/world/battle_system.hpp",
+    "src/world/battle_system.cpp",
+    "docs/military/MILITARY.md"
+   ],
+   "design": "MILITARY.md § Battles ('Stocks refill in a battle; readiness does not'). WORK: the dug-in readiness recovery, entrench_recovery_permille, land_combatant::entrench_recovery and unit_entrench_recovery_permille are deleted; the daily stock refill is unchanged. CHECK: campaign_battle C4/C7/C10a, move_by_days D6, land_recon, battle_engagement and the war harnesses; world_determinism and save_roundtrip."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: random sub-unit targeting, retreat stops firing, join and flank)",
+   "category": "Tooling",
+   "status": "open",
+   "priority": "B",
+   "authority_doc": ".claude/rules/io-standing-rules.md",
+   "requires": [
+    "BL-1753"
+   ],
+   "id": "BL-1758",
+   "short_name": "WAR_FIXTURE",
+   "difficulty": 2,
+   "title": "verify.war_fixture and war_saturated.lua: a saturated, well-supplied front with a mixed army, saved to load and play",
+   "files": [
+    "src/core/verify_api.cpp",
+    "scripts/verify/war_saturated.lua",
+    ".claude/rules/io-standing-rules.md"
+   ],
+   "design": "The standing rules' twelfth grant (Ben, 2026-11-27). WORK: verify.war_fixture(per_class) - the player's land neighbour across the longest front, both war chests filled, war declared and answered, a base staged per front where a side has none, per_class units of six land classes per front on each side through the hire verb, assigned to the facing fronts, every such front on Push; counts only back to Lua. war_saturated.lua runs it on seed 22, 45 days, saves war_saturated.iosave and captures the front and three viewers of fights at least five days old."
   }
  ]
 }

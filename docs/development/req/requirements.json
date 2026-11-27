@@ -9037,6 +9037,59 @@
      "evidence": "battle_viewer.lua passes on the rebuilt release app; battle_viewer_concluded.png shows no scrub/step/play controls and the 60-day history on the timeline. Live click owed."
     }
    ]
+  },
+  {
+   "brief": "no-battle-recovery",
+   "title": "BL-1757 - Readiness recovers only out of a battle (MILITARY.md § Battles)",
+   "difficulty": 2,
+   "importance": "A",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "No readiness is regained inside a battle, dug in or not; out of contact recovery is unchanged; carried stocks still refill daily in a fight.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "The recovery is deleted (no field, param or predicate left to read); stocks_after_day is untouched. move_by_days D13 (readiness recovers out of contact, not in it) and land_recon R9b (a hungry side breaks first) pass; R9a, the recovery's own rate row, retired with it."
+    },
+    {
+     "id": "R2",
+     "text": "The length targets hold without a retune: parity 30-60 days, 2:1 about 30, 3:1 about 15; two fed equal sides now fight it out.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "campaign_battle C4/C10a unchanged (parity 51, 2:1 35, 3:1 17; the sweeps already ran without recovery); C7 restated: equal fed sides break on day 51; move_by_days D6a restated: fed parity fought out in 36 days through the daily pass; D6k reads the dug-in days while the fight runs. world_determinism, save_roundtrip, battle_engagement, tile_contact, fronts, sea_theatre, war, war_fix, unit_march, artillery pass. Pre-existing, unchanged: campaign_battle C5, war_bodies W6p."
+    }
+   ]
+  },
+  {
+   "brief": "war-fixture",
+   "title": "BL-1758 - The saturated-front scenario (verify.war_fixture, war_saturated.lua)",
+   "difficulty": 2,
+   "importance": "B",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "The fixture stages a war between the player and its neighbour with both sides raised in every land class, assigned and pushing, and returns no position.",
+     "kind": "visual",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "war_saturated.lua on seed 22: declare and answer applied; 30 units a side (5 each of infantry, motorised, mechanised, armour, light armour, artillery), all assigned, 2 fronts pushing; 63 units on fronts at day 45; war_saturated_front.png and three viewers (days 13, 11, 13) captured."
+    },
+    {
+     "id": "R2",
+     "text": "war_saturated.iosave loads in the live app and the war plays on.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Live look owed."
+    }
+   ]
   }
  ]
 }

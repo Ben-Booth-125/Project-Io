@@ -517,11 +517,12 @@ int main()
         // D6a WAS "fought out in about five days (4-6)" - a pin on the six-round cap
         // Ben retired (2026-10-29). What stays true is that every battle ends.
         // RE-SCOPED (Ben, 2026-10-29: "Like forces entrench, and supply decides the
-        // stalemate"): a fully supplied parity pair digs in and holds while the attacker
-        // presses, so parity is the one ratio still live at day 400; every fight outside
-        // the near-parity band is fought out to a break.
-        check(unfinished_all == 0 && unfinished_parity == 40,
-              "D6a outside the near-parity band every battle breaks inside 400 days; a fully supplied parity pair is entrenched and still live at 400");
+        // stalemate"): parity was the one ratio still live at day 400, a fed pair holding
+        // on the dug-in readiness recovery. That recovery is retired (Ben, 2026-11-27:
+        // "readiness should only recover outside of a battle"), so every fight is fought
+        // out, and a parity one inside the 30-60 days the parity ruling asks.
+        check(unfinished_all == 0 && unfinished_parity == 0 && mean_parity >= 30.0 && mean_parity <= 60.0,
+              "D6a every battle breaks inside 400 days, a fully supplied parity pair included, parity in 30-60 days");
         // D6b WAS "a 2:1 assault ends sooner [than parity]". With no cap a parity
         // assault ends when the ATTACKER breaks, which is quick (attacking is dear),
         // so parity is no longer the long case: the contested band (1.5:1) is, and a
@@ -610,16 +611,23 @@ int main()
               "D6j the day record's losses climb day by day and end at each side's personnel lost, as the viewer's header counts men (BL-1750)");
     }
     {
-        // Parity digs in (D6a), and the record says so: the viewer's shading.
+        // Parity digs in, and the record says so: the viewer's shading. Read each day
+        // while the fight runs (it is fought out now, Ben 2026-11-27, and its record
+        // goes with it).
         duel d;
         build_duel(d, 1, 300, 300, modern(land_class::infantry));
+        bool any_dug = false, fought = false;
         for (int day = 1; day <= 60; ++day)
+        {
             (void)run_military_day(d.w, reg, day);
-        bool any_dug = false;
-        if (!d.w.battles.empty())
-            for (const battle_day_record& rec : d.w.battles.front().days)
-                any_dug = any_dug || rec.entrenched != 0;
-        check(!d.w.battles.empty() && any_dug,
+            if (!d.w.battles.empty())
+            {
+                fought = true;
+                for (const battle_day_record& rec : d.w.battles.front().days)
+                    any_dug = any_dug || rec.entrenched != 0;
+            }
+        }
+        check(fought && any_dug,
               "D6k a parity fight's day record marks its dug-in days (BL-1750)");
     }
 
