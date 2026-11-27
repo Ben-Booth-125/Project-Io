@@ -7,7 +7,7 @@
 #include "ui_scale.hpp"                  // px
 #include "ui_state.hpp"
 #include "unit_art.hpp"
-#include "world/battle_system.hpp" // active_battle, quote_withdrawal, read_battle_phase, battle_day
+#include "world/battle_system.hpp" // active_battle, read_battle_phase, battle_day
 #include "world/province.hpp"      // province_display_name
 #include "world/unit_designs.hpp"  // unit_land_class
 #include "world/unit_roster.hpp"   // unit_element_noun
@@ -544,16 +544,6 @@ void draw_battle_viewer(const world& w, const recipe_registry& reg, ui_state& ui
         ImGui::SameLine();
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(k_theirs), "   %s readiness %d%%, %d men lost",
                            mine ? "Theirs:" : "Defender:", their_r / 10, their_l);
-    }
-    if (b != nullptr && mine)
-    {
-        // The card's own number (quote_withdrawal), never recomputed: the Withdraw press
-        // stays on the card, the one place that spends men.
-        const withdrawal_price q = quote_withdrawal(
-            *b, player_attacks ? withdrawing_side::attacker : withdrawing_side::defender, params);
-        ImGui::TextDisabled("Withdrawing now costs %.1f%% of your force (base %.1f + %d days %.1f + pursuit %.1f)",
-                            q.total / 10.0f, q.base / 10.0f, b->state.rounds_fought, q.per_round / 10.0f,
-                            q.pursuit / 10.0f);
     }
 
     ImGui::End();

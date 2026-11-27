@@ -2383,7 +2383,7 @@
    "title": "Free break-off makes the priced Withdraw command redundant",
    "raised": "2026-11-27",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "combat and battle viewer design session (BL-1768 (battle break-off))",
    "what": "Under your ruling a unit leaves a battle by marching away, free, and a side whose last unit has gone concludes as withdrawn at no price. The Withdraw command (withdraw_from_battle) still charges the three-term price in men. A player can now march every unit of a side away and get the same ending for nothing, so the priced command is never the better choice.",
    "why_it_matters": "The pursuit term was the brake on a losing side escaping. Free break-off removes it, so the priced command is now never the better choice.",
@@ -2396,6 +2396,28 @@
    "files": [
     "src/world/battle_system.cpp",
     "src/world/corp_command.cpp",
+    "docs/military/MILITARY.md"
+   ],
+   "resolution": "Ben, 2026-11-27: (a) - 'Retire withdraw'. Done as BL-1769 (withdraw retired). The verb keeps its wire number and is refused. Consequence raised as NR-1274: a unit in the surf now has no way to abort a landing."
+  },
+  {
+   "id": "NR-1274",
+   "title": "With Withdraw retired, a landing in the surf cannot be called off",
+   "raised": "2026-11-27",
+   "kind": "question",
+   "status": "open",
+   "source": "combat and battle viewer design session (BL-1769 (withdraw retired))",
+   "what": "A unit in the surf of a contested landing takes no march, so it cannot break off. Withdraw was its one way back aboard before it breaks. Now it fights on until it is beaten, or its transport sails and leaves it.",
+   "why_it_matters": "A player who sees a landing going badly has no lever but losing the men or the unit.",
+   "options": [
+    "(a) Leave it: a landing is a commitment.",
+    "(b) Let a surf unit's march back aboard count as breaking off, free.",
+    "(c) Let the transport's own order recall its units in the surf."
+   ],
+   "recommendation": "(b): it keeps one rule for leaving - march away, free.",
+   "files": [
+    "src/world/corp_command.cpp",
+    "src/world/battle_system.cpp",
     "docs/military/MILITARY.md"
    ],
    "resolution": ""

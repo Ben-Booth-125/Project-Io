@@ -1008,6 +1008,9 @@ bool r_battle(std::istream& i, active_battle& b)
     // tile (BL-515). The ground and the identity are one tile from here on.
     b.tile = (b.ground_tile != null_entity) ? b.ground_tile : static_cast<entity_id>(b.province);
     b.ground_tile = b.tile;
+    // The priced withdrawal is RETIRED (Ben, 2026-11-27): a request pending in an older
+    // save is dropped; nothing honours it.
+    b.withdraw_requested = withdrawing_side::none;
     return true;
 }
 

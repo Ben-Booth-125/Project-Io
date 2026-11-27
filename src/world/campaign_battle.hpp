@@ -67,8 +67,10 @@ struct campaign_battle_params
     // They continue while one unit is trying to move and end when readiness runs
     // out. Some battles may easily take 90-180 days."). The `max_rounds` stalemate
     // that stood here (6) is gone: a fight ends only when a side is broken (no unit
-    // of it left fighting) or a side withdraws, and the attacker cancelling its move
-    // IS its withdrawal (`attacker_withdrew`, priced below).
+    // of it left fighting) or a side withdraws. In the campaign a side leaves by
+    // marching its units away, free (`*_withdrew` with no price, MILITARY.md
+    // § Battles, "Breaking off"); the priced withdrawal below is a resolver
+    // primitive the campaign no longer calls (retired, Ben 2026-11-27).
 
     // NO SWING (Ben, 2026-10-29: "Let's not add battle randomness ... remove the
     // swing too"; MILITARY.md § Battles). The per-round power swing (`swing_permille`
@@ -559,6 +561,8 @@ struct active_battle
     /// until it covers the stealthiest defender. Saved (world_save_version 67).
     int32_t attacker_recon_milli = 0;
 
+    /// RETIRED (Ben, 2026-11-27): nothing sets it, and an older save's value is
+    /// dropped on load. Kept so the save layout reads unchanged.
     /// A withdrawal asked for since the last round batch, honoured at the TICK
     /// BOUNDARY before the next one. Held here rather than applied on request
     /// because that delay IS the withdrawal window — applying it the instant it

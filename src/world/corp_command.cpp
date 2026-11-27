@@ -2,7 +2,7 @@
 #include "army_groups.hpp" // BL-1737: set_army_group
 #include "logistic_points.hpp" // BL-1309; BL-1405 retired its one use (lp_share_rule_valid)
 
-#include "battle_system.hpp" // request_withdraw, unit_in_battle (BL-467)
+#include "battle_system.hpp" // unit_in_battle (BL-467)
 
 #include "condition_set.hpp" // BL-350: request_quote's embargo decline condition
 #include "construction.hpp"
@@ -2002,16 +2002,10 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
         }
 
         case corp_verb::withdraw_from_battle:
-        {
-            // The battle is named by its DEFENDED TILE (`cmd.tile`, 2026-10-27).
-            // request_withdraw resolves against the live battle list and mutates
-            // NOTHING when it finds no match — a tile id that merely fits, the
-            // null default of an omitted field included, names no battle — so a
-            // rejection here leaves the world byte-identical.
-            if (!request_withdraw(w, cmd.corp, cmd.tile, cmd.counterparty))
-                return corp_command_result::rejected_state;
-            return corp_command_result::applied;
-        }
+            // RETIRED (Ben, 2026-11-27): a battle is left by marching away, free
+            // (MILITARY.md § Battles, "Breaking off"), so the priced withdrawal is gone.
+            // The verb keeps its wire number (append-only) and is refused, mutating nothing.
+            return corp_command_result::rejected_invalid;
 
         // --- BL-573: the mercenary-contract seam ----------------------------
         // UNTRUSTED INPUT BOUNDARY (io-standing-rules.md). Every field is

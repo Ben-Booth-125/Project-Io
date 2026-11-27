@@ -64,7 +64,7 @@ arithmetic in § The campaign force model; `resolve_battle` is a generation func
 ### `resolve_campaign_battle` — campaign scale
 
 `src/world/campaign_battle.{hpp,cpp}` (BL-315, armed house conflict spine). Campaign-scale: two
-forces over a tile, fought round by round until a side breaks or withdraws, with priced withdrawal. Its
+forces over a tile, fought round by round until a side breaks or leaves the field. Its
 production caller is `run_battles` (§ Battles); `tools/verify/campaign_battle_harness.cpp`
 asserts it in isolation.
 
@@ -79,8 +79,10 @@ of its own, and the partition's is stable for the world's lifetime.
 
 **The span is modelled explicitly.** `begin_campaign_battle` opens a fight and resolves nothing;
 `step_campaign_battle` fights one round; `withdraw_campaign_battle` breaks off;
-`campaign_battle_result` reads the record. A caller steps it round by round, so the withdrawal
-window is a real window rather than a parameter pretending to be one.
+`campaign_battle_result` reads the record. A caller steps it round by round. The priced
+`withdraw_campaign_battle` is a resolver primitive only: no campaign verb calls it, because a
+campaign side leaves a battle by marching away, free (§ Battles, "Breaking off"). The `withdraw_*`
+rows below price that primitive and nothing in play.
 
 `resolve_campaign_battle` is a convenience wrapper over those, taking a **scripted** withdrawal
 plan. It adds no rules of its own, so a scripted run and a stepped one resolve identically; its one
@@ -112,8 +114,7 @@ Tuning lives in `campaign_battle_params`, as data, on the `corp_ai_params` prece
 | `rounds_per_day` | 1 | Rounds fought per day (§ Battles ruling 3, Ben 2026-10-28) |
 
 **The strength reading is side readiness**: a side's men-weighted mean readiness, read against the
-units still in the fight. The withdrawal price is charged **in men**, per-mille of the side's
-standing men.
+units still in the fight.
 
 **The curve** (`campaign_battle_harness` C4, base infantry on plains, one fight a ratio): attacking is dear, and the break is a **step at about 1.5:1 in men** — at 1:1 and 1.25:1
 the attacker breaks, from 1.5:1 the defender does (row "C4 TARGET the break sits at about 1.5:1").
@@ -123,8 +124,8 @@ same inputs always give the same battle.
 **A battle has no maximum duration (Ben, 2026-10-29).** *"They continue while one unit is trying
 to move and end when readiness runs out. Some battles may easily take 90-180 days."* A battle runs
 for as long as the attacking side still holds its order to move onto the defended tile, and it ends
-only when a side's readiness is spent (broken) or a side withdraws. Cancelling the attacker's move
-is the withdrawal verb, priced as any withdrawal. There is no round cap and no stalemate by
+only when a side's readiness is spent (broken) or a side has left the field. An attacker leaves
+by marching its units away, free (§ Battles, "Breaking off"). There is no round cap and no stalemate by
 exhaustion of rounds: the attacker's recon (§ Recon) builds within days, always inside a
 battle. **A battle is weeks long, not days (Ben, 2026-10-29):** the daily round's readiness
 damage is scaled so that a battle at parity runs about **30–60 days**, one at 1.5:1 runs longer
@@ -139,7 +140,7 @@ a swing in the ratio — a fresh unit joining a worn fight — moves the damage 
 fire and no further. **Breaking a defender takes about 1.5:1 in men** (Ben, 2026-10-29,
 keeping the ratio the uncapped battle produced). The round's damage is calibrated to the day — one round is one day's fighting, so the
 per-round numbers above are a day's — and a commander gets a decision every day of the fight, a
-withdrawal honoured at the next day's boundary.
+break-off taking effect at the next day's pass.
 
 **Like forces entrench (Ben, 2026-10-29).** When the two sides' raw hits stand near parity —
 neither side dealing much more than the other — the battle **digs in**: the deaths that land drop to
@@ -174,25 +175,22 @@ side (supply 300) breaks first, attacking or defending, because its supply cuts 
 starved ... breaks"). Every fight that lands hits ends in time,
 however slowly — a day's sub-unit losses carry to the next ("C7 ... no freeze by truncation": supply
 50 a side, 300 men, breaks on day 2922); only a fight in which neither side lands anything runs on
-until the attacker withdraws. **Recon decides how a battle opens, not how long it lasts**
+until the attacker breaks off. **Recon decides how a battle opens, not how long it lasts**
 (`land_recon_harness` M1): a blind base-infantry attack sees in full from day 4, and parity and
 1.5:1 run 51 and 89–92 days with recon or without.
 
-**Withdrawal is a first-class verb, not a failure state**, and it is never free. The cost has three
-terms — base, per-round, and pursuit — and the second and third are what make a late break-off
-dear. Because a battle has no cap, the per-round term is bounded so that a late exit stays dear but
-never costs more men than the side has. Rounds already fought have separately cost their own attrition, so a late exit is expensive
-twice over.
+**Leaving is a first-class move, not a failure state, and it is free (Ben, 2026-11-27).** The
+priced withdrawal is retired: a side leaves by marching its units away (§ Battles, "Breaking off").
+The rounds already fought have cost their own attrition, and that is the whole price of a late exit.
 
-Withdrawing is a decision, not a gamble — its price draws nothing.
-
-**Who holds the field.** On a withdrawal, the side that stayed holds it, even if it was losing on
+**Who holds the field.** When a side leaves, the side that stayed holds it, even if it was losing on
 points; ground is held by being on it. Breaking is checked *after* a round resolves, so a routed
 side still took and dealt that round's damage. Both breaking at once resolves in the defender's
 favour, consistent with every other tie across both paths.
 
 Ends are enumerated: `attacker_broken`, `defender_broken`, `attacker_withdrew`,
-`defender_withdrew`. Withdrawal is its own end state rather than a flavour of defeat. (`stalemate`
+`defender_withdrew`; a `*_withdrew` end names a side that left the field. Leaving is its own
+end state rather than a flavour of defeat. (`stalemate`
 remains a value only so an older save still reads; nothing produces it.)
 
 ---
@@ -284,7 +282,7 @@ keeps every stock full, and the stocks move only once the campaign begins.
 - **Fuel (Ben, 2026-11-19).** It scales every combat stat as ammunition does, floored at 20%, and
   multiplies with the others. **A unit whose fuel is gone cannot march**: the order is refused, and
   an order in flight holds where it stands until fuel arrives, burning only its camp fuel. A
-  withdrawal from battle is not a march (§ Marching) and is not refused. A refit off the vehicles
+  break-off is a march and is refused like one; a beaten unit's retreat walks regardless. A refit off the vehicles
   takes the tank with them.
 
 The drain rates and the fills are authored in `scripts/economy.lua` §
@@ -905,7 +903,7 @@ over whenever the water is lost. A coast held by a stack that is not hostile bar
 the water beside the coast. Its first days are at an authored penalty to the units still in the surf, on
 what they deal and what they absorb, and it opens blind (§ Recon). A second transport's units join the same
 fight. Winning brings the units ashore, unless a beaten defender with nowhere to go still stands there. A unit
-in the surf takes no march and does not fall back along the shore: repulsed or withdrawn, it goes back
+in the surf takes no march and does not fall back along the shore: repulsed, it goes back
 aboard, and once none of its units is left fighting the transport sails home. It is lost if the transport is
 sunk, or has broken off and left it there.
 
@@ -1824,7 +1822,7 @@ the terrain pick is an argmax broken by tile id; and no stage consumes a draw ou
 **Per-unit hits.** The round's damage lands sub-unit by sub-unit (§ Sub-units, below), in integer
 arithmetic throughout. The pass copies each unit's elements and readiness back from its sub-units,
 so **conservation is exact**: men removed equal the losses the pass reports. Losses land per round batch, so a battle weakens units while it runs, which is what makes
-a mid-fight withdrawal a real decision.
+a mid-fight break-off a real decision.
 
 ### Sub-units (Ben, 2026-11-25)
 
@@ -1890,7 +1888,7 @@ counted as the player counts them, the men in the units, not the reference men t
 with the battle, and it goes when the battle is erased. A concluded battle's record reaches the
 viewer through the day's dispatch, so the viewer can show how the fight ended.
 
-**Retreat.** A unit spent to readiness 0, and every unit of a side that withdrew, falls back one
+**Retreat.** A unit spent to readiness 0 falls back one
 tile away from its enemies — to a neighbour a march can reach, land, never a tile another nation
 holds, preferring ground outside the province — loses morale once, and leaves every battle it was
 in. **It falls back only onto its own ground (Ben, 2026-11-27):** a tile its nation controls, as
@@ -1902,7 +1900,7 @@ joins no fight beside it. A unit walking a retreat off a tile does not hold it: 
 is ordered, and a march onto that tile waits for it to clear, attacking nothing. If another nation
 takes the fall-back tile first, the retreat ends where the unit stands.
 **A unit with nowhere to go is encircled, and loses every soldier (Ben, 2026-11-27).**
-Beaten — spent, or leaving with its side's withdrawal — with no tile of its own ground to fall back
+Beaten — spent — with no tile of its own ground to fall back
 to, its count goes to 0 where it stands. Its men are counted in that day's losses, in the battle record
 and in what sentiment weighs. A unit in the surf of a contested landing falls back on its
 transport instead, and is never encircled. The side's strength reading is then re-read over the
@@ -1920,12 +1918,9 @@ broke off may be given new orders, but **never back onto the battle's tile**: it
 that tile as a bar, through a re-issued march and a halt, until a march arrives. While it still
 stands on the tile it does not hold it, and does not rejoin the defence there.
 
-**Withdrawal** is `request_withdraw(w, actor, tile, against)`, the battle named by its defended
-tile. `against` names the fight, because a nation can be in more than one battle over one tile;
-`null_entity` means "the first, in sorted order". The request is **honoured at the day boundary**, before the next day's rounds — that delay
-*is* the withdrawal window. Strength is captured before the withdrawal is applied, so the parting
-cost reaches the men and not only a number. A request naming no live battle, or from a
-non-participant, returns false and mutates nothing — the seam rule for an AI-facing boundary.
+**The priced withdrawal is retired (Ben, 2026-11-27).** Breaking off replaced it. The
+`withdraw_from_battle` verb keeps its wire number and is refused, whatever it names, mutating
+nothing; a request pending in an older save is dropped on load.
 
 **The field.** A concluded battle names `field_held_by` — the side that stayed — and is erased at
 the end of the tick. **When the attacker holds the field, the stack that attacked advances onto the
@@ -1978,8 +1973,7 @@ way the aftermath — who held the field, what it cost — can reach a surface a
 
 **`battle_phase`** is derived **once, in the world layer** (`read_battle_phase`), because two
 surfaces consume it and they must never disagree. Rounds are mechanically uniform; the phase is a
-*reading*: `opening` (the first batch), `committed` (after it — a statement about the withdrawal
-price, since by round 4 the per-round term alone has tripled), `crisis` (a swing of 150 or more
+*reading*: `opening` (the first batch), `committed` (after it), `crisis` (a swing of 150 or more
 across the batch, either side), `wavering` (a side's readiness at or below `wavering_readiness`, read
 against the parameter so the word stays true if it is tuned), `broke_off`, `concluded`. Later
 readings are the more urgent ones and win.
@@ -1994,10 +1988,8 @@ never disagree. No dispatch posts to a feed: the comms dock is retired (Ben, 202
 [`docs/ui/LAYOUT.md`](../ui/LAYOUT.md) § The comms dock is retired).
 
 **The battle card** (BL-469, battle card). The Selection element has a **battle kind**, dispatched
-ahead of province and kind resolution, with per-unit strength bars for both sides and the
-withdrawal price shown as its three separate terms. The quote comes from `quote_withdrawal()` —
-the resolver's own arithmetic, never recomputed in the card, because a player shown one number and
-charged another has been lied to about the only decision the fight contains. A crossed-blades
+ahead of province and kind resolution, with per-unit strength bars for both sides. It carries no
+press: a player leaves a battle by marching units away, and the card says so. A crossed-blades
 marker sits on the province anchor tile. See [`docs/ui/SELECTION.md`](../ui/SELECTION.md) § The
 battle element.
 
@@ -2358,15 +2350,15 @@ same order. B3: mutual hostility and four units open exactly one battle, and a s
 duplicate. B4: province and role order each change the stream. B5: no count goes negative and
 conservation is exact, per tick and end to end. B6: five ticks twice gives identical strengths and
 an identical `state_hash`. B7: the battle anchors on the defender's best tile, ties on ascending
-tile id. B8: a bogus or non-participant withdraw mutates nothing; a participant's request is
-honoured on the following day. B9: a unit in contact reads as in-battle, and a march that is no
+tile id. B8: the retired withdraw verb is refused, the participant's own
+battle included, mutating nothing. B9: a unit in contact reads as in-battle, and a march that is no
 break-off is refused, mutating nothing. B27: an attacking unit marches out of a fight free, the
 battle concluding as withdrawn once its side is empty; one of two leaving leaves the fight going; a
 defender breaks off only onto its own ground, forfeiting the tile to the advance, which waits for it
 to walk off; a unit that broke off is barred from the battle's tile through a halt and a save, until
 a march arrives. B10–B11: a battle that fought emits a dispatch naming the fight, rounds/max and the stream
-seed; a concluded dispatch names who held the field after the record is gone. B12: the three
-withdrawal terms sum to the total and **the quote matches the charge**. B13: twin worlds emit
+seed; a concluded dispatch names who held the field after the record is gone. B12 retired with the
+priced withdrawal. B13: twin worlds emit
 byte-identical dispatch sequences and stay identical. B14: every phase produces a line. B18: a spent
 unit retreats one marchable tile onto its own ground and leaves the fight, losing morale; the step
 is an order walked from the next day, refusing march and halt, saved, cleared on arrival (B18i-o);

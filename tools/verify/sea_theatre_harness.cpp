@@ -2179,15 +2179,8 @@ int main()
             check(f.w.units.at(u2).landing_ship == t2 && f.w.ships.at(t2).landing_tile != null_entity, "L26d off their own transport, which stays");
             (void)ship;
         }
-        {
-            // Withdrawn from the surf: back aboard, not along the shore.
-            fixture f; entity_id att = null_entity, def = null_entity;
-            const entity_id ship = contested(f, 400, 400, &att, &def);
-            check(request_withdraw(f.w, f.a, tile(f, 30, 3)), "L27 (fixture) the withdrawal is asked");
-            for (int d = 0; d < 5 && f.w.units.count(att) != 0; ++d)
-                war_days(f, reg, 1, 700 + d);
-            check(f.w.units.count(att) == 0 && f.w.ships.at(ship).aboard.size() == 1, "L27b withdrawn, it goes back aboard");
-        }
+        // L27 (withdrawn from the surf, back aboard) is RETIRED with the priced withdrawal
+        // (Ben, 2026-11-27). A beaten unit in the surf still goes back aboard (its retreat).
         {
             // A transport that breaks off leaves its men in the surf to be lost.
             fixture f; entity_id att = null_entity, def = null_entity;

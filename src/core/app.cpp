@@ -3398,27 +3398,6 @@ void app::render()
     // and the second press resolves which neighbour. No player surface passes
     // `k_road_side_auto` any more; the guess it stood for is what made a tile the player was
     // building OUT of answer "this tile already has an equal or better road".
-    // BL-469: the battle card's Withdraw press. Deferred like every other press,
-    // because UI surfaces hold only `const world&` — and additionally because the
-    // request is HONOURED at the next tick boundary rather than applied here, so
-    // the withdrawal window stays a window (battle_system.cpp).
-    if (m_ui.construction.pending_withdraw_tile != null_entity)
-    {
-        corp_command cmd;
-        cmd.tick         = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp         = m_world.player_entity;
-        cmd.verb         = corp_verb::withdraw_from_battle;
-        cmd.tile         = m_ui.construction.pending_withdraw_tile; // the defended tile (2026-10-27)
-        cmd.counterparty = m_ui.construction.pending_withdraw_against;
-        const auto r = player_command(cmd);
-        m_ui.construction.last_message =
-            (r == corp_command_result::applied)
-                ? "Breaking off — it takes effect next tick."
-                : "Cannot break off from that battle.";
-        m_ui.construction.pending_withdraw_tile    = null_entity; // consume the request
-        m_ui.construction.pending_withdraw_against  = null_entity;
-    }
-
     if (m_ui.construction.pending_road_tile != null_entity)
     {
         const construction_result r = place_road(

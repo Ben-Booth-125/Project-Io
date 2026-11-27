@@ -498,36 +498,6 @@ battle_phase read_battle_phase(const active_battle& b, int attacker_swing, int d
                : battle_phase::committed;
 }
 
-withdrawal_price quote_withdrawal(const active_battle& b, withdrawing_side side,
-                                  const campaign_battle_params& params)
-{
-    withdrawal_price q;
-    if (side == withdrawing_side::none)
-        return q;
-
-    // The SAME arithmetic withdraw_campaign_battle applies, separated into its
-    // three terms. Kept beside the resolver's own copy deliberately rather than
-    // in the card: a second copy in a surface is a second place for the quoted
-    // price to drift from the price actually charged, and a player who is shown
-    // one number and charged another has been lied to about the only decision
-    // the fight contains.
-    const bool attacker_leaving = (side == withdrawing_side::attacker);
-    const int own   = attacker_leaving ? b.state.attacker_strength_permille
-                                       : b.state.defender_strength_permille;
-    const int enemy = attacker_leaving ? b.state.defender_strength_permille
-                                       : b.state.attacker_strength_permille;
-    const int behind = std::max(0, enemy - own);
-
-    q.base      = params.withdraw_base_permille;
-    q.per_round = std::min(b.state.rounds_fought * params.withdraw_per_round_permille,
-                           std::max(0, params.withdraw_per_round_cap_permille)); // capped (BL-1453)
-    q.pursuit   = behind * params.withdraw_pursuit_scale / 1000;
-    // One price: the resolver's own total, which is what withdraw_campaign_battle
-    // charges (in men since BL-1421).
-    q.total     = withdrawal_cost_permille(b.state, side, params);
-    return q;
-}
-
 bool battle_ground(const world& w, entity_id tile,
                    terrain_substrate& sub, terrain_cover& cov, std::uint8_t& density,
                    terrain_landform& lf)
@@ -591,33 +561,6 @@ const active_battle* first_battle_in(const world& w, uint32_t province)
             fallback = &b;                // else the lowest in sorted order
     }
     return fallback;
-}
-
-bool request_withdraw(world& w, entity_id corp, entity_id tile, entity_id against)
-{
-    // MUTATES NOTHING on rejection. This verb is reachable from the AI-facing
-    // seam (--serve, the MCP server), where the standing rule is that a whole
-    // command is rejected rather than partially applied.
-    for (active_battle& b : w.battles)
-    {
-        if (b.tile != tile)
-            continue;
-        if (b.state.end != campaign_battle_end::in_progress)
-            continue;
-        if (b.attacker == corp)
-        {
-            if (against != null_entity && b.defender != against) continue;
-            b.withdraw_requested = withdrawing_side::attacker;
-            return true;
-        }
-        if (b.defender == corp)
-        {
-            if (against != null_entity && b.attacker != against) continue;
-            b.withdraw_requested = withdrawing_side::defender;
-            return true;
-        }
-    }
-    return false;
 }
 
 std::set<entity_id> units_in_live_battles(const world& w)
@@ -1354,7 +1297,7 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
         // last unit has marched out of the fight has left the field, free - no price, no
         // rounds. The side that stayed holds it: a defender gone forfeits the tile, and the
         // attacking stack advances as on any won field.
-        if (b.withdraw_requested == withdrawing_side::none)
+        // (The priced withdrawal is RETIRED, Ben 2026-11-27: this is how a side leaves.)
         {
             if (!side_has_men(atk))
                 left = withdrawing_side::attacker;
@@ -1366,14 +1309,6 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
                                                                  : campaign_battle_end::defender_withdrew;
                 ++out.withdrew;
             }
-        }
-        if (b.withdraw_requested != withdrawing_side::none)
-        {
-            left = b.withdraw_requested;
-            withdraw_campaign_battle(b.state, left,
-                                     left == withdrawing_side::attacker ? atk : def, params);
-            b.withdraw_requested = withdrawing_side::none;
-            ++out.withdrew;
         }
 
         const int budget = std::max(1, params.rounds_per_day);

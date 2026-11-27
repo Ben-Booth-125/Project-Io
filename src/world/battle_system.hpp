@@ -139,24 +139,6 @@ struct battle_dispatch
 battle_phase read_battle_phase(const active_battle& b, int attacker_swing, int defender_swing,
                                const campaign_battle_params& params);
 
-/// The CURRENT price of breaking off, per-mille of the side's standing men, with its
-/// three terms separated so a surface can show them (BL-469 asks for exactly
-/// this: "the three terms legible ... updating as rounds pass").
-///
-/// Exposed rather than recomputed in the UI: the resolver already owns this
-/// arithmetic, and a second copy in a card is a second place for it to drift from
-/// what withdrawing actually costs.
-struct withdrawal_price
-{
-    int base = 0;      ///< The flat price of turning your back at all.
-    int per_round = 0; ///< Every round already fought adds to it.
-    int pursuit = 0;   ///< Scaled by how far BEHIND the withdrawing side is.
-    int total = 0;     ///< base + per_round + pursuit, clamped as the resolver clamps it.
-};
-
-withdrawal_price quote_withdrawal(const active_battle& b, withdrawing_side side,
-                                  const campaign_battle_params& params = {});
-
 /// What one tick's battle pass did. Reported rather than asserted — the counts
 /// are what a harness reads to know the pass is not silently inert, which is the
 /// failure mode an engagement trigger actually has.
@@ -300,21 +282,6 @@ bool open_tile_battle(world& w, int tick, entity_id tile, entity_id attacker, en
 /// @return battles opened.
 int open_tile_battles(world& w, int tick, std::vector<tile_attack> attacks,
                       const land_recon_params& rp = {});
-
-/// Request that @p corp break off the battle it is fighting over @p tile.
-///
-/// @p against NAMES THE FIGHT: a nation can be in more than one battle over one
-/// tile, because a third nation attacking the same tile opens its OWN battle.
-/// Pass `null_entity` to mean "the first, in sorted order", which is the honest
-/// reading of an unspecified request rather than a hidden choice.
-///
-/// Honoured at the TICK BOUNDARY, before the next round batch — which is what
-/// makes the withdrawal window a real window rather than a same-instant escape.
-/// Returns false and MUTATES NOTHING if there is no such battle, or if @p corp is
-/// not a participant in it: this is reachable from the AI-facing seam, where a
-/// rejection must leave the world byte-identical.
-bool request_withdraw(world& w, entity_id corp, entity_id tile,
-                      entity_id against = null_entity);
 
 /// The ground a battle over @p tile is fought on: the defended tile's own
 /// terrain (ruling 2, since 2026-10-27). Exposed so it can be asserted. Returns

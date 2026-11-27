@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*133 entries — 75 open, 58 resolved.*
+*134 entries — 75 open, 59 resolved.*
 
 ---
 
@@ -835,20 +835,20 @@ You ruled: a seeded draw picks each shot's target among the enemy's in-line sub-
 
 *Files: `docs/military/MILITARY.md`, `src/world/campaign_battle.cpp`, `src/world/battle_system.cpp`*
 
-### NR-1273 — Free break-off makes the priced Withdraw command redundant
-*question · raised 2026-11-27 · from combat and battle viewer design session (BL-1768 (battle break-off))*
+### NR-1274 — With Withdraw retired, a landing in the surf cannot be called off
+*question · raised 2026-11-27 · from combat and battle viewer design session (BL-1769 (withdraw retired))*
 
-Under your ruling a unit leaves a battle by marching away, free, and a side whose last unit has gone concludes as withdrawn at no price. The Withdraw command (withdraw_from_battle) still charges the three-term price in men. A player can now march every unit of a side away and get the same ending for nothing, so the priced command is never the better choice.
+A unit in the surf of a contested landing takes no march, so it cannot break off. Withdraw was its one way back aboard before it breaks. Now it fights on until it is beaten, or its transport sails and leaves it.
 
-**Why it matters.** The pursuit term was the brake on a losing side escaping. Free break-off removes it, so the priced command is now never the better choice.
+**Why it matters.** A player who sees a landing going badly has no lever but losing the men or the unit.
 
-- (a) Retire Withdraw and its price.
-- (b) Keep Withdraw as a one-press whole-side break-off, made free to match.
-- (c) Put a price on the march-away (your answer was free).
+- (a) Leave it: a landing is a commitment.
+- (b) Let a surf unit's march back aboard count as breaking off, free.
+- (c) Let the transport's own order recall its units in the surf.
 
-> **Recommendation:** (b): one press for a whole side is still useful, and it keeps one rule for leaving.
+> **Recommendation:** (b): it keeps one rule for leaving - march away, free.
 
-*Files: `src/world/battle_system.cpp`, `src/world/corp_command.cpp`, `docs/military/MILITARY.md`*
+*Files: `src/world/corp_command.cpp`, `src/world/battle_system.cpp`, `docs/military/MILITARY.md`*
 
 ---
 
@@ -1741,4 +1741,21 @@ You saw flanked battles end almost at once. The flank is a x1.3 multiplier on re
 > **RESOLVED.** Ben, 2026-11-27: 'Let's remove this. Battles with more attackers than defenders should be quicker just because there are more attackers.' The rout term is retired (BL-1755 (no rout term)); the length targets hold without it (parity 51, 2:1 35, 3:1 17 days). The supply drain question (option c) stays open as an observation, not filed.
 
 *Files: `src/world/campaign_battle.cpp`, `src/world/battle_system.cpp`, `docs/military/MILITARY.md`*
+
+### NR-1273 — Free break-off makes the priced Withdraw command redundant
+*question · raised 2026-11-27 · from combat and battle viewer design session (BL-1768 (battle break-off))*
+
+Under your ruling a unit leaves a battle by marching away, free, and a side whose last unit has gone concludes as withdrawn at no price. The Withdraw command (withdraw_from_battle) still charges the three-term price in men. A player can now march every unit of a side away and get the same ending for nothing, so the priced command is never the better choice.
+
+**Why it matters.** The pursuit term was the brake on a losing side escaping. Free break-off removes it, so the priced command is now never the better choice.
+
+- (a) Retire Withdraw and its price.
+- (b) Keep Withdraw as a one-press whole-side break-off, made free to match.
+- (c) Put a price on the march-away (your answer was free).
+
+> **Recommendation:** (b): one press for a whole side is still useful, and it keeps one rule for leaving.
+
+> **RESOLVED.** Ben, 2026-11-27: (a) - 'Retire withdraw'. Done as BL-1769 (withdraw retired). The verb keeps its wire number and is refused. Consequence raised as NR-1274: a unit in the surf now has no way to abort a landing.
+
+*Files: `src/world/battle_system.cpp`, `src/world/corp_command.cpp`, `docs/military/MILITARY.md`*
 

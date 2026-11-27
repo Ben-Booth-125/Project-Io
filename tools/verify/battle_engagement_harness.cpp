@@ -378,42 +378,20 @@ int main()
     }
 
     // -----------------------------------------------------------------------
-    std::printf("\nB8 — withdrawal is named by tile, and a rejection mutates nothing\n");
+    std::printf("\nB8 — the priced withdrawal is retired: the verb is refused, mutating nothing\n");
     {
+        // RETIRED (Ben, 2026-11-27): a battle is left by marching away, free (B27). The
+        // verb keeps its wire number and is refused, whatever it names.
         fixture f;
         build_fixture(f);
         engage(f);
-        // BL-1445: ONE DAY's fight. A whole economy step is ninety days of rounds now,
-        // and would end the battle before B8c could ask to leave it.
         run_battles(f.w, reg, 0);
-
         const uint64_t h_before = f.w.state_hash(1);
-        const bool bogus = request_withdraw(f.w, f.att, 0x7FFFFFF0u);
-        check(!bogus && f.w.state_hash(1) == h_before,
-              "B8a a withdraw naming no live battle's tile is refused and leaves the world byte-identical");
-        const bool wrong = request_withdraw(f.w, f.att, tile_at(f.w, f.body, 2, 2));
-        check(!wrong && f.w.state_hash(1) == h_before,
-              "B8a2 ...so is one naming the attacker's own tile (the battle is named by the DEFENDED tile)");
-
-        const entity_id stranger = add_corp(f.w, "Stranger");
-        const uint64_t h2 = f.w.state_hash(1);
-        const bool notmine = request_withdraw(f.w, stranger, f.tile);
-        check(!notmine && f.w.state_hash(1) == h2,
-              "B8b a non-participant cannot withdraw someone else's force");
-
-        if (!f.w.battles.empty())
-        {
-            const bool ok = request_withdraw(f.w, f.att, f.tile);
-            check(ok, "B8c a participant's withdraw request is accepted");
-            const int rounds_before = f.w.battles.front().state.rounds_fought;
-            const battle_tick next = run_battles(f.w, reg, 1); // honoured at the day boundary
-            check(rounds_before >= 0 && next.withdrew == 1,
-                  "B8d the request is honoured on the following day, not instantly");
-        }
-        else
-        {
-            std::printf("        (battle concluded within one tick; B8c/B8d not exercised)\n");
-        }
+        corp_command c; c.corp = f.att; c.verb = corp_verb::withdraw_from_battle; c.tile = f.tile;
+        check(apply_corp_command(f.w, reg, c) == corp_command_result::rejected_invalid
+                  && f.w.state_hash(1) == h_before && !f.w.battles.empty()
+                  && f.w.battles.front().state.end == campaign_battle_end::in_progress,
+              "B8 withdraw_from_battle, naming the participant's own battle, is refused and the world is unchanged");
     }
 
     // -----------------------------------------------------------------------
@@ -488,43 +466,7 @@ int main()
     }
 
     // -----------------------------------------------------------------------
-    std::printf("\nB12 — the quoted withdrawal price is the price actually charged\n");
-    {
-        // A player shown one number and charged another has been lied to about
-        // the only decision the fight contains. So the quote is asserted against
-        // the charge rather than against arithmetic repeated in the test.
-        fixture f;
-        build_fixture(f);
-        engage(f);
-        run_battles(f.w, reg, 0);
-        if (!f.w.battles.empty())
-        {
-            const active_battle& b = f.w.battles.front();
-            const campaign_battle_params params{};
-            const withdrawal_price q = quote_withdrawal(b, withdrawing_side::attacker, params);
-            check(q.total == std::clamp(q.base + q.per_round + q.pursuit, 0, 1000),
-                  "B12a the three terms sum to the total (they are legible, not decorative)");
-
-            // BL-1421: the charge is IN MEN — the quoted per-mille of the side's
-            // standing men, removed exactly.
-            const int before = f.w.units.at(f.ua).count;
-            campaign_battle_state copy = b.state;
-            std::vector<land_combatant> side(1);
-            side[0].unit = f.ua; side[0].men = before;
-            side[0].readiness = f.w.units.at(f.ua).readiness_permille;
-            const int charged = withdraw_campaign_battle(copy, withdrawing_side::attacker, side, params);
-            const int quoted  = before * q.total / 1000;
-            check(charged == quoted && side[0].men == before - charged,
-                  "B12b THE QUOTE MATCHES THE CHARGE — the card cannot mis-state what leaving costs");
-            std::printf("        quoted %d permille (base %d + per-round %d + pursuit %d)"
-                        " -> %d men; charged %d\n",
-                        q.total, q.base, q.per_round, q.pursuit, quoted, charged);
-        }
-        else
-        {
-            std::printf("        (battle concluded within one tick; B12 not exercised)\n");
-        }
-    }
+    // B12 (the quoted withdrawal price) is RETIRED with the Withdraw press (Ben, 2026-11-27).
 
     // -----------------------------------------------------------------------
     std::printf("\nB13 — the dispatch layer cannot move the simulation\n");

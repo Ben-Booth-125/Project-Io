@@ -1,5 +1,13 @@
 # REFINED — active worklist
 
+## BL-1769 (withdraw retired) — opened 2026-11-27
+
+Ben, 2026-11-27, ruling NR-1273 (a): retire Withdraw. Requirements: withdraw-retired.
+
+- [x] The verb refused; request_withdraw, quote_withdrawal and the honour branch gone; card and viewer.
+- [x] Harness rows restated or retired; MILITARY.md, SELECTION.md, MANUAL.md, ACTIONS.json, question log.
+- [ ] Live look.
+
 ## BL-1768 (battle break-off) — opened 2026-11-27
 
 Ben, 2026-11-27: a battle ends early if a side moves away; a defender leaving forfeits the tile.

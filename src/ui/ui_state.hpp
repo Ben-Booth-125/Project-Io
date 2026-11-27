@@ -351,16 +351,6 @@ struct construction_state
     /// draw pass is iterating it would invalidate the iteration.
     entity_id     pending_demolish = null_entity;
 
-    /// Pending withdraw-from-battle request (BL-469) — set by the battle card's
-    /// Withdraw press and executed by `app::render` via `apply_corp_command`'s
-    /// `withdraw_from_battle` verb. Same deferred path as `pending_tile`, for the
-    /// same reason (UI surfaces hold only `const world&`).
-    ///
-    /// Both fields are needed: a nation can be in more than one battle over one
-    /// tile, so the counterparty NAMES which fight is being left. The battle is
-    /// named by its defended tile (2026-10-27). null = nothing pending.
-    entity_id     pending_withdraw_tile     = null_entity;
-    entity_id     pending_withdraw_against  = null_entity;
 
     // (BL-343's pending_law_toggle lived here until BL-480: enactment is the
     // author nation's act now, so no player surface enqueues a law flip.)

@@ -803,7 +803,6 @@ Like a province, a battle is not an entity, so it travels in its own fields:
 |---|---|
 | `ui_state::selected_battle_province` | The province the selected fight stands in, or `0` for none. |
 | `ui_state::selected_battle_attacker` / `_defender` | The two sides, which *name* the fight — a province can hold several. |
-| `ui_state::pending_withdraw_province` / `_against` | The withdraw press awaiting its confirm popup. |
 
 `has_battle_selection()` / `clear_battle_selection()` are the accessors; the canvas reconciles a
 stale battle selection on the same arm it reconciles a stale province one, and the battle sits at
@@ -827,17 +826,13 @@ is the one you need the card for (NR-468).
   that names a fight's phase reads the same word.
 - **Per-unit strength bars, both sides.** "I am at 60%" does not say whether that is one broken
   formation or five even ones, which is the difference between staying and leaving.
-- **The withdrawal price, with its three terms separated** — base, per-round, pursuit — quoted from
-  `quote_withdrawal()`, i.e. **the resolver's own arithmetic**, never recomputed here. A second copy
-  of that sum in a card is a second place for what the card *says* leaving costs to drift from what
-  leaving *charges*. The harness asserts quote-against-charge for exactly this reason.
-- **A confirm popup on the withdraw press.** The press is irreversible and priced; it is the one
-  action on any Selection element that spends men.
+- **No press (Ben, 2026-11-27).** The priced Withdraw is retired: a player leaves a battle by
+  marching units away, free (MILITARY.md § Battles, "Breaking off"). On the player's own fight the
+  card says so in one disabled line, so the way out reads as a rule rather than a missing button.
 
 **Rival-vs-rival redaction.** A fight that is not the player's shows the phase, the round and each
 side's *aggregate* strength, but each side's composition reads *"Composition unknown — a rival's
-forces are not yours to count"*, and the Withdraw press is **disabled with a reason rather than
-hidden**, so the rule reads as a rule instead of as a missing button. Spectator god view lifts the
+forces are not yours to count"*. Spectator god view lifts the
 redaction in the UI only, on the spectator pair-test. Whether the *aggregate* should be redacted too
 is open (NR-469) — and it is the opposite call to the one the dispatch stream makes, which skips
 rival fights entirely (NR-470). One question, two surfaces.
@@ -877,9 +872,7 @@ god view lifts that, as it does on the card.
   dug-in days shaded and a mark at today. It is the history; it does not scrub.
 - **Live only (Ben, 2026-11-27).** The viewer shows the fight as it stands today and redraws as each
   day is fought. There is no scrub, step or play: the history is the timeline's curves.
-- **The figures**: each side's readiness, each side's men lost, and the price of withdrawing now —
-  `quote_withdrawal()`, the card's own number. The Withdraw press stays on the card, the one place
-  that spends men.
+- **The figures**: each side's readiness and each side's men lost.
 
 **It reads a record; it never simulates.** The day shown is the battle's own latest day record
 (MILITARY.md § Battles, "Sub-units"), and the curves are the earlier ones, so the viewer cannot

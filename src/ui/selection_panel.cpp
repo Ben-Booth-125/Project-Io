@@ -6,7 +6,7 @@
 #include "missile_panel.hpp" // BL-1431: the unit card's missile section
 #include "world/artillery.hpp" // BL-1643: artillery_range_tiles, artillery_traits
 #include "world/resource_names.hpp"
-#include "world/battle_system.hpp"      // active_battle, quote_withdrawal, read_battle_phase (BL-469)
+#include "world/battle_system.hpp"      // active_battle, read_battle_phase (BL-469)
 
 #include "building_state.hpp" // BL-1239: the one running-state classification (hover card, Production, Status)
 #include "charts.hpp"
@@ -2688,59 +2688,13 @@ void draw_battle_selection(world& w, ui_state& ui)
                      b.state.defender_strength_permille,
                      show_all || b.defender == player);
 
-    // --- the withdraw press ----------------------------------------------
-    // THE ONE DECISION THE SPAN CONTAINS, and the reason the card exists at all.
-    // The price is quoted from the resolver's own arithmetic (quote_withdrawal)
-    // rather than recomputed here: a second copy in a surface is a second place
-    // for the quoted price to drift from the price actually charged.
-    ImGui::Spacing();
-    ImGui::Separator();
-    if (!mine)
+    // --- leaving -------------------------------------------------------------
+    // The priced Withdraw press is RETIRED (Ben, 2026-11-27): a unit leaves a battle by
+    // marching away, free (MILITARY.md § Battles, "Breaking off").
+    if (mine)
     {
-        ImGui::BeginDisabled();
-        ImGui::Button("Withdraw");
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::TextDisabled("Not your fight.");
-    }
-    else
-    {
-        const withdrawing_side side = (b.attacker == player) ? withdrawing_side::attacker
-                                                             : withdrawing_side::defender;
-        const withdrawal_price q = quote_withdrawal(b, side, params);
-        const bool already = (b.withdraw_requested != withdrawing_side::none);
-
-        ImGui::BeginDisabled(already);
-        if (ImGui::Button("Withdraw"))
-            ImGui::OpenPopup("confirm_withdraw");
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        // All three terms legible, and updating as rounds pass — the per-round
-        // term is what makes leaving late dear, so hiding it inside a total would
-        // hide the shape of the decision.
-        ImGui::TextDisabled("costs %.1f%%  (base %.1f + %d days %.1f + pursuit %.1f)",
-                            q.total / 10.0f, q.base / 10.0f,
-                            b.state.rounds_fought, q.per_round / 10.0f, q.pursuit / 10.0f);
-        if (already)
-            ImGui::TextDisabled("Withdrawal ordered — it takes effect next tick.");
-
-        // Confirm on press, the declare_hostile pattern (BL-449): breaking off is
-        // priced and irreversible, so it is not a thing to do by mis-click.
-        if (ImGui::BeginPopup("confirm_withdraw"))
-        {
-            ImGui::Text("Break off, forfeiting %.1f%% of your remaining force?", q.total / 10.0f);
-            if (ImGui::Button("Break off"))
-            {
-                ui.construction.pending_withdraw_tile = b.tile;
-                ui.construction.pending_withdraw_against =
-                    (b.attacker == player) ? b.defender : b.attacker;
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Hold"))
-                ImGui::CloseCurrentPopup();
-            ImGui::EndPopup();
-        }
+        ImGui::Spacing();
+        ImGui::TextDisabled("To break off, march your units away.");
     }
 }
 

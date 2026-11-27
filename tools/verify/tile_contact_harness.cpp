@@ -648,20 +648,20 @@ int main()
             c.tile = tile; c.counterparty = against;
             return apply_corp_command(f.w, reg, c);
         };
-        check(withdraw(f.A, f.at(2, 2), null_entity) == corp_command_result::rejected_state
+        // The priced withdrawal is RETIRED (Ben, 2026-11-27): every request is refused,
+        // the right one included, and none mutates anything.
+        check(withdraw(f.A, f.at(2, 2), null_entity) == corp_command_result::rejected_invalid
                   && to_bytes(f.w) == bytes && f.w.state_hash(3) == hash,
-              "T12 withdraw naming the ATTACKER's tile (not the defended one) refused, world identical");
-        check(withdraw(f.A, null_entity, null_entity) == corp_command_result::rejected_state
+              "T12 withdraw naming the ATTACKER's tile refused, world identical");
+        check(withdraw(f.A, null_entity, null_entity) == corp_command_result::rejected_invalid
                   && to_bytes(f.w) == bytes,
               "T12 withdraw naming no tile refused, world identical");
-        check(withdraw(f.C, f.at(3, 2), null_entity) == corp_command_result::rejected_state
+        check(withdraw(f.C, f.at(3, 2), null_entity) == corp_command_result::rejected_invalid
                   && to_bytes(f.w) == bytes,
               "T12 withdraw by a non-participant refused, world identical");
-        check(withdraw(f.A, f.at(3, 2), f.C) == corp_command_result::rejected_state && to_bytes(f.w) == bytes,
-              "T12 withdraw naming the wrong counterparty refused, world identical");
-        check(withdraw(f.A, f.at(3, 2), f.B) == corp_command_result::applied
-                  && f.w.battles.front().withdraw_requested == withdrawing_side::attacker,
-              "T12 the right request, named by the defended tile, applies");
+        check(withdraw(f.A, f.at(3, 2), f.B) == corp_command_result::rejected_invalid
+                  && to_bytes(f.w) == bytes && f.w.state_hash(3) == hash,
+              "T12 the retired verb refuses even the participant's own battle, world identical");
         (void)bu;
     }
 

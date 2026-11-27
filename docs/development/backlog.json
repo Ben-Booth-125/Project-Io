@@ -3855,6 +3855,47 @@
     "tools/verify/tile_contact_harness.cpp"
    ],
    "design": "MILITARY.md § Battles, Breaking off (Ben, 2026-11-27). WORK: march_check lets a unit in a battle march out - an attacker anywhere but the defended tile, a defender by a path whose first step is onto its own ground; the march strips it from the battle, free, and sets movement_order::leaving to the battle's tile (kept by re-issue and halt, cleared on arrival, saved with the high bit in the retired slot); a march may not go onto or through that tile; a leaver on the tile does not hold it or rejoin; run_battles concludes a side with no men as withdrawn at no price. CHECK: battle_engagement B27a-q, B9 and tile_contact T12 restated; the battle, war and front harnesses; world_determinism, save_roundtrip. NR-1273 asks what the priced Withdraw is for now."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: retire withdraw)",
+   "category": "Military",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/military/MILITARY.md",
+   "requires": [
+    "BL-1768"
+   ],
+   "id": "BL-1769",
+   "short_name": "WITHDRAW_RETIRED",
+   "difficulty": 1,
+   "title": "The priced Withdraw is retired: a battle is left by marching away",
+   "files": [
+    "src/world/battle_system.cpp",
+    "src/world/battle_system.hpp",
+    "src/world/corp_command.cpp",
+    "src/world/world_save.cpp",
+    "src/world/campaign_battle.hpp",
+    "src/ui/selection_panel.cpp",
+    "src/ui/battle_viewer.cpp",
+    "src/ui/ui_state.hpp",
+    "src/core/app.cpp",
+    "tools/verify/battle_engagement_harness.cpp",
+    "tools/verify/tile_contact_harness.cpp",
+    "tools/verify/sea_theatre_harness.cpp",
+    "tools/verify/war_fix_harness.cpp",
+    "docs/military/MILITARY.md",
+    "docs/ui/SELECTION.md",
+    "docs/MANUAL.md",
+    "docs/ai/ACTIONS.json",
+    "docs/ui/question_log.json"
+   ],
+   "design": "MILITARY.md § Battles, 'The priced withdrawal is retired' (Ben, 2026-11-27, NR-1273 (a)). WORK: request_withdraw, quote_withdrawal and the honour branch in run_battles deleted; withdraw_from_battle keeps wire number 24 and is refused (rejected_invalid), mutating nothing; an older save's pending request is dropped on load; the card's Withdraw press and the viewer's quote removed, the card saying 'To break off, march your units away.'. withdraw_campaign_battle stays a resolver primitive (campaign_battle C3). CHECK: battle_engagement B8 restated, B12 retired; tile_contact T12 restated; sea_theatre L27 and war_fix W4b retired; save_roundtrip, world_determinism and the battle, war and front harnesses."
   }
  ]
 }

@@ -9371,6 +9371,40 @@
      "evidence": "A live click is owed."
     }
    ]
+  },
+  {
+   "brief": "withdraw-retired",
+   "title": "BL-1769 - The priced Withdraw is retired (MILITARY.md § Battles)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "withdraw_from_battle is refused for every request, a participant's own included, and mutates nothing.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B8; tile_contact T12."
+    },
+    {
+     "id": "R2",
+     "text": "Nothing else changes: saves round-trip, worlds stay deterministic, the battle, war and front harnesses pass as at HEAD.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "Pass: battle_engagement, tile_contact, sea_theatre, war_fix, unit_march, save_roundtrip, world_determinism, war, fronts, move_by_days; campaign_battle C5 and war_bodies W6p as at HEAD. Release build clean; war_saturated scenario 0 failures."
+    },
+    {
+     "id": "R3",
+     "text": "In play the battle card has no Withdraw press and says to march units away; the viewer shows no price.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live look is owed."
+    }
+   ]
   }
  ]
 }

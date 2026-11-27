@@ -612,26 +612,16 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** The only way to stop paying a unit's upkeep. Since BL-454 a unit draws upkeep goods every tick and weakens when that draw goes unmet, so a force you cannot supply is a running cost with a falling return. Weigh it against the sunk hire cost, which you do not get back — and against the fact that hiring again means a completed military_base and the full gate chain a second time.
 
-### `gameplay.withdraw_from_battle` — The BATTLE CARD in the Selection element (BL-469, landed 2026-08-21): select a live battle and its 'Break off' press sits under the withdrawal price, with a confirm popup. Also a corp_verb, so an agent issues it against the corp-command seam (ProjectIo --serve, COMMAND opcode) without going through the card.
+### `gameplay.withdraw_from_battle` — RETIRED (Ben, 2026-11-27): no control issues it. A battle is left by marching away, free (gameplay.march_unit; MILITARY.md § Battles, "Breaking off"). The verb keeps its wire number (24, append-only) and is refused.
 
-**Press.** Click the tile a fight stands on (rung 0 of the repeat-click cycle — a battle selects ahead of unit, building and province), read the phase word and the three-term withdrawal price, press 'Break off', then confirm. 'Cancel' backs out. Over the seam: COMMAND corp=<id> verb=24 tile=<the defended tile> counterparty=<the opposing nation's id>. Applied through apply_corp_command, which recomputes every precondition itself.
-
-| Arg | Type | Meaning |
-|---|---|---|
-| `tile` | `entity_id (tile)` | The battle's DEFENDED TILE — its identity since 2026-10-27 (the province envelope is retired). A tile with no live battle, the null default of an omitted field included, names nothing: the request finds nothing and mutates nothing. |
-| `counterparty` | `entity_id` | WHICH fight to leave. A nation can be in more than one battle over one tile, because a third nation attacking the same tile opens its OWN battle. Pass null_entity to mean 'the first, in sorted order' — deterministic, but it is not a choice you made. |
+**Press.** None. Over the seam: COMMAND corp=<id> verb=24 is refused (rejected_invalid).
 
 **Valid when:**
-- BL-1406 (Ben, 2026-10-23: the player IS its nation; corporations and companies are retired - docs/CONCEPT.md § Player identity, docs/GLOSSARY.md): REFUSED ON THE WIRE (rejected_invalid, before the seam, mutating nothing) once the world is folded - which is every campaign start. It is a firm's verb and the seam admits no nation acting as itself on it; the seat corporation it would need holds nothing after the fold. An unfolded world (a fixture) keeps the corporation actor.
-- A live battle is fought over `tile` (rejected_state otherwise).
-- The acting nation is a PARTICIPANT in it — attacker or defender (rejected_state otherwise). A third party cannot order someone else's force off the field.
-- That battle is still in progress; a concluded one is erased at the end of the tick it ended (rejected_state otherwise).
-- `counterparty`, when not null_entity, names the opposing nation in that battle (rejected_state otherwise).
-- BL-1406: KNOWN GAP - in the app the press is still filed as the seat corporation, but the fold re-owned the convoy / unit / battle side to the nation, so the seam refuses it until the verb admits a nation acting as itself (world-side work, after BL-1407).
+- None admits it: every request is refused (rejected_invalid), mutating nothing.
 
-**Expected output.** The withdrawal is RECORDED, not applied. It is honoured at the START of the next day's battle pass, before that day's round (battles step daily, BL-1445) — which is what makes the window a real window rather than a same-instant escape. When honoured, the resolver's three-term cost (a flat base, plus a term per round already fought, plus a pursuit term scaled by how far behind the withdrawing side is) reduces that side's strength, the loss is distributed across its units proportional to count with the remainder by ascending unit id, and the side that stayed holds the field. A rejection mutates nothing at all.
+**Expected output.** Nothing. The request is refused and the world is unchanged; a withdrawal pending in an older save is dropped on load.
 
-**Reason to select.** The ONLY decision a commander has once contact is made — a battle opens when a march steps onto a tile a nation it is hostile to holds — the attack is march_unit — and once it has, this is the only lever left. Weigh it on the cost curve rather than on the odds alone: the price rises with every round already fought AND with how badly you are losing, and the rounds themselves have already cost their own attrition, so a late withdrawal compounds twice. Breaking off early from a fight you are losing is cheap; breaking off late from one you are losing badly is where armies die. At the shipped pacing (one round a day, 6 to a stalemate; about five days at parity) there is a decision every day of the fight. THE CARD QUOTES THE PRICE BEFORE YOU PAY IT — base, per-round and pursuit shown separately, taken from the resolver's own arithmetic — so the cost curve is readable rather than something to infer from the rules.
+**Reason to select.** Never: to leave a battle, march the unit away (gameplay.march_unit).
 
 ### `gameplay.raze_centre` — Seam-only for now (BL-616, centre promotion and decline): a corp_verb issued against the corp-command seam (ProjectIo --serve, COMMAND opcode). No UI press exists yet — the occupation surface that would host one belongs to the conquest consequence item (BL-518).
 
@@ -2223,7 +2213,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - No lens is active, no construction tool or march pick is armed (those presses take their own branches first).
 - Zoomed in to at least the unit counters' draw (a hex radius of 6 px).
 
-**Expected output.** Selects the battle: its card (phase, both sides, the withdrawal price and the Withdraw press) on the Selection band. On a fight the player is in it also opens the battle viewer popup over the canvas (ui.battle_viewer), or closes it when it is already open on that fight. A rival-vs-rival mark opens the card alone, under its redaction, unless the spectator god view is on. No world state changes; the game does not pause.
+**Expected output.** Selects the battle: its card (phase and both sides) on the Selection band. On a fight the player is in it also opens the battle viewer popup over the canvas (ui.battle_viewer), or closes it when it is already open on that fight. A rival-vs-rival mark opens the card alone, under its redaction, unless the spectator god view is on. No world state changes; the game does not pause.
 
 **Reason to select.** See how a fight of yours is going, sub-unit by sub-unit, and how it got there, before deciding whether to stay.
 
@@ -2234,7 +2224,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The viewer is open (canvas.battle_mark_press on a fight the player is in, or any fight under the spectator god view).
 
-**Expected output.** View state only: a hover card on the tile. The viewer always shows the latest recorded day and redraws as each new day is fought; a sub-unit hit that day puffs smoke from its corner. The figures read each side's readiness and men lost today, and while the fight is live the price of withdrawing now (quote_withdrawal, the card's number). After the battle concludes the viewer stays open on its last day, saying who holds the field, until closed. Nothing is sent to the world; the Withdraw press stays on the card.
+**Expected output.** View state only: a hover card on the tile. The viewer always shows the latest recorded day and redraws as each new day is fought; a sub-unit hit that day puffs smoke from its corner. The figures read each side's readiness and men lost today. After the battle concludes the viewer stays open on its last day, saying who holds the field, until closed. Nothing is sent to the world; the Withdraw press stays on the card.
 
 **Reason to select.** Read how a fight stands sub-unit by sub-unit, and how it wore down to here, to judge whether staying in it is worth the men.
 
