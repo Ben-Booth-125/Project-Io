@@ -3810,17 +3810,17 @@
    "difficulty": 1,
    "title": "Continuous generated gunfire while the player's battles are fought, replacing the repeated clip",
    "files": [
-    "src/audio/synth.hpp",
-    "src/audio/synth.cpp",
-    "src/audio/mixer.hpp",
-    "src/audio/mixer.cpp",
-    "src/audio/cue_watch.hpp",
-    "src/audio/cue_watch.cpp",
-    "src/core/app.cpp",
+    "docs/ui/SOUND.md",
     "scripts/sounds.lua",
-    "docs/ui/SOUND.md"
+    "src/audio/cue_watch.cpp",
+    "src/audio/cue_watch.hpp",
+    "src/audio/mixer.cpp",
+    "src/audio/mixer.hpp",
+    "src/audio/synth.cpp",
+    "src/audio/synth.hpp",
+    "src/core/app.cpp"
    ],
-   "design": "SOUND.md § 3, The battle layer (Ben, 2026-11-27). WORK: battle_fought retired; the mixer's battle layer generates rifle cracks (bright, no low body, an echo tail), machine-gun bursts, rare artillery and a rumble, shot by shot; the sounds.lua battle table holds the numbers; the cue watcher sets its intensity from the player's battles on the canvas. CHECK: release build; a live listen."
+   "design": "SOUND.md § 3, The battle layer (Ben, 2026-11-27). WORK: battle_fought retired; the mixer's battle layer generates rifle cracks (bright, no low body, an echo tail), machine-gun bursts, rare artillery and a rumble, shot by shot; the sounds.lua battle table holds the numbers; the cue watcher sets its intensity from the player's battles on the canvas. CHECK: release build; a live listen. (Ben, 2026-11-27, after a listen: only while the battle viewer is open on a live battle - too dense on the main map - at full intensity; machine-gun bursts 0.2 -> 0.4/s, artillery 0.06 -> 0.14/s.)"
   }
  ]
 }

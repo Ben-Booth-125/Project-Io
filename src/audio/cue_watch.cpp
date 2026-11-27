@@ -151,16 +151,20 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
     for (auto it = m_wars.begin(); it != m_wars.end();)
         it = w.wars.count(*it) ? std::next(it) : m_wars.erase(it);
 
-    // ---- Battles: continuous gunfire WHILE the player's battles are fought on the canvas
-    //      with time running (Ben, 2026-11-27) - the mixer's battle layer, not a repeated
-    //      clip. More battles, more fire: one battle plays at 0.5, four or more at full.
-    //      Won and lost stay silent (Ben, 2026-11-22).
-    int fighting = 0;
-    if (me != null_entity && f.speed > 0 && !ui.show_system_menu)
+    // ---- Battles: continuous gunfire WHILE the battle viewer is open on a live battle with
+    //      time running (Ben, 2026-11-27: on the main map it is too dense) - the mixer's
+    //      battle layer, not a repeated clip. The viewer opens only on the player's own
+    //      battles. Won and lost stay silent (Ben, 2026-11-22).
+    bool viewing = false;
+    if (me != null_entity && f.speed > 0 && !ui.show_system_menu && ui.battle_viewer.open)
         for (const active_battle& b : w.battles)
-            if ((b.attacker == me || b.defender == me) && on_canvas(w, ui, tile_body(w, b.tile)))
-                ++fighting;
-    mx.set_battle(fighting == 0 ? 0.f : std::min(1.f, 0.5f + 0.5f * float(fighting - 1) / 3.f));
+            if (b.tile == ui.battle_viewer.tile && b.attacker == ui.battle_viewer.attacker
+                && b.defender == ui.battle_viewer.defender)
+            {
+                viewing = true;
+                break;
+            }
+    mx.set_battle(viewing ? 1.f : 0.f);
 
     // ---- Once a day: construction, stalls, research, space --------------------------------
     bool stall_fired = false;

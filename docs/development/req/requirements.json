@@ -9323,10 +9323,10 @@
    "requirements": [
     {
      "id": "R1",
-     "text": "While the player's battles are fought on the canvas with time running, gunfire plays continuously, without a repeating clip or a drum-like body; it fades out when the fighting stops.",
+     "text": "While the battle viewer is open on a live battle with time running, gunfire plays continuously, without a repeating clip or a drum-like body, and not on the main map alone; it fades out when the viewer closes or the fighting stops.",
      "kind": "visual",
      "status": "pending",
-     "evidence": "Release build passes. A live listen is owed."
+     "evidence": "Ben listened 2026-11-27 and preferred it; asked for viewer-only and more bursts and artillery. Release build owed after the change, and a second listen."
     }
    ]
   }

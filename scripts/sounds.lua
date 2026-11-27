@@ -177,18 +177,17 @@ return {
 
   -- The bed (SOUND.md § 7): slow partials whose level drifts, plus a breath of filtered noise.
   -- Muted (gain 0) pending a rework (Ben, 2026-11-24): the mixer skips a zero-gain bed.
-  -- The battle layer (SOUND.md § 3, Ben 2026-11-27): continuous gunfire while your units fight
-  -- a battle on the active canvas with time running. Generated live, shot by shot - no clip,
-  -- nothing repeats. Ranges are drawn per shot. Rates are per second at full intensity (four
-  -- or more battles; one battle plays at half).
+  -- The battle layer (SOUND.md § 3, Ben 2026-11-27): continuous gunfire while the battle
+  -- viewer is open on a live battle with time running. Generated live, shot by shot - no clip,
+  -- nothing repeats. Ranges are drawn per shot. Rates are per second.
   battle = {
     gain = 0.5, fade_in = 1.5, fade_out = 3.0,
     distance = { lo = 0.2, hi = 1.0 },
     rifle = { rate = 7, g = 0.55, crack_lp = { lo = 2200, hi = 5500 }, crack_hp = 350,
               crack_r = { lo = 0.012, hi = 0.035 }, tail_g = 0.25, tail_lp = 900,
               tail_r = { lo = 0.18, hi = 0.4 } },
-    mg = { rate = 0.2, shots = { lo = 5, hi = 12 }, gap = 0.085, g = 0.4 },
-    artillery = { rate = 0.06, g = 0.8, lp = 180, r = { lo = 0.8, hi = 1.5 }, thump_f = 48, thump_r = 0.35 },
+    mg = { rate = 0.4, shots = { lo = 5, hi = 12 }, gap = 0.085, g = 0.4 },
+    artillery = { rate = 0.14, g = 0.8, lp = 180, r = { lo = 0.8, hi = 1.5 }, thump_f = 48, thump_r = 0.35 },
     rumble = { g = 0.1, lp = 110, lfo = 0.07 },
   },
   bed = {

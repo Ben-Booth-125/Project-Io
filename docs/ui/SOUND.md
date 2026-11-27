@@ -67,7 +67,7 @@ make no cue (Ben, 2026-11-22). A trade problem that needs the player reaches the
 | **UI presses** | press · toggle on · toggle off · refused press · ledger open/close |
 | **Alerts** | one cue as an alert *first* appears, per severity tier — not per kind, not on repaint |
 | **Construction** | building complete · construction stalled |
-| **Conflict** | war declared · the battle layer — continuous gunfire while the player's battles are fought on the canvas with time running (Ben, 2026-11-27); a battle's start and end make no cue of their own |
+| **Conflict** | war declared · the battle layer — continuous gunfire while the battle viewer is open on a live battle with time running (Ben, 2026-11-27); a battle's start and end make no cue of their own |
 | **Research** | research complete |
 | **Time** | pause · resume · speed change — **no per-tick sound** |
 | **Space** | launch · arrival in orbit or at a body |
@@ -84,13 +84,13 @@ sound, as does every event in the families above that is the player's own. Nothi
 continuously save the battle layer (below), nothing sounds per unit or per tick, and no cue plays for something the player
 can't act on.
 
-**The battle layer (Ben, 2026-11-27).** While the player's units fight a battle on the active
-canvas with time running, the mixer plays continuous gunfire — generated live, shot by shot, so
-it never repeats as a clip does. Rifle cracks fall at random intervals, each one bright, short and
-without a low body (a crack, not a drum), with a duller echo tail; machine-gun bursts and rare
+**The battle layer (Ben, 2026-11-27).** While the battle viewer is open on a live battle with
+time running, the mixer plays continuous gunfire. It does not play on the main map alone: across
+every battle there it is too dense. The gunfire is generated live, shot by shot, so it never
+repeats as a clip does. Rifle cracks fall at random intervals, each one bright, short and
+without a low body (a crack, not a drum), with a duller echo tail; machine-gun bursts and
 artillery break through; a low rumble sits under them. Every shot draws its own distance, pitch
-and decay. More battles on the canvas fire more often: one plays at half intensity, four or more
-at full. It fades in as the fighting starts and out as it ends or time stops. It is in the event
+and decay. It fades in as the viewer opens on a fight and out as it closes, the fight ends or time stops. It is in the event
 volume group, outside the voice cap and the merge window, and `scripts/sounds.lua`'s `battle`
 table holds its numbers.
 
