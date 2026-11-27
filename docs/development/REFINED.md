@@ -1,5 +1,23 @@
 # REFINED — active worklist
 
+## BL-1762 (rival push waves) — opened 2026-11-27
+
+Ben, 2026-11-27: option 3 - the AI pushes while its line is fresh, then holds and refills.
+Requirements: rival-push-waves.
+
+- [ ] corp_ai: the wave gate (start rested, stop worn) and its tally.
+- [ ] AI_OPPONENT.md § 11 and MILITARY.md § Fronts.
+- [ ] Harnesses and the scenario run.
+
+## BL-1761 (push keeps line) — opened 2026-11-27
+
+Ben, 2026-11-27: fronts send units into enemy ground rather than consolidating; options 1 and 2.
+Requirements: push-keeps-line.
+
+- [x] push_supported and push_lane_order, in the step and the rival's two readings.
+- [x] fronts F15a-g with a negative control; MILITARY.md § Fronts.
+- [x] Harness set and a 30-day scenario run.
+
 ## BL-1760 (war line at declaration) — opened 2026-11-27
 
 Ben, 2026-11-27: restart the scenario before the 45 days, with a saturated front as the war is

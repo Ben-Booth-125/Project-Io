@@ -616,6 +616,20 @@ stand on is taken, not a target. Marching onto a held tile is an attack (§ Batt
 toward the neighbour, which is the battle trigger's one-way test. If that hostility ends, the stored
 push acts as hold until it returns.
 
+**A push keeps its line (Ben, 2026-11-27).** A push consolidates its gains rather than running
+ahead, so the front does not break into salients and pockets. Two rules narrow the targets above,
+for every nation's fronts alike:
+- **Each unit pushes in its own lane.** A unit considers only the tiles whose nearest line slot is
+  its own; units sharing a slot share its lane. Every target is in some unit's lane, so the line
+  as a whole still reaches the whole span. The weakest-first order then runs within the lane.
+- **A push takes only supported ground.** A target must touch at least **2** tiles its nation
+  already controls (owner or occupier), so a unit never steps onto a one-tile spearhead whose only
+  way back is behind it. A unit that has got ahead holds until the line beside it catches up.
+  A front with no supported target at all — a span of one tile, a sharp point — may push onto
+  any, so the rule spaces an advance and never freezes a front.
+
+The rival's reading of a push (the weakest target it prices) reads the same supported tiles.
+
 **A push stops where supply stops (Ben, 2026-11-19).** A push target must be ground the pushing
 unit would be fed on: its nation's cover there at or past **break-even**, the share at which food
 holds steady (§ Carried supplies). This is the cover the declaration's supplied-front test reads

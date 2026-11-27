@@ -3625,6 +3625,59 @@
     "scripts/verify/war_saturated.lua"
    ],
    "design": "The standing rules' twelfth grant (Ben, 2026-11-27). WORK: after the fronts are assigned and set to Push, every unit on a facing front is set on its front_hold_slots tile - the line spread across the span, batteries behind - and the fixture returns placed counts. war_saturated.lua saves at day 0 and captures the front; no days are run."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: random sub-unit targeting, retreat stops firing, join and flank)",
+   "category": "Military",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/military/MILITARY.md",
+   "requires": [
+    "BL-1759"
+   ],
+   "id": "BL-1761",
+   "short_name": "PUSH_KEEPS_LINE",
+   "difficulty": 2,
+   "title": "A push keeps its line: each unit pushes in its own lane, onto supported ground only",
+   "files": [
+    "src/world/fronts.cpp",
+    "tools/verify/fronts_harness.cpp",
+    "docs/military/MILITARY.md"
+   ],
+   "design": "MILITARY.md § Fronts, 'A push keeps its line' (Ben, 2026-11-27). WORK: push_supported (a target touches >= 2 tiles its nation controls; none supported -> all) and push_lane_order (a unit's lane is the tiles whose nearest line slot is its own), used by the front step, front_push_tiles and front_push_target alike. CHECK: fronts F15a-g with a negative control (the old rule fails F15b/c/d/g); the front, war and AI harness set; world_determinism and save_roundtrip."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: random sub-unit targeting, retreat stops firing, join and flank)",
+   "category": "AI",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/ai/AI_OPPONENT.md",
+   "requires": [
+    "BL-1761"
+   ],
+   "id": "BL-1762",
+   "short_name": "RIVAL_PUSH_WAVES",
+   "difficulty": 2,
+   "title": "A rival pushes in waves: it starts a push rested and holds once worn",
+   "files": [
+    "src/world/corp_ai.cpp",
+    "src/world/fronts.hpp",
+    "docs/ai/AI_OPPONENT.md",
+    "docs/military/MILITARY.md"
+   ],
+   "design": "AI_OPPONENT.md § 11, the fronts grant (Ben, 2026-10-27), used as Ben asked 2026-11-27. WORK: a rival starts a push only when its line's strength-weighted readiness is >= 750 permille of its recoverable ceiling, and keeps one until the mean falls under 400; a tally counts the rests. CHECK: corp_ai_predictive, fronts, war harnesses; the war scenario run 60 days."
   }
  ]
 }

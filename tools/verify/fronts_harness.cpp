@@ -2630,6 +2630,143 @@ int main()
         (void)key_bare; (void)key_fed;
     }
 
+    std::printf("\nF15 - a push keeps its line: lanes and supported ground (Ben, 2026-11-27)\n");
+    {
+        const auto stage = [&](fixture& f) {
+            war_record rec; rec.declarer = f.A; rec.defender = f.B; rec.declarer_goals = { f.block(1) };
+            f.w.wars[{ f.A, f.B }] = rec;
+            (void)declare_hostile(f.w, f.A, f.B);
+            (void)declare_hostile(f.w, f.B, f.A);
+        };
+        const auto below = [&](const fixture& f, entity_id t) { // the row-3 tile under a row-2 tile
+            const tile_component& tc = f.w.tiles.at(t);
+            return f.at(tc.grid_x, 3);
+        };
+
+        // F15a-b LANES: two line units at their slots; every tile across held by 10 men
+        // but one EMPTY tile in unit 0's lane. The old rule sent both to the empty tile.
+        {
+            fixture f; build(f); feed(f);
+            reanchor_fronts(f.w);
+            stage(f);
+            const front fr = nation_fronts(f.w, f.A).front();
+            const std::vector<entity_id> slots = expected_slots(fr, 2);
+            std::vector<entity_id> us = { add_unit(f, f.A, slots[0]), add_unit(f, f.A, slots[1]) };
+            std::sort(us.begin(), us.end());
+            const entity_id empty = below(f, slots[0]);
+            for (int x = 0; x < W; ++x)
+                if (f.at(x, 3) != empty)
+                    (void)add_unit(f, f.B, f.at(x, 3), 10);
+            const std::vector<entity_id> tg = front_push_tiles(f.w, reg, fr, us);
+            check(tg.size() == 2 && tg[0] == empty,
+                  "F15a unit 0 takes the empty tile in its own lane");
+            bool in_lane = tg.size() == 2 && tg[1] != null_entity && tg[1] != empty;
+            if (in_lane)
+                in_lane = tile_hex_steps(f.w, slots[1], tg[1]) <= tile_hex_steps(f.w, slots[0], tg[1]);
+            check(in_lane, "F15b unit 1 does not leave its lane for it: its target is nearer its own slot");
+        }
+
+        // F15c-d SUPPORTED GROUND: A has taken one tile across (occupied); the rest of the
+        // first row is held by 10 men a tile, so the EMPTY tiles beyond the tip are the
+        // weakest. They touch only the tip, so no unit is sent onto them - the line widens.
+        {
+            fixture f; build(f); feed(f);
+            reanchor_fronts(f.w);
+            stage(f);
+            const front fr0 = nation_fronts(f.w, f.A).front();
+            const std::vector<entity_id> slots = expected_slots(fr0, 3);
+            const entity_id tip = below(f, slots[1]);
+            f.w.tile_occupier[tip] = f.A;
+            ++f.w.territory_generation;
+            reanchor_fronts(f.w);
+            for (int x = 0; x < W; ++x)
+                if (f.at(x, 3) != tip)
+                    (void)add_unit(f, f.B, f.at(x, 3), 10);
+            std::vector<entity_id> us;
+            for (const entity_id s : slots) us.push_back(add_unit(f, f.A, s));
+            std::sort(us.begin(), us.end());
+            const front fr = nation_fronts(f.w, f.A).front();
+            const std::vector<entity_id> tg = front_push_tiles(f.w, reg, fr, us);
+            int beyond = 0, any = 0;
+            for (const entity_id t : tg)
+                if (t != null_entity)
+                {
+                    ++any;
+                    if (f.w.tiles.at(t).grid_y > 3) ++beyond;
+                }
+            check(any > 0 && beyond == 0, "F15c no push target lies beyond the tip: every one is on the first row");
+            const entity_id weakest = front_push_target(f.w, fr);
+            check(weakest != null_entity && f.w.tiles.at(weakest).grid_y == 3,
+                  "F15d the AI's push reading (the weakest tile) skips the unsupported ground too");
+        }
+
+        // F15e-f THE LINE MOVES TOGETHER: four units push at war for 20 days into empty
+        // ground. Every unit standing across stands on a tile with at least 2 neighbours its
+        // nation controls, and the push still takes ground.
+        {
+            fixture f; build(f); feed(f);
+            reanchor_fronts(f.w);
+            std::vector<entity_id> us;
+            for (int x : { 1, 4, 7, 10 }) us.push_back(add_unit(f, f.A, f.at(x, 0)));
+            for (const entity_id u : us) (void)cmd_assign(f.w, reg, f.A, u, f.at(0, 2));
+            stage(f);
+            (void)cmd_order(f.w, reg, f.A, nation_fronts(f.w, f.A).front().key, 1);
+            const grid_index gi(f.w);
+            int exposed = 0, deepest = 0;
+            for (int d = 0; d < 20; ++d)
+            {
+                step(f.w, reg, 1);
+                for (const entity_id u : us)
+                {
+                    const entity_id at = f.w.units.at(u).position;
+                    if (owner(f.w, at) != f.B) continue;
+                    deepest = std::max(deepest, f.w.tiles.at(at).grid_y);
+                    int ours = 0;
+                    for (const entity_id n : gi.neighbours(f.w, at))
+                        if (f.w.tile_controller(n) == f.A) ++ours;
+                    if (ours < 2) ++exposed;
+                }
+            }
+            std::printf("        deepest row reached %d; unit-days on unsupported ground %d\n", deepest, exposed);
+            check(exposed == 0, "F15e no unit ever stood on a tile with fewer than 2 controlled neighbours");
+            check(deepest >= 4, "F15f the push still went on past the first row");
+        }
+
+        // F15g THROUGH A GAP: B holds the first row with 200 men a tile but for one empty
+        // tile. The old rule poured the line through the gap into the empty ground behind;
+        // now a unit takes the gap and none steps past it while its flanks are B's.
+        {
+            fixture f; build(f); feed(f);
+            reanchor_fronts(f.w);
+            std::vector<entity_id> us;
+            for (int x : { 1, 4, 7, 10 }) us.push_back(add_unit(f, f.A, f.at(x, 0)));
+            for (const entity_id u : us) (void)cmd_assign(f.w, reg, f.A, u, f.at(0, 2));
+            for (int x = 0; x < W; ++x)
+                if (x != 5)
+                    (void)add_unit(f, f.B, f.at(x, 3), 200);
+            stage(f);
+            (void)cmd_order(f.w, reg, f.A, nation_fronts(f.w, f.A).front().key, 1);
+            const grid_index gi(f.w);
+            int exposed = 0, past = 0;
+            for (int d = 0; d < 10; ++d)
+            {
+                step(f.w, reg, 1);
+                for (const entity_id u : us)
+                {
+                    const entity_id at = f.w.units.at(u).position;
+                    if (f.w.tiles.at(at).grid_y > 3) ++past;
+                    if (owner(f.w, at) != f.B) continue;
+                    int ours = 0;
+                    for (const entity_id n : gi.neighbours(f.w, at))
+                        if (f.w.tile_controller(n) == f.A) ++ours;
+                    if (ours < 2) ++exposed;
+                }
+            }
+            std::printf("        unit-days past the gap %d; on unsupported ground %d\n", past, exposed);
+            check(past == 0 && exposed == 0, "F15g no unit runs through the gap into B's rear");
+        }
+    }
+
     std::printf("\n%d checks, %d failures\n", checks, failures);
     std::printf(failures == 0 ? "ALL PASS (0 failures)\n" : "FAILURES\n");
     return failures == 0 ? 0 : 1;
