@@ -252,6 +252,10 @@ struct battle_viewer_state
     bool   playing = false;
     int    speed = 1;      ///< Days a second: 1 or 5.
     double play_carry = 0.0;
+    /// The day the smoke last started on, and when (ImGui time): a sub-unit hit on the
+    /// day shown puffs smoke once each time that day comes up.
+    int    smoke_day = -1;
+    double smoke_t0  = 0.0;
 };
 
 struct unit_marker_summary

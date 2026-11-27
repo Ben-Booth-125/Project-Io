@@ -3441,6 +3441,32 @@
     "tools/verify/battle_engagement_harness.cpp"
    ],
    "design": "MILITARY.md § Battles ('Units join and leave one at a time', 'Flanking'). WORK: (1) open_tile_battles joins an attack onto a tile whose (tile, attacker, defender) battle is in progress to that battle and its attacking stack, the order spent. (2) Each day a defending-nation unit on the defended tile not yet in the defence joins it. (3) run_battles reads the edges the attacking units in the fight hold; two or more flank the defender, and step_campaign_battle raises the readiness the attacker's fire spends on it by flank_readiness_permille (1300), not stacking. CHECK: battle_engagement rows for a late attacker joining, a defender reinforcing, a flank raising the defender's readiness loss by 30% and only readiness; a LIVE CLICK in the viewer that a joiner appears mid-fight."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: random sub-unit targeting, retreat stops firing, join and flank)",
+   "category": "UI",
+   "status": "open",
+   "priority": "B",
+   "authority_doc": "docs/ui/SELECTION.md",
+   "requires": [
+    "BL-1750"
+   ],
+   "id": "BL-1754",
+   "short_name": "BATTLE_VIEWER_SMOKE",
+   "difficulty": 2,
+   "title": "Battle viewer: sub-unit tiles fill the side; a sub-unit hit on the day shown puffs smoke from its corner",
+   "files": [
+    "src/ui/battle_viewer.cpp",
+    "src/ui/ui_state.hpp",
+    "docs/ui/SELECTION.md"
+   ],
+   "design": "SELECTION.md § The battle viewer ('Hits are implied, never drawn', 'The tiles fill the side'). WORK: (1) a tile is a fifth of its side's width, 34 to 64 px, 1.18 tall to wide; the window opens at 900 x 640. (2) A sub-unit whose pool or elements fell since the day before puffs three smoke circles from its bottom-right corner over 1.6 s, pale for readiness, dark with an ember for men; the smoke restarts each time the day shown changes. CHECK: battle_viewer.lua capture; a LIVE CLICK that the smoke plays on a step and at the live end."
   }
  ]
 }

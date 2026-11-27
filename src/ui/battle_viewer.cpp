@@ -95,11 +95,43 @@ void note_units(const world& w, battle_viewer_state& v, const active_battle* b)
     v.units_noted = v.days.size();
 }
 
+/// How long a hit's smoke lasts, in seconds.
+constexpr float k_smoke_life = 1.6f;
+
+/// A hit's smoke (Ben, 2026-11-27): three puffs rising from the tile's bottom-right
+/// corner, growing and fading over `k_smoke_life`. @p heavy (men lost, not only
+/// readiness) is darker and opens on an ember. @p age < 0 draws nothing.
+void draw_smoke(ImDrawList* dl, ImVec2 p, ImVec2 q, float age, bool heavy)
+{
+    if (age < 0.0f || age >= k_smoke_life)
+        return;
+    const float w = q.x - p.x;
+    const ImVec2 base{ q.x - w * 0.2f, q.y - w * 0.22f };
+    if (heavy && age < 0.3f)
+    {
+        const float f = 1.0f - age / 0.3f;
+        dl->AddCircleFilled(base, w * 0.09f * f + 1.0f, IM_COL32(255, 160, 70, static_cast<int>(230 * f)), 12);
+    }
+    for (int i = 0; i < 3; ++i)
+    {
+        const float t = (age - 0.2f * static_cast<float>(i)) / (k_smoke_life - 0.4f);
+        if (t <= 0.0f || t >= 1.0f)
+            continue;
+        const float rise  = t * w * 0.42f;
+        const float drift = -t * w * 0.1f + static_cast<float>(i - 1) * w * 0.05f;
+        const float r     = w * (0.06f + 0.12f * t);
+        const int   alpha = static_cast<int>(175.0f * (1.0f - t) * std::min(1.0f, t * 6.0f));
+        const int   g     = heavy ? 75 : 160;
+        dl->AddCircleFilled({ base.x + drift, base.y - rise }, r, IM_COL32(g, g, g + 6, alpha), 14);
+    }
+}
+
 /// One sub-unit's tile: its class's image, its readiness bar, and its state - solid in
 /// the line, a faded dashed outline pulled outward once fallen back, faded and crossed
-/// out once destroyed. Hits are never drawn; the change shows here.
+/// out once destroyed. Hits are never drawn between the sides; a sub-unit hit on the day
+/// shown puffs smoke from its corner (@p smoke_age, < 0 for none).
 void draw_sub_tile(ImDrawList* dl, ImVec2 p, ImVec2 sz, const unit_art& art, const sub_unit_state& s,
-                   ImU32 side_col)
+                   ImU32 side_col, float smoke_age, bool heavy)
 {
     const sub_unit_line st = sub_unit_status(s);
     const float alpha = st == sub_unit_line::in_line ? 1.0f : st == sub_unit_line::fallen_back ? 0.45f : 0.28f;
@@ -158,21 +190,27 @@ void draw_sub_tile(ImDrawList* dl, ImVec2 p, ImVec2 sz, const unit_art& art, con
         dl->AddLine({ p.x + 3, p.y + 3 }, { q.x - 3, q.y - 3 }, x, 2.0f);
         dl->AddLine({ q.x - 3, p.y + 3 }, { p.x + 3, q.y - 3 }, x, 2.0f);
     }
+    draw_smoke(dl, p, q, smoke_age, heavy);
 }
 
 /// The units of one side on day @p k: each a labelled block of its sub-units in rows of
 /// five, front sub-units nearest the centre. @p left mirrors the block. A unit the record
 /// named on an earlier day and no longer does is drawn as its last sub-units, out of the line.
-void draw_side(battle_viewer_state& v, int k, uint8_t side, bool left, ImU32 side_col, bool redacted)
+void draw_side(battle_viewer_state& v, int k, uint8_t side, bool left, ImU32 side_col, bool redacted,
+               float smoke_age)
 {
     if (redacted)
     {
         ImGui::TextDisabled("Composition unknown — a rival's forces are not yours to count.");
         return;
     }
-    const float tile_w = px(34.0f), tile_h = px(40.0f), pad = px(4.0f), pull = px(6.0f);
+    // A tile fills the side's width, five to a row (Ben, 2026-11-27: larger sub-units),
+    // between 34 and 64 px wide, a little taller than wide.
+    const float pad = px(4.0f), pull = px(6.0f);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float avail = ImGui::GetContentRegionAvail().x;
+    const float tile_w = std::clamp((avail - 4.0f * pad - pull - px(2.0f)) / 5.0f, px(34.0f), px(64.0f));
+    const float tile_h = tile_w * 1.18f;
     const float block_w = 5.0f * tile_w + 4.0f * pad + pull;
     int drawn = 0;
     for (const battle_viewer_state::unit_info& ui : v.units)
@@ -196,6 +234,12 @@ void draw_side(battle_viewer_state& v, int k, uint8_t side, bool left, ImU32 sid
         std::vector<sub_unit_state> shown = *subs;
         if (gone)
             for (sub_unit_state& s : shown) s.pool = 0;
+        // The day before's sub-units, for the smoke: one that lost readiness or men today.
+        const std::vector<sub_unit_state>* before = nullptr;
+        if (!gone && k > 0)
+            for (const battle_day_unit& du : v.days[static_cast<std::size_t>(k - 1)].units)
+                if (du.unit == ui.id)
+                    before = &du.subs;
 
         ++drawn;
         int elements = 0;
@@ -227,7 +271,17 @@ void draw_side(battle_viewer_state& v, int k, uint8_t side, bool left, ImU32 sid
             const float y = o.y + static_cast<float>(row) * (tile_h + pad);
             if (sub_unit_status(shown[static_cast<std::size_t>(i)]) == sub_unit_line::fallen_back)
                 x += left ? -pull : pull; // pulled outward, away from the centre
-            draw_sub_tile(dl, { x, y }, { tile_w, tile_h }, art, shown[static_cast<std::size_t>(i)], side_col);
+            const sub_unit_state& now = shown[static_cast<std::size_t>(i)];
+            float age = -1.0f;
+            bool  heavy = false;
+            if (before != nullptr && static_cast<std::size_t>(i) < before->size())
+            {
+                const sub_unit_state& was = (*before)[static_cast<std::size_t>(i)];
+                heavy = now.elements < was.elements;
+                if (heavy || now.pool < was.pool)
+                    age = smoke_age;
+            }
+            draw_sub_tile(dl, { x, y }, { tile_w, tile_h }, art, now, side_col, age, heavy);
             if (ImGui::IsMouseHoveringRect({ x, y }, { x + tile_w, y + tile_h }))
             {
                 const sub_unit_state& s = shown[static_cast<std::size_t>(i)];
@@ -330,7 +384,7 @@ void draw_battle_viewer(const world& w, const recipe_registry& reg, ui_state& ui
         const ImVec2 lo{ mv->WorkPos.x, mv->WorkPos.y };
         const ImVec2 hi{ mv->WorkPos.x + mv->WorkSize.x, mv->WorkPos.y + mv->WorkSize.y };
         const float  gap   = px(28.0f);
-        const float  want_w = px(760.0f), want_h = px(560.0f);
+        const float  want_w = px(900.0f), want_h = px(640.0f);
         const float  min_w  = px(440.0f), min_h  = px(300.0f);
         const float  room_r = hi.x - (v.anchor.x + gap), room_l = (v.anchor.x - gap) - lo.x;
         const float  room_d = hi.y - (v.anchor.y + gap), room_u = (v.anchor.y - gap) - lo.y;
@@ -356,7 +410,7 @@ void draw_battle_viewer(const world& w, const recipe_registry& reg, ui_state& ui
     }
     else
     {
-        ImGui::SetNextWindowSize({ px(760.0f), px(560.0f) }, ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize({ px(900.0f), px(640.0f) }, ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver,
                                 { 0.5f, 0.5f });
     }
@@ -390,6 +444,14 @@ void draw_battle_viewer(const world& w, const recipe_registry& reg, ui_state& ui
             v.shown = k;
     }
     const int k = v.shown < 0 ? n_days - 1 : v.shown;
+    // The smoke restarts whenever the day shown changes (a new day at the live end, a step,
+    // a scrub, play).
+    if (k != v.smoke_day)
+    {
+        v.smoke_day = k;
+        v.smoke_t0  = ImGui::GetTime();
+    }
+    const float smoke_age = static_cast<float>(ImGui::GetTime() - v.smoke_t0);
 
     // --- the header -------------------------------------------------------
     const auto tt = w.tiles.find(v.tile);
@@ -443,7 +505,7 @@ void draw_battle_viewer(const world& w, const recipe_registry& reg, ui_state& ui
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ours ? k_ours : k_theirs), "%s",
                            side_name(side).c_str());
         if (n_days > 0)
-            draw_side(v, k, side, s == 0, ours ? k_ours : k_theirs, !show_all && !ours);
+            draw_side(v, k, side, s == 0, ours ? k_ours : k_theirs, !show_all && !ours, smoke_age);
         else
             ImGui::TextDisabled("The first day is still to be fought.");
         ImGui::EndChild();

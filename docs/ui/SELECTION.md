@@ -868,7 +868,11 @@ god view lifts that, as it does on the card.
   readiness.
 - **Hits are implied, never drawn.** No line or arc goes from one side to the other. A day's change
   shows on the sub-units that took it: a bar drops, a tile slides out as it falls back, a cross
-  lands as it is destroyed.
+  lands as it is destroyed, and smoke puffs from the tile's bottom-right corner (Ben, 2026-11-27) —
+  pale where only readiness was lost, dark with an ember where men were. The smoke plays once each
+  time a day comes up, at the live end, on a step, a scrub or play.
+- **The tiles fill the side.** A sub-unit tile is a fifth of its side's width (34 to 64 px), a little
+  taller than wide (Ben, 2026-11-27: larger sub-units).
 - **The timeline**: a day scrubber under the sides, with both sides' readiness curves above it and
   the dug-in days shaded. Play and pause, a speed of one or five days a second, and a step of one
   day. At the live end it follows today.

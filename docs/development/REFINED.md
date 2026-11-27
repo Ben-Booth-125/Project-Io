@@ -1,5 +1,15 @@
 # REFINED — active worklist
 
+## BL-1754 (battle viewer smoke) — opened 2026-11-27
+
+Ben, 2026-11-27: larger sub-units, and a small smoke animation in the bottom-right corner of a
+sub-unit that takes damage. Requirements: battle-viewer-smoke.
+
+- [x] Tiles a fifth of the side's width, 34-64 px; the window opens at 900 x 640.
+- [x] Smoke on a sub-unit that lost readiness or men since the day before; restarts on each day shown.
+- [x] battle_viewer.lua capture on the rebuilt release app.
+- [ ] Live click: the smoke plays on a step and at the live end.
+
 ## BL-1753 (battle join and flank) — opened 2026-11-27
 
 Ben, 2026-11-27: units join and leave a battle one at a time; a flank costs the defender 30% more

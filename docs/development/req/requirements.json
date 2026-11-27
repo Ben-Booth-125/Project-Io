@@ -8966,6 +8966,32 @@
      "evidence": "Live click owed."
     }
    ]
+  },
+  {
+   "brief": "battle-viewer-smoke",
+   "title": "BL-1754 - Battle viewer: larger sub-unit tiles and a hit's smoke (SELECTION.md § The battle viewer)",
+   "difficulty": 2,
+   "importance": "B",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Sub-unit tiles fill a fifth of the side's width, 34 to 64 px, and the viewer still opens beside its mark.",
+     "kind": "visual",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "scripts/verify/battle_viewer.lua passes on the rebuilt release app; battle_viewer_mid.png shows 46 px tiles at 1280 x 720, five to a row on each side."
+    },
+    {
+     "id": "R2",
+     "text": "A sub-unit that lost readiness or men since the day before puffs smoke from its bottom-right corner when that day comes up; one untouched shows none.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "battle_viewer_mid.png shows the puffs' first frame (embers on sub-units that lost men, none on others); the animation itself needs a live click."
+    }
+   ]
   }
  ]
 }
