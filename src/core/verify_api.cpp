@@ -3835,6 +3835,34 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 if (apply_corp_command(w, m_registry, cmd) == corp_command_result::applied)
                     ++pushes;
             }
+        // 6. THE LINE AT DECLARATION (Ben, 2026-11-27): every unit assigned to a facing
+        // front stands on its hold slot now - the line spread across the span as the
+        // front's own hold step spaces it, batteries behind - so the war opens on a full,
+        // even front rather than on columns still marching from their bases.
+        int placed_a = 0, placed_b = 0;
+        for (const entity_id n : {A, B})
+            for (const front& f : facing[n])
+            {
+                std::vector<entity_id> members;
+                for (const auto& [uid, u] : w.units)
+                    if (u.owner == n && u.front == f.key && u.count > 0)
+                        members.push_back(uid);
+                std::sort(members.begin(), members.end());
+                const std::vector<entity_id> slots = front_hold_slots(w, m_registry, f, members);
+                for (std::size_t m = 0; m < members.size(); ++m)
+                {
+                    if (slots[m] == null_entity)
+                        continue;
+                    unit_component& u = w.units.at(members[m]);
+                    u.position       = slots[m];
+                    u.order          = movement_order{};
+                    u.tile_since_day = tick;
+                    ++(n == A ? placed_a : placed_b);
+                }
+            }
+        invalidate_logistics_caches(w);
+        out["placed"]       = placed_a;
+        out["enemy_placed"] = placed_b;
         out["ok"]          = true;
         out["enemy"]       = static_cast<unsigned>(B);
         out["fronts"]      = static_cast<int>(facing[A].size());
