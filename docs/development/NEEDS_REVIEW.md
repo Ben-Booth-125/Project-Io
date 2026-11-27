@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*132 entries — 75 open, 57 resolved.*
+*132 entries — 74 open, 58 resolved.*
 
 ---
 
@@ -834,17 +834,6 @@ You ruled: a seeded draw picks each shot's target among the enemy's in-line sub-
 > **Recommendation:** Keep both as built: they are the legible readings, and the harness rows (campaign_battle C10m, battle_engagement B24c, B24f) will move with either change.
 
 *Files: `docs/military/MILITARY.md`, `src/world/campaign_battle.cpp`, `src/world/battle_system.cpp`*
-
-### NR-1272 — A fresh joiner routs a starved defender in one day: the rout term's cliff, not the flank
-*question · raised 2026-11-27 · from combat and battle viewer design session (BL-1753 (battle join and flank))*
-
-You saw flanked battles end almost at once. The flank is a x1.3 multiplier on readiness damage only, as you meant it. The collapse comes from elsewhere. Traced on seed 22: one rifle unit against one, 48 days, both sides' carried stocks drained to about 14% (supply 124 and 146 permille), dug in, the defender losing about 1 readiness a day. On day 49 a second rifle unit joined from another edge with its stocks at 959. Its hits are about 8x either starved unit's, so attacker raw hits went 2,092 to 18,536 against 2,445. That 7.6:1 is past the rout line (3:1) and the cube hits the cap (x12). Entrenchment also ends. The defender's day damage went from 65 to 23,677 milli-hits, about 360x: readiness 989 to 391 in one day, 0 the next. The flank's own part is x1.3 of that.
-
-**Why it matters.** Two things combine: (1) carried stocks drain to a seventh over a long fight even for a defender on its own ground in this world, so any fresh unit dwarfs a worn one; (2) the rout term jumps from x1 to x12 in one step when one joiner flips the ratio. Together a single reinforcement ends a 48-day fight in two days.
-
-> **Recommendation:** (c) first, then decide (a) or (b). The starved stocks are the bigger lever, and I have not checked whether they are right for this tile.
-
-*Files: `src/world/campaign_battle.cpp`, `src/world/battle_system.cpp`, `docs/military/MILITARY.md`*
 
 ---
 
@@ -1724,4 +1713,17 @@ The spike measured BC1 with stb_dxt on 18 chunks of 512 px: a median 3.32 ms a c
 > **RESOLVED.** Ben, 2026-11-17: option B. Close the spike unbuilt; the BC1 measurements stay on BL-1662 (compressed ground textures) for when ground memory binds again.
 
 *Files: `src/core/ground_slice_3d.cpp`, `docs/ui/RENDERING.md`*
+
+### NR-1272 — A fresh joiner routs a starved defender in one day: the rout term's cliff, not the flank
+*question · raised 2026-11-27 · from combat and battle viewer design session (BL-1753 (battle join and flank))*
+
+You saw flanked battles end almost at once. The flank is a x1.3 multiplier on readiness damage only, as you meant it. The collapse comes from elsewhere. Traced on seed 22: one rifle unit against one, 48 days, both sides' carried stocks drained to about 14% (supply 124 and 146 permille), dug in, the defender losing about 1 readiness a day. On day 49 a second rifle unit joined from another edge with its stocks at 959. Its hits are about 8x either starved unit's, so attacker raw hits went 2,092 to 18,536 against 2,445. That 7.6:1 is past the rout line (3:1) and the cube hits the cap (x12). Entrenchment also ends. The defender's day damage went from 65 to 23,677 milli-hits, about 360x: readiness 989 to 391 in one day, 0 the next. The flank's own part is x1.3 of that.
+
+**Why it matters.** Two things combine: (1) carried stocks drain to a seventh over a long fight even for a defender on its own ground in this world, so any fresh unit dwarfs a worn one; (2) the rout term jumps from x1 to x12 in one step when one joiner flips the ratio. Together a single reinforcement ends a 48-day fight in two days.
+
+> **Recommendation:** (c) first, then decide (a) or (b). The starved stocks are the bigger lever, and I have not checked whether they are right for this tile.
+
+> **RESOLVED.** Ben, 2026-11-27: 'Let's remove this. Battles with more attackers than defenders should be quicker just because there are more attackers.' The rout term is retired (BL-1755 (no rout term)); the length targets hold without it (parity 51, 2:1 35, 3:1 17 days). The supply drain question (option c) stays open as an observation, not filed.
+
+*Files: `src/world/campaign_battle.cpp`, `src/world/battle_system.cpp`, `docs/military/MILITARY.md`*
 

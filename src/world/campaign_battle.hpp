@@ -99,24 +99,18 @@ struct campaign_battle_params
     int readiness_cost = 185;
 
     /// A BATTLE IS WEEKS LONG, NOT DAYS (Ben, 2026-10-29; MILITARY.md § Battles).
-    /// Two terms on the damage a side takes in a day, applied to the landed hits
-    /// after the visible share, so men and readiness slow together and a battle
-    /// kills the same share of its men it always did, over more days:
+    /// One term on the damage a side takes in a day, applied to the landed hits after
+    /// the visible share, so men and readiness slow together and a battle kills the
+    /// same share of its men it always did, over more days:
     ///
     ///   day_damage_permille — every day's landed damage x this. At 125 (1/8) a
     ///     parity fight of base infantry, which the round once spent in about seven
     ///     days, runs about forty (move_by_days D6; 167 measured 29.8, the low edge).
-    ///   the ROUT TERM — when the side dealing the damage out-hits the side taking
-    ///     it by more than `rout_ratio_permille` (raw hits, the
-    ///     ground included), the damage is raised by the excess ratio CUBED:
-    ///     x (ratio / rout_ratio)^3, capped at `rout_cap_permille`. Below the line
-    ///     nothing changes, so the contested band (about 1.5:1, where breaking a
-    ///     defender lies) is the longest fight; above it a rout stays fast — at
-    ///     3:1 the beaten side takes 8x the base, about the old pace.
-    /// Measured in campaign_battle_harness C4 and move_by_days_harness D6.
+    ///
+    /// NO ROUT TERM (Ben, 2026-11-27, retired): an uneven fight is quicker only because
+    /// the larger side fires more. Measured in campaign_battle_harness C4 and C10a and
+    /// move_by_days_harness D6.
     int day_damage_permille = 125;
-    int rout_ratio_permille = 3000;
-    int rout_cap_permille   = 12000;
 
     /// FLANKING (Ben, 2026-11-27; MILITARY.md § Battles, "Flanking"): while the attack
     /// holds two or more edges of the defended tile, the readiness its fire spends on
@@ -125,8 +119,8 @@ struct campaign_battle_params
 
     /// LIKE FORCES ENTRENCH, AND SUPPLY DECIDES THE STALEMATE (Ben, 2026-10-29;
     /// MILITARY.md § Battles). When neither side out-hits the other by more than
-    /// `entrench_ratio_permille` (raw hits, the ground included —
-    /// the rout term's measure, mirrored), the battle is DUG IN for that day:
+    /// `entrench_ratio_permille` (raw hits, the ground included), the battle is DUG IN
+    /// for that day:
     ///   - the day's landed damage KILLS fewer men: its men share is scaled by
     ///     `entrench_casualty_permille` (dug-in troops lose cohesion, not lives); the
     ///     readiness share lands in full, so it is the stocks that decide;
@@ -136,7 +130,7 @@ struct campaign_battle_params
     ///     armed side holds and a starved one erodes and breaks.
     /// Leaving the band leaves entrenchment the same day. No randomness is added (Ben,
     /// 2026-10-29): a battle has no draw at all.
-    /// THE CALIBRATION (BL-1453): 1250 is the rout line's mirror nearer parity. An
+    /// THE CALIBRATION (BL-1453): 1250 sits just off parity. An
     /// open parity fight of base infantry spends the attacker's readiness at about
     /// 20 a day (day_damage 125: some fifty days with no recovery - the 30-60 the
     /// ruling asks of a parity battle its supplies do not cover); a fully supplied

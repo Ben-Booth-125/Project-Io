@@ -2365,7 +2365,7 @@
    "title": "A fresh joiner routs a starved defender in one day: the rout term's cliff, not the flank",
    "raised": "2026-11-27",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "combat and battle viewer design session (BL-1753 (battle join and flank))",
    "what": "You saw flanked battles end almost at once. The flank is a x1.3 multiplier on readiness damage only, as you meant it. The collapse comes from elsewhere. Traced on seed 22: one rifle unit against one, 48 days, both sides' carried stocks drained to about 14% (supply 124 and 146 permille), dug in, the defender losing about 1 readiness a day. On day 49 a second rifle unit joined from another edge with its stocks at 959. Its hits are about 8x either starved unit's, so attacker raw hits went 2,092 to 18,536 against 2,445. That 7.6:1 is past the rout line (3:1) and the cube hits the cap (x12). Entrenchment also ends. The defender's day damage went from 65 to 23,677 milli-hits, about 360x: readiness 989 to 391 in one day, 0 the next. The flank's own part is x1.3 of that.",
    "why_it_matters": "Two things combine: (1) carried stocks drain to a seventh over a long fight even for a defender on its own ground in this world, so any fresh unit dwarfs a worn one; (2) the rout term jumps from x1 to x12 in one step when one joiner flips the ratio. Together a single reinforcement ends a 48-day fight in two days.",
@@ -2376,7 +2376,7 @@
     "src/world/battle_system.cpp",
     "docs/military/MILITARY.md"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-11-27: 'Let's remove this. Battles with more attackers than defenders should be quicker just because there are more attackers.' The rout term is retired (BL-1755 (no rout term)); the length targets hold without it (parity 51, 2:1 35, 3:1 17 days). The supply drain question (option c) stays open as an observation, not filed."
   }
  ]
 }

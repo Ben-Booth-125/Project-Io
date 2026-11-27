@@ -99,8 +99,6 @@ Tuning lives in `campaign_battle_params`, as data, on the `corp_ai_params` prece
 | `hp_cost` | 400 | Milli-hits of HP damage that kill one man |
 | `readiness_cost` | 185 | Milli-hits per man that spend a unit's whole readiness |
 | `day_damage_permille` | 125 | Every day's landed damage (men and readiness alike) is scaled by this — what makes a battle weeks long |
-| `rout_ratio_permille` | 3000 | Above this ratio of raw hits (the dealer's over the taker's), the damage the taker takes rises with the excess ratio, to the cap — the dial for an uneven battle's length (2:1 about 30 days, 3:1 about 15) |
-| `rout_cap_permille` | 12000 | The most the rout term multiplies the day's damage by |
 | `entrench_ratio_permille` | 1250 | Within this ratio of raw hits either way, the battle is dug in that day |
 | `entrench_casualty_permille` | 100 | A dug-in day's men losses are scaled by this: the drop falls on the men, the readiness share lands in full |
 | `entrench_recovery_permille` | 40 | Readiness a fed, armed unit regains each dug-in day (`unit_entrench_recovery_permille`), never above its morale |
@@ -136,9 +134,11 @@ still. **An uneven battle is weeks long too (Ben, 2026-11-25):** a battle at **2
 days** and one at **3:1 about 15**, so a battle takes one to two months and only a gross mismatch
 ends inside a fortnight. Above 1.5:1 the length falls steadily with the ratio and never steps.
 **A side with no readiness left breaks at once**: once no sub-unit of it stands in the line, it is
-broken at the end of that day (§ Battles, "Sub-units"), however its men compare. The rout term
-(`rout_ratio_permille`, `rout_cap_permille`) is the dial that sets the uneven lengths; the parity
-and 1.5:1 lengths stay where they are. **Breaking a defender takes about 1.5:1 in men** (Ben, 2026-10-29,
+broken at the end of that day (§ Battles, "Sub-units"), however its men compare. **There is no rout
+term (Ben, 2026-11-27, retired):** an uneven battle is quicker only because the larger side fires
+more. Every day's damage is scaled by the same `day_damage_permille`, however the sides compare, so
+a swing in the ratio — a fresh unit joining a worn fight — moves the damage in proportion to the
+fire and no further. **Breaking a defender takes about 1.5:1 in men** (Ben, 2026-10-29,
 keeping the ratio the uncapped battle produced). The round's damage is calibrated to the day — one round is one day's fighting, so the
 per-round numbers above are a day's — and a commander gets a decision every day of the fight, a
 withdrawal honoured at the next day's boundary.
@@ -1807,8 +1807,8 @@ a mid-fight withdrawal a real decision.
 
 ### Sub-units (Ben, 2026-11-25)
 
-**A sub-unit is the grain of fire (Ben, 2026-11-27).** A side's absorb, the ground, the rout and
-entrenchment terms and the day's landed damage are computed per side exactly as above, from the
+**A sub-unit is the grain of fire (Ben, 2026-11-27).** A side's absorb, the ground, the
+entrenchment term and the day's landed damage are computed per side exactly as above, from the
 side's raw hits. Those raw hits are the sum of what its **sub-units in the line** fire, and the
 day's landed damage is shared back out to them by what each fired:
 
@@ -1861,8 +1861,8 @@ is never spread back over them in battle.
 **The lengths hold (Ben, 2026-11-27: "retune to hold 30 and 15 days").** A thinning line fires
 less, which shortens a fight, but the readiness a fight spends is what decides it, and the spread
 shots spend it at the same daily rate. Rifle units of ten sub-units fight the target lengths with
-the round's damage and the rout term unchanged (`campaign_battle_harness` "C10a TARGET": about 50
-days at parity, 30 at 2:1, 15 at 3:1). The dials stay the ones named above if a later change moves
+the round's damage unchanged (`campaign_battle_harness` "C10a TARGET": about 50 days at parity, 35
+at 2:1, 17 at 3:1). The dials stay the ones named above if a later change moves
 them.
 
 **The day's record.** For the battle viewer, the battle keeps one record per day it has fought:

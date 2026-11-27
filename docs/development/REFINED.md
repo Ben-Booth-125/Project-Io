@@ -1,5 +1,24 @@
 # REFINED — active worklist
 
+## BL-1756 (battle viewer live) — opened 2026-11-27
+
+Ben, 2026-11-27: the viewer opened paused at the battle's start; make it live only, with the history
+included. Requirements: battle-viewer-live.
+
+- [x] The day shown is always the latest record; scrub, step, play and speed deleted.
+- [x] The timeline keeps the whole fight's curves; ACTIONS entry and SELECTION.md updated.
+- [x] Capture.
+- [ ] Live click: opens on today, follows each new day.
+
+## BL-1755 (no rout term) — opened 2026-11-27
+
+Ben, 2026-11-27: retire the rout term; more attackers make a battle quicker by their fire alone.
+Requirements: no-rout-term.
+
+- [x] day_scaled applies day_damage_permille alone; the rout params deleted.
+- [x] MILITARY.md: the params table and the uneven-length dial rewritten.
+- [x] The military harness set, determinism and save round-trip (war_harness F1e restated).
+
 ## BL-1754 (battle viewer smoke) — opened 2026-11-27
 
 Ben, 2026-11-27: larger sub-units, and a small smoke animation in the bottom-right corner of a

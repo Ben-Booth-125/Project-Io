@@ -161,29 +161,14 @@ int64_t side_absorb(const std::vector<land_combatant>& side, bool defending)
 }
 
 /// BL-1453 retune (Ben, 2026-10-29: "a battle is weeks long, not days"): THE DAY'S
-/// DAMAGE SCALE on @p landed milli-hits a side takes — `day_damage_permille`, raised
-/// by the rout term when the dealer's raw hits @p dealt exceed the taker's own
-/// @p taken by more than `rout_ratio_permille` (x (ratio / line)^3, capped).
-int64_t day_scaled(int64_t landed, int64_t dealt, int64_t taken, const campaign_battle_params& p)
+/// DAMAGE SCALE on @p landed milli-hits a side takes — `day_damage_permille`. The same
+/// for every fight: there is no rout term (Ben, 2026-11-27, retired), so a side out-hit
+/// takes damage in proportion to the hits it takes and nothing more.
+int64_t day_scaled(int64_t landed, const campaign_battle_params& p)
 {
     if (landed <= 0)
         return landed;
-    int64_t scale = std::max(0, p.day_damage_permille); // per-mille
-    const int64_t line = std::max(1, p.rout_ratio_permille);
-    if (dealt > 0)
-    {
-        // ratio x 1000 / line, per-mille; a taker who deals nothing is out-hit at the cap.
-        const int64_t over = taken > 0 ? dealt * 1000 / taken * 1000 / line
-                                       : std::numeric_limits<int64_t>::max() / 4;
-        if (over > 1000)
-        {
-            const int64_t cap = std::max<int64_t>(1000, p.rout_cap_permille);
-            const int64_t o = std::min<int64_t>(over, 100000); // keeps the cube in range
-            const int64_t cube = std::min<int64_t>(o * o / 1000 * o / 1000, cap);
-            scale = scale * cube / 1000;
-        }
-    }
-    return landed * scale / 1000;
+    return landed * std::max(0, p.day_damage_permille) / 1000;
 }
 
 /// What actually lands of @p hits against @p absorb.
@@ -852,7 +837,7 @@ bool step_campaign_battle(campaign_battle_state&        st,
     // side's losses this round weaken what it deals this round (`round_raw_hits`).
     int64_t atk_hits = 0, def_hits = 0;
     round_raw_hits(st, attacker, defender, params, atk_hits, def_hits);
-    // The rout and entrenchment terms read the raw hits (the ground included).
+    // The entrenchment term reads the raw hits (the ground included).
     const int64_t atk_raw = atk_hits;
     const int64_t def_raw = def_hits;
     // LIKE FORCES ENTRENCH (Ben, 2026-10-29): near parity the day's damage drops
@@ -861,9 +846,9 @@ bool step_campaign_battle(campaign_battle_state&        st,
     const int64_t casualties = dug_in ? std::clamp(params.entrench_casualty_permille, 0, 1000) : 1000;
     // The day's landed damage per side, as before: the visible share of the side hit included.
     const int64_t on_def = day_scaled(visible_landed(defender, landed_hits(atk_hits, side_absorb(defender, true), params)),
-                                      atk_raw, def_raw, params);
+                                      params);
     const int64_t on_atk = day_scaled(visible_landed(attacker, landed_hits(def_hits, side_absorb(attacker, false), params)),
-                                      def_raw, atk_raw, params);
+                                      params);
 
     const bool atk_could_fight = fighting_men(attacker) > 0;
     const bool def_could_fight = fighting_men(defender) > 0;

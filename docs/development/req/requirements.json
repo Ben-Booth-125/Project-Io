@@ -8992,6 +8992,51 @@
      "evidence": "battle_viewer_mid.png shows the puffs' first frame (embers on sub-units that lost men, none on others); the animation itself needs a live click."
     }
    ]
+  },
+  {
+   "brief": "no-rout-term",
+   "title": "BL-1755 - Retire the rout term (MILITARY.md § Battles)",
+   "difficulty": 2,
+   "importance": "A",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "No term raises a day's damage by the ratio of the sides' hits: every day's damage is scaled by day_damage_permille alone.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "rout_ratio_permille and rout_cap_permille deleted; day_scaled takes the landed hits and the params only, so nothing can read a ratio."
+    },
+    {
+     "id": "R2",
+     "text": "The length targets still hold: parity 30-60 days, 2:1 about 30, 3:1 about 15, falling steadily above 1.5:1.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C4/C7/C10a TARGET rows pass: parity 51, 1.5:1 92, 2:1 35, 3:1 17 days (13 with the rout term). world_determinism, save_roundtrip, move_by_days, battle_engagement, tile_contact, fronts, sea_theatre, war_fix, unit_march, land_recon, artillery all pass; war_harness passes with F1e restated (its counterfactual leaned on the rout term killing a lone defender; spent, he now falls back inside the province, so it reads that the battle ran and broke him). Pre-existing, unchanged: campaign_battle C5 (held, NR-1268), war_bodies W6p.",
+     "verified": "2026-11-27"
+    }
+   ]
+  },
+  {
+   "brief": "battle-viewer-live",
+   "title": "BL-1756 - Battle viewer is live only (SELECTION.md § The battle viewer)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "The viewer opens on today's record, follows each new day, and keeps the whole fight's readiness curves on its timeline; it has no scrub, step or play.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "battle_viewer.lua passes on the rebuilt release app; battle_viewer_concluded.png shows no scrub/step/play controls and the 60-day history on the timeline. Live click owed."
+    }
+   ]
   }
  ]
 }
