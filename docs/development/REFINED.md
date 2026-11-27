@@ -1,5 +1,13 @@
 # REFINED — active worklist
 
+## BL-1767 (gunfire layer) — opened 2026-11-27
+
+Ben, 2026-11-27: the battle clip sounds like drums and repeats; make it continuous gunfire.
+Requirements: gunfire-layer.
+
+- [x] The mixer's battle layer; the battle table in sounds.lua; SOUND.md § 3.
+- [ ] Live listen.
+
 ## BL-1766 (retreat walks) — opened 2026-11-27
 
 Ben, 2026-11-27: retreat only into owned tiles; a beaten unit takes time to move back.

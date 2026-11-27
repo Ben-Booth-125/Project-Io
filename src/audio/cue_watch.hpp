@@ -34,7 +34,7 @@ class cue_watch
 public:
     /// Forget every baseline: the next observe() only records state and fires nothing. Call
     /// on entering a game (new, load, quickstart) so what already stands stays silent.
-    void rearm() { m_armed = false; m_day = -1; m_battle_ms = 0; }
+    void rearm() { m_armed = false; m_day = -1; }
 
     /// Diff the frame and request cues. `now_ms` is wall clock, for the mixer's merge window.
     void observe(const frame_view& f, mixer& mx, std::uint64_t now_ms);
@@ -54,7 +54,6 @@ private:
     int                                    m_overlay = 0;
     std::set<int>                          m_alerts;
     std::set<std::pair<entity_id, entity_id>> m_wars;
-    std::uint64_t                          m_battle_ms = 0; ///< wall clock of the last battle_fought; 0 = none running
     std::set<entity_id>                    m_building;   ///< own sites still under construction
     std::set<entity_id>                    m_stalled;    ///< own sites paused, per the stall read
     std::size_t                            m_tech_held = 0;

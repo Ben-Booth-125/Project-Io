@@ -50,6 +50,9 @@ public:
     void set_volumes(const volumes& v);
     void set_focus(bool focused);   ///< quiet on focus loss (§ 8)
     void set_bed(bool playing);     ///< the bed plays in game, not at the menu (§ 7)
+    /// The battle layer (§ 3): continuous gunfire at @p intensity (0 = none, 1 = full), faded
+    /// in and out by the table's times. Not a cue: it never enters the voice cap or the merge.
+    void set_battle(float intensity);
 
     /// Cues accepted since the last call (merged repeats excluded); clears the list.
     std::vector<std::string> take_fired();

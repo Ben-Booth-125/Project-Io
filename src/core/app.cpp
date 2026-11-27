@@ -528,6 +528,7 @@ int app::run(autostart_mode autostart)
         {
             render();
             m_audio.set_bed(false);
+            m_audio.set_battle(0.f);
             m_audio_was_in_game = false;
             if (audio::cue_watch::generic_press_this_frame())
                 m_audio.request("ui_press", SDL_GetTicks());

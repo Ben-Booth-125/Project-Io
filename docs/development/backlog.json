@@ -3789,6 +3789,38 @@
     "tools/verify/move_by_days_harness.cpp"
    ],
    "design": "MILITARY.md § Battles, Retreat and The field (Ben, 2026-11-27). WORK: retreat_tile takes only tiles the nation controls; the retreat is a one-hop movement_order with retreat=true, walked from the next day whatever the fuel; march, halt and fronts leave it alone; it joins no adjacent fight; a march onto a tile whose holder is only retreating waits; the advance ignores retreating units; the flag rides the unit record's retired province slot and the hash off its default. CHECK: battle_engagement B18i-p, B26a-f; tile_contact T9d, T11a; war_fix W4b; war F1e; move_by_days D6i; the battle, war and front harnesses; world_determinism, save_roundtrip."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-27",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-27: random sub-unit targeting, retreat stops firing, join and flank)",
+   "category": "UI",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/ui/SOUND.md",
+   "requires": [
+    "BL-1764"
+   ],
+   "id": "BL-1767",
+   "short_name": "GUNFIRE_LAYER",
+   "difficulty": 1,
+   "title": "Continuous generated gunfire while the player's battles are fought, replacing the repeated clip",
+   "files": [
+    "src/audio/synth.hpp",
+    "src/audio/synth.cpp",
+    "src/audio/mixer.hpp",
+    "src/audio/mixer.cpp",
+    "src/audio/cue_watch.hpp",
+    "src/audio/cue_watch.cpp",
+    "src/core/app.cpp",
+    "scripts/sounds.lua",
+    "docs/ui/SOUND.md"
+   ],
+   "design": "SOUND.md § 3, The battle layer (Ben, 2026-11-27). WORK: battle_fought retired; the mixer's battle layer generates rifle cracks (bright, no low body, an echo tail), machine-gun bursts, rare artillery and a rumble, shot by shot; the sounds.lua battle table holds the numbers; the cue watcher sets its intensity from the player's battles on the canvas. CHECK: release build; a live listen."
   }
  ]
 }

@@ -114,6 +114,63 @@ bool load_cue_table(const std::string& path, cue_table& out, std::string& error)
             out.bed.duck_r     = std::max(0.001f, num(*d, "r", 0.6f));
         }
     }
+
+    if (sol::optional<sol::table> bt = (*root)["battle"])
+    {
+        battle_def& b = out.battle;
+        const auto range = [](const sol::table& t, const char* key, float& lo, float& hi) {
+            if (sol::optional<sol::table> r = t[key])
+            {
+                lo = num(*r, "lo", lo);
+                hi = std::max(lo, num(*r, "hi", hi));
+            }
+        };
+        b.gain     = std::clamp(num(*bt, "gain", 0.f), 0.f, 1.f);
+        b.fade_in  = std::max(0.01f, num(*bt, "fade_in", b.fade_in));
+        b.fade_out = std::max(0.01f, num(*bt, "fade_out", b.fade_out));
+        range(*bt, "distance", b.distance_lo, b.distance_hi);
+        b.distance_lo = std::clamp(b.distance_lo, 0.f, 1.f);
+        b.distance_hi = std::clamp(b.distance_hi, b.distance_lo, 1.f);
+        if (sol::optional<sol::table> r = (*bt)["rifle"])
+        {
+            b.rifle_rate = std::max(0.f, num(*r, "rate", b.rifle_rate));
+            b.rifle_g    = std::clamp(num(*r, "g", b.rifle_g), 0.f, 1.f);
+            range(*r, "crack_lp", b.crack_lp_lo, b.crack_lp_hi);
+            b.crack_hp   = std::max(20.f, num(*r, "crack_hp", b.crack_hp));
+            range(*r, "crack_r", b.crack_r_lo, b.crack_r_hi);
+            b.crack_r_lo = std::max(0.002f, b.crack_r_lo);
+            b.tail_g     = std::clamp(num(*r, "tail_g", b.tail_g), 0.f, 1.f);
+            b.tail_lp    = std::max(20.f, num(*r, "tail_lp", b.tail_lp));
+            range(*r, "tail_r", b.tail_r_lo, b.tail_r_hi);
+            b.tail_r_lo  = std::max(0.005f, b.tail_r_lo);
+        }
+        if (sol::optional<sol::table> m = (*bt)["mg"])
+        {
+            b.mg_rate = std::max(0.f, num(*m, "rate", b.mg_rate));
+            float lo = float(b.mg_shots_lo), hi = float(b.mg_shots_hi);
+            range(*m, "shots", lo, hi);
+            b.mg_shots_lo = std::clamp(int(lo), 1, 40);
+            b.mg_shots_hi = std::clamp(int(hi), b.mg_shots_lo, 40);
+            b.mg_gap = std::clamp(num(*m, "gap", b.mg_gap), 0.03f, 0.5f);
+            b.mg_g   = std::clamp(num(*m, "g", b.mg_g), 0.f, 1.f);
+        }
+        if (sol::optional<sol::table> a = (*bt)["artillery"])
+        {
+            b.art_rate = std::max(0.f, num(*a, "rate", b.art_rate));
+            b.art_g    = std::clamp(num(*a, "g", b.art_g), 0.f, 1.f);
+            b.art_lp   = std::max(20.f, num(*a, "lp", b.art_lp));
+            range(*a, "r", b.art_r_lo, b.art_r_hi);
+            b.art_r_lo = std::max(0.05f, b.art_r_lo);
+            b.thump_f  = std::max(10.f, num(*a, "thump_f", b.thump_f));
+            b.thump_r  = std::max(0.02f, num(*a, "thump_r", b.thump_r));
+        }
+        if (sol::optional<sol::table> r = (*bt)["rumble"])
+        {
+            b.rumble_g   = std::clamp(num(*r, "g", b.rumble_g), 0.f, 1.f);
+            b.rumble_lp  = std::max(10.f, num(*r, "lp", b.rumble_lp));
+            b.rumble_lfo = std::max(0.f, num(*r, "lfo", b.rumble_lfo));
+        }
+    }
     return true;
 }
 
@@ -176,6 +233,113 @@ float bed_sample(const bed_def& bed, std::uint64_t k, std::uint32_t& noise_state
     const float alpha = 1.f - std::exp(static_cast<float>(-k_two_pi * bed.noise_lp / k_sample_rate));
     noise_y += alpha * (next_noise(noise_state) - noise_y);
     return static_cast<float>((s + bed.noise_g * noise_y) * bed.gain);
+}
+
+namespace
+{
+inline float unit_rand(std::uint32_t& s) { return 0.5f * (next_noise(s) + 1.f); } // [0, 1)
+inline float lerp_rand(std::uint32_t& s, float lo, float hi) { return lo + (hi - lo) * unit_rand(s); }
+inline float pole(float hz) { return 1.f - std::exp(static_cast<float>(-k_two_pi * hz / k_sample_rate)); }
+inline float decay_per_sample(float r) { return std::exp(-6.9078f / (r * k_sample_rate)); }
+
+/// A rifle round, @p delay samples from now. Distance dulls and quietens it.
+battle_state::shot make_crack(const battle_def& d, std::uint32_t& rng, float g, std::uint32_t delay)
+{
+    battle_state::shot s;
+    const float dist = lerp_rand(rng, d.distance_lo, d.distance_hi);
+    const float lp   = lerp_rand(rng, d.crack_lp_lo, d.crack_lp_hi) * (1.f - 0.55f * dist);
+    const float cr   = lerp_rand(rng, d.crack_r_lo, d.crack_r_hi);
+    const float tr   = lerp_rand(rng, d.tail_r_lo, d.tail_r_hi);
+    s.at        = delay;
+    s.g         = g * (1.f - 0.65f * dist) * lerp_rand(rng, 0.7f, 1.f);
+    s.crack_dec = decay_per_sample(cr);
+    s.tail_dec  = decay_per_sample(tr);
+    s.tail_g    = d.tail_g * (0.6f + 0.8f * dist); // far off, more of a shot is its echo
+    s.a_lp      = pole(std::max(200.f, lp));
+    s.a_hp      = pole(d.crack_hp);
+    s.a_tail    = pole(d.tail_lp * (1.f - 0.4f * dist));
+    s.len       = static_cast<std::uint32_t>(std::max(cr, tr) * k_sample_rate);
+    return s;
+}
+
+battle_state::shot make_boom(const battle_def& d, std::uint32_t& rng)
+{
+    battle_state::shot s;
+    const float r = lerp_rand(rng, d.art_r_lo, d.art_r_hi);
+    s.boom      = true;
+    s.g         = d.art_g * lerp_rand(rng, 0.5f, 1.f);
+    s.crack_dec = decay_per_sample(r);
+    s.a_lp      = pole(d.art_lp * lerp_rand(rng, 0.7f, 1.3f));
+    s.thump_dec = decay_per_sample(d.thump_r);
+    s.len       = static_cast<std::uint32_t>(std::max(r, d.thump_r) * k_sample_rate);
+    return s;
+}
+} // namespace
+
+float battle_sample(const battle_def& d, battle_state& st, float intensity)
+{
+    if (d.gain <= 0.f)
+        return 0.f;
+    // New shots: a Poisson stream per kind, scaled by how much fighting there is.
+    if (intensity > 0.f && st.shots.size() < 64)
+    {
+        const float per = intensity / float(k_sample_rate);
+        if (unit_rand(st.rng) < d.rifle_rate * per)
+            st.shots.push_back(make_crack(d, st.rng, d.rifle_g, 0));
+        if (unit_rand(st.rng) < d.mg_rate * per)
+        {
+            const int n = d.mg_shots_lo + int(unit_rand(st.rng) * float(d.mg_shots_hi - d.mg_shots_lo + 1));
+            const float dist_g = lerp_rand(st.rng, 0.5f, 1.f); // one gun: one distance for the burst
+            std::uint32_t at = 0;
+            for (int i = 0; i < n && st.shots.size() < 64; ++i)
+            {
+                st.shots.push_back(make_crack(d, st.rng, d.mg_g * dist_g, at));
+                at += static_cast<std::uint32_t>(d.mg_gap * lerp_rand(st.rng, 0.85f, 1.15f) * k_sample_rate);
+            }
+        }
+        if (unit_rand(st.rng) < d.art_rate * per)
+            st.shots.push_back(make_boom(d, st.rng));
+    }
+
+    float out = 0.f;
+    for (battle_state::shot& s : st.shots)
+    {
+        if (s.at > 0) { --s.at; continue; }
+        const float n = next_noise(st.rng);
+        if (s.boom)
+        {
+            s.y_lp += s.a_lp * (n - s.y_lp);
+            const double f = d.thump_f * (0.7 + 0.3 * double(s.env_th));
+            s.phase += k_two_pi * f / k_sample_rate;
+            out += s.g * (3.f * s.env_c * s.y_lp + 0.6f * s.env_th * float(std::sin(s.phase)));
+            s.env_c  *= s.crack_dec;
+            s.env_th *= s.thump_dec;
+        }
+        else
+        {
+            // The crack: noise low-passed, then its lows removed (no drum body); the tail: a
+            // duller copy that rings longer.
+            s.y_lp += s.a_lp * (n - s.y_lp);
+            s.y_hp += s.a_hp * (s.y_lp - s.y_hp);
+            s.y_tail += s.a_tail * (n - s.y_tail);
+            out += s.g * (s.env_c * (s.y_lp - s.y_hp) * 2.f + s.tail_g * s.env_t * s.y_tail * 2.f);
+            s.env_c *= s.crack_dec;
+            s.env_t *= s.tail_dec;
+        }
+        ++s.k;
+    }
+    st.shots.erase(std::remove_if(st.shots.begin(), st.shots.end(),
+                                  [](const battle_state::shot& s) { return s.at == 0 && s.k >= s.len; }),
+                   st.shots.end());
+
+    // The rumble: two poles of low noise, swelling slowly.
+    const float a = pole(d.rumble_lp);
+    st.rumble_y  += a * (next_noise(st.rng) - st.rumble_y);
+    st.rumble_y2 += a * (st.rumble_y - st.rumble_y2);
+    const double t = double(st.k++) / k_sample_rate;
+    const float swell = 0.75f + 0.25f * float(std::sin(k_two_pi * d.rumble_lfo * t));
+    out += d.rumble_g * 6.f * swell * st.rumble_y2 * std::min(1.f, intensity * 2.f);
+    return out * d.gain;
 }
 
 } // namespace audio

@@ -10,6 +10,8 @@
 #include "world/space_units.hpp"
 
 #include <imgui.h>
+
+#include <algorithm>
 #include <imgui_internal.h>
 
 #include <algorithm>
@@ -149,27 +151,16 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
     for (auto it = m_wars.begin(); it != m_wars.end();)
         it = w.wars.count(*it) ? std::next(it) : m_wars.erase(it);
 
-    // ---- Battles: a longer cue WHILE the player's battles are fought (Ben, 2026-11-27,
-    //      replacing the cue as one begins). Plays as the first is on the canvas and time
-    //      runs, then once every k_battle_period_ms of wall clock while any lasts; won and
-    //      lost stay silent (Ben, 2026-11-22). Wall clock, so the pace is the same at every
-    //      speed, and the merge window never stacks it.
-    constexpr std::uint64_t k_battle_period_ms = 5000;
-    bool fighting = false;
-    if (me != null_entity && f.speed > 0)
+    // ---- Battles: continuous gunfire WHILE the player's battles are fought on the canvas
+    //      with time running (Ben, 2026-11-27) - the mixer's battle layer, not a repeated
+    //      clip. More battles, more fire: one battle plays at 0.5, four or more at full.
+    //      Won and lost stay silent (Ben, 2026-11-22).
+    int fighting = 0;
+    if (me != null_entity && f.speed > 0 && !ui.show_system_menu)
         for (const active_battle& b : w.battles)
             if ((b.attacker == me || b.defender == me) && on_canvas(w, ui, tile_body(w, b.tile)))
-            {
-                fighting = true;
-                break;
-            }
-    if (!fighting)
-        m_battle_ms = 0;
-    else if (m_battle_ms == 0 || now_ms - m_battle_ms >= k_battle_period_ms)
-    {
-        fire("battle_fought");
-        m_battle_ms = now_ms == 0 ? 1 : now_ms;
-    }
+                ++fighting;
+    mx.set_battle(fighting == 0 ? 0.f : std::min(1.f, 0.5f + 0.5f * float(fighting - 1) / 3.f));
 
     // ---- Once a day: construction, stalls, research, space --------------------------------
     bool stall_fired = false;

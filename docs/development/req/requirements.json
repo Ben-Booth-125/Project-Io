@@ -9311,6 +9311,24 @@
      "evidence": "A live look is owed."
     }
    ]
+  },
+  {
+   "brief": "gunfire-layer",
+   "title": "BL-1767 - Continuous gunfire while battles are fought (SOUND.md § 3)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "While the player's battles are fought on the canvas with time running, gunfire plays continuously, without a repeating clip or a drum-like body; it fades out when the fighting stops.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Release build passes. A live listen is owed."
+    }
+   ]
   }
  ]
 }
