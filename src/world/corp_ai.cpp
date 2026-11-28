@@ -1617,14 +1617,13 @@ bool goals_all_taken(const world& w, const std::vector<uint32_t>& goals, entity_
 /// BL-1540: does either of the pair occupy ground of the other on @p body?
 bool pair_holds_ground(const world& w, entity_id a, entity_id b, entity_id body)
 {
-    for (const auto& [tile, occupier] : w.tile_occupier)
+    for (const auto& [tile, rightful] : w.tile_rightful_owner) // BL-1772: the occupier owns it now
     {
+        const entity_id occupier = w.tile_controller(tile);
         if (occupier != a && occupier != b)
             continue;
-        const auto own = w.tile_to_nation.find(tile);
         const auto tit = w.tiles.find(tile);
-        if (own != w.tile_to_nation.end() && own->second == (occupier == a ? b : a) && tit != w.tiles.end()
-            && tit->second.body == body)
+        if (rightful == (occupier == a ? b : a) && tit != w.tiles.end() && tit->second.body == body)
             return true;
     }
     return false;

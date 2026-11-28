@@ -2246,11 +2246,14 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     // provenance. Every occupied tile ascending, as (tile, occupier).
     if (version >= k_world_save_version_occupation)
     {
-        w_u32(out, static_cast<uint32_t>(w.tile_occupier.size()));
-        for (const auto& [tile, occupier] : w.tile_occupier)
+        // BL-1772 (v104): the pair is (tile, rightful owner); the owner is the occupier.
+        // An older stream named the occupier over the rightful owner's ground: only
+        // `write_world_snapshot_pre_occupier_owns` writes one, from a world it shaped so.
+        w_u32(out, static_cast<uint32_t>(w.tile_rightful_owner.size()));
+        for (const auto& [tile, value] : w.tile_rightful_owner)
         {
             w_id(out, tile);
-            w_id(out, occupier);
+            w_id(out, value);
         }
     }
 
@@ -3448,6 +3451,26 @@ std::size_t world_save_defend_section_bytes(const world& w)
     return 4 + 12 * n + 4 + 8 * heads;
 }
 
+void write_world_snapshot_pre_occupier_owns(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1772): the v103 stream shape. Every occupied tile is handed
+    // back to its rightful owner in a copy, buildings and all, and its pair names the
+    // occupier - the world as v103 held it.
+    world c = w;
+    std::map<entity_id, entity_id> occupier;
+    std::map<std::pair<entity_id, entity_id>, std::vector<entity_id>> home;
+    for (const auto& [tile, rightful] : c.tile_rightful_owner)
+    {
+        occupier[tile] = c.tile_controller(tile);
+        home[{ c.tile_controller(tile), rightful }].push_back(tile);
+    }
+    c.tile_rightful_owner.clear();
+    for (const auto& [pair, tiles] : home) // keys stay as v103 held them: on this same map
+        transfer_tiles(c, pair.first, pair.second, tiles, /*reanchor_first=*/false);
+    c.tile_rightful_owner = occupier;
+    write_world_snapshot_at(c, out, k_world_save_version_pre_occupier_owns);
+}
+
 void write_world_snapshot_pre_occupation(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1502): the v77 stream shape - no occupation section.
@@ -3456,7 +3479,7 @@ void write_world_snapshot_pre_occupation(const world& w, std::ostream& out)
 
 std::size_t world_save_occupation_section_bytes(const world& w)
 {
-    return 4 + 8 * w.tile_occupier.size();
+    return 4 + 8 * w.tile_rightful_owner.size();
 }
 
 void write_world_snapshot_pre_research_books(const world& w, std::ostream& out)
@@ -3961,7 +3984,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1712: v99 (the trimmed tree) adds no section. BL-1678: v100 appends the unit stocks.
     // BL-1737: v101 appends the army groups. BL-1748: v102 appends the class-sized units.
     // BL-1749: v103 appends the sub-units and the day records.
-    static_assert(world_save_version == k_world_save_version_sub_units
+    // BL-1772: v104 adds no section (v78's occupation section changes meaning).
+    static_assert(world_save_version == k_world_save_version_occupier_owns
+                      && k_world_save_version_occupier_owns == k_world_save_version_sub_units + 1
                       && k_world_save_version_sub_units == k_world_save_version_land_establishment + 1
                       && k_world_save_version_land_establishment == k_world_save_version_army_groups + 1
                       && k_world_save_version_army_groups == k_world_save_version_unit_stocks + 1
@@ -4060,6 +4085,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_army_groups // BL-1737: v100, no army groups
             && version != k_world_save_version_pre_land_establishment // BL-1748: v101, the old establishment
             && version != k_world_save_version_pre_sub_units // BL-1749: v102, no unit has fought in sub-units
+            && version != k_world_save_version_pre_occupier_owns // BL-1772: v103, the occupier over the owner's ground
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -5853,21 +5879,38 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         uint32_t count = 0;
         if (!r_u32(in, count) || count > s.tiles.size())
             return false;
+        // BL-1772: from v104 the pair is (tile, rightful owner) over the occupier's ground;
+        // before it, (tile, occupier) over the rightful owner's, moved below.
+        const bool owns = version >= k_world_save_version_occupier_owns;
+        std::map<std::pair<entity_id, entity_id>, std::vector<entity_id>> legacy; // (owner, occupier)
+        entity_id last = null_entity;
         for (uint32_t k = 0; k < count; ++k)
         {
-            entity_id tile = null_entity, occupier = null_entity;
-            if (!r_id(in, tile) || !r_id(in, occupier))
+            entity_id tile = null_entity, other = null_entity;
+            if (!r_id(in, tile) || !r_id(in, other))
                 return false;
             const auto own = s.tile_to_nation.find(tile);
             const auto occupied_tile = s.tiles.find(tile); // water is taken only where a road crosses it
             if (occupied_tile == s.tiles.end()
                 || (is_water(occupied_tile->second.substrate) && !tile_has_road(occupied_tile->second))
-                || own == s.tile_to_nation.end() || own->second == occupier
-                || s.nations.count(occupier) == 0
-                || !at_war(s, occupier, own->second) // BL-1706: across in a war
-                || (!s.tile_occupier.empty() && !(s.tile_occupier.rbegin()->first < tile)))
+                || own == s.tile_to_nation.end() || own->second == other
+                || s.nations.count(other) == 0
+                || !at_war(s, other, own->second) // BL-1706: across in a war
+                || (k > 0 && !(last < tile)))
                 return false;
-            s.tile_occupier.emplace(tile, occupier);
+            last = tile;
+            if (owns)
+                s.tile_rightful_owner.emplace(tile, other);
+            else
+                legacy[{ own->second, other }].push_back(tile);
+        }
+        for (const auto& [pair, tiles] : legacy) // ascending (owner, occupier), tiles ascending
+        {
+            for (const entity_id tile : tiles)
+                s.tile_rightful_owner.emplace(tile, pair.first);
+            // No re-anchor: a v103 front key already sat on the map as it now stands
+            // (owner or occupier), so the stored keys and orders carry over untouched.
+            transfer_tiles(s, pair.first, pair.second, tiles, /*reanchor_first=*/false);
         }
 
         // The front keys held back above: each is a tile its nation holds, or one with a
@@ -5922,11 +5965,13 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             const auto& rows = unit_roster_table();
             const auto post_tile = s.tiles.find(post);
             const auto post_own  = s.tile_to_nation.find(post);
+            // BL-1772: a post its nation holds, or one it is the rightful owner of (an enemy
+            // occupies it) - `end_lost_defend_posts`' own test.
             if (uit->second.type >= rows.size()
                 || (rows[uit->second.type].domains & domain_bit(traversal_domain::land)) == 0
                 || uit->second.front != null_entity
                 || post_tile == s.tiles.end() || post_own == s.tile_to_nation.end()
-                || post_own->second != uit->second.owner
+                || (post_own->second != uit->second.owner && s.tile_legal_owner(post) != uit->second.owner)
                 || (is_water(post_tile->second.substrate) && !tile_has_road(post_tile->second)))
                 return false;
             prev = uid;

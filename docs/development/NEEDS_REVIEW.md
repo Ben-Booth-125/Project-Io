@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*134 entries — 73 open, 61 resolved.*
+*135 entries — 74 open, 61 resolved.*
 
 ---
 
@@ -819,6 +819,20 @@ You ruled: a seeded draw picks each shot's target among the enemy's in-line sub-
 > **Recommendation:** Keep both as built: they are the legible readings, and the harness rows (campaign_battle C10m, battle_engagement B24c, B24f) will move with either change.
 
 *Files: `docs/military/MILITARY.md`, `src/world/campaign_battle.cpp`, `src/world/battle_system.cpp`*
+
+### NR-1275 — A capital taken at war moves, and does not move back at peace
+*decision · raised 2026-11-28 · from BL-1772 (occupier owns ground)*
+
+Occupation now moves ground through the cession's transfer, so a nation whose capital tile is occupied moves its capital the way a ceded capital does: to its remaining province with the largest population centre, its free hub with it. When the tile goes home at peace, the capital stays where it moved. I took that as the simplest reading.
+
+**Why it matters.** Losing the capital is now a real, lasting cost of being overrun. If you want it to snap back at peace, the transfer needs a restore step for the generation capital and its hub.
+
+- A: it stays where it moved (as built)
+- B: it returns to its old tile at peace, hub and all
+
+> **Recommendation:** A
+
+*Files: `src/world/war.cpp`*
 
 ---
 

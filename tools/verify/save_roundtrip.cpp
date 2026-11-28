@@ -2321,7 +2321,8 @@ int main()
         // and v88 is read as its strict prefix; every PG size below adds that section.
         // The space merge: today is v93 (every space section after the missiles); v89 is read
         // as its prefix less the space sections.
-        static_assert(world_save_version == k_world_save_version_sub_units && k_world_save_version_sub_units == 103 // BL-1749: the sub-units and day records
+        static_assert(world_save_version == k_world_save_version_occupier_owns && k_world_save_version_occupier_owns == 104 // BL-1772: the occupier owns taken ground, no section
+                          && k_world_save_version_sub_units == 103 // BL-1749: the sub-units and day records
                           && k_world_save_version_land_establishment == 102 // BL-1748: the class-sized units
                           && k_world_save_version_army_groups == 101 // BL-1737: the army groups, after the stocks
                           && k_world_save_version_unit_stocks == 100 // BL-1678: the unit stocks, after the names
@@ -2425,7 +2426,7 @@ int main()
 
         // The space merge gave v84..v87 and v90..v92 the space line's layouts, so no version
         // in 81..93 is unclaimed any more; a stream stamped past today is refused.
-        for (const uint32_t v : {104u, 105u}) // BL-1749: v103 is today (the sub-units); BL-1748: v102 is today (class-sized units); BL-1737: v101 is today (the army groups); BL-1678: v100 is today (the stocks are bought); BL-1712: v99 the tree trim; BL-1708: v98 the names; BL-1706: v97 the sides
+        for (const uint32_t v : {105u, 106u}) // BL-1772: v104 is today (the occupier owns taken ground); BL-1749: v103 the sub-units (the sub-units); BL-1748: v102 is today (class-sized units); BL-1737: v101 is today (the army groups); BL-1678: v100 is today (the stocks are bought); BL-1712: v99 the tree trim; BL-1708: v98 the names; BL-1706: v97 the sides
         {
             std::string other = b88;
             std::memcpy(&other[4], &v, sizeof v);
@@ -2444,7 +2445,7 @@ int main()
     {
         // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
         // monthly tick), so today's stream is v93's layout.
-        static_assert(world_save_version == 103 /* BL-1749: v103 the sub-units; BL-1748: v102 the class-sized units; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
+        static_assert(world_save_version == 104 /* BL-1772: v104 the occupier owns taken ground, no section; BL-1749: v103 the sub-units; BL-1748: v102 the class-sized units; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
                           && k_world_save_version_pre_space_merge == 89,
                       "PH pins v93 as the space merge over main's v89");
         static_assert(world_stream_is_space_line(84) && world_stream_is_space_line(87)
@@ -2498,7 +2499,7 @@ int main()
     // strict prefix and reads as a world with no group; a malformed section is refused whole.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_sub_units
+        static_assert(world_save_version == k_world_save_version_occupier_owns /* BL-1772: no section */
                           && k_world_save_version_pre_army_groups == 100
                           && world_stream_has_army_groups(101) && !world_stream_has_army_groups(100),
                       "PJ pins v101 as the army groups over v100");
@@ -2624,7 +2625,7 @@ int main()
     // and reads with neither; a malformed record refuses the stream whole.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_sub_units
+        static_assert(world_save_version == k_world_save_version_occupier_owns /* BL-1772: no section */ && k_world_save_version_sub_units == 103
                           && k_world_save_version_pre_sub_units == 102
                           && world_stream_has_sub_units(103) && !world_stream_has_sub_units(102),
                       "PL pins v103 as the sub-units over v102");

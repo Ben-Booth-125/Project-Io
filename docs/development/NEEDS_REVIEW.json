@@ -2421,6 +2421,25 @@
     "docs/military/MILITARY.md"
    ],
    "resolution": "Ben, 2026-11-27: (b) - 'March back aboard'. Done as BL-1770 (surf back aboard): a right-click on the units' own water."
+  },
+  {
+   "id": "NR-1275",
+   "title": "A capital taken at war moves, and does not move back at peace",
+   "raised": "2026-11-28",
+   "kind": "decision",
+   "status": "open",
+   "source": "BL-1772 (occupier owns ground)",
+   "what": "Occupation now moves ground through the cession's transfer, so a nation whose capital tile is occupied moves its capital the way a ceded capital does: to its remaining province with the largest population centre, its free hub with it. When the tile goes home at peace, the capital stays where it moved. I took that as the simplest reading.",
+   "why_it_matters": "Losing the capital is now a real, lasting cost of being overrun. If you want it to snap back at peace, the transfer needs a restore step for the generation capital and its hub.",
+   "options": [
+    "A: it stays where it moved (as built)",
+    "B: it returns to its old tile at peace, hub and all"
+   ],
+   "recommendation": "A",
+   "files": [
+    "src/world/war.cpp"
+   ],
+   "resolution": null
   }
  ]
 }

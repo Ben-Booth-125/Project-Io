@@ -9463,6 +9463,56 @@
      "evidence": "stat_grid_rival_sighted capture shows the rival counter barred (2026-11-28); a live look is owed."
     }
    ]
+  },
+  {
+   "brief": "occupier-owns-ground",
+   "title": "BL-1772 - Taken ground belongs to the occupier for the war (MILITARY.md § Occupation)",
+   "difficulty": 3,
+   "importance": "A",
+   "evaluated_difficulty": 3,
+   "status": "open",
+   "written": "2026-11-28",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "An occupied tile passes to its occupier through the cession's transfer - buildings, track, tile lists - with its rightful owner remembered; a rightful owner re-entering frees it.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-28",
+     "evidence": "fronts F11a-q, F14, F15; war_fix W4a/W4c; sea_theatre L21-L23 (2026-11-28)"
+    },
+    {
+     "id": "R2",
+     "text": "Buildings on taken ground work for the occupier: production, research, musters; the rightful owner's musters at a captured base drop.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-28",
+     "evidence": "war_fix W3a-f (research, musters, production for the occupier) (2026-11-28)"
+    },
+    {
+     "id": "R3",
+     "text": "At peace every occupied tile not ceded goes home with every building on it; the occupier's units walk off it.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-28",
+     "evidence": "fronts F11p; war_fix W5a-g (ground and defend orders at peace) (2026-11-28)"
+    },
+    {
+     "id": "R4",
+     "text": "The occupation record round-trips the save (v104); a v103 stream's occupation is moved to its occupier on read.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-28",
+     "evidence": "fronts F11i-n, F11r (v103 read: owners, buildings, front keys, orders); save_roundtrip PG/PH/PJ/PL; war_bodies W9b (2026-11-28)"
+    },
+    {
+     "id": "R5",
+     "text": "In play, an army pushing into enemy ground stays fed on the occupied roads, captured buildings show as the occupier's, and the occupier can build there.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live look is owed."
+    }
+   ]
   }
  ]
 }

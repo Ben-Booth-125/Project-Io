@@ -2059,8 +2059,7 @@ void advance_musters_days(world& w, int days, int raised_day_stamp)
         // ground, but another nation's stack may be marching through it. The
         // finished muster waits — at zero days, so it completes the first tick the
         // tile is clear — rather than raise a unit onto a foreign stack.
-        // MILITARY.md § Occupation: nor onto its own ground an enemy holds, stack or no stack.
-        bool foreign = w.tile_occupied(bit->second.tile);
+        bool foreign = false;
         for (const auto& [uid, u] : w.units) // a test: the walk order cannot matter
             foreign = foreign || (u.count > 0 && u.position == bit->second.tile && u.owner != m.owner);
         if (foreign)
@@ -2193,7 +2192,7 @@ void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, econ
                 continue;
             building_component& b = bit->second;
             if (b.type != building_type::launchpad || b.ticks_remaining > 0 || b.decommissioned
-                || b.state_idle || !(b.workforce_assigned > 0.0f) || w.tile_occupied(b.tile))
+                || b.state_idle || !(b.workforce_assigned > 0.0f))
                 continue;
             const float room = cap - b.boost;
             if (!(room > 0.0f))
@@ -3017,8 +3016,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                     continue;
                 const building_component& b = bit->second;
                 if (b.decommissioned || b.ticks_remaining > 0 || b.state_idle
-                    || b.type != building_type::processing_facility
-                    || w.tile_occupied(b.tile)) // BL-1502: no output, so no claim on a shelf
+                    || b.type != building_type::processing_facility)
                     continue;
                 const entity_id body = building_body(w, b);
                 const recipe* rcp = reg.get_recipe(b.recipe);
@@ -3088,10 +3086,8 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             // Still under construction — no production yet (playtest patch, 2026-07-06).
             if (b.ticks_remaining > 0)
                 continue;
-            // BL-1502 (MILITARY.md § Occupation): an occupied tile's output is denied to
-            // its owner and not gained by the occupier. It stands; it only makes nothing.
-            if (w.tile_occupied(b.tile))
-                continue;
+            // BL-1772 (MILITARY.md § Occupation; Ben, 2026-11-28): a building on taken ground
+            // is the occupier's and produces for it, as any of its own does.
 
             switch (b.type)
             {

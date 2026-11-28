@@ -1,5 +1,15 @@
 # REFINED — active worklist
 
+## BL-1772 (occupier owns ground) — opened 2026-11-28
+
+Ben, 2026-11-28: taken land belongs to the occupier - LP on occupied roads, captured buildings produce
+for it, it may build there; at peace the ground goes home, buildings and all. Requirements: occupier-owns-ground.
+
+- [x] MILITARY.md § Occupation, RELATIONS.md § 7, LOGISTICS.md written first.
+- [x] transfer_tiles out of cede_provinces; occupation, peace, elimination through it; denials removed; save v104.
+- [x] Harness rows restated and swept; war_saturated scenario; cold review fixes (v103 front keys, defend posts).
+- [ ] Live look.
+
 ## BL-1771 (unit sighting) — opened 2026-11-27
 
 Ben, 2026-11-27: a unit adjacent to an enemy shows its strength, morale and readiness on the card.

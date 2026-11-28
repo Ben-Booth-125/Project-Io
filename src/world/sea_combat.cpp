@@ -202,8 +202,7 @@ void neighbour_cells(int gx, int gy, int gw, int gh, int (&out)[6])
 /// BL-1531: who holds port @p bid now: its occupier, else its owner.
 entity_id port_holder(const world& w, entity_id bid)
 {
-    const auto taken = w.tile_occupier.find(w.buildings.at(bid).tile);
-    return taken != w.tile_occupier.end() ? taken->second : owner_nation_of(w, bid);
+    return owner_nation_of(w, bid); // BL-1772: a taken port is its occupier's building
 }
 
 bool is_sea_tile_id(const world& w, entity_id t)
@@ -898,8 +897,7 @@ corp_command_result embark_check(const world& w, const recipe_registry& reg, ent
     if (port == null_entity)
         return corp_command_result::rejected_placement;
     const building_component& b = w.buildings.at(port);
-    if (w.closed_ports.count(b.tile) != 0 || port_mouth_tile(w, port) != s.tile
-        || w.tile_occupier.count(b.tile) != 0) // an enemy holds it
+    if (w.closed_ports.count(b.tile) != 0 || port_mouth_tile(w, port) != s.tile) // BL-1772: a taken port is no longer the nation's
         return corp_command_result::rejected_placement;
     return corp_command_result::applied;
 }

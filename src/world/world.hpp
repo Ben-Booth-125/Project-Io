@@ -1047,28 +1047,36 @@ struct world
         ++territory_generation; // BL-1427: the front cache reads it
     }
 
-    /// BL-1502 (MILITARY.md § Occupation; Ben, 2026-11-05): who occupies each tile, by
-    /// tile, ascending. Only tiles an enemy holds appear. Legal ownership stays in
-    /// `tile_to_nation`; a front derives from owner OR occupier. Every entry names an
-    /// occupier at war with the tile's owner (`occupy_on_entry`, `clear_occupation_at_peace`;
-    /// the snapshot reader refuses anything else). Saved (v78), hashed when non-empty.
-    std::map<entity_id, entity_id> tile_occupier;
+    /// BL-1772 (MILITARY.md § Occupation; Ben, 2026-11-28): the RIGHTFUL OWNER of every
+    /// occupied tile, by tile, ascending. Taken ground belongs to its occupier for the war:
+    /// `tile_to_nation` names the occupier (`transfer_tiles`, war.hpp), and only this record
+    /// tells occupied ground from owned ground. Every entry names a rightful owner other than
+    /// the tile's owner and at war with it (`occupy_on_entry`, `clear_occupation_at_peace`;
+    /// the snapshot reader refuses anything else). Saved (v104), hashed when non-empty.
+    std::map<entity_id, entity_id> tile_rightful_owner;
 
-    /// The tile's occupier, else its owner, else null_entity: the map a front reads.
-    /// Anything asking who OWNS a tile still reads `tile_to_nation`.
+    /// The tile's holder - its owner, which an occupier now is - else null_entity: the
+    /// map a front reads.
     entity_id tile_controller(entity_id tile) const
     {
-        if (!tile_occupier.empty())
-            if (const auto it = tile_occupier.find(tile); it != tile_occupier.end())
-                return it->second;
         const auto it = tile_to_nation.find(tile);
         return it != tile_to_nation.end() ? it->second : null_entity;
     }
 
-    /// Is this tile held against its owner? Its output is denied (MILITARY.md § Occupation).
+    /// The nation a tile goes home to at peace: its rightful owner if it is occupied,
+    /// else its owner. What a war asks about ground (a goal, being abroad) reads this.
+    entity_id tile_legal_owner(entity_id tile) const
+    {
+        if (!tile_rightful_owner.empty())
+            if (const auto it = tile_rightful_owner.find(tile); it != tile_rightful_owner.end())
+                return it->second;
+        return tile_controller(tile);
+    }
+
+    /// Is this tile held against its rightful owner (MILITARY.md § Occupation)?
     bool tile_occupied(entity_id tile) const
     {
-        return !tile_occupier.empty() && tile_occupier.find(tile) != tile_occupier.end();
+        return !tile_rightful_owner.empty() && tile_rightful_owner.find(tile) != tile_rightful_owner.end();
     }
 
     /// Per-body NEAREST LOGISTIC POINT ANCHOR (BL-1117) — see lp_anchor_field. A

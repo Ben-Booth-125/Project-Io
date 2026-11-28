@@ -1955,19 +1955,43 @@ war score. Battle state survives a save under BL-536 (world snapshot save).
 
 ### Occupation (Ben, 2026-11-05)
 
-**Legal ownership still moves only at a ceding peace; the front moves with the army.** At war, a
-unit that marches past a front **occupies** the ground it enters. `tile_to_nation` does not change.
-An occupation layer records who occupies each tile, and a front derives from **owner or occupier**,
-so a push moves the front and can keep going. Occupation clears at peace: a ceded province keeps its
-new owner (`../politics/RELATIONS.md` § 7) and every other tile returns to its owner. Battles work
-as they did, and the province holder stays the narrower military fact above.
+**Taken ground belongs to the occupier (Ben, 2026-11-28).** At war, a unit that marches past a
+front **occupies** the ground it enters, and the tile passes to the occupier for as long as the war
+lasts: `tile_to_nation` moves, and with it everything the ground decides, exactly as a cession moves
+it (`../politics/RELATIONS.md` § 7) — the map colour, the province's ground, the market catchment,
+the population centre, the buildings on it, its track, and what every AI reads. The tile's
+**rightful owner** is remembered beside it, and only that record tells occupied ground from owned
+ground. A front derives from the owner, which is now the occupier, so a push moves the front and can
+keep going. Battles work as they did, and the province holder stays the narrower military fact
+above: the war score reads it, never the tile.
 
-**The details (Ben, 2026-11-07).** An empty tile is occupied on entry. An occupied
-tile's output is denied to its owner and not gained by the occupier; the owner still pays its wages.
-Occupation needs a war: a bare hostility, unanswered by a declaration, occupies nothing. The occupier
-is always at war with the tile's owner. An owner re-entering its own ground frees it. A third party at
-war only with the occupier hands the tile back to its owner rather than taking it. Water is taken only
-where a road or bridge crosses it; a naval row takes nothing.
+What follows from the ground being the occupier's:
+
+- **Logistic Points reach occupied roads.** The occupier's sources reach the ground it took as they
+  reach any of its own, and a source it captured — a hub, a station, a port — now runs for it. The
+  rightful owner's points end at the front, so occupied roads carry only the occupier's (Ben,
+  2026-11-28). An army is fed as far as its nation's network follows it, and a hub built on taken
+  ground carries the network further (`../economy/LOGISTICS.md` § Logistic Points).
+- **A captured building produces for the occupier.** It is the occupier's building: the occupier
+  pays its wages from its treasury, the local population staffs it as before, and its output goes onto
+  the occupier's shelf (Ben, 2026-11-28).
+- **The occupier may build on taken ground**, under the placement rules for its own ground.
+
+**At peace, the ground goes home (Ben, 2026-11-28).** A ceded province keeps its new owner. Every
+other occupied tile returns to its rightful owner **with every building on it**, those the occupier
+built included, and its track, through the same transfer. The occupier's units on returned ground
+withdraw by the retreat rule. A capital on taken ground moves as a ceded capital does, to the nation's
+remaining province with the largest population centre, and stays there when its old tile goes home. A
+defend order on a post an enemy occupies stands, so the defender goes on trying to take its ground back;
+an order ends once its nation neither holds the post nor is its rightful owner (§ Defend province).
+
+**The details (Ben, 2026-11-07).** An empty tile is occupied on entry. Occupation needs a war: a bare
+hostility, unanswered by a declaration, occupies nothing. The occupier is always at war with the
+tile's rightful owner. A rightful owner re-entering its own ground frees it, and the ground is its own
+again. A third party at war only with the occupier hands the tile back to its rightful owner rather
+than taking it. Water is taken only where a road or bridge crosses it; a naval row takes nothing. A
+nation ended by a war hands its occupied ground back to the rightful owners before its own ground
+passes; ground it was rightful owner of, held by another, stays with whoever holds it.
 
 ### Dispatches and the card
 

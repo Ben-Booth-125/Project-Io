@@ -1040,7 +1040,8 @@ int withdraw_units(world& w, const std::vector<entity_id>& units, const std::vec
                 if (const auto tt = w.tiles.find(t);
                     tt != w.tiles.end() && here != w.tiles.end() && tt->second.body == here->second.body)
                     if (const auto own = w.tile_to_nation.find(t);
-                        own != w.tile_to_nation.end() && own->second == u.owner)
+                        own != w.tile_to_nation.end() && own->second == u.owner
+                        && !w.tile_occupied(t)) // BL-1772: taken ground is not home
                         home.push_back(t);
         }
         const std::function<int(entity_id)> homeward = [&](entity_id n) {

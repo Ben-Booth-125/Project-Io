@@ -1347,9 +1347,8 @@ research_buildings count_research_buildings(const world& w)
             // while it runs, so an idled one (state_idle) counts nothing either.
             if (b.ticks_remaining > 0 || b.decommissioned || b.state_idle || !(b.workforce_assigned > 0.0f))
                 continue;
-            // MILITARY.md § Occupation: an occupied tile's output is denied to its owner.
-            if (w.tile_occupied(b.tile))
-                continue;
+            // BL-1772 (MILITARY.md § Occupation): a building on taken ground counts for the
+            // occupier, whose ground it is - the tile's owner below.
             if (b.type == building_type::university)
             {
                 if (const auto tn = w.tile_to_nation.find(b.tile); tn != w.tile_to_nation.end())

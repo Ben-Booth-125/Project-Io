@@ -209,13 +209,14 @@ int main(int argc, char** argv)
                 battles.insert({ d.tile, d.attacker, d.defender });
                 men_battle += d.attacker_men_lost + d.defender_men_lost;
             }
-            for (const auto& [tile, occ] : w.tile_occupier)
-                occupations.insert({ tile, occ });
-            occupied_max = std::max(occupied_max, w.tile_occupier.size());
+            for (const auto& [tile, rightful] : w.tile_rightful_owner) // BL-1772: the occupier owns it
+                occupations.insert({ tile, w.tile_controller(tile) });
+            occupied_max = std::max(occupied_max, w.tile_rightful_owner.size());
             {
                 std::set<std::pair<entity_id, entity_id>> held_now;
-                for (const auto& [tile, occ] : w.tile_occupier)
+                for (const auto& [tile, rightful] : w.tile_rightful_owner)
                 {
+                    const entity_id occ = w.tile_controller(tile);
                     held_now.insert({ tile, occ });
                     reentered += held_last.count({ tile, occ }) == 0 && held_in_war.count({ tile, occ }) != 0 ? 1 : 0;
                 }

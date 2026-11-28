@@ -41,6 +41,30 @@
 #include <string>
 #include <vector>
 
+// BL-1772 (MILITARY.md § Occupation): occupy @p tile for @p by as `occupy_on_entry` does -
+// the ground passes through the cession's transfer, its rightful owner remembered - and
+// free it again, the ground going home.
+static void occupy(world& w, entity_id tile, entity_id by)
+{
+    const entity_id rightful = w.tile_legal_owner(tile);
+    if (rightful != by)
+        w.tile_rightful_owner[tile] = rightful;
+    else
+        w.tile_rightful_owner.erase(tile);
+    transfer_tiles(w, w.tile_controller(tile), by, { tile });
+    ++w.territory_generation;
+}
+[[maybe_unused]] static void free_ground(world& w, entity_id tile)
+{
+    const auto it = w.tile_rightful_owner.find(tile);
+    if (it == w.tile_rightful_owner.end())
+        return;
+    const entity_id rightful = it->second;
+    w.tile_rightful_owner.erase(it);
+    transfer_tiles(w, w.tile_controller(tile), rightful, { tile });
+    ++w.territory_generation;
+}
+
 namespace {
 
 /// The naval merge (world save v88): the sections a v88 stream writes AFTER the naval ones -
@@ -1818,7 +1842,7 @@ int main()
         for (int d = 0; d < 10 && f.w.units.count(u) == 0; ++d)
             (void)run_sea_day(f.w, reg, 210 + d);
         check(f.w.units.count(u) != 0 && f.w.units.at(u).position == shore, "L11 water held, it comes ashore on an empty coast");
-        check(f.w.tile_occupier.count(shore) == 0, "L11b a bare hostility occupies nothing");
+        check(!f.w.tile_occupied(shore), "L11b a bare hostility occupies nothing");
     }
     {
         // At war, an empty hostile coast is occupied on landing.
@@ -2086,14 +2110,13 @@ int main()
             war_record rec; rec.declarer = f.a; rec.defender = f.b;
             f.w.wars[{ std::min(f.a, f.b), std::max(f.a, f.b) }] = rec;
             check(occupy_on_entry(f.w, f.a, LAND_ROW, tile(f, 30, 3), batch), "L21c (fixture) the port is taken");
-            f.w.tile_occupier[tile(f, 30, 3)] = f.a;
             invalidate_logistics_caches(f.w);
             check(drawn(f, tile(f, 31, 3)), "L21d through the port it took, overseas supply works");
             // A blockade of its own does not shut the port it holds.
             add_on_station(f, f.a, f.a_port, DES, sea_mission::blockade, {7});
             refresh_closed_ports(f.w, reg);
             check(f.w.closed_ports.count(tile(f, 30, 3)) == 0, "L21e its own blockade does not close the port it took");
-            f.w.tile_occupier.erase(tile(f, 30, 3));
+            free_ground(f.w, tile(f, 30, 3));
             refresh_closed_ports(f.w, reg);
             check(f.w.closed_ports.count(tile(f, 30, 3)) == 1, "L21f (control) and does close it, not taken");
         }
@@ -2106,7 +2129,7 @@ int main()
             // A blockade reads the holder.
             fixture f; field(f, false);
             declare_hostile(f.w, f.b, f.a);
-            f.w.tile_occupier[tile(f, 30, 3)] = f.a;
+            occupy(f.w, tile(f, 30, 3), f.a);
             add_on_station(f, f.b, f.b_port, DES, sea_mission::blockade, {7});
             refresh_closed_ports(f.w, reg);
             check(f.w.closed_ports.count(tile(f, 30, 3)) == 1, "L22 its former owner's fleet closes a port it lost");
@@ -2116,7 +2139,7 @@ int main()
             fixture f; build(f);
             const entity_id ship = add_ship(f, f.a, f.a_port, TRA, 8, 3);
             const entity_id u = add_soldiers(f, f.a, 7, 3);
-            f.w.tile_occupier[tile(f, 7, 3)] = f.b;
+            occupy(f.w, tile(f, 7, 3), f.b);
             refused(f, [&] { return embark(f, reg, f.a, u, ship); }, corp_command_result::rejected_placement, "L23 an own port an enemy occupies loads nobody");
         }
         {

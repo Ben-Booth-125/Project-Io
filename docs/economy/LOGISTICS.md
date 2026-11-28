@@ -995,6 +995,12 @@ supplies nothing. This is what makes an outlying depot an *extension* of a netwo
 island. (Ben, 2026-10-21: "Logistics should centre on the capital for all." It replaces the
 market centre as the anchor; see the first of the four rules below.)
 
+**Occupied ground is the occupier's network (Ben, 2026-11-28).** A tile taken at war is the
+occupier's for the war (`../military/MILITARY.md` § Occupation), so its roads join the occupier's
+chain back to its capital, a source captured there runs for the occupier, and a hub the occupier builds
+there extends the chain further. The rightful owner's points stop at the front: none of its sources
+reaches ground another nation holds.
+
 **A request may be split across sources, in distance order.** Where the nearest source cannot fill
 it, the remainder comes from the next nearest that both reaches the tile and extends the chain, and
 so on. It supersedes the older "a draw lands on an anchor" rule in the superseded half below, which

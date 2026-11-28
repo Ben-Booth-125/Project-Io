@@ -916,7 +916,21 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// of v103 and is read too (`k_world_save_version_pre_sub_units`), as a world in which no
 /// unit has fought in sub-units (each reads levelled at its class's count) and no battle has
 /// a day record (v101 and older as well).
-inline constexpr uint32_t world_save_version = 103;
+/// **104 (BL-1772; MILITARY.md § Occupation, Ben 2026-11-28) - TAKEN GROUND BELONGS TO THE
+/// OCCUPIER.** No section is added: v78's occupation section now carries every occupied tile
+/// ascending as (tile, RIGHTFUL owner), the tile's owner in the stream being its occupier.
+/// Untrusted: each names a tile with an owner, a rightful owner that is a nation of the
+/// stream other than that owner, with an open war between the two; refused whole otherwise.
+/// v103 is read too (`k_world_save_version_pre_occupier_owns`), its pairs being (tile,
+/// occupier) over a rightful owner's ground: the reader moves each such tile to its occupier
+/// through `transfer_tiles` (war.hpp), buildings and all, as the occupation would today.
+inline constexpr uint32_t world_save_version = 104;
+
+/// BL-1772: the first version in which an occupier owns the ground it took (see above).
+inline constexpr uint32_t k_world_save_version_occupier_owns = 104;
+
+/// BL-1772: v103, whose occupation pairs name the occupier over the owner's ground.
+inline constexpr uint32_t k_world_save_version_pre_occupier_owns = k_world_save_version_occupier_owns - 1;
 
 /// BL-1637: the first version carrying the pad-boost section (see above).
 inline constexpr uint32_t k_world_save_version_launch_boost = 96;
@@ -1858,6 +1872,9 @@ void write_world_snapshot_pre_contributors(const world& w, std::ostream& out);
 
 /// VERIFICATION ONLY (BL-1502): the v77 stream shape, no occupation section.
 void write_world_snapshot_pre_occupation(const world& w, std::ostream& out);
+/// VERIFICATION ONLY (BL-1772): the v103 stream shape, each occupied tile back on its
+/// rightful owner's books and its pair naming the occupier.
+void write_world_snapshot_pre_occupier_owns(const world& w, std::ostream& out);
 
 /// VERIFICATION ONLY (BL-1504): the v78 stream shape, no defend-order section.
 void write_world_snapshot_pre_defend(const world& w, std::ostream& out);

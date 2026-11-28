@@ -501,6 +501,25 @@ war_result capitulate(world& w, const sentiment_params& p, entity_id nation, con
 void cede_provinces(world& w, entity_id from, entity_id to,
                     const std::vector<uint32_t>& provinces);
 
+/// THE GROUND CHANGES NATION (BL-1772; RELATIONS.md § 7, MILITARY.md § Occupation): the
+/// one transfer a cession and an occupation share. Every tile of @p tiles that @p from
+/// owns passes to @p to (ascending, through `set_tile_nation`), with both nations' tile
+/// lists and deposit profiles, every building of @p from's on it (into @p to's
+/// `state_assets`, in stored order), its track, a ceded capital (moved as `cede_provinces`
+/// says), musters at a base that passed (dropped), wings based there (rebased or
+/// disbanded); the logistics caches drop; then `end_lost_defend_posts`. Fronts are
+/// re-anchored FIRST, against the map before it moves (unless @p reanchor_first is false:
+/// an occupation batch re-anchored before its first write); the caller re-anchors after.
+/// Units do not move: a cession withdraws the loser's, a peace's own walk the occupier's.
+/// Touches no occupation record: the caller keeps `tile_rightful_owner`.
+void transfer_tiles(world& w, entity_id from, entity_id to, const std::vector<entity_id>& tiles,
+                    bool reanchor_first = true);
+
+/// BL-1504 / BL-1772: every defend order whose nation neither holds its post tile nor is
+/// that tile's rightful owner ends (a cession took it, or taken ground went home). An order
+/// on a post an enemy occupies stands: the defender goes on trying to take it back.
+void end_lost_defend_posts(world& w);
+
 /// True iff @p nation is a known nation that has ENDED (NATIONS.md § Elimination).
 bool nation_ended(const world& w, entity_id nation);
 

@@ -862,10 +862,9 @@ bool occupy_on_entry(world& w, entity_id nation, uint16_t type, entity_id tile, 
         return false; // a naval row takes no ground
     if (is_water(tit->second.substrate) && !tile_has_road(tit->second))
         return false; // water is not ground; a bridge is a road
-    const auto own = w.tile_to_nation.find(tile);
-    if (own == w.tile_to_nation.end() || own->second == null_entity)
-        return false; // no one's tile
     const entity_id holder = w.tile_controller(tile);
+    if (holder == null_entity)
+        return false; // no one's tile
     if (holder == nation || !at_war(w, nation, holder))
         return false;
     if (!batch_open)
@@ -873,30 +872,46 @@ bool occupy_on_entry(world& w, entity_id nation, uint16_t type, entity_id tile, 
         reanchor_fronts(w); // the old fronts, before the first write (fronts.hpp)
         batch_open = true;
     }
-    // The layer's one invariant: an occupier is at war with the tile's OWNER. A nation
-    // driving out a third party it has no war with the owner of hands the tile home.
-    if (nation != own->second && at_war(w, nation, own->second))
-        w.tile_occupier[tile] = nation;
+    // BL-1772 (Ben, 2026-11-28): TAKEN GROUND BELONGS TO THE OCCUPIER. The tile passes to
+    // it through the cession's own transfer, its rightful owner remembered. The record's one
+    // invariant: an occupier is at war with the tile's RIGHTFUL owner, so a rightful owner
+    // re-entering frees its ground, and a nation driving out a third party it has no war
+    // with the rightful owner of hands the tile home.
+    const entity_id rightful = w.tile_legal_owner(tile);
+    if (nation != rightful && at_war(w, nation, rightful))
+    {
+        w.tile_rightful_owner[tile] = rightful;
+        transfer_tiles(w, holder, nation, { tile }, /*reanchor_first=*/false); // the batch did
+    }
     else
-        w.tile_occupier.erase(tile);
-    ++w.territory_generation; // the front cache reads it; ownership and catchment did not move
+    {
+        w.tile_rightful_owner.erase(tile);
+        transfer_tiles(w, holder, rightful, { tile }, /*reanchor_first=*/false);
+    }
+    ++w.territory_generation;
     return true;
 }
 
 void clear_occupation_at_peace(world& w)
 {
-    std::vector<entity_id> ending; // ascending: the map is
-    for (const auto& [tile, occupier] : w.tile_occupier)
+    // BL-1772 (Ben, 2026-11-28): AT PEACE THE GROUND GOES HOME, with every building on it,
+    // those the occupier built included, through the cession's own transfer. Grouped by
+    // (holder, rightful owner), ascending; each group's tiles ascending.
+    std::map<std::pair<entity_id, entity_id>, std::vector<entity_id>> home;
+    for (const auto& [tile, rightful] : w.tile_rightful_owner) // ascending: the map is
     {
-        const auto own = w.tile_to_nation.find(tile);
-        if (own == w.tile_to_nation.end() || !at_war(w, occupier, own->second))
-            ending.push_back(tile);
+        const entity_id holder = w.tile_controller(tile);
+        if (holder == null_entity || holder == rightful || !at_war(w, holder, rightful))
+            home[{ holder, rightful }].push_back(tile);
     }
-    if (ending.empty())
+    if (home.empty())
         return;
-    reanchor_fronts(w); // the old fronts, before the first erase (fronts.hpp)
-    for (const entity_id tile : ending)
-        w.tile_occupier.erase(tile);
+    reanchor_fronts(w); // the old fronts, before the first write (fronts.hpp)
+    for (const auto& [pair, tiles] : home)
+        for (const entity_id tile : tiles)
+            w.tile_rightful_owner.erase(tile);
+    for (const auto& [pair, tiles] : home)
+        transfer_tiles(w, pair.first, pair.second, tiles, /*reanchor_first=*/false); // done above
     ++w.territory_generation;
     reanchor_fronts(w);
 }
@@ -1224,12 +1239,13 @@ front_step advance_defenders(world& w, const recipe_registry& reg)
             continue;
         const entity_id nation = u.owner;
 
-        // A province with no ground of the nation's left ends the order (a cession).
+        // A province with no ground of the nation's left ends the order (a cession). Ground an
+        // enemy occupies is still its own to take back (BL-1772: the rightful owner's).
         const province* pr = w.provinces.find(u.defend_province);
         bool any_own = false;
         if (pr != nullptr)
             for (const entity_id t : pr->tiles)
-                if (const auto own = w.tile_to_nation.find(t); own != w.tile_to_nation.end() && own->second == nation)
+                if (w.tile_controller(t) == nation || w.tile_legal_owner(t) == nation)
                 {
                     any_own = true;
                     break;

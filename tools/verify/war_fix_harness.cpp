@@ -47,6 +47,30 @@
 #include <string>
 #include <vector>
 
+// BL-1772 (MILITARY.md § Occupation): occupy @p tile for @p by as `occupy_on_entry` does -
+// the ground passes through the cession's transfer, its rightful owner remembered - and
+// free it again, the ground going home.
+static void occupy(world& w, entity_id tile, entity_id by)
+{
+    const entity_id rightful = w.tile_legal_owner(tile);
+    if (rightful != by)
+        w.tile_rightful_owner[tile] = rightful;
+    else
+        w.tile_rightful_owner.erase(tile);
+    transfer_tiles(w, w.tile_controller(tile), by, { tile });
+    ++w.territory_generation;
+}
+[[maybe_unused]] static void free_ground(world& w, entity_id tile)
+{
+    const auto it = w.tile_rightful_owner.find(tile);
+    if (it == w.tile_rightful_owner.end())
+        return;
+    const entity_id rightful = it->second;
+    w.tile_rightful_owner.erase(it);
+    transfer_tiles(w, w.tile_controller(tile), rightful, { tile });
+    ++w.territory_generation;
+}
+
 namespace {
 
 int failures = 0, checks = 0;
@@ -343,7 +367,9 @@ int main()
     std::printf("=== war fixes ===\n");
 
     // -----------------------------------------------------------------------
-    std::printf("\nW3 - occupied ground makes nothing, raises nothing\n");
+    // BL-1772 (MILITARY.md § Occupation; Ben, 2026-11-28): taken ground is the occupier's,
+    // and so is every building on it - it works for the occupier, not for nobody.
+    std::printf("\nW3 - taken ground works for its occupier\n");
     {
         fixture f; build(f);
         open_war(f, f.B, f.A, f.at(1, 1));
@@ -352,40 +378,38 @@ int main()
         add_building(f, f.A, free_tile, building_type::university);
         add_building(f, f.A, held, building_type::research_institute);
         add_building(f, f.A, free_tile, building_type::research_institute);
-        f.w.tile_occupier[held] = f.B;
-        std::vector<research_accrual> rows;
-        advance_research(f.w, research_params{}, &rows);
-        int unis = -1, insts = -1;
-        for (const research_accrual& r : rows)
-            if (r.nation == f.A) { unis = r.universities; insts = r.institutes; }
-        check(unis == 1, "W3a a university on occupied ground counts for no research points");
-        check(insts == 1, "W3b nor does an institute");
-
-        // Through advance_musters, the economy step's own call.
         const entity_id base = add_building(f, f.A, held, building_type::military_base);
         muster_order m;
         m.id = 1; m.base = base; m.owner = f.A; m.days_remaining = 1;
         m.unit_type = static_cast<uint16_t>(row_named("Rifle Infantry"));
         f.w.musters.push_back(m);
+        occupy(f.w, held, f.B);
+        std::vector<research_accrual> rows;
+        advance_research(f.w, research_params{}, &rows);
+        int unis_a = -1, insts_a = -1, unis_b = -1, insts_b = -1;
+        for (const research_accrual& r : rows)
+        {
+            if (r.nation == f.A) { unis_a = r.universities; insts_a = r.institutes; }
+            if (r.nation == f.B) { unis_b = r.universities; insts_b = r.institutes; }
+        }
+        check(unis_a == 1 && unis_b == 1, "W3a a university on taken ground counts for its occupier, not its rightful owner");
+        check(insts_a == 1 && insts_b == 1, "W3b so does an institute");
+        check(owner_nation_of(f.w, base) == f.B && f.w.musters.empty(),
+              "W3c a base on taken ground is the occupier's, and the rightful owner's muster at it is dropped");
         const std::size_t units_before = f.w.units.size();
         advance_musters(f.w);
-        check(f.w.units.size() == units_before && f.w.musters.size() == 1,
-              "W3c a finished muster on occupied ground raises nobody, and waits");
-        f.w.tile_occupier.erase(held);
-        advance_musters(f.w);
-        check(f.w.units.size() == units_before + 1 && f.w.musters.empty(),
-              "W3d freed, it raises on the next tick");
+        check(f.w.units.size() == units_before, "W3d so nobody is raised there for the rightful owner");
     }
     {
-        // The economy step's production pass, whole: a site on occupied ground is not run.
+        // The economy step's production pass, whole: a site on taken ground runs, as the occupier's.
         fixture f; build(f);
         open_war(f, f.B, f.A, f.at(1, 1));
         const entity_id occ_site  = add_building(f, f.A, f.at(1, 1), building_type::extraction_site);
         const entity_id free_site = add_building(f, f.A, f.at(4, 1), building_type::extraction_site);
         const entity_id occ_proc  = add_building(f, f.A, f.at(2, 1), building_type::processing_facility);
         const entity_id free_proc = add_building(f, f.A, f.at(5, 1), building_type::processing_facility);
-        f.w.tile_occupier[f.at(1, 1)] = f.B;
-        f.w.tile_occupier[f.at(2, 1)] = f.B;
+        occupy(f.w, f.at(1, 1), f.B);
+        occupy(f.w, f.at(2, 1), f.B);
         const economy_report rep = run_economy_step(f.w, reg);
         bool os = false, fs = false, op = false, fp = false;
         for (const auto& row : rep.buildings)
@@ -395,8 +419,10 @@ int main()
             op = op || row.building == occ_proc;
             fp = fp || row.building == free_proc;
         }
-        check(fs && !os, "W3e an extraction site on occupied ground is not run; its free twin is");
-        check(fp && !op, "W3f a processor likewise (its shelf claim needs Lua's recipes: not read here)");
+        check(fs && os && owner_nation_of(f.w, occ_site) == f.B,
+              "W3e an extraction site on taken ground runs, as its occupier's; its free twin runs as before");
+        check(fp && op && owner_nation_of(f.w, occ_proc) == f.B,
+              "W3f a processor likewise (its shelf claim needs Lua's recipes: not read here)");
     }
 
     // -----------------------------------------------------------------------
@@ -412,10 +438,10 @@ int main()
         for (int y = 3; y < H; ++y)
             for (int x = 0; x < W; ++x)
                 if (f.at(x, y) != here)
-                    f.w.tile_occupier[f.at(x, y)] = f.A;
+                    occupy(f.w, f.at(x, y), f.A);
         (void)resolve_shared_tiles(f.w, &reg.military());
         const entity_id to = f.w.units.at(ub).position;
-        check(to != here && f.w.tile_to_nation.at(to) == f.B && f.w.tile_controller(to) == f.B,
+        check(to != here && f.w.tile_to_nation.at(to) == f.B && !f.w.tile_occupied(to),
               "W4a a step-off onto its own occupied ground frees it");
     }
     // W4b (a withdrawal through request_withdraw) is RETIRED with the priced withdrawal
@@ -428,12 +454,12 @@ int main()
         open_war(f, f.A, f.B, f.block(1));
         open_war(f, f.C, f.A, f.at(0, 0));
         const entity_id ua = add_unit(f, f.A, f.at(4, 3));
-        f.w.tile_occupier[f.at(4, 3)] = f.A;
+        occupy(f.w, f.at(4, 3), f.A);
         for (int x = 0; x < W; ++x)
-            f.w.tile_occupier[f.at(x, 2)] = f.C;
+            occupy(f.w, f.at(x, 2), f.C);
         const bool done = white_peace(f.w, f.A, f.B);
         const entity_id to = f.w.units.at(ua).position;
-        check(done && f.w.tile_to_nation.at(to) == f.A && f.w.tile_controller(to) == f.A,
+        check(done && f.w.tile_to_nation.at(to) == f.A && !f.w.tile_occupied(to),
               "W4c the peace walk onto its own ground frees it from a war that goes on");
     }
 
@@ -444,15 +470,40 @@ int main()
         fixture f; build(f);
         open_war(f, f.A, f.B, f.block(1));
         const entity_id deep = add_unit(f, f.A, f.at(10, 5));
-        f.w.tile_occupier[f.at(10, 5)] = f.A;
-        const entity_id ground = add_unit(f, f.B, f.at(7, 1)); // B's on A's ground, too
-        f.w.tile_occupier[f.at(7, 1)] = f.B;
+        const entity_id deep_tile = f.at(10, 5), ground_tile = f.at(7, 1);
+        const entity_id deep_home = f.w.tile_to_nation.at(deep_tile), ground_home = f.w.tile_to_nation.at(ground_tile);
+        occupy(f.w, deep_tile, f.A);
+        const entity_id ground = add_unit(f, f.B, ground_tile); // B's on A's ground, too
+        occupy(f.w, ground_tile, f.B);
         const bool done = white_peace(f.w, f.A, f.B);
-        check(done && f.w.tile_occupier.empty(), "W5a the peace cleared the layer (through conclude_peace)");
+        check(done && f.w.tile_rightful_owner.empty(), "W5a the peace cleared every occupation (through conclude_peace)");
+        check(f.w.tile_to_nation.at(deep_tile) == deep_home && f.w.tile_to_nation.at(ground_tile) == ground_home,
+              "W5d the taken ground went home to its rightful owners (BL-1772)");
         check(f.w.tile_to_nation.at(f.w.units.at(deep).position) == f.A,
               "W5b the declarer's stack deep in a non-goal province walked home");
         check(f.w.tile_to_nation.at(f.w.units.at(ground).position) == f.B,
               "W5c the defender's stack on the declarer's ground did too");
+    }
+    {
+        // BL-1772 (cold review): a defend order on a post an enemy occupies stands - the
+        // defender goes on trying to take it back - and the save holds it. At peace, an
+        // order the occupier set on taken ground ends with the ground; the rightful owner's stands.
+        fixture f; build(f);
+        open_war(f, f.A, f.B, f.block(1));
+        const entity_id post = f.at(10, 5);
+        const entity_id ub = add_unit(f, f.B, f.at(9, 5));
+        f.w.units.at(ub).defend_province = f.w.provinces.province_of(post);
+        f.w.units.at(ub).defend_post     = post;
+        occupy(f.w, post, f.A);
+        check(f.w.units.at(ub).defend_post == post, "W5e an occupied post keeps its defend order");
+        const entity_id ua = add_unit(f, f.A, post);
+        f.w.units.at(ua).defend_province = f.w.provinces.province_of(post);
+        f.w.units.at(ua).defend_post     = post;
+        { world back; check(from_bytes(to_bytes(f.w), back) && back.units.at(ub).defend_post == post,
+                            "W5f the save holds both orders on occupied ground"); }
+        const bool done = white_peace(f.w, f.A, f.B);
+        check(done && f.w.units.at(ub).defend_post == post && f.w.units.at(ua).defend_post == null_entity,
+              "W5g at peace the occupier's order on returned ground ends; the rightful owner's stands");
     }
 
     // -----------------------------------------------------------------------
@@ -779,7 +830,7 @@ int main()
         {
             fixture g; build(g);
             open_war(g, g.A, g.B, g.block(1));
-            g.w.tile_occupier[g.at(4, 4)] = g.A;
+            occupy(g.w, g.at(4, 4), g.A);
             { world ok; check(from_bytes(to_bytes(g.w), ok), "W14g an honest occupation loads"); }
             g.w.tiles.at(g.at(4, 4)).substrate = terrain_substrate::ocean;
             world out;
