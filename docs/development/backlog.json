@@ -3945,17 +3945,20 @@
    "difficulty": 1,
    "title": "A rival unit beside one of the player's shows its HP, readiness and morale on its card",
    "files": [
+    "docs/military/MILITARY.md",
+    "docs/ui/ICONS.md",
+    "docs/ui/QUESTION_LOG.md",
+    "docs/ui/SELECTION.md",
+    "docs/ui/ledgers/military.md",
+    "docs/ui/question_log.json",
+    "scripts/verify/stat_grid.lua",
+    "src/ui/body_surface_canvas.cpp",
+    "src/ui/selection_panel.cpp",
     "src/ui/stat_grid.cpp",
     "src/ui/stat_grid.hpp",
-    "src/ui/selection_panel.cpp",
-    "scripts/verify/stat_grid.lua",
-    "docs/ui/ledgers/military.md",
-    "docs/ui/SELECTION.md",
-    "docs/military/MILITARY.md",
-    "docs/ui/question_log.json",
-    "docs/ui/QUESTION_LOG.md"
+    "src/ui/ui_state.hpp"
    ],
-   "design": "ledgers/military.md § The stat grid (Ben, 2026-11-27). WORK: unit_seen_by_player also answers true when a player unit stands on one of the six hexes beside the rival; a seen rival's card and group rows show Condition (HP, readiness, morale) beside its design stats; stocks stay private. A read of what is drawn - no world state, no AI grant. CHECK: stat_grid.lua rows 2, 2b (sighted the day before contact), 2c (in battle)."
+   "design": "ledgers/military.md § The stat grid (Ben, 2026-11-27). WORK: unit_seen_by_player also answers true when a player unit stands on one of the six hexes beside the rival; a seen rival's card and group rows show Condition (HP, readiness, morale) beside its design stats; stocks stay private. A read of what is drawn - no world state, no AI grant. CHECK: stat_grid.lua rows 2, 2b (sighted the day before contact), 2c (in battle). The counter's HP and readiness bars follow the same rule (Ben, 2026-11-28)."
   }
  ]
 }

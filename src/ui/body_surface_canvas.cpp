@@ -1,4 +1,5 @@
 #include "body_surface_canvas.hpp"
+#include "stat_grid.hpp" // unit_seen_by_player: a sighted rival's counter bars
 #include "battle_viewer.hpp" // BL-1750: toggle_battle_viewer - the battle mark's press
 #include "ui_scale.hpp" // BL-1495: px, px_const
 #include "diplomacy_ledger.hpp" // open_declaration — the right-click declare-and-attack
@@ -3589,6 +3590,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 grp_it->men           += uc.count;
                 grp_it->establishment += unit_establishment(uc);
                 grp_it->ready_men     += static_cast<long long>(uc.count) * uc.readiness_permille;
+                // A rival's bars draw once every unit in the group is seen (Ben, 2026-11-28):
+                // beside one of the player's units, in a battle with them, or by recon.
+                if (grp_it->seen && !is_player_side(w, uc.owner))
+                    grp_it->seen = unit_seen_by_player(w, uid);
             }
         }
 
@@ -7360,9 +7365,9 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                             const ImVec2 mpos{ start_x + spacing * static_cast<float>(gi), uy };
                             const ImU32  fill = corp_identity(grp.owner);
                             // HP is men over establishment; readiness men-weighted.
-                            // The bars are the player's own units' only (BL-068's
-                            // rule that a rival's internals stay private — the
-                            // battle card's precedent; NR-1088 asks Ben).
+                            // The bars are the player's own units', and a rival's once
+                            // every unit of it is SEEN (Ben, 2026-11-28; military.md
+                            // § The stat grid) — unseen, its internals stay private (BL-068).
                             const float hp = grp.establishment > 0
                                 ? static_cast<float>(grp.men) / static_cast<float>(grp.establishment) : 0.0f;
                             const float ready = grp.men > 0
@@ -7375,7 +7380,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                             const bool hovered = state.overlay == overlay_mode::none
                                               && state.hovered_entity == grp.sample_unit;
                             unit_counters_drawn.push_back({ mpos, ur, fill, grp.count, hp, ready,
-                                                            /*bars=*/grp.owner == player_owner, hovered });
+                                                            /*bars=*/grp.owner == player_owner || grp.seen, hovered });
 
                             // Hit zone (BL-031/BL-059/BL-575): the group's LOWEST-id
                             // unit is the click/hover target — same "lowest id wins"
@@ -8037,9 +8042,12 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 continue;
             int men = 0;
             long long est = 0, ready = 0;
+            bool seen = true;
             for (const entity_id uid : g.ids)
             {
                 const unit_component& uc = w.units.at(uid);
+                if (seen && !is_player_side(w, uc.owner))
+                    seen = unit_seen_by_player(w, uid);
                 men   += uc.count;
                 est   += unit_establishment(uc);
                 ready += static_cast<long long>(uc.count) * uc.readiness_permille;
@@ -8057,7 +8065,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 const ImVec2 mpos{ sc.x + static_cast<float>(k) * period_px, uy };
                 unit_counters_drawn.push_back({ mpos, ur, corp_identity(g.owner),
                                                 static_cast<int>(g.ids.size()), hp, rd,
-                                                /*bars=*/g.owner == player_owner, hovered });
+                                                /*bars=*/g.owner == player_owner || seen, hovered });
                 marker_hit_zone hz;
                 hz.id     = g.ids.front();
                 hz.kind   = marker_hit_zone::kind::unit;

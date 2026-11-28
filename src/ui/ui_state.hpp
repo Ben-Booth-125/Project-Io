@@ -266,6 +266,7 @@ struct unit_marker_summary
     long long men           = 0; ///< Men standing (HP).
     long long establishment = 0; ///< The count the units are raised to (unit_establishment).
     long long ready_men     = 0; ///< Sum of men x readiness_permille: / men / 1000 is the men-weighted readiness.
+    bool      seen          = true; ///< Every unit in the group is SEEN by the player (unit_seen_by_player): a rival's bars draw only then.
 
     /// Contract-committed stub (BL-575, wave 1). Always false — no writer sets
     /// it true yet. BL-573 (wave 4 of the same batch) adds the real per-unit

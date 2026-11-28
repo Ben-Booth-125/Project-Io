@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*134 entries — 74 open, 60 resolved.*
+*134 entries — 73 open, 61 resolved.*
 
 ---
 
@@ -57,21 +57,6 @@ Ben ruled tactical nuclear use permitted and strategic never fired (MILITARY.md 
 > **Recommendation:** A for v0.3.0: cheapest and legible; revisit B once war goals and peace exist.
 
 *Files: `docs/military/MILITARY.md`*
-
-### NR-1088 — Should a rival's unit counter show its HP and readiness?
-*question · raised 2026-10-27 · from BL-1425 (unit counter render)*
-
-The counter and the unit card show HP, readiness and morale for the player's own units only. A rival's counter shows its owner colour and unit count, and its card shows no condition bars. This follows BL-068 (a rival's internals stay private) as the battle card already applies it. Your brief said units show HP and readiness, without saying whose.
-
-**Why it matters.** Seeing a rival's spent units is how a player picks where to push, and fronts (BL-1427) will lean on it; but it is a widening of what the player sees of another nation, which is yours to rule.
-
-- A: own units only (as built)
-- B: everyone's bars always
-- C: a rival's bars only where the player has units in contact or a recon satellite overhead (the intelligence layer, BL-1431)
-
-> **Recommendation:** C, with A until satellites exist: it makes intelligence a thing worth buying.
-
-*Files: `src/ui/body_surface_canvas.cpp`, `src/ui/selection_panel.cpp`, `docs/ui/DISCOVERY.md`*
 
 ### NR-1090 — "Refit" now names two things
 *question · raised 2026-10-27 · from sprint 58 refit lane*
@@ -841,6 +826,23 @@ You ruled: a seeded draw picks each shot's target among the enemy's in-line sub-
 
 Kept, not pruned: the reasoning is the point. Prune only in a deliberate sweep, once the
 answer has landed in an authority doc.
+
+### NR-1088 — Should a rival's unit counter show its HP and readiness?
+*question · raised 2026-10-27 · from BL-1425 (unit counter render)*
+
+The counter and the unit card show HP, readiness and morale for the player's own units only. A rival's counter shows its owner colour and unit count, and its card shows no condition bars. This follows BL-068 (a rival's internals stay private) as the battle card already applies it. Your brief said units show HP and readiness, without saying whose.
+
+**Why it matters.** Seeing a rival's spent units is how a player picks where to push, and fronts (BL-1427) will lean on it; but it is a widening of what the player sees of another nation, which is yours to rule.
+
+- A: own units only (as built)
+- B: everyone's bars always
+- C: a rival's bars only where the player has units in contact or a recon satellite overhead (the intelligence layer, BL-1431)
+
+> **Recommendation:** C, with A until satellites exist: it makes intelligence a thing worth buying.
+
+> **RESOLVED.** Ben, 2026-11-27/28: C, by contact or recon - a rival's condition shows on its card and its counter once it is seen (beside one of the player's units, in a battle with them, or revealed by air recon). Done as BL-1771 (unit sighting).
+
+*Files: `src/ui/body_surface_canvas.cpp`, `src/ui/selection_panel.cpp`, `docs/ui/DISCOVERY.md`*
 
 ### NR-1143 — Research spends outside net: should it count, and how does it share with construction?
 *question · raised 2026-11-05 · from BUILD_PAYBACK_CENSUS (BL-1496)*

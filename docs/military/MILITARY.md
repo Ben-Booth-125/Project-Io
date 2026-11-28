@@ -501,10 +501,11 @@ conscript or professional choice (BL-1424 (soldiers from labour) is superseded).
 
 A land unit is drawn as a **rectangle within its tile**, showing how many units stand there, their
 HP and their readiness. One rectangle stands for each owner on the tile, marked with the owner's
-colour; HP is men over establishment, readiness men-weighted. The bars are the player's own units'
-(a rival's internals stay private, BL-068). The unit card carries HP, readiness and morale - a
-rival's too once it is seen, from a unit of the player's beside it, in a battle or by recon (Ben,
-2026-11-27; `../ui/ledgers/military.md` § The stat grid) - and
+colour; HP is men over establishment, readiness men-weighted. The bars are the player's own units', and a
+rival's once every unit of it is **seen** - from a unit of the player's beside it, in a battle or by
+recon (Ben, 2026-11-28); unseen, a rival's internals stay private (BL-068). The unit card carries HP,
+readiness and morale - a rival's too once it is seen (Ben, 2026-11-27;
+`../ui/ledgers/military.md` § The stat grid) - and
 the land class the unit fights as (`../ui/ICONS.md` § Entity markers).
 
 **A marching unit moves smoothly (Ben, 2026-11-05).** It is drawn travelling from tile centre to tile

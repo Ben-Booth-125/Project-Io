@@ -9454,6 +9454,13 @@
      "kind": "visual",
      "status": "pending",
      "evidence": "A live click is owed."
+    },
+    {
+     "id": "R3",
+     "text": "A seen rival's map counter draws its HP and readiness bars; an unseen rival's draws none.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "stat_grid_rival_sighted capture shows the rival counter barred (2026-11-28); a live look is owed."
     }
    ]
   }
