@@ -199,36 +199,16 @@ building_recipe_read read_building_recipe(const world& w, const recipe_registry&
 
     if (b.type == building_type::extraction_site)
     {
-        // A SITE YIELDS A BASKET (economy_system.cpp, run_extraction): capacity is shared
-        // across every deposit on its tile by richness, and a spent deposit gives nothing.
-        // The report has one total, so the split is this file's mirror of that rule, and
-        // is an estimate wherever there is more than one good to split it between. A
-        // depositless site (a well, a wharf) lifts its one good.
-        std::vector<std::pair<resource_type, float>> yields;
-        const auto tit = w.tiles.find(b.tile);
-        if (tit != w.tiles.end() && !placement_rules::is_depositless_site(w, b.tile, b.target_resource))
-            for (const resource_type r : placement_rules::k_extractable)
-            {
-                const std::size_t rr = static_cast<std::size_t>(r);
-                if (tit->second.resource_deposit[rr] > 0.0f && tit->second.resource_remaining[rr] > 0.0f)
-                    yields.emplace_back(r, tit->second.resource_deposit[rr]);
-            }
-        if (yields.empty())
-            yields.emplace_back(b.target_resource, 1.0f);
-        float rich_total = 0.0f;
-        for (const auto& y : yields)
-            rich_total += y.second;
-        for (const auto& y : yields)
-        {
-            building_recipe_row o;
-            o.good       = y.first;
-            o.input      = false;
-            o.has_figure = out.reported;
-            o.estimated  = yields.size() > 1;
-            o.per_qtr    = out.reported ? row->output_quantity * y.second / rich_total : 0.0f;
-            o.total      = out.reported ? row->output_quantity : 0.0f;
-            out.rows.push_back(o);
-        }
+        // A SITE MINES ITS TARGET (economy_system.cpp, run_extraction; PRODUCTION.md
+        // § A site mines its target): one row, the good it is named for.
+        building_recipe_row o;
+        o.good       = b.target_resource;
+        o.input      = false;
+        o.has_figure = out.reported;
+        o.estimated  = false;
+        o.per_qtr    = out.reported ? row->output_quantity : 0.0f;
+        o.total      = out.reported ? row->output_quantity : 0.0f;
+        out.rows.push_back(o);
         return out;
     }
     const recipe* rc = (b.type == building_type::processing_facility) ? reg.get_recipe(b.recipe) : nullptr;

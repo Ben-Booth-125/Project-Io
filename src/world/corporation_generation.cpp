@@ -2208,7 +2208,7 @@ int best_recipe_for_gaps(const recipe_registry& reg,
 // own market leg is viable and its gate passes with the destination short,
 // `R x base_dest - haul > (1 + dispatch_margin) x base_src`, each market at its
 // own base, R = reservation_mult (ceil_mult where the ceiling is off). A
-// producer is `building_produces` (nominal, BL-437 co-extracts included). WHEN
+// producer is `building_produces` (nominal: a site's target). WHEN
 // reach is read: the node set is taken at the pass's start, and each market pair
 // is priced once, the first time a placement asks, and memoised for the rest of
 // the pass — so a port chartered later in the walk widens a pair only if that

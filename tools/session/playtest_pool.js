@@ -200,7 +200,11 @@ function analyseSeed(r) {
     const fresh = rows.filter(b => b.placed_m > 0 && b.done_m >= 0 && b.capex > 0);
     const r5 = fresh.filter(b => b.net_5y !== null);
     out.payback_5y_share = r5.length ? r5.filter(b => b.net_5y >= b.capex).length / r5.length : null;
-    const r10 = rows.filter(b => b.net_10y !== null);
+    // Losing (Ben, 2026-11-27): only buildings meant to earn - mines and plants;
+    // infrastructure earns nothing by design - and not one mothballed (the dial at
+    // zero) or without workforce at its 10-year mark.
+    const earns = b => b.kind === 'Extraction Site' || b.kind === 'Processing Facility';
+    const r10 = rows.filter(b => b.net_10y !== null && earns(b) && b.idle_10y !== 1);
     out.losing_10y_share = r10.length ? r10.filter(b => b.net_10y < 0).length / r10.length : null;
     out.buildings_new = rows.filter(b => b.placed_m > 0).length;
     out.build_years = median(rows.filter(b => b.placed_m > 0 && b.done_m >= 0).map(b => (b.done_m - b.placed_m) / 12));
@@ -299,7 +303,7 @@ for (const s of seeds) for (const b of s._rows) {
             ++T.pay[p];
         }
     }
-    if (b.net_10y !== null) T.net10.push(b.net_10y);
+    if (b.net_10y !== null && b.idle_10y !== 1) T.net10.push(b.net_10y);
     if (b.end_m >= 0) ++T.ended;
     T.starved += b.months_starved; T.run += b.months_run;
     table.set(key, T);

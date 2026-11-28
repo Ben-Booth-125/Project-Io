@@ -18,6 +18,7 @@
 #include "components.hpp"
 #include "world_gen_config.hpp"
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -130,3 +131,21 @@ void release_kit_foundings(world& w, state_handover_report& handover);
 ///        settle idled or the state left unfunded - the ones a lack of cover idles,
 ///        which `lp_consumer` no longer counts (BL-1473 R4).
 int count_uncovered_buildings(world& w, entity_id nation, bool include_idled = false);
+
+/// THE REPAIR LINE IS MINED (Ben, 2026-11-27; CORPORATION_GENERATION.md § The repair
+/// line is mined). A site mines its target alone (PRODUCTION.md § A site mines its
+/// target), so a good every building draws as upkeep — the repair line's timber and
+/// stone — reaches a market only where a site is named for it. Every nation, ascending
+/// id, on its capital body's ground: for each good a site can mine, the nation's
+/// buildings' upkeep draw against its sites' nominal output of it; while the draw is
+/// the larger, one more site of that good is laid by the kit's own placement (covered
+/// ground first, spread before stack, richness x cover), at most
+/// `k_repair_line_max_sites` a good. Run after the kit and before the site roads.
+inline constexpr int k_repair_line_max_sites = 6;
+struct repair_line_report
+{
+    std::array<int, resource_count> placed{}; ///< sites laid, per good
+    int short_of_ground = 0;                  ///< (nation, good) pairs no tile could take
+};
+repair_line_report mine_repair_line(world& w, const recipe_registry& reg);
+void print_repair_line(const repair_line_report& r);

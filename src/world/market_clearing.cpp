@@ -2142,6 +2142,24 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
         }
     }
 
+    // --- Imports billed at the ceiling (MARKETS.md § An empty shelf imports) ---
+    // An empty shelf's draw arrived from outside the world: the owner pays
+    // `import_price`, nobody is paid, and no exchange row is written — the
+    // market sold nothing. std::map: a sorted walk.
+    {
+        const price_band_params& band = reg.price_band();
+        for (const auto& [key, got] : report.imports)
+        {
+            const auto mkit = w.markets.find(key.second);
+            if (mkit == w.markets.end())
+                continue;
+            for (std::size_t r = 0; r < resource_count; ++r)
+                if (got[r] > 0.0f)
+                    flows[key.first].expenditure +=
+                        got[r] * import_price(mkit->second, r, band.reservation_mult, band.ceil_mult);
+        }
+    }
+
     // BL-1196 (households consume): the people take their basket off the shelf,
     // AFTER every landing this tick has stocked it — so a unit made this tick
     // can feed a household this tick — and after every price the clear bills at

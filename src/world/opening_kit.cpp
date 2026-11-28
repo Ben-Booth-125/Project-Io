@@ -1720,3 +1720,101 @@ void print_opening_kit_logistics(const opening_kit_report& r)
                     m.resite_failed, m.uncovered);
     std::fflush(stdout);
 }
+
+// ---------------------------------------------------------------------------
+// THE REPAIR LINE IS MINED (Ben, 2026-11-27; CORPORATION_GENERATION.md § The repair
+// line is mined)
+// ---------------------------------------------------------------------------
+repair_line_report mine_repair_line(world& w, const recipe_registry& reg)
+{
+    repair_line_report rep;
+    const building_upkeep_params& up = reg.building_upkeep();
+    // Each type's basket, resolved once.
+    std::array<std::array<float, resource_count>, building_type_count> basket{};
+    for (std::size_t t = 0; t < building_type_count; ++t)
+        basket[t] = building_upkeep_goods(up, static_cast<building_type>(t), reg.era());
+
+    gen_occupancy occ;
+    for (const auto& [bid, b] : w.buildings) // additive counts: order-free
+        occ.add(b);
+    gen_lp_cover cover;
+
+    std::vector<entity_id> nations;
+    for (const auto& kv : w.nations)
+        nations.push_back(kv.first);
+    std::sort(nations.begin(), nations.end());
+
+    for (const entity_id nid : nations)
+    {
+        const nation_component& nc = w.nations.at(nid);
+        if (w.tiles.count(nc.capital_tile) == 0)
+            continue;
+        major_kit mk;
+        mk.g = ground_of(w, nid, nc);
+        if (mk.g.tiles.empty())
+            continue;
+
+        // What the nation's buildings draw of each good a site can mine, and what its
+        // sites of that good make, at the nominal rate (building_output, no report).
+        std::array<float, resource_count> draw{}, made{};
+        std::vector<entity_id> ids;
+        for (const auto& [bid, b] : w.buildings)
+            if (mk.g.tile_set.count(b.tile) != 0)
+                ids.push_back(bid);
+        std::sort(ids.begin(), ids.end());
+        for (const entity_id bid : ids)
+        {
+            const building_component& b = w.buildings.at(bid);
+            if (b.decommissioned)
+                continue;
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                draw[r] += basket[static_cast<std::size_t>(b.type)][r];
+                made[r] += building_output(w, reg, bid, b, r, nullptr);
+            }
+        }
+
+        static const opening_kit_config no_kit{};
+        kit_layer L{ w, reg, no_kit, occ, cover, make_input_reach(w, reg) };
+        for (const resource_type g : placement_rules::k_extractable)
+        {
+            const std::size_t r = static_cast<std::size_t>(g);
+            if (!(draw[r] > 0.0f))
+                continue;
+            int laid = 0;
+            while (made[r] < draw[r] && laid < k_repair_line_max_sites)
+            {
+                const entity_id bid = place_extractor(L, mk, dig_rung{ g, dig_site::deposit });
+                if (bid == null_entity)
+                {
+                    ++rep.short_of_ground;
+                    break;
+                }
+                const float o = building_output(w, reg, bid, w.buildings.at(bid), r, nullptr);
+                ++laid;
+                ++rep.placed[r];
+                made[r] += o;
+                if (!(o > 0.0f))
+                    break; // a site that makes nothing at its staffing cannot close the gap
+            }
+        }
+        occ = std::move(L.occ);
+        cover = std::move(L.cover);
+    }
+    invalidate_logistics_caches(w);
+    return rep;
+}
+
+void print_repair_line(const repair_line_report& r)
+{
+    std::printf("[repair line] sites laid:");
+    int n = 0;
+    for (std::size_t g = 0; g < resource_count; ++g)
+        if (r.placed[g] > 0)
+        {
+            std::printf(" %s %d", resource_names::name_of(static_cast<resource_type>(g)), r.placed[g]);
+            n += r.placed[g];
+        }
+    std::printf("%s; %d nation-good(s) short of ground\n", n == 0 ? " none" : "", r.short_of_ground);
+    std::fflush(stdout);
+}

@@ -567,6 +567,36 @@ reason to build toward, and a good with a *state* buyer plays differently from o
 broad and worth scaling into. Choosing which channel wants a good is choosing what kind of
 gameplay that good produces.
 
+### An empty shelf imports (Ben, 2026-11-27)
+
+*"If a market doesn't have any of a resource, it can still be bought at the price cap, and its
+effect is 66% on top of that."* A market whose shelf holds **none** of a good still serves three
+draws: **processor inputs, building upkeep and construction materials.** Households do not import,
+and nor does a unit's upkeep.
+
+- **It appears from nowhere.** Nothing is bought from a neighbouring market. The good arrives from
+  outside the world, so no shelf is drawn and no exchange row is written.
+- **It is dear twice.** Each unit is priced at the fair-price ceiling (`reservation_mult` ×
+  base), whatever the posted price. Each unit has two-thirds of a unit's effect, so a draw needs
+  **1.5×** what it would have drawn. An import therefore costs about three times base for the
+  effect of one unit.
+- **Only when empty.** A shelf holding any stock is drawn as it stands, and the rest of the need
+  goes short. Imports begin when that shelf runs dry.
+- **The money leaves the world.** The buyer pays the import price, and no one is paid.
+- **The want is still posted.** An importing draw still bids for the good, so an empty market's
+  price still rises. The rising price is the signal a maker answers, and the import only bridges
+  the gap until one does.
+- **Every priced good imports, except power and the space ores.** Power is the grid's
+  (`LOGISTICS.md` § 3a). Iron-nickel ore, platinum-group metals and regolith are space's to
+  supply (`RESOURCES.md`, the era split), so a ground plant that eats them waits for space (Ben,
+  2026-11-27). Water imports, because the ground mines it too. An unpriced good stays unbuyable.
+
+An importing draw is never the input that binds a processor's run or a site's rate. The scorer
+counts it too: an input or a material whose own shelf holds none is obtainable at the import's
+cost, the ceiling price × 1.5 (`../ai/AI_OPPONENT.md`). So a build that only an import feeds is
+judged on whether it pays at that cost. The rule exists because a good with no maker can otherwise
+deadlock the goods that need it.
+
 ### What each channel adds, and what it already has
 
 - **Household** (BL-640, era-banded household basket). The basket gains an era band and the

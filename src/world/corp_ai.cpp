@@ -1157,11 +1157,11 @@ using ranked_site_map = std::map<entity_id, std::vector<extraction_site>>;
 /// halves the bonus, the third quarters it, and a well-supplied resource gets
 /// essentially nothing.
 ///
-/// Deliberately keyed on sites-named-for-it rather than on units produced. Since
-/// BL-437 a site works every deposit on its tile, so a starved good trickles in
-/// as a BY-PRODUCT of mines placed for something richer — which is exactly how
-/// coal reached 6.1 units/tick against demand that starved half the economy while
-/// looking, to a production-keyed measure, like it was being supplied.
+/// Deliberately keyed on sites-named-for-it rather than on units produced: the
+/// count answers "has anyone opened a mine for this", which a production figure
+/// lags by a whole construction. (Under the retired BL-437 basket a starved good
+/// also trickled in as a by-product of mines placed for something richer; a site
+/// now mines its target, PRODUCTION.md § A site mines its target.)
 std::array<float, resource_count> input_demand_weights(const world& w,
                                                        const recipe_registry& reg,
                                                        const corp_ai_params& p)
@@ -5517,6 +5517,13 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         if (!(abs->inputs[r] > 0.0f))
                             continue;
                         float landed = -1.0f;
+                        // MARKETS.md § An empty shelf imports: an input its own shelf
+                        // holds none of arrives from outside, priced at the ceiling.
+                        if (input_imports(w, mid, r))
+                        {
+                            input_cost[r] = import_unit_cost(w, reg, mid, r);
+                            continue;
+                        }
                         const bool cover_ok = input_supply_covers(w, reg, reach(), mid, r,
                                                        abs->inputs[r] * batches,
                                                        null_entity, &landed)
@@ -5630,7 +5637,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                             const float in = abs->inputs[r];
                             if (!(in > 0.0f))
                                 continue;
-                            if (!input_supply_covers(w, reg, reach(), mid, r, in * batches, null_entity))
+                            if (!input_imports(w, mid, r)
+                                && !input_supply_covers(w, reg, reach(), mid, r, in * batches, null_entity))
                                 refused_draw[std::make_pair(mid, r)] += in * batches;
                         }
                         continue;
@@ -7205,7 +7213,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                             if (const auto omit = w.markets.find(mid); omit != w.markets.end())
                                 own_mkt = &omit->second;
                         for (std::size_t r = 0; r < resource_count && still; ++r)
-                            if (rc->inputs[r] > 0.0f)
+                            if (rc->inputs[r] > 0.0f && !input_imports(w, mid, r))
                                 still = input_supply_covers(w, reg, reach(), mid, r,
                                                             rc->inputs[r] * c.batches, null_entity)
                                      // and the supply that arrives, as the pick asked it

@@ -33,10 +33,8 @@
 //
 // A PRODUCER of r and its OUTPUT of r:
 //   * a processing facility whose recipe outputs r, or an extraction site that
-//     yields r — its primary, or any other extractable deposit on its tile with
-//     reserve left, in the richness share run_extraction gives it (BL-437). A
-//     site whose PRIMARY reserve is spent yields nothing at all, co-extracts
-//     included (run_extraction returns before the basket).
+//     targets r while its reserve holds (a site mines its target, PRODUCTION.md
+//     § A site mines its target).
 //   * never one that is decommissioned, under construction, or unlaboured
 //     (no workforce assigned, or a zero workforce target).
 //   * IN PLAY, given this tick's economy_report with rows (`input_reach::report`),
@@ -270,6 +268,14 @@ struct reachable_spare
 reachable_spare reachable_supply(world& w, const recipe_registry& reg, input_reach& ir,
                                  entity_id consumer_market, std::size_t r, entity_id self);
 
+/// AN EMPTY SHELF IMPORTS (MARKETS.md § An empty shelf imports): true when
+/// @p market's shelf holds none of @p r, so a processor input or a construction
+/// material drawn there arrives from outside the world (`shelf_imports`).
+bool input_imports(const world& w, entity_id market, std::size_t r);
+/// What one unit of effect costs on import: the ceiling price times the 1.5x
+/// quantity the draw needs.
+float import_unit_cost(const world& w, const recipe_registry& reg, entity_id market, std::size_t r);
+
 /// One input's answer at a consumer market.
 struct input_access
 {
@@ -278,8 +284,7 @@ struct input_access
 };
 
 /// True when building @p bid MAKES resource @p r by what it is — a processor
-/// whose recipe outputs r, or an extraction site targeting r or co-extracting it
-/// from its tile — whether or not it is running. The STOCK clause of
+/// whose recipe outputs r, or an extraction site targeting r — whether or not it is running. The STOCK clause of
 /// `input_obtainable` does not count the asker's own good as its own cover
 /// (BL-1206): its pool and shelf hold what it made, which stops arriving when it
 /// switches. The SUPPLY clause then decides, with the asker's output taken out.

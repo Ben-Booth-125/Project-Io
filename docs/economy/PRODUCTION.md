@@ -42,6 +42,19 @@ i.e. `output = base_rate × richness × workforce × (1 − hazard)`, where `bas
 
 Deposits **deplete** (BL-079, deposit depletion): `resource_deposit[r]` is the fixed **richness** (the rate multiplier above), while `resource_remaining[r]` is a finite reserve — seeded at generation to richness × a reserve factor — that extraction draws down each tick. As the reserve nears empty the output **tapers**, then the building reports the deposit **exhausted** and stops. Richness sets the rate; the reserve sets how long the tile pays out — the boom-bust arc a resource-dependent economy rides.
 
+### A site mines its target (Ben, 2026-11-27)
+
+An extraction site yields its **target and nothing else**. A tile carrying iron and coal holds two
+deposits and offers two sites; an Iron Mine there draws only the iron reserve, a Coal Mine only the
+coal. Every reader that prices or counts a site's output — the tick, the building card, the input
+reach, the AI's estimate and its glut forecast — reads the one good the site is named for.
+
+Why: a site whose output is split across its tile's deposits is a site nobody can price. Its name
+says coal while it mostly makes the iron beside it, so the coal it was built for stays short while
+the iron it was not built for gluts, and the mine loses money for a reason its name hides. Every
+deposit is offered as its own candidate (`AI_OPPONENT.md` § Selection must be scale-free), so a
+good that is rarely a tile's richest is still mined, by a site named for it.
+
 A tile can carry **several** extraction sites on one deposit. What that costs, and what it
 buys, is § Building stacks below — every site yields in full, and the depletion taper is
 shared across the whole stack rather than computed per site.
@@ -269,8 +282,7 @@ without. On the home body it needs no key.
 neither has a richness to set its rate nor a reserve to draw. Each runs at the rate a **typical**
 deposit earns — a richness→rate scalar of 1.0, the median deposit's (§ Extraction) — so output is
 `base_rate × 1.0 × labour × supply × (1 − hazard)`. The river keeps running and the sea keeps
-fishing: there is no taper and no exhaustion, and the site yields its target alone (no co-extracted
-basket). A tile carrying any deposit of the target is the deposit route instead — a Farm, an Ice
+fishing: there is no taper and no exhaustion, and the site yields its target, as every site does. A tile carrying any deposit of the target is the deposit route instead — a Farm, an Ice
 Extractor — even once that reserve is spent. The tick, the workforce solver, the Build door's profit
 estimate and the input-reach reading all price the site by this one formula.
 

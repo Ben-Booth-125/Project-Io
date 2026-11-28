@@ -66,22 +66,14 @@ const building_report* row_of(const economy_report& rep, entity_id bid)
     return nullptr;
 }
 
-/// The share of an extraction site's basket that is resource @p r (BL-437):
-/// richness over the tile's extractable richness, 0 for a spent deposit.
-float extract_share(const tile_component& tc, std::size_t r)
+/// The share of an extraction site's output that is resource @p r: all of it for
+/// its target while the target's reserve holds, nothing of any other deposit (a
+/// site mines its target, PRODUCTION.md § A site mines its target).
+float extract_share(const tile_component& tc, std::size_t r, std::size_t target)
 {
-    bool extractable = false;
-    float total = 0.0f;
-    for (const resource_type x : placement_rules::k_extractable)
-    {
-        const std::size_t xi = static_cast<std::size_t>(x);
-        total += tc.resource_deposit[xi];
-        if (xi == r) extractable = true;
-    }
-    if (!extractable || !(total > 0.0f) || !(tc.resource_deposit[r] > 0.0f)
-        || !(tc.resource_remaining[r] > 0.0f))
+    if (r != target || !(tc.resource_deposit[r] > 0.0f) || !(tc.resource_remaining[r] > 0.0f))
         return 0.0f;
-    return tc.resource_deposit[r] / total;
+    return 1.0f;
 }
 
 } // namespace
@@ -133,10 +125,10 @@ float building_output(const world& w, const recipe_registry& reg, entity_id bid,
             const building_report* br = row_of(*report, bid);
             return (br != nullptr && br->active) ? br->output_quantity : 0.0f;
         }
-        // A spent PRIMARY yields nothing, co-extracts included.
+        // A spent target yields nothing.
         if (!(tc.resource_remaining[pr] > 0.0f))
             return 0.0f;
-        const float share = extract_share(tc, r);
+        const float share = extract_share(tc, r, pr);
         if (!(share > 0.0f))
             return 0.0f;
         if (!actual)
@@ -287,8 +279,7 @@ void contribute(const world& w, const recipe_registry& reg, const input_reach& i
         // make or take are asked — every other r answers 0 from both functions
         // below, so skipping it changes nothing but the time. A processor makes
         // its recipe's outputs and takes its inputs; an extraction site makes
-        // its target (a Well) or a deposit on its tile (the BL-437 share) and
-        // takes nothing. Per r the walk is still ascending building id, so every
+        // its target and takes nothing. Per r the walk is still ascending building id, so every
         // producer list and every draw sum is built in the order it was.
         const recipe*         rc      = (b.type == building_type::processing_facility)
                                             ? reg.get_recipe(b.recipe) : nullptr;
@@ -304,8 +295,7 @@ void contribute(const world& w, const recipe_registry& reg, const input_reach& i
         {
             const bool may_make = (rc != nullptr)
                 ? (rc->outputs[r] > 0.0f)
-                : (r == static_cast<std::size_t>(b.target_resource)
-                   || site_tc->resource_deposit[r] > 0.0f);
+                : (r == static_cast<std::size_t>(b.target_resource));
             const bool may_take = rc != nullptr && rc->inputs[r] > 0.0f;
             if (!may_make && !may_take)
                 continue;
@@ -748,10 +738,7 @@ bool building_makes(const world& w, const recipe_registry& reg, entity_id bid, s
     }
     if (b.type == building_type::extraction_site)
     {
-        if (static_cast<std::size_t>(b.target_resource) == r)
-            return true;
-        const auto tit = w.tiles.find(b.tile);
-        return tit != w.tiles.end() && extract_share(tit->second, r) > 0.0f;
+        return static_cast<std::size_t>(b.target_resource) == r; // a site mines its target
     }
     return false;
 }
@@ -792,6 +779,23 @@ bool recipe_inputs_supplied(world& w, const recipe_registry& reg, input_reach& i
             && !input_supply_covers(w, reg, ir, consumer_market, r, rc.inputs[r] * batches, self))
             return false;
     return true;
+}
+
+bool input_imports(const world& w, entity_id market, std::size_t r)
+{
+    if (market == null_entity || r >= resource_count)
+        return false;
+    const auto mit = w.markets.find(market);
+    return mit != w.markets.end() && shelf_imports(mit->second, r);
+}
+
+float import_unit_cost(const world& w, const recipe_registry& reg, entity_id market, std::size_t r)
+{
+    const auto mit = (market != null_entity) ? w.markets.find(market) : w.markets.end();
+    if (mit == w.markets.end() || r >= resource_count)
+        return 0.0f;
+    const price_band_params& band = reg.price_band();
+    return import_price(mit->second, r, band.reservation_mult, band.ceil_mult) * k_import_quantity_mult;
 }
 
 input_access input_obtainable(world& w, const recipe_registry& reg, input_reach& ir,
@@ -840,6 +844,15 @@ input_access input_obtainable(world& w, const recipe_registry& reg, input_reach&
             out.unit_cost  = landed;
             return out;
         }
+    }
+
+    // (3) IMPORT — a shelf holding none buys from outside the world, at the
+    // ceiling and 1.5x the quantity (MARKETS.md § An empty shelf imports).
+    if (mkt && shelf_imports(*mkt, r))
+    {
+        out.obtainable = true;
+        out.unit_cost  = import_unit_cost(w, reg, consumer_market, r);
+        return out;
     }
     out.unit_cost = mkt ? posted_price(*mkt, r) : 0.0f;
     return out;

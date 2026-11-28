@@ -191,6 +191,8 @@ void playtest_recorder::sample(const world& w, const recipe_registry& reg, const
         {
             const int age = month - L.done_m; // months of operation completed, this one included
             L.cum_net += p.net();
+            L.max_streak = std::max(L.max_streak, b.loss_streak);
+            if (p.net() < 0.0 && b.loss_streak == 0) ++L.months_neg_reset;
             L.cum_revenue += p.revenue;
             ++L.months_run;
             if (age <= 12) L.net_y1 += p.net();
@@ -199,12 +201,34 @@ void playtest_recorder::sample(const world& w, const recipe_registry& reg, const
                 {
                     L.reached[a] = true;
                     L.net_at[a]  = L.cum_net;
+                    L.idle_at[a] = dial_idled(b) || !(b.workforce_assigned > 0.0f);
                 }
         }
         if (const auto rit = t->report.building_row.find(bid); rit != t->report.building_row.end())
         {
             const building_report& r = t->report.buildings[rit->second];
             if (r.active) ++L.months_active;
+            if (r.active && p.has_data) L.net_active += p.net();
+            if (r.exhausted) ++L.months_exhausted;
+            if (!r.active)
+            {   // why it stood idle, first reason that holds
+                if (dial_idled(b)) ++L.months_dial;
+                else if (b.state_idle) ++L.months_unfunded;
+                else if (!(b.workforce_assigned > 0.0f)) ++L.months_unstaffed;
+                else if (!(r.effective_workforce > 0.0f))
+                {
+                    ++L.months_nolabour;
+                    const auto lf = t->report.logistic_points.fraction.find(bid);
+                    if (lf != t->report.logistic_points.fraction.end() && !(lf->second > 0.0f))
+                    {
+                        ++L.months_nolp;
+                        const auto& rows = t->report.logistic_points.buildings; // ascending id
+                        const auto rw = std::lower_bound(rows.begin(), rows.end(), bid,
+                            [](const lp_building_row& a, entity_id id) { return a.building < id; });
+                        if (rw != rows.end() && rw->building == bid && !(rw->coverage > 0.0f)) ++L.months_noreach;
+                    }
+                }
+            }
             if (b.type == building_type::processing_facility)
             {
                 if (r.active) world_row[wf_proc_active] += 1;
@@ -220,6 +244,10 @@ void playtest_recorder::sample(const world& w, const recipe_registry& reg, const
                 else world_row[wf_ext_idle] += 1;
             }
         }
+        else if ((b.type == building_type::extraction_site || b.type == building_type::processing_facility) && b.state_idle)
+            ++L.months_unfunded; // the treasury left it unfunded: no production row
+        else if (b.type == building_type::extraction_site || b.type == building_type::processing_facility)
+            ++L.months_norow;
     }
     // A building gone from the store has ended too.
     for (auto& [bid, L] : m_buildings)
@@ -428,7 +456,8 @@ void playtest_recorder::write_json(std::ostream& o, const recipe_registry& reg) 
 
     o << "\n    ],\n    \"building_fields\": [\"id\", \"kind\", \"what\", \"owner\", \"placed_m\", \"done_m\", "
          "\"end_m\", \"capex\", \"net_y1\", \"net_5y\", \"net_10y\", \"net_20y\", \"net_total\", \"revenue_total\", "
-         "\"months_run\", \"months_active\", \"months_starved\"],\n    \"buildings\": [";
+         "\"months_run\", \"months_active\", \"months_starved\", \"net_active\", \"months_dial\", "
+         "\"months_unfunded\", \"months_unstaffed\", \"idle_10y\", \"months_exhausted\", \"months_norow\", \"months_nolabour\", \"months_nolp\", \"months_noreach\", \"max_streak\", \"months_neg_reset\"],\n    \"buildings\": [";
     bool first = true;
     for (const auto& [bid, L] : m_buildings)
     {
@@ -449,7 +478,11 @@ void playtest_recorder::write_json(std::ostream& o, const recipe_registry& reg) 
         for (int a = 0; a < 3; ++a) { if (L.reached[a]) put_num(o, L.net_at[a]); else o << "null"; o << ","; }
         put_num(o, L.cum_net);     o << ",";
         put_num(o, L.cum_revenue); o << ",";
-        o << L.months_run << "," << L.months_active << "," << L.months_starved << "]";
+        o << L.months_run << "," << L.months_active << "," << L.months_starved << ",";
+        put_num(o, L.net_active); o << ",";
+        o << L.months_dial << "," << L.months_unfunded << "," << L.months_unstaffed << ","
+          << (L.reached[1] ? (L.idle_at[1] ? "1" : "0") : "null") << ","
+          << L.months_exhausted << "," << L.months_norow << "," << L.months_nolabour << "," << L.months_nolp << "," << L.months_noreach << "," << L.max_streak << "," << L.months_neg_reset << "]";
     }
 
     // The catalogue a "never built" list is read against: every recipe the

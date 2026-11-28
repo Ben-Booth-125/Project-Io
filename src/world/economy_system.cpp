@@ -295,20 +295,15 @@ shelf_ration_plan plan_short_shelves(const world& w, const std::vector<shelf_cla
 
 namespace {
 
-/// Extraction: credit the (corp, body) pool from EVERY deposit on the site's tile
-/// and draw each from its own finite reserve. Nominal output is
+/// Extraction: credit the site's tile market with its TARGET and draw it from
+/// the target's finite reserve. Nominal output is
 /// base_rate × richness × workforce × (1 − hazard), in full at every stack rank
 /// (BL-193; Ben 2026-10-26); it tapers as the *stack's* shared reserve nears
 /// empty and the building reports `exhausted` once it can draw nothing. Deposits
 /// never refill.
 ///
-/// BL-437 (2026-08-16): a site works the whole tile, not just `target_resource`.
-/// That field survives as the PRIMARY — it still sets the rate, the stack key and
-/// the taper, and it is what the UI and the AI scorer name the site by — but the
-/// site's capacity is now SHARED across the tile's deposits in proportion to
-/// richness rather than spent entirely on one. Total output per site is
-/// unchanged; what changes is that it arrives as a basket. See the co-extraction
-/// block below for why sharing rather than multiplying is the load-bearing call.
+/// A SITE MINES ITS TARGET (Ben, 2026-11-27; PRODUCTION.md § A site mines its
+/// target): the good it is named for, and no other deposit on its tile.
 building_report run_extraction(world& w, const recipe_registry& reg,
                                entity_id corp, entity_id building_id,
                                const building_component& b, float contention,
@@ -366,9 +361,7 @@ building_report run_extraction(world& w, const recipe_registry& reg,
     //
     // A Well (water from a river or lake) or a Wharf (produce from the sea)
     // works no reserve: the river keeps running and the sea keeps fishing, so
-    // there is no taper and no exhaustion, and it does not co-extract the
-    // tile's deposits (BL-437's basket is the share-out of a DEPOSIT site's
-    // capacity; this site's capacity is the one good it lifts). Output is its
+    // there is no taper and no exhaustion. Output is its
     // nominal, all target, onto the shelf of its own tile market — exactly where
     // a deposit site's output lands.
     if (placement_rules::is_depositless_site(w, b.tile, b.target_resource))
@@ -401,64 +394,27 @@ building_report run_extraction(world& w, const recipe_registry& reg,
         return rep;
     }
 
-    // The site's total capacity this tick, before it is shared out below. NOT
-    // capped by the primary's reserve any more: each deposit is capped by its
-    // own below, and capping the whole basket by one member's reserve would let
-    // a nearly-spent primary throttle deposits that are still full.
-    const float capacity = nominal * taper;
-
-    // --- BL-437: co-extraction — a site works EVERY deposit on its tile ------
+    // The site's capacity this tick, all of it its target, capped by what the
+    // target's reserve still holds.
     //
-    // Before this, a site mined only `target_resource`, chosen by
-    // placement_rules::richest_extractable as the single richest deposit on the
-    // tile. Measured 2026-08-16 (tier_margin R4/R5), that left EIGHT raws with
-    // deposits and zero extraction sites — coal among them, which is the reagent
-    // of `steel`, which is the era-aware DEFAULT recipe. The default recipe could
-    // not run in a shipped campaign because nothing anywhere mined its reagent.
-    //
-    // The measurement also chose this fix over the alternatives: the affected
-    // resources are richest on 0-12% of the tiles carrying them (clay 0.0%, sand
-    // 0.1%, coal 1.1%, peat 1.3%), i.e. they COEXIST with a richer deposit on the
-    // same tile. Reaching the whole tile therefore reaches all of them at once,
-    // where re-biasing the winner would only ever swap which single resource is
-    // starved.
-    //
-    // CAPACITY IS SHARED, NOT MULTIPLIED, and that is the load-bearing decision.
-    // Yielding every deposit at the full rate would multiply extraction output
-    // several-fold — widening the very extraction-vs-processing gap BL-436 exists
-    // to close, and inflating an economy that already measures 1947 cr/tick per
-    // mine. Instead the site's total stays exactly what it was and is apportioned
-    // by richness, so a mine now yields a BASKET rather than one good. Richness
-    // still decides what it mostly produces.
-    //
-    // Determinism: k_extractable is a fixed-order constexpr array and the shares
-    // are pure functions of the tile's own richness — no container iteration
-    // order, no RNG (the BL-406 lesson).
-    float richness_total = 0.0f;
-    for (const resource_type r : placement_rules::k_extractable)
-        richness_total += tc.resource_deposit[static_cast<std::size_t>(r)];
-
+    // A SITE MINES ITS TARGET (Ben, 2026-11-27). It shared its capacity across every
+    // deposit on its tile by richness (BL-437), because the scorer then offered a
+    // tile only its richest deposit, so coal - richest on about 1% of the tiles that
+    // carry it - was mined by no one. BL-440 made every deposit a candidate, which
+    // took that reason away, and the basket became the overbuild's engine: a "coal
+    // mine" dug mostly the iron beside it, so coal stayed short while iron glutted,
+    // and the mine lost, was idled and was built again (16 seeds to 2040, 2026-11-27:
+    // 4,517 new coal mines, 69% of them ended).
     float produced_total = 0.0f;
-    if (capacity > 0.0f && richness_total > 0.0f)
+    if (nominal * taper > 0.0f)
     {
-        // BL-1265: output lands on the shelf of the site's own tile market.
-        for (const resource_type r : placement_rules::k_extractable)
+        const float got = std::min(nominal * taper, remaining);
+        if (got > 0.0f)
         {
-            const std::size_t rr    = static_cast<std::size_t>(r);
-            const float       rich  = tc.resource_deposit[rr];
-            if (rich <= 0.0f)
-                continue;
-            // Each deposit draws only its own share, and only what its own
-            // reserve still holds — a spent secondary simply stops contributing
-            // rather than blocking the site.
-            const float share = capacity * (rich / richness_total);
-            const float got   = std::min(share, tc.resource_remaining[rr]);
-            if (got <= 0.0f)
-                continue;
-            tc.resource_remaining[rr] -= got;
-            w.land_goods(corp, land_market, rr, got);
-            mark_produced(w, corp, r); // BL-428 growth spine, now for every good worked
-            produced_total += got;
+            remaining -= got;
+            w.land_goods(corp, land_market, ri, got); // BL-1265: the site's own tile market
+            mark_produced(w, corp, b.target_resource);
+            produced_total = got;
         }
     }
 
@@ -469,9 +425,7 @@ building_report run_extraction(world& w, const recipe_registry& reg,
     }
     else
     {
-        // Unchanged semantics: a site reports exhausted when it can draw nothing.
-        // The taper check above still keys on the PRIMARY reserve, so a site is
-        // retired on the same tick it always was.
+        // A site reports exhausted when it can draw nothing.
         rep.exhausted = true;
     }
     return rep;
@@ -739,7 +693,9 @@ building_report run_processing(world& w, const recipe_registry& reg,
         // BL-1172: the shelf counts only where the ceiling admits the posted price.
         const bool  shelf  = shelf_admits(mc, r, res_mult, /*off_buys=*/true);
         // BL-1209: a short shelf offers this draw its pro-rata share only.
-        const float offer  = shelf ? access_of(mc, r) : 0.0f;
+        // MARKETS.md § An empty shelf imports: a shelf holding none offers the
+        // whole need, from outside the world (drawn below at 1.5x).
+        const float offer  = shelf_imports(mc, r) ? need : (shelf ? access_of(mc, r) : 0.0f);
         if (turn != nullptr)
             turn->access[r] = offer;
         const float cov    = (need > 0.0f) ? offer / need : std::numeric_limits<float>::infinity();
@@ -823,6 +779,12 @@ building_report run_processing(world& w, const recipe_registry& reg,
         if (in <= 0.0f)
             continue;
         const float need = in * batches;
+        if (shelf_imports(mc, r)) // MARKETS.md § An empty shelf imports
+        {
+            if (need > 0.0f)
+                out.imports[std::make_pair(corp, market_id)][r] += need * k_import_quantity_mult;
+            continue;
+        }
         // BL-1172: never off a shelf the ceiling refuses (coverage above already
         // excluded it, so the need there is zero up to rounding).
         if (!shelf_admits(mc, r, res_mult, /*off_buys=*/true))
@@ -873,6 +835,8 @@ bool top_up_processing(world& w, const recipe_registry& reg, entity_id corp,
         has_input = true;
         const float need  = in * batches_full;
         const bool  shelf = shelf_admits(mc, r, res_mult, /*off_buys=*/true);
+        if (shelf_imports(mc, r))
+            continue; // an empty shelf imports: never the binding input
         const float avail = shelf ? std::max(0.0f, mc.inventory[r]) : 0.0f;
         extra = std::min(extra, avail / need);
     }
@@ -894,6 +858,12 @@ bool top_up_processing(world& w, const recipe_registry& reg, entity_id corp,
         if (in <= 0.0f)
             continue;
         const float need = in * batches;
+        if (shelf_imports(mc, r))
+        {
+            if (need > 0.0f)
+                out.imports[std::make_pair(corp, market_id)][r] += need * k_import_quantity_mult;
+            continue;
+        }
         if (!shelf_admits(mc, r, res_mult, /*off_buys=*/true))
             continue;
         const float from_market = std::min(std::max(0.0f, mc.inventory[r]), need);
@@ -914,6 +884,8 @@ bool top_up_processing(world& w, const recipe_registry& reg, entity_id corp,
         if (in <= 0.0f)
             continue;
         const bool  shelf = shelf_admits(mc, r, res_mult, /*off_buys=*/true);
+        if (shelf_imports(mc, r))
+            continue;
         const float cov = (shelf ? std::max(0.0f, mc.inventory[r]) : 0.0f) / (in * batches_full);
         if (cov < scarcest)
         {
@@ -960,6 +932,8 @@ void audit_processing_shelves(const world& w, const recipe_registry& reg, const 
             const float in = rcp->inputs[r];
             if (in <= 0.0f)
                 continue;
+            if (shelf_imports(mc, r))
+                continue; // the top-up's rule: an empty shelf imports
             const float on_shelf = shelf_admits(mc, r, res_mult, true) ? std::max(0.0f, mc.inventory[r]) : 0.0f;
             more = std::min(more, on_shelf / (in * bf));
         }
@@ -1348,6 +1322,14 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
     auto admitted_at = [&](const site_ref& s, std::size_t r) {
         return s.m != nullptr && shelf_admits(*s.m, r, res_mult, /*off_buys=*/true);
     };
+    // MARKETS.md § An empty shelf imports: a material whose shelf holds none
+    // arrives from outside the world — it never binds a site's rate, claims no
+    // shelf, and its arrears are bought at the ceiling at 1.5x the quantity.
+    auto imports_at = [&](const site_ref& s, std::size_t r) {
+        return s.m != nullptr && shelf_imports(*s.m, r);
+    };
+    constexpr float k_unbounded = std::numeric_limits<float>::max();
+    const price_band_params& band = reg.price_band();
 
     // BL-1209 (MARKETS.md § Price resolution, "A short shelf is shared pro-rata",
     // Ben 2026-10-07) — THE SOLVER, used by both halves: on a CONTENDED shelf
@@ -1442,8 +1424,8 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
         bool claims = false;
         for (std::size_t r = 0; r < resource_count; ++r)
         {
-            if (!(need[r] > 0.0f))
-                continue;
+            if (!(need[r] > 0.0f) || imports_at(s, r))
+                continue; // an imported material never contends a shelf
             c.need[r]  = need[r];
             c.gates[r] = true;
             if (admitted_at(s, r))
@@ -1487,6 +1469,8 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
             const auto ap = alloc_a.find(bid);
             site_alloc* alloc = (ap != alloc_a.end()) ? &ap->second : nullptr;
             auto avail = [&](std::size_t r) {
+                if (imports_at(s, r))
+                    return k_unbounded;
                 return admitted_at(s, r) ? std::max(0.0f, s.m->inventory[r]) : 0.0f;
             };
             const float f = alloc ? alloc->rate : debt_cover(owed, avail);
@@ -1495,6 +1479,13 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
                 auto& bought = report.purchases[std::make_pair(s.corp, s.mid)];
                 for (std::size_t r = 0; r < resource_count; ++r)
                 {
+                    if (owed[r] > 0.0f && imports_at(s, r))
+                    {
+                        const float got = owed[r] * f * k_import_quantity_mult;
+                        report.imports[std::make_pair(s.corp, s.mid)][r] += got;
+                        b.construction_paid += got * import_price(*s.m, r, band.reservation_mult, band.ceil_mult);
+                        continue;
+                    }
                     if (!(owed[r] > 0.0f) || !admitted_at(s, r))
                         continue; // BL-1172: over the ceiling — not drawn, not billed
                     // Bill only what the shelf gives (`f` covers the materials;
@@ -1564,6 +1555,8 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
         const auto sp = site_plan.find(bid);
         site_alloc* alloc = (sp != site_plan.end()) ? &sp->second : nullptr;
         auto avail = [&](std::size_t r) {
+            if (imports_at(s, r))
+                return k_unbounded;
             if (!admitted_at(s, r))
                 return 0.0f;
             float t = 0.0f;
@@ -1620,7 +1613,7 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
             auto& t = tally[s.mid];
             for (std::size_t r = 0; r < resource_count; ++r)
             {
-                if (!(need_row[r] > 0.0f) || !admitted_at(s, r))
+                if (!(need_row[r] > 0.0f) || !admitted_at(s, r) || imports_at(s, r))
                     continue;
                 const float claim = alloc ? alloc->drawn[r] : std::min(need_row[r] * rate, avail(r));
                 if (alloc != nullptr)
@@ -1768,6 +1761,8 @@ void begin_construction_on_placement(world& w, const recipe_registry& reg, entit
     const std::array<float, resource_count> claimed = construction_claims_on(w, reg, mid);
     const float res_mult = reg.price_band().reservation_mult;
     auto avail = [&](std::size_t r) {
+        if (m != nullptr && shelf_imports(*m, r))
+            return std::numeric_limits<float>::max(); // MARKETS.md § An empty shelf imports
         return (m != nullptr && shelf_admits(*m, r, res_mult, /*off_buys=*/true))
                    ? std::max(0.0f, m->inventory[r] - claimed[r]) : 0.0f;
     };
@@ -3485,7 +3480,10 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             // nation's — the player's economy is the player's.
             const entity_id corp = owner;
             const bool nation_owner = true; // BL-1407: every owner is a nation
-            if (owner == player_nation(w))
+            // Under `spectating` (BL-409) the session has no human seat, so the
+            // strategic tier already acts for the seat's nation; its reflexes run
+            // too, or what the scorer builds there is never idled however it loses.
+            if (owner == player_nation(w) && !spectating)
                 continue; // the player's nation's buildings are the player's
 
             for (const entity_id bid : *assets_of(w, owner))
@@ -4090,7 +4088,8 @@ bool draw_goods_or_bid(world& w, const recipe_registry& reg, economy_report& rep
                        entity_id corp, entity_id body, entity_id tile,
                        const std::array<float, resource_count>& need,
                        draw_outcome* rec = nullptr,
-                       std::array<float, resource_count>* grid_residual = nullptr)
+                       std::array<float, resource_count>* grid_residual = nullptr,
+                       bool may_import = false)
 {
     // BL-1265: the draw is from the shelf of the TILE's market — the shelf the
     // buyer stands at — and the want/fill book under that market. A buyer with
@@ -4186,6 +4185,15 @@ bool draw_goods_or_bid(world& w, const recipe_registry& reg, economy_report& rep
                 (*bought)[r] += drawn; // the FILL: billed at the posted price
                 shortfall -= drawn;
             }
+        }
+        // AN EMPTY SHELF IMPORTS (MARKETS.md): a building's upkeep on a shelf
+        // holding none of the good buys the whole need from outside, at 1.5x the
+        // quantity, billed at the ceiling. Whether or not the price admitted a bid.
+        if (may_import && shortfall > 0.0f && m != nullptr && shelf_imports(*m, r)
+            && !(grid.grid(r) && !connected))
+        {
+            report.imports[std::make_pair(corp, pool_key)][r] += shortfall * k_import_quantity_mult;
+            shortfall = 0.0f;
         }
 
         if (shortfall > 0.0f)
@@ -4689,7 +4697,7 @@ building_upkeep_tick run_building_upkeep(world& w, const recipe_registry& reg,
         std::array<float, resource_count> residual{};
         const bool unmet = any_need
             ? draw_goods_or_bid(w, reg, report, corp, body, b.tile, need, nullptr,
-                                (grid_id != 0) ? &residual : nullptr)
+                                (grid_id != 0) ? &residual : nullptr, /*may_import=*/true)
             : false;
 
         bool on_grid = false;

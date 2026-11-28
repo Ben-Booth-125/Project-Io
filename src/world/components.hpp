@@ -1758,6 +1758,35 @@ inline bool shelf_admits(const market_component& m, std::size_t r, float reserva
     return base > 0.0f && posted_price(m, r) <= base * reservation_mult;
 }
 
+/// AN EMPTY SHELF IMPORTS (Ben, 2026-11-27; MARKETS.md § An empty shelf imports).
+/// When a market holds NONE of a good, a processor input, a building's upkeep or
+/// a construction material may still be had: it arrives from outside the world
+/// at `import_price`, and the draw needs `k_import_quantity_mult` times what it
+/// would have drawn — its effect is two-thirds of a unit's. Only when empty: a
+/// shelf with any stock is drawn as it stands and the rest goes short. Priced
+/// goods only (`base > 0`); power is the grid's and never imports, and nor do the
+/// space ores (Ben, 2026-11-27): iron-nickel, platinum-group metals and regolith
+/// are space's to supply (RESOURCES.md, the era split). Water imports: the ground
+/// mines it too. Not bought
+/// from any market: the money leaves the world and no exchange is recorded.
+inline constexpr float k_import_quantity_mult = 1.5f;
+inline bool shelf_imports(const market_component& m, std::size_t r)
+{
+    return !(m.inventory[r] > 0.0f) && m.base_price[r] > 0.0f
+        && r != static_cast<std::size_t>(resource_type::power)
+        && r != static_cast<std::size_t>(resource_type::construction_capacity)
+        && r != static_cast<std::size_t>(resource_type::iron_nickel_ore)
+        && r != static_cast<std::size_t>(resource_type::platinum_group_metals)
+        && r != static_cast<std::size_t>(resource_type::regolith);
+}
+/// The unit price of an import: the fair-price ceiling (`reservation_mult x
+/// base`), or the band's cap when the ceiling is authored off.
+inline float import_price(const market_component& m, std::size_t r, float reservation_mult,
+                          float ceil_mult)
+{
+    return m.base_price[r] * (reservation_mult > 0.0f ? reservation_mult : ceil_mult);
+}
+
 
 /// BL-1125 (markets can die) — a market folded away at generation, kept as a
 /// ROUTING record only (MARKETS.md § Market centres and seeding: "a folded

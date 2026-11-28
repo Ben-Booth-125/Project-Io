@@ -312,8 +312,8 @@ bool is_wharf_site(const world& w, entity_id tile_id, resource_type target);
 inline constexpr float k_wharf_rate_scalar = 1.0f;
 
 /// BL-1199: a deposit-agnostic extraction site — a Well or a Fishing Wharf. It
-/// draws no finite reserve (no taper, never exhausts), yields its target alone
-/// (no BL-437 co-extraction basket), and runs at `depositless_rate_scalar` in
+/// draws no finite reserve (no taper, never exhausts), yields its target as every
+/// site does, and runs at `depositless_rate_scalar` in
 /// place of the deposit's richness. Every yield reader (run_extraction, the
 /// workforce solver, building_profit, input_reach, the AI scorer) asks THIS, so
 /// the one formula cannot drift between them.

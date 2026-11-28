@@ -526,6 +526,16 @@ the opening).
 under test is an edit, not a code change. Standard (27 buildings) is the comparison point Rich-core
 was chosen over (Ben, 2026-11-03).
 
+## The repair line is mined (Ben, 2026-11-27)
+
+A site mines its target alone (`../economy/PRODUCTION.md` § A site mines its target), so
+nothing else lays the timber and stone every industrial building draws as upkeep. So generation
+lays it, after the kit and before the settle. Every nation with a capital, major or minor, is walked
+in ascending id. For each extractable good its standing buildings draw as upkeep, extraction sites
+are laid on its own ground until their output covers that draw. A nation gets at most six new
+sites per good, placed by the kit's own rule for an extraction slot. A nation whose
+ground runs out of deposits stops short, and the generation report counts it.
+
 ## The player's nation
 
 **The player is a major nation and builds its own buildings (Ben, 2026-10-23; `docs/CONCEPT.md`

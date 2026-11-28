@@ -449,6 +449,11 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
         out.kit = lay_major_opening_kits(w, reg, *kit);
         print_opening_kit(out.kit);
     }
+    // THE REPAIR LINE IS MINED (Ben, 2026-11-27; CORPORATION_GENERATION.md § The repair
+    // line is mined): a site mines its target alone, so every nation is laid the sites its
+    // buildings' upkeep draws (timber, stone) - after the kit, so it counts the kit's
+    // buildings, and before the site roads and the seeding, so both reach the sites.
+    print_repair_line(mine_repair_line(w, reg));
     // BL-1347 -- A CROSSING TO EVERY SITE STAMPED SINCE GENERATION'S OWN PASS
     // (PRODUCTION.md § A building needs a road; LOGISTICS.md § 4, "Generation roads every
     // building site"). Generation roaded the sites it had laid by its tail; everything

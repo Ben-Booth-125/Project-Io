@@ -90,11 +90,17 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
             for (float o : rec->outputs)
                 total_out += o;
             const float runs = (total_out > 0.0f) ? br->output_quantity / total_out : 0.0f;
+            const price_band_params& band = reg.price_band();
             for (std::size_t ri = 0; ri < resource_count; ++ri)
             {
                 const float p = price(static_cast<resource_type>(ri));
                 out.revenue    += rec->outputs[ri] * runs * p;
-                out.input_cost += rec->inputs[ri]  * runs * p;
+                // MARKETS.md § An empty shelf imports: an input its shelf holds
+                // none of was bought at the ceiling, 1.5x the quantity.
+                const float pin = (rec->inputs[ri] > 0.0f && mkt != nullptr && shelf_imports(*mkt, ri))
+                    ? import_price(*mkt, ri, band.reservation_mult, band.ceil_mult) * k_import_quantity_mult
+                    : p;
+                out.input_cost += rec->inputs[ri]  * runs * pin;
             }
         }
     }
@@ -115,6 +121,15 @@ building_profit estimate_building_reading(const world& w, const recipe_registry&
     const building_component& b = bit->second;
     if (b.ticks_remaining > 0)
         return out; // still building: the card shows its ETA, not a profit row
+
+    // Unfunded by its treasury this tick (`state_idle`): it ran nothing and was
+    // charged NOTHING, not even the idle floor (apply_budget; FINANCE.md, never
+    // debt). Its reading is a zero, not the costs a funded idle building pays.
+    if (b.state_idle)
+    {
+        out.has_data = true;
+        return out;
+    }
 
     // A real tick's report: apply_budget filed this owner's budget in it. A
     // hand-built or empty report (before any tick) has none, and stays "no data".
@@ -352,7 +367,12 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
                 const float p = price(static_cast<resource_type>(ri));
                 // BL-1187: an input is priced at what the processor would pay for
                 // it (the caller's obtainable cost) when one is handed in.
-                const float pin = input_unit_cost ? (*input_unit_cost)[ri] : p;
+                // An empty shelf's input is priced as its import (MARKETS.md).
+                const float pin = input_unit_cost ? (*input_unit_cost)[ri]
+                    : (rcp->inputs[ri] > 0.0f && shelf_imports(*mkt, ri))
+                        ? import_price(*mkt, ri, reg.price_band().reservation_mult, reg.price_band().ceil_mult)
+                              * k_import_quantity_mult
+                        : p;
                 out.revenue    += rcp->outputs[ri] * batches * p;
                 out.input_cost += rcp->inputs[ri]  * batches * pin;
             }

@@ -93,7 +93,7 @@ bool supply_left_over_locally(world& w, const recipe_registry& reg, site_quote_c
 /// its report row says it listed and filed, by the recipe THE ROW ran, since a Switch
 /// writes the building at once and the market still holds the old recipe's trade. Its
 /// goods already on the shelf stay: they are stock. Nothing to take out without a row.
-/// Processing only: the lever is the one caller, and a mine's co-extracted goods are not split.
+/// Processing only: the lever is the one caller.
 std::optional<market_component> market_without_plant(const recipe_registry& reg, const site_quote_context& cx,
                                                      const market_component& m, entity_id self,
                                                      const building_component& b)

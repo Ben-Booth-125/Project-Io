@@ -700,7 +700,7 @@ under-earns extraction) and deliberately not hidden by the scorer.
 obtain, and its margin is priced on what those inputs would cost it, not on a posted price it may
 not be able to pay.**
 
-An input *r* is **obtainable** at market *C* when either holds:
+An input *r* is **obtainable** at market *C* when any of three holds:
 
 1. **Stock.** *C*'s shelf — only where the fair-price ceiling admits it — covers the run at the
    idle threshold. This is the production tick's own coverage question; a nation holds no
@@ -724,9 +724,13 @@ An input *r* is **obtainable** at market *C* when either holds:
    building that is idled, under construction or unstaffed never counts, and a mine whose primary
    deposit is spent yields nothing at all. The asking building's own output and draw are taken
    out first.
+3. **Import (Ben, 2026-11-27).** *C*'s shelf holds none of *r*, so the draw imports it
+   (`../economy/MARKETS.md` § An empty shelf imports). This holds for a new processor's inputs
+   too, ahead of its supply, ceiling and arriving-supply tests, and for a build's materials.
 
 The obtainable cost is the posted price where the stock clause holds, else the cheapest landed
-cost (producer market's price plus haul) over the producers with spare. The definition lives in
+cost (producer market's price plus haul) over the producers with spare, else the import's cost:
+the ceiling price × 1.5. The definition lives in
 `src/world/input_reach.hpp`, written to be the one generation's placement calls too: BL-1185
 carries its own copy of the reach rule until it merges onto this helper.
 

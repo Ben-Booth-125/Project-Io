@@ -383,6 +383,12 @@ struct economy_report
     /// all read this and must keep reading it (market_clearing.cpp).
     std::map<std::pair<entity_id, entity_id>, std::array<float, resource_count>> purchases;
 
+    /// Per (owner, market) — the units an empty shelf IMPORTED this tick
+    /// (`shelf_imports`, MARKETS.md § An empty shelf imports): already the
+    /// 1.5x quantity. Billed by clear_markets at `import_price` to the owner's
+    /// expenditure; no exchange row, no seller — the money leaves the world.
+    std::map<std::pair<entity_id, entity_id>, std::array<float, resource_count>> imports;
+
     /// BL-441. Per (corporation, pool key), keyed exactly as `purchases`
     /// (BL-1003): the input quantities a consumer WANTED
     /// from the market this tick — the WANT, whether or not the draw succeeded.

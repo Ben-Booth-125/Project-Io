@@ -63,9 +63,21 @@ private:
         double    net_y1 = 0.0;      ///< Net over the first 12 months of operation.
         double    net_at[3] = {};    ///< Cumulative net at 5, 10, 20 years of operation.
         bool      reached[3] = {};
+        bool      idle_at[3] = {};   ///< At that mark: mothballed (dial at zero) or no workforce.
         int       months_run = 0;    ///< Months with a profit reading.
         int       months_active = 0; ///< Months it produced output.
         int       months_starved = 0;///< Processor months idle on a binding input.
+        double    net_active = 0.0;  ///< Net summed over the months it produced.
+        int       months_dial = 0;   ///< Idle months the workforce dial held it at zero.
+        int       months_unfunded = 0; ///< Idle months the state gate left it unfunded.
+        int       months_unstaffed = 0; ///< Idle months with no workforce assigned.
+        int       months_exhausted = 0; ///< Months its deposit reported spent.
+        int       months_nolabour = 0; ///< Idle months whose effective workforce was zero (contention).
+        int       months_nolp = 0;   ///< Of those: its Logistic Point grant was zero.
+        int       months_noreach = 0; ///< Of the zero-point months: no source's reach covered it.
+        int       max_streak = 0;    ///< Longest loss streak the reflex counted.
+        int       months_neg_reset = 0; ///< Months it read a loss yet its streak stood at 0.
+        int       months_norow = 0;  ///< Finished months the production pass filed no row for.
     };
 
     struct war_life
