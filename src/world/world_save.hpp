@@ -924,7 +924,15 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// v103 is read too (`k_world_save_version_pre_occupier_owns`), its pairs being (tile,
 /// occupier) over a rightful owner's ground: the reader moves each such tile to its occupier
 /// through `transfer_tiles` (war.hpp), buildings and all, as the occupation would today.
-inline constexpr uint32_t world_save_version = 104;
+/// **105 (Ben, 2026-11-25; PRODUCTION.md § The build queue) - THE BUILD QUEUE.** Appended
+/// last, after v103's sub-units (v104 adds no section), after a u32 count: every queued
+/// build in issue order, as (nation, tile, u8 type, u8 target, u16 recipe, f32 escrow) -
+/// 16 bytes. Untrusted: at most `k_build_queue_max` orders; each nation a nation and each
+/// tile a tile in the stream; type a building type other than none; target a resource;
+/// escrow finite and non-negative. Refused whole otherwise. v104 is a STRICT PREFIX of v105
+/// and is read too (`k_world_save_version_pre_build_queue`), as a world with no order
+/// queued (v103 and older as well).
+inline constexpr uint32_t world_save_version = 105;
 
 /// BL-1772: the first version in which an occupier owns the ground it took (see above).
 inline constexpr uint32_t k_world_save_version_occupier_owns = 104;
@@ -958,6 +966,15 @@ inline constexpr uint32_t k_world_save_version_sub_units = 103;
 
 /// BL-1749: v102, a strict prefix of v103 - no unit has fought in sub-units.
 inline constexpr uint32_t k_world_save_version_pre_sub_units = k_world_save_version_sub_units - 1;
+/// The build queue (Ben, 2026-11-25): the first version carrying its section (see above).
+inline constexpr uint32_t k_world_save_version_build_queue = 105;
+
+/// The build queue: v104, a strict prefix of v105.
+inline constexpr uint32_t k_world_save_version_pre_build_queue = k_world_save_version_build_queue - 1;
+
+/// The build queue: the most orders a stream may carry (a guard on untrusted input, far
+/// above any order a player gives).
+inline constexpr uint32_t k_build_queue_max = 65536;
 
 /// BL-1637: v95, a strict prefix of v96.
 inline constexpr uint32_t k_world_save_version_pre_launch_boost = k_world_save_version_launch_boost - 1;
@@ -1333,6 +1350,8 @@ inline constexpr bool world_stream_has_army_groups(uint32_t v) { return v >= k_w
 inline constexpr bool world_stream_has_class_sized(uint32_t v) { return v >= k_world_save_version_land_establishment && !world_stream_is_space_line(v); }
 /// BL-1749: from v103 the stream ends with the sub-unit section.
 inline constexpr bool world_stream_has_sub_units(uint32_t v) { return v >= k_world_save_version_sub_units && !world_stream_is_space_line(v); }
+/// The build queue (Ben, 2026-11-25): from v105 the stream ends with the build queue section.
+inline constexpr bool world_stream_has_build_queue(uint32_t v) { return v >= k_world_save_version_build_queue && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1689,6 +1708,12 @@ std::size_t world_save_sub_unit_section_bytes(const world& w);
 
 /// BL-1737: the v101 section's bytes (4 + per group with a member 16 + 4 per member).
 std::size_t world_save_army_group_section_bytes(const world& w);
+
+/// The build queue, VERIFICATION ONLY: the v101 stream shape - no build queue section.
+void write_world_snapshot_pre_build_queue(const world& w, std::ostream& out);
+
+/// The build queue: the v102 section's bytes (4 + 16 per order).
+std::size_t world_save_build_queue_section_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit

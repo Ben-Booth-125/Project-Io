@@ -64,3 +64,11 @@ void name_population_centres(world& w, entity_id body_id, int gw,
 /// `seed_province_holders`).
 void name_provinces(world& w, entity_id home_body, int home_gw,
                     const settlement_state& ss, const creed_state& cs);
+
+/// BL-1776 (Ben, 2026-11-25; POPULATION.md § Promotion is a build): a name for a
+/// village founded in play by a Centre Works. Play keeps no record of whose people
+/// the ground holds, so the village is named in its BODY's voice - the tongue
+/// `name_provinces` falls back to, rolled from the body id - on a stream seeded from
+/// the new centre's own id, unique among the names already on its body. A pure
+/// function of the world as it stands; never empty.
+std::string name_founded_centre(const world& w, entity_id centre);

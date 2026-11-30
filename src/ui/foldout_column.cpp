@@ -172,6 +172,8 @@ void foldout_end()
 void nav_button(const char* label, int id, int& view, bool* close)
 {
     const bool active = (view == id);
+    // SOUND.md: the press sounds on mouse down, so say now what it will do.
+    audio::hint_ui(ImGui::GetID(label), active ? (close ? "ui_ledger_close" : "ui_press") : "ui_tab");
     if (active)
         ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
     if (ImGui::Button(label))

@@ -187,7 +187,7 @@ plus a cover modifier** — the substrate says how much weight the ground will t
 how much what grows on it gets in the way — **doubled** (Ben, 2026-11-19: every tile holds twice
 the buildings; `k_tile_capacity_multiplier`, `PRODUCTION.md` § Building stacks). The tables give
 the single values; the cap is twice their sum, floored at 1 before doubling, so 2–12 on land and
-24 urban:
+44 urban:
 
 | Substrate | Base | Rationale |
 |---|---|---|
@@ -198,7 +198,7 @@ the single values; the cap is twice their sum, floored at 1 before doubling, so 
 
 | Cover | Modifier | Rationale |
 |---|---|---|
-| Urban | **12, pinned** (24 doubled) | The paving decides the cap, not the geology under it. Soft-bounded in practice by workforce contention |
+| Urban | **22, pinned** (44 doubled) | The paving decides the cap, not the geology under it. Soft-bounded in practice by workforce contention. Raised by 20 (Ben, 2026-11-25: *"let's increase the building cap for population centres by another 20"*) |
 | Scrub | −3 on sedimentary, −1 elsewhere | On soil this pair **is** tundra, and tundra caps at 3 |
 | Forest, Marsh | 0 on sedimentary, −1 elsewhere | On soil these are settlement-favoured; on rock, vegetation is one more thing to clear |
 | Snow, Dunes, Ash | −1 | Something to clear |
@@ -206,7 +206,7 @@ the single values; the cap is twice their sum, floored at 1 before doubling, so 
 
 Never below 1 before doubling. The calibration table is in `placement_rules.cpp` and asserted by
 `multi_building_tile_harness` R1 and `tile_axes_harness` A4. A forested crag is 3 where the bare
-rock beside it is 4 (6 and 8 doubled), and urban on metallic is 12 (24 doubled).
+rock beside it is 4 (6 and 8 doubled), and urban on metallic is 22 (44 doubled).
 
 Once urban, a tile takes **no new extraction or ambient-resource placement** — the ground is
 built over. Extraction sites already standing when the transform fires are grandfathered; they

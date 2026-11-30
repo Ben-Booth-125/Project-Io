@@ -85,7 +85,37 @@ materials it owes is standing, not a site, and does not block the tile.
 The rule is asked in the one world-level placement check, so the build door refuses it with its own
 reason — *a building is already under construction on this tile* — and the nation scorer never
 proposes such a tile. It limits builds only: generation stands every building complete, so no
-generated tile holds a site and the generated world is unchanged by it.
+generated tile holds a site and the generated world is unchanged by it. A player's order on a busy
+tile is queued instead (§ The build queue, below).
+
+### The build queue (Ben, 2026-11-25)
+
+**An order given while a tile's site builds waits; it is not refused.** Ben's call: *"when a
+building is in progress, let's keep the build here table, and attempting another building would
+add it to the queue rather than refuse outright."* The one-site rule above still holds. The order
+waits in the nation's build queue and becomes the tile's next site.
+
+- **Paid when queued.** The order's flat build cost leaves the treasury when the order is given
+  and is held against it. A cancel returns it in full. The materials are drawn in arrears once the
+  site starts, as for any site.
+- **It waits when short.** When its tile is free, the held cost goes back and the order starts
+  through the build door, paying as any placement does. If the treasury cannot cover the whole
+  build, the order keeps its place and its held cost, and tries again the next day.
+- **Each tile's orders start in the order given.** An order behind one that waits waits too.
+- **Up to the tile's room.** An order takes its place in the tile's stack and the province's
+  ceiling from the moment it is queued. The tile takes orders until the standing buildings, the site
+  and the orders together fill it. An order the tile no longer takes when its turn comes is dropped,
+  its cost returned. This happens when the ground has changed hands or the province is full.
+- **Shown in the construction queue.** Each waiting order is listed under the sites in flight,
+  with its held cost and a cancel.
+- **Fewer is the reverse.** The tile card's "−" removes one of a kind from the tile in this order:
+  the newest queued order first, then a site still building, and only then a standing building
+  (`docs/ui/SELECTION.md` § The tile element's layout). A cancelled site refunds its flat cost in
+  full, as any site cancelled before it completes does; the materials it drew are spent. Ben's reason: *"when reaching the building cap, it may
+  be more profitable to decrease the size of some buildings and invest elsewhere."*
+
+The queue is the player's: only the player's presses give orders. The nation scorer never
+proposes a busy tile (above), so it never queues.
 
 ### Building stacks
 
@@ -125,7 +155,7 @@ about — not the balance lever.
 non-extraction type on one tile combined, not per type — by a per-composition cap table
 (`non_extraction_stack_cap`, `placement_rules.cpp`; the table and rationale live in
 `docs/economy/TILES.md` § Urban transform), doubled like the extraction cap. Filling the cap fires
-a one-way transform to the `urban` terrain composition, which raises the cap further (24) and
+a one-way transform to the `urban` terrain composition, which raises the cap further (44; Ben, 2026-11-25, twenty more) and
 blocks new extraction/ambient placement on that tile. Extraction stacking (`k_richness_per_site`, above) is a separate,
 richness-bound axis.
 

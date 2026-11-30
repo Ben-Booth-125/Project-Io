@@ -72,12 +72,21 @@ make no cue (Ben, 2026-11-22). A trade problem that needs the player reaches the
 | **Time** | pause · resume · speed change — **no per-tick sound** |
 | **Space** | launch · arrival in orbit or at a body |
 
-**Alert tiers.** High: at war, low runway. Low: research not set. Every other alert is mid.
+**Alert tiers.** High: at war. Low: research not set. Every other alert is mid. **The low-runway
+alert is silent (Ben, 2026-11-25: "it's not useful"):** the header's runway figure already says it.
 A count rising within one alert (one stalled site becoming two) does not sound again.
 
 **One moment, one cue.** A stall heard on the canvas speaks for the stalled-construction
 alert it raises in the same frame. A press that opens a ledger, flips a toggle or changes the
 speed plays that cue, not the plain press as well.
+
+**A press sounds on mouse down (Ben, 2026-11-25: "make sound effects trigger on mouse down
+rather than mouse up").** The game acts on the release, so a control whose press opens or closes
+a ledger, flips a toggle or moves the clock names that cue as it draws, and the cue plays the
+moment the mouse goes down on it; every other control plays the plain press. The change the
+release then makes is silent, so a press stays one cue. A change made from the keyboard (Esc,
+the speed keys) sounds when it lands, and a refusal the game answers after the press still
+sounds its own cue. A press dragged off its control before release has already sounded.
 
 **Density is the middle setting (Ben, 2026-11-22, 3 on a 1-5 scale).** Every press makes a
 sound, as does every event in the families above that is the player's own. Nothing sounds

@@ -51,6 +51,22 @@ constexpr float deposit_min_taper   = 0.05f; ///< Below 5% of nominal the reserv
 /// The idle-a-loser reflex's window: consecutive loss ticks before a building idles.
 /// One constant, read by the reflex and by the opening kit's input stock (BL-1487),
 /// which shelves each kit processor's draw for this many ticks.
+/// LABOUR FOLLOWS THE PEOPLE (Ben, 2026-11-25: "Currently we have workforce units, they
+/// should just be a flat number of people"; POPULATION.md § The labour pool). A centre's
+/// labour is a fixed share of its people - a twentieth works in industry - and a labour
+/// unit is a thousand workers, so a centre of P thousand people supplies P / 20 units.
+/// The share keeps today's world-wide labour: the scale table it replaces (1 / 3 / 10 /
+/// 30 / 100 units an Outpost to a Metropolis) gave 0.051 units per thousand people over
+/// the opening's centres. A razed centre, or one drained to no one, supplies nothing.
+inline constexpr float k_labour_share            = 0.05f;
+inline constexpr int   k_workers_per_labour_unit = 1000;
+inline float centre_labour_units(const population_centre_component& pcc)
+{
+    if (pcc.razed || pcc.population <= 0)
+        return 0.0f;
+    return static_cast<float>(pcc.population) * k_labour_share; // thousands of people -> thousands of workers
+}
+
 inline constexpr int k_loss_streak_to_idle = 24; ///< Two years of months (was 8 quarters, BL-1642).
 
 struct building_report

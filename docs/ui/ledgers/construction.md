@@ -49,6 +49,22 @@ and the build bar below it is what a player meets; open it says when things land
   the player already owns, in a group whose count has already asserted they exist — navigation. It
   also removes a dead end: the buildings behind a count are the set the ledger has in hand.
 
+### Population Centres — one row per tier (Ben, 2026-11-25)
+
+Ben: *"we can add promotion to the construct ledger, with a row for each tier."* The tile build
+bar carries a **Population Centres** fold of five rows: *Outpost*, *Settlement*, *Town*, *City*
+and *Metropolis*, each named by its tier alone (Ben, 2026-11-26: the fold's heading says what the
+rows do, and a verb overran the name column). Each is a **Centre Works** build
+(`../../economy/POPULATION.md` § Promotion is a build), on the same grid as every other row.
+
+- **Only the tile's next tier presses.** A tier the centre holds reads "already reached"; a tier
+  beyond the next reads "one tier at a time". Either way the press is disabled and its hover says
+  so.
+- **Every row names its threshold** in its pip's hover: the headcount the centre must reach, or
+  for an Outpost the people the province's centre must spare.
+- **The cost column quotes each tier's own price**, so a player sees what a City will cost
+  before the Town is built.
+
 ### Idle on top, location below (Ben, 2026-11-19)
 
 *"In the buildings tab, let's reserve space at the top for idle buildings, since it's currently hard
@@ -360,9 +376,18 @@ the ledger cannot tell one site two stories:
 - an **"!"** beside any good the market is short of, by **the construction draw's own test**: the
   shelf holds less than this month's draw needs (`construction_read::short_of`, set where
   `site_rate`'s coverage of that good is below 1). No second shortage test exists.
+- **Queued on this tile** (Ben, 2026-11-25: "when hovering a progress bar for building a
+  building, we should see the queue as well"): the orders waiting behind this site, in the
+  order they will start (`../../economy/PRODUCTION.md` § The build queue), each with the
+  credits it holds, or "Nothing queued on this tile". The player's own sites only.
 
 The entity glance card does not open over the ring; the site card owns that moment. The other queue
 columns keep their own one-fact explainers.
+
+**The Build press's card prices the press on its title line (Ben, 2026-11-25: "when hovering a
+build button from the construction ledger, we should show the cost in credits on the same row as
+the building name, in green").** The card the press opens carries the row's flat cost in credits
+beside the building's name, in the positive ink, so the charge is read before the explainer.
 
 **A row is two lines tall, and text wraps rather than truncating (Ben, 2026-10-17).** The grid's
 columns are right and its one-line row was too tight: *"we are going to have to use two row spaces
@@ -431,7 +456,7 @@ both lenses retired (BL-604), and the placement lens is keyed to a building the 
 than a best-of-everything field.
 
 ## 4. Data sources
-- **Queue** — `world::buildings` filtered to `is_player_owned` and `ticks_remaining > 0`, nearest done first; rate from the shared `read_construction` (the market's **inventory**, the capacity row and the fair-price ceiling, against `recipe_registry::economics(type).resource_build_cost` and `build_duration_ticks`, `reg.construction().max_stretch`).
+- **Queue** — `world::buildings` filtered to `is_player_owned` and `ticks_remaining > 0`, nearest done first; rate from the shared `read_construction` (the market's **inventory**, the capacity row and the fair-price ceiling, against `recipe_registry::economics(type).resource_build_cost` and `build_duration_ticks`, `reg.construction().max_stretch`). Under the sites, **the queued orders** (Ben, 2026-11-25; `../../economy/PRODUCTION.md` § The build queue): `world::build_queue` filtered to the player's nation, in start order, each row a cancel (x) and the building's name, its hover the province and the held cost. The queue is shown here only (Ben: "Construction queue only").
 - **Estimated cost** — `compute_building_opex` (`budget_system.hpp`) over the same set, with `body_mean_habitability` feeding the workforce term.
 - **Build cost, arming, placement** — `recipe_registry::economics()` (`build_cost`, `resource_build_cost[]`) and `placement_rules::k_extractable`, read by the tile Selection card rather than here.
 - **Roster** — `player_building_groups` (`construction_panel.cpp`): every `is_player_owned` building, keyed by `building_group_name` (the Build door's own vocabulary — `extraction_building_name` for an extraction site, the active recipe's `group` for a processing facility, `building_type_name` otherwise). The per-building net is `estimate_building_profit(...).net()`, the SAME figure `rank_player_buildings_by_profit` ranks the Balance ledger on, so the two surfaces cannot report different profits for one building. A building the report cannot yet price contributes **zero** to its group's total, never a guess. Groups are walked in name order and members by net descending then entity id, so an unordered `world::buildings` cannot vary what a player or a check sees.

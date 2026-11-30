@@ -196,3 +196,29 @@ void name_provinces(world& w, entity_id home_body, int home_gw,
         w.province_name[pr.id] = std::move(name);
     }
 }
+
+std::string name_founded_centre(const world& w, entity_id centre)
+{
+    const auto ct = w.population_centre_tile.find(centre);
+    const auto tit = ct != w.population_centre_tile.end() ? w.tiles.find(ct->second) : w.tiles.end();
+    if (tit == w.tiles.end())
+        return "New Village";
+    const entity_id body = tit->second.body;
+    std::unordered_set<std::string> used;
+    for (const auto& [cid, ctile] : w.population_centre_tile)
+        if (const auto t = w.tiles.find(ctile); t != w.tiles.end() && t->second.body == body)
+            if (const auto nit = w.population_centre_name.find(cid);
+                nit != w.population_centre_name.end() && !nit->second.empty())
+                used.insert(nit->second);
+    for (const auto& [pid, pname] : w.province_name)
+        if (!pname.empty())
+            used.insert(pname); // a village shares no name with a province either
+    std::mt19937 vg(static_cast<uint32_t>(body) * 0x9E3779B1u ^ 0x50A0E5u); // name_provinces' body voice
+    mt_picker    vpick(vg);
+    const tongue voice = roll_tongue(vpick);
+    std::mt19937 g(static_cast<uint32_t>(centre) * 0x27D4EB2Fu ^ 0x165667B1u);
+    std::string  name = generate_unique_city_name(g, voice, used);
+    if (name.empty() || name.size() > k_province_name_max_bytes)
+        name = "New Village";
+    return name;
+}

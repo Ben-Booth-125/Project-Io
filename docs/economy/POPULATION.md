@@ -215,7 +215,7 @@ The scale bonus and land-use constraint are the primary mechanism preventing a p
 | City | +30% processing throughput, +10% extraction yield | Full industrial economy |
 | Metropolis | +50% processing throughput, +20% extraction yield | Benchmark for late-game Earth bodies |
 
-Exact values are balance targets, not commitments. The tiers and the direction (scale confers advantage) are the design decisions. Scale also sets a centre's labour contribution (§ The labour pool) and its logistics-node discount (SUPPLY.md § Logistical cost).
+Exact values are balance targets, not commitments. The tiers and the direction (scale confers advantage) are the design decisions. A centre's labour follows its headcount, not its scale (§ The labour pool); scale sets its logistics-node discount (SUPPLY.md § Logistical cost).
 
 ### Strata gate buildings
 
@@ -237,10 +237,42 @@ target, not a commitment; the ladder positions (university at City+) are the des
 
 ### Growth, decline and razing
 
-A centre **promotes up the ladder when preconditions are met** (Ben, 2026-08-25; BL-616, centre
-promotion and decline) — sustained met supply, habitability, and population above the next
-tier's threshold. Since centres anchor provinces, promotion changes the political map's value
-during play.
+A centre **promotes up the ladder by a build** (below), once its population has reached the
+next tier's threshold. Since centres anchor provinces, promotion changes the political map's
+value during play.
+
+#### Promotion is a build (Ben, 2026-11-25)
+
+Ben's call: *"Another feature we should have is promoting tiles to larger population centres,
+the tile in question should have to reach a population threshold, and we can add promotion to
+the construct ledger, with a row for each tier."* A centre no longer rises a tier on its own.
+Its nation raises it, with a **Centre Works** on its tile.
+
+- **Headcount alone.** A centre may be promoted once its population reaches the next tier's
+  rung (§ Generation's ladder: 50k a Settlement, 200k a Town, 1,000k a City, 5,000k a
+  Metropolis). No supply streak and no rung of the stratum ladder is asked. A Metropolis has
+  no tier above it.
+- **A build like any site.** The works cost credits, goods and days, and pass the build door
+  as any building does: the nation's own ground, a road, one site to a tile. They take no
+  room in the tile's stack or the province's ceiling: they are the settlement growing, not a
+  building standing. The authored figures are an Outpost's founding; a Settlement costs the
+  same, a Town twice, a City four times, a Metropolis eight times, in days and so in credits
+  and goods. The day the works complete the centre rises one tier, and the works come down
+  once the goods their last days owed are drawn.
+- **One tier at a time.** One promotion stands on a tile at a time, built or queued.
+- **Founding an Outpost.** The same works on a land tile with no centre found an Outpost there.
+  Ben's call: *"The province's centre has heads to spare: it seeds the village."* The
+  province's centre must hold its own rung and an Outpost's worth more. On completion that
+  many people move from it to the new centre, so no head is conjured. The new centre is
+  named in its body's own voice.
+- **Every nation promotes this way.** Ben chose that all nations' centres promote by the
+  build. A rival nation's scorer proposes the works as it does a building
+  (`../ai/AI_OPPONENT.md` § 11). The player's nation is never promoted for it.
+- **In the construct ledger.** The Construction view lists one row per tier under
+  *Population Centres*. Only the tile's next tier presses; every row names its threshold.
+
+Demotion, abandonment and the razed re-settle below are unchanged: a ruin re-settles of its
+own accord, and a centre below its own rung still drops a tier.
 
 **SETTLED (Ben, 2026-10-03): a centre grows on its people's own supply, judged at its market.** The
 supply that lets a centre grow, or makes it shrink, is a household basket — food, water and consumer
@@ -280,7 +312,7 @@ small village still grows. The rate has two parts:
 
 The staples and habitability stay the floor. A centre grows only while its staples are at least
 half met and its habitability at least one half; below either, it declines at 1.6 % a year, the
-pace of the old step. Promotion, demotion, abandonment and razing read the headcount as before.
+pace of the old step. Promotion's threshold, demotion, abandonment and razing read the headcount.
 The rate and both its parts are shown on the centre's card, so the player can see what is
 raising or lowering it. This rule is play's; the Era −1 history keeps its own growth.
 
@@ -373,11 +405,11 @@ goods do not scale with it: a head eats whatever the nation's history. This is t
 of *wealthier nations leverage their wealth into production* (`../generation/INDUSTRIALISATION.md` § 2),
 read from a slow, seeded quantity rather than from balances that swing every tick.
 
-**4. An unmet top rung BLOCKS PROMOTION.** A centre promotes only while its own highest rung is met
-— the sustained-met-supply precondition of § Growth, decline and razing, made specific. Lower rungs
-keep their habitability effects (`RESOURCES.md` § Habitability goods). So supplying a city's top
-rung is how a city grows, and a player who wants a metropolis in their catchment has a good to
-bring it.
+**4. The top rung raises the growth rate, and gates no promotion.** Promotion is a build
+reached by headcount alone (Ben, 2026-11-25; § Promotion is a build). A met top rung raises the
+rate the heads grow at (§ Growth, decline and razing), so supplying a city's top rung is still
+how it reaches the next threshold sooner. Lower rungs keep their habitability effects
+(`RESOURCES.md` § Habitability goods).
 
 **Cultural weight composes on top** (`MARKETS.md` § Three properties the set has to hold, property
 5 as amended): stratum decides which goods and how much; the culture of the heads weights each.
@@ -540,9 +572,14 @@ Each pool has:
   and
 - a **demand** — the sum of the labour its buildings on that body want this Tick.
 
-**Supply** derives from the body's population centres (BL-042, workforce supply derivation):
-each centre contributes labour by scale — `labour_by_scale` = 1 / 3 / 10 / 30 / 100 units for
-scale 1–5. A nation's share of that body supply is its share of the building count there; a body
+**Supply** derives from the body's population centres (BL-042, workforce supply derivation).
+**Labour follows the people (Ben, 2026-11-25: "workforce units ... should just be a flat number
+of people").** A fixed share of a centre's people works in industry — a twentieth
+(`k_labour_share` = 0.05) — so a centre's supply rises and falls with its own headcount, not its
+tier. A labour unit is **1,000 workers** (`k_workers_per_labour_unit`), and every player-facing
+figure is written in workers, never units. A razed or empty centre supplies nothing. The share is
+set so the world's labour total matches the scale table it replaced (1 / 3 / 10 / 30 / 100 units
+for scale 1–5), about 0.05 units per thousand people over the opening's centres. A nation's share of that body supply is its share of the building count there; a body
 with no centres falls back to the authored `world::workforce_supply` figure (default 3.0).
 
 ### Contention

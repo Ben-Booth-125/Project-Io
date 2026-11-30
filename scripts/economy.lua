@@ -445,6 +445,22 @@ economy = {
             build_duration_days = 300,
             resource_costs = { stone = 40.0, steel = 50.0, electronics = 10.0 },
         },
+        -- BL-1776 (POPULATION.md § Promotion is a build, Ben 2026-11-25): Centre
+        -- Works - raising a centre one tier, or founding a village. A site only:
+        -- completing it promotes (or founds) and takes it down, so it carries no
+        -- upkeep, no wage and no output. These are the VILLAGE-FOUNDING figures;
+        -- each tier up multiplies the days, and with them the credits and goods
+        -- (construction_site_multiplier: x1 village and town, x2 city, x4
+        -- metropolis, x8 megacity). A first cut priced as the schooling basket's
+        -- both-bands goods: timber and stone, so an ancient campaign can pay it.
+        centre_works = {
+            base_rate   = 0.0,
+            maintenance = 0.0,
+            base_wage   = 0.0,
+            build_cost  = 150.0,
+            build_duration_days = 90,
+            resource_costs = { timber = 15.0, stone = 15.0 },
+        },
         -- BL-615: Schooling — the education building any settlement can host.
         -- Same passive shape as research_institute (base_rate 0, staffs at
         -- zero); its qualification-raising effect is a separate seam

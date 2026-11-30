@@ -371,6 +371,7 @@ const char* building_type_name(building_type t)
         case building_type::bunker:               return "Bunker";               // BL-1426
         case building_type::orbital_defence_battery: return "Orbital Defence Battery"; // BL-1599
         case building_type::missile_silo:         return "Missile Silo";         // BL-1643
+        case building_type::centre_works:         return "Centre Works";         // BL-1776
     }
     return "None";
 }
@@ -807,6 +808,7 @@ ImU32 building_kind_colour(building_type type)
         case building_type::bunker:               return IM_COL32(160, 150, 130, 255); // concrete — BL-1426
         case building_type::orbital_defence_battery: return IM_COL32(120, 128, 150, 255); // gunmetal — BL-1599
         case building_type::missile_silo:         return IM_COL32(118, 128,  78, 255); // olive drab — BL-1643
+        case building_type::centre_works:         return IM_COL32(214, 176, 120, 255); // sandstone — BL-1776, the settlement growing
         case building_type::none:                 break;
     }
     return neutral;

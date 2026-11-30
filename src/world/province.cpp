@@ -1709,7 +1709,7 @@ ceiling_memo* occupancy_for(const world& w)
         ++m->by_type[occupancy_key(bc.tile, static_cast<uint8_t>(bc.type))];
         if (bc.type == building_type::extraction_site)
             ++m->extraction_by_target[occupancy_key(bc.tile, static_cast<uint8_t>(bc.target_resource))];
-        else
+        else if (bc.type != building_type::centre_works) // BL-1776: the works take no room
             ++m->non_extraction[bc.tile];
         if (bc.ticks_remaining > 0)
             ++m->sites[bc.tile];
@@ -1918,7 +1918,9 @@ int province_buildings_standing(const world& w, uint32_t province_id)
         if (!m->standing_built)
         {
             for (const auto& [bid, bc] : w.buildings)
-                if (const uint32_t pid = w.provinces.province_of(bc.tile); pid != 0)
+                if (bc.type == building_type::centre_works)
+                    continue; // BL-1776: the works take no room
+                else if (const uint32_t pid = w.provinces.province_of(bc.tile); pid != 0)
                     ++m->standing[pid];
             m->standing_built = true;
         }
@@ -1928,7 +1930,8 @@ int province_buildings_standing(const world& w, uint32_t province_id)
     // Order-independent: a count, not a fold, so the unordered walk is safe.
     int n = 0;
     for (const auto& [bid, bc] : w.buildings)
-        if (w.provinces.province_of(bc.tile) == province_id)
+        if (bc.type != building_type::centre_works // BL-1776: the works take no room
+            && w.provinces.province_of(bc.tile) == province_id)
             ++n;
     return n;
 }

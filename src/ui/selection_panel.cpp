@@ -46,6 +46,7 @@
 #include "world/logistics.hpp"       // invalidate_logistics_caches (idle/resume flips the anchor set)
 #include "world/logistic_points.hpp" // BL-1522: rig_supply_port_tile - a rig's own port in reach
 #include "world/placement_rules.hpp" // buildable-type validity + stack capacity
+#include "world/population_generation.hpp" // k_population_for_scale (BL-1776: the promotion rows)
 #include "world/province.hpp"        // BL-534: province membership + BL-513 building ceiling
 #include "world/settlement.hpp"      // BL-785: region_domain_of - the three-domain word for a water tile
 #include "world/recipe_registry.hpp" // recipe/economics lookups for the building element
@@ -76,6 +77,7 @@
 #include <cstdio>    // std::snprintf (tile coord caption + chart labels)
 #include <cfloat>    // FLT_MAX (net-profit PlotLines auto-scale)
 #include <cstring>   // std::strcmp (header title/kind de-dup)
+#include <cctype>    // std::tolower - the Build here search
 #include <string>    // ticks_label / construction_status
 #include <set>
 #include <vector>    // top-decile production sample (top_decile_production)
@@ -177,16 +179,16 @@ void draw_rival_building_summary(const world& w, const recipe_registry& reg,
     {
         // Production: what it runs and at what staffing.
         if (b.type == building_type::extraction_site)
-            ImGui::Text("Production:  %s \xc2\xb7 workforce %.0f%%",
+            ImGui::Text("Production:  %s \xc2\xb7 %s workers",
                         resource_name(b.target_resource),
-                        static_cast<double>(b.workforce_assigned) * 100.0);
+                        fmt::abbreviate(static_cast<double>(b.workforce_assigned) * k_workers_per_labour_unit).c_str());
         else if (const recipe* r = reg.get_recipe(b.recipe); r != nullptr)
-            ImGui::Text("Production:  %s \xc2\xb7 workforce %.0f%%",
+            ImGui::Text("Production:  %s \xc2\xb7 %s workers",
                         r->display_name.c_str(),
-                        static_cast<double>(b.workforce_assigned) * 100.0);
+                        fmt::abbreviate(static_cast<double>(b.workforce_assigned) * k_workers_per_labour_unit).c_str());
         else
-            ImGui::Text("Production:  workforce %.0f%%",
-                        static_cast<double>(b.workforce_assigned) * 100.0);
+            ImGui::Text("Production:  %s workers",
+                        fmt::abbreviate(static_cast<double>(b.workforce_assigned) * k_workers_per_labour_unit).c_str());
 
         // BL-1265: no corporation holds a stockpile — production lands on the
         // shelf of the market whose catchment holds the building and is sold
@@ -1422,7 +1424,9 @@ std::string draw_workforce_bar(const building_component& b)
                        {bar_w, ImGui::GetTextLineHeight()}, "");
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Workforce target, set by the game: each month it moves one\n"
-                          "25%% step toward the most profitable level (100%% = full employment).");
+                          "25%% step toward the most profitable level (100%% = full employment).\n"
+                          "It asks for %s workers.",
+                          fmt::abbreviate(static_cast<double>(b.workforce_assigned) * k_workers_per_labour_unit).c_str());
     ImGui::SameLine();
     ImGui::TextUnformatted(pct);
     return pct;
@@ -3088,12 +3092,17 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
         ImGui::PopStyleVar();
         return;
     }
-    ImGui::TableSetupColumn("##glyph", ImGuiTableColumnFlags_WidthFixed, construction_grid::glyph);
-    ImGui::TableSetupColumn("##name",  ImGuiTableColumnFlags_WidthStretch, 1.0f);
-    ImGui::TableSetupColumn("##count", ImGuiTableColumnFlags_WidthFixed, ui::px(22.0f));
-    ImGui::TableSetupColumn("##makes", ImGuiTableColumnFlags_WidthFixed, construction_grid::makes);
-    ImGui::TableSetupColumn("##net",   ImGuiTableColumnFlags_WidthFixed, construction_grid::bar);
-    ImGui::TableSetupColumn("##state", ImGuiTableColumnFlags_WidthFixed, construction_grid::state);
+    // A HEADED GRID (Ben, 2026-11-24: "rework the existing buildings list to be more of a
+    // grid, with number owned in its own column, dropping the 'x'"): the count is its own
+    // column, Here, a plain number on every row.
+    const float here_w = ImGui::CalcTextSize("Here").x + ui::px(8.0f);
+    ImGui::TableSetupColumn("##glyph",  ImGuiTableColumnFlags_WidthFixed, construction_grid::glyph);
+    ImGui::TableSetupColumn("Building", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("Here",     ImGuiTableColumnFlags_WidthFixed, here_w);
+    ImGui::TableSetupColumn("##makes",  ImGuiTableColumnFlags_WidthFixed, construction_grid::makes);
+    ImGui::TableSetupColumn("Net",      ImGuiTableColumnFlags_WidthFixed, construction_grid::bar);
+    ImGui::TableSetupColumn("##state",  ImGuiTableColumnFlags_WidthFixed, construction_grid::state);
+    ImGui::TableHeadersRow();
 
     for (std::size_t si = 0; si < stacks.size(); ++si)
     {
@@ -3161,17 +3170,18 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
                 t + "Press the row to expand it."));
         }
 
-        // ── Column 2: the stack's count (the retired +N canvas badge's figure) ──
+        // ── Column 2: Here - how many of the stack stand on this tile, on every row ──
         ImGui::TableSetColumnIndex(2);
         const ImVec2 count_p = ImGui::GetCursorScreenPos();
-        if (count > 1)
-            ImGui::TextDisabled("\xc3\x97%d", count);
-        if (count > 1)
+        ImGui::TextDisabled("%d", count);
         {
             char buf[180];
-            std::snprintf(buf, sizeof buf,
-                          "%d of these stand on this tile, each with its own output.", count);
-            cells.push_back(construction_cell("count", count_p, 22.0f, buf));
+            if (count > 1)
+                std::snprintf(buf, sizeof buf,
+                              "%d of these stand on this tile, each with its own output.", count);
+            else
+                std::snprintf(buf, sizeof buf, "One of these stands on this tile.");
+            cells.push_back(construction_cell("count", count_p, here_w, buf));
         }
 
         // ── Column 3: a resource pip for what it makes ──
@@ -3238,7 +3248,7 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
         // press on the name, the good on the pip, the net on the net column, the
         // stall's named good and the progress on the state mark.
         {
-            const std::string title = name + (count > 1 ? " \xc3\x97" + std::to_string(count)
+            const std::string title = name + (count > 1 ? " (" + std::to_string(count) + " here)"
                                                         : std::string());
             construction_column_card(title.c_str(), cells);
         }
@@ -3252,7 +3262,7 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
         for (const grid_explainer& e : cells)
             readout.cols.push_back({e.key, e.text, (e.mn.x + e.mx.x) * 0.5f,
                                     (e.mn.y + e.mx.y) * 0.5f});
-        readout.label  = name + (count > 1 ? " \xc3\x97" + std::to_string(count) : std::string());
+        readout.label  = name + (count > 1 ? " (" + std::to_string(count) + " here)" : std::string());
         readout.detail = rd.text;
         readout.good   = makes ? resource_name(good) : "";
         readout.open   = st.open;
@@ -3335,6 +3345,8 @@ std::string building_method_line(const world& w, const recipe_registry& reg,
             return "Fires each day at hostile ships in this body's low orbit";
         case building_type::missile_silo: // BL-1643
             return "Fires long-range and nuclear missiles 90 tiles";
+        case building_type::centre_works: // BL-1776
+            return "Raises this tile's settlement one tier when it completes";
         case building_type::research_institute:
             return "Makes research points for its nation";
         case building_type::schooling:
@@ -4397,16 +4409,26 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
     ImDrawList* dl     = ImGui::GetWindowDrawList();
     const float line_h = ImGui::GetTextLineHeight();
     const float gr     = line_h * 0.45f;            // glyph half-extent
-    const float cell_w = std::floor(ImGui::GetContentRegionAvail().x / 4.0f);
+    // FIVE CELLS, the people given more room (Ben, 2026-11-25: "improve visibility on the
+    // population of a tile and allocate more space in the header for it"): Logistic Points
+    // made, used, capacity, then the tile's population and its employed workers. The two
+    // Logistic Points cells are the narrowest, and Used shows only what was used (Ben,
+    // 2026-11-25: "drop the logistics points needed and just display used ... so there's more
+    // space for building limit, population size, and workforce"); the need is in its hover.
+    // SPREAD ACROSS THE ROW (Ben, 2026-11-25: "space out the buttons on the tile header now so
+    // they fill the whole space"): the five figures sit at equal gaps, the first flush left and
+    // the last flush right, each hover target running to the next cell's start.
+    const float row_w = ImGui::GetContentRegionAvail().x;
+    float cell_x[5] = {}, cell_hit[5] = {};
     const ImU32 dim    = ImGui::GetColorU32(ImGuiCol_TextDisabled);
     const ImU32 prim   = ImGui::GetColorU32(ImGuiCol_Text);
     const ImVec2 row0  = ImGui::GetCursorScreenPos();
     // Draws one cell: glyph at the left, the figure after it, an invisible button over
     // the whole cell so its hover is one target. Returns true while hovered.
     auto cell = [&](int i, const char* id, auto&& glyph, const char* figure, ImU32 col) {
-        const ImVec2 p = {row0.x + cell_w * static_cast<float>(i), row0.y};
+        const ImVec2 p = {row0.x + cell_x[i], row0.y};
         ImGui::SetCursorScreenPos(p);
-        ImGui::InvisibleButton(id, {cell_w - ui::px(2.0f), line_h});
+        ImGui::InvisibleButton(id, {std::max(ui::px(8.0f), cell_hit[i] - ui::px(2.0f)), line_h});
         const bool hov = ImGui::IsItemHovered();
         glyph(ImVec2{p.x + gr + ui::px(1.0f), p.y + line_h * 0.5f});
         dl->AddText({p.x + gr * 2.0f + ui::px(5.0f), p.y}, col, figure);
@@ -4418,21 +4440,10 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
     else std::snprintf(f_make, sizeof f_make, "%.0f", static_cast<double>(makes));
     const bool short_of = need > 0.0f && uses + 0.05f < need;
     if (need <= 0.0f) std::snprintf(f_use, sizeof f_use, "\xe2\x80\x94");
-    else std::snprintf(f_use, sizeof f_use, "%.1f/%.1f", static_cast<double>(uses), static_cast<double>(need));
+    else if (uses >= 10.0f) std::snprintf(f_use, sizeof f_use, "%.0f", static_cast<double>(uses));
+    else std::snprintf(f_use, sizeof f_use, "%.1f", static_cast<double>(uses));
     if (ne_cap <= 0) std::snprintf(f_cap, sizeof f_cap, "\xe2\x80\x94");
     else std::snprintf(f_cap, sizeof f_cap, "%d/%d", ne_used, ne_cap);
-
-    const bool hov_make = cell(0, "##lp_make",
-        [&](ImVec2 c) { icons::building(dl, c, gr, building_type::inland_logistics_hub, resource_type::iron_ore,
-                                        makes > 0.0f ? prim : dim); },
-        f_make, makes > 0.0f ? prim : dim);
-    const bool hov_use = cell(1, "##lp_use",
-        [&](ImVec2 c) { icons::throughput(dl, c, gr, short_of ? palette::negative : dim); },
-        f_use, short_of ? palette::negative : (need > 0.0f ? prim : dim));
-    const bool full = ne_cap > 0 && ne_used >= ne_cap;
-    const bool hov_cap = cell(2, "##tile_cap",
-        [&](ImVec2 c) { icons::stat(dl, c, gr, icons::stat_glyph::capacity, full ? palette::negative : dim); },
-        f_cap, full ? palette::negative : (ne_cap > 0 ? prim : dim));
 
     // THE TILE'S WORKFORCE (Ben, 2026-11-22: "show tile population at the top of the tile
     // selection element, next to logistics and building capacity"; the figure is the
@@ -4465,22 +4476,86 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
         }
     }
     const bool wf_short = wf_wanted > 0.0f && wf_granted + 0.005f < wf_wanted;
+    // People, never units (Ben, 2026-11-25): a labour unit is a thousand workers.
+    const auto workers = [](float units) {
+        return fmt::abbreviate(static_cast<double>(units) * k_workers_per_labour_unit);
+    };
+
+    // THE TILE'S POPULATION: the people of the centre standing on it, or a dash.
+    int tile_pop_k = -1;
+    for (const auto& [cid, ct] : w.population_centre_tile)
+        if (ct == tile_id)
+            if (const auto pit = w.population_centres.find(cid); pit != w.population_centres.end())
+                tile_pop_k = std::max(0, tile_pop_k) + std::max(0, pit->second.population);
+    char f_pop[32];
+    if (tile_pop_k < 0) std::snprintf(f_pop, sizeof f_pop, "\xe2\x80\x94");
+    else std::snprintf(f_pop, sizeof f_pop, "%s",
+                       fmt::abbreviate(static_cast<double>(tile_pop_k) * 1000.0).c_str());
+    ui.tile_card.tile_population_k = tile_pop_k;
+    const ImU32 pop_col = tile_pop_k < 0 ? dim : prim;
+    // THE EMPLOYED: the workers this tile's producing buildings hold this tick.
     char f_wf[32];
     if (wf_rows.empty()) std::snprintf(f_wf, sizeof f_wf, "\xe2\x80\x94");
-    else std::snprintf(f_wf, sizeof f_wf, "%.1f", static_cast<double>(wf_granted));
+    else std::snprintf(f_wf, sizeof f_wf, "%s", workers(wf_granted).c_str());
+    ui.tile_card.tile_employed = wf_rows.empty() ? -1.0f : wf_granted * k_workers_per_labour_unit;
     const ImU32 wf_col = wf_rows.empty() ? dim : (wf_short ? palette::negative : prim);
-    const bool hov_wf = cell(3, "##tile_workforce",
-        [&](ImVec2 c) { icons::population(dl, c, gr, wf_col); }, f_wf, wf_col);
+
+    // Every figure is known: measure the five and spread them.
+    {
+        const char* figs[5] = { f_make, f_use, f_cap, f_pop, f_wf };
+        float content[5], total = 0.0f;
+        for (int k = 0; k < 5; ++k)
+        {
+            content[k] = gr * 2.0f + ui::px(5.0f) + ImGui::CalcTextSize(figs[k]).x;
+            total += content[k];
+        }
+        const float gap = std::max(ui::px(6.0f), (row_w - total) / 4.0f);
+        float x = 0.0f;
+        for (int k = 0; k < 5; ++k) { cell_x[k] = std::floor(x); x += content[k] + gap; }
+        for (int k = 0; k < 5; ++k)
+            cell_hit[k] = (k < 4 ? cell_x[k + 1] : row_w) - cell_x[k];
+    }
+
+    const bool hov_make = cell(0, "##lp_make",
+        [&](ImVec2 c) { icons::building(dl, c, gr, building_type::inland_logistics_hub, resource_type::iron_ore,
+                                        makes > 0.0f ? prim : dim); },
+        f_make, makes > 0.0f ? prim : dim);
+    const bool hov_use = cell(1, "##lp_use",
+        [&](ImVec2 c) { icons::throughput(dl, c, gr, short_of ? palette::negative : dim); },
+        f_use, short_of ? palette::negative : (need > 0.0f ? prim : dim));
+    const bool full = ne_cap > 0 && ne_used >= ne_cap;
+    const bool hov_cap = cell(2, "##tile_cap",
+        [&](ImVec2 c) { icons::stat(dl, c, gr, icons::stat_glyph::capacity, full ? palette::negative : dim); },
+        f_cap, full ? palette::negative : (ne_cap > 0 ? prim : dim));
+    const bool hov_pop = cell(3, "##tile_population",
+        [&](ImVec2 c) { icons::population(dl, c, gr, pop_col); }, f_pop, pop_col);
+    const bool hov_wf = cell(4, "##tile_workforce",
+        [&](ImVec2 c) { icons::industry(dl, c, gr, wf_col); }, f_wf, wf_col);
+
+    if (hov_pop)
+    {
+        ImGui::BeginTooltip();
+        ImGui::TextUnformatted("Population on this tile");
+        if (tile_pop_k < 0)
+            ImGui::TextDisabled("No population centre stands here.");
+        else
+        {
+            ImGui::Text("%s people", fmt::abbreviate(static_cast<double>(tile_pop_k) * 1000.0).c_str());
+            ImGui::TextDisabled("A twentieth of them work in industry: %s workers.",
+                                fmt::abbreviate(static_cast<double>(tile_pop_k) * 1000.0 * k_labour_share).c_str());
+        }
+        ImGui::EndTooltip();
+    }
+
     if (hov_wf)
     {
         ImGui::BeginTooltip();
-        ImGui::TextUnformatted("Workforce on this tile");
+        ImGui::TextUnformatted("Employed on this tile");
         if (wf_rows.empty())
-            ImGui::TextDisabled("No building here employs labour.");
+            ImGui::TextDisabled("No building here employs anyone.");
         else
         {
-            ImGui::Text("%.1f of %.1f labour units granted", static_cast<double>(wf_granted),
-                        static_cast<double>(wf_wanted));
+            ImGui::Text("%s of %s workers employed", workers(wf_granted).c_str(), workers(wf_wanted).c_str());
             ImGui::Separator();
             for (const wf_row& r : wf_rows)
             {
@@ -4488,15 +4563,15 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
                 const std::string nm   = building_group_name(w, reg, b);
                 const char*       name = nm.c_str();
                 if (r.granted + 0.005f < r.wanted)
-                    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative), "%s  %.2f of %.2f",
-                                       name, static_cast<double>(r.granted), static_cast<double>(r.wanted));
+                    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative), "%s  %s of %s",
+                                       name, workers(r.granted).c_str(), workers(r.wanted).c_str());
                 else
-                    ImGui::Text("%s  %.2f", name, static_cast<double>(r.granted));
+                    ImGui::Text("%s  %s", name, workers(r.granted).c_str());
             }
         }
         if (wf_hidden > 0)
             ImGui::TextDisabled("%d rival building%s not counted.", wf_hidden, wf_hidden == 1 ? "" : "s");
-        ImGui::TextDisabled("A labour unit staffs one building in full; a town supplies 3.");
+        ImGui::TextDisabled("Workers come from your centres on this body: a twentieth of their people.");
         ImGui::EndTooltip();
     }
     ImGui::SetCursorScreenPos({row0.x, row0.y + line_h + ImGui::GetStyle().ItemSpacing.y});
@@ -4543,6 +4618,9 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
         ImGui::TextUnformatted(need > 0.0f ? (short_of ? "Logistic Points used here - short of need"
                                                        : "Logistic Points used here, of what they need")
                                            : "Nothing here uses Logistic Points");
+    // The need left the cell (Ben, 2026-11-25); it is read here instead.
+    if (hov_use && need > 0.0f)
+        ImGui::Text("%.1f used of %.1f needed", static_cast<double>(uses), static_cast<double>(need));
     ImGui::Separator();
     const auto nit = w.tile_to_nation.find(tile_id);
     const entity_id nation = (nit != w.tile_to_nation.end()) ? nit->second : null_entity;
@@ -4598,6 +4676,336 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
 // band draws its host tile @p tile_id with that stack expanded in the tile
 // column and the action grid retargeted to it (§ Multi-building tiles).
 // The preview and the province card never move between the two states.
+/// THE BUILD HERE COLUMN (Ben, 2026-11-24; SELECTION.md § The tile element's layout,
+/// item 4): "use the third section for a list of constructible buildings. We should be
+/// able to sort this list by profitability, number of owned buildings, and by name." The
+/// rows are `tile_build_rows` - the finder's options through the door's gates on this
+/// tile, quoted by the finder's quote - so nothing here estimates. A row's hammer is the
+/// map press's path, as the finder's cell press is; the heading keeps the ledger's door.
+void draw_tile_build_here(world& w, const recipe_registry& reg, ui_state& ui, entity_id tile_id,
+                          float col_w, float col_h)
+{
+    ImGui::BeginChild("##tile_actions", {col_w, col_h}, true, ImGuiWindowFlags_NoSavedSettings
+                                                            | ImGuiWindowFlags_NoScrollbar);
+    const tile_build_list& list = tile_build_rows(w, reg, ui, tile_id);
+    const entity_id actor  = player_actor(w);
+    const float     line_h = ImGui::GetTextLineHeight();
+    ImDrawList*     dl     = ImGui::GetWindowDrawList();
+
+    // ── The heading: the title, then the construction ledger's door at the row's end ──
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Build here");
+    {
+        bool building_underway = false;
+        if (const std::vector<entity_id>* mine = assets_of(w, actor); mine != nullptr)
+            for (entity_id bid : *mine)
+                if (const auto bit = w.buildings.find(bid);
+                    bit != w.buildings.end() && bit->second.ticks_remaining > 0)
+                { building_underway = true; break; }
+        const bool  any    = !list.rows.empty();
+        const bool  primed = any && !building_underway;
+        const float door   = line_h + ui::px(4.0f);
+        ImGui::SameLine(std::max(0.0f, ImGui::GetWindowContentRegionMax().x - door));
+        const ImVec2 cp = ImGui::GetCursorScreenPos();
+        if (primed)
+            dl->AddRect({cp.x - ui::px(1.0f), cp.y - ui::px(1.0f)},
+                        {cp.x + door + ui::px(1.0f), cp.y + door + ui::px(1.0f)}, palette::selection, 3.0f, 0, 2.0f);
+        // Published for the checks that press the door (construction_controls): the
+        // retired Construct press's slot, absent when nothing is placeable here.
+        ui.construction_ui.construct_x = any ? cp.x + door * 0.5f : -1.0f;
+        ui.construction_ui.construct_y = any ? cp.y + door * 0.5f : -1.0f;
+        if (tile_icon_button("##act_construct", {door, door}, /*enabled=*/true,
+                             primed ? "Open the construction ledger - nothing under way"
+                                    : "Open the construction ledger",
+                             icons::ledger))
+        {
+            // A DOOR onto the one construction element, not a toggle: its active state
+            // is not visible on the card.
+            close_all_panels(ui);
+            ui.show_construction_panel = true;
+            ui.construction.panel_view = 0;
+        }
+    }
+
+    // BUILD A ROAD (Ben, 2026-11-25: "For tiles with no roads, let's add a 'Build a Road'
+    // button that opens the construction menu on roads"): on the player's own land with no
+    // road, a door onto the ledger "scrolled to the bottom", where the Road fold stands.
+    // A road is laid outward from a roaded tile (LOGISTICS.md), so the fold is where the
+    // player reads how to reach this tile; the press itself lays nothing.
+    if (const auto tit = w.tiles.find(tile_id);
+        tit != w.tiles.end() && !is_water(tit->second.substrate) && !tile_has_road(tit->second))
+        if (const auto nit = w.tile_to_nation.find(tile_id); nit != w.tile_to_nation.end() && nit->second == actor)
+        {
+            if (ImGui::Button("Build a Road", {-FLT_MIN, 0.0f}))
+            {
+                close_all_panels(ui);
+                ui.show_construction_panel      = true;
+                ui.construction.panel_view      = 0;
+                ui.construction.scroll_to_roads = 3;
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("No road reaches this tile. Open the construction ledger at its roads.\n"
+                                  "A road is laid out from a tile that has one, toward its neighbour.");
+        }
+
+    // THE SEARCH BOX (Ben, 2026-11-25: "let's put a search box at the top"): narrows the
+    // rows to names holding the text, any case. It filters the view only.
+    char* const search = ui.construction.build_here_search;
+    if (!list.rows.empty())
+    {
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::InputTextWithHint("##build_here_search", "Search buildings", search,
+                                 sizeof ui.construction.build_here_search);
+    }
+    const auto lower = [](std::string t) {
+        for (char& ch : t)
+            ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        return t;
+    };
+    const std::string needle = lower(search);
+    const auto matches = [&](const tile_build_row& r) {
+        return needle.empty() || lower(r.option.name).find(needle) != std::string::npos;
+    };
+
+    if (list.rows.empty())
+    {
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("%s", list.refusal.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndChild();
+        return;
+    }
+
+    // ── The rows: glyph, name, Owned, makes, Net, the Construct press ──
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float press = line_h + ui::px(2.0f);
+    constexpr ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_Sortable
+                                    | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit
+                                    | ImGuiTableFlags_NoPadInnerX | ImGuiTableFlags_NoSavedSettings;
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {construction_grid::pad, style.CellPadding.y});
+    if (!ImGui::BeginTable("##build_here", 6, flags, {0.0f, ImGui::GetContentRegionAvail().y}))
+    {
+        ImGui::PopStyleVar();
+        ImGui::EndChild();
+        return;
+    }
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn("##glyph", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort,
+                            construction_grid::glyph);
+    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 1.0f, 0);
+    ImGui::TableSetupColumn("Owned", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_PreferSortDescending,
+                            ImGui::CalcTextSize("Owned").x + ui::px(24.0f), 1); // room for the sort arrow
+    ImGui::TableSetupColumn("##makes", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort,
+                            construction_grid::makes);
+    ImGui::TableSetupColumn("Net", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_DefaultSort
+                                 | ImGuiTableColumnFlags_PreferSortDescending,
+                            construction_grid::bar + ui::px(12.0f), 2);
+    // "-" and "+" side by side (Ben, 2026-11-25: "let's show a '-' and a '+' side by side,
+    // rather than the construct glyph").
+    const float pair_gap = ui::px(2.0f);
+    ImGui::TableSetupColumn("##press", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort,
+                            2.0f * press + pair_gap);
+    ImGui::TableHeadersRow();
+
+    // THE ORDER: the header's sort, ties to the option order. Net puts unpriced rows
+    // last whichever way it runs, so a dash never reads as the best (or worst) figure.
+    std::vector<int> order;
+    order.reserve(list.rows.size());
+    for (std::size_t i = 0; i < list.rows.size(); ++i)
+        if (matches(list.rows[i]))
+            order.push_back(static_cast<int>(i));
+    int  sort_col  = 2;
+    bool sort_desc = true;
+    if (const ImGuiTableSortSpecs* ss = ImGui::TableGetSortSpecs(); ss != nullptr && ss->SpecsCount > 0)
+    {
+        sort_col  = static_cast<int>(ss->Specs[0].ColumnUserID);
+        sort_desc = ss->Specs[0].SortDirection == ImGuiSortDirection_Descending;
+    }
+    std::stable_sort(order.begin(), order.end(), [&](int ia, int ib) {
+        const tile_build_row& a = list.rows[static_cast<std::size_t>(ia)];
+        const tile_build_row& b = list.rows[static_cast<std::size_t>(ib)];
+        switch (sort_col)
+        {
+        case 0:
+            return sort_desc ? b.option.name < a.option.name : a.option.name < b.option.name;
+        case 1:
+            return sort_desc ? a.owned > b.owned : a.owned < b.owned;
+        default:
+        {
+            const bool pa = a.earns && a.priced, pb = b.earns && b.priced;
+            if (pa != pb)
+                return pa; // a figure before a dash, either way
+            if (!pa)
+                return false;
+            return sort_desc ? a.net > b.net : a.net < b.net;
+        }
+        }
+    });
+
+    const float balance = purse_room_of(w, actor);
+    if (order.empty())
+    {
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(1);
+        ImGui::TextDisabled("No building here matches \"%s\".", search);
+    }
+    for (const int oi : order)
+    {
+        const tile_build_row& r = list.rows[static_cast<std::size_t>(oi)];
+        const site_option&    o = r.option;
+        const recipe* rc = (o.type == building_type::processing_facility) ? reg.get_recipe(o.recipe) : nullptr;
+        const resource_type ident = rc != nullptr ? primary_output_resource(*rc) : o.target;
+        const bool makes = o.type == building_type::extraction_site || rc != nullptr;
+
+        ImGui::TableNextRow(ImGuiTableRowFlags_None, press);
+        ImGui::PushID(oi);
+        // The TABLE's draw list, not the column's: the table scrolls in a window of its
+        // own, and a glyph drawn on the outer list escapes its clip and paints over the
+        // search box as the rows scroll up beneath it.
+        ImDrawList* const dl = ImGui::GetWindowDrawList();
+
+        ImGui::TableSetColumnIndex(0);
+        {
+            const ImVec2 gp = ImGui::GetCursorScreenPos();
+            const float  gr = construction_grid::glyph * 0.5f;
+            icons::building(dl, {gp.x + gr, gp.y + press * 0.5f}, gr, o.type, ident, IM_COL32(190, 200, 210, 255));
+            ImGui::Dummy({construction_grid::glyph, press});
+        }
+
+        ImGui::TableSetColumnIndex(1);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s", o.name.c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s - %s", o.name.c_str(), o.category.c_str());
+
+        ImGui::TableSetColumnIndex(2);
+        ImGui::AlignTextToFramePadding();
+        if (r.owned > 0)
+            ImGui::Text("%d", r.owned);
+        else
+            ImGui::TextDisabled("0");
+        if (ImGui::IsItemHovered())
+        {
+            if (r.owned_building > 0)
+                ImGui::SetTooltip("Your nation holds %d of these: %d standing, %d under way.", r.owned,
+                                  r.owned - r.owned_building, r.owned_building);
+            else
+                ImGui::SetTooltip("Your nation holds %d of these.", r.owned);
+        }
+
+        ImGui::TableSetColumnIndex(3);
+        {
+            const ImVec2 pp = ImGui::GetCursorScreenPos();
+            if (makes)
+                icons::resource(dl, {pp.x + construction_grid::makes * 0.5f, pp.y + press * 0.5f},
+                                construction_grid::makes * 0.42f, ident);
+            ImGui::Dummy({construction_grid::makes, press});
+            if (makes && ImGui::IsItemHovered())
+                ImGui::SetTooltip("Makes %s.", resource_name(ident));
+        }
+
+        ImGui::TableSetColumnIndex(4);
+        ImGui::AlignTextToFramePadding();
+        if (r.earns && r.priced)
+        {
+            const ImU32 ink = r.starved ? palette::site_no_logistics : value_colour(static_cast<double>(r.net));
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ink), "%s",
+                               fmt::signed_delta(static_cast<double>(r.net)).c_str());
+        }
+        else
+            ImGui::TextDisabled("\xe2\x80\x94");
+        if (ImGui::IsItemHovered())
+        {
+            if (!r.earns)
+                ImGui::SetTooltip("It sells no good of its own, so it has no Net.");
+            else if (!r.priced)
+                ImGui::SetTooltip("No market prices it here yet, so there is no estimate.");
+            else if (r.starved)
+                ImGui::SetTooltip("Est. net %+d cr / mo is upkeep alone: short of %s, it would likely stand idle.",
+                                  static_cast<int>(std::lround(r.net)), resource_name(r.short_of));
+            else
+                ImGui::SetTooltip("Est. net %+d cr / mo on this tile, at its Logistic Point cover - the "
+                                  "Site Finder's figure.", static_cast<int>(std::lround(r.net)));
+        }
+
+        // ── The size presses: "-" one fewer of this kind here, "+" one more ──
+        // (Ben, 2026-11-25). "-" cancels before it demolishes: the newest queued order,
+        // then a site still building, and only then a standing building. "+" builds now,
+        // or QUEUES behind the tile's site (PRODUCTION.md § The build queue).
+        ImGui::TableSetColumnIndex(5);
+        {
+            std::string minus_tip;
+            if (r.here_queued > 0)
+                minus_tip = "Cancel the newest queued order here - its held cost is returned.";
+            else if (r.here_building > 0)
+                minus_tip = "Cancel the site under construction here.";
+            else if (r.here > 0)
+                minus_tip = "Demolish one of the " + std::to_string(r.here) + " here.";
+            else
+                minus_tip = "None of these stands or waits on this tile.";
+            ImGui::BeginDisabled(r.here == 0);
+            const bool minus = ImGui::Button("-##row_minus", {press, press});
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("%s", minus_tip.c_str());
+            if (minus && r.here > 0)
+            {
+                ui.construction.pending_reduce_tile   = tile_id;
+                ui.construction.pending_reduce_type   = o.type;
+                ui.construction.pending_reduce_target = o.target;
+                ui.construction.pending_reduce_recipe = o.recipe;
+                ui.construction.last_message.clear();
+            }
+            ImGui::SameLine(0.0f, pair_gap);
+
+            const bool can_plus = r.can_add && r.affordable;
+            std::string tip;
+            if (!r.can_add)
+                tip = "No more of these here: " + r.add_refusal;
+            else if (r.affordable)
+            {
+                tip = (list.queueing ? "Queue here: " : "Construct here: ")
+                    + fmt::credits(static_cast<double>(r.capex));
+                const auto& mats = reg.resource_build_cost_for(o.type, o.target, o.recipe);
+                for (std::size_t m = 0; m < resource_count; ++m)
+                {
+                    if (!(mats[m] > 0.0f))
+                        continue;
+                    char qty[64];
+                    std::snprintf(qty, sizeof qty, "\n%.0f %s", static_cast<double>(mats[m]),
+                                  resource_name(static_cast<resource_type>(m)));
+                    tip += qty;
+                }
+                if (list.queueing)
+                    tip += "\nA site is building here: this waits, and starts when the tile is free."
+                           "\nIts flat cost leaves the treasury now and returns if you cancel.";
+            }
+            else
+                tip = "Can't afford it: it costs " + fmt::credits(static_cast<double>(r.capex))
+                    + " and the treasury holds " + fmt::credits(static_cast<double>(balance)) + ".";
+            ImGui::BeginDisabled(!can_plus);
+            const bool plus = ImGui::Button("+##row_plus", {press, press});
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("%s", tip.c_str());
+            if (plus && can_plus)
+            {
+                // The map press's path: app::render runs construct_or_queue_nation, the
+                // Build door with its own treasury test, queueing behind a busy site.
+                ui.construction.pending_tile   = tile_id;
+                ui.construction.pending_type   = o.type;
+                ui.construction.pending_target = o.target;
+                ui.construction.pending_recipe = o.recipe;
+                ui.construction.pending_keeps_tile = true; // the tile card stays up
+                ui.construction.last_message.clear();
+            }
+        }
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
+    ImGui::PopStyleVar();
+    ImGui::EndChild();
+}
+
 void draw_tile_selection(world& w, const recipe_registry& reg, const economy_report& report,
                          ui_state& ui, entity_id tile_id, entity_id expanded)
 {
@@ -4622,16 +5030,16 @@ void draw_tile_selection(world& w, const recipe_registry& reg, const economy_rep
     const float           avail = ImGui::GetContentRegionAvail().x;
     const bool            god   = ui.spectating && ui.god_view;
 
-    // The actions keep a quarter; the province and tile cards split the rest equally.
-    // The zoomed-ground preview that was the first column is the LOCATOR now, in the
-    // bottom-left tile (Ben, 2026-11-20; draw_selection_locator).
+    // EQUAL THIRDS (Ben, 2026-11-24: "split the width into 3 sections instead of two"):
+    // Province, Tile, Build here. The zoomed-ground preview that was the first column is
+    // the LOCATOR now, in the bottom-left tile (Ben, 2026-11-20; draw_selection_locator).
     const float total_h  = ImGui::GetContentRegionAvail().y;
     const float spacing  = style.ItemSpacing.x;
     const float left_w   = 0.0f;
-    const float right_w  = avail * 0.25f;
-    const float centre_w = std::max(ui::px(160.0f), avail - right_w - 2.0f * spacing);
-    const float prov_w   = std::floor(centre_w * 0.5f);
-    const float tile_w   = centre_w - prov_w;
+    const float third    = std::max(ui::px(120.0f), std::floor((avail - 2.0f * spacing) / 3.0f));
+    const float prov_w   = third;
+    const float tile_w   = third;
+    const float right_w  = std::max(ui::px(120.0f), avail - prov_w - tile_w - 2.0f * spacing);
 
     ui.tile_card.drawn    = true;
     ui.tile_card.tile     = tile_id;
@@ -4657,7 +5065,9 @@ void draw_tile_selection(world& w, const recipe_registry& reg, const economy_rep
         // BL-1603: this element has no header row, so the band's pin toggle ends
         // the tile column's heading row instead (pinned_panel.cpp draw_pin_toggle).
         ui.pinned.header_anchor_x = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
-        ui.pinned.header_anchor_y = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMin().y;
+        // The window's own padding, never GetWindowContentRegionMin: that rect moves with the
+        // scroll, so the pin rose as the building list scrolled (Ben's playtest, 2026-11-25).
+        ui.pinned.header_anchor_y = ImGui::GetWindowPos().y + ImGui::GetStyle().WindowPadding.y;
         const std::vector<production_stack> stacks = tile_stacks(w, tile_id, god);
         if (expanded != null_entity)
         {
@@ -4698,162 +5108,7 @@ void draw_tile_selection(world& w, const recipe_registry& reg, const economy_rep
         draw_building_actions(w, reg, ui, expanded, right_w, total_h);
         return;
     }
-    {
-        ImGui::BeginChild("##tile_actions", {right_w, total_h}, false,
-                          ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar);
-        const float  bw  = (right_w - spacing) / 2.0f;
-        const float  bh  = (total_h - 2.0f * spacing) / 3.0f;
-        const ImVec2 bsz = {bw, bh};
-        const entity_id sel = tile_id;
-
-        // Construct — opens the tile construction ledger (BL-162).
-        //
-        // BL-174 strand 2: two world-derived layers, no tutorial state.
-        //  - ENABLED only if something is actually placeable here.
-        //  - PRIMED (accent ring) when the player has nothing under
-        //    construction anywhere.
-        // ON WATER THE LIST IS ONE TYPE LONG (BL-785): a port, and only on water
-        // this nation owns.
-        //
-        // BL-1406: every probe names the player's ACTOR (its nation once folded),
-        // so the own-ground gate (NATIONS.md § Own ground) and the tech gate are
-        // asked here exactly as construct_nation will ask them — the button is
-        // never enabled on ground the press would be refused on.
-        const entity_id actor = player_actor(w);
-        bool any_placeable = false;
-        // Every probe's refusal, kept so a disabled Construct can say WHY (Ben, 2026-11-09:
-        // "hovering the construction button should explain why it's greyed out"). The
-        // reasons are the placement rules' own; none is invented here.
-        std::vector<placement_rules::placement_reason> refusals;
-        const auto probe = [&](building_type bt, resource_type target) {
-            const placement_rules::placement_result r = placement_rules::can_place_in_world(
-                w, sel, bt, target, ui.max_logistics_reach, actor);
-            if (!r.ok())
-                refusals.push_back(r.reason);
-            return r.ok();
-        };
-        // BL-1522: shelf sea also takes the Oil Platform, and its refusal (not researched,
-        // no oil) is the rules' own, kept for the disabled press to name.
-        const bool shelf = water && is_coastal_water(tile.substrate);
-        if (water)
-        {
-            any_placeable = probe(building_type::port, resource_type::iron_ore);
-            if (!any_placeable && shelf)
-                any_placeable = probe(building_type::extraction_site, resource_type::petroleum);
-        }
-        else
-        for (const resource_type er : placement_rules::k_extractable)
-            if (tile.resource_deposit[static_cast<std::size_t>(er)] > 0.0f &&
-                probe(building_type::extraction_site, er))
-            { any_placeable = true; break; }
-        // BL-1198: a Well needs no deposit, so the loop above cannot see it.
-        if (!any_placeable && !water
-            && placement_rules::is_well_site(w, sel, resource_type::water)
-            && probe(building_type::extraction_site, resource_type::water))
-            any_placeable = true;
-        // BL-1199: nor a Fishing Wharf (coastal, no produce deposit).
-        if (!any_placeable && !water
-            && placement_rules::is_wharf_site(w, sel, resource_type::agricultural_produce)
-            && probe(building_type::extraction_site, resource_type::agricultural_produce))
-            any_placeable = true;
-        if (!any_placeable && !water)
-        {
-            for (const building_type bt : {building_type::processing_facility,
-                                           building_type::port,
-                                           building_type::launchpad,
-                                           building_type::inland_logistics_hub,
-                                           building_type::planetary_marketplace,
-                                           building_type::military_base,
-                                           building_type::research_institute})
-                if (probe(bt, resource_type::iron_ore))
-                { any_placeable = true; break; }
-        }
-        // The reason a disabled Construct names: the TILE's gate where one refused a
-        // probe - own ground, a site already under way, no road, a full province, out of
-        // reach - since that bars every type at once; else the first type's own refusal.
-        std::string construct_why;
-        if (!any_placeable && !refusals.empty())
-        {
-            using pr = placement_rules::placement_reason;
-            pr why = refusals.front();
-            for (const pr gate : {pr::not_own_ground, pr::site_under_construction, pr::needs_road,
-                                  pr::province_full, pr::out_of_logistics_range})
-                if (std::find(refusals.begin(), refusals.end(), gate) != refusals.end())
-                { why = gate; break; }
-            construct_why = std::string("Nothing can be built here: ")
-                          + placement_rules::placement_reason_text(why);
-        }
-
-        bool building_underway = false;
-        if (const std::vector<entity_id>* mine = assets_of(w, actor); mine != nullptr)
-            for (entity_id bid : *mine)
-                if (const auto bit = w.buildings.find(bid);
-                    bit != w.buildings.end() && bit->second.ticks_remaining > 0)
-                { building_underway = true; break; }
-
-        const bool primed = any_placeable && !building_underway;
-        if (primed)
-        {
-            const ImVec2 pmin = ImGui::GetCursorScreenPos();
-            ImGui::GetWindowDrawList()->AddRect(
-                {pmin.x - ui::px(2.0f), pmin.y - ui::px(2.0f)}, {pmin.x + bsz.x + ui::px(2.0f), pmin.y + bsz.y + ui::px(2.0f)},
-                palette::selection, 4.0f, 0, 2.0f);
-        }
-        {
-            const ImVec2 cp = ImGui::GetCursorScreenPos();
-            ui.construction_ui.construct_x = any_placeable ? cp.x + bsz.x * 0.5f : -1.0f;
-            ui.construction_ui.construct_y = any_placeable ? cp.y + bsz.y * 0.5f : -1.0f;
-        }
-        // BL-1522: on owned shelf sea a disabled press names the Oil Platform's own refusal
-        // (the last probe's - the rig's), as a land tile names its first type's.
-        std::string shelf_why;
-        if (!any_placeable && shelf && w.tile_to_nation.count(sel) != 0 && !refusals.empty())
-            shelf_why = std::string("Only a port or an Oil Platform stands on shelf sea. "
-                                    "Oil Platform: ")
-                      + placement_rules::placement_reason_text(refusals.back());
-        if (tile_icon_button("##act_construct", bsz, any_placeable,
-                             any_placeable
-                                 ? (water
-                                        ? (shelf ? "Construct a port or an Oil Platform - the shelf's two buildings"
-                                                 : "Construct a port - the one thing that stands on water")
-                                        : (primed ? "Construct buildings - nothing under way"
-                                                  : "Construct buildings"))
-                             : water
-                                 ? (!shelf_why.empty() ? shelf_why.c_str()
-                                    : w.tile_to_nation.count(sel) != 0
-                                        ? "Only a port stands on water, and not on this water"
-                                        : "Unowned water: a port needs a shore its owner holds")
-                                 : (construct_why.empty() ? "Nothing can be built on this tile"
-                                                          : construct_why.c_str()),
-                             glyph_hammer))
-        {
-            // A DOOR onto the one construction element, not a toggle — its
-            // active state is not visible on the card.
-            close_all_panels(ui);
-            ui.show_construction_panel   = true;
-            ui.construction.panel_view   = 0;
-        }
-        ImGui::SameLine();
-
-        // No Manage Buildings (BL-1312): the tile card's building grid IS the
-        // tile's buildings, one press from each.
-        tile_icon_button("##act_history", bsz, /*enabled=*/false,
-                         "History - what has happened on this tile. Not available: no history "
-                         "surface exists", glyph_clock);
-
-        tile_icon_button("##act_supply", bsz, /*enabled=*/false,
-                         "Supply - what moves through this tile. Not available here: the "
-                         "Supply lens shows it", ui::icons::supply);
-        ImGui::SameLine();
-        constexpr const char* k_reserved_tip = "Reserved - an empty slot that keeps the grid's shape";
-        tile_icon_button("##act_reserved1", bsz, /*enabled=*/false, k_reserved_tip, glyph_reserved);
-
-        tile_icon_button("##act_reserved2", bsz, /*enabled=*/false, k_reserved_tip, glyph_reserved);
-        ImGui::SameLine();
-        tile_icon_button("##act_reserved3", bsz, /*enabled=*/false, k_reserved_tip, glyph_reserved);
-
-        ImGui::EndChild();
-    }
+    draw_tile_build_here(w, reg, ui, tile_id, right_w, total_h);
 }
 
 
@@ -5959,6 +6214,8 @@ std::string candidate_effect_line(const recipe_registry& reg, building_type type
             return "Fires each day at hostile ships in this body's low orbit";
         case building_type::missile_silo: // BL-1643
             return "Fires long-range and nuclear missiles 90 tiles";
+        case building_type::centre_works: // BL-1776
+            return "Raises this tile's settlement one tier when it completes";
         case building_type::research_institute:
             return "Makes research points for its nation";
         case building_type::schooling:
@@ -6219,6 +6476,9 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         /// phrase is the hover card's.
         bool            makes_good = false;
         resource_type   good       = resource_type::iron_ore;
+        /// CENTRE PROMOTION (BL-1776): the tier a Centre Works row raises to, 1-5;
+        /// 0 on every other row.
+        int             tier       = 0;
     };
     std::vector<candidate> cands;
     // BL-1522: on shelf sea the one extraction row is the Oil Platform, offered whether or
@@ -6272,6 +6532,18 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
     cands.push_back({building_type::research_institute,   resource_type::iron_ore, "Research Institute"});   // BL-332
     cands.push_back({building_type::schooling,            resource_type::iron_ore, "Schooling"});            // Ben, 2026-11-07: any centre (the gate says where)
     cands.push_back({building_type::university,           resource_type::iron_ore, "University"});           // Ben, 2026-11-07: a City or above
+    // CENTRE PROMOTION (Ben, 2026-11-25: "add promotion to the construct ledger, with a
+    // row for each tier"; POPULATION.md § Promotion is a build). One row per rung; only
+    // the tile's next rung presses, and every row names its headcount. A row is named by its
+    // tier alone (Ben, 2026-11-26): the fold's heading already says what the rows do, and a
+    // verb ran the name past the grid's two-line budget.
+    for (int t = 1; t <= 5; ++t)
+    {
+        candidate pc{building_type::centre_works, resource_type::iron_ore,
+                     std::string(population_scale_name(t))};
+        pc.tier = t;
+        cands.push_back(std::move(pc));
+    }
 
     // BL-433: drop types outside the campaign's era band, so a 0 CE player is never
     // offered a Launchpad. The processing rows above need no filtering — they are
@@ -6332,6 +6604,15 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
                                                   ui.max_logistics_reach,
                                                   actor, // BL-1406: own ground + tech
                                                   reg.placement_gate_for(c.type, c.recipe));
+        // A promotion row other than the tile's next rung: held already, or a rung ahead.
+        if (c.tier > 0)
+        {
+            const int next = placement_rules::promotion_tier_at(w, tile_id);
+            if (next == 0 || c.tier < next)
+                c.pr = placement_rules::placement_reason::centre_tier_held;
+            else if (c.tier > next)
+                c.pr = placement_rules::placement_reason::centre_tier_ahead;
+        }
         // BL-328 pre-commit warning, on BL-1342's corrected mirror: the market's
         // persistent stock, the capacity row and the fair-price ceiling, exactly
         // as run_construction reads them.
@@ -6344,6 +6625,21 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
                                                : c.name);
         c.materials = build_material_line(reg, c.type, c.target, c.recipe);
         c.effect    = candidate_effect_line(reg, c.type, c.target, c.recipe);
+        if (c.tier > 0)
+        {
+            char eb[200];
+            if (c.tier == 1)
+                std::snprintf(eb, sizeof eb,
+                              "Founds an Outpost here of %dk people, moved from the province's centre, "
+                              "which must hold its own rung and %dk more",
+                              k_population_for_scale[0], k_population_for_scale[0]);
+            else
+                std::snprintf(eb, sizeof eb,
+                              "Raises this tile's %s to a %s; it needs %dk people first",
+                              population_scale_name(c.tier - 1), population_scale_name(c.tier),
+                              k_population_for_scale[static_cast<std::size_t>(c.tier - 1)]);
+            c.effect = eb;
+        }
         // BL-1365: what the row's resource pip draws. Same rule the glyph's
         // identity uses (ICONS.md § 1c) — the target for an extraction site, the
         // recipe's primary output for a processing facility, nothing otherwise.
@@ -6364,6 +6660,12 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         // tile's site multiplier, plus the materials at this market's posted price
         // (Ben, 2026-10-26: costs depend on market prices) — so the two cannot disagree.
         c.capex = construction_capex(w, reg, tile_id, c.type, c.target, c.recipe);
+        if (c.tier > 0)
+        {
+            const int next = placement_rules::promotion_tier_at(w, tile_id);
+            const int at   = promotion_tier_factor(next > 0 ? next : 5);
+            c.capex = c.capex / static_cast<float>(at) * static_cast<float>(promotion_tier_factor(c.tier));
+        }
 
         c.produces = (c.type == building_type::extraction_site ||
                       c.type == building_type::processing_facility);
@@ -6438,6 +6740,8 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
                      [](const candidate& a, const candidate& b) {
                          if (a.category != b.category)
                              return a.category < b.category;
+                         if (a.tier > 0 && b.tier > 0) // the promotion rows climb the ladder
+                             return a.tier < b.tier;
                          return a.name < b.name;
                      });
 
@@ -6647,6 +6951,15 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         ImGui::TableSetColumnIndex(4);
         const ImVec2      stack_p    = ImGui::GetCursorScreenPos();
         const std::string stack_line = stack_room_line(c.room);
+        if (c.tier > 0) // BL-1776: a promotion is the settlement growing, and takes no room
+        {
+            ImGui::TextDisabled("-");
+            cells.push_back(construction_cell(
+                "stack", stack_p, construction_grid::stack,
+                "Takes no room here: a promotion is the settlement growing, not a building on the ground."));
+        }
+        else
+        {
         ImGui::TextDisabled("%d/%d", c.room.shared ? c.room.here : c.room.of_type, c.room.cap);
         // WHICH CAP the figure counts against - the half "2/4" cannot say, and the
         // reason this column needs an explainer of its own at all.
@@ -6656,6 +6969,7 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
                 + (c.room.shared
                        ? "The cap is this ground's, shared with every non-extraction building on it."
                        : "The cap is this deposit's own, counting sites of this kind alone.")));
+        }
 
         // The three sentences the marks and the press explain, authored once each:
         // the stall clause is `construction_stall_reason`'s (the SINGLE author, so
@@ -6806,9 +7120,14 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
                 std::snprintf(abuf, sizeof abuf,
                               "Starts the build here and charges the %d cr now.",
                               static_cast<int>(c.capex));
-            cells.push_back(construction_cell(
+            grid_explainer act = construction_cell(
                 "act", act_p, construction_grid::act, abuf,
-                refusal.empty() ? 0u : IM_COL32(230, 140, 140, 255)));
+                refusal.empty() ? 0u : IM_COL32(230, 140, 140, 255));
+            // The press's cost in credits beside the building's name, in green (Ben,
+            // 2026-11-25: "show the cost in credits on the same row as the building name").
+            act.title_figure = fmt::credits(c.capex);
+            act.title_ink    = palette::positive;
+            cells.push_back(std::move(act));
         }
 
         // ── ONE CARD, FOR THE COLUMN UNDER THE POINTER ──
@@ -6881,6 +7200,8 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         // Track, Road, Highway and Railroad, in the shared grid at the shared row height,
         // with smaller glyphs than the building rows. Railroad draws its own table, as
         // the station does, for the reason rail_tool.cpp gives.
+        if (ui.construction.scroll_to_roads > 0)
+            ImGui::SetNextItemOpen(true); // the Build a Road door (Ben, 2026-11-25)
         const bool road_fold = ImGui::TreeNodeEx("Road", ImGuiTreeNodeFlags_DefaultOpen);
         {
             const ImVec2 fmn = ImGui::GetItemRectMin();
@@ -7163,6 +7484,13 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         {
             draw_rail_rows(w, reg, ui, tile_id, row_h, rail_row::track);
             ImGui::TreePop();
+        }
+        // THE BUILD A ROAD DOOR lands here: the ledger scrolled so the Road fold ends at
+        // its foot (Ben, 2026-11-25: "open the construction ledger scrolled to the bottom").
+        if (ui.construction.scroll_to_roads > 0)
+        {
+            ImGui::SetScrollHereY(1.0f);
+            --ui.construction.scroll_to_roads;
         }
     }
 

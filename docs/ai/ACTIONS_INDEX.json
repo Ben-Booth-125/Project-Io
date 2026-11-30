@@ -278,6 +278,14 @@
    "Balance Ledger (Budget), 'Wages' tier control"
   ],
   [
+   "ledger.construction_queue_cancel",
+   "Construction ledger, CONSTRUCTION view, the Queue section (open): under the sites in flight, one row per queued order of the player's nation, in start order - an 'x' press then the building's name; the name's hover gives the province and the held cost"
+  ],
+  [
+   "ledger.construction_promote_tier",
+   "Construction ledger, CONSTRUCTION view, the tile build bar's 'Population Centres' fold: five rows named by tier alone, 'Outpost', 'Settlement', 'Town', 'City', 'Metropolis', each with the grid's cost, stack, state, bar and Build press; only the tile's next tier is pressable"
+  ],
+  [
    "ledger.construction_view_tab",
    "Construction ledger, view tab strip"
   ],
@@ -403,7 +411,7 @@
   ],
   [
    "ledger.selection_construct_open",
-   "Selection band, tile element's right-hand 2x3 action grid (shown while no building is expanded), Construct (hammer) button"
+   "Selection band, tile element's third column, Build here (shown while no building is expanded): the ledger glyph at the right end of its 'Build here' heading"
   ],
   [
    "ledger.selection_goto",
@@ -459,7 +467,15 @@
   ],
   [
    "ledger.selection_tile_building",
-   "Selection band, tile element, the TILE CARD (third column): a grid of building buttons, three across, one per stack on the tile (grouped by type, what it makes and owner; a rival's by type and owner only). Each button carries the type glyph with the stack's count, the building's name, and its net profit per month coloured by sign - 'private' on a rival's, and while the stack is still under construction an ETA or a named stall ('ETA 270 days', 'Paused - no Steel', 'ETA 810 days - Steel priced out') over a thin progress strip along the button's bottom edge."
+   "Selection band, tile element, the TILE CARD (second column): a headed grid, one row per stack on the tile (grouped by type, what it makes and owner; a rival's by type and owner only). Columns: the type glyph, Building (the name), Here (how many of the stack stand on this tile, a plain number on every row - no x mark, Ben 2026-11-24), what it makes (a resource pip), Net per month coloured by sign (a dash on a rival's; empty while it builds), and the state mark (its hover names the good a building site waits on, with how far it has got)."
+  ],
+  [
+   "ledger.selection_tile_build_here",
+   "Selection band, tile element, the third column, Build here (Ben, 2026-11-24): a sortable grid of every building this tile takes by the Build door's own gates (the body's air, placement with the player's actor named). Columns: the type glyph, Name, Owned (how many the player's nation holds of that building nationwide, standing and under way), what it makes, Net (the estimated net per month a new one would earn on THIS tile - the Site Finder's quote at the tile's Logistic Point cover; a dash where it sells nothing or no market prices it; amber where it would stand idle short of an input), and a '-' and a '+' press side by side (Ben, 2026-11-25). Headers Name, Owned and Net sort; pressing the active header flips its order; it opens on Net, highest first, unpriced rows last. While a site builds on the tile the rows stay, gated as a queued order (the one-site rule passed, queued orders counted in the tile's room); a kind already on the tile keeps its row though the tile takes no more, its '+' disabled. A tile that takes nothing reads the placement rules' own refusal instead of rows. A search box above the rows (hint 'Search buildings') keeps only the rows whose name holds the typed text, any case."
+  ],
+  [
+   "ledger.selection_tile_build_road",
+   "Selection band, tile element, the Build here column: a full-width 'Build a Road' button under the heading, shown on the player's own land tile where no road meets the tile"
   ],
   [
    "ledger.selection_building_back",

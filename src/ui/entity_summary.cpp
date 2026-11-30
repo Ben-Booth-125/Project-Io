@@ -5,6 +5,7 @@
 #include "prospect_view.hpp" // BL-1610: deposits hidden until prospected
 
 #include "format.hpp"
+#include "world/economy_system.hpp" // k_workers_per_labour_unit: workers, not units
 #include "world/unit_roster.hpp" // BL-459: unit_strength (strength is derived, not stored)
 
 #include <imgui.h>
@@ -193,7 +194,9 @@ void draw_building_summary(const world& w, entity_id id)
     }
 
     // Read-only workforce display (BL-031).
-    ImGui::Text("Workforce: %.0f%%", static_cast<double>(b.workforce_assigned) * 100.0);
+    // People, not units (Ben, 2026-11-25): a labour unit is a thousand workers.
+    ImGui::Text("Workforce: %s workers",
+                fmt::abbreviate(static_cast<double>(b.workforce_assigned) * k_workers_per_labour_unit).c_str());
 }
 
 void draw_market_summary(const world& w, entity_id id)

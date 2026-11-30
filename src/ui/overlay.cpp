@@ -3,6 +3,7 @@
 
 #include "icons.hpp"
 #include "presentation.hpp"
+#include "audio/ui_cues.hpp" // SOUND.md: the press sounds on mouse down
 
 #include <algorithm>
 
@@ -171,6 +172,8 @@ void draw_overlay_controls(ui_state& ui, float x, float top_y, float w)
         // rect. The active lens gets a highlighted backing and a brighter glyph so
         // the selected state reads without a worded label.
         ImGui::PushID(idx++);
+        // SOUND.md: the press sounds on mouse down; the lens says now which way it flips.
+        audio::hint_ui(ImGui::GetID("##lens"), active ? "ui_toggle_off" : "ui_toggle_on");
         const bool clicked = ImGui::InvisibleButton("##lens", {icon_size, icon_size});
         const ImVec2 rmin = ImGui::GetItemRectMin();
         const ImVec2 rmax = ImGui::GetItemRectMax();

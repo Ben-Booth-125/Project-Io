@@ -238,7 +238,7 @@ int main()
               "A2c THE SUBSTRATE SURVIVES — a city on metallic ground is still on metallic ground");
         check(after.cover_density == k_cover_density_max,
               "A2d paved ground is at full density, never sparsely paved");
-        check(placement_rules::non_extraction_stack_cap(after.substrate, after.cover) == 12 * placement_rules::k_tile_capacity_multiplier, // BL-1710
+        check(placement_rules::non_extraction_stack_cap(after.substrate, after.cover) == 22 * placement_rules::k_tile_capacity_multiplier, // BL-1710; 44 (Ben, 2026-11-25)
               "A2e the urban cap applies whatever ground the city stands on");
     }
 

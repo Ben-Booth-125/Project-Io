@@ -1,4 +1,6 @@
 #include "construction.hpp"
+#include "city_names.hpp"            // name_founded_centre (BL-1776)
+#include "population_generation.hpp" // k_population_for_scale (BL-1776)
 
 #include "logistics.hpp"
 
@@ -48,7 +50,25 @@ float construction_site_multiplier(const world& w, const recipe_registry& reg,
     const int existing = placement_rules::buildings_on_tile(w, tile, type, target);
     const float stack_factor = std::max(cparams.site_time_stack_min,
         1.0f - static_cast<float>(existing) * cparams.site_time_stack_discount);
+    // CENTRE PROMOTION (Ben, 2026-11-25; POPULATION.md § Promotion is a build): each
+    // tier up takes longer, and so costs more, than the one below it. The authored
+    // figures are a village's founding; a town is the same, a city twice, a metropolis
+    // four times, a megacity eight. A tile with nothing to raise reads the town's.
+    if (type == building_type::centre_works)
+        return landform_factor * reach_factor
+             * static_cast<float>(promotion_tier_factor(placement_rules::promotion_tier_at(w, tile)));
     return landform_factor * reach_factor * stack_factor;
+}
+
+int promotion_tier_factor(int tier)
+{
+    switch (tier)
+    {
+        case 3:  return 2;
+        case 4:  return 4;
+        case 5:  return 8;
+        default: return 1;
+    }
 }
 
 namespace
@@ -138,6 +158,7 @@ float construction_initial_workforce(building_type type)
             || type == building_type::bunker  // BL-1426: concrete, no staff
             || type == building_type::orbital_defence_battery // BL-1599: a gun emplacement, no staff
             || type == building_type::missile_silo // BL-1643: a launcher, no staff
+            || type == building_type::centre_works // BL-1776: a site that never stands
             || type == building_type::railway_station) ? 0.0f : 0.5f; // BL-1255: zero staff
 }
 
@@ -153,8 +174,13 @@ construction_result construct_for(world& w, const recipe_registry& reg,
                                   entity_id corp, entity_id tile,
                                   building_type type, resource_type target,
                                   entity_id& out_building, std::uint16_t recipe,
-                                  float funds, std::vector<entity_id>& assets)
+                                  float funds, std::vector<entity_id>& assets,
+                                  bool queueing = false)
 {
+    // `queueing` (Ben, 2026-11-25; PRODUCTION.md § The build queue): every check below,
+    // asked of an ORDER that waits for the tile's site - the one-site rule passed, the
+    // queued orders counted in the tile's room - and `queued` returned in place of the
+    // placement. Nothing mutates.
     out_building = null_entity;
 
     const auto tile_it = w.tiles.find(tile);
@@ -252,7 +278,8 @@ construction_result construct_for(world& w, const recipe_registry& reg,
                                             // BL-615: the stratum gate asks WHICH named
                                             // building — the type's authored gate, with a
                                             // processing recipe's own radius override.
-                                            reg.placement_gate_for(type, recipe));
+                                            reg.placement_gate_for(type, recipe),
+                                            queueing);
     if (!pr)
     {
         if (pr.reason == placement_rules::placement_reason::out_of_logistics_range)
@@ -286,6 +313,8 @@ construction_result construct_for(world& w, const recipe_registry& reg,
     const float total_cost = construction_capex(w, reg, tile, type, target, recipe);
     if (funds < total_cost)
         return construction_result::insufficient_funds;
+    if (queueing)
+        return construction_result::queued;
 
     // Create and author the building, mirroring corporation_generation.cpp Pass 3.
     const entity_id bld_id = w.create_entity();
@@ -544,6 +573,85 @@ construction_result lay_track(world& w, const recipe_registry& reg, entity_id na
     return construction_result::placed;
 }
 
+entity_id complete_centre_works(world& w, entity_id building)
+{
+    // The tile and its tier are read now, on the completion day.
+    const auto bit = w.buildings.find(building);
+    if (bit == w.buildings.end() || bit->second.type != building_type::centre_works)
+        return null_entity;
+    const entity_id tile = bit->second.tile;
+    const int tier = placement_rules::promotion_tier_at(w, tile);
+    entity_id out = null_entity;
+    if (tier >= 2)
+    {
+        const entity_id c = placement_rules::live_centre_on_tile(w, tile);
+        if (c != null_entity)
+        {
+            population_centre_component& pcc = w.population_centres.at(c);
+            pcc.scale              = tier;
+            pcc.growth_accumulator = 0;
+            out = c;
+        }
+    }
+    else if (tier == 1)
+    {
+        // FOUNDING (Ben, 2026-11-25: "The province's centre has heads to spare: it seeds
+        // the village"). A village's worth leaves the province's centre for the new one,
+        // so no head is conjured. A centre the move would take under its own rung (the
+        // works began when it had heads to spare) gives what it can spare and no more.
+        const entity_id seed = placement_rules::province_seed_centre(w, tile);
+        if (const auto sit = seed != null_entity ? w.population_centres.find(seed)
+                                                 : w.population_centres.end();
+            sit != w.population_centres.end())
+        {
+            population_centre_component& src = sit->second;
+            const int keep  = k_population_for_scale[static_cast<std::size_t>(std::clamp(src.scale, 1, 5) - 1)];
+            const int heads = std::min(k_population_for_scale[0], std::max(0, src.population - keep));
+            if (heads > 0)
+            {
+                src.population -= heads;
+                const auto tc = w.tiles.find(tile);
+                const entity_id cid = w.create_entity();
+                population_centre_component pcc;
+                pcc.scale        = 1;
+                pcc.population   = heads;
+                pcc.habitability = tc != w.tiles.end() ? std::clamp(tc->second.habitability, 0.0f, 1.0f) : 1.0f;
+                w.population_centres[cid]     = pcc;
+                w.population_centre_tile[cid] = tile;
+                w.population_centre_name[cid] = name_founded_centre(w, cid);
+                out = cid;
+            }
+        }
+    }
+    return out;
+}
+
+int take_down_centre_works(world& w)
+{
+    // Ascending id: the order the takedowns happen in reaches nothing, but stays fixed.
+    std::vector<entity_id> done;
+    for (const auto& [bid, b] : w.buildings)
+        if (b.type == building_type::centre_works && b.ticks_remaining <= 0)
+            done.push_back(bid);
+    std::sort(done.begin(), done.end());
+    for (const entity_id bid : done)
+    {
+        entity_id owner = null_entity;
+        for (const auto& [nid, nc] : w.nations)
+            if (std::find(nc.state_assets.begin(), nc.state_assets.end(), bid) != nc.state_assets.end())
+            {
+                owner = nid;
+                break;
+            }
+        if (owner == null_entity || !demolish_state_building(w, owner, bid)) // complete: nothing refunds
+        {
+            w.buildings.erase(bid);
+            w.stockpiles.erase(bid);
+        }
+    }
+    return static_cast<int>(done.size());
+}
+
 bool demolish_state_building(world& w, entity_id nation, entity_id building)
 {
     const auto bld_it = w.buildings.find(building);
@@ -755,3 +863,230 @@ int unify_product_stack_methods(world& w, const recipe_registry& reg)
     }
     return reset;
 }
+
+// ===== THE BUILD QUEUE (Ben, 2026-11-25; PRODUCTION.md § The build queue) =====
+
+namespace {
+
+/// The flat build cost a site of this kind pays at placement - `construction_credit_cost`
+/// of the building the door would make here, without making it.
+float queued_credit(const world& w, const recipe_registry& reg, entity_id tile,
+                    building_type type, resource_type target, std::uint16_t recipe)
+{
+    const float duration = reg.economics(type).build_duration_ticks;
+    const int   days     = construction_build_days(w, reg, tile, type, target);
+    if (duration <= 0.0f || days <= 0)
+        return 0.0f;
+    return reg.live_build_credits(type, target, recipe) * static_cast<float>(days)
+         / (duration * static_cast<float>(k_construction_quarter_days));
+}
+
+/// Move @p amount between a nation's treasury and its queue: positive takes it out (an
+/// order), negative returns it. The ledger's construction line moves with it, so the
+/// month the money leaves is the month it is booked.
+void move_escrow(world& w, entity_id nation, float amount)
+{
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end() || amount == 0.0f)
+        return;
+    nit->second.treasury                -= amount;
+    w.state_ledger[nation].construction += amount;
+}
+
+/// True when two processing recipes make the same product (the recipe's group).
+bool same_product(const recipe_registry& reg, std::uint16_t a, std::uint16_t b)
+{
+    const ::recipe* ra = reg.get_recipe(a);
+    const ::recipe* rb = reg.get_recipe(b);
+    return ra != nullptr && rb != nullptr && ra->group == rb->group;
+}
+
+} // namespace
+
+bool same_build_kind(const recipe_registry& reg,
+                     building_type a_type, resource_type a_target, std::uint16_t a_recipe,
+                     building_type b_type, resource_type b_target, std::uint16_t b_recipe)
+{
+    if (a_type != b_type)
+        return false;
+    if (a_type == building_type::extraction_site)
+        return a_target == b_target;
+    if (a_type == building_type::processing_facility)
+        return a_recipe == b_recipe || same_product(reg, a_recipe, b_recipe);
+    return true;
+}
+
+bool tile_has_queued_build(const world& w, entity_id tile)
+{
+    for (const world::queued_build& q : w.build_queue)
+        if (q.tile == tile)
+            return true;
+    return false;
+}
+
+construction_result queue_nation_build(world& w, const recipe_registry& reg,
+                                       entity_id nation, entity_id tile,
+                                       building_type type, resource_type target,
+                                       std::uint16_t recipe)
+{
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end())
+        return construction_result::no_corp;
+    entity_id none = null_entity;
+    const construction_result r =
+        construct_for(w, reg, nation, tile, type, target, none, recipe,
+                      state_uncommitted_treasury(w, nation), nit->second.state_assets,
+                      /*queueing=*/true);
+    if (r != construction_result::queued)
+        return r;
+    world::queued_build q;
+    q.nation = nation;
+    q.tile   = tile;
+    q.type   = type;
+    q.target = target;
+    q.recipe = recipe;
+    q.escrow = queued_credit(w, reg, tile, type, target, recipe); // Ben: paid "When queued"
+    move_escrow(w, nation, q.escrow);
+    w.build_queue.push_back(q);
+    return construction_result::queued;
+}
+
+construction_result construct_or_queue_nation(world& w, const recipe_registry& reg,
+                                              entity_id nation, entity_id tile,
+                                              building_type type, resource_type target,
+                                              std::uint16_t recipe, entity_id& out_building)
+{
+    out_building = null_entity;
+    // An order behind a busy site, or behind another order on the tile, joins the queue:
+    // the tile's orders start in the order they were given.
+    if (placement_rules::tile_has_site_under_construction(w, tile) || tile_has_queued_build(w, tile))
+        return queue_nation_build(w, reg, nation, tile, type, target, recipe);
+    return construct_nation(w, reg, nation, tile, type, target, recipe, out_building);
+}
+
+queued_start_report start_queued_builds(world& w, const recipe_registry& reg)
+{
+    queued_start_report out;
+    if (w.build_queue.empty())
+        return out;
+    std::vector<entity_id> held; // tiles whose head order waits: the orders behind it wait too
+    const auto is_held = [&](entity_id t) { return std::find(held.begin(), held.end(), t) != held.end(); };
+    for (std::size_t i = 0; i < w.build_queue.size();)
+    {
+        const world::queued_build q = w.build_queue[i];
+        if (is_held(q.tile) || placement_rules::tile_has_site_under_construction(w, q.tile))
+        {
+            held.push_back(q.tile);
+            ++i;
+            continue;
+        }
+        if (w.nations.count(q.nation) == 0)
+        {
+            w.build_queue.erase(w.build_queue.begin() + static_cast<std::ptrdiff_t>(i));
+            continue;
+        }
+        // The held cost goes back first, so the door pays from the treasury as any build does.
+        move_escrow(w, q.nation, -q.escrow);
+        entity_id built = null_entity;
+        const construction_result r =
+            construct_nation(w, reg, q.nation, q.tile, q.type, q.target, q.recipe, built);
+        if (r == construction_result::placed)
+        {
+            w.build_queue.erase(w.build_queue.begin() + static_cast<std::ptrdiff_t>(i));
+            ++out.started;
+            out.last_tile = q.tile;
+            continue;
+        }
+        if (r == construction_result::insufficient_funds || r == construction_result::site_busy)
+        {
+            // IT WAITS (Ben, 2026-11-25): short of the whole build, the order keeps its place.
+            move_escrow(w, q.nation, q.escrow);
+            held.push_back(q.tile);
+            ++i;
+            ++out.waiting;
+            continue;
+        }
+        // The tile no longer takes it (lost ground, a full tile): dropped, its cost returned.
+        w.build_queue.erase(w.build_queue.begin() + static_cast<std::ptrdiff_t>(i));
+        ++out.dropped;
+        out.last_tile = q.tile;
+    }
+    return out;
+}
+
+bool cancel_queued_build(world& w, std::size_t index)
+{
+    if (index >= w.build_queue.size())
+        return false;
+    const world::queued_build q = w.build_queue[index];
+    move_escrow(w, q.nation, -q.escrow);
+    w.build_queue.erase(w.build_queue.begin() + static_cast<std::ptrdiff_t>(index));
+    return true;
+}
+
+tile_reduce_result reduce_on_tile(world& w, const recipe_registry& reg, entity_id nation,
+                                  entity_id tile, building_type type, resource_type target,
+                                  std::uint16_t recipe)
+{
+    // 1. The newest order of this kind on the tile.
+    for (std::size_t k = w.build_queue.size(); k-- > 0;)
+    {
+        const world::queued_build& q = w.build_queue[k];
+        if (q.nation == nation && q.tile == tile
+            && same_build_kind(reg, type, target, recipe, q.type, q.target, q.recipe))
+            return cancel_queued_build(w, k) ? tile_reduce_result::order_cancelled
+                                             : tile_reduce_result::none;
+    }
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end())
+        return tile_reduce_result::none;
+    // 2. A site of this kind still building, else 3. the newest standing one.
+    entity_id site = null_entity, standing = null_entity;
+    for (const entity_id bid : nit->second.state_assets)
+    {
+        const auto bit = w.buildings.find(bid);
+        if (bit == w.buildings.end() || bit->second.tile != tile)
+            continue;
+        const building_component& b = bit->second;
+        if (!same_build_kind(reg, type, target, recipe, b.type, b.target_resource, b.recipe))
+            continue;
+        if (b.ticks_remaining > 0)
+            site = std::max(site, bid);
+        else
+            standing = std::max(standing, bid);
+    }
+    if (site != null_entity)
+        return demolish_building(w, nation, site) ? tile_reduce_result::site_cancelled
+                                                  : tile_reduce_result::none;
+    if (standing != null_entity)
+        return demolish_building(w, nation, standing) ? tile_reduce_result::demolished
+                                                      : tile_reduce_result::none;
+    return tile_reduce_result::none;
+}
+
+tile_kind_count count_kind_on_tile(const world& w, const recipe_registry& reg, entity_id nation,
+                                   entity_id tile, building_type type, resource_type target,
+                                   std::uint16_t recipe)
+{
+    tile_kind_count c;
+    for (const world::queued_build& q : w.build_queue)
+        if (q.nation == nation && q.tile == tile
+            && same_build_kind(reg, type, target, recipe, q.type, q.target, q.recipe))
+            ++c.queued;
+    if (const auto nit = w.nations.find(nation); nit != w.nations.end())
+        for (const entity_id bid : nit->second.state_assets)
+        {
+            const auto bit = w.buildings.find(bid);
+            if (bit == w.buildings.end() || bit->second.tile != tile)
+                continue;
+            const building_component& b = bit->second;
+            if (!same_build_kind(reg, type, target, recipe, b.type, b.target_resource, b.recipe))
+                continue;
+            if (b.ticks_remaining > 0)
+                ++c.building;
+            else
+                ++c.standing;
+        }
+    return c;
+}
+// ===== END THE BUILD QUEUE =====

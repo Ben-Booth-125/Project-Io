@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*139 entries — 76 open, 63 resolved.*
+*142 entries — 78 open, 64 resolved.*
 
 ---
 
@@ -853,6 +853,36 @@ Over 16 seeds x 20 quarters the pass found a short army 31 times and laid 2 chai
 > **Recommendation:** B
 
 *Files: `src/world/corp_ai.cpp`*
+
+### NR-1278 — Build queue: three calls taken while building it
+*decision taken on your behalf · raised 2026-11-25 · from BL-1775 (build queue), from the Build here playtest*
+
+(1) A site cancelled by '-' follows the standing cancel rule (Ben, 2026-10-25): its flat cost comes back in full, the materials it drew do not. (2) An order the tile no longer takes when its turn comes (ground lost, province full) is dropped with its cost returned, and the player gets a one-line notice; 'it waits' covers only a short treasury. (3) 'Population centres' was read as urban tiles: the urban cover's cap goes 24 -> 44. A city tile not yet urban keeps its ground's cap. Also: queued orders start the day the tile frees in the live game, and at the quarter's close on a headless run.
+
+**Why it matters.** Each sets what a cancel or a full tile costs the player. With the credit refund, '-' on a site costs only the materials drawn so far.
+
+- Accept all three
+- Refund nothing on a cancelled site, so '-' is never close to free
+- Raise the cap on every tile holding a population centre, not only urban
+
+> **Recommendation:** Accept all three; revisit (1) if '-' on a site feels too cheap in play.
+
+*Files: `docs/economy/PRODUCTION.md`, `docs/economy/TILES.md`, `src/world/construction.cpp`, `src/world/placement_rules.cpp`*
+
+### NR-1279 — Centre promotion: the calibration and four calls taken while building it
+*decision taken on your behalf · raised 2026-11-25 · from BL-1776 (centre promotion), from the Build here playtest*
+
+(1) Price: an Outpost's founding is 150 cr, 15 timber and 15 stone over 90 days; a Settlement the same, a Town x2, a City x4, a Metropolis x8 in days and so in credits and goods (a Metropolis: 720 days). (2) An Outpost takes the province centre's spare people up to an Outpost's 10k and never takes the centre under its own rung. (3) The new Outpost is named in its body's own voice, the province-name fallback, since play keeps no record of whose people the ground holds. (4) A rival keeps one promotion in flight, promotes before it founds, and needs twice the capex uncommitted, the bunker's margin. (5) The scorer runs through the 36-tick settle too, as automatic promotion did; the player's nation is never promoted for it, so a player who never presses keeps the centres they opened with.
+
+**Why it matters.** Promotion used to happen to every centre on its own. Now its pace is set by these prices and the scorer's appetite, so the world's urban shape at year 10 moves with them.
+
+- Accept all five
+- Price promotion flat (no tier factor)
+- Let a rival found and promote at once (two in flight)
+
+> **Recommendation:** Accept; read the urban shape in a 16-seed sweep before tuning the prices.
+
+*Files: `scripts/economy.lua`, `src/world/construction.cpp`, `src/world/corp_ai.cpp`, `src/world/city_names.cpp`*
 
 ---
 
@@ -1810,4 +1840,20 @@ A unit in the surf of a contested landing takes no march, so it cannot break off
 > **RESOLVED.** Ben, 2026-11-27: (b) - 'March back aboard'. Done as BL-1770 (surf back aboard): a right-click on the units' own water.
 
 *Files: `src/world/corp_command.cpp`, `src/world/battle_system.cpp`, `docs/military/MILITARY.md`*
+
+### NR-1280 — Labour in people: the 5% share, and three digests moved
+*decision taken on your behalf · raised 2026-11-25 · from BL-1777 (labour in people), from the centre promotion playtest*
+
+(1) A twentieth of a centre's people work (k_labour_share 0.05; a labour unit is 1,000 workers). Measured on the verify world: 107,820k people against 5,502 scale-table units, 0.051 units per thousand, so the share keeps the world's labour total. Towns gain labour per head relative to the old table (10 units at ~200k becomes ~10), Outposts and Cities shift with their actual headcount. (2) The digest check after it: 13 of 16 seeds identical; seeds 2, 17 and 31 move D_settle and D_seat. Not re-pinned.
+
+**Why it matters.** Labour now rises with growth inside a tier, so a growing Town staffs more before it is promoted; the share is the one dial.
+
+- Accept 5% and re-pin the three seeds
+- Pick another share (the total labour moves with it)
+
+> **Recommendation:** Accept and re-pin.
+
+> **RESOLVED.** Ben, 2026-11-25: "Yes, re-pin". The 5% share stands; seeds 2, 17 and 31 re-pinned, 16/16 pass.
+
+*Files: `src/world/economy_system.hpp`, `tools/verify/player_seed_sweep.cpp`*
 

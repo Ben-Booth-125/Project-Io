@@ -11,6 +11,7 @@
 #include "ui/presentation.hpp"
 #include "ui/shell_metrics.hpp"
 #include "ui/ui_state.hpp"
+#include "audio/ui_cues.hpp" // SOUND.md: the press sounds on mouse down
 
 #include <imgui.h>
 #include <imgui_internal.h> // BringWindowToDisplayFront
@@ -184,6 +185,15 @@ void draw_time_panel(ui_state& state, sim_loop& sim, int& prev_speed, const ImVe
                 const bool active = (sim.speed() == speeds[i]);
                 if (active)
                     ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+                // SOUND.md: the press sounds on mouse down, so name the change it will make.
+                {
+                    const int now = sim.speed();
+                    const char* cue = speeds[i] == 0 ? (sim.paused() ? "time_resume" : "time_pause")
+                                    : sim.paused()   ? "time_resume"
+                                    : speeds[i] == now ? "ui_press"
+                                    : (speeds[i] > now ? "time_faster" : "time_slower");
+                    audio::hint_ui(ImGui::GetID(labels[i]), cue);
+                }
                 if (ImGui::Button(labels[i], {bw, time_btn_h}))
                 {
                     if (speeds[i] == 0)

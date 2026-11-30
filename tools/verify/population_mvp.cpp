@@ -160,8 +160,9 @@ static void test_population_on_kepler()
 // R5 + workforce-pool-step2 R1: larger population scale -> more labour supply.
 //
 // Sets up a synthetic world with two bodies; corp owns extraction sites on both.
-// body_low  has one pop centre scale 1 (labour_by_scale[1] = 1.0)
-// body_high has one pop centre scale 4 (labour_by_scale[4] = 30.0)
+// body_low  has one pop centre scale 1 of 20k people (supply 20 * k_labour_share = 1.0)
+// body_high has one pop centre scale 4 of 1000k people (supply 50.0)
+// Labour follows the people (Ben, 2026-11-25): supply is a share of heads, not a scale table.
 //
 // Pass 1: 1 building per body. body_low supply (1.0) barely covers demand (1).
 //         body_high is clearly uncontended (30.0 >> 1).
@@ -180,7 +181,7 @@ static void test_agglomeration_and_pool()
     // treasury funds it (plan_state_funding); the retired firm ran unfunded.
     { nation_component nc{}; nc.treasury = 1.0e6f; w.nations[corp] = nc; }
 
-    // body_low: pop scale 1, labour_by_scale[1] = 1.0.
+    // body_low: pop scale 1, 20k people -> 1.0 labour unit.
     const entity_id body_low = w.create_entity();
     {
         body_component bc{};
@@ -209,13 +210,13 @@ static void test_agglomeration_and_pool()
         const entity_id pop = w.create_entity();
         population_centre_component pcc{};
         pcc.scale        = 1;
-        pcc.population   = 10;
+        pcc.population   = 20;
         pcc.habitability = 1.0f;
         w.population_centres[pop]      = pcc;
         w.population_centre_tile[pop]  = tile_low;
     }
 
-    // body_high: pop scale 4, labour_by_scale[4] = 30.0.
+    // body_high: pop scale 4, 1000k people -> 50 labour units.
     const entity_id body_high = w.create_entity();
     {
         body_component bc{};
@@ -288,7 +289,7 @@ static void test_agglomeration_and_pool()
     check(std::fabs(c1l - 1.0f) < 1e-3f,
           "scale-1 body starts uncontended with 1 building (supply 1.0 == demand 1)");
     check(std::fabs(c1h - 1.0f) < 1e-3f,
-          "scale-4 body is uncontended with 1 building (supply 30 >> demand 1)");
+          "scale-4 body is uncontended with 1 building (supply 50 >> demand 1)");
 
     // Pass 2: +5 extractors on body_low (demand 6 > supply 1.0).
     for (int i = 0; i < 5; ++i)
@@ -304,7 +305,7 @@ static void test_agglomeration_and_pool()
     check(c2l < 1.0f,
           "scale-1 body becomes contended (6 buildings vs supply 1.0)");
     check(c2h >= 0.99f,
-          "scale-4 body stays near-uncontended (supply 30 >> demand 6)");
+          "scale-4 body stays near-uncontended (supply 50 >> demand 6)");
     check(c2l < c2h,
           "scale-1 body worse contention than scale-4 under same demand");
 }
@@ -355,7 +356,7 @@ static void test_habitability_scalar()
     {
         const entity_id pop = w.create_entity();
         population_centre_component pcc{};
-        pcc.scale        = 2;   // supply = labour_by_scale[2] = 3.0
+        pcc.scale        = 2;   // supply = 50k * k_labour_share = 2.5
         pcc.population   = 50;
         pcc.habitability = 0.3f; // triggers hab_scalar = 0.5 + (0.3/0.6)*0.5 = 0.75
         w.population_centres[pop]     = pcc;
@@ -390,7 +391,7 @@ static void test_habitability_scalar()
     std::printf("  body_habitability=%.4f\n", hab);
     check(hab < 0.5f, "body with habitability=0.3 centre reports hab < 0.5");
 
-    // Contention for this corp/body: supply = 3.0, demand = 1.0 -> raw = 1.0,
+    // Contention for this corp/body: supply = 2.5, demand = 1.0 -> raw = 1.0,
     // then hab_scalar = 0.5 + (0.3/0.6)*0.5 = 0.75 applied -> contention < 1.0.
     const auto key = std::make_pair(corp, body);
     const auto cit = rpt.workforce_contention.find(key);
@@ -475,9 +476,12 @@ static void test_population_growth()
     }
 
     const population_centre_component& pcc_after = w.population_centres.at(pop);
-    std::printf("  scale after 210 ticks: %d (growth_accumulator=%d)\n",
-                pcc_after.scale, pcc_after.growth_accumulator);
-    check(pcc_after.scale >= 2, "pop centre at the scale-2 rung promotes after the sustained window (BL-616)");
+    std::printf("  after 210 ticks: scale %d population %d (growth_accumulator=%d)\n",
+                pcc_after.scale, pcc_after.population, pcc_after.growth_accumulator);
+    // Promotion is a build (Ben, 2026-11-25; POPULATION.md § Promotion is a build): a fed
+    // centre grows its heads, and its tier holds until centre works complete on it.
+    check(pcc_after.population > 50, "a fed centre grows its population");
+    check(pcc_after.scale == 1, "the tier holds: no automatic promotion (promotion is a build)");
 }
 
 // ---------------------------------------------------------------------------
@@ -575,23 +579,24 @@ static void test_multi_market_growth_aggregate()
             a.demand[steel] = 10.0f; a.supply[steel] = a_steel;
             run_economy_step(w, reg);
         }
-        return w.population_centres.at(pop).scale;
+        // Promotion is a build (Ben, 2026-11-25): growth is read in heads, not the tier.
+        return w.population_centres.at(pop).population;
     };
 
     const int s1 = run(10.0f, 0.0f, 10.0f);
-    std::printf("  run 1 (A met, B starved): scale %d, met at A %.2f\n", s1,
+    std::printf("  run 1 (A met, B starved): population %d, met at A %.2f\n", s1,
                 population_met_ratio(w, reg, mkt_a));
-    check(s1 >= 2, "centre grows when ITS market fills the household bid (B's shortage is not its)");
+    check(s1 > 50, "centre grows when ITS market fills the household bid (B's shortage is not its)");
 
     const int s2 = run(0.0f, 10.0f, 10.0f);
-    std::printf("  run 2 (A starved, B met): scale %d, met at A %.2f\n", s2,
+    std::printf("  run 2 (A starved, B met): population %d, met at A %.2f\n", s2,
                 population_met_ratio(w, reg, mkt_a));
-    check(s2 == 1, "centre does not grow when its own market starves, whatever B holds");
+    check(s2 <= 50, "centre does not grow when its own market starves, whatever B holds");
 
     const int s3 = run(10.0f, 0.0f, 0.0f);
-    std::printf("  run 3 (A household met, A steel 0/10): scale %d, met at A %.2f\n", s3,
+    std::printf("  run 3 (A household met, A steel 0/10): population %d, met at A %.2f\n", s3,
                 population_met_ratio(w, reg, mkt_a));
-    check(s3 >= 2, "a firm's want (steel) unmet does not hold a centre back");
+    check(s3 > 50, "a firm's want (steel) unmet does not hold a centre back");
 }
 
 // ---------------------------------------------------------------------------

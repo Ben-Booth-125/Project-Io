@@ -42,6 +42,9 @@ public:
     /// The press half (an ImGui read); call after the shell has drawn, before ImGui::Render.
     /// Separate so it can run where ImGui's frame state is still current.
     static bool generic_press_this_frame();
+    /// The cue a press makes the frame the mouse goes DOWN on an ImGui item: the item's own
+    /// hint (ui_cues.hpp hint_ui), or the plain press. Null when no item was pressed.
+    static const char* press_down_cue();
     static bool disabled_click_this_frame();
 
 private:
@@ -52,6 +55,7 @@ private:
     int                                    m_speed = 0;
     std::uint32_t                          m_ledgers = 0;
     int                                    m_overlay = 0;
+    bool                                   m_gesture = false; ///< a mouse press already sounded on its down
     std::set<int>                          m_alerts;
     std::set<std::pair<entity_id, entity_id>> m_wars;
     std::set<entity_id>                    m_building;   ///< own sites still under construction

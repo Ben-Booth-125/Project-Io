@@ -27,6 +27,23 @@ static void check(bool cond, const char* what)
 }
 
 static bool near(float a, float b) { return std::fabs(a - b) < 1e-3f; }
+
+// The fixture's build door (2026-11-25): the stack is the subject, so the tile is made the
+// builder's own ground (BL-1399) and each placed site completes at once (one site per tile,
+// Ben 2026-10-26) - both rules post-date this harness and refused its every placement.
+static construction_result construct_done(world& w, const recipe_registry& reg, entity_id nation,
+                                          entity_id tile, building_type type, resource_type target,
+                                          entity_id& out)
+{
+    w.tile_to_nation[tile] = nation;
+    const construction_result r = construct_building(w, reg, nation, tile, type, target, out);
+    if (r == construction_result::placed && out != null_entity)
+    {
+        w.buildings.at(out).ticks_remaining = 0;
+        w.buildings.at(out).days_remaining  = 0;
+    }
+    return r;
+}
 static std::size_t ri(resource_type r) { return static_cast<std::size_t>(r); }
 
 int main()
@@ -75,14 +92,14 @@ int main()
     check(cap(su::metallic, cv::none)      == 4,  "R1 metallic cap == 4");
     check(cap(su::volcanic, cv::none)      == 2,  "R1 volcanic cap == 2");
     check(cap(su::icy,      cv::none)      == 2,  "R1 icy cap == 2");
-    check(cap(su::sedimentary, cv::urban)  == 12, "R1 urban cap == 12");
+    check(cap(su::sedimentary, cv::urban)  == 22, "R1 urban cap == 22 (12, then +10 a side: Ben, 2026-11-25, +20 doubled)");
     check(cap(su::ocean,    cv::none)      == 0,  "R1 ocean cap == 0");
 
     // R1b — THE PAIRS THE PRE-SPLIT MODEL COULD NOT NAME. Urban keeps its cap
     // whatever it is built on, which is what makes it a cover rather than a
     // replacement for the ground; and a forested crag is harder to build on than
     // the bare rock beside it, which is the whole point of the axis.
-    check(cap(su::metallic, cv::urban) == 12, "R1b urban on metallic keeps the urban cap");
+    check(cap(su::metallic, cv::urban) == 22, "R1b urban on metallic keeps the urban cap");
     check(cap(su::rocky,    cv::forest) == 3, "R1b a forested crag is harder than bare rock (4)");
     check(cap(su::rocky,    cv::none)   == 4, "R1b ...and the bare rock beside it is unchanged");
 
@@ -93,9 +110,9 @@ int main()
       tc.road_edges = road_edges_on_every_side(1);
       tc.grid_x = 0; tc.grid_y = 0; w.tiles[under_cap_tile] = tc; }
     entity_id built = null_entity;
-    construct_building(w, reg, corp, under_cap_tile, building_type::processing_facility,
+    construct_done(w, reg, corp, under_cap_tile, building_type::processing_facility,
                        resource_type::iron_ore, built);
-    construct_building(w, reg, corp, under_cap_tile, building_type::inland_logistics_hub,
+    construct_done(w, reg, corp, under_cap_tile, building_type::inland_logistics_hub,
                        resource_type::iron_ore, built);
     check(w.tiles[under_cap_tile].cover == terrain_cover::grass,
           "R7 two buildings on grassland (cap 6) does not transform");
@@ -127,7 +144,7 @@ int main()
     // Pre-transform extraction site (R5 grandfathering): placed before the stack
     // fills, on the deposit seeded above.
     entity_id pre_extraction = null_entity;
-    auto r_pre = construct_building(w, reg, corp, tile, building_type::extraction_site,
+    auto r_pre = construct_done(w, reg, corp, tile, building_type::extraction_site,
                                     resource_type::iron_ore, pre_extraction);
     check(r_pre == construction_result::placed && pre_extraction != null_entity,
           "R5 setup: pre-transform extraction site placed");
@@ -136,23 +153,23 @@ int main()
     for (int i = 0; i < 12; ++i)
     {
         entity_id b = null_entity;
-        last_mix_result = construct_building(w, reg, corp, tile, mix[i],
+        last_mix_result = construct_done(w, reg, corp, tile, mix[i],
                                              resource_type::iron_ore, b);
         check(last_mix_result == construction_result::placed, "R2 mixed-type placement succeeds pre-cap");
     }
     check(w.tiles[tile].cover == terrain_cover::urban,
           "R2 12th mixed non-extraction building (aggregate cap 12) fires urban transform");
 
-    // R3: urban's own cap (24) is higher — a 13th non-extraction placement still succeeds.
+    // R3: urban's own cap (44; Ben, 2026-11-25) is higher — a 13th non-extraction placement still succeeds.
     entity_id seventh = null_entity;
-    auto r7 = construct_building(w, reg, corp, tile, building_type::processing_facility,
+    auto r7 = construct_done(w, reg, corp, tile, building_type::processing_facility,
                                  resource_type::iron_ore, seventh);
-    check(r7 == construction_result::placed, "R3 13th non-extraction placement succeeds on urban (cap 24)");
+    check(r7 == construction_result::placed, "R3 13th non-extraction placement succeeds on urban (cap 44)");
 
     // R4: a NEW extraction site is refused on the now-urban tile, even though the
     // tile carries a real seeded deposit.
     entity_id new_extraction = null_entity;
-    auto r_new_ext = construct_building(w, reg, corp, tile, building_type::extraction_site,
+    auto r_new_ext = construct_done(w, reg, corp, tile, building_type::extraction_site,
                                         resource_type::iron_ore, new_extraction);
     check(r_new_ext == construction_result::invalid_tile && new_extraction == null_entity,
           "R4 new extraction refused on urban tile despite real deposit");
@@ -179,7 +196,7 @@ int main()
     for (int i = 0; i < 12; ++i)
     {
         entity_id b = null_entity;
-        construct_building(w, reg, corp, high_hab_tile, building_type::processing_facility,
+        construct_done(w, reg, corp, high_hab_tile, building_type::processing_facility,
                            resource_type::iron_ore, b);
     }
     check(w.tiles[high_hab_tile].cover == terrain_cover::urban,

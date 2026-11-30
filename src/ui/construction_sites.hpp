@@ -126,4 +126,40 @@ std::string site_press_refusal(const world& w, const recipe_registry& reg, const
 /// Calls `update_site_finder` itself.
 void draw_site_finder(world& w, const recipe_registry& reg, ui_state& ui);
 
+/// One row of the tile card's BUILD HERE list (Ben, 2026-11-24; SELECTION.md § The tile
+/// element's layout, item 4): a building this tile takes, by the Build door's own gates.
+struct tile_build_row
+{
+    site_option   option;
+    float         capex      = 0.0f;
+    bool          affordable = false; ///< The treasury covers the capex.
+    bool          earns      = false; ///< It sells a good, so it has a Net (the grid's rule).
+    bool          priced     = false; ///< The quote has data.
+    float         net        = 0.0f;  ///< Per month, at this tile's Logistic Point cover.
+    bool          starved    = false; ///< An input is not obtainable: it would stand idle.
+    resource_type short_of   = resource_type::iron_ore;
+    int           owned      = 0;     ///< Nationwide, standing, under way and queued (Ben, 2026-11-24).
+    int           owned_building = 0; ///< Of `owned`, how many are still under way or queued.
+    int           here       = 0;     ///< Of this kind on THIS tile: standing, building and queued.
+    int           here_building = 0;  ///< Of `here`, a site still building.
+    int           here_queued   = 0;  ///< Of `here`, orders waiting (Ben, 2026-11-25).
+    bool          can_add    = true;  ///< The "+" may add one: placed now or queued.
+    std::string   add_refusal;        ///< Why not, in the placement rules' words, when !can_add.
+};
+
+struct tile_build_list
+{
+    entity_id                   tile = null_entity;
+    std::vector<tile_build_row> rows;    ///< In `site_options` order; the caller sorts.
+    bool                        queueing = false; ///< A site builds here or orders wait: "+" queues.
+    std::string                 refusal; ///< Why no row: the placement rules' own words. "" when rows.
+};
+
+/// The buildings @p tile takes, each quoted as the Site Finder quotes it (`quote_for_tile`
+/// at the tile's cover), so the card and the finder can never quote one building two ways.
+/// Gated as the Build door gates (the body's air, `can_place_in_world` with the player's
+/// actor); an unaffordable building is listed with `affordable` false. Cached until the
+/// door's stamp, the treasury or the tile moves.
+const tile_build_list& tile_build_rows(world& w, const recipe_registry& reg, const ui_state& ui, entity_id tile);
+
 } // namespace ui
