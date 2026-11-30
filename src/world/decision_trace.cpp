@@ -92,7 +92,7 @@ const char* building_label(building_type t)
         case building_type::astronaut_training_centre: return "astronaut_training_centre"; // BL-1585
         case building_type::orbital_defence_battery: return "orbital_defence_battery"; // BL-1599
         case building_type::missile_silo:            return "missile_silo";            // BL-1643
-        case building_type::centre_works:            return "centre_works";            // BL-1749
+        case building_type::centre_works:            return "centre_works";            // BL-1776
     }
     return "building#?";
 }

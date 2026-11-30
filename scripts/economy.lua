@@ -408,7 +408,7 @@ economy = {
             build_duration_days = 300,
             resource_costs = { stone = 40.0, steel = 50.0, electronics = 10.0 },
         },
-        -- BL-1749 (POPULATION.md § Promotion is a build, Ben 2026-11-25): Centre
+        -- BL-1776 (POPULATION.md § Promotion is a build, Ben 2026-11-25): Centre
         -- Works - raising a centre one tier, or founding a village. A site only:
         -- completing it promotes (or founds) and takes it down, so it carries no
         -- upkeep, no wage and no output. These are the VILLAGE-FOUNDING figures;

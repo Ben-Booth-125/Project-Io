@@ -3441,7 +3441,7 @@ void score_nation_bunkers(world& w, const recipe_registry& reg, entity_id nation
 }
 
 // ---------------------------------------------------------------------------
-// BL-1749 — a rival nation promotes its own centres (AI_OPPONENT.md § 11, "Rival
+// BL-1776 — a rival nation promotes its own centres (AI_OPPONENT.md § 11, "Rival
 // nations promote their centres", Ben 2026-11-25; POPULATION.md § Promotion is a
 // build). The grant and nothing wider: a Centre Works on its OWN ground, through the
 // build verb the player uses, paid from its treasury, scored as a building is. Never
@@ -4946,7 +4946,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         if (actor.is_nation)
             score_nation_bunkers(w, reg, corp, tick);
 
-        // BL-1749 (AI_OPPONENT.md § 11, "Rival nations promote their centres", Ben
+        // BL-1776 (AI_OPPONENT.md § 11, "Rival nations promote their centres", Ben
         // 2026-11-25): one Centre Works in flight, on its own ground. Refuses the
         // player's nation itself as well.
         if (actor.is_nation)

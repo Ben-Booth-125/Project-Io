@@ -1,6 +1,6 @@
 #include "construction.hpp"
-#include "city_names.hpp"            // name_founded_centre (BL-1749)
-#include "population_generation.hpp" // k_population_for_scale (BL-1749)
+#include "city_names.hpp"            // name_founded_centre (BL-1776)
+#include "population_generation.hpp" // k_population_for_scale (BL-1776)
 
 #include "logistics.hpp"
 
@@ -158,7 +158,7 @@ float construction_initial_workforce(building_type type)
             || type == building_type::bunker  // BL-1426: concrete, no staff
             || type == building_type::orbital_defence_battery // BL-1599: a gun emplacement, no staff
             || type == building_type::missile_silo // BL-1643: a launcher, no staff
-            || type == building_type::centre_works // BL-1749: a site that never stands
+            || type == building_type::centre_works // BL-1776: a site that never stands
             || type == building_type::railway_station) ? 0.0f : 0.5f; // BL-1255: zero staff
 }
 

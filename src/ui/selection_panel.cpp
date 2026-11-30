@@ -46,7 +46,7 @@
 #include "world/logistics.hpp"       // invalidate_logistics_caches (idle/resume flips the anchor set)
 #include "world/logistic_points.hpp" // BL-1522: rig_supply_port_tile - a rig's own port in reach
 #include "world/placement_rules.hpp" // buildable-type validity + stack capacity
-#include "world/population_generation.hpp" // k_population_for_scale (BL-1749: the promotion rows)
+#include "world/population_generation.hpp" // k_population_for_scale (BL-1776: the promotion rows)
 #include "world/province.hpp"        // BL-534: province membership + BL-513 building ceiling
 #include "world/settlement.hpp"      // BL-785: region_domain_of - the three-domain word for a water tile
 #include "world/recipe_registry.hpp" // recipe/economics lookups for the building element
@@ -3388,7 +3388,7 @@ std::string building_method_line(const world& w, const recipe_registry& reg,
             return "Fires each day at hostile ships in this body's low orbit";
         case building_type::missile_silo: // BL-1643
             return "Fires long-range and nuclear missiles 90 tiles";
-        case building_type::centre_works: // BL-1749
+        case building_type::centre_works: // BL-1776
             return "Raises this tile's settlement one tier when it completes";
         case building_type::research_institute:
             return "Makes research points for its nation";
@@ -6257,7 +6257,7 @@ std::string candidate_effect_line(const recipe_registry& reg, building_type type
             return "Fires each day at hostile ships in this body's low orbit";
         case building_type::missile_silo: // BL-1643
             return "Fires long-range and nuclear missiles 90 tiles";
-        case building_type::centre_works: // BL-1749
+        case building_type::centre_works: // BL-1776
             return "Raises this tile's settlement one tier when it completes";
         case building_type::research_institute:
             return "Makes research points for its nation";
@@ -6519,7 +6519,7 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         /// phrase is the hover card's.
         bool            makes_good = false;
         resource_type   good       = resource_type::iron_ore;
-        /// CENTRE PROMOTION (BL-1749): the tier a Centre Works row raises to, 1-5;
+        /// CENTRE PROMOTION (BL-1776): the tier a Centre Works row raises to, 1-5;
         /// 0 on every other row.
         int             tier       = 0;
     };
@@ -6994,7 +6994,7 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         ImGui::TableSetColumnIndex(4);
         const ImVec2      stack_p    = ImGui::GetCursorScreenPos();
         const std::string stack_line = stack_room_line(c.room);
-        if (c.tier > 0) // BL-1749: a promotion is the settlement growing, and takes no room
+        if (c.tier > 0) // BL-1776: a promotion is the settlement growing, and takes no room
         {
             ImGui::TextDisabled("-");
             cells.push_back(construction_cell(

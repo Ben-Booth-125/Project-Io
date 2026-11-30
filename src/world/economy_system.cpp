@@ -1803,7 +1803,7 @@ int advance_construction_to(world& w, const recipe_registry& reg, int day_in_qua
     // The sites with paid work this quarter. None can be added mid-walk (nothing
     // here places a building), so the list is taken once.
     std::vector<entity_id> ids;
-    // Centre Works completed on day d promote at the day's end (BL-1749), ascending id.
+    // Centre Works completed on day d promote at the day's end (BL-1776), ascending id.
     std::vector<entity_id> works_done;
     for (auto& [bid, b] : w.buildings)
         if (b.ticks_remaining > 0)
@@ -2326,7 +2326,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     plan_state_funding(w, reg);
 
     run_construction(w, reg, report);
-    // CENTRE PROMOTION (BL-1749): a Centre Works that completed is taken down once the
+    // CENTRE PROMOTION (BL-1776): a Centre Works that completed is taken down once the
     // draw above has charged the goods its last days owed.
     (void)take_down_centre_works(w);
     phase_stamp(1); // construction (sentiment decay included)

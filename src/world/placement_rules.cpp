@@ -7,7 +7,7 @@
 #include "world/space_assets.hpp"    // space_home_body_of (BL-1604: the Ice Extractor gate)
 #include "world/space_tech_keys.hpp" // space_keys::ice_extractor
 #include "world/world.hpp"
-#include "world/population_generation.hpp" // k_population_for_scale (BL-1749: the promotion thresholds)
+#include "world/population_generation.hpp" // k_population_for_scale (BL-1776: the promotion thresholds)
 
 #include <algorithm>
 
@@ -306,7 +306,7 @@ placement_result can_place(const tile_component& tc, building_type type, resourc
         case building_type::airbase:              // BL-1449: as the military base — any non-ocean land tile.
         case building_type::bunker:               // BL-1426: any non-ocean land tile; one to a tile (world level).
         case building_type::missile_silo:         // BL-1643: any non-ocean land tile of the nation's own ground.
-        case building_type::centre_works:         // BL-1749: any land tile; its centre gate is world-level.
+        case building_type::centre_works:         // BL-1776: any land tile; its centre gate is world-level.
         case building_type::research_institute:  // BL-332: same shape as military_base — passive,
                                                   // no deposit needed, any non-ocean land tile.
         case building_type::none:
@@ -1010,7 +1010,7 @@ int non_extraction_buildings_on_tile(const world& w, entity_id tile_id)
     for (const auto& [bid, bc] : w.buildings)
     {
         if (bc.tile == tile_id && bc.type != building_type::extraction_site
-            && bc.type != building_type::centre_works) // BL-1749: the works take no room
+            && bc.type != building_type::centre_works) // BL-1776: the works take no room
             ++n;
     }
     return n;

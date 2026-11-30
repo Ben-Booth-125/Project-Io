@@ -1627,7 +1627,7 @@ const char* construction_fold_of(const recipe_registry& reg, building_type t, st
     case building_type::orbital_defence_battery: // BL-1599
     case building_type::missile_silo:        // BL-1643
     case building_type::research_institute:  return "Military";
-    case building_type::centre_works:        return "Population Centres"; // BL-1749: one row per tier
+    case building_type::centre_works:        return "Population Centres"; // BL-1776: one row per tier
     default:                                 return "Infrastructure";
     }
 }

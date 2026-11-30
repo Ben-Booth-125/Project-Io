@@ -55,12 +55,12 @@ enum class placement_reason : uint8_t
     foreign_ground,    ///< BL-1357: a road may cross a border and no further -- the named tile is another nation's.
     not_own_ground,    ///< BL-1399: a nation builds only on its own ground -- the tile is another nation's, or no nation's.
     site_under_construction, ///< One site per tile (Ben, 2026-10-26): a building is already under construction here.
-    centre_at_top,     ///< BL-1749: the tile's centre is a megacity - no tier above it.
-    centre_short_of_heads, ///< BL-1749: the tile's centre has not reached the next tier's headcount.
-    province_centre_short, ///< BL-1749: no centre here, and the province's centre has no heads to spare for a village.
-    promotion_under_way, ///< BL-1749: this tile's promotion is already building or queued.
-    centre_tier_held,  ///< BL-1749 (a ledger row): the settlement has reached this tier already.
-    centre_tier_ahead, ///< BL-1749 (a ledger row): a rung ahead of the next - one tier at a time.
+    centre_at_top,     ///< BL-1776: the tile's centre is a megacity - no tier above it.
+    centre_short_of_heads, ///< BL-1776: the tile's centre has not reached the next tier's headcount.
+    province_centre_short, ///< BL-1776: no centre here, and the province's centre has no heads to spare for a village.
+    promotion_under_way, ///< BL-1776: this tile's promotion is already building or queued.
+    centre_tier_held,  ///< BL-1776 (a ledger row): the settlement has reached this tier already.
+    centre_tier_ahead, ///< BL-1776 (a ledger row): a rung ahead of the next - one tier at a time.
 };
 
 /// Human-readable one-line explanation for a placement reason, for surfacing on

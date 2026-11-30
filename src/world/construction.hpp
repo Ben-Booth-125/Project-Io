@@ -45,7 +45,7 @@ int promotion_tier_factor(int tier);
 /// complete, until `take_down_centre_works`.
 entity_id complete_centre_works(world& w, entity_id building);
 
-/// Take down every COMPLETE Centre Works (BL-1749). Called by the economy step after
+/// Take down every COMPLETE Centre Works (BL-1776). Called by the economy step after
 /// the construction draw, so the goods its last days owed are drawn first, at the
 /// price then; a debt the market could not fill goes with the works, as a demolished
 /// site's does. Returns how many came down.

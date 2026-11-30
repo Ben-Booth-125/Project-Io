@@ -791,8 +791,8 @@ No doc, code or backlog item owned sound. docs/ui/SOUND.md now does, from Ben's 
 
 *Files: `docs/ui/SOUND.md`, `CLAUDE.md`*
 
-### NR-1267 — Build queue: three calls taken while building it
-*decision taken on your behalf · raised 2026-11-25 · from BL-1748 (build queue), from the Build here playtest*
+### NR-1278 — Build queue: three calls taken while building it
+*decision taken on your behalf · raised 2026-11-25 · from BL-1775 (build queue), from the Build here playtest*
 
 (1) A site cancelled by '-' follows the standing cancel rule (Ben, 2026-10-25): its flat cost comes back in full, the materials it drew do not. (2) An order the tile no longer takes when its turn comes (ground lost, province full) is dropped with its cost returned, and the player gets a one-line notice; 'it waits' covers only a short treasury. (3) 'Population centres' was read as urban tiles: the urban cover's cap goes 24 -> 44. A city tile not yet urban keeps its ground's cap. Also: queued orders start the day the tile frees in the live game, and at the quarter's close on a headless run.
 
@@ -806,8 +806,8 @@ No doc, code or backlog item owned sound. docs/ui/SOUND.md now does, from Ben's 
 
 *Files: `docs/economy/PRODUCTION.md`, `docs/economy/TILES.md`, `src/world/construction.cpp`, `src/world/placement_rules.cpp`*
 
-### NR-1268 — Centre promotion: the calibration and four calls taken while building it
-*decision taken on your behalf · raised 2026-11-25 · from BL-1749 (centre promotion), from the Build here playtest*
+### NR-1279 — Centre promotion: the calibration and four calls taken while building it
+*decision taken on your behalf · raised 2026-11-25 · from BL-1776 (centre promotion), from the Build here playtest*
 
 (1) Price: an Outpost's founding is 150 cr, 15 timber and 15 stone over 90 days; a Settlement the same, a Town x2, a City x4, a Metropolis x8 in days and so in credits and goods (a Metropolis: 720 days). (2) An Outpost takes the province centre's spare people up to an Outpost's 10k and never takes the centre under its own rung. (3) The new Outpost is named in its body's own voice, the province-name fallback, since play keeps no record of whose people the ground holds. (4) A rival keeps one promotion in flight, promotes before it founds, and needs twice the capex uncommitted, the bunker's margin. (5) The scorer runs through the 36-tick settle too, as automatic promotion did; the player's nation is never promoted for it, so a player who never presses keeps the centres they opened with.
 
@@ -1700,8 +1700,8 @@ The spike measured BC1 with stb_dxt on 18 chunks of 512 px: a median 3.32 ms a c
 
 *Files: `src/core/ground_slice_3d.cpp`, `docs/ui/RENDERING.md`*
 
-### NR-1269 — Labour in people: the 5% share, and three digests moved
-*decision taken on your behalf · raised 2026-11-25 · from BL-1750 (labour in people), from the centre promotion playtest*
+### NR-1280 — Labour in people: the 5% share, and three digests moved
+*decision taken on your behalf · raised 2026-11-25 · from BL-1777 (labour in people), from the centre promotion playtest*
 
 (1) A twentieth of a centre's people work (k_labour_share 0.05; a labour unit is 1,000 workers). Measured on the verify world: 107,820k people against 5,502 scale-table units, 0.051 units per thousand, so the share keeps the world's labour total. Towns gain labour per head relative to the old table (10 units at ~200k becomes ~10), Outposts and Cities shift with their actual headcount. (2) The digest check after it: 13 of 16 seeds identical; seeds 2, 17 and 31 move D_settle and D_seat. Not re-pinned.
 

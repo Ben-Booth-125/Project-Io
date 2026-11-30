@@ -796,7 +796,7 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 **Because:** Ben, 2026-11-25: promotion became a build, so the player needs a door to it. A row per tier shows the whole ladder's thresholds and prices at once, and the one live press keeps the climb one rung at a time.
 
-*Demanded by BL-1749 · `src/ui/selection_panel.cpp` · id `construction_promote_tier`*
+*Demanded by BL-1776 · `src/ui/selection_panel.cpp` · id `construction_promote_tier`*
 
 ### Nation overview (rail slot 1; formerly the Corporation ledger)
 
@@ -828,7 +828,7 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 **Because:** Ben, 2026-11-24: the tile's action grid held one live press, Construct, which only opened the ledger. The list puts the building decision where the tile is already selected, priced by the Site Finder's own quote so the two surfaces cannot disagree, and keeps the ledger one press away for recipes and the full quote. Owned answers 'do I have enough of these already?' nationwide, the grain a nation decides at. Ben, 2026-11-25: the list stays while a site builds and '+' queues behind it; '-' cancels an order before a site and a site before a standing building, so a full tile's room can be freed for something worth more.
 
-*Demanded by BL-1748 · `src/ui/selection_panel.cpp`, `src/ui/construction_sites.cpp` · id `selection_tile_build_here`*
+*Demanded by BL-1775 · `src/ui/selection_panel.cpp`, `src/ui/construction_sites.cpp` · id `selection_tile_build_here`*
 
 ### New World wizard - the lapse rounds' top-sixteen board (fewer rows where the column is short)
 

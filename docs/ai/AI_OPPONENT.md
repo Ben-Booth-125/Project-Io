@@ -2627,7 +2627,7 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   of this grant, not read into it. **Not admitted:** asking, accepting or refusing for the player's
   nation in a seated session; joining both sides; a war planned beyond the next verb. Pure, seeded,
   deterministic, replayable, legal verbs only, never a planner.
-  **Rival nations promote their centres — granted (Ben, 2026-11-25; BL-1749, centre promotion is a
+  **Rival nations promote their centres — granted (Ben, 2026-11-25; BL-1776, centre promotion is a
   build; `../economy/POPULATION.md` § Promotion is a build).** A new subject: a centre rose a tier
   on its own before, and once promotion became a build no rival could raise one. Raised in the
   promotion form and granted on the standing terms: *"rivals score promotion like a building."* A
