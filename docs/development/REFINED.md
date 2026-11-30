@@ -1,5 +1,14 @@
 # REFINED — active worklist
 
+## BL-1773 (war stations) — opened 2026-11-28
+
+Ben, 2026-11-28: the AI builds truck stations in wartime, so pushes into taken ground stay fed.
+Ruled the same day: 1x price, and the chain's prefix the door admits. Requirements: war-stations.
+
+- [x] Grant written into AI_OPPONENT.md § 11; LOGISTICS.md pointer.
+- [x] score_nation_war_hub; corp_ai_harness WH1-WH9; census columns and --no-war-hubs.
+- [ ] Live look.
+
 ## BL-1772 (occupier owns ground) — opened 2026-11-28
 
 Ben, 2026-11-28: taken land belongs to the occupier - LP on occupied roads, captured buildings produce

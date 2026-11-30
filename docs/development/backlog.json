@@ -4007,6 +4007,37 @@
     "tools/verify/war_tick_cost.cpp"
    ],
    "design": "MILITARY.md § Occupation, 'Taken ground belongs to the occupier' (Ben, 2026-11-28); RELATIONS.md § 7; LOGISTICS.md § How a tile's points get to it. WORK: tile_occupier -> tile_rightful_owner; occupation moves tile_to_nation through transfer_tiles (split out of cede_provinces); peace returns every tile not ceded, buildings and all; an ended nation's occupations go home first; output, research, pad boost and astronaut-centre denials removed; province_owner, abroad and the peace walk read the rightful owner; save v104. CHECK: fronts F11/F14, war_fix W3-W5/W14, sea_theatre L11/L21-L23, war_bodies W6/W9, save_roundtrip, war, battle_engagement, tile_contact, unit_march, campaign_battle; war_saturated scenario."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-11-28",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (Ben, 2026-11-28: the AI builds truck stations in wartime)",
+   "category": "AI",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/ai/AI_OPPONENT.md",
+   "requires": [
+    "BL-1772"
+   ],
+   "id": "BL-1773",
+   "short_name": "WAR_STATIONS",
+   "difficulty": 2,
+   "title": "A rival at war lays truck stations behind its armies",
+   "files": [
+    "src/world/corp_ai.cpp",
+    "src/world/corp_ai.hpp",
+    "src/world/fronts.hpp",
+    "src/world/fronts.cpp",
+    "tools/verify/corp_ai_harness.cpp",
+    "tools/verify/rival_march_census.cpp",
+    "docs/ai/AI_OPPONENT.md",
+    "docs/economy/LOGISTICS.md"
+   ],
+   "design": "AI_OPPONENT.md § 11, 'AI lays stations to feed its armies at war' (Ben, 2026-11-28); LOGISTICS.md § A unit draws off the road. WORK: score_nation_war_hub - a non-player nation at war plans the hub chain to its worst-fed land army on held ground and lays the prefix the build door admits, at 1x its capex, no new chain while a hub of its own builds on the body. CHECK: corp_ai_harness WH1-WH9; rival_march_census wh_* columns, with --no-war-hubs for the before."
   }
  ]
 }

@@ -9513,6 +9513,45 @@
      "evidence": "A live look is owed."
     }
    ]
+  },
+  {
+   "brief": "war-stations",
+   "title": "BL-1773 - A rival at war lays truck stations behind its armies (AI_OPPONENT.md § 11)",
+   "difficulty": 2,
+   "importance": "A",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-28",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A non-player nation at war lays the hub chain to its worst-fed land army on ground it holds, own or occupied, and once the hubs stand the army is fed in full.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "corp_ai_harness WH1, WH2, WH9 PASS (2026-11-28)."
+    },
+    {
+     "id": "R2",
+     "text": "Never for the player's nation, never at peace or in the settle, never on ground it does not hold; a treasury short of the prefix's capex lays nothing and moves nothing; no new chain while a hub of its own builds on the body.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "corp_ai_harness WH3-WH6, WH8 PASS (2026-11-28)."
+    },
+    {
+     "id": "R3",
+     "text": "Deterministic: identical scenes lay identical chains, and the census reads the same campaign with the pass off as before it.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "WH7 PASS. rival_march_census, 16 seeds x 20 quarters, pass on vs --no-war-hubs: every seed reads the same but seed 13, where the one chain laid leaves one fewer unit starved (men lost 37980 -> 36926)."
+    },
+    {
+     "id": "R4",
+     "text": "In play, an AI pushing into taken ground is followed by stations that keep it fed.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live look on the war save is owed."
+    }
+   ]
   }
  ]
 }

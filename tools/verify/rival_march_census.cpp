@@ -43,7 +43,7 @@
 // world as spectate does, lifting the scorer's player guard (§ 10i), and FAILS if player_verbs
 // stays 0 across the seeds.
 //
-//   build_gen/verify/rival_march_census.exe [--seeds a,b,c] [--ticks T] [--red-case]   (default T 8)
+//   build_gen/verify/rival_march_census.exe [--seeds a,b,c] [--ticks T] [--red-case] [--no-war-hubs]   (default T 8)
 //
 // Build: bash tools/verify/build_lua_harness.sh rival_march_census. Run from the repo root.
 
@@ -92,6 +92,8 @@ int main(int argc, char** argv)
             ticks = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--red-case") == 0)
             red_case = true;
+        else if (std::strcmp(argv[i], "--no-war-hubs") == 0) // BL-1773: the pass off, for a before/after
+            war_hub_pass_enabled() = false;
     }
     if (seeds.empty())
         seeds = { 0u, 28u, 46u, 12u };
@@ -184,14 +186,16 @@ int main(int argc, char** argv)
                         "declared=%zu closed=%zu cessions=%zu battles=%zu men_battle=%lld occupied_new=%zu "
                         "occupied_max=%zu reentered=%lld foreign_max=%d push_max=%d assigned_t8=%d player_units=%d player_verbs=%lld player_fronts=%d player_moves=%lld fronts_moved=%lld "
                         "t_fed_push=%lld t_prize_push=%lld t_priced_push=%lld t_no_target_push=%lld t_refused_supply=%lld t_refused_supply_goal=%lld "
-                        "t_refused_battle=%lld t_fall_back=%lld t_fall_back_home=%lld t_reweigh=%lld t_assign_refused=%lld t_odds_hungry=%lld t_odds_hungry_no_war=%lld t_liberation=%lld\n",
+                        "t_refused_battle=%lld t_fall_back=%lld t_fall_back_home=%lld t_reweigh=%lld t_assign_refused=%lld t_odds_hungry=%lld t_odds_hungry_no_war=%lld t_liberation=%lld wh_short=%lld wh_chains=%lld wh_hubs=%lld wh_treasury=%lld wh_no_site=%lld wh_door=%lld wh_building=%lld\n",
                         seed, k, opening.size(), opening_men, starved_now, ever.size(), hungry_now, dead, men_lost, why_hold,
                         why_hold_odds, why_push, why_none, why_past, why_cover, why_pool, w.wars.size() + w.war_history.size(),
                         w.war_history.size(), w.province_cessions.size(), battles.size(), men_battle, occupations.size(),
                         occupied_max, reentered, foreign_max, push_max, assigned, player_units, tally.player_verbs, player_fronts, player_moves, fronts_moved,
                         tally.fed_push, tally.prize_push, tally.priced_push, tally.no_target_push, tally.refused_supply,
                         tally.refused_supply_goal, tally.refused_battle, tally.fall_back, tally.fall_back_home, tally.reweigh,
-                        tally.assign_refused, tally.odds_hungry, tally.odds_hungry_no_war, tally.liberation);
+                        tally.assign_refused, tally.odds_hungry, tally.odds_hungry_no_war, tally.liberation,
+                        tally.war_hub_short, tally.war_hub_chains, tally.war_hub_hubs, tally.war_hub_treasury,
+                        tally.war_hub_no_site, tally.war_hub_door, tally.war_hub_building);
             std::fflush(stdout);
         };
 

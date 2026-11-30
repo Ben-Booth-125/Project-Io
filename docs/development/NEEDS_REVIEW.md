@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*135 entries — 74 open, 61 resolved.*
+*136 entries — 75 open, 61 resolved.*
 
 ---
 
@@ -833,6 +833,21 @@ Occupation now moves ground through the cession's transfer, so a nation whose ca
 > **Recommendation:** A
 
 *Files: `src/world/war.cpp`*
+
+### NR-1276 — War stations rarely fire: poor treasuries, and armies on roadless ground
+*decision · raised 2026-11-28 · from BL-1773 (war stations)*
+
+Over 16 seeds x 20 quarters the pass found a short army 31 times and laid 2 chains. Two walls remain: (1) treasury - one hub costs 3k-21k, about a warring nation's whole treasury, so 10 checks refused even at 1x; (2) no chain - 19 checks found the army on roadless ground (a station needs a road on its tile), so no hub can stand in reach of it.
+
+**Why it matters.** The stalemate fix only bites where an army stands near roads and its nation has cash. Laying a road to the army, or a cheaper wartime station, would each be a further grant.
+
+- A: leave as built
+- B: grant a road spur laid with the chain to an army past its roads
+- C: fund it - war stations draw first on the war chest, ahead of other builds
+
+> **Recommendation:** B
+
+*Files: `src/world/corp_ai.cpp`*
 
 ---
 

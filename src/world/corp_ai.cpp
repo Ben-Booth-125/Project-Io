@@ -3654,6 +3654,195 @@ space_ground_pick score_nation_space_ground(world& w, const recipe_registry& reg
 }
 
 // ---------------------------------------------------------------------------
+// BL-1773 — a nation at war lays truck stations behind its armies (AI_OPPONENT.md
+// § 11, "AI lays stations to feed its armies at war", Ben 2026-11-28). The grant and
+// nothing wider:
+//
+//   WHO. A non-player nation at war with any nation. Never the player's nation.
+//   WHY. Its own land units that stand on ground it HOLDS (its own, or ground it
+//   occupies - BL-1772) and draw less than full Logistic Point cover there: past their
+//   roads, or paid at a road the chain covers short. Each such tile scores the
+//   shortfall summed over its units (1 - cover per unit).
+//   WHAT. The hub chain that brings the worst tile to full cover, by the rule every
+//   chain is laid by (`lp_plan_chain`), on the nation's held ground the build door
+//   admits. Highest score first, ties to the lowest tile id; the first tile a chain can
+//   reach is the one taken.
+//   HOW FAR. The whole chain is planned; this tick lays its PREFIX the build door admits
+//   now (the door's reach runs from completed sources). The rest waits for those to stand.
+//   WHEN PAID. The uncommitted treasury holds the prefix's capex (1x). One decision:
+//   priced and laid in the tick it is chosen, in the plan's order, the first refusal
+//   ending it; nothing carried - a later evaluation plans again from the world.
+//   BRAKE. No new chain while a hub of its own is still being built on that body.
+// Pure arithmetic on sorted ids; no RNG.
+// ---------------------------------------------------------------------------
+
+war_hub_pick score_nation_war_hub(world& w, const recipe_registry& reg, entity_id nation, int tick, bool apply)
+{
+    war_hub_pick pick;
+    pick.nation = nation;
+    if (!war_hub_pass_enabled()) // a census switch only (fronts.hpp); the simulation never clears it
+        return pick;
+    if (nation == null_entity || nation == player_nation(w) || w.nations.find(nation) == w.nations.end())
+        return pick;
+    if (tick < k_campaign_settle_ticks)
+        return pick;
+    {
+        bool any_war = false;
+        std::vector<entity_id> others;
+        for (const auto& [oid, onc] : w.nations)
+            if (oid != nation)
+                others.push_back(oid);
+        std::sort(others.begin(), others.end());
+        for (const entity_id o : others)
+            if (at_war(w, nation, o))
+            {
+                any_war = true;
+                break;
+            }
+        if (!any_war)
+        {
+            pick.block = war_hub_block::at_peace;
+            return pick;
+        }
+    }
+    if (!reg.building_available(building_type::inland_logistics_hub))
+    {
+        pick.block = war_hub_block::no_site;
+        return pick;
+    }
+
+    // The bodies with a hub of its own still being built: no new chain there.
+    std::set<entity_id> building_on;
+    for (const entity_id bid : w.nations.at(nation).state_assets)
+    {
+        const auto bit = w.buildings.find(bid);
+        if (bit == w.buildings.end() || bit->second.decommissioned
+            || bit->second.type != building_type::inland_logistics_hub || bit->second.ticks_remaining <= 0)
+            continue;
+        if (const auto bt = w.tiles.find(bit->second.tile); bt != w.tiles.end())
+            building_on.insert(bt->second.body);
+    }
+
+    // The short tiles: ascending unit id, each land unit on ground the nation holds.
+    lp_reach_memo memo;
+    const auto& rows = unit_roster_table();
+    std::vector<entity_id> ids;
+    for (const auto& [uid, u] : w.units)
+        if (u.owner == nation && u.count > 0)
+            ids.push_back(uid);
+    std::sort(ids.begin(), ids.end());
+    std::map<entity_id, float> short_at;
+    for (const entity_id uid : ids)
+    {
+        const unit_component& u = w.units.at(uid);
+        if (u.type >= rows.size() || (rows[u.type].domains & domain_bit(traversal_domain::land)) == 0)
+            continue;
+        const auto tit = w.tiles.find(u.position);
+        if (tit == w.tiles.end() || w.tile_controller(u.position) != nation)
+            continue;
+        if (building_on.count(tit->second.body) != 0)
+            continue;
+        const entity_id paid = unit_supply_draw_tile(w, memo, nation, u.position);
+        const float cover = paid == null_entity
+            ? 0.0f
+            : std::clamp(lp_route_to(w, memo, nation, w.tiles.at(paid).body, paid).cover, 0.0f, 1.0f);
+        if (cover >= 1.0f - 1e-5f)
+            continue;
+        short_at[u.position] += 1.0f - cover;
+        ++pick.short_units;
+    }
+    if (short_at.empty())
+    {
+        pick.block = building_on.empty() ? war_hub_block::fed : war_hub_block::building;
+        return pick;
+    }
+    std::vector<std::pair<float, entity_id>> order; // (-score, tile): highest first, lowest id on a tie
+    for (const auto& [tile, s] : short_at)
+        order.emplace_back(-s, tile);
+    std::sort(order.begin(), order.end());
+
+    const auto gate = reg.placement_gate_for(building_type::inland_logistics_hub, corp_command{}.recipe);
+    const float max_reach = reg.construction().max_logistics_reach;
+    const auto plan_for = [&](entity_id target) {
+        const entity_id body = w.tiles.at(target).body;
+        body_reach_field(w, body); // the door builds it before its check; so do we
+        // The WHOLE chain is planned past the door's reach (a negative budget lifts only
+        // the reach rule); what is laid this tick is its prefix the door admits now.
+        const auto may_place = [&](entity_id t) {
+            return w.tile_controller(t) == nation
+                && !placement_rules::tile_has_site_under_construction(w, t)
+                && placement_rules::can_place_in_world(w, t, building_type::inland_logistics_hub,
+                                                       resource_type::iron_ore, -1.0f, nation, gate).ok();
+        };
+        return lp_plan_chain(w, memo, nation, body, target, may_place);
+    };
+    lp_chain_plan plan;
+    for (const auto& [neg, tile] : order)
+    {
+        lp_chain_plan p = plan_for(tile);
+        if (p.reachable && !p.tiles.empty())
+        {
+            plan = std::move(p);
+            pick.target = tile;
+            pick.score  = -neg;
+            break;
+        }
+    }
+    if (pick.target == null_entity)
+    {
+        pick.block = war_hub_block::no_site;
+        return pick;
+    }
+    // THE PREFIX (Ben, 2026-11-28): the hubs, in the plan's order, the build door admits
+    // against the world as it stands - its reach is from COMPLETED sources, so a hub laid
+    // this tick does not move it. The rest wait for these to stand (the brake above).
+    pick.planned = static_cast<int>(plan.tiles.size());
+    std::vector<entity_id> prefix;
+    for (const entity_id t : plan.tiles)
+    {
+        if (!placement_rules::can_place_in_world(w, t, building_type::inland_logistics_hub,
+                                                 resource_type::iron_ore, max_reach, nation, gate).ok())
+            break;
+        prefix.push_back(t);
+    }
+    if (prefix.empty())
+    {
+        pick.block = war_hub_block::door;
+        return pick;
+    }
+    pick.hubs = static_cast<int>(prefix.size());
+    for (const entity_id t : prefix)
+        pick.cost += construction_capex(w, reg, t, building_type::inland_logistics_hub, resource_type::iron_ore);
+    // 1x (Ben, 2026-11-28): the treasury holds what this tick's hubs cost.
+    if (!(state_uncommitted_treasury(w, nation) >= pick.cost))
+    {
+        pick.block = war_hub_block::treasury;
+        return pick;
+    }
+    if (!apply) // a preview: the pick, no verb
+    {
+        pick.block = war_hub_block::none;
+        return pick;
+    }
+    // Laid as priced, in the plan's order, through the build verb. Not re-planned: a hub
+    // laid this tick is a site, not yet a source, so a re-plan would not see it and would
+    // lay its neighbour. Every prefix tile passed the door against the world as it
+    // stands; the first refusal ends the chain, and nothing is carried to a later tick -
+    // the next evaluation after these stand plans again from the world.
+    for (const entity_id spot : prefix)
+    {
+        corp_command hc;
+        hc.tick = tick; hc.corp = nation; hc.as_nation = nation;
+        hc.verb = corp_verb::build; hc.type = building_type::inland_logistics_hub; hc.tile = spot;
+        if (apply_corp_command(w, reg, hc) != corp_command_result::applied)
+            break;
+        ++pick.laid;
+    }
+    pick.block = pick.laid > 0 ? war_hub_block::none : war_hub_block::refused;
+    return pick;
+}
+
+// ---------------------------------------------------------------------------
 // BL-1461 — a rival nation wages war (AI_OPPONENT.md § 11: the stance grant,
 // BL-450, covers a rival DECLARING war, goals included (Ben, 2026-10-30); "Rival
 // nations wage war whole" grants answering, offering, accepting, refusing and
@@ -4872,6 +5061,25 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         // player's nation (spectated or not) and the settle itself as well.
         if (actor.is_nation)
             (void)score_nation_space_ground(w, reg, corp, tick);
+        // BL-1773 grant (§ 11, Ben 2026-11-28): at war, the hub chain to its worst-fed
+        // army on ground it holds - at most one chain an evaluation.
+        if (actor.is_nation)
+        {
+            const war_hub_pick wh = score_nation_war_hub(w, reg, corp, tick);
+            if (rival_march_tally* const census = rival_march_tally_sink(); census != nullptr)
+            {
+                census->war_hub_building += wh.block == war_hub_block::building ? 1 : 0;
+                if (wh.short_units > 0)
+                {
+                    ++census->war_hub_short;
+                    census->war_hub_chains   += wh.laid > 0 ? 1 : 0;
+                    census->war_hub_hubs     += wh.laid;
+                    census->war_hub_treasury += wh.block == war_hub_block::treasury ? 1 : 0;
+                    census->war_hub_no_site  += wh.block == war_hub_block::no_site ? 1 : 0;
+                    census->war_hub_door     += wh.block == war_hub_block::door ? 1 : 0;
+                }
+            }
+        }
 
         // BL-1309 grant (AI_OPPONENT.md § 11, Ben 2026-10-15): a producing build
         // beyond its host nation's Logistic Point reach is scored with the capex of

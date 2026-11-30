@@ -955,6 +955,12 @@ entity_id front_push_target(const world& w, const front& f, int64_t* defence)
     return best;
 }
 
+bool& war_hub_pass_enabled()
+{
+    static bool on = true;
+    return on;
+}
+
 rival_march_tally*& rival_march_tally_sink()
 {
     static rival_march_tally* sink = nullptr;

@@ -1093,6 +1093,13 @@ lot. A unit more than 8 tiles from any road of its network draws nothing — it 
 and unfed (`../military/MILITARY.md` § Carried supplies). The Logistics lens draws the off-road
 leg as a dashed line from that road tile to the unit (`../ui/LENSES.md` § Logistics lens).
 
+**A rival at war lays stations behind its armies (Ben, 2026-11-28).** A non-player nation at war
+whose land army stands short of full cover on ground it holds — its own, or ground it occupies —
+lays the hub chain to it, by the rule every chain is laid by: as far as the build door admits
+each time, while its treasury holds that stretch's price, extending as those stations stand. So a
+push that takes ground is followed by the stations that keep it fed. The
+grant and its limits are `../ai/AI_OPPONENT.md` § 11, "AI lays stations to feed its armies at war".
+
 **A shipment draws points again (Ben, 2026-10-16).** The cap retired in BL-1309's cut is
 reinstated: a shipment draws **by cargo value**.
 **Points are drawn by value (Ben, 2026-11-07).** A shipment's draw is its cargo's authored base

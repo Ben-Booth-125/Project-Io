@@ -2332,6 +2332,25 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   exclusions above read as both **builder** and **ground**: a rival lays a chain only where it
   may build, and it may not build there.
 
+  **AI lays stations to feed its armies at war — granted (Ben, 2026-11-28; `../economy/LOGISTICS.md`
+  § A unit draws off the road; `../military/MILITARY.md` § Occupation).** A widening of the two hub
+  grants above, and its own subject: those lay a chain for a BUILD; this one lays it for an ARMY.
+  A non-player nation at war may lay the inland-hub chain that brings its worst-fed land army to
+  full Logistic Point cover. **Who asks:** its own land units standing on ground it holds — its own
+  or ground it occupies, which is its ground for the war — that draw less than full cover there;
+  each such tile scores its units' shortfall summed. **What it lays:** the chain `lp_plan_chain`
+  plans to the highest-scoring tile a chain can reach (ties to the lowest tile id), every hub on
+  ground it holds, through the build verb. **How far each tick:** the whole chain is planned, and
+  the tick lays its prefix — the hubs, in the plan's order, that the build door admits now (its
+  reach runs from completed sources); the rest waits for those to stand. **When:** only while its
+  uncommitted treasury holds that prefix's capex, and never while a hub of its own is still being
+  built on that body. **Each tick is one decision:** priced and laid in the tick it is chosen, the
+  first refusal ending it; nothing is carried to a later tick, which plans again from the world.
+  **Not admitted:** any chain for the player's nation; a chain at peace; a hub on ground it does not
+  hold. Ground of the player's that it occupies is ground it holds — the 2026-10-23 narrowing above
+  guards the ground the player's nation holds. Pure, seeded, deterministic, replayable, legal verbs
+  only, never a planner.
+
   **A rival major's state industry runs under its champion's layer — granted (Ben, 2026-10-11;
   `../politics/NATIONS.md` § State industry).** State buildings are a new actor grain: buildings a
   nation owns with no corporation between. A rival major's state buildings may take the same
