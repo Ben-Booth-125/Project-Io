@@ -2025,6 +2025,20 @@ struct movement_order
     std::vector<entity_id>  path;
     std::size_t             next_index = 1;
     float                   progress   = 0.0f;
+    /// A RETREAT WALKS (Ben, 2026-11-27; MILITARY.md § Battles, Retreat): a beaten unit's
+    /// fall-back is this order, walked at its class's pace from the next day. While it is
+    /// set the unit takes no other order (march_check, halt_unit refuse it, a front leaves
+    /// it alone) and joins no fight beside it; it clears with the order on arrival. Saved
+    /// in the unit record's retired march-province slot (world_save.cpp, w_unit).
+    bool                    retreat    = false;
+    /// A BATTLE IS LEFT BY MARCHING AWAY (Ben, 2026-11-27; MILITARY.md § Battles, "Breaking
+    /// off"): the defended tile of the battle this unit marched out of, else null. While it is
+    /// set the unit's marches may not go onto or through that tile; while the unit still
+    /// stands on it, it does not hold it (a march onto it waits for it to clear, as for a
+    /// retreat) and does not rejoin the defence there. A re-issued march and a halt keep it;
+    /// it clears with the order when a march arrives. Saved in the same retired slot as
+    /// `retreat` (world_save.cpp, w_unit), as the tile id with the high bit set.
+    entity_id               leaving    = null_entity;
 };
 
 /// BL-1434 (unit designs; MILITARY.md § The kit): the kit fitted to a land class's
@@ -2048,6 +2062,19 @@ struct unit_design
     }
     bool operator==(const unit_design& o) const { return fit == o.fit; }
     bool operator!=(const unit_design& o) const { return fit != o.fit; }
+};
+
+/// BL-1749 (MILITARY.md § Battles, "Sub-units", Ben 2026-11-25): ONE SUB-UNIT of a land
+/// unit - its class's count of them stand in index order, the lowest-index one with
+/// readiness its front. `pool` is the sub-unit's readiness times its elements (element
+/// per-mille), so the unit's readiness is exactly the pools' sum over its elements.
+/// Elements 0: destroyed. Elements and pool 0: fallen back, out of the line.
+struct sub_unit_state
+{
+    uint16_t elements = 0;
+    int32_t  pool     = 0;
+    bool operator==(const sub_unit_state& o) const { return elements == o.elements && pool == o.pool; }
+    bool operator!=(const sub_unit_state& o) const { return !(*this == o); }
 };
 
 struct unit_component
@@ -2224,6 +2251,21 @@ struct unit_component
     /// a key of `world::army_groups`, or null for none. One group at most. Set only by
     /// `set_army_group` (army_groups.hpp). Saved (the v101 section) and hashed only when set.
     entity_id army_group = null_entity;
+
+    /// BL-1748 (MILITARY.md § The unit model, Ben 2026-11-25): true when `count` and
+    /// `establishment` are in the CLASS'S ELEMENTS (a rifle unit 1000 men, a tank unit 50
+    /// tanks) - every unit a muster, an opening force or a garrison raises. False (the
+    /// default, a fixture, a unit from a stream before v102): they are REFERENCE men, as
+    /// every land unit's were before the class sizes. Either way the unit costs and fights
+    /// in reference men (`unit_reference_men_milli`). Saved (the v102 section) and hashed
+    /// only when set.
+    bool class_sized = false;
+
+    /// BL-1749 (MILITARY.md § Battles, "Sub-units"): the unit's sub-units in line order,
+    /// or EMPTY for a unit that has never fought - read as its class's count, levelled
+    /// (`reconcile_sub_units`). Held in step with `count` and `readiness_permille` by the
+    /// battle, levelled out of contact. Saved (the v103 section) and hashed only when held.
+    std::vector<sub_unit_state> sub_units;
 };
 
 /// BL-1737 (MILITARY.md § Army groups): a named, lasting set of one nation's land units.

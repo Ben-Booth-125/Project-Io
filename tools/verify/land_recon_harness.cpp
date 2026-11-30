@@ -433,19 +433,13 @@ int main()
     }
 
     // -----------------------------------------------------------------------
-    std::printf("\nR9 - a hungry unit recovers nothing\n");
+    // R9a (the dug-in recovery's rate: fed full, hungry or at the floor nothing) retired
+    // with the recovery itself (Ben, 2026-11-27: readiness recovers only out of a battle).
+    std::printf("\nR9 - a hungry unit fights weaker\n");
     {
         fixture f;
         build(f);
         f.w.units.at(f.ua).food_permille = 900; // hungry, not starving; fully armed
-        const int fed    = unit_entrench_recovery_permille(f.w, f.ub);
-        const int hungry = unit_entrench_recovery_permille(f.w, f.ua);
-        f.w.units.at(f.ub).ammo_permille = 200;
-        const int floor_ = unit_entrench_recovery_permille(f.w, f.ub);
-        f.w.units.at(f.ub).ammo_permille = 1000;
-        std::printf("        dug-in recovery a day: fed %d, hungry %d, at the ammunition floor %d\n", fed, hungry, floor_);
-        check(fed == campaign_battle_params{}.entrench_recovery_permille && hungry == 0 && floor_ == 0,
-              "R9a fed and armed: the full rate; hungry (not starving) or at the floor: 0");
         open_tile_battle(f.w, 0, f.tile, f.att, f.def, {f.ua});
         f.w.battles.front().attacker_recon_milli = 1 << 20; // seen in full: vision is not this row's subject
         campaign_battle_end end = campaign_battle_end::in_progress;

@@ -2022,8 +2022,13 @@ entity_id place_garrison(world& w, entity_id nation, uint32_t province_id, entit
     unit_component uc{};
     uc.owner                  = nation;               // a nation, not a corp — the fourth writer
     uc.position                = post;
-    uc.count                   = count;
-    uc.establishment           = count; // BL-1421: the HP bar's full mark
+    // BL-1748 (MILITARY.md § The unit model): @p count is REFERENCE men (a full unit is
+    // k_reference_men), as every garrison size is authored; the unit stands as its
+    // class's elements, so a full rifle garrison is 1000 men and a full tank one 50 tanks.
+    const int elements = std::max(count > 0 ? 1 : 0, static_cast<int>(static_cast<int64_t>(std::max(0, count))
+                                          * row_establishment(roster_row) / k_reference_men)); // BL-1748: at least one element
+    uc.count                   = elements;
+    uc.establishment           = elements; // BL-1421: the HP bar's full mark
     uc.type                    = roster_row;
     uc.supply_factor_permille  = 1000;
     // uc.order stays default (dest == null_entity): a garrison stands where it is
@@ -2035,6 +2040,7 @@ entity_id place_garrison(world& w, entity_id nation, uint32_t province_id, entit
     // CAPITAL garrison then records it as its muster base; a border garrison
     // keeps none. A garrison adopts its base rather than being raised there,
     // which `unit_is_raised` reads off the ids (the garrison is the older).
+    uc.class_sized = true; // BL-1748: counted in its class's elements
     w.units[u] = uc;
     return u;
 }
@@ -2624,7 +2630,7 @@ garrison_income_report size_garrisons_to_income(world& w, const recipe_registry&
             if (const auto u = w.units.find(g.unit); u != w.units.end())
             {
                 garrison_bill += resolve_unit_upkeep(u->second, up).credits;
-                men += u->second.count;
+                men += static_cast<int>(unit_reference_men_milli(u->second) / 1000); // BL-1748
             }
         if (men <= 0)
             continue;
@@ -2644,9 +2650,12 @@ garrison_income_report size_garrisons_to_income(world& w, const recipe_registry&
                 continue;
             }
             unit_component& u = uit->second;
-            rep.men_before += u.count;
+            // BL-1748: the trim is in REFERENCE men (min_count, the bill per head), and the
+            // unit's count is its class's elements; converted back only where it is cut.
+            const int ref = static_cast<int>(unit_reference_men_milli(u) / 1000);
+            rep.men_before += ref;
             int keep = first ? std::max(men_left, p.min_count) : men_left / posts_left;
-            keep = std::min(keep, u.count);
+            keep = std::min(keep, ref);
             if (!first && keep < p.min_count)
             {
                 if (u.front == null_entity && u.order.dest == null_entity && !unit_in_battle(w, g.unit))
@@ -2658,11 +2667,13 @@ garrison_income_report size_garrisons_to_income(world& w, const recipe_registry&
                     --posts_left;
                     continue;
                 }
-                keep = u.count; // the front or the fight holds it
+                keep = ref; // the front or the fight holds it
             }
-            if (keep < u.count)
+            if (keep < ref)
+            {
                 ++rep.trimmed;
-            u.count = keep;
+                u.count = static_cast<int>(unit_elements_for_reference_men(u, keep));
+            }
             rep.men_after += keep;
             men_left = std::max(0, men_left - keep);
             --posts_left;

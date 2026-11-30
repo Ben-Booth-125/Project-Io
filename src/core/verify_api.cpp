@@ -16,6 +16,8 @@
 #include "world/nation_tech.hpp"
 #include "world/economy_system.hpp" // BL-1453: advance_quarter_to for day_step
 #include "core/session_history.hpp" // BL-1453: day_step posts battle dispatches
+#include "ui/battle_viewer.hpp" // BL-1750: battle_viewer_note_dispatches, the viewer read
+#include "ui/player_side.hpp"   // BL-1750: is_player_side, the viewer read
 
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
@@ -54,6 +56,8 @@
 #include "world/unit_designs.hpp"  // BL-1450: air_design_of
 #include "world/unit_roster.hpp"   // unit_roster_table — military_ledger() names its rows
 #include "world/recruits.hpp"      // BL-1463: recruit_pools() / grant_recruits()
+#include "world/fronts.hpp"       // war_fixture: derive_fronts, tile_hex_steps (twelfth grant)
+#include "core/agent_protocol.hpp" // war_fixture: result_name
 #include "world/unit_designs.hpp"  // set_kit_research_waived_for_harness — waive_kit_research()
 #include "ui/fonts.hpp"
 #include "ui/ui_scale.hpp"
@@ -1951,8 +1955,11 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 step_economy(); // closes the quarter, as econ_step does
             // A day passes, as the live loop's day tick does (BL-1453 cold review).
             ++m_world.current_day_tick;
+            std::vector<battle_dispatch> day_dispatches; // BL-1750: as the day loop hands them on
             advanced += advance_quarter_to(m_world, m_registry, m_world.construction_quarter_day + 1,
-                                           military_quarter_day_base(static_cast<int>(m_econ_steps)));
+                                           military_quarter_day_base(static_cast<int>(m_econ_steps)),
+                                           &day_dispatches);
+            ui::battle_viewer_note_dispatches(m_ui, day_dispatches);
             SDL_PumpEvents(); // heartbeat, as econ_step's
         }
         return advanced;
@@ -3608,6 +3615,263 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         int32_t& pool = theatre == "land" ? nit->second.land_recruits : theatre == "air" ? nit->second.air_recruits : nit->second.sea_recruits;
         pool = static_cast<int32_t>(std::min<int64_t>(static_cast<int64_t>(pool) + n, k_recruit_pool_max));
         return pool;
+    });
+
+    // THE WAR FIXTURE (Ben, 2026-11-27, the standing rules' twelfth grant): a verify
+    // STAGING call for the saturated-front scenario. It picks the player nation's land
+    // neighbour across the longest shared front, fills both nations' war chests
+    // (treasury, land recruits, a deep shelf of every good at each home market), puts the
+    // two at war, raises `per_class` units of each land class per front on each side
+    // through the real hire verb at each side's nearest base (the musters completed at
+    // once), assigns them to the fronts facing the enemy and sets every such front to
+    // Push. Returns COUNTS ONLY - the neighbour's id, fronts and units raised per side,
+    // the war's verb results - and no position. Verify-only, behind --verify.
+    v.set_function("war_fixture", [this](sol::optional<int> per_class_opt) -> sol::table {
+        sol::state& st = m_lua.state();
+        sol::table out = st.create_table();
+        out["ok"] = false;
+        world& w = m_world;
+        const int per_class = std::clamp(per_class_opt.value_or(2), 1, 8);
+        const entity_id A = player_actor(w);
+        if (w.nations.find(A) == w.nations.end())
+        {
+            out["why"] = "no player nation";
+            return out;
+        }
+        // 1. The neighbour across the longest shared front (ascending nation id on a tie).
+        std::map<entity_id, std::size_t> span_of;
+        for (const front& f : derive_fronts(w, A))
+            if (w.nations.find(f.neighbour) != w.nations.end())
+                span_of[f.neighbour] += f.span.size();
+        entity_id B = null_entity;
+        std::size_t best = 0;
+        for (const auto& [n, s] : span_of)
+            if (s > best)
+            {
+                best = s;
+                B = n;
+            }
+        if (B == null_entity)
+        {
+            out["why"] = "the player nation has no land neighbour";
+            return out;
+        }
+        const int tick = static_cast<int>(m_sim_loop.day_tick());
+        // 2. The war chests: money, men, and a deep shelf of every good at home.
+        for (const entity_id n : {A, B})
+        {
+            if (float* purse = purse_of(w, n))
+                *purse += 5.0e8f;
+            w.nations.at(n).land_recruits = k_recruit_pool_max / 2;
+            if (const entity_id mid = corp_home_market(w, n, w.home_body); mid != null_entity)
+                for (std::size_t g = 0; g < resource_count; ++g)
+                    w.markets.at(mid).inventory[g] += 2.0e5f;
+        }
+        // 3. The war: A declares on B over B's border provinces, B answers over A's.
+        const auto border_provinces = [&](entity_id n, entity_id facing) {
+            std::vector<uint32_t> g;
+            for (const front& f : derive_fronts(w, n))
+                if (f.neighbour == facing)
+                    for (const entity_id tl : f.span)
+                        if (const uint32_t pr = w.provinces.province_of(tl);
+                            pr != 0 && g.size() < 3 && std::find(g.begin(), g.end(), pr) == g.end())
+                            g.push_back(pr);
+            return g;
+        };
+        const auto war_verb = [&](entity_id actor, entity_id other, corp_verb verb, const std::vector<uint32_t>& goals) {
+            corp_command cmd;
+            cmd.tick = tick;
+            cmd.corp = actor;
+            cmd.counterparty = other;
+            cmd.verb = verb;
+            for (auto& slot : cmd.air_provinces) slot = no_province;
+            for (std::size_t i = 0; i < goals.size() && i < cmd.air_provinces.size(); ++i)
+                cmd.air_provinces[i] = goals[i];
+            return std::string(agent_protocol::result_name(apply_corp_command(w, m_registry, cmd)));
+        };
+        out["declare"] = war_verb(A, B, corp_verb::declare_war, border_provinces(B, A));
+        out["answer"]  = war_verb(B, A, corp_verb::answer_war, border_provinces(A, B));
+        out["b_hostile"] = war_verb(B, A, corp_verb::declare_hostile, {}); // applied, or already so
+        // 4. Raise: per front facing the enemy, per land class, `per_class` units at the
+        // side's base nearest the front's key, through the hire verb's own checks.
+        const land_class classes[] = { land_class::infantry, land_class::motorised, land_class::mechanised,
+                                       land_class::armour, land_class::light_armour, land_class::artillery };
+        std::set<entity_id> before;
+        for (const auto& [uid, u] : w.units) before.insert(uid);
+        sol::table raised = st.create_table();
+        std::map<entity_id, std::vector<front>> facing;
+        for (const entity_id n : {A, B})
+        {
+            const entity_id enemy = n == A ? B : A;
+            for (const front& f : derive_fronts(w, n))
+                if (f.neighbour == enemy)
+                    facing[n].push_back(f);
+            std::vector<entity_id> bases; // completed military bases it holds, ascending id
+            for (const auto& [bid, bc] : w.buildings)
+                if (bc.type == building_type::military_base && bc.ticks_remaining <= 0 && !bc.decommissioned
+                    && owner_holds(w, n, bid))
+                    bases.push_back(bid);
+            // A world opens with no military base (the AI builds them later): stage one,
+            // complete, on the first free tile of each facing front's span where the
+            // placement rules allow a base, so each front has a muster point behind it.
+            if (bases.empty())
+            {
+                std::unordered_set<entity_id> occupied;
+                for (const auto& [bid, bc] : w.buildings) occupied.insert(bc.tile);
+                const placement_gate gate = m_registry.placement_gate_for(building_type::military_base, no_recipe);
+                for (const front& f : facing[n])
+                    for (const entity_id tl : f.span)
+                    {
+                        if (occupied.count(tl) != 0
+                            || !placement_rules::can_place_in_world(w, tl, building_type::military_base,
+                                                                    resource_type::iron_ore, -1.0f, n, gate))
+                            continue;
+                        const entity_id bid = w.create_entity();
+                        building_component bc;
+                        bc.tile = tl;
+                        bc.type = building_type::military_base;
+                        w.buildings[bid]  = bc;
+                        w.stockpiles[bid] = stockpile_component{};
+                        w.nations.at(n).state_assets.push_back(bid);
+                        occupied.insert(tl);
+                        bases.push_back(bid);
+                        break;
+                    }
+                invalidate_logistics_caches(w);
+            }
+            std::sort(bases.begin(), bases.end());
+            sol::table by_class = st.create_table();
+            int hired = 0;
+            std::string refusal; // the first hire check that refused, for the reader
+            for (const front& f : facing[n])
+            {
+                entity_id base_tile = null_entity;
+                int closest = std::numeric_limits<int>::max();
+                for (const entity_id bid : bases)
+                {
+                    const entity_id bt = w.buildings.at(bid).tile;
+                    if (const int d = tile_hex_steps(w, bt, f.key); d >= 0 && d < closest)
+                    {
+                        closest = d;
+                        base_tile = bt;
+                    }
+                }
+                if (base_tile == null_entity)
+                    continue;
+                for (const land_class lc : classes)
+                {
+                    int row = -1; // the newest row of the class the nation fields (last that passes)
+                    const auto& table = unit_roster_table();
+                    for (std::size_t r = 0; r < table.size(); ++r)
+                        if (land_class_for(table[r]) == lc)
+                        {
+                            const corp_command_result chk =
+                                hire_unit_check(w, m_registry, n, base_tile, static_cast<uint16_t>(r));
+                            if (chk == corp_command_result::applied)
+                                row = static_cast<int>(r);
+                            else if (refusal.empty())
+                                refusal = agent_protocol::result_name(chk);
+                        }
+                    if (row < 0)
+                        continue;
+                    for (int k = 0; k < per_class; ++k)
+                    {
+                        corp_command cmd;
+                        cmd.tick = tick;
+                        cmd.corp = n;
+                        cmd.verb = corp_verb::hire_unit;
+                        cmd.tile = base_tile;
+                        cmd.unit_type = static_cast<uint16_t>(row);
+                        if (apply_corp_command(w, m_registry, cmd) == corp_command_result::applied)
+                        {
+                            ++hired;
+                            const std::string cname = std::to_string(static_cast<int>(lc));
+                            by_class[cname] = by_class.get_or(cname, 0) + 1;
+                        }
+                    }
+                }
+            }
+            raised[n == A ? "player" : "enemy"] = hired;
+            raised[n == A ? "player_bases" : "enemy_bases"] = static_cast<int>(bases.size());
+            raised[n == A ? "player_refusal" : "enemy_refusal"] = refusal;
+            raised[n == A ? "player_by_class" : "enemy_by_class"] = by_class;
+        }
+        advance_musters_days(w, 400, tick); // every muster completes now
+        // 5. Assign each new unit to its side's front nearest it, then Push every such front.
+        int assigned_a = 0, assigned_b = 0, pushes = 0;
+        for (const auto& [uid, u] : w.units)
+        {
+            if (before.count(uid) != 0 || (u.owner != A && u.owner != B) || u.position == null_entity)
+                continue;
+            const std::vector<front>& fs = facing[u.owner];
+            const front* pick = nullptr;
+            int closest = std::numeric_limits<int>::max();
+            for (const front& f : fs)
+                if (const int d = tile_hex_steps(w, u.position, f.key); d >= 0 && d < closest)
+                {
+                    closest = d;
+                    pick = &f;
+                }
+            if (pick == nullptr)
+                continue;
+            corp_command cmd;
+            cmd.tick = tick;
+            cmd.corp = u.owner;
+            cmd.verb = corp_verb::assign_front;
+            cmd.subject = uid;
+            cmd.tile = pick->key;
+            if (apply_corp_command(w, m_registry, cmd) == corp_command_result::applied)
+                ++(u.owner == A ? assigned_a : assigned_b);
+        }
+        for (const entity_id n : {A, B})
+            for (const front& f : facing[n])
+            {
+                corp_command cmd;
+                cmd.tick = tick;
+                cmd.corp = n;
+                cmd.verb = corp_verb::set_front_order;
+                cmd.tile = f.key;
+                cmd.order = 1;
+                if (apply_corp_command(w, m_registry, cmd) == corp_command_result::applied)
+                    ++pushes;
+            }
+        // 6. THE LINE AT DECLARATION (Ben, 2026-11-27): every unit assigned to a facing
+        // front stands on its hold slot now - the line spread across the span as the
+        // front's own hold step spaces it, batteries behind - so the war opens on a full,
+        // even front rather than on columns still marching from their bases.
+        int placed_a = 0, placed_b = 0;
+        for (const entity_id n : {A, B})
+            for (const front& f : facing[n])
+            {
+                std::vector<entity_id> members;
+                for (const auto& [uid, u] : w.units)
+                    if (u.owner == n && u.front == f.key && u.count > 0)
+                        members.push_back(uid);
+                std::sort(members.begin(), members.end());
+                const std::vector<entity_id> slots = front_hold_slots(w, m_registry, f, members);
+                for (std::size_t m = 0; m < members.size(); ++m)
+                {
+                    if (slots[m] == null_entity)
+                        continue;
+                    unit_component& u = w.units.at(members[m]);
+                    u.position       = slots[m];
+                    u.order          = movement_order{};
+                    u.tile_since_day = tick;
+                    ++(n == A ? placed_a : placed_b);
+                }
+            }
+        invalidate_logistics_caches(w);
+        out["placed"]       = placed_a;
+        out["enemy_placed"] = placed_b;
+        out["ok"]          = true;
+        out["enemy"]       = static_cast<unsigned>(B);
+        out["fronts"]      = static_cast<int>(facing[A].size());
+        out["enemy_fronts"] = static_cast<int>(facing[B].size());
+        out["raised"]      = raised;
+        out["assigned"]    = assigned_a;
+        out["enemy_assigned"] = assigned_b;
+        out["pushes"]      = pushes;
+        return out;
     });
 
     // BL-1450: the wing card and the canvas's right-click assignment — the wing the
@@ -8525,6 +8789,54 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             return pid;
         }
         return 0u;
+    });
+    // BL-1750 (SELECTION.md § The battle viewer): WHAT THE VIEWER DRAWS, and nothing else -
+    // whether it is open and whether its fight is the player's (as attacker or defender),
+    // the day shown of the days recorded (always the latest: live only), whether
+    // the fight has ended, and per side the count of sub-units in each state on the day
+    // shown. No tile data. And the battle
+    // marks this frame drew: their screen position and whether the fight is the player's,
+    // so a check can press the mark it is testing. Verify-only, behind --verify.
+    v.set_function("battle_viewer", [this]() {
+        sol::state& st = m_lua.state();
+        sol::table out = st.create_table();
+        const battle_viewer_state& bv = m_ui.battle_viewer;
+        out["open"]      = bv.open;
+        out["concluded"] = bv.concluded;
+        out["days"]      = static_cast<int>(bv.days.size());
+        out["shown"]     = static_cast<int>(bv.days.size()); // 1-based: live only, the latest day
+        out["following"] = true; // live only (Ben, 2026-11-27)
+        // Whose fight it is, never where: the read names no tile.
+        out["attacker_is_player"] = bv.open && ui::is_player_side(m_world, bv.attacker);
+        out["defender_is_player"] = bv.open && ui::is_player_side(m_world, bv.defender);
+        int counts[2][3] = {};
+        if (!bv.days.empty())
+        {
+            const std::size_t k = bv.days.size() - 1;
+            for (const battle_day_unit& du : bv.days[std::min(k, bv.days.size() - 1)].units)
+                for (const sub_unit_state& s : du.subs)
+                    ++counts[du.side & 1][static_cast<int>(sub_unit_status(s))];
+        }
+        for (int side = 0; side < 2; ++side)
+        {
+            sol::table t = st.create_table();
+            t["in_line"]     = counts[side][0];
+            t["fallen_back"] = counts[side][1];
+            t["destroyed"]   = counts[side][2];
+            out[side == 0 ? "attacker" : "defender"] = t;
+        }
+        sol::table marks = st.create_table();
+        int i = 1;
+        for (const battle_mark_drawn& m : m_ui.battle_marks)
+        {
+            sol::table r = st.create_table();
+            r["x"]    = m.screen.x; // where it is drawn, as verify.click takes it
+            r["y"]    = m.screen.y;
+            r["mine"] = m.mine;
+            marks[i++] = r;
+        }
+        out["marks"] = marks;
+        return out;
     });
     v.set_function("select_battle", [this](int col, int row) -> bool {
         // BL-469's rider (NR-345). BL-521's click injection CAN reach a battle

@@ -1143,7 +1143,7 @@ opening_state_cut_report size_opening_state_to_chest(world& w, const recipe_regi
             if (u.count > 0 && w.nations.count(u.owner) != 0)
             {
                 wage[u.owner] += resolve_unit_upkeep(u, up).credits;
-                men[u.owner]  += u.count;
+                men[u.owner]  += static_cast<int>(unit_reference_men_milli(u) / 1000); // BL-1748
             }
         }
     }

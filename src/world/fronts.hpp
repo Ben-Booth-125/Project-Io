@@ -134,6 +134,12 @@ void clear_occupation_at_peace(world& w);
 /// directed test). A push order toward a neighbour it is not hostile to is held.
 bool front_may_push(const world& w, const front& f);
 
+/// A PUSH TAKES SUPPORTED GROUND (Ben, 2026-11-27; MILITARY.md § Fronts, "A push keeps its
+/// line"): true iff @p tile touches at least 2 tiles @p nation controls (owner or occupier).
+/// The push's own test, tile by tile; the advance after a front unit's won battle reads it
+/// too, so a won field beyond the line is not stepped onto.
+bool push_tile_supported(const world& w, entity_id nation, entity_id tile);
+
 /// The weakest tile a push across `f` could march onto (Ben, 2026-10-27): of the
 /// neighbour's LAND tiles with a hex side onto the span that `f.nation`'s own units
 /// do not already stand on, the one whose standing stack (summed `unit_strength` of
@@ -174,6 +180,7 @@ struct rival_march_tally
     long long refused_supply = 0; ///< 3:2 passes, and the hunger outweighs the ground: holds.
     long long refused_supply_goal = 0; ///< Of them, with a goal of its war left to take.
     long long refused_battle = 0; ///< The ground is worth it, and 3:2 fails only on the men the march loses.
+    long long wave_rest = 0; ///< A push that passed every test, held for the wave: the line not rested to start, or worn (Ben, 2026-11-27).
     long long fall_back = 0;      ///< A unit marched off priced ground to its own fed ground.
     long long fall_back_home = 0; ///< Of them, into its capital province, where the defence scorer posts it.
     long long reweigh = 0;        ///< A unit taken off a front with no reason left, its slot priced.
@@ -186,8 +193,19 @@ struct rival_march_tally
     long long stage_fronts = 0;   ///< Of them, fed enough to stage and still short of its staged men.
     long long stage_released = 0; ///< A capital defender taken off its post for a staging front.
     long long staged = 0;         ///< A unit assigned to a staging front while it was short.
+    // BL-1773: the war-hub pass (score_nation_war_hub), per evaluation of a nation at war.
+    long long war_hub_short = 0;    ///< Evaluations that found a land unit short of cover on held ground.
+    long long war_hub_chains = 0;   ///< Of them, a chain laid (at least one hub).
+    long long war_hub_hubs = 0;     ///< Hubs laid by those chains.
+    long long war_hub_treasury = 0; ///< Of them, refused on twice the chain's capex.
+    long long war_hub_no_site = 0;  ///< Of them, no chain could reach any short tile.
+    long long war_hub_door = 0;     ///< Of them, a chain exists but the door admits no first hub.
+    long long war_hub_building = 0; ///< Skipped: a hub of its own still building on the body.
 };
 rival_march_tally*& rival_march_tally_sink();
+/// BL-1773: a census switch, never set by the simulation - false turns the war-hub pass
+/// off so one binary can read the campaign with and without it. Default true.
+bool& war_hub_pass_enabled();
 
 /// BL-1540: the tile `advance_fronts`' hold gives a LINE unit as slot @p i of @p n on `f`,
 /// by its walls but not asking `march_check`: slot i, else the nearest tile to it its class

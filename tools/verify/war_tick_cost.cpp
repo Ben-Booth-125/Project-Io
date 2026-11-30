@@ -60,7 +60,7 @@ arm_result run_arm(world& w, const recipe_registry& reg, int first_step, int tic
         (void)run_settle_tick(w, reg, step, k * k_days, /*spectating=*/false);
         const auto t1 = std::chrono::steady_clock::now();
         out.ms.push_back(std::chrono::duration<double, std::milli>(t1 - t0).count());
-        out.occupied_max = std::max(out.occupied_max, w.tile_occupier.size());
+        out.occupied_max = std::max(out.occupied_max, w.tile_rightful_owner.size());
         out.convoys_max  = std::max(out.convoys_max, w.convoys.size());
         if (a != null_entity && at_war(w, a, b))
             ++out.war_ticks;

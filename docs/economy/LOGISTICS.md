@@ -995,6 +995,12 @@ supplies nothing. This is what makes an outlying depot an *extension* of a netwo
 island. (Ben, 2026-10-21: "Logistics should centre on the capital for all." It replaces the
 market centre as the anchor; see the first of the four rules below.)
 
+**Occupied ground is the occupier's network (Ben, 2026-11-28).** A tile taken at war is the
+occupier's for the war (`../military/MILITARY.md` § Occupation), so its roads join the occupier's
+chain back to its capital, a source captured there runs for the occupier, and a hub the occupier builds
+there extends the chain further. The rightful owner's points stop at the front: none of its sources
+reaches ground another nation holds.
+
 **A request may be split across sources, in distance order.** Where the nearest source cannot fill
 it, the remainder comes from the next nearest that both reaches the tile and extends the chain, and
 so on. It supersedes the older "a draw lands on an anchor" rule in the superseded half below, which
@@ -1086,6 +1092,13 @@ a shipment's draw is its cargo, so a full unit near a road draws little and a de
 lot. A unit more than 8 tiles from any road of its network draws nothing — it is past its roads,
 and unfed (`../military/MILITARY.md` § Carried supplies). The Logistics lens draws the off-road
 leg as a dashed line from that road tile to the unit (`../ui/LENSES.md` § Logistics lens).
+
+**A rival at war lays stations behind its armies (Ben, 2026-11-28).** A non-player nation at war
+whose land army stands short of full cover on ground it holds — its own, or ground it occupies —
+lays the hub chain to it, by the rule every chain is laid by: as far as the build door admits
+each time, while its treasury holds that stretch's price, extending as those stations stand. So a
+push that takes ground is followed by the stations that keep it fed. The
+grant and its limits are `../ai/AI_OPPONENT.md` § 11, "AI lays stations to feed its armies at war".
 
 **A shipment draws points again (Ben, 2026-10-16).** The cap retired in BL-1309's cut is
 reinstated: a shipment draws **by cargo value**.

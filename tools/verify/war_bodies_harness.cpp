@@ -460,8 +460,8 @@ battle_run fight(fixture& f, const recipe_registry& reg, entity_id attacker_unit
     {
         if (d == push_days)
         {
-            for (const auto& [t, occ] : f.w.tile_occupier)
-                out.pushed_occupied += (occ == f.a && f.w.tiles.at(t).body == f.moon && owner_of(f.w, t) == f.b) ? 1 : 0;
+            for (const auto& [t, rightful] : f.w.tile_rightful_owner) // BL-1772: the occupier owns it
+                out.pushed_occupied += (owner_of(f.w, t) == f.a && f.w.tiles.at(t).body == f.moon && rightful == f.b) ? 1 : 0;
             (void)cmd(f.w, reg, corp_verb::assign_front, f.a, attacker_unit, null_entity);
             (void)cmd(f.w, reg, corp_verb::march_unit, f.a, attacker_unit, f.w.units.at(garrison).position);
         }
@@ -487,9 +487,17 @@ battle_run fight(fixture& f, const recipe_registry& reg, entity_id attacker_unit
         out.days = d + 1;
         if (out.concluded)
         {
-            // One more march day for the advance to settle on the won tile.
-            (void)run_unit_march(f.w, reg);
-            reanchor_fronts(f.w);
+            // March days for the advance to settle on the won tile. A RETREAT WALKS (Ben,
+            // 2026-11-27): the beaten defender walks its fall-back off first, and the winner
+            // waits on the edge, so the advance can take more than the one day it once did.
+            for (int m = 0; m < 12; ++m)
+            {
+                const auto au = f.w.units.find(attacker_unit);
+                if (m > 0 && (au == f.w.units.end() || au->second.order.dest == null_entity))
+                    break;
+                (void)run_unit_march(f.w, reg);
+                reanchor_fronts(f.w);
+            }
             break;
         }
     }
@@ -614,9 +622,9 @@ int main()
               br.field == f.a ? "Alpha" : br.field == f.b ? "Beta" : "nobody"));
     {
         bool occupied_on_moon = false;
-        for (const auto& [t, occ] : f.w.tile_occupier)
-            occupied_on_moon = occupied_on_moon || (occ == f.a && f.w.tiles.at(t).body == f.moon && owner_of(f.w, t) == f.b);
-        check(occupied_on_moon, "W6d", "Alpha occupies Beta's moon ground it won; ownership unmoved");
+        for (const auto& [t, rightful] : f.w.tile_rightful_owner)
+            occupied_on_moon = occupied_on_moon || (owner_of(f.w, t) == f.a && f.w.tiles.at(t).body == f.moon && rightful == f.b);
+        check(occupied_on_moon, "W6d", "Alpha occupies Beta's moon ground it won: it is Alpha's for the war, Beta its rightful owner");
         bool b_left = false;
         for (const auto& [uid, u] : f.w.units)
             b_left = b_left || (u.owner == f.b && u.count > 0 && f.w.provinces.province_of(u.position) == f.base_prov[1]);
@@ -639,7 +647,7 @@ int main()
         const std::string b = to_bytes(f.w);
         world back;
         check(from_bytes(b, back) && to_bytes(back) == b && back.state_hash(0) == f.w.state_hash(0)
-                  && back.tile_occupier == f.w.tile_occupier,
+                  && back.tile_rightful_owner == f.w.tile_rightful_owner,
               "W9b", "saved mid-war: byte-identical, equal hash, the occupation by value");
     }
 
@@ -653,7 +661,7 @@ int main()
         bool all_a = pr != nullptr;
         if (pr)
             for (const entity_id t : pr->tiles)
-                all_a = all_a && owner_of(w, t) == f.a;
+                all_a = all_a && w.tile_legal_owner(t) == f.a; // BL-1772: ground Beta occupies stays Beta's for the war
         check(all_a && province_holder_for(w, f.base_prov[1]) == f.a, "W7a",
               "the moon province's ground and holder pass to Alpha");
         reanchor_fronts(w);
@@ -663,7 +671,7 @@ int main()
         for (const front& fr : nation_fronts(w, f.b))
             for (const entity_id t : fr.span)
                 if (w.tiles.at(t).body == f.moon)
-                    only_occupied = only_occupied && owner_of(w, t) != f.b && w.tile_controller(t) == f.b;
+                    only_occupied = only_occupied && w.tile_legal_owner(t) != f.b && w.tile_controller(t) == f.b;
         check(w.nations.at(f.b).capital_tile == b_cap && only_occupied
                   && offworld_base_capital(w, f.b, f.moon) == null_entity,
               "W7b", "Beta keeps its home capital; it owns no moon ground (any moon front of its runs over "

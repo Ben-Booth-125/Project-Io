@@ -1,6 +1,7 @@
 // War (BL-1459, BL-1428) — see war.hpp and docs/politics/RELATIONS.md § 7.
 
 #include "war.hpp"
+#include "unit_roster.hpp" // BL-1748: unit_reference_men
 
 #include "battle_system.hpp" // battle_tick, battle_dispatch (the daily hook)
 #include "hex_neighbors.hpp"
@@ -403,10 +404,12 @@ entity_id province_owner(const world& w, uint32_t province_id)
     const province* pr = w.provinces.find(province_id);
     if (pr == nullptr)
         return null_entity;
+    // BL-1772: the RIGHTFUL owner's tally - occupied ground is the occupier's for the war,
+    // but a province's political owner is who its ground goes home to.
     std::map<entity_id, int> tally; // ordered: the strict '>' scan keeps the lowest id on a tie
     for (const entity_id tile : pr->tiles)
-        if (const auto it = w.tile_to_nation.find(tile); it != w.tile_to_nation.end())
-            ++tally[it->second];
+        if (const entity_id o = w.tile_legal_owner(tile); o != null_entity)
+            ++tally[o];
     entity_id best = null_entity;
     int       best_n = 0;
     for (const auto& [n, c] : tally)
@@ -767,7 +770,7 @@ void note_war_losses(world& w, const std::vector<war_losses>& losses)
         if (!counted)
         {
             for (const auto& [uid, u] : w.units) // integer sums: order-free
-                if (u.count > 0) standing[u.owner] += u.count;
+                if (u.count > 0) standing[u.owner] += unit_reference_men_milli(u) / 1000; // BL-1748
             counted = true;
         }
         const auto it = standing.find(n);
@@ -849,12 +852,12 @@ void accumulate_war_field_days(world& w, int days)
         const auto mit = member_of.find(u.owner);
         if (mit == member_of.end())
             continue;
-        const auto tn = w.tile_to_nation.find(u.position);
+        const entity_id tn = w.tile_legal_owner(u.position); // BL-1772: occupied ground is still abroad
         const auto fit = fighting.find(uid);
         for (const auto& [key, side] : mit->second)
         {
             const war_record& war = w.wars.at(key);
-            const bool abroad = tn != w.tile_to_nation.end() && war_side(war, tn->second) == 1 - side;
+            const bool abroad = tn != null_entity && war_side(war, tn) == 1 - side;
             bool fights = false;
             if (fit != fighting.end())
                 for (const entity_id enemy : fit->second)
@@ -1053,8 +1056,9 @@ void withdraw_from(world& w, entity_id side_nation, const std::vector<entity_id>
         if (u.owner != side_nation || u.count <= 0 || u.position == null_entity || u.type >= rows.size()
             || (rows[u.type].domains & domain_bit(traversal_domain::land)) == 0)
             continue; // a fleet at sea stands on no one's ground
-        const auto tn = w.tile_to_nation.find(u.position);
-        if (tn != w.tile_to_nation.end() && contains(across, tn->second))
+        // BL-1772: ground whose RIGHTFUL owner is across - occupied ground goes home at
+        // this peace, so the occupier's units on it leave too.
+        if (const entity_id tn = w.tile_legal_owner(u.position); tn != null_entity && contains(across, tn))
             leaving.push_back(uid);
     }
     if (leaving.empty())
@@ -1508,6 +1512,29 @@ void eliminate_nation(world& w, const sentiment_params& p, entity_id ended, enti
         return;
     const bool has_gainer = gainer != null_entity && w.nations.count(gainer) != 0;
 
+    // 00. ITS OCCUPATIONS END FIRST (BL-1772, MILITARY.md § Occupation): ground it holds
+    //     against a rightful owner goes home, buildings and all, before its own ground
+    //     passes; ground it was the rightful owner of, held by another, stays with whoever
+    //     holds it. Ascending tile, grouped by rightful owner.
+    {
+        std::map<entity_id, std::vector<entity_id>> home;
+        for (auto it = w.tile_rightful_owner.begin(); it != w.tile_rightful_owner.end();)
+        {
+            const entity_id holder = w.tile_controller(it->first);
+            if (holder == ended)
+                home[it->second].push_back(it->first);
+            if (holder == ended || it->second == ended)
+            {
+                it = w.tile_rightful_owner.erase(it);
+                ++w.territory_generation;
+            }
+            else
+                ++it;
+        }
+        for (const auto& [rightful, tiles] : home)
+            transfer_tiles(w, ended, rightful, tiles);
+    }
+
     // 0. ITS LAST GROUND. A nation owns its coastal water as well as its land; with its
     //    last land province gone, every province it still OWNS passes to the conqueror
     //    by the cession path (so buildings, track and units follow). A tile it owns inside
@@ -1676,8 +1703,6 @@ void eliminate_nation(world& w, const sentiment_params& p, entity_id ended, enti
         it = it->first.second == ended ? w.air_superiority.erase(it) : std::next(it);
     for (auto it = w.air_revealed.begin(); it != w.air_revealed.end();)
         it = it->first == ended ? w.air_revealed.erase(it) : std::next(it);
-    for (auto it = w.tile_occupier.begin(); it != w.tile_occupier.end();)
-        it = it->second == ended ? w.tile_occupier.erase(it) : std::next(it);
     w.convoys.erase(std::remove_if(w.convoys.begin(), w.convoys.end(),
                                    [&](const convoy_component& c) { return c.corp == ended; }),
                     w.convoys.end());
@@ -2172,20 +2197,71 @@ void cede_provinces(world& w, entity_id from, entity_id to, const std::vector<ui
         set_holder(w, pid, to);
         w.province_cessions.push_back(province_cession{ from, to, pid, w.current_econ_tick });
     }
+    if (w.nations.count(from) == 0 || w.nations.count(to) == 0 || from == to)
+        return;
+    // THE OLD MAP FIRST (fix round, cold review): see transfer_tiles.
+    reanchor_fronts(w);
+
+    // 1. THE GROUND. Every tile of each ceded province whose RIGHTFUL owner is the loser
+    //    (BL-1772: its owner, unless it is occupied) passes to the gainer. Ground the
+    //    gainer already occupies is simply its own now; ground a third party occupies
+    //    keeps its occupier, its rightful owner now the gainer. Tiles a third nation owns
+    //    stay its own. Ascending province, then ascending tile.
+    std::vector<entity_id> moved;
+    for (const uint32_t pid : provinces)
+        if (const province* pr = w.provinces.find(pid))
+            for (const entity_id t : pr->tiles)
+            {
+                if (w.tile_legal_owner(t) != from)
+                    continue;
+                if (const auto ro = w.tile_rightful_owner.find(t); ro != w.tile_rightful_owner.end())
+                {
+                    if (w.tile_controller(t) == to)
+                        w.tile_rightful_owner.erase(ro);
+                    else
+                        ro->second = to;
+                    ++w.territory_generation;
+                    continue;
+                }
+                moved.push_back(t);
+            }
+    std::sort(moved.begin(), moved.end());
+    moved.erase(std::unique(moved.begin(), moved.end()), moved.end());
+    end_lost_defend_posts(w); // a record may have changed with no tile moving
+    if (moved.empty())
+        return;
+    transfer_tiles(w, from, to, moved);
+    const auto was_ceded = [&](entity_id t) { return std::binary_search(moved.begin(), moved.end(), t); };
+
+    // 8. THE LOSER'S UNITS ON CEDED GROUND WITHDRAW by the retreat rule.
+    std::vector<entity_id> leaving;
+    for (const auto& [uid, u] : w.units) // collected, then walked ascending by withdraw_units
+        if (u.owner == from && u.count > 0 && was_ceded(u.position))
+            leaving.push_back(uid);
+    (void)withdraw_units(w, leaving, provinces, peace_day_stamp(w));
+
+    // 9. Fronts re-anchor onto the new border now, so a save taken before the next
+    //    tick holds no assignment keyed on ground its unit's nation no longer holds.
+    reanchor_fronts(w);
+}
+
+void transfer_tiles(world& w, entity_id from, entity_id to, const std::vector<entity_id>& tiles,
+                    bool reanchor_first)
+{
     const auto fit = w.nations.find(from);
     const auto tit_n = w.nations.find(to);
-    if (fit == w.nations.end() || tit_n == w.nations.end() || from == to)
+    if (fit == w.nations.end() || tit_n == w.nations.end() || from == to || tiles.empty())
         return;
     nation_component& loser  = fit->second;
     nation_component& gainer = tit_n->second;
 
     // THE OLD MAP FIRST (fix round, cold review): `reanchor_fronts` remaps a front key
     // only against the fronts cached before the territory moved. A load drops that
-    // cache, so without this a cession right after a load would drop the assignments
-    // and orders an unbroken run remaps — the saved, hashed state would diverge. Built
-    // here from the map as it stands, before any tile moves, the old fronts exist on
-    // both paths (a no-op when the cache is already current).
-    reanchor_fronts(w);
+    // cache, so without this a transfer right after a load would drop the assignments
+    // and orders an unbroken run remaps - the saved, hashed state would diverge. Built
+    // here from the map as it stands, before any tile moves (a no-op when current).
+    if (reanchor_first)
+        reanchor_fronts(w);
 
     // The loser's free logistics hub, read while its capital is still its own: the
     // one `capital_free_source` names.
@@ -2197,31 +2273,18 @@ void cede_provinces(world& w, entity_id from, entity_id to, const std::vector<ui
             break;
         }
 
-    // 1. THE GROUND. Every tile of each ceded province the loser owns passes to the
-    //    gainer, through the one owner setter (which bumps the catchment and front
-    //    stamps). Tiles a third nation owns stay its own. Ascending province, then
-    //    ascending tile: the order is a property of the ids.
+    // 1. THE GROUND. Every given tile the loser owns passes to the gainer, through the
+    //    one owner setter (which bumps the catchment and front stamps), ascending.
     std::vector<entity_id> moved;
-    for (const uint32_t pid : provinces)
-        if (const province* pr = w.provinces.find(pid))
-            for (const entity_id t : pr->tiles)
-                if (const auto it = w.tile_to_nation.find(t);
-                    it != w.tile_to_nation.end() && it->second == from)
-                {
-                    w.set_tile_nation(t, to);
-                    moved.push_back(t);
-                }
+    for (const entity_id t : tiles)
+        if (const auto it = w.tile_to_nation.find(t); it != w.tile_to_nation.end() && it->second == from)
+            moved.push_back(t);
     std::sort(moved.begin(), moved.end());
+    moved.erase(std::unique(moved.begin(), moved.end()), moved.end());
     if (moved.empty())
         return;
-    // BL-1504: a defend order ends with its post's ground. The rest of the order's checks run
-    // on the next military day; this one is an invariant the save reader holds it to.
-    for (auto& [uid, u] : w.units)
-        if (u.defend_province != no_province && std::binary_search(moved.begin(), moved.end(), u.defend_post))
-        {
-            u.defend_province = no_province;
-            u.defend_post     = null_entity;
-        }
+    for (const entity_id t : moved)
+        w.set_tile_nation(t, to);
     const auto was_ceded = [&](entity_id t) { return std::binary_search(moved.begin(), moved.end(), t); };
 
     // 2. THE NATION'S TILE LIST AND ITS DEPOSIT PROFILE follow: the loser keeps its
@@ -2356,14 +2419,20 @@ void cede_provinces(world& w, entity_id from, entity_id to, const std::vector<ui
     //    fronts re-derive off the stamps `set_tile_nation` bumped.
     invalidate_logistics_caches(w);
 
-    // 8. THE LOSER'S UNITS ON CEDED GROUND WITHDRAW by the retreat rule.
-    std::vector<entity_id> leaving;
-    for (const auto& [uid, u] : w.units) // collected, then walked ascending by withdraw_units
-        if (u.owner == from && u.count > 0 && was_ceded(u.position))
-            leaving.push_back(uid);
-    (void)withdraw_units(w, leaving, provinces, peace_day_stamp(w));
+    // 8. BL-1504 / BL-1772: a defend order ends with its post's ground - once its nation
+    //    neither holds the post nor is its rightful owner. An occupied post keeps its order,
+    //    so the defender goes on trying to take it back. The caller has already written the
+    //    occupation record this transfer serves; the save reader holds the same invariant.
+    end_lost_defend_posts(w);
+}
 
-    // 9. Fronts re-anchor onto the new border now, so a save taken before the next
-    //    tick holds no assignment keyed on ground its unit's nation no longer holds.
-    reanchor_fronts(w);
+void end_lost_defend_posts(world& w)
+{
+    for (auto& [uid, u] : w.units) // each write reads only its own unit: order cannot matter
+        if (u.defend_province != no_province && w.tile_controller(u.defend_post) != u.owner
+            && w.tile_legal_owner(u.defend_post) != u.owner)
+        {
+            u.defend_province = no_province;
+            u.defend_post     = null_entity;
+        }
 }

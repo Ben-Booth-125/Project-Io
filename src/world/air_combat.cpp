@@ -677,13 +677,13 @@ air_day_tick run_air_day(world& w, const recipe_registry& reg, economy_report& r
                 const int64_t hp_part = hits * land.hp_share_permille / 1000;
                 int64_t hp_bank = bank.first + hp_part;
                 int64_t rd_bank = bank.second + (hits - hp_part);
-                const int64_t men = std::min<int64_t>(hp_bank / std::max(1, land.hp_cost), u.count);
-                hp_bank -= men * std::max(1, land.hp_cost);
-                const int before = u.count;
+                // BL-1748: the bank is read in REFERENCE men and kills elements; the readiness
+                // half is priced per reference man of the unit before the kill.
+                const int64_t per_permille = land_readiness_per_permille(u, land.readiness_cost);
+                const int64_t men = land_bank_kill(u, hp_bank, land.hp_cost);
                 u.count -= static_cast<int>(men);
                 out.men_killed += static_cast<int>(men);
                 // readiness: readiness_cost milli-hits per man spend that man's whole readiness
-                const int64_t per_permille = int64_t{std::max(1, land.readiness_cost)} * std::max(1, before);
                 const int64_t rd_loss = rd_bank * 1000 / per_permille;
                 if (rd_loss > 0)
                 {

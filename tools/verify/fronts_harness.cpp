@@ -63,6 +63,30 @@
 #include <string>
 #include <vector>
 
+// BL-1772 (MILITARY.md § Occupation): occupy @p tile for @p by as `occupy_on_entry` does -
+// the ground passes through the cession's transfer, its rightful owner remembered - and
+// free it again, the ground going home.
+static void occupy(world& w, entity_id tile, entity_id by)
+{
+    const entity_id rightful = w.tile_legal_owner(tile);
+    if (rightful != by)
+        w.tile_rightful_owner[tile] = rightful;
+    else
+        w.tile_rightful_owner.erase(tile);
+    transfer_tiles(w, w.tile_controller(tile), by, { tile });
+    ++w.territory_generation;
+}
+[[maybe_unused]] static void free_ground(world& w, entity_id tile)
+{
+    const auto it = w.tile_rightful_owner.find(tile);
+    if (it == w.tile_rightful_owner.end())
+        return;
+    const entity_id rightful = it->second;
+    w.tile_rightful_owner.erase(it);
+    transfer_tiles(w, w.tile_controller(tile), rightful, { tile });
+    ++w.territory_generation;
+}
+
 namespace {
 
 // BL-1642 (the tick is a month): a rival scores its fronts every QUARTER (Ben,
@@ -1179,6 +1203,51 @@ int main()
               what);
     }
 
+    // F16 - A RIVAL PUSHES IN WAVES (Ben, 2026-11-27; AI_OPPONENT.md § 11, the fronts grant):
+    // F8h's front, which pushes when fresh. A line worn to 300 does not START a push; a
+    // push already stored keeps going at 600 and stops at 300.
+    std::printf("\nF16 - a rival pushes in waves: rested to start, worn to stop\n");
+    {
+        const auto run = [&](int readiness, bool stored_push) {
+            fixture f; build(f); feed(f);
+            f.w.player_entity = f.C;
+            (void)declare_hostile(f.w, f.A, f.B);
+            for (int x = 0; x < W; ++x)
+                (void)add_unit(f, f.B, f.at(x, 3), x == 4 ? 10 : 200);
+            std::vector<entity_id> us;
+            for (int x : { 2, 6, 10 })
+                us.push_back(add_unit(f, f.A, f.at(x, 0)));
+            for (const entity_id u : us)
+                f.w.units.at(u).readiness_permille = readiness;
+            reanchor_fronts(f.w);
+            const entity_id key = f.at(0, 2);
+            if (stored_push)
+            {
+                for (const entity_id u : us) (void)cmd_assign(f.w, reg, f.A, u, key);
+                (void)cmd_order(f.w, reg, f.A, key, 1);
+            }
+            corp_ai_params p; p.cadence_k = 1;
+            economy_report r;
+            rival_march_tally tally;
+            rival_march_tally_sink() = &tally;
+            run_corp_strategic_step(f.w, reg, r, k_live_front_tick, p);
+            rival_march_tally_sink() = nullptr;
+            return std::make_pair(front_order_of(f.w, f.A, key), tally.wave_rest);
+        };
+        const auto [fresh, fresh_rest]       = run(1000, false);
+        const auto [worn, worn_rest]         = run(300, false);
+        const auto [keep, keep_rest]         = run(600, true);
+        const auto [spent, spent_rest]       = run(300, true);
+        std::printf("        fresh %s, worn %s (rests %lld); pushing at 600 %s, at 300 %s (rests %lld)\n",
+                    fresh == front_order::push ? "PUSH" : "HOLD", worn == front_order::push ? "PUSH" : "HOLD",
+                    worn_rest, keep == front_order::push ? "PUSH" : "HOLD",
+                    spent == front_order::push ? "PUSH" : "HOLD", spent_rest);
+        check(fresh == front_order::push && fresh_rest == 0, "F16a a rested line pushes (F8h's front)");
+        check(worn == front_order::hold && worn_rest > 0, "F16b a line worn to 300 does not start a push: it rests");
+        check(keep == front_order::push && keep_rest == 0, "F16c a push under way keeps going at 600");
+        check(spent == front_order::hold && spent_rest > 0, "F16d ...and stops once the line is worn under 400");
+    }
+
     // -----------------------------------------------------------------------
     // F10 - BL-1503 (MILITARY.md § Fronts, Slots): a land unit on hold never takes a
     // water slot, bridges excepted. Ben, 2026-11-09: a front fits land tiles only, at the
@@ -1310,7 +1379,7 @@ int main()
         (void)declare_hostile(f.w, f.A, f.B);
         (void)cmd_order(f.w, reg, f.A, nation_fronts(f.w, f.A).front().key, 1);
         step(f.w, reg, 10);
-        check(f.w.tile_occupier.empty() && owner(f.w, f.w.units.at(u).position) == f.B,
+        check(f.w.tile_rightful_owner.empty() && owner(f.w, f.w.units.at(u).position) == f.B,
               "F11a a bare hostility takes no ground: the unit stands on B's tile, nothing occupied");
         // At war the push occupies and goes on, past the first tile.
         f.w.wars[{ f.A, f.B }] = [&] { war_record r; r.declarer = f.A; r.defender = f.B; r.declarer_goals = { f.block(1) }; return r; }();
@@ -1319,10 +1388,10 @@ int main()
         const entity_id stood_on = f.w.units.at(u).position;
         (void)declare_hostile(f.w, f.B, f.A);
         step(f.w, reg, 30);
-        check(!f.w.tile_occupier.empty(), "F11b at war, the push occupies the tiles it enters");
-        check(owner(f.w, f.w.units.at(u).position) == f.B && f.w.tile_controller(f.w.units.at(u).position) == f.A,
-              "F11c tile_to_nation does not move: the unit stands on B's tile, occupied by A");
-        check(owner(f.w, f.at(6, 3)) == legal, "F11d legal ownership of the ground is untouched");
+        check(!f.w.tile_rightful_owner.empty(), "F11b at war, the push occupies the tiles it enters");
+        check(owner(f.w, f.w.units.at(u).position) == f.A && f.w.tile_legal_owner(f.w.units.at(u).position) == f.B,
+              "F11c taken ground is the occupier's (BL-1772): the unit stands on A's tile, B its rightful owner");
+        check(f.w.tile_legal_owner(f.at(6, 3)) == legal, "F11d the ground's rightful owner is remembered");
         (void)stood_on;
         // The push kept going: it reached past B's first row.
         const int row = f.w.tiles.at(f.w.units.at(u).position).grid_y;
@@ -1342,11 +1411,11 @@ int main()
         // Saved mid-occupation: by value, hash and bytes.
         const std::string b = to_bytes(f.w);
         world back;
-        check(from_bytes(b, back) && back.tile_occupier == f.w.tile_occupier && to_bytes(back) == b
+        check(from_bytes(b, back) && back.tile_rightful_owner == f.w.tile_rightful_owner && to_bytes(back) == b
                   && back.state_hash(7) == f.w.state_hash(7),
               "F11i the layer round-trips by value, bytes and hash");
         world drop = f.w;
-        drop.tile_occupier.clear();
+        drop.tile_rightful_owner.clear();
         check(drop.state_hash(7) != f.w.state_hash(7), "F11j state_hash reads the layer");
         // Ghost rows are refused whole.
         {
@@ -1357,25 +1426,48 @@ int main()
             world s1; check(!from_bytes(ghost, s1) && s1.units.empty(), "F11k a row naming no tile is REFUSED");
             std::string ghost2 = b;
             std::memcpy(&ghost2[at + 4], &nobody, sizeof nobody);
-            world s2; check(!from_bytes(ghost2, s2) && s2.units.empty(), "F11l a row naming no occupier is REFUSED");
+            world s2; check(!from_bytes(ghost2, s2) && s2.units.empty(), "F11l a row naming no rightful owner is REFUSED");
             std::string own = b;
-            const entity_id bn = f.B;
-            std::memcpy(&own[at + 4], &bn, sizeof bn);
-            world s3; check(!from_bytes(own, s3) && s3.units.empty(), "F11m a row occupying its own owner's tile is REFUSED");
+            const entity_id an = f.A; // the tile's holder, named as its own rightful owner
+            std::memcpy(&own[at + 4], &an, sizeof an);
+            world s3; check(!from_bytes(own, s3) && s3.units.empty(), "F11m a row naming the tile's holder as its rightful owner is REFUSED");
         }
         {
             // A real v77 world has no layer, so no key stands on occupied ground.
             world clean = f.w;
-            clean.tile_occupier.clear();
+            clean.tile_rightful_owner.clear();
             clean.front_orders.clear();
             for (auto& [id, cu] : clean.units) cu.front = null_entity;
             std::ostringstream o(std::ios::binary);
             write_world_snapshot_pre_occupation(clean, o);
             const std::string v77 = o.str();
             world old;
-            check(from_bytes(v77, old) && old.tile_occupier.empty()
+            check(from_bytes(v77, old) && old.tile_rightful_owner.empty()
                       && v77.size() + world_save_occupation_section_bytes(clean) + world_save_defend_section_bytes(clean) + world_save_research_books_section_bytes(clean) + world_save_ships_section_bytes(clean) + world_save_growth_carry_section_bytes(clean) + world_save_ended_section_bytes(clean) + world_save_missile_section_bytes(clean) + world_save_space_tail_bytes_after(80, clean) /* the space merge: every space-line section */ /* BL-1431 (v89) */ + world_save_ship_hulls_bytes(clean) /* BL-1527 */ == to_bytes(clean).size(),
                   "F11n a v77 stream reads as nothing occupied; v78 is v77 plus the section");
+        }
+        {
+            // BL-1772 (v104): a v103 stream held the occupier over the rightful owner's ground.
+            // Read today, each such tile moves to its occupier, buildings and all.
+            std::ostringstream o(std::ios::binary);
+            write_world_snapshot_pre_occupier_owns(f.w, o);
+            world old;
+            const bool read = from_bytes(o.str(), old);
+            bool same = read && old.tile_rightful_owner == f.w.tile_rightful_owner;
+            for (const auto& [tt, rightful] : f.w.tile_rightful_owner)
+                same = same && read && old.tile_to_nation.at(tt) == f.w.tile_to_nation.at(tt);
+            for (const auto& [bid, bc] : f.w.buildings)
+                same = same && read && owner_nation_of(old, bid) == owner_nation_of(f.w, bid);
+            // The front assignments and orders carry over untouched (cold review, BL-1772).
+            for (const auto& [uid, uc] : f.w.units)
+                same = same && read && old.units.count(uid) != 0 && old.units.at(uid).front == uc.front;
+            bool assigned = false;
+            for (const auto& [uid, uc] : f.w.units)
+                assigned = assigned || uc.front != null_entity;
+            same = same && assigned && read && old.front_orders.size() == f.w.front_orders.size();
+            std::printf("        v103 read %d, rightful %d\n", read ? 1 : 0, read && old.tile_rightful_owner == f.w.tile_rightful_owner ? 1 : 0);
+            check(o.str() != b && same,
+                  "F11r a v103 stream's occupation is moved to its occupier on read: owners, rightful owners, buildings, front keys and orders");
         }
         // A world saved on the day a tile fell replays as the unbroken one does.
         world replay;
@@ -1388,10 +1480,18 @@ int main()
               "F11o saved and loaded, six more days replay to the same hash as the unbroken run");
         // Peace clears it, and the ground goes home.
         clear_occupation_at_peace(f.w); // still at war: nothing clears
-        const bool kept = !f.w.tile_occupier.empty();
+        const bool kept = !f.w.tile_rightful_owner.empty();
+        std::vector<entity_id> taken;
+        for (const auto& [tt, rightful] : f.w.tile_rightful_owner)
+            if (rightful == f.B)
+                taken.push_back(tt);
         f.w.wars.clear();
         clear_occupation_at_peace(f.w);
-        check(kept && f.w.tile_occupier.empty(), "F11p occupation stands while the war does, and clears at peace");
+        bool went_home = !taken.empty();
+        for (const entity_id tt : taken)
+            went_home = went_home && owner(f.w, tt) == f.B;
+        check(kept && f.w.tile_rightful_owner.empty() && went_home,
+              "F11p occupation stands while the war does; at peace every taken tile goes home to B");
         bool home = true;
         for (const front& fr : nation_fronts(f.w, f.A))
             for (const entity_id t : fr.span)
@@ -1914,7 +2014,7 @@ int main()
                         f.w.nations.at(f.A).tiles.push_back(f.at(x, y));
                     }
                     else
-                        f.w.tile_occupier[f.at(x, y)] = f.A;
+                        occupy(f.w, f.at(x, y), f.A);
                 }
             ++f.w.territory_generation;
             stage_war(f, { goal_prov });
@@ -1968,7 +2068,7 @@ int main()
                 add_hub(f, f.at(col, 1));
                 if (occupied)
                 {
-                    f.w.tile_occupier[f.at((slot + 15) % WW, 2)] = f.B;
+                    occupy(f.w, f.at((slot + 15) % WW, 2), f.B);
                     ++f.w.territory_generation;
                     reanchor_fronts(f.w);
                 }
@@ -2598,13 +2698,13 @@ int main()
             step(f.w, reg, 10);
             bool crossed = false;
             for (const entity_id u : us)
-                crossed = crossed || owner(f.w, f.w.units.at(u).position) == f.B || f.w.tile_occupier.count(f.w.units.at(u).position) != 0;
+                crossed = crossed || owner(f.w, f.w.units.at(u).position) == f.B || f.w.tile_occupied(f.w.units.at(u).position);
             return std::make_pair(crossed, key);
         };
         fixture bare; build(bare); // no network: nothing across is fed
         const auto [crossed_bare, key_bare] = at_war_pushing(bare);
         const bool still_push = front_order_of(bare.w, bare.A, key_bare) == front_order::push;
-        check(!crossed_bare && bare.w.tile_occupier.empty(),
+        check(!crossed_bare && bare.w.tile_rightful_owner.empty(),
               "F14a at war with push ordered and no fed ground across: no unit leaves its own ground");
         check(still_push, "F14b the front's order stays push: no halt is applied, each unit holds on its own");
         bool on_slots = true;
@@ -2615,12 +2715,12 @@ int main()
 
         fixture fed; build(fed); feed(fed);
         const auto [crossed_fed, key_fed] = at_war_pushing(fed);
-        check(crossed_fed && !fed.w.tile_occupier.empty(), "F14d the same war with fed ground across: the push marches and occupies");
+        check(crossed_fed && !fed.w.tile_rightful_owner.empty(), "F14d the same war with fed ground across: the push marches and occupies");
         {
             unit_draw_memo memo;
             int unfed_occupied = 0;
-            for (const auto& [t, occ] : fed.w.tile_occupier)
-                if (occ == fed.A && !push_target_fed(fed.w, reg, memo, fed.A, t))
+            for (const auto& [t, rightful] : fed.w.tile_rightful_owner)
+                if (fed.w.tile_controller(t) == fed.A && !push_target_fed(fed.w, reg, memo, fed.A, t))
                     ++unfed_occupied;
             check(unfed_occupied == 0, "F14f every tile the push took is ground A's units are fed on");
         }
@@ -2628,6 +2728,143 @@ int main()
         (void)at_war_pushing(twin);
         check(twin.w.state_hash(7) == fed.w.state_hash(7), "F14g the supplied push replays: twins hash alike");
         (void)key_bare; (void)key_fed;
+    }
+
+    std::printf("\nF15 - a push keeps its line: lanes and supported ground (Ben, 2026-11-27)\n");
+    {
+        const auto stage = [&](fixture& f) {
+            war_record rec; rec.declarer = f.A; rec.defender = f.B; rec.declarer_goals = { f.block(1) };
+            f.w.wars[{ f.A, f.B }] = rec;
+            (void)declare_hostile(f.w, f.A, f.B);
+            (void)declare_hostile(f.w, f.B, f.A);
+        };
+        const auto below = [&](const fixture& f, entity_id t) { // the row-3 tile under a row-2 tile
+            const tile_component& tc = f.w.tiles.at(t);
+            return f.at(tc.grid_x, 3);
+        };
+
+        // F15a-b LANES: two line units at their slots; every tile across held by 10 men
+        // but one EMPTY tile in unit 0's lane. The old rule sent both to the empty tile.
+        {
+            fixture f; build(f); feed(f);
+            reanchor_fronts(f.w);
+            stage(f);
+            const front fr = nation_fronts(f.w, f.A).front();
+            const std::vector<entity_id> slots = expected_slots(fr, 2);
+            std::vector<entity_id> us = { add_unit(f, f.A, slots[0]), add_unit(f, f.A, slots[1]) };
+            std::sort(us.begin(), us.end());
+            const entity_id empty = below(f, slots[0]);
+            for (int x = 0; x < W; ++x)
+                if (f.at(x, 3) != empty)
+                    (void)add_unit(f, f.B, f.at(x, 3), 10);
+            const std::vector<entity_id> tg = front_push_tiles(f.w, reg, fr, us);
+            check(tg.size() == 2 && tg[0] == empty,
+                  "F15a unit 0 takes the empty tile in its own lane");
+            bool in_lane = tg.size() == 2 && tg[1] != null_entity && tg[1] != empty;
+            if (in_lane)
+                in_lane = tile_hex_steps(f.w, slots[1], tg[1]) <= tile_hex_steps(f.w, slots[0], tg[1]);
+            check(in_lane, "F15b unit 1 does not leave its lane for it: its target is nearer its own slot");
+        }
+
+        // F15c-d SUPPORTED GROUND: A has taken one tile across (occupied); the rest of the
+        // first row is held by 10 men a tile, so the EMPTY tiles beyond the tip are the
+        // weakest. They touch only the tip, so no unit is sent onto them - the line widens.
+        {
+            fixture f; build(f); feed(f);
+            reanchor_fronts(f.w);
+            stage(f);
+            const front fr0 = nation_fronts(f.w, f.A).front();
+            const std::vector<entity_id> slots = expected_slots(fr0, 3);
+            const entity_id tip = below(f, slots[1]);
+            occupy(f.w, tip, f.A);
+            ++f.w.territory_generation;
+            reanchor_fronts(f.w);
+            for (int x = 0; x < W; ++x)
+                if (f.at(x, 3) != tip)
+                    (void)add_unit(f, f.B, f.at(x, 3), 10);
+            std::vector<entity_id> us;
+            for (const entity_id s : slots) us.push_back(add_unit(f, f.A, s));
+            std::sort(us.begin(), us.end());
+            const front fr = nation_fronts(f.w, f.A).front();
+            const std::vector<entity_id> tg = front_push_tiles(f.w, reg, fr, us);
+            int beyond = 0, any = 0;
+            for (const entity_id t : tg)
+                if (t != null_entity)
+                {
+                    ++any;
+                    if (f.w.tiles.at(t).grid_y > 3) ++beyond;
+                }
+            check(any > 0 && beyond == 0, "F15c no push target lies beyond the tip: every one is on the first row");
+            const entity_id weakest = front_push_target(f.w, fr);
+            check(weakest != null_entity && f.w.tiles.at(weakest).grid_y == 3,
+                  "F15d the AI's push reading (the weakest tile) skips the unsupported ground too");
+        }
+
+        // F15e-f THE LINE MOVES TOGETHER: four units push at war for 20 days into empty
+        // ground. Every unit standing across stands on a tile with at least 2 neighbours its
+        // nation controls, and the push still takes ground.
+        {
+            fixture f; build(f); feed(f);
+            reanchor_fronts(f.w);
+            std::vector<entity_id> us;
+            for (int x : { 1, 4, 7, 10 }) us.push_back(add_unit(f, f.A, f.at(x, 0)));
+            for (const entity_id u : us) (void)cmd_assign(f.w, reg, f.A, u, f.at(0, 2));
+            stage(f);
+            (void)cmd_order(f.w, reg, f.A, nation_fronts(f.w, f.A).front().key, 1);
+            const grid_index gi(f.w);
+            int exposed = 0, deepest = 0;
+            for (int d = 0; d < 20; ++d)
+            {
+                step(f.w, reg, 1);
+                for (const entity_id u : us)
+                {
+                    const entity_id at = f.w.units.at(u).position;
+                    if (f.w.tile_legal_owner(at) != f.B) continue; // BL-1772: across is B's rightful ground
+                    deepest = std::max(deepest, f.w.tiles.at(at).grid_y);
+                    int ours = 0;
+                    for (const entity_id n : gi.neighbours(f.w, at))
+                        if (f.w.tile_controller(n) == f.A) ++ours;
+                    if (ours < 2) ++exposed;
+                }
+            }
+            std::printf("        deepest row reached %d; unit-days on unsupported ground %d\n", deepest, exposed);
+            check(exposed == 0, "F15e no unit ever stood on a tile with fewer than 2 controlled neighbours");
+            check(deepest >= 4, "F15f the push still went on past the first row");
+        }
+
+        // F15g THROUGH A GAP: B holds the first row with 200 men a tile but for one empty
+        // tile. The old rule poured the line through the gap into the empty ground behind;
+        // now a unit takes the gap and none steps past it while its flanks are B's.
+        {
+            fixture f; build(f); feed(f);
+            reanchor_fronts(f.w);
+            std::vector<entity_id> us;
+            for (int x : { 1, 4, 7, 10 }) us.push_back(add_unit(f, f.A, f.at(x, 0)));
+            for (const entity_id u : us) (void)cmd_assign(f.w, reg, f.A, u, f.at(0, 2));
+            for (int x = 0; x < W; ++x)
+                if (x != 5)
+                    (void)add_unit(f, f.B, f.at(x, 3), 200);
+            stage(f);
+            (void)cmd_order(f.w, reg, f.A, nation_fronts(f.w, f.A).front().key, 1);
+            const grid_index gi(f.w);
+            int exposed = 0, past = 0;
+            for (int d = 0; d < 10; ++d)
+            {
+                step(f.w, reg, 1);
+                for (const entity_id u : us)
+                {
+                    const entity_id at = f.w.units.at(u).position;
+                    if (f.w.tiles.at(at).grid_y > 3) ++past;
+                    if (f.w.tile_legal_owner(at) != f.B) continue; // BL-1772: across is B's rightful ground
+                    int ours = 0;
+                    for (const entity_id n : gi.neighbours(f.w, at))
+                        if (f.w.tile_controller(n) == f.A) ++ours;
+                    if (ours < 2) ++exposed;
+                }
+            }
+            std::printf("        unit-days past the gap %d; on unsupported ground %d\n", past, exposed);
+            check(past == 0 && exposed == 0, "F15g no unit runs through the gap into B's rear");
+        }
     }
 
     std::printf("\n%d checks, %d failures\n", checks, failures);

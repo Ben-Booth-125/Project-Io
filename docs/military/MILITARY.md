@@ -64,31 +64,33 @@ arithmetic in § The campaign force model; `resolve_battle` is a generation func
 ### `resolve_campaign_battle` — campaign scale
 
 `src/world/campaign_battle.{hpp,cpp}` (BL-315, armed house conflict spine). Campaign-scale: two
-forces over a tile, fought round by round until a side breaks or withdraws, with priced withdrawal. Its
+forces over a tile, fought round by round until a side breaks or leaves the field. Its
 production caller is `run_battles` (§ Battles); `tools/verify/campaign_battle_harness.cpp`
 asserts it in isolation.
 
-**A battle has no randomness** (Ben, 2026-10-29; § Battles): no draw, no swing, no per-battle
-roll, so the same forces on the same ground with the same supply fight the same battle, and the
-same save replays it. The battle's identity is still folded into a **seed** —
-`campaign_battle_identity`, `{attacker, defender, tile, tick, world_seed}`, the pair packed in role
-order — but nothing in the fight reads it: it only varies the wording of the battle's phase lines
-(§ Dispatches and the card). `world_seed` is the province partition's seed — `world` carries none
+**A battle draws only where a shot lands** (Ben, 2026-11-27, overturning 2026-10-29's "no
+draw"; § Battles, "Sub-units"): each sub-unit in the line picks the enemy sub-unit it fires at by a
+draw. There is no swing and no per-battle roll: a side's totals are arithmetic, and only where they
+land is drawn. The battle's identity is folded into a **seed** — `campaign_battle_identity`,
+`{attacker, defender, tile, tick, world_seed}`, the pair packed in role order — and every draw is a
+pure function of that seed, the round and the shooter, so the same save replays the same battle. The
+seed also varies the wording of the battle's phase lines (§ Dispatches and the card). `world_seed` is the province partition's seed — `world` carries none
 of its own, and the partition's is stable for the world's lifetime.
 
 **The span is modelled explicitly.** `begin_campaign_battle` opens a fight and resolves nothing;
 `step_campaign_battle` fights one round; `withdraw_campaign_battle` breaks off;
-`campaign_battle_result` reads the record. A caller steps it round by round, so the withdrawal
-window is a real window rather than a parameter pretending to be one.
+`campaign_battle_result` reads the record. A caller steps it round by round. The priced
+`withdraw_campaign_battle` is a resolver primitive only: no campaign verb calls it, because a
+campaign side leaves a battle by marching away, free (§ Battles, "Breaking off"). The `withdraw_*`
+rows below price that primitive and nothing in play.
 
 `resolve_campaign_battle` is a convenience wrapper over those, taking a **scripted** withdrawal
 plan. It adds no rules of its own, so a scripted run and a stepped one resolve identically; its one
 extra is a ten-year round budget, so a scripted harness run always returns. The live daily pass has no cap.
 
-**Each round.** Every participating unit deals its hits by the soft/hard arithmetic (§ The
-campaign force model), with **no draw and no swing** (Ben, 2026-10-29: battles carry no
-randomness). A side breaks when its units' readiness is spent, not at a strength
-threshold.
+**Each round.** Every sub-unit in the line deals its hits by the soft/hard arithmetic (§ The
+campaign force model), with **no swing**; the only draw is each shot's target (Ben, 2026-11-27).
+A side breaks when none of its sub-units stands in the line, not at a strength threshold.
 
 Tuning lives in `campaign_battle_params`, as data, on the `corp_ai_params` precedent:
 
@@ -99,15 +101,12 @@ Tuning lives in `campaign_battle_params`, as data, on the `corp_ai_params` prece
 | `hp_cost` | 400 | Milli-hits of HP damage that kill one man |
 | `readiness_cost` | 185 | Milli-hits per man that spend a unit's whole readiness |
 | `day_damage_permille` | 125 | Every day's landed damage (men and readiness alike) is scaled by this — what makes a battle weeks long |
-| `rout_ratio_permille` | 1500 | Above this ratio of raw hits (the dealer's over the taker's), the damage the taker takes rises by the excess ratio cubed — a rout stays fast |
-| `rout_cap_permille` | 12000 | The most the rout term multiplies the day's damage by |
 | `entrench_ratio_permille` | 1250 | Within this ratio of raw hits either way, the battle is dug in that day |
 | `entrench_casualty_permille` | 100 | A dug-in day's men losses are scaled by this: the drop falls on the men, the readiness share lands in full |
-| `entrench_recovery_permille` | 40 | Readiness a fed, armed unit regains each dug-in day (`unit_entrench_recovery_permille`), never above its morale |
 | `terrain_attack_scale` | 1000 | How far `terrain_defence` divides the attacker's hits — a mountain halves them |
 | `wavering_readiness` | 300 | Side readiness at or below which the phase reads wavering |
 | `morale_win` / `morale_loss` | 50 / 100 | Morale a battle's winners gain, and its losers and every retreating unit lose |
-| `readiness_recovery_permille` / `morale_recovery_permille` | 100 / 10 | Out of contact, per day (§ Marching, Ben 2026-10-28): readiness regained (by supply, never above morale), and morale's step toward supply |
+| `readiness_recovery_permille` / `morale_recovery_permille` | 200 / 25 | Out of contact, per day (§ Marching, Ben 2026-10-28; raised for attrition, Ben 2026-11-27: fit in five days, a lost battle's morale back in four): readiness regained (by supply, never above morale), and morale's step toward supply |
 | `withdraw_base_permille` | 20 | Flat price of turning your back at all |
 | `withdraw_per_round_permille` | 6 | Added per round already fought |
 | `withdraw_per_round_cap_permille` | 250 | The most the per-round term reaches (day 42, about a parity battle's length), so the dearest exit is 670 per-mille of the leaving side's men |
@@ -115,11 +114,9 @@ Tuning lives in `campaign_battle_params`, as data, on the `corp_ai_params` prece
 | `rounds_per_day` | 1 | Rounds fought per day (§ Battles ruling 3, Ben 2026-10-28) |
 
 **The strength reading is side readiness**: a side's men-weighted mean readiness, read against the
-units still in the fight. The withdrawal price is charged **in men**, per-mille of the side's
-standing men.
+units still in the fight.
 
-**The curve** (`campaign_battle_harness` C4, base infantry on plains, one fight a ratio, no supply
-recovery): attacking is dear, and the break is a **step at about 1.5:1 in men** — at 1:1 and 1.25:1
+**The curve** (`campaign_battle_harness` C4, base infantry on plains, one fight a ratio): attacking is dear, and the break is a **step at about 1.5:1 in men** — at 1:1 and 1.25:1
 the attacker breaks, from 1.5:1 the defender does (row "C4 TARGET the break sits at about 1.5:1").
 With no swing (Ben, 2026-10-29, overturning NR-204's "a narrower swing made the edge too safe"), the
 same inputs always give the same battle.
@@ -127,63 +124,73 @@ same inputs always give the same battle.
 **A battle has no maximum duration (Ben, 2026-10-29).** *"They continue while one unit is trying
 to move and end when readiness runs out. Some battles may easily take 90-180 days."* A battle runs
 for as long as the attacking side still holds its order to move onto the defended tile, and it ends
-only when a side's readiness is spent (broken) or a side withdraws. Cancelling the attacker's move
-is the withdrawal verb, priced as any withdrawal. There is no round cap and no stalemate by
+only when a side's readiness is spent (broken) or a side has left the field. An attacker leaves
+by marching its units away, free (§ Battles, "Breaking off"). There is no round cap and no stalemate by
 exhaustion of rounds: the attacker's recon (§ Recon) builds within days, always inside a
 battle. **A battle is weeks long, not days (Ben, 2026-10-29):** the daily round's readiness
 damage is scaled so that a battle at parity runs about **30–60 days**, one at 1.5:1 runs longer
-still, and a rout stays fast. **Breaking a defender takes about 1.5:1 in men** (Ben, 2026-10-29,
+still. **An uneven battle is weeks long too (Ben, 2026-11-25):** a battle at **2:1 runs about 30
+days** and one at **3:1 about 15**, so a battle takes one to two months and only a gross mismatch
+ends inside a fortnight. Above 1.5:1 the length falls steadily with the ratio and never steps.
+**A side with no readiness left breaks at once**: once no sub-unit of it stands in the line, it is
+broken at the end of that day (§ Battles, "Sub-units"), however its men compare. **There is no rout
+term (Ben, 2026-11-27, retired):** an uneven battle is quicker only because the larger side fires
+more. Every day's damage is scaled by the same `day_damage_permille`, however the sides compare, so
+a swing in the ratio — a fresh unit joining a worn fight — moves the damage in proportion to the
+fire and no further. **Breaking a defender takes about 1.5:1 in men** (Ben, 2026-10-29,
 keeping the ratio the uncapped battle produced). The round's damage is calibrated to the day — one round is one day's fighting, so the
 per-round numbers above are a day's — and a commander gets a decision every day of the fight, a
-withdrawal honoured at the next day's boundary.
+break-off taking effect at the next day's pass.
 
-**Like forces entrench, and supply decides the stalemate (Ben, 2026-10-29).** When the two sides'
-raw hits stand near parity — neither side dealing much more than the other — the
-battle **digs in**: the damage that lands drops further, and each side **recovers readiness from its
-carried supplies** (§ Carried supplies) while it fights — a unit that is fed and holds ammunition
-above its floor recovers; a hungry unit, or one at the ammunition floor, does not. An entrenched
-battle spends ammunition and food every day like any other, so it is **decided by which side's
-stocks give out first** — by its network, not its dice. Two sides both fully supplied hold each
-other for as long as the attacker presses: that is the stalemate, and its price is the supply both
-networks pay to keep it. A battle that leaves the near-parity band leaves entrenchment, and fights
-on at the ordinary rate.
+**Like forces entrench (Ben, 2026-10-29).** When the two sides' raw hits stand near parity —
+neither side dealing much more than the other — the battle **digs in**: the deaths that land drop to
+a tenth (`entrench_casualty_permille`), and the readiness lands in full. A battle that leaves the
+near-parity band leaves entrenchment, and fights on at the ordinary rate.
 
-**A battle has no randomness (Ben, 2026-10-29: "Let's not add battle randomness … remove the swing
-too").** No per-round swing and no per-battle roll: the same forces on the same ground with the same
-supply fight the same battle, every time. A long battle between unequal forces is therefore
-predictable, and that is accepted: what keeps a fight open is entrenchment and supply, not a draw.
+**Stocks refill in a battle; readiness does not (Ben, 2026-11-27).** A unit in a fight is restocked
+every day like any other (§ Carried supplies), at its supply share, so a well-supplied side keeps its
+fire up while a starved one's falls. Its **readiness recovers only out of contact** (§ Marching): no
+battle restores it, dug in or not. So no fight holds forever — two fully supplied equal sides fight
+it out like any parity battle — and supply decides a fight through the fire each side can keep
+putting out. This retires the dug-in readiness recovery of 2026-10-29, under which two fed sides
+held each other indefinitely.
 
-**The measured lengths.** Base infantry, one fight a ratio, with no supply recovery
-(`campaign_battle_harness` C4's sweep and its TARGET rows): **51 days at parity** (the attacker
-breaks; "C4 TARGET a parity battle is fought out in 30-60 days"), 72 at 1.25:1, **90 at 1.5:1** (the
-longest, the contested band; "C4 TARGET a 1.5:1 battle runs longer than parity"), 25 at 1.75:1, 12
-at 2:1 and **2 at 3:1** — a rout ("C4 TARGET a rout (3:1) is fast"). Through the daily pass, modern
-infantry on plains, fully supplied (`move_by_days_harness` D6): parity **entrenches and is still
-live at day 400**, 65 days at 1.5:1, 9 at 2:1 and 2 at 3:1. Two equal fully supplied sides hold a
-year (`campaign_battle_harness` "C7 two equal fully supplied sides hold each other for a year"); a
-starved side (supply 300) breaks on day 4 attacking and day 11 defending, because its supply also
-cuts its hits out of the band ("C7 a starved ... breaks"). Every fight that lands hits ends in time,
+**A battle has no swing (Ben, 2026-10-29: "remove the swing too"), and draws only its targets
+(Ben, 2026-11-27).** No per-round swing and no per-battle roll: a side's damage each day is the same
+arithmetic on the same forces, ground and supply. Which enemy sub-unit each shot lands on is drawn
+from the battle's seed (§ Battles, "Sub-units"), so two battles on the same inputs spread their
+damage differently but replay exactly from a save. What keeps a fight open is entrenchment and
+supply, not the draw.
+
+**The target lengths.** Base infantry, one fight a ratio (`campaign_battle_harness` C4's sweep and
+its TARGET rows): about **50 days at parity** (the attacker
+breaks; "C4 TARGET a parity battle is fought out in 30-60 days"), **about 90 at 1.5:1** (the
+longest, the contested band; "C4 TARGET a 1.5:1 battle runs longer than parity"), then falling
+with the ratio: **about 30 at 2:1 and about 15 at 3:1** (Ben, 2026-11-25). A side whose line is
+empty breaks the same day. Through the daily pass, modern infantry on plains, fully supplied
+(`move_by_days_harness` D6): parity is fought out in about 36 days, and the uneven ratios keep the
+same ladder. Two equal fully supplied sides fight it out inside the parity lengths
+(`campaign_battle_harness` "C7 two equal fully supplied sides fight it out in 30-60 days"); a starved
+side (supply 300) breaks first, attacking or defending, because its supply cuts its hits ("C7 a
+starved ... breaks"). Every fight that lands hits ends in time,
 however slowly — a day's sub-unit losses carry to the next ("C7 ... no freeze by truncation": supply
 50 a side, 300 men, breaks on day 2922); only a fight in which neither side lands anything runs on
-until the attacker withdraws. **Recon decides how a battle opens, not how long it lasts**
+until the attacker breaks off. **Recon decides how a battle opens, not how long it lasts**
 (`land_recon_harness` M1): a blind base-infantry attack sees in full from day 4, and parity and
 1.5:1 run 51 and 89–92 days with recon or without.
 
-**Withdrawal is a first-class verb, not a failure state**, and it is never free. The cost has three
-terms — base, per-round, and pursuit — and the second and third are what make a late break-off
-dear. Because a battle has no cap, the per-round term is bounded so that a late exit stays dear but
-never costs more men than the side has. Rounds already fought have separately cost their own attrition, so a late exit is expensive
-twice over.
+**Leaving is a first-class move, not a failure state, and it is free (Ben, 2026-11-27).** The
+priced withdrawal is retired: a side leaves by marching its units away (§ Battles, "Breaking off").
+The rounds already fought have cost their own attrition, and that is the whole price of a late exit.
 
-Withdrawing is a decision, not a gamble — no battle step draws at all.
-
-**Who holds the field.** On a withdrawal, the side that stayed holds it, even if it was losing on
+**Who holds the field.** When a side leaves, the side that stayed holds it, even if it was losing on
 points; ground is held by being on it. Breaking is checked *after* a round resolves, so a routed
 side still took and dealt that round's damage. Both breaking at once resolves in the defender's
 favour, consistent with every other tie across both paths.
 
 Ends are enumerated: `attacker_broken`, `defender_broken`, `attacker_withdrew`,
-`defender_withdrew`. Withdrawal is its own end state rather than a flavour of defeat. (`stalemate`
+`defender_withdrew`; a `*_withdrew` end names a side that left the field. Leaving is its own
+end state rather than a flavour of defeat. (`stalemate`
 remains a value only so an older save still reads; nothing produces it.)
 
 ---
@@ -275,7 +282,7 @@ keeps every stock full, and the stocks move only once the campaign begins.
 - **Fuel (Ben, 2026-11-19).** It scales every combat stat as ammunition does, floored at 20%, and
   multiplies with the others. **A unit whose fuel is gone cannot march**: the order is refused, and
   an order in flight holds where it stands until fuel arrives, burning only its camp fuel. A
-  withdrawal from battle is not a march (§ Marching) and is not refused. A refit off the vehicles
+  break-off is a march and is refused like one; a beaten unit's retreat walks regardless. A refit off the vehicles
   takes the tank with them.
 
 The drain rates and the fills are authored in `scripts/economy.lua` §
@@ -494,8 +501,11 @@ conscript or professional choice (BL-1424 (soldiers from labour) is superseded).
 
 A land unit is drawn as a **rectangle within its tile**, showing how many units stand there, their
 HP and their readiness. One rectangle stands for each owner on the tile, marked with the owner's
-colour; HP is men over establishment, readiness men-weighted. The bars are the player's own units'
-(a rival's internals stay private, BL-068). The unit card carries HP, readiness and morale, and
+colour; HP is men over establishment, readiness men-weighted. The bars are the player's own units', and a
+rival's once every unit of it is **seen** - from a unit of the player's beside it, in a battle or by
+recon (Ben, 2026-11-28); unseen, a rival's internals stay private (BL-068). The unit card carries HP,
+readiness and morale - a rival's too once it is seen (Ben, 2026-11-27;
+`../ui/ledgers/military.md` § The stat grid) - and
 the land class the unit fights as (`../ui/ICONS.md` § Entity markers).
 
 **A marching unit moves smoothly (Ben, 2026-11-05).** It is drawn travelling from tile centre to tile
@@ -606,6 +616,23 @@ of all — nearest its own slot, ties to the lower tile id. A tile the nation's 
 stand on is taken, not a target. Marching onto a held tile is an attack (§ Battles). A unit that takes ground occupies it, the front moves, and the push continues from the new span (§ Occupation, Ben, 2026-11-05). A push is open only while the nation has declared hostility
 toward the neighbour, which is the battle trigger's one-way test. If that hostility ends, the stored
 push acts as hold until it returns.
+
+**A push keeps its line (Ben, 2026-11-27).** A push consolidates its gains rather than running
+ahead, so the front does not break into salients and pockets. Two rules narrow the targets above,
+for every nation's fronts alike:
+- **Each unit pushes in its own lane.** A unit considers only the tiles whose nearest line slot is
+  its own; units sharing a slot share its lane. Every target is in some unit's lane, so the line
+  as a whole still reaches the whole span. The weakest-first order then runs within the lane.
+- **A push takes only supported ground.** A target must touch at least **2** tiles its nation
+  already controls (owner or occupier), so a unit never steps onto a one-tile spearhead whose only
+  way back is behind it. A unit that has got ahead holds until the line beside it catches up.
+  A front with no supported target at all — a span of one tile, a sharp point — may push onto
+  any, so the rule spaces an advance and never freezes a front.
+
+The rival's reading of a push (the weakest target it prices) reads the same supported tiles.
+**A rival pushes in waves (Ben, 2026-11-27):** since readiness recovers only out of a battle, it
+starts a push with its line rested and holds once the line is worn, to refill before the next
+(`../ai/AI_OPPONENT.md` § 11 holds the marks). The player's fronts push as ordered.
 
 **A push stops where supply stops (Ben, 2026-11-19).** A push target must be ground the pushing
 unit would be fed on: its nation's cover there at or past **break-even**, the share at which food
@@ -879,8 +906,11 @@ over whenever the water is lost. A coast held by a stack that is not hostile bar
 the water beside the coast. Its first days are at an authored penalty to the units still in the surf, on
 what they deal and what they absorb, and it opens blind (§ Recon). A second transport's units join the same
 fight. Winning brings the units ashore, unless a beaten defender with nowhere to go still stands there. A unit
-in the surf takes no march and does not fall back along the shore: repulsed or withdrawn, it goes back
-aboard, and once none of its units is left fighting the transport sails home. It is lost if the transport is
+in the surf takes no march along the shore and does not fall back along it: repulsed, it goes back
+aboard, and once none of its units is left fighting the transport sails home. **Back aboard is its
+break-off (Ben, 2026-11-27):** a march onto its own water, the tile its transport stands on, takes it
+out of the fight at once, free, and the day's surf pass puts it back aboard with every man. Its side
+gone, the battle concludes as on any break-off. It is lost if the transport is
 sunk, or has broken off and left it there.
 
 A unit that has sailed answers to no muster base it left behind. A transport with no own port left to call
@@ -1231,6 +1261,60 @@ carries six fields:
 quantities, defined in § The campaign force model. They are the fight's state; what follows is
 the one derived figure the condition subjects and cards read.
 
+**A land unit is sized by its class (Ben, 2026-11-25).** A rifle unit is 1000 men in ten sub-units
+of 100; a tank unit is 50 tanks in five of 10 — *"50 tanks with 10 tanks per subunit makes more
+sense than 1000 tanks"*. A unit's `count` is its **elements**: men for the foot classes, and
+vehicles, guns or launchers for the others. Its **establishment** is the class's, and a hire raises
+it full:
+
+| Class | Element | Establishment | Sub-units | Recruits per element |
+|---|---|---|---|---|
+| Infantry | men | 1000 | 10 × 100 | 1 |
+| Motorised infantry | men | 1000 | 10 × 100 | 1 |
+| Mechanised infantry | men | 1000 | 10 × 100 | 1 |
+| Light armour | vehicles | 50 | 5 × 10 | 3 |
+| Armour | tanks | 50 | 5 × 10 | 4 |
+| Artillery | guns | 24 | 4 × 6 | 8 |
+| Air defence | launchers | 12 | 4 × 3 | 6 |
+
+The foot classes count men, because their trucks and fighting vehicles are equipment, not
+elements (§ Land — the classes). A vehicle's recruits are its crew. A row that declares no class
+(every pre-modern row) takes its derived class's line. The table is design data, beside the class
+stats in `land_combat_stats.hpp`.
+
+**Only the people grow.** A unit's credit price, its upkeep, its rations, ordnance, fuel and kit,
+and the Logistic Points its supply and refill draw are what they were for a 50-man unit. Every rate
+authored *per head* is read against a unit's **reference men**: its elements × 50 over its
+*class's* establishment, so a full unit of any class counts 50, and a garrison posted at its own
+size (20 to 200 reference men) counts that size in its class's elements. The people move in full:
+
+- A hire spends its establishment × its recruits per element: 1000 recruits for a rifle unit, 200
+  for a tank unit.
+- A military base makes 1000 land recruits a quarter, taken from its province's centres
+  (§ Recruits) — one rifle unit's men, as it made one unit's men before. The pool cap stays fifteen
+  quarters.
+- A refill draws an element's recruits for each element lost. Its Logistic Point price is read
+  against reference men, so refilling a whole unit costs what it did.
+
+**The fight does not move.** Every number the round reads per man reads per reference man: hits,
+absorb, the readiness cost and the visible weight. Deaths are read in reference men and land as
+elements: a tank unit losing five reference men loses five tanks, and a rifle unit losing five
+loses a hundred men. So two full units fight exactly as two 50-man units did, whatever their
+classes. **The same holds for damage from outside the round** — an air strike, a missile, a
+bombardment — whose men lost are reference men, converted to the target's elements. Air wings and
+ships keep their own crews; this rule is land's.
+
+**A unit from before the class sizes counts reference men.** A unit a save made before the class
+sizes (and a hand-built test unit) is not counted in its class's elements: its count *is* its
+reference men, so an old save's rifle unit reads 50 men and fights, costs and refills exactly as it
+did. Every unit raised, posted or opened now is counted in its class's elements. The recruit pools
+are not scaled.
+
+**Sub-units are the battle's grain (Ben, 2026-11-25).** Each sub-unit carries its own readiness and
+elements (§ Battles, "Sub-units"), and they are the battle viewer's picture
+(`../ui/SELECTION.md` § The battle viewer). Out of battle, a unit's readiness is its sub-units'
+element-weighted mean, and every surface that reads unit readiness reads that mean.
+
 **There is no stored strength.** Strength is derived — `unit_strength(w, u)` in
 `src/world/unit_roster.hpp` returns `count × roster_type_quality × carried stocks` at ×100 fixed
 point — the carried stocks as the land round reads them (`carried_attack_permille`, § Carried
@@ -1251,17 +1335,17 @@ by entity id), which is what keeps the container's iteration order off the deter
 
 **Four writers exist**, and no other code creates a unit:
 
-- `src/world/hard_coded_world.cpp` — the Kepler player stub, count 50, type 0. No `muster_base`
+- `src/world/hard_coded_world.cpp` — the Kepler player stub, count `hire_batch_manpower`, type 0. No `muster_base`
   (that world has none), so it is deliberately never orphaned.
 - `src/world/corporation_generation.cpp` — `seed_starting_military`: a starting unit beside a
-  starting base (BL-331, starting military presence; BL-476, rivals start armed), count 50, the
+  starting base (BL-331, starting military presence; BL-476, rivals start armed), count `hire_batch_manpower`, the
   modern infantry row (§ The roster), recorded with that base as its `muster_base`. Its subject was every non-background
   corporation, placed by the HQ; the corporations and the HQ are retired (Ben, 2026-10-23), so the
   unit is a nation's, on its own ground. **Every nation opens with a military base at its capital
   (Ben, 2026-10-27)** — § Nation garrisons — and the opening unit musters there: its base is the
   capital base, never a second one. Which nations also open with the unit is the opening-force
   rule: every rival major does, the seat does not.
-- `src/world/corp_command.cpp` — the `hire_unit` verb, count `hire_batch_manpower` = 50. Records
+- `src/world/corp_command.cpp` — the `hire_unit` verb, count `hire_batch_manpower` (1000). Records
   the tile's qualifying base, lowest entity id first.
 - `src/world/nation_generation.cpp` — a nation's garrisons, owner set to the nation entity. A
   garrison is posted, not raised: the **capital** garrison records its capital's military base as
@@ -1530,8 +1614,10 @@ BL-314's unit verb family resolves to this seam, extended):
   a march once had is retired. Rejects
   `rejected_not_owner` (not the caller's unit), `rejected_invalid` (unknown unit/tile, ocean dest,
   dest off the unit's own body, or unreachable), `rejected_state` (dest already `== position`, the
-  unit is refitting, or the unit is in a battle — `unit_in_battle`; walking away from contact is a
-  priced withdrawal, never a march). A command that names a province and no tile names no
+  unit is refitting, or the march is no break-off — a unit in a battle marches only out of it,
+  § Battles, "Breaking off": an attacker anywhere but onto the defended tile, a defender only by a
+  path whose first step is onto ground its nation controls, and no unit back onto a battle's tile
+  it left). A command that names a province and no tile names no
   destination and is refused.
 - **`halt_unit {subject: unit}`.** Clears the order. `rejected_state` on a unit with none.
 - **`disband_unit {subject: unit}`.** Erases the unit outright. No refund — manpower walks away;
@@ -1552,12 +1638,22 @@ hold is never taken as a move:
   walked off the same day, or the unit was drawn into another battle first — it keeps its order
   and carries on. A spent unit (readiness 0) starts no fight, so a march that would be an attack by
   one is refused when it is given.
+- **An attack never sets out (Ben, 2026-11-25).** Contact is read against the march's **next hop**,
+  every day, not when the bank fills. On the first day the next hop's tile holds a hostile stack,
+  the battle opens. The marcher banks nothing toward that hop and stays on its own tile's centre for
+  the whole fight. That is true whether the stack was there when the order was given or stepped in
+  mid-hop; progress already banked toward the hop is dropped, since the unit has walked nowhere. A
+  fight is drawn between the two tiles, never inside the attacker's walk, and the edge they share
+  carries the battle's press (`../ui/SELECTION.md` § The battle viewer). If the attacker holds the
+  field, its advance onto the defended tile is an ordinary hop (§ Battles, "The field").
 - **Toward any other nation, the step is blocked.** The march re-paths around the tile; if no path
   remains, the order clears.
 
-A unit in a battle does not march: an order it holds waits until the fight releases it. A muster
+A unit in a battle does not march on an order it held: that order waits until the fight releases
+it. A new march out of the fight is a break-off (§ Battles, "Breaking off"). A muster
 that finishes while another nation's units stand on its base's tile waits for the tile to clear, and
-a retreat never steps onto a tile another nation holds (§ Battles).
+a retreat never steps onto a tile another nation holds, and only onto ground its nation controls
+(§ Battles).
 
 A right-click on a tile with a unit selected is a march to that tile; on another nation's stack it is
 an attack, and on a nation the player is not hostile to it first offers to declare hostility
@@ -1681,9 +1777,42 @@ garrisons, below.
 **Identity is (tile, attacker, defender)**, the tile being the defended one. A nation pair fights at
 most one battle per tile at a time; two attacks onto one tile in one tick open it once, in the
 direction whose attacker sorts lower — a property of the ids, not of who moved first. A third
-nation attacking the same tile opens its **own** battle rather than joining. **Membership is snapshotted at
-open** — a unit marching in after the first round reinforces nothing — and the participating unit
+nation attacking the same tile opens its **own** battle rather than joining. The participating unit
 ids are stored ascending per side.
+
+**Units join and leave one at a time (Ben, 2026-11-27, overturning "membership is snapshotted at
+open").** A battle is not a fixed pair of stacks; each unit is in it or out of it on its own:
+
+- **An attacker joins by attacking.** A unit of the attacking nation whose march next steps onto the
+  defended tile, out of every other battle and with readiness left, joins the attack that day (a
+  stack that joined beside the tile on the opening day joins the attacking stack the same way)
+  instead of opening a second battle. It joins the attacking stack, so it advances with it if the
+  field is won. Its march stops on its own tile, as any attack's does (§ Marching).
+- **A defender joins by arriving.** Every unit of the defending nation standing on the defended
+  tile with readiness left is in the defence, so one that steps onto it joins the defence that day.
+  A spent unit there with nowhere to retreat is encircled and destroyed (§ Retreat). Its own nation's
+  tile is never a foreign one, so the march takes it there as any march.
+- **Only units ordered into the fight join.** An idle unit beside the tile joins only on the day
+  the battle opens (the adjacent stacks of ruling 1); after that, standing next to a battle joins
+  nothing.
+- **A unit leaves alone.** A unit whose line is empty retreats on its own (§ Retreat, below) while
+  the rest of its side fights on. A side breaks only when none of its units has a sub-unit in the line.
+
+**A unit can be in several battles at once (Ben, 2026-11-27: "important for larger fronts").** A
+unit already fighting that is then attacked does not leave its first battle: a new battle opens over
+the tile it stands on, and it defends there too, as every unit on a defended tile does. Its
+sub-units are one record, held on the unit, so the readiness and men it loses in one battle are gone
+in the other, the same day. It fires in each battle it is in. It retreats from all of them at once
+when its line empties (§ Retreat). An attacking unit opens or joins only one attack at a time; only
+being attacked adds a battle.
+
+**Flanking (Ben, 2026-11-27).** Each attacking unit fights across one **edge** of the defended tile:
+the side its own tile shares with it. **While the attack holds two or more edges, the defender is
+flanked**, and every point of readiness the attacker's fire spends on it costs **30% more**
+(`flank_readiness_permille`, 1300). The bonus is on readiness only, never on deaths. It does not
+stack: three edges flank as two do. It is read each day from where the attacking units in the fight
+stand, so it holds exactly as long as a unit stays on a second edge, and it ends the day that unit
+leaves.
 
 **Who can fight.** A battle opens only where the attacker has a unit with readiness left and an
 attack to make; the defender need only have men standing — spent defenders are caught and overrun.
@@ -1694,33 +1823,125 @@ unit is weaker with no second mechanism. The round reads no doctrine and no seas
 stage recovers order explicitly: candidates are sorted by (tile, attacker, defender) before any
 battle opens; `world::battles` is kept in that order (`battle_order_less`); unit ids are ascending;
 the terrain pick is an argmax broken by tile id; and no stage consumes a draw outside
-`step_campaign_battle`. `state_hash` folds the battle list.
+`step_campaign_battle`, whose only draws are each shot's target (§ Sub-units). `state_hash` folds the battle list.
 
-**Per-unit hits.** The round kills men across a side's fighting units in proportion to their men —
-floor shares, then the remainder one man at a time in ascending unit id, integer arithmetic
-throughout — and spends each one's readiness by its share of the hits. The pass copies the men and
-readiness back to the units, so **conservation is exact**: men removed equal the losses the pass
-reports. Losses land per round batch, so a battle weakens units while it runs, which is what makes
-a mid-fight withdrawal a real decision.
+**Per-unit hits.** The round's damage lands sub-unit by sub-unit (§ Sub-units, below), in integer
+arithmetic throughout. The pass copies each unit's elements and readiness back from its sub-units,
+so **conservation is exact**: men removed equal the losses the pass reports. Losses land per round batch, so a battle weakens units while it runs, which is what makes
+a mid-fight break-off a real decision.
 
-**Retreat.** A unit spent to readiness 0, and every unit of a side that withdrew, steps one tile
-away from its enemies — to a neighbour a march can reach, land, never a foe's tile, preferring
-ground outside the province and then its own nation's — loses morale once, and leaves every battle
-it was in. A unit with nowhere to go stays put, out of the fight. The side's strength reading is
-then re-read over the units still in it.
+### Sub-units (Ben, 2026-11-25)
 
-**Withdrawal** is `request_withdraw(w, actor, tile, against)`, the battle named by its defended
-tile. `against` names the fight, because a nation can be in more than one battle over one tile;
-`null_entity` means "the first, in sorted order". The request is **honoured at the day boundary**, before the next day's rounds — that delay
-*is* the withdrawal window. Strength is captured before the withdrawal is applied, so the parting
-cost reaches the men and not only a number. A request naming no live battle, or from a
-non-participant, returns false and mutates nothing — the seam rule for an AI-facing boundary.
+**A sub-unit is the grain of fire (Ben, 2026-11-27).** A side's absorb, the ground, the
+entrenchment term and the day's landed damage are computed per side exactly as above, from the
+side's raw hits. Those raw hits are the sum of what its **sub-units in the line** fire, and the
+day's landed damage is shared back out to them by what each fired:
+
+- **The line.** A unit's sub-units (its class's count, § The unit model) stand in index order. Every sub-unit with readiness above
+  zero is *in the line*; the lowest-index one in the line is its **front**.
+- **Each sub-unit in the line fires once a round.** Its hits are its own elements' share of its
+  unit's, scaled by the unit's morale, supply and ground as a unit's are. A **fallen-back sub-unit
+  fires nothing.** So a side's fire falls as its line thins, and a losing side loses faster.
+- **Each shot carries its share of the side's day.** The side's landed damage is scaled by the
+  visible share of the enemy (§ Recon) and split into readiness and deaths as before, and each shot
+  carries the share of both that matches what it fired. The shares sum exactly to the side's day.
+- **Each shot picks one enemy sub-unit in the line, by a draw.** The pool is every sub-unit in the
+  line on the whole enemy side, in ascending unit id and then index order. Each is drawn in
+  proportion to the reference men in it that the enemy sees — its elements, times what each element
+  counts, times its unit's visible share — so a full sub-unit is hit more often than a depleted one,
+  a class's sub-units soak fire by the men they hold rather than by their count, a unit half seen is
+  hit half as often and one unseen is never hit. A fallen-back sub-unit is never a target. The shot
+  spends that sub-unit's readiness, then kills its elements.
+- **A shot retargets.** If the shot empties its target's readiness and has damage left, the rest
+  redraws among the sub-units still in the line, and again, until it is spent or the line is empty.
+  Deaths land on the sub-unit the readiness damage last reached; what that sub-unit cannot hold
+  redraws the same way. Once the line is empty, the deaths still to land fall on the sub-units left
+  standing, by the same draw: the day a side breaks costs it the men the day dealt.
+- **A sub-unit at zero readiness falls back.** It leaves the line, but stays with its unit on its
+  tile, in the battle. It is not fired at and does not fire. **A sub-unit with no elements left is
+  destroyed.**
+- **Readiness is priced per reference man as it is now** (`readiness_cost`), so emptying one
+  sub-unit costs its share of what emptying the unit costs. What does not make a whole point of
+  readiness or a whole man carries in its unit to the next day.
+- **A unit is spent when its line is empty.** It retreats on its own (§ Retreat, below). A side
+  whose units' lines are all empty is broken that day. **The overrun** is the one case a fallen-back
+  sub-unit is hit: a battle opened on a defender with no line at all lands its first day's deaths
+  across the defender's sub-units in index order, and the defender breaks that day.
+- **No sub-unit rallies in a battle.** Readiness recovers only out of contact (Ben, 2026-11-27):
+  there every sub-unit recovers by the out-of-contact rule (§ Marching) and rejoins the line.
+- **Refit fills the emptiest first.** Recruits a unit regains go to its lowest-manned sub-unit,
+  ties to the lowest index, and a destroyed sub-unit is re-formed by them. A unit refits only out
+  of battle, as now.
+
+**The draw.** Each target is drawn from the battle's seed, the round, the firing side, the shooter's
+unit id and index, and a redraw counter, through one mixing function. It reads no other state and
+advances nothing saved, so the battle stays inside its determinism (§ What makes it deterministic)
+and a save replays it exactly. A unit's readiness is the mean over its sub-units' readiness, held
+by them — rounded down, and never below 1 while any sub-unit holds the line — and the unit's figure
+is never spread back over them in battle.
+
+**The lengths hold (Ben, 2026-11-27: "retune to hold 30 and 15 days").** A thinning line fires
+less, which shortens a fight, but the readiness a fight spends is what decides it, and the spread
+shots spend it at the same daily rate. Rifle units of ten sub-units fight the target lengths with
+the round's damage unchanged (`campaign_battle_harness` "C10a TARGET": about 50 days at parity, 35
+at 2:1, 17 at 3:1). The dials stay the ones named above if a later change moves
+them.
+
+**The day's record.** For the battle viewer, the battle keeps one record per day it has fought:
+each sub-unit's readiness, elements and state (in line, fallen back, destroyed), each side's
+readiness, whether the day was fought dug in, and the men each side has lost so far. Those men are
+counted as the player counts them, the men in the units, not the reference men that sentiment weighs. That is at most ten sub-units per unit per day for a fight of one to two months. It is saved
+with the battle, and it goes when the battle is erased. A concluded battle's record reaches the
+viewer through the day's dispatch, so the viewer can show how the fight ended.
+
+**Retreat.** A unit spent to readiness 0 falls back one
+tile away from its enemies — to a neighbour a march can reach, land, never a tile another nation
+holds, preferring ground outside the province — loses morale once, and leaves every battle it was
+in. **It falls back only onto its own ground (Ben, 2026-11-27):** a tile its nation controls, as
+owner or occupier. Its own land the enemy occupies is not its own ground. **The fall-back is
+walked (Ben, 2026-11-27):** the unit is given a one-hop retreat order and walks it at its class's
+pace from the next day, as an advance is walked, whatever its fuel. Until it arrives it takes no
+other order — no march, no halt, no front's — so it cannot turn back onto the tile it lost, and it
+joins no fight beside it. A unit walking a retreat off a tile does not hold it: the winner's advance
+is ordered, and a march onto that tile waits for it to clear, attacking nothing. If another nation
+takes the fall-back tile first, the retreat ends where the unit stands.
+**A unit with nowhere to go is encircled, and loses every soldier (Ben, 2026-11-27).**
+Beaten — spent — with no tile of its own ground to fall back
+to, its count goes to 0 where it stands. Its men are counted in that day's losses, in the battle record
+and in what sentiment weighs. A unit in the surf of a contested landing falls back on its
+transport instead, and is never encircled. The side's strength reading is then re-read over the
+units still in it.
+
+**Breaking off (Ben, 2026-11-27).** A unit leaves a battle by marching away, free: no men, no
+morale, no price. An attacking unit may march anywhere but onto the defended tile. A defending unit
+may march only by a path whose first step is onto ground its nation controls. The march takes the
+unit out of the fight at once, carrying nothing, and it walks at its class's pace. One unit leaving
+leaves the rest fighting. **A side whose last unit has gone has left the field**: on the next
+day's pass the battle concludes as that side withdrawn, with no price and no rounds, and the side
+that stayed holds it. A defender gone forfeits the tile: the attacking stack is given the advance
+onto it, as on any won field, and its march waits for the departing units to walk off. A unit that
+broke off may be given new orders, but **never back onto the battle's tile**: its order carries
+that tile as a bar, through a re-issued march and a halt, until a march arrives. While it still
+stands on the tile it does not hold it, and does not rejoin the defence there.
+
+**The priced withdrawal is retired (Ben, 2026-11-27).** Breaking off replaced it. The
+`withdraw_from_battle` verb keeps its wire number and is refused, whatever it names, mutating
+nothing; a request pending in an older save is dropped on load.
 
 **The field.** A concluded battle names `field_held_by` — the side that stayed — and is erased at
 the end of the tick. **When the attacker holds the field, the stack that attacked advances onto the
-defended tile (Ben, 2026-10-27)**; adjacent stacks that joined stay where they stood. The advance
-never puts two nations on one tile: a defender with nowhere to retreat stays put, and the attacking
-stack then stays where it stood. `world::province_holder` is what tracks *who currently holds a province*
+defended tile (Ben, 2026-10-27)**; adjacent stacks that joined stay where they stood. **The advance is
+a march (Ben, 2026-11-25):** the attacking stack walks the hop at its class's pace from the day after
+the battle ends, drawn as any other glide, and the march rules apply to it. A stack that steps onto
+the tile first is met as any march meets it. A unit in the surf of a contested landing comes ashore at
+once instead: it stands on its ship's water tile, and its step is the landing. **A unit assigned
+to a front advances only onto supported ground (Ben, 2026-11-27)** — a tile touching at least 2
+its nation controls, the push's own test (§ Fronts, "A push keeps its line"); otherwise it holds
+the field from where it stood. A unit on a hand march advances as before. The advance
+never puts two nations on one tile: while another nation's unit with men still stands there, the
+attacking stack stays where it stood. A beaten unit walking its retreat off the tile is the
+exception: the advance is ordered, and its march waits on the tile's edge until the tile clears. A beaten defender with nowhere to retreat does not stay — it
+is encircled and destroyed (§ Retreat). `world::province_holder` is what tracks *who currently holds a province*
 across battles (BL-569, province holder): seeded at generation from the territorial plurality,
 moved by a decisive battle's `field_held_by`, and left untouched by a stalemate (which a saved
 battle alone can carry). **A won battle
@@ -1734,19 +1955,43 @@ war score. Battle state survives a save under BL-536 (world snapshot save).
 
 ### Occupation (Ben, 2026-11-05)
 
-**Legal ownership still moves only at a ceding peace; the front moves with the army.** At war, a
-unit that marches past a front **occupies** the ground it enters. `tile_to_nation` does not change.
-An occupation layer records who occupies each tile, and a front derives from **owner or occupier**,
-so a push moves the front and can keep going. Occupation clears at peace: a ceded province keeps its
-new owner (`../politics/RELATIONS.md` § 7) and every other tile returns to its owner. Battles work
-as they did, and the province holder stays the narrower military fact above.
+**Taken ground belongs to the occupier (Ben, 2026-11-28).** At war, a unit that marches past a
+front **occupies** the ground it enters, and the tile passes to the occupier for as long as the war
+lasts: `tile_to_nation` moves, and with it everything the ground decides, exactly as a cession moves
+it (`../politics/RELATIONS.md` § 7) — the map colour, the province's ground, the market catchment,
+the population centre, the buildings on it, its track, and what every AI reads. The tile's
+**rightful owner** is remembered beside it, and only that record tells occupied ground from owned
+ground. A front derives from the owner, which is now the occupier, so a push moves the front and can
+keep going. Battles work as they did, and the province holder stays the narrower military fact
+above: the war score reads it, never the tile.
 
-**The details (Ben, 2026-11-07).** An empty tile is occupied on entry. An occupied
-tile's output is denied to its owner and not gained by the occupier; the owner still pays its wages.
-Occupation needs a war: a bare hostility, unanswered by a declaration, occupies nothing. The occupier
-is always at war with the tile's owner. An owner re-entering its own ground frees it. A third party at
-war only with the occupier hands the tile back to its owner rather than taking it. Water is taken only
-where a road or bridge crosses it; a naval row takes nothing.
+What follows from the ground being the occupier's:
+
+- **Logistic Points reach occupied roads.** The occupier's sources reach the ground it took as they
+  reach any of its own, and a source it captured — a hub, a station, a port — now runs for it. The
+  rightful owner's points end at the front, so occupied roads carry only the occupier's (Ben,
+  2026-11-28). An army is fed as far as its nation's network follows it, and a hub built on taken
+  ground carries the network further (`../economy/LOGISTICS.md` § Logistic Points).
+- **A captured building produces for the occupier.** It is the occupier's building: the occupier
+  pays its wages from its treasury, the local population staffs it as before, and its output goes onto
+  the occupier's shelf (Ben, 2026-11-28).
+- **The occupier may build on taken ground**, under the placement rules for its own ground.
+
+**At peace, the ground goes home (Ben, 2026-11-28).** A ceded province keeps its new owner. Every
+other occupied tile returns to its rightful owner **with every building on it**, those the occupier
+built included, and its track, through the same transfer. The occupier's units on returned ground
+withdraw by the retreat rule. A capital on taken ground moves as a ceded capital does, to the nation's
+remaining province with the largest population centre, and stays there when its old tile goes home. A
+defend order on a post an enemy occupies stands, so the defender goes on trying to take its ground back;
+an order ends once its nation neither holds the post nor is its rightful owner (§ Defend province).
+
+**The details (Ben, 2026-11-07).** An empty tile is occupied on entry. Occupation needs a war: a bare
+hostility, unanswered by a declaration, occupies nothing. The occupier is always at war with the
+tile's rightful owner. A rightful owner re-entering its own ground frees it, and the ground is its own
+again. A third party at war only with the occupier hands the tile back to its rightful owner rather
+than taking it. Water is taken only where a road or bridge crosses it; a naval row takes nothing. A
+nation ended by a war hands its occupied ground back to the rightful owners before its own ground
+passes; ground it was rightful owner of, held by another, stays with whoever holds it.
 
 ### Dispatches and the card
 
@@ -1758,8 +2003,7 @@ way the aftermath — who held the field, what it cost — can reach a surface a
 
 **`battle_phase`** is derived **once, in the world layer** (`read_battle_phase`), because two
 surfaces consume it and they must never disagree. Rounds are mechanically uniform; the phase is a
-*reading*: `opening` (the first batch), `committed` (after it — a statement about the withdrawal
-price, since by round 4 the per-round term alone has tripled), `crisis` (a swing of 150 or more
+*reading*: `opening` (the first batch), `committed` (after it), `crisis` (a swing of 150 or more
 across the batch, either side), `wavering` (a side's readiness at or below `wavering_readiness`, read
 against the parameter so the word stays true if it is tuned), `broke_off`, `concluded`. Later
 readings are the more urgent ones and win.
@@ -1774,10 +2018,8 @@ never disagree. No dispatch posts to a feed: the comms dock is retired (Ben, 202
 [`docs/ui/LAYOUT.md`](../ui/LAYOUT.md) § The comms dock is retired).
 
 **The battle card** (BL-469, battle card). The Selection element has a **battle kind**, dispatched
-ahead of province and kind resolution, with per-unit strength bars for both sides and the
-withdrawal price shown as its three separate terms. The quote comes from `quote_withdrawal()` —
-the resolver's own arithmetic, never recomputed in the card, because a player shown one number and
-charged another has been lied to about the only decision the fight contains. A crossed-blades
+ahead of province and kind resolution, with per-unit strength bars for both sides. It carries no
+press: a player leaves a battle by marching units away, and the card says so. A crossed-blades
 marker sits on the province anchor tile. See [`docs/ui/SELECTION.md`](../ui/SELECTION.md) § The
 battle element.
 
@@ -1843,12 +2085,13 @@ capital opens without a base for this reason or for want of any legal tile, and 
 
 **A major's opening army is fixed (Ben, 2026-11-02).** Every major opens with the same force,
 authored with its kit (`../generation/CORPORATION_GENERATION.md` § A major's opening kit). **It is
-four Rifle Infantry of 50 men, all at the capital post (Ben, 2026-11-22)**, on the class's base kit,
+four Rifle Infantry, 1000 men each, all at the capital post (Ben, 2026-11-22; the unit's size
+Ben, 2026-11-25)**, on the class's base kit,
 for every major alike. No border post is manned at the opening: a border is guarded by what a
 nation raises for it. The opening unit `seed_starting_military` raises is one of the four, not a
 fifth. (The Standard comparison kit keeps its earlier eight: two infantry, the artillery and the
-light armour at the capital, one unit each at the border posts in descending grudge order.) Its land pool opens holding **200 recruits**, about twelve months
-of one base. The army is equal; the threat each major faces is not, and that is the intended
+light armour at the capital, one unit each at the border posts in descending grudge order.) Its land pool opens holding **4000 recruits**, about twelve months
+of one base (Ben, 2026-11-25, scaling the 200 with the unit). The army is equal; the threat each major faces is not, and that is the intended
 asymmetry.
 
 **Taking a seat keeps the army (Ben, 2026-11-04).** A major's opening units are posted as garrisons
@@ -2137,18 +2380,26 @@ same order. B3: mutual hostility and four units open exactly one battle, and a s
 duplicate. B4: province and role order each change the stream. B5: no count goes negative and
 conservation is exact, per tick and end to end. B6: five ticks twice gives identical strengths and
 an identical `state_hash`. B7: the battle anchors on the defender's best tile, ties on ascending
-tile id. B8: a bogus or non-participant withdraw mutates nothing; a participant's request is
-honoured on the following day. B9: a unit in contact reads as in-battle and `march_unit` refuses
-it. B10–B11: a battle that fought emits a dispatch naming the fight, rounds/max and the stream
-seed; a concluded dispatch names who held the field after the record is gone. B12: the three
-withdrawal terms sum to the total and **the quote matches the charge**. B13: twin worlds emit
+tile id. B8: the retired withdraw verb is refused, the participant's own
+battle included, mutating nothing. B9: a unit in contact reads as in-battle, and a march that is no
+break-off is refused, mutating nothing. B27: an attacking unit marches out of a fight free, the
+battle concluding as withdrawn once its side is empty; one of two leaving leaves the fight going; a
+defender breaks off only onto its own ground, forfeiting the tile to the advance, which waits for it
+to walk off; a unit that broke off is barred from the battle's tile through a halt and a save, until
+a march arrives. B10–B11: a battle that fought emits a dispatch naming the fight, rounds/max and the stream
+seed; a concluded dispatch names who held the field after the record is gone. B12 retired with the
+priced withdrawal. B13: twin worlds emit
 byte-identical dispatch sequences and stay identical. B14: every phase produces a line. B18: a spent
-unit retreats one marchable tile and leaves the fight, losing morale. B19: the winner gains morale,
+unit retreats one marchable tile onto its own ground and leaves the fight, losing morale; the step
+is an order walked from the next day, refusing march and halt, saved, cleared on arrival (B18i-o);
+with one tile of its own behind it, that is the tile it takes (B18p); B18e-h: one walled in on
+every side loses every soldier where it stands, and the day's record counts them. B19: the winner gains morale,
 the loser loses it. B20: out of contact readiness climbs toward morale, never above it, and morale
 moves toward supply either way, a day's recovery at a time. B21: a world of fully supplied units
 at full readiness and morale hashes as it did; an unsupplied one moves. B22: a unit in two battles
 retreats once and pays the morale loss once; the battle pass itself recovers nothing, a day's recovery
-one step.
+one step. B26: the winner's advance waits for a retreating defender to walk off, attacks nothing,
+then takes the tile.
 
 **`unit_upkeep.cpp`** — the upkeep pass and derived strength. U1: the credit charge is exactly N ×
 the type's rate and nothing else in the budget moves; the goods debit is exactly N × each authored

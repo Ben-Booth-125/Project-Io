@@ -594,10 +594,9 @@ int astronaut_cap(const world& w, const station_params& stp, entity_id nation)
         if (bit == w.buildings.end())
             continue;
         const building_component& b = bit->second;
-        // Completed, running, staffed, and not on an occupied tile (MILITARY.md § Occupation).
+        // Completed, running and staffed (BL-1772: on taken ground it is the occupier's).
         if (b.type == building_type::astronaut_training_centre && b.ticks_remaining <= 0
-            && !b.decommissioned && !b.state_idle && b.workforce_assigned > 0.0f
-            && !w.tile_occupied(b.tile))
+            && !b.decommissioned && !b.state_idle && b.workforce_assigned > 0.0f)
             ++centres;
     }
     return static_cast<int>(std::min<int64_t>(centres * std::max(0, stp.astronaut_cap_per_centre),

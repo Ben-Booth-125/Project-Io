@@ -616,9 +616,11 @@ jurisdiction of law, its roads' network and the fronts, which re-derive. The los
 ground withdraw by the retreat rule. A white peace hands every occupied goal's holder back to its
 owner, and the occupying units withdraw the same way.
 
-**Occupation is not cession (Ben, 2026-11-05).** At war, marching past a front occupies ground and
-moves the front (`../military/MILITARY.md` § Occupation), but `tile_to_nation` still moves only at a
-peace that cedes the province. Occupation clears at peace.
+**Occupation moves the ground for the war (Ben, 2026-11-28).** At war, marching past a front occupies
+ground, and the tile passes to the occupier through the same transfer a cession uses
+(`../military/MILITARY.md` § Occupation), with its rightful owner remembered. At peace, a ceded
+province keeps its new owner and every other occupied tile goes home, buildings and all. The war score
+reads the province holder, never the tile, so occupying ground does not change the score's rules.
 
 **Who scores a war.** The player declares, answers and makes peace through the Diplomacy ledger. A
 rival declares, answers and makes peace under the stance grant (§ 1), on its standing terms. "Only

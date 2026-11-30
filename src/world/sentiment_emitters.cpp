@@ -1,4 +1,5 @@
 #include "sentiment_emitters.hpp"
+#include "unit_roster.hpp" // BL-1748: unit_reference_men
 
 #include "fronts.hpp"
 #include "modifier_set.hpp"
@@ -167,7 +168,7 @@ void emit_alarm_capability(world& w, const recipe_registry& reg)
         std::map<std::pair<entity_id, entity_id>, int64_t> men_at;
         for (const auto& [uid, u] : w.units)
             if (u.count > 0 && u.position != null_entity && is_nation(w, u.owner))
-                men_at[{ u.position, u.owner }] += u.count;
+                men_at[{ u.position, u.owner }] += unit_reference_men_milli(u) / 1000; // BL-1748
         // (observer, subject) -> men, ascending.
         std::map<std::pair<entity_id, entity_id>, int64_t> facing;
         // Inside the observer's ground: the tile's nation is the observer.

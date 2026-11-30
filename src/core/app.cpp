@@ -28,6 +28,7 @@
 #include "ui/corporation_dashboard.hpp" // nav slot 1, the four roll-ups (BL-248)
 #include "ui/convoys_ledger.hpp"
 #include "ui/military_ledger.hpp"
+#include "ui/battle_viewer.hpp" // BL-1750: the battle viewer popup, and the dispatches it reads
 #include "ui/diplomacy_ledger.hpp"
 #include "ui/space_ledger.hpp"
 #include "world/space_command.hpp" // apply_space_command — the Space ledger's presses
@@ -527,6 +528,7 @@ int app::run(autostart_mode autostart)
         {
             render();
             m_audio.set_bed(false);
+            m_audio.set_battle(0.f);
             m_audio_was_in_game = false;
             if (audio::cue_watch::generic_press_this_frame())
                 m_audio.request("ui_press", SDL_GetTicks());
@@ -633,9 +635,14 @@ int app::run(autostart_mode autostart)
             const long long into = static_cast<long long>(m_sim_loop.day_tick()) - base;
             if (into > 0)
             {
+                // BL-1750: the days' battle dispatches, so a battle the viewer is open on
+                // hands it its whole record when it concludes (and is erased).
+                std::vector<battle_dispatch> day_dispatches;
                 advance_quarter_to(m_world, m_registry,
                                    static_cast<int>(std::min<long long>(into, sim_loop::econ_tick_days)),
-                                   military_quarter_day_base(static_cast<int>(m_econ_steps)));
+                                   military_quarter_day_base(static_cast<int>(m_econ_steps)),
+                                   &day_dispatches);
+                ui::battle_viewer_note_dispatches(m_ui, day_dispatches);
             }
         };
         // Mirror the day tick onto the world BEFORE the day loop, so read-only UI
@@ -2214,6 +2221,7 @@ void app::step_economy()
     // report for the ledgers (their read slice is saved: save_game.hpp part 5).
     m_last_econ_report    = std::move(tick.report);
     m_last_corp_standings = std::move(tick.standings);
+    ui::battle_viewer_note_dispatches(m_ui, m_last_econ_report.battle_dispatches); // BL-1750: the step's catch-up days
     const auto& flows     = tick.flows;
 
     // Post-step presentation (BL-361: extracted to core/session_history.cpp): the
@@ -3216,6 +3224,9 @@ void app::render()
     // Space ledger — nav slot 9 (ledgers/space.md). Its presses queue on
     // m_ui.space.pending, sent below through apply_space_command.
     ui::draw_space_ledger(m_world, m_registry, m_ui, m_ui.show_space_ledger);
+    // The battle viewer (BL-1750; SELECTION.md § The battle viewer): a popup over the
+    // canvas, opened and closed by a press on the battle mark on the contact edge.
+    ui::draw_battle_viewer(m_world, m_registry, m_ui);
     // The unit designer (military.md § The designer): a full-canvas takeover the
     // Design tab's class rows and the unit card's type name open. Its picks draft;
     // Save queues `designer.pending`, sent below as `set_unit_design` — or, for an
@@ -3387,27 +3398,6 @@ void app::render()
     // and the second press resolves which neighbour. No player surface passes
     // `k_road_side_auto` any more; the guess it stood for is what made a tile the player was
     // building OUT of answer "this tile already has an equal or better road".
-    // BL-469: the battle card's Withdraw press. Deferred like every other press,
-    // because UI surfaces hold only `const world&` — and additionally because the
-    // request is HONOURED at the next tick boundary rather than applied here, so
-    // the withdrawal window stays a window (battle_system.cpp).
-    if (m_ui.construction.pending_withdraw_tile != null_entity)
-    {
-        corp_command cmd;
-        cmd.tick         = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp         = m_world.player_entity;
-        cmd.verb         = corp_verb::withdraw_from_battle;
-        cmd.tile         = m_ui.construction.pending_withdraw_tile; // the defended tile (2026-10-27)
-        cmd.counterparty = m_ui.construction.pending_withdraw_against;
-        const auto r = player_command(cmd);
-        m_ui.construction.last_message =
-            (r == corp_command_result::applied)
-                ? "Breaking off — it takes effect next tick."
-                : "Cannot break off from that battle.";
-        m_ui.construction.pending_withdraw_tile    = null_entity; // consume the request
-        m_ui.construction.pending_withdraw_against  = null_entity;
-    }
-
     if (m_ui.construction.pending_road_tile != null_entity)
     {
         const construction_result r = place_road(

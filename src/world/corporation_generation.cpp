@@ -3054,7 +3054,8 @@ void seed_starting_military(world& w, entity_id corp_id,
     // tuned one. The manpower-per-batch figure mirrors hire_unit's own
     // hire_batch_manpower constant (corp_command.cpp) so a starting unit
     // reads the same size as a player-hired one.
-    constexpr int starting_unit_manpower = 50;
+    // BL-1748: the class's establishment, as a muster raises (1000 men for infantry).
+    const int starting_unit_manpower = row_establishment(campaign_opening_unit_row());
     const entity_id unit_id = w.create_entity();
     // BL-459: no `strength` — it was a duplicate of `count` and is derived
     // now (unit_strength, unit_roster.hpp). BL-454's `muster_base` records
@@ -3069,6 +3070,7 @@ void seed_starting_military(world& w, entity_id corp_id,
         .muster_base = base_id,
         .establishment = starting_unit_manpower, // BL-1421: the HP bar's full mark
     };
+    w.units[unit_id].class_sized = true; // BL-1748: counted in its class's elements
 }
 
 } // namespace

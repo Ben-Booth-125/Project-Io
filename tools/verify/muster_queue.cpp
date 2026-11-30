@@ -129,10 +129,10 @@ int main()
         if (f.w.units.size() == 1)
         {
             const unit_component& u = f.w.units.begin()->second;
-            check(u.position == f.tile && u.owner == f.nation && u.type == levy && u.count == hire_batch_manpower
-                      && u.establishment == hire_batch_manpower && u.muster_base == f.base
+            check(u.position == f.tile && u.owner == f.nation && u.type == levy && u.count == row_establishment(levy)
+                      && u.establishment == row_establishment(levy) && u.muster_base == f.base
                       && u.readiness_permille == 1000 && u.morale_permille == 1000,
-                  "Q2b on the base's tile, the nation's, 50 men raised to 50, its muster base recorded");
+                  "Q2b on the base's tile, the nation's, raised at its class's establishment (BL-1748: 1000 men for a rifle unit), its muster base recorded");
         }
     }
 

@@ -8673,6 +8673,885 @@
      "verified": "2026-11-14"
     }
    ]
+  },
+  {
+   "brief": "land-unit-establishment",
+   "title": "BL-1748 - Land units sized by class (MILITARY.md § The unit model)",
+   "difficulty": 3,
+   "importance": "A",
+   "evaluated_difficulty": 3,
+   "status": "complete",
+   "written": "2026-11-25",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A land unit's establishment, sub-units and recruits per element are its land class's (MILITARY.md § The unit model table); a hire, a muster, an opening unit and a garrison raise it full.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "muster_queue Q2b (a muster raises its class establishment, flagged); recruits_harness R4b (hire = establishment x recruits per element); save_roundtrip PK; capital_military_base totals identical to baseline over 28 seeds (garrisons class-sized, 649 chest cuts as before).",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R2",
+     "text": "A full unit of any class costs per month exactly what a 50-man unit of its row did: credit upkeep, rations, ordnance, fuel and kit fills, refill kit and the Logistic Points of supply and refill, read through reference men.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "unit_upkeep U15a-c: a full class-sized unit of every land class draws the credits and goods, and has the strength, of a 50-man unit of its row; half strength draws half. U14a/b fail identically on the baseline (pre-existing).",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R3",
+     "text": "A hire spends establishment x recruits-per-element from the land pool and is refused before money moves when short; a base makes 1000 land recruits a quarter; the opening pool is 4000; a refill draws an element's recruits per element regained.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "recruits_harness all pass (R4 hire spends and refuses before money moves, R11 refund, R12 sea pool untouched); land_per_base 1000 and the 4000 opening pool in economy.lua / world_gen.lua.",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R4",
+     "text": "The land round fights in reference men: two full units of any classes fight the battle two 50-man units of those rows fought (same days, same readiness curve), and losses land as elements; a combatant with no establishment set fights exactly as before (every existing harness row unchanged).",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness 55/55: C1-C8 unchanged (no establishment recorded fights exactly as before), C9 per class: same end, same day within two, same share left within 4/100, exact at establishment 50. war_harness, tile_contact, unit_march, fronts, army_groups all pass.",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R5",
+     "text": "Damage from outside the round (air strike, missile, artillery bombardment) removes reference men converted to the target's elements.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "artillery_harness and missile_harness all pass; air_combat_harness fails the same 9 AI rows as the baseline, none new. Losses reported to sentiment and war exhaustion are reference men (sentiment_harness, war_join_harness pass).",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R6",
+     "text": "v102 saves which land units count their class's elements (class_sized); a v101 stream reads with none, each unit counting reference men and so fighting and costing exactly as it did; the recruit pools are not scaled (NR-1277 item 9); save round trip and determinism hold.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "save_roundtrip PK (flag round-trips, moves state_hash, v101 strict prefix reads unflagged, malformed section refused whole) plus every prefix-sum harness (base, prospecting, space_*, station, province_names, carried_supplies) pass; world_determinism passes; refit_units, unit_designs (baseline U5g only) pass.",
+     "verified": "2026-11-25"
+    },
+    {
+     "id": "R7",
+     "text": "Every surface that prints a land unit's count names its element (men, tanks, guns, launchers), and the military ledger's recruit refusal reads the new numbers.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "GUI builds (build_app.bat BUILD_OK). Live click on the unit card, group element and military ledger owed: the element nouns are untested in the running app. LIVE CLICK PASSED 2026-11-27 (Ben, release build, seed 22 folded save): unit men in thousands, sub-unit splits by class.",
+     "verified": "2026-11-25"
+    }
+   ]
+  },
+  {
+   "brief": "subunit-battles",
+   "title": "BL-1749 - Sub-unit battles (MILITARY.md § Battles, Sub-units; the length ladder)",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "open",
+   "written": "2026-11-25",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Sub-units change nothing in the day's totals: every unit's men and readiness, and each side's readiness, equal the battle without them, every day.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10a at 1:1, 1.5:1, 2:1 and 3:1, day by day, exact.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R2",
+     "text": "Inside a unit the damage lands in line order: readiness and deaths front first, a sub-unit at zero falls back, a unit is spent exactly when its line is empty; recovery rallies the rearmost fallen-back first; a refit fills the emptiest; out of contact the sub-units level. Conservation exact.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10b-k (conservation, front first, spent iff empty, rally, refit, overrun, per-element deaths, initial split); move_by_days D6d (units leave in step) and D6e (levelled out of contact).",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R3",
+     "text": "Each battle keeps one record per day fought (every unit's sub-units, each side's readiness), saved; a concluded battle's dispatch carries it, a live one's carries none.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "move_by_days D6c through the daily military pass; save_roundtrip PL.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R4",
+     "text": "v103 saves the sub-units and the day records; v102 is the strict prefix and reads with neither; a malformed record refuses the stream whole; the sub-units move state_hash, the record does not.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "save_roundtrip PL (round trip by value, hash, prefix, five refusals) and PJ/PK/PH with the new section; every prefix-sum harness (base, carried_supplies, prospecting, province_names, space_assets, space_convoy, space_units, station) passes.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R5",
+     "text": "The length ladder: parity about 50 days, 1.5:1 about 90 (the longest), 2:1 about 30, 3:1 about 15, falling steadily above 1.5:1.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "rout_ratio 1500 -> 3000. C4 sweep: 51, 72, 92, 49, 35, 27, 23, 18, 14 (1:1 to 3:1 by 0.25); C4 TARGET rows pass; C7 3:1 fed 14 days; move_by_days D6a/b pass. C5 (a mountain costs more men) fails, held for Ben (NR-1277 item 12).",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R6",
+     "text": "Determinism holds and the Era -1 resolver is untouched.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "world_determinism passes. history_sim_harness fails R3a2/R3a3, identically on the HEAD baseline (pre-existing; the Era -1 resolver is not touched). nation_tech R0h pacing fails as on the baseline.",
+     "verified": "2026-11-26"
+    }
+   ]
+  },
+  {
+   "brief": "battle-viewer",
+   "title": "BL-1750 - Battle viewer; an attack never sets out (SELECTION.md § The battle viewer; MILITARY.md § Marching, § Battles 'The field')",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "complete",
+   "written": "2026-11-26",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "An attack never sets out: the battle opens on the day the next hop holds the hostile stack, the attacker on its own tile with nothing banked toward it, and it stands there for the whole fight.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "move_by_days D6f, D6g.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R2",
+     "text": "The advance is a march: the winning stack is given the one hop onto the field, walks none of it that day, and walks it at its class's pace from the next (a contested landing still comes ashore at once).",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "move_by_days D6h, D6i; tile_contact T9b, T9b2; battle_engagement B23b/i/j re-scoped to the hop order.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R3",
+     "text": "The day record carries the dug-in flag (the round's own test) and each side's men lost (the resolver's count), saved in v103 and refused whole when malformed.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "move_by_days D6j, D6k; save_roundtrip PL (round trip, two new refusals).",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R4",
+     "text": "The glide never sets out toward a contested hop, and a glide that stops short eases back to its tile.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Built (owners_on/foreign_on skip a contested hop; s_glide_ease eases a stopped glide back). Live check owed: Ben declined computer-use access 2026-11-26. LIVE CLICK PASSED 2026-11-27 (Ben, release build, seed 22 folded save): the attacker held its tile, no glide toward the contested hop.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R5",
+     "text": "The battle mark draws at the midpoint of the attacker-defender edge, one per battle; a press selects the battle and toggles the viewer on the player's own fight; a rival's opens the card alone.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "scripts/verify/battle_viewer.lua (mark off the tile centre, press opens, second press closes, third reopens) passes 2026-11-26: mark 28.9 px off the defended centre; the popup opens beside the mark so the re-press reaches it. Live click owed. LIVE CLICK PASSED 2026-11-27 (Ben, release build, seed 22 folded save): the edge mark opened the viewer beside it; a second press closed it.",
+     "verified": "2026-11-26"
+    },
+    {
+     "id": "R6",
+     "text": "The viewer: header, the two sides' sub-unit blocks in three states, the timeline with both readiness curves and dug-in shading, play 1 or 5 days/s, step, scrub, the figures with quote_withdrawal; replays the record; a concluded fight stays open on its last day.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "scripts/verify/battle_viewer.lua captures battle_viewer_mid (day 6 of 6, one sub-unit fallen back) and battle_viewer_concluded (day 60 of 60, Ended line, all ten fallen back) inspected 2026-11-26. Live click (open, scrub, close by re-press) owed. LIVE CLICK PASSED 2026-11-27 (Ben, release build, seed 22 folded save): header, sub-units, readiness curves, dug-in shading, scrub, play and step.",
+     "verified": "2026-11-26"
+    }
+   ]
+  },
+  {
+   "brief": "subunit-targeting",
+   "title": "BL-1752 - Sub-unit targeting: drawn targets, a fallen-back sub-unit neither fires nor is fired at (MILITARY.md § Battles, 'Sub-units')",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A fallen-back sub-unit fires nothing and is not fired at while its side holds a line; a side whose whole line has fallen back breaks that day.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10c (fallen-back untouched while a line stands), C10l (half the line out deals less, and some), C10d (spent exactly when the line is empty).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R2",
+     "text": "Each shot draws its target off the battle's seed, round, side and shooter: the same battle lands on the same sub-units every time, another seed spreads it elsewhere, and a world replays byte-identically.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10e, C10e2, C10c2 (the shots spread across the line); world_determinism all pass; save_roundtrip all pass (no new state: the draw reads stream_seed).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R3",
+     "text": "Conservation is exact: a unit's elements are its sub-units', its readiness their reading, and men removed equal the losses reported.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10b; battle_engagement_harness B5a-c.",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R4",
+     "text": "The target lengths hold with ten sub-units a unit: parity 30-60 days, 2:1 about 30, 3:1 about 15.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10a TARGET: parity 51, 1.5:1 91, 2:1 34, 3:1 13 days (after the cold review's reference-men weighting); C4 TARGET rows unchanged; move_by_days all pass. No retune needed.",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R5",
+     "text": "Recon still decides what lands: a blind attack lands nothing on day 1, and a stealthier unit is hit less.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "land_recon_harness all pass (R2b, R6c: 4094 plain vs 3597 in plates).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R6",
+     "text": "The battle viewer shows the spread: part-spent sub-units across a unit, not a front-first wall.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "scripts/verify/battle_viewer.lua passes on the rebuilt app 2026-11-27: battle_viewer_concluded shows the defender's ten sub-units each part-spent (the spread) and the attacker's line all fallen back, concluded after 43 days. Live click owed."
+    }
+   ]
+  },
+  {
+   "brief": "battle-join-flank",
+   "title": "BL-1753 - Battles take joiners; two edges flank; a unit fights in several battles (MILITARY.md § Battles)",
+   "difficulty": 3,
+   "importance": "A",
+   "evaluated_difficulty": 3,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "An attacker ordered onto a tile its nation is already fighting over joins that battle and its attacking stack, opening no second battle.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "battle_engagement_harness B24a, B24g (a stack beside the tile from the opening day joins the attacking stack when ordered in; cold review); B3a-b (the pair rule) unchanged.",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R2",
+     "text": "A defending-nation unit arriving on the defended tile joins the defence.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "battle_engagement_harness B24b; B24h (a spent defender pinned on the tile is not drawn back in; cold review).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R3",
+     "text": "While the attack holds two or more edges, the defender loses 30% more readiness to the same fire, and no more men; it does not stack.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C10m (x1.299), C10n (men equal over five days); battle_engagement_harness B24c through run_battles (18 vs 23 a day).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R4",
+     "text": "A unit already fighting that is attacked fights both battles; its one set of sub-units carries the wear of each.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "battle_engagement_harness B24d (defender in two), B24e (an attacker attacked on its own tile), B24f (982 in one battle vs 965 in two).",
+     "verified": "2026-11-27"
+    },
+    {
+     "id": "R5",
+     "text": "In the live app a late joiner appears in the viewer mid-fight, and a flanked fight reads faster on the defender's curve.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Live click owed."
+    }
+   ]
+  },
+  {
+   "brief": "battle-viewer-smoke",
+   "title": "BL-1754 - Battle viewer: larger sub-unit tiles and a hit's smoke (SELECTION.md § The battle viewer)",
+   "difficulty": 2,
+   "importance": "B",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Sub-unit tiles fill a fifth of the side's width, 34 to 64 px, and the viewer still opens beside its mark.",
+     "kind": "visual",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "scripts/verify/battle_viewer.lua passes on the rebuilt release app; battle_viewer_mid.png shows 46 px tiles at 1280 x 720, five to a row on each side."
+    },
+    {
+     "id": "R2",
+     "text": "A sub-unit that lost readiness or men since the day before puffs smoke from its bottom-right corner when that day comes up; one untouched shows none.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "battle_viewer_mid.png shows the puffs' first frame (embers on sub-units that lost men, none on others); the animation itself needs a live click."
+    }
+   ]
+  },
+  {
+   "brief": "no-rout-term",
+   "title": "BL-1755 - Retire the rout term (MILITARY.md § Battles)",
+   "difficulty": 2,
+   "importance": "A",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "No term raises a day's damage by the ratio of the sides' hits: every day's damage is scaled by day_damage_permille alone.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "rout_ratio_permille and rout_cap_permille deleted; day_scaled takes the landed hits and the params only, so nothing can read a ratio."
+    },
+    {
+     "id": "R2",
+     "text": "The length targets still hold: parity 30-60 days, 2:1 about 30, 3:1 about 15, falling steadily above 1.5:1.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "campaign_battle_harness C4/C7/C10a TARGET rows pass: parity 51, 1.5:1 92, 2:1 35, 3:1 17 days (13 with the rout term). world_determinism, save_roundtrip, move_by_days, battle_engagement, tile_contact, fronts, sea_theatre, war_fix, unit_march, land_recon, artillery all pass; war_harness passes with F1e restated (its counterfactual leaned on the rout term killing a lone defender; spent, he now falls back inside the province, so it reads that the battle ran and broke him). Pre-existing, unchanged: campaign_battle C5 (held, NR-1277), war_bodies W6p.",
+     "verified": "2026-11-27"
+    }
+   ]
+  },
+  {
+   "brief": "battle-viewer-live",
+   "title": "BL-1756 - Battle viewer is live only (SELECTION.md § The battle viewer)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "The viewer opens on today's record, follows each new day, and keeps the whole fight's readiness curves on its timeline; it has no scrub, step or play.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "battle_viewer.lua passes on the rebuilt release app; battle_viewer_concluded.png shows no scrub/step/play controls and the 60-day history on the timeline. Live click owed."
+    }
+   ]
+  },
+  {
+   "brief": "no-battle-recovery",
+   "title": "BL-1757 - Readiness recovers only out of a battle (MILITARY.md § Battles)",
+   "difficulty": 2,
+   "importance": "A",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "No readiness is regained inside a battle, dug in or not; out of contact recovery is unchanged; carried stocks still refill daily in a fight.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "The recovery is deleted (no field, param or predicate left to read); stocks_after_day is untouched. move_by_days D13 (readiness recovers out of contact, not in it) and land_recon R9b (a hungry side breaks first) pass; R9a, the recovery's own rate row, retired with it."
+    },
+    {
+     "id": "R2",
+     "text": "The length targets hold without a retune: parity 30-60 days, 2:1 about 30, 3:1 about 15; two fed equal sides now fight it out.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "campaign_battle C4/C10a unchanged (parity 51, 2:1 35, 3:1 17; the sweeps already ran without recovery); C7 restated: equal fed sides break on day 51; move_by_days D6a restated: fed parity fought out in 36 days through the daily pass; D6k reads the dug-in days while the fight runs. world_determinism, save_roundtrip, battle_engagement, tile_contact, fronts, sea_theatre, war, war_fix, unit_march, artillery pass. Pre-existing, unchanged: campaign_battle C5, war_bodies W6p."
+    }
+   ]
+  },
+  {
+   "brief": "war-fixture",
+   "title": "BL-1758 - The saturated-front scenario (verify.war_fixture, war_saturated.lua)",
+   "difficulty": 2,
+   "importance": "B",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "The fixture stages a war between the player and its neighbour with both sides raised in every land class, assigned and pushing, and returns no position.",
+     "kind": "visual",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "war_saturated.lua on seed 22: declare and answer applied; 30 units a side (5 each of infantry, motorised, mechanised, armour, light armour, artillery), all assigned, 2 fronts pushing; 63 units on fronts at day 45; war_saturated_front.png and three viewers (days 13, 11, 13) captured."
+    },
+    {
+     "id": "R2",
+     "text": "war_saturated.iosave loads in the live app and the war plays on.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Live look owed."
+    }
+   ]
+  },
+  {
+   "brief": "encircled-loss",
+   "title": "BL-1759 - An encircled loser loses every soldier (MILITARY.md § Battles, Retreat)",
+   "difficulty": 2,
+   "importance": "A",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A beaten unit with no tile to fall back to loses every soldier where it stands; its men are counted in the day's record and the sentiment note; a unit in the surf is never encircled.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B18e-h: an attacker walled in by water on every other side leaves the fight without moving, count 0, and the day's attacker_lost grows. B18a-d (an open retreat) unchanged."
+    },
+    {
+     "id": "R2",
+     "text": "No other battle behaviour moves; determinism and the save hold.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "campaign_battle (but C5, pre-existing NR-1277), save_roundtrip, move_by_days, tile_contact, fronts, sea_theatre, war_bodies (but W6p, pre-existing), war_fix, unit_march, war, land_recon, artillery, world_determinism and battle_engagement all pass."
+    }
+   ]
+  },
+  {
+   "brief": "war-line-at-declaration",
+   "title": "BL-1760 - The saturated front stands as the war is declared (verify.war_fixture)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Both sides' units stand on their front's hold slots at declaration, and the scenario saves at day 0.",
+     "kind": "visual",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "war_saturated.lua on seed 22: 30 a side raised, assigned and placed (6 classes x 5), 1 front each, pushes 2; saved at 1960 Jan 1st; war_saturated_front.png shows the two lines along the border."
+    },
+    {
+     "id": "R2",
+     "text": "war_saturated.iosave loads in the live app and the war plays on from day 0.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Live look owed."
+    }
+   ]
+  },
+  {
+   "brief": "push-keeps-line",
+   "title": "BL-1761 - A push keeps its line (MILITARY.md § Fronts)",
+   "difficulty": 2,
+   "importance": "A",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Each pushing unit targets only the tiles of its own lane; every candidate is in some lane.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "fronts F15a-b: with one empty tile in unit 0's lane, unit 0 takes it and unit 1 stays in its lane (the old rule sent both; F15b fails under it)."
+    },
+    {
+     "id": "R2",
+     "text": "A push targets only ground touching at least 2 tiles its nation controls, unless no target on the front is.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "fronts F15c-d: past an occupied tip, no target lies beyond it, for the step and for the rival's reading; F15e-f: 20 days into empty ground, 0 unit-days on unsupported ground and still to row 5; F15g: through a one-tile gap in a held row, 0 unit-days past it (the old rule: 22 past, 9 unsupported)."
+    },
+    {
+     "id": "R3",
+     "text": "Nothing else moves; the scenario's line holds together.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "Pass: fronts, corp_ai_predictive, front_scorer_timing, carried_supplies, move_by_days, sea_theatre, tile_contact, war_fix, war, artillery, battle_engagement, world_determinism, save_roundtrip. Same as at HEAD: terrain_class T7b/T10e/T10f, corp_ai BL-202/BL-1395, war_bodies W6p. ai_skill fails its golden net-worth band; its HEAD baseline timed out, and it runs no war, so no push. war_saturated run 30 days: one front, both lines whole, fights along the border."
+    }
+   ]
+  },
+  {
+   "brief": "rival-push-waves",
+   "title": "BL-1762 - A rival pushes in waves (AI_OPPONENT.md § 11, the fronts grant)",
+   "difficulty": 2,
+   "importance": "B",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A rival starts a push only with its line rested (>= 750 permille of its recoverable ceiling) and keeps one until the line's mean readiness falls under 400.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "fronts F16a-d: F8h's front pushes fresh; worn to 300 it does not start (the wave tally counts the rest, so the gate held it, not the 3:2); a stored push keeps going at 600 and stops at 300."
+    },
+    {
+     "id": "R2",
+     "text": "Nothing else moves.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "Pass: fronts, corp_ai_predictive, front_scorer_timing, war, war_fix, world_determinism, save_roundtrip. corp_ai fails BL-202/BL-1395 as at HEAD. war_saturated run 60 days: days 0-30 as before (both lines start rested); by day 60 the line has broken in two places and the player holds 5 fronts - the advance after a won battle is not bound by the supported-ground rule."
+    }
+   ]
+  },
+  {
+   "brief": "advance-supported",
+   "title": "BL-1763 - A front unit's advance takes only supported ground (MILITARY.md § Battles, The field)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A unit assigned to a front that wins onto a tile touching fewer than 2 tiles its nation controls does not advance; supported, it does; a hand march advances as before.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B25a-c: hand march won/took 1/1; front unit unsupported 1/0; front unit supported 1/1. Pass: fronts, war, war_fix, sea_theatre, tile_contact, move_by_days, corp_ai_predictive, world_determinism, save_roundtrip; war_bodies W6p as before."
+    },
+    {
+     "id": "R2",
+     "text": "The scenario's line no longer breaks.",
+     "kind": "headless",
+     "status": "failed",
+     "verified": "2026-11-27",
+     "evidence": "war_saturated run 60 days is identical with and without the rule (29 vs 34 units, 5 player fronts at day 60): the advance is not what breaks this line. The cause is untraced."
+    }
+   ]
+  },
+  {
+   "brief": "battle-fought-sound",
+   "title": "BL-1764 - A longer cue while a battle is fought (SOUND.md § 3)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "battle_begin is gone; battle_fought plays while the player's battle is on the canvas with time running, every 5 s; won and lost are silent.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Release build passes and loads the cue table. A live listen is owed."
+    }
+   ]
+  },
+  {
+   "brief": "faster-recovery",
+   "title": "BL-1765 - Faster recovery out of battle (MILITARY.md § The parameters)",
+   "difficulty": 1,
+   "importance": "A",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Out of contact, readiness regains 200 a day and morale moves 25 a day toward supply.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "Pass: move_by_days, land_recon, war, war_fix, fronts, tile_contact, sea_theatre, artillery, carried_supplies, corp_ai_predictive, world_determinism, save_roundtrip; battle_engagement B21b restated against the parameter (it named the old step, 990). Pre-existing: campaign_battle C5, war_bodies W6p. war_saturated 60 days: the player keeps 32 units (29 at the old rates), 20785 men to 28528."
+    }
+   ]
+  },
+  {
+   "brief": "retreat-walks",
+   "title": "BL-1766 - A beaten unit falls back onto its own ground, walked (MILITARY.md § Battles, Retreat)",
+   "difficulty": 2,
+   "importance": "B",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A retreat takes only a tile its nation controls; with none it is encircled.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B18i, B18p, B18e-h; tile_contact T11a; war_fix W4b."
+    },
+    {
+     "id": "R2",
+     "text": "The step is an order walked from the next day; while walking the unit takes no march, halt or front order and joins no fight beside it; it clears on arrival; the flag round-trips the save.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B18j-o (1 day's walk for infantry), B22; tile_contact T9d/T9d2. move_by_days D6i (the winner steps on the day after the defender walks off). war_bodies W6d (its advance given march days to settle)."
+    },
+    {
+     "id": "R3",
+     "text": "The winner's advance waits for a retreating unit to walk off, attacking nothing, then takes the tile.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B26a-f; tile_contact T9b2. Pass: fronts, war, war_fix, war_bodies (W6p fails as at HEAD), sea_theatre, tile_contact, move_by_days, unit_march, land_recon, artillery, corp_ai_predictive, world_determinism, save_roundtrip; campaign_battle C5 as at HEAD. war_saturated 60-day watch: units 31 vs 31 at day 60, 4 player fronts (5 before)."
+    },
+    {
+     "id": "R4",
+     "text": "In play, a beaten unit is seen walking back and cannot turn round onto the tile it lost.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live look is owed."
+    }
+   ]
+  },
+  {
+   "brief": "gunfire-layer",
+   "title": "BL-1767 - Continuous gunfire while battles are fought (SOUND.md § 3)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "While the battle viewer is open on a live battle with time running, gunfire plays continuously, without a repeating clip or a drum-like body, and not on the main map alone; it fades out when the viewer closes or the fighting stops.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Ben listened 2026-11-27 and preferred it; asked for viewer-only and more bursts and artillery. Release build owed after the change, and a second listen."
+    }
+   ]
+  },
+  {
+   "brief": "battle-break-off",
+   "title": "BL-1768 - A unit breaks off a battle by marching away (MILITARY.md § Battles, Breaking off)",
+   "difficulty": 2,
+   "importance": "B",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A unit in a battle may march away, free: an attacker anywhere but the defended tile, a defender only by a first step onto its own ground; it leaves the fight at once.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B27a-c, B27e, B27m-n, B9."
+    },
+    {
+     "id": "R2",
+     "text": "One unit leaving leaves the rest fighting; a side with none left concludes as withdrawn at no price; a defender gone forfeits the tile to the attacker's advance.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B27d, B27k-l, B27o-q."
+    },
+    {
+     "id": "R3",
+     "text": "A unit that broke off may take new orders but never back onto the battle's tile, through a halt and a save, until a march arrives.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B27f-j. Pass: battle_engagement, tile_contact, save_roundtrip, world_determinism, move_by_days, fronts, sea_theatre, war_fix, unit_march, war, land_recon, artillery, corp_ai_predictive; war_bodies W6p and campaign_battle C5 as at HEAD. The 60-day watch is unchanged (no AI marches a unit out of a fight)."
+    },
+    {
+     "id": "R4",
+     "text": "In play, a right-click march on a unit in battle breaks it off, and the viewer shows the side leaving.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live click is owed."
+    }
+   ]
+  },
+  {
+   "brief": "withdraw-retired",
+   "title": "BL-1769 - The priced Withdraw is retired (MILITARY.md § Battles)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "withdraw_from_battle is refused for every request, a participant's own included, and mutates nothing.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "battle_engagement B8; tile_contact T12."
+    },
+    {
+     "id": "R2",
+     "text": "Nothing else changes: saves round-trip, worlds stay deterministic, the battle, war and front harnesses pass as at HEAD.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "Pass: battle_engagement, tile_contact, sea_theatre, war_fix, unit_march, save_roundtrip, world_determinism, war, fronts, move_by_days; campaign_battle C5 and war_bodies W6p as at HEAD. Release build clean; war_saturated scenario 0 failures."
+    },
+    {
+     "id": "R3",
+     "text": "In play the battle card has no Withdraw press and says to march units away; the viewer shows no price.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live look is owed."
+    }
+   ]
+  },
+  {
+   "brief": "surf-back-aboard",
+   "title": "BL-1770 - A unit in the surf breaks off by marching back aboard (MILITARY.md § Sea, landings)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A surf unit's march onto its own water while it fights applies: it leaves the fight free and goes back aboard with every man; any other march in the surf is refused, mutating nothing.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-27",
+     "evidence": "sea_theatre L27-L27f. Pass: sea_theatre, battle_engagement, tile_contact, unit_march, war, world_determinism, save_roundtrip; the canvas and verb objects compile in release."
+    },
+    {
+     "id": "R2",
+     "text": "In play, a right-click on the surf units' own water reads 'break off, back aboard' and sends them aboard.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live click is owed."
+    }
+   ]
+  },
+  {
+   "brief": "unit-sighting",
+   "title": "BL-1771 - A sighted rival shows its condition (ledgers/military.md § The stat grid)",
+   "difficulty": 1,
+   "importance": "B",
+   "evaluated_difficulty": 1,
+   "status": "open",
+   "written": "2026-11-27",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A rival with a player unit beside it, or in battle with one, shows HP, readiness and morale and its design stats; its stocks read a dash; an unseen rival reads a dash in every cell.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "stat_grid.lua 2, 2b, 2c: 12 rows PASS on the release build (captures stat_grid_rival_sighted, stat_grid_rival_seen). The script then errors in its later stack section: a fixture military base stalls in construction (lib.lua:298, BL-1066), which this item does not touch; not re-run at HEAD."
+    },
+    {
+     "id": "R2",
+     "text": "In play, selecting an enemy unit beside one of yours shows its strength, readiness and morale.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live click is owed."
+    },
+    {
+     "id": "R3",
+     "text": "A seen rival's map counter draws its HP and readiness bars; an unseen rival's draws none.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "stat_grid_rival_sighted capture shows the rival counter barred (2026-11-28); a live look is owed."
+    }
+   ]
+  },
+  {
+   "brief": "occupier-owns-ground",
+   "title": "BL-1772 - Taken ground belongs to the occupier for the war (MILITARY.md § Occupation)",
+   "difficulty": 3,
+   "importance": "A",
+   "evaluated_difficulty": 3,
+   "status": "open",
+   "written": "2026-11-28",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "An occupied tile passes to its occupier through the cession's transfer - buildings, track, tile lists - with its rightful owner remembered; a rightful owner re-entering frees it.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-28",
+     "evidence": "fronts F11a-q, F14, F15; war_fix W4a/W4c; sea_theatre L21-L23 (2026-11-28)"
+    },
+    {
+     "id": "R2",
+     "text": "Buildings on taken ground work for the occupier: production, research, musters; the rightful owner's musters at a captured base drop.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-28",
+     "evidence": "war_fix W3a-f (research, musters, production for the occupier) (2026-11-28)"
+    },
+    {
+     "id": "R3",
+     "text": "At peace every occupied tile not ceded goes home with every building on it; the occupier's units walk off it.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-28",
+     "evidence": "fronts F11p; war_fix W5a-g (ground and defend orders at peace) (2026-11-28)"
+    },
+    {
+     "id": "R4",
+     "text": "The occupation record round-trips the save (v104); a v103 stream's occupation is moved to its occupier on read.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-11-28",
+     "evidence": "fronts F11i-n, F11r (v103 read: owners, buildings, front keys, orders); save_roundtrip PG/PH/PJ/PL; war_bodies W9b (2026-11-28)"
+    },
+    {
+     "id": "R5",
+     "text": "In play, an army pushing into enemy ground stays fed on the occupied roads, captured buildings show as the occupier's, and the occupier can build there.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live look is owed."
+    }
+   ]
+  },
+  {
+   "brief": "war-stations",
+   "title": "BL-1773 - A rival at war lays truck stations behind its armies (AI_OPPONENT.md § 11)",
+   "difficulty": 2,
+   "importance": "A",
+   "evaluated_difficulty": 2,
+   "status": "open",
+   "written": "2026-11-28",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A non-player nation at war lays the hub chain to its worst-fed land army on ground it holds, own or occupied, and once the hubs stand the army is fed in full.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "corp_ai_harness WH1, WH2, WH9 PASS (2026-11-28)."
+    },
+    {
+     "id": "R2",
+     "text": "Never for the player's nation, never at peace or in the settle, never on ground it does not hold; a treasury short of the prefix's capex lays nothing and moves nothing; no new chain while a hub of its own builds on the body.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "corp_ai_harness WH3-WH6, WH8 PASS (2026-11-28)."
+    },
+    {
+     "id": "R3",
+     "text": "Deterministic: identical scenes lay identical chains, and the census reads the same campaign with the pass off as before it.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "WH7 PASS. rival_march_census, 16 seeds x 20 quarters, pass on vs --no-war-hubs: every seed reads the same but seed 13, where the one chain laid leaves one fewer unit starved (men lost 37980 -> 36926)."
+    },
+    {
+     "id": "R4",
+     "text": "In play, an AI pushing into taken ground is followed by stations that keep it fed.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "A live look on the war save is owed."
+    }
+   ]
   }
  ]
 }

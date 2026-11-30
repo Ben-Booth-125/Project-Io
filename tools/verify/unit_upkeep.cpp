@@ -1425,6 +1425,56 @@ void u14_refit_conserves()
 
 } // namespace
 
+// BL-1748 (MILITARY.md § The unit model, "Only the people grow"): a full unit of any class,
+// counted in its class's elements, costs exactly what a 50-man unit of its row did - its
+// credit upkeep, its goods, its strength - and a half-strength one half of that.
+void u15_class_sized_costs_as_fifty()
+{
+    std::printf("\n-- U15 a class-sized unit costs as the old 50 did (BL-1748) --\n");
+    unit_upkeep_params p;
+    p.credits_per_head           = 2.0f;
+    p.credits_per_head_per_power = 0.001f;
+    p.goods_per_head[static_cast<std::size_t>(resource_type::ordnance)] = 0.5f;
+    fixture f = make_fixture();
+    bool same = true, half = true, strength = true, any = false;
+    for (int c = 0; c < land_class_count; ++c)
+    {
+        const land_class cls = static_cast<land_class>(c);
+        if (cls == land_class::none) continue;
+        const int row = modern_row_for(cls);
+        if (row < 0) continue;
+        any = true;
+        const int est = land_class_size_of(cls).establishment;
+        unit_component old{};
+        old.type = static_cast<uint16_t>(row); old.owner = f.corp; old.position = f.base;
+        old.count = k_reference_men; old.establishment = k_reference_men;
+        old.supply_factor_permille = 1000;
+        unit_component sized = old;
+        sized.class_sized = true; sized.count = est; sized.establishment = est;
+        unit_component halfu = sized;
+        halfu.count = est / 2;
+        const unit_upkeep_draw a = resolve_unit_upkeep(old, p), b = resolve_unit_upkeep(sized, p);
+        const unit_upkeep_draw h = resolve_unit_upkeep(halfu, p);
+        bool g_same = true, g_half = true;
+        for (std::size_t r = 0; r < resource_count; ++r)
+        {
+            g_same = g_same && near(a.goods[r], b.goods[r], 1e-4f);
+            g_half = g_half && near(h.goods[r], a.goods[r] * static_cast<float>(est / 2) / static_cast<float>(est), 1e-4f);
+        }
+        std::printf("      %-6d %4d elements: credits %.3f / %.3f, half %.3f\n", row, est, a.credits, b.credits, h.credits);
+        same = same && near(a.credits, b.credits, 1e-4f) && g_same && a.any_goods == b.any_goods;
+        half = half && near(h.credits, a.credits * static_cast<float>(est / 2) / static_cast<float>(est), 1e-4f) && g_half;
+        f.w.units.clear();
+        const entity_id ua = f.w.create_entity(); f.w.units[ua] = old;
+        const entity_id ub = f.w.create_entity(); f.w.units[ub] = sized;
+        strength = strength && unit_strength(f.w, f.w.units.at(ua)) == unit_strength(f.w, f.w.units.at(ub));
+    }
+    check(any, "U15 anchor: the roster fields a modern row of every land class");
+    check(same, "U15a a full class-sized unit draws the credits and goods a 50-man unit of its row did");
+    check(half, "U15b a half-strength one draws half");
+    check(strength, "U15c and its derived strength is the 50-man unit's");
+}
+
 int main()
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0); // every row reaches the log, even before a crash
@@ -1450,6 +1500,7 @@ int main()
     (void)&u12_fed_every_tick_beside_a_full_shelf;
     (void)&u13_known_cost_at_k0;
     u14_refit_conserves(); // BL-1423
+    u15_class_sized_costs_as_fifty(); // BL-1748
 
     std::printf("\n=== %d passed, %d failed ===\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;

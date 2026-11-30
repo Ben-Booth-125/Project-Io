@@ -1041,7 +1041,8 @@ bool march_glide_point(const world& w, const recipe_registry& reg, const unit_co
 ///
 /// @param day_tick the day the battles this pass opens are stamped with (their stream
 ///        seed folds it); < 0 reads `w.current_day_tick`.
-unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tick = -1);
+unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tick = -1,
+                               const std::vector<entity_id>* hold_today = nullptr);
 
 /// BL-1445 (Ben, 2026-10-28; MILITARY.md § Upkeep, "Supply is drawn where the unit
 /// stands"): the QUANTITY of a unit's supplies this quarter - its upkeep goods draw

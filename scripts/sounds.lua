@@ -118,13 +118,6 @@ return {
       { wave = "square", f = 175, f1 = 165, at = 0.22, a = 0.004, h = 0.1, r = 0.3, g = 0.22, lp = 1000 },
       { wave = "sine",   f = 87, at = 0.22, a = 0.01, h = 0.1, r = 0.45, g = 0.5 },
     }},
-    battle_begin = { when = "A battle begins involving your units, on the active canvas.",
-      group = "event", priority = 7, gain = 0.5, notes = {
-      { wave = "noise", a = 0.002, r = 0.15, g = 0.3, lp = 900 },
-      { wave = "tri",   f = 147, f1 = 130, a = 0.003, h = 0.05, r = 0.2, g = 1.0 },
-      { wave = "noise", at = 0.2, a = 0.002, r = 0.15, g = 0.3, lp = 900 },
-      { wave = "tri",   f = 147, f1 = 130, at = 0.2, a = 0.003, h = 0.05, r = 0.3, g = 1.0 },
-    }},
 
     -- Research ---------------------------------------------------------------------------
     research_complete = { when = "Your nation completes a technology. Global.",
@@ -184,6 +177,19 @@ return {
 
   -- The bed (SOUND.md § 7): slow partials whose level drifts, plus a breath of filtered noise.
   -- Muted (gain 0) pending a rework (Ben, 2026-11-24): the mixer skips a zero-gain bed.
+  -- The battle layer (SOUND.md § 3, Ben 2026-11-27): continuous gunfire while the battle
+  -- viewer is open on a live battle with time running. Generated live, shot by shot - no clip,
+  -- nothing repeats. Ranges are drawn per shot. Rates are per second.
+  battle = {
+    gain = 0.5, fade_in = 1.5, fade_out = 3.0,
+    distance = { lo = 0.2, hi = 1.0 },
+    rifle = { rate = 7, g = 0.55, crack_lp = { lo = 2200, hi = 5500 }, crack_hp = 350,
+              crack_r = { lo = 0.012, hi = 0.035 }, tail_g = 0.25, tail_lp = 900,
+              tail_r = { lo = 0.18, hi = 0.4 } },
+    mg = { rate = 0.4, shots = { lo = 5, hi = 12 }, gap = 0.085, g = 0.4 },
+    artillery = { rate = 0.14, g = 0.8, lp = 180, r = { lo = 0.8, hi = 1.5 }, thump_f = 48, thump_r = 0.35 },
+    rumble = { g = 0.1, lp = 110, lfo = 0.07 },
+  },
   bed = {
     gain = 0,
     partials = {

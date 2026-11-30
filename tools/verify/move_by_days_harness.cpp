@@ -443,6 +443,11 @@ int main()
         constexpr int k_window = 400;
         double mean_parity = 0.0, mean_one_half = 0.0, mean_two = 0.0, mean_three = 0.0;
         int unfinished_all = 0, unfinished_parity = 0;
+        // BL-1749 (MILITARY.md § Battles, "Sub-units"): the concluded dispatch carries one
+        // day record per day fought; the units come out holding sub-units in step with
+        // them, and out of contact the sub-units level.
+        bool record_per_day = true, record_held = false, units_in_step = true, levelled = true;
+        int concluded_seen = 0;
         for (const int ratio_x100 : { 100, 150, 200, 300 })
         {
             const int trials = 40;
@@ -466,8 +471,31 @@ int main()
                             {
                                 decided += bd.end != campaign_battle_end::stalemate ? 1 : 0;
                                 att_won += bd.field_held_by == d.att ? 1 : 0;
+                                ++concluded_seen;
+                                record_per_day = record_per_day
+                                    && bd.days.size() == static_cast<std::size_t>(bd.rounds_fought);
+                                for (const battle_day_record& rec : bd.days)
+                                    record_held = record_held || !rec.units.empty();
                             }
+                            else
+                                record_per_day = record_per_day && bd.days.empty();
                     }
+                }
+                if (end >= 0 && s == 0)
+                {
+                    const auto in_step = [](const unit_component& u) {
+                        int64_t el = 0, pool = 0;
+                        for (const sub_unit_state& x : u.sub_units) { el += x.elements; pool += x.pool; }
+                        return u.sub_units.empty()
+                            || (el == u.count && pool == int64_t{u.readiness_permille} * u.count);
+                    };
+                    for (const auto& [uid, u] : d.w.units)
+                        units_in_step = units_in_step && in_step(u);
+                    run_military_day(d.w, reg, base + end + 1); // a day out of contact
+                    for (const auto& [uid, u] : d.w.units)
+                        for (const sub_unit_state& x : u.sub_units)
+                            levelled = levelled && in_step(u)
+                                    && int64_t{x.pool} == int64_t{u.readiness_permille} * x.elements;
                 }
                 const int len = (end >= open && open >= 0) ? (end - open) : k_window;
                 if (end < 0) ++unfinished;
@@ -489,17 +517,128 @@ int main()
         // D6a WAS "fought out in about five days (4-6)" - a pin on the six-round cap
         // Ben retired (2026-10-29). What stays true is that every battle ends.
         // RE-SCOPED (Ben, 2026-10-29: "Like forces entrench, and supply decides the
-        // stalemate"): a fully supplied parity pair digs in and holds while the attacker
-        // presses, so parity is the one ratio still live at day 400; every fight outside
-        // the near-parity band is fought out to a break.
-        check(unfinished_all == 0 && unfinished_parity == 40,
-              "D6a outside the near-parity band every battle breaks inside 400 days; a fully supplied parity pair is entrenched and still live at 400");
+        // stalemate"): parity was the one ratio still live at day 400, a fed pair holding
+        // on the dug-in readiness recovery. That recovery is retired (Ben, 2026-11-27:
+        // "readiness should only recover outside of a battle"), so every fight is fought
+        // out, and a parity one inside the 30-60 days the parity ruling asks.
+        check(unfinished_all == 0 && unfinished_parity == 0 && mean_parity >= 30.0 && mean_parity <= 60.0,
+              "D6a every battle breaks inside 400 days, a fully supplied parity pair included, parity in 30-60 days");
         // D6b WAS "a 2:1 assault ends sooner [than parity]". With no cap a parity
         // assault ends when the ATTACKER breaks, which is quick (attacking is dear),
         // so parity is no longer the long case: the contested band (1.5:1) is, and a
         // growing edge shortens the fight from there.
         check(mean_three < mean_two && mean_two < mean_one_half,
               "D6b past the contested band a bigger edge ends sooner (3:1 < 2:1 < 1.5:1)");
+        check(concluded_seen > 0 && record_per_day && record_held,
+              "D6c a concluded battle's dispatch carries one day record per day fought, each holding the units' sub-units; a live one's carries none (BL-1749)");
+        check(units_in_step, "D6d the units leave the battle holding sub-units in step with their elements and readiness (BL-1749)");
+        check(levelled, "D6e out of contact a unit's sub-units level: every one at the unit's readiness (BL-1749)");
+    }
+
+    // -----------------------------------------------------------------------
+    // BL-1750 (MILITARY.md § Marching, "An attack never sets out"; § Battles, "The field":
+    // the advance is a march). A 3:1 infantry attack one tile short of the defender: it
+    // walks the free tile, opens the battle on the day the next hop is the stack's, banks
+    // nothing toward it and stands on its own tile for the whole fight; having won, it is
+    // given the one hop and walks it at its class's pace from the next day.
+    std::printf("\nD6f - an attack never sets out; the advance is a march (BL-1750)\n");
+    {
+        duel d;
+        build_duel(d, 2, 900, 300, modern(land_class::infantry));
+        const entity_id start = d.w.units.at(d.ua).position;
+        const entity_id stand = tile_at(d.w, d.body, 1), target = tile_at(d.w, d.body, 2);
+        int open = -1, end = -1, arrived = -1;
+        int left = -1; // the day the beaten defender left the won tile
+        bool stood = true, banked_nothing = true, losses_climb = true, losses_match = true;
+        int64_t lost_a = 0, lost_d = 0;
+        // The record counts personnel (what the viewer's header sums), so it must end at
+        // the drop in each side's personnel over the fight.
+        const int64_t men0_a = unit_personnel(d.w.units.at(d.ua)), men0_d = unit_personnel(d.w.units.at(d.ud));
+        int64_t men1_a = -1, men1_d = -1;
+        bool order_on_end = false, held_end_day = false;
+        std::vector<battle_day_record> record;
+        for (int day = 1; day <= 400 && arrived < 0; ++day)
+        {
+            const military_day_result r = run_military_day(d.w, reg, day);
+            const unit_component& u = d.w.units.at(d.ua);
+            if (open < 0 && r.march.battles_opened > 0)
+            {
+                open = day;
+                banked_nothing = u.position == stand && u.order.dest == null_entity && u.order.progress == 0.0f;
+            }
+            for (const battle_dispatch& bd : r.battles.dispatches)
+            {
+                lost_a += bd.attacker_men_lost;
+                lost_d += bd.defender_men_lost;
+                if (bd.end != campaign_battle_end::in_progress)
+                    record = bd.days;
+            }
+            if (open >= 0 && end < 0)
+                stood = stood && u.position == stand;
+            if (open >= 0 && end < 0 && r.battles.concluded > 0)
+            {
+                end = day;
+                const auto pa = d.w.units.find(d.ua), pd = d.w.units.find(d.ud);
+                men1_a = pa == d.w.units.end() ? 0 : unit_personnel(pa->second);
+                men1_d = pd == d.w.units.end() ? 0 : unit_personnel(pd->second);
+                order_on_end = u.order.dest == target && u.order.path.size() == 2 && u.order.next_index == 1;
+                held_end_day = u.position == stand; // today's march held it
+            }
+            if (end >= 0 && u.position == target)
+                arrived = day;
+            if (end >= 0 && left < 0)
+                if (const auto pd = d.w.units.find(d.ud); pd == d.w.units.end() || pd->second.position != target)
+                    left = day;
+        }
+        for (std::size_t i = 1; i < record.size(); ++i)
+            losses_climb = losses_climb && record[i].attacker_lost >= record[i - 1].attacker_lost
+                                        && record[i].defender_lost >= record[i - 1].defender_lost;
+        losses_match = !record.empty() && men1_a >= 0
+                    && record.back().attacker_lost == men0_a - men1_a
+                    && record.back().defender_lost == men0_d - men1_d;
+        if (!record.empty())
+            std::printf("      record lost %d / %d; personnel lost %lld / %lld\n", record.back().attacker_lost,
+                        record.back().defender_lost, static_cast<long long>(men0_a - men1_a),
+                        static_cast<long long>(men0_d - men1_d));
+        std::printf("      walked from %u to %u, contact day %d, field won day %d, on the won tile day %d; "
+                    "record %zu days, men lost %lld / %lld\n",
+                    static_cast<unsigned>(start), static_cast<unsigned>(stand), open, end, arrived, record.size(),
+                    static_cast<long long>(lost_a), static_cast<long long>(lost_d));
+        check(open > 0 && banked_nothing,
+              "D6f the battle opens the day the next hop is the stack's, the attacker on its own tile with nothing banked toward it");
+        check(end > open && stood, "D6g the attacker stands on its own tile for the whole fight");
+        check(order_on_end && held_end_day,
+              "D6h having won, it is given the one hop onto the field as an order, and walks none of it that day");
+        // Infantry: three days a plains tile (D1), walked from the day after. A RETREAT WALKS
+        // (Ben, 2026-11-27): the beaten defender walks its own fall-back off the tile at the
+        // same pace, and the winner waits on the edge until the tile is clear - so it steps
+        // on the day after the defender leaves, if that is later.
+        std::printf("      the defender walked off day %d\n", left);
+        check(left >= end && arrived == std::max(end + 3, left + 1),
+              "D6i it walks the hop at its class's pace from the next day: three days for infantry, "
+              "or the day after the beaten defender walks off");
+        check(losses_climb && losses_match,
+              "D6j the day record's losses climb day by day and end at each side's personnel lost, as the viewer's header counts men (BL-1750)");
+    }
+    {
+        // Parity digs in, and the record says so: the viewer's shading. Read each day
+        // while the fight runs (it is fought out now, Ben 2026-11-27, and its record
+        // goes with it).
+        duel d;
+        build_duel(d, 1, 300, 300, modern(land_class::infantry));
+        bool any_dug = false, fought = false;
+        for (int day = 1; day <= 60; ++day)
+        {
+            (void)run_military_day(d.w, reg, day);
+            if (!d.w.battles.empty())
+            {
+                fought = true;
+                for (const battle_day_record& rec : d.w.battles.front().days)
+                    any_dug = any_dug || rec.entrenched != 0;
+            }
+        }
+        check(fought && any_dug,
+              "D6k a parity fight's day record marks its dug-in days (BL-1750)");
     }
 
     // -----------------------------------------------------------------------

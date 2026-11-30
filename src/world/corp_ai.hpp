@@ -680,6 +680,36 @@ struct space_ground_pick
 space_ground_pick score_nation_space_ground(world& w, const recipe_registry& reg, entity_id nation, int tick,
                                             bool apply = true);
 
+/// BL-1773: why a war-hub pass laid nothing (none: it laid, or a preview would).
+enum class war_hub_block : uint8_t
+{
+    none, not_scored, at_peace, fed, building, no_site, treasury, refused,
+    door, ///< a chain exists, but the build door admits not even its first hub now
+};
+
+struct war_hub_pick
+{
+    entity_id      nation      = null_entity;
+    entity_id      target      = null_entity; ///< the short tile the chain brings to full cover
+    float          score       = 0.0f;        ///< its summed shortfall (1 - cover per unit)
+    int            short_units = 0;           ///< land units on held ground short of cover
+    int            planned     = 0;           ///< the whole chain's hubs
+    int            hubs        = 0;           ///< the prefix priced this tick (the door admits it now)
+    int            laid        = 0;           ///< hubs the verb took
+    float          cost        = 0.0f;        ///< the chain's capex
+    war_hub_block  block       = war_hub_block::not_scored;
+};
+
+/// BL-1773 (AI_OPPONENT.md § 11, "AI lays stations to feed its armies at war", Ben
+/// 2026-11-28; LOGISTICS.md § A unit draws off the road): a non-player nation at war
+/// lays the inland-hub chain (`lp_plan_chain`) that brings its worst-fed land army - on
+/// ground it holds, its own or occupied - to full Logistic Point cover: the chain's
+/// prefix the build door admits now, while its uncommitted treasury holds that prefix's
+/// capex and no hub of its own is building on that body. One chain an evaluation, laid
+/// through the build verb. Never for the player's nation. @p apply false is a PREVIEW.
+war_hub_pick score_nation_war_hub(world& w, const recipe_registry& reg, entity_id nation, int tick,
+                                  bool apply = true);
+
 /// BL-1461 (AI_OPPONENT.md § 11: the stance grant covers a rival declaring war; "Rival
 /// nations wage war whole" covers the rest; RELATIONS.md § 7): a rival nation's war
 /// pass over its OWN wars - answer a declaration against it, impose at a score of 100

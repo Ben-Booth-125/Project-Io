@@ -2,7 +2,7 @@
 #include "army_groups.hpp" // BL-1737: set_army_group
 #include "logistic_points.hpp" // BL-1309; BL-1405 retired its one use (lp_share_rule_valid)
 
-#include "battle_system.hpp" // request_withdraw, unit_in_battle (BL-467)
+#include "battle_system.hpp" // unit_in_battle (BL-467)
 
 #include "condition_set.hpp" // BL-350: request_quote's embargo decline condition
 #include "construction.hpp"
@@ -999,14 +999,39 @@ corp_command_result march_check(world& w, entity_id actor, entity_id unit, entit
     // Note the state is on the BATTLE, not on unit_component: the flag
     // that comment predicted would have been a second place for the same
     // fact to live, and a second place to forget to clear.
-    if (unit_in_battle(w, unit))
-        return corp_command_result::rejected_state;
+    //
+    // A BATTLE IS LEFT BY MARCHING AWAY (Ben, 2026-11-27; MILITARY.md § Battles, "Breaking
+    // off"), free: a unit in a fight may march, and the march takes it out of the fight. An
+    // attacking unit may go anywhere but onto the defended tile; a defending unit only by a
+    // march whose first step is onto ground its nation controls. Both are read below, once
+    // the path is solved. The priced withdrawal verb stays the way out for a whole side.
+    std::vector<const active_battle*> fights;
+    for (const active_battle& b : w.battles)
+        if (b.state.end == campaign_battle_end::in_progress
+            && (std::find(b.attacker_units.begin(), b.attacker_units.end(), unit) != b.attacker_units.end()
+                || std::find(b.defender_units.begin(), b.defender_units.end(), unit) != b.defender_units.end()))
+            fights.push_back(&b);
     // A unit refitting to a newer type re-equips in place (Ben, 2026-10-27).
     if (unit_refitting(uit->second))
         return corp_command_result::rejected_state;
-    // BL-1531: a unit in the surf comes ashore by winning, or goes back aboard.
-    if (uit->second.landing_ship != null_entity)
+    // A retreating unit walks its fall-back out before it takes an order (Ben, 2026-11-27).
+    if (uit->second.order.retreat)
         return corp_command_result::rejected_state;
+    // BL-1531: a unit in the surf comes ashore by winning, or goes back aboard. BACK
+    // ABOARD IS A BREAK-OFF (Ben, 2026-11-27, NR-1274 (b)): a march onto the unit's own
+    // tile - the water its transport stands on - while it fights takes it out of the fight,
+    // free, and the day's surf pass puts it back aboard (settle_surf). Any other march in
+    // the surf is refused: it takes no march along the shore.
+    if (uit->second.landing_ship != null_entity)
+    {
+        if (tile == uit->second.position && !fights.empty())
+        {
+            if (out_path != nullptr)
+                *out_path = { tile };
+            return corp_command_result::applied;
+        }
+        return corp_command_result::rejected_state;
+    }
     // BL-1678 (Ben, 2026-11-19; MILITARY.md § Carried supplies): a unit whose fuel is gone
     // cannot march until it is resupplied.
     if (unit_out_of_fuel(uit->second))
@@ -1101,6 +1126,27 @@ corp_command_result march_check(world& w, entity_id actor, entity_id unit, entit
                           dwall ? &dwall : nullptr).size() >= 2)
             return corp_command_result::rejected_terrain; // only the walls stand in the way
         return corp_command_result::rejected_invalid; // unreachable
+    }
+    // BREAKING OFF (Ben, 2026-11-27): the battle's tile is not where a unit leaving it goes,
+    // and a defender leaves onto its own ground. A unit that left a battle may not march
+    // back onto that tile (its order's `leaving`), and one still standing on it leaves by
+    // the defender's rule.
+    {
+        const entity_id owner = uit->second.owner;
+        const auto on_path = [&](entity_id t) { return std::find(path.begin() + 1, path.end(), t) != path.end(); };
+        for (const active_battle* b : fights)
+        {
+            if (on_path(b->tile))
+                return corp_command_result::rejected_state;
+            if (std::find(b->defender_units.begin(), b->defender_units.end(), unit) != b->defender_units.end()
+                && w.tile_controller(path[1]) != owner)
+                return corp_command_result::rejected_state;
+        }
+        const entity_id barred = uit->second.order.leaving;
+        if (barred != null_entity && on_path(barred))
+            return corp_command_result::rejected_state;
+        if (barred != null_entity && uit->second.position == barred && w.tile_controller(path[1]) != owner)
+            return corp_command_result::rejected_state;
     }
     if (out_path != nullptr)
         *out_path = path;
@@ -1744,6 +1790,20 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
                 march_check(w, cmd.corp, cmd.subject, cmd.tile, null_entity, &path, &reg.military());
             if (r != corp_command_result::applied)
                 return r;
+            if (unit_component& su = w.units.at(cmd.subject); su.landing_ship != null_entity)
+            {
+                // BACK ABOARD (Ben, 2026-11-27, NR-1274 (b)): out of every fight, free,
+                // carrying nothing, and no order; settle_surf embarks it on the day's sea
+                // pass, and sails the transport home once none of its units still fights.
+                for (active_battle& b : w.battles)
+                    if (b.state.end == campaign_battle_end::in_progress)
+                        for (std::vector<entity_id>* side : { &b.attacker_units, &b.defender_units, &b.attacking_units })
+                            side->erase(std::remove(side->begin(), side->end(), cmd.subject), side->end());
+                su.order              = movement_order{};
+                su.battle_ready_carry = 0;
+                su.battle_hp_carry    = 0;
+                return corp_command_result::applied;
+            }
             movement_order mo;
             mo.dest       = cmd.tile;
             mo.path       = path; // travel order: path[0] is the tile the unit occupies
@@ -1759,6 +1819,30 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
                 && path.size() > 1 && mu.order.path[mu.order.next_index] == path[1]
                 && std::isfinite(mu.order.progress) && mu.order.progress > 0.0f)
                 mo.progress = mu.order.progress;
+            // BREAKING OFF (Ben, 2026-11-27): the march takes the unit out of every fight it
+            // is in, free, carrying nothing; the battle's tile becomes its bar. A side left
+            // with no units concludes as withdrawn on the next day's pass (run_battles). A
+            // re-issued march keeps the bar it had.
+            mo.leaving = mu.order.leaving;
+            for (active_battle& b : w.battles)
+            {
+                if (b.state.end != campaign_battle_end::in_progress)
+                    continue;
+                bool was_in = false;
+                for (std::vector<entity_id>* side : { &b.attacker_units, &b.defender_units, &b.attacking_units })
+                    if (const auto it = std::find(side->begin(), side->end(), cmd.subject); it != side->end())
+                    {
+                        side->erase(it);
+                        was_in = true;
+                    }
+                if (was_in && (mo.leaving == null_entity || b.tile == mu.position))
+                    mo.leaving = b.tile;
+            }
+            if (mo.leaving != null_entity && mo.leaving != mu.order.leaving)
+            {
+                mu.battle_ready_carry = 0;
+                mu.battle_hp_carry    = 0;
+            }
             mu.order = mo;
             // BL-1504: a hand order ends a defend order (ACTIONS.json), or the next day would
             // reverse it. advance_defenders' own orders put it back (fronts.cpp).
@@ -1913,7 +1997,13 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
                 return corp_command_result::rejected_not_owner;
             if (uit->second.order.dest == null_entity)
                 return corp_command_result::rejected_state; // nothing to halt
-            uit->second.order = movement_order{};
+            if (uit->second.order.retreat)
+                return corp_command_result::rejected_state; // a retreat is walked out (Ben, 2026-11-27)
+            {
+                const entity_id bar = uit->second.order.leaving; // a halt keeps the break-off's bar
+                uit->second.order = movement_order{};
+                uit->second.order.leaving = bar;
+            }
             // BL-1504: a hand order ends a defend order (ACTIONS.json), or the next day
             // would reverse it. advance_defenders' own orders put it back (fronts.cpp).
             uit->second.defend_province = no_province;
@@ -1938,16 +2028,10 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
         }
 
         case corp_verb::withdraw_from_battle:
-        {
-            // The battle is named by its DEFENDED TILE (`cmd.tile`, 2026-10-27).
-            // request_withdraw resolves against the live battle list and mutates
-            // NOTHING when it finds no match — a tile id that merely fits, the
-            // null default of an omitted field included, names no battle — so a
-            // rejection here leaves the world byte-identical.
-            if (!request_withdraw(w, cmd.corp, cmd.tile, cmd.counterparty))
-                return corp_command_result::rejected_state;
-            return corp_command_result::applied;
-        }
+            // RETIRED (Ben, 2026-11-27): a battle is left by marching away, free
+            // (MILITARY.md § Battles, "Breaking off"), so the priced withdrawal is gone.
+            // The verb keeps its wire number (append-only) and is refused, mutating nothing.
+            return corp_command_result::rejected_invalid;
 
         // --- BL-573: the mercenary-contract seam ----------------------------
         // UNTRUSTED INPUT BOUNDARY (io-standing-rules.md). Every field is

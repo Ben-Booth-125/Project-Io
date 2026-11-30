@@ -1,5 +1,246 @@
 # REFINED — active worklist
 
+## BL-1773 (war stations) — opened 2026-11-28
+
+Ben, 2026-11-28: the AI builds truck stations in wartime, so pushes into taken ground stay fed.
+Ruled the same day: 1x price, and the chain's prefix the door admits. Requirements: war-stations.
+
+- [x] Grant written into AI_OPPONENT.md § 11; LOGISTICS.md pointer.
+- [x] score_nation_war_hub; corp_ai_harness WH1-WH9; census columns and --no-war-hubs.
+- [ ] Live look.
+
+## BL-1772 (occupier owns ground) — opened 2026-11-28
+
+Ben, 2026-11-28: taken land belongs to the occupier - LP on occupied roads, captured buildings produce
+for it, it may build there; at peace the ground goes home, buildings and all. Requirements: occupier-owns-ground.
+
+- [x] MILITARY.md § Occupation, RELATIONS.md § 7, LOGISTICS.md written first.
+- [x] transfer_tiles out of cede_provinces; occupation, peace, elimination through it; denials removed; save v104.
+- [x] Harness rows restated and swept; war_saturated scenario; cold review fixes (v103 front keys, defend posts).
+- [ ] Live look.
+
+## BL-1771 (unit sighting) — opened 2026-11-27
+
+Ben, 2026-11-27: a unit adjacent to an enemy shows its strength, morale and readiness on the card.
+Requirements: unit-sighting.
+
+- [x] unit_seen_by_player reads adjacency; the card's Condition band and the group rows.
+- [x] stat_grid.lua restated and the sighted row added; ledgers/military.md, SELECTION.md, MILITARY.md, question log.
+- [ ] Live click.
+
+## BL-1770 (surf back aboard) — opened 2026-11-27
+
+Ben, 2026-11-27, ruling NR-1274 (b): a surf unit marches back aboard, free. Requirements: surf-back-aboard.
+
+- [x] march_check and the march verb; the right-click on the units' own water.
+- [x] sea_theatre L27; MILITARY.md, SELECTION.md, ACTIONS.json.
+- [ ] Live click.
+
+## BL-1769 (withdraw retired) — opened 2026-11-27
+
+Ben, 2026-11-27, ruling NR-1273 (a): retire Withdraw. Requirements: withdraw-retired.
+
+- [x] The verb refused; request_withdraw, quote_withdrawal and the honour branch gone; card and viewer.
+- [x] Harness rows restated or retired; MILITARY.md, SELECTION.md, MANUAL.md, ACTIONS.json, question log.
+- [ ] Live look.
+
+## BL-1768 (battle break-off) — opened 2026-11-27
+
+Ben, 2026-11-27: a battle ends early if a side moves away; a defender leaving forfeits the tile.
+Free; one unit leaving leaves the rest; an attacker anywhere but the defended tile; a defender by
+a first step onto its own ground; re-orders allowed, never back onto the tile. Requirements:
+battle-break-off.
+
+- [x] march_check and the march verb; the bar; the free withdrawn conclusion.
+- [x] battle_engagement B27, B9 restated; MILITARY.md § Breaking off; ACTIONS.json.
+- [ ] Live click.
+
+## BL-1767 (gunfire layer) — opened 2026-11-27
+
+Ben, 2026-11-27: the battle clip sounds like drums and repeats; make it continuous gunfire.
+Requirements: gunfire-layer.
+
+- [x] The mixer's battle layer; the battle table in sounds.lua; SOUND.md § 3.
+- [ ] Live listen.
+
+## BL-1766 (retreat walks) — opened 2026-11-27
+
+Ben, 2026-11-27: retreat only into owned tiles; a beaten unit takes time to move back.
+Requirements: retreat-walks.
+
+- [x] Own ground only; the retreat is a walked order; marches wait for the tile to clear.
+- [x] Harness rows restated and added; MILITARY.md § Retreat.
+- [ ] Live look.
+
+## BL-1765 (faster recovery) — opened 2026-11-27
+
+Ben, 2026-11-27: readiness and morale recover faster out of battle, so wars are long attrition.
+Requirements: faster-recovery.
+
+- [x] readiness 200 a day, morale 25 a day; MILITARY.md's parameter row.
+- [x] Harness set; B21b restated.
+
+## BL-1764 (battle fought sound) — opened 2026-11-27
+
+Ben, 2026-11-27: remove the won/lost sound; a longer sound while battles are fought.
+Requirements: battle-fought-sound.
+
+- [x] battle_fought in sounds.lua; the cue watcher repeats it while fought.
+- [x] SOUND.md § 3 and the density line.
+- [ ] Live listen.
+
+## BL-1763 (advance supported) — opened 2026-11-27
+
+Ben, 2026-11-27: bind the battle advance by the push's support rule. Requirements:
+advance-supported.
+
+- [x] push_tile_supported; the advance skips unsupported ground for a front unit.
+- [x] battle_engagement B25a-c; MILITARY.md § Battles, The field.
+- [ ] The scenario's breaks: not this rule; cause untraced.
+
+## BL-1762 (rival push waves) — opened 2026-11-27
+
+Ben, 2026-11-27: option 3 - the AI pushes while its line is fresh, then holds and refills.
+Requirements: rival-push-waves.
+
+- [x] corp_ai: the wave gate (start rested, stop worn) and its tally.
+- [x] AI_OPPONENT.md § 11 and MILITARY.md § Fronts.
+- [x] Harnesses and the scenario run (fronts F16a-d).
+
+## BL-1761 (push keeps line) — opened 2026-11-27
+
+Ben, 2026-11-27: fronts send units into enemy ground rather than consolidating; options 1 and 2.
+Requirements: push-keeps-line.
+
+- [x] push_supported and push_lane_order, in the step and the rival's two readings.
+- [x] fronts F15a-g with a negative control; MILITARY.md § Fronts.
+- [x] Harness set and a 30-day scenario run.
+
+## BL-1760 (war line at declaration) — opened 2026-11-27
+
+Ben, 2026-11-27: restart the scenario before the 45 days, with a saturated front as the war is
+declared. Requirements: war-line-at-declaration.
+
+- [x] war_fixture sets every facing front's units on their hold slots.
+- [x] war_saturated.lua saves at day 0 and captures the front.
+- [ ] Live look at war_saturated.iosave.
+
+## BL-1759 (encircled loss) — opened 2026-11-27
+
+Ben, 2026-11-27: a unit that cannot fall back and is encircled loses every soldier when it loses
+the battle. Requirements: encircled-loss.
+
+- [x] retreat_side: no retreat tile, count to 0, men into the day's record.
+- [x] battle_engagement B18e-h; MILITARY.md § Retreat and its two siblings.
+- [x] Harness set.
+
+## BL-1758 (war fixture) — opened 2026-11-27
+
+Ben, 2026-11-27: an example with fully saturated fronts, lots of supply, an active war and a more
+diverse military; the staging call granted (the standing rules' twelfth). Requirements: war-fixture.
+
+- [x] verify.war_fixture: neighbour, war chests, war, bases, six-class hires, fronts on Push.
+- [x] war_saturated.lua: seed 22, 5 a class, 45 days, saved and captured.
+- [ ] Live look at war_saturated.iosave.
+
+## BL-1757 (no battle recovery) — opened 2026-11-27
+
+Ben, 2026-11-27: units restock in battle (they already do), readiness recovers only outside one.
+Requirements: no-battle-recovery.
+
+- [x] The dug-in readiness recovery deleted; stocks refill unchanged.
+- [x] C7, D6a, D6k restated; R9a retired; MILITARY.md rewritten.
+- [x] Harness set: no retune needed.
+
+## BL-1756 (battle viewer live) — opened 2026-11-27
+
+Ben, 2026-11-27: the viewer opened paused at the battle's start; make it live only, with the history
+included. Requirements: battle-viewer-live.
+
+- [x] The day shown is always the latest record; scrub, step, play and speed deleted.
+- [x] The timeline keeps the whole fight's curves; ACTIONS entry and SELECTION.md updated.
+- [x] Capture.
+- [ ] Live click: opens on today, follows each new day.
+
+## BL-1755 (no rout term) — opened 2026-11-27
+
+Ben, 2026-11-27: retire the rout term; more attackers make a battle quicker by their fire alone.
+Requirements: no-rout-term.
+
+- [x] day_scaled applies day_damage_permille alone; the rout params deleted.
+- [x] MILITARY.md: the params table and the uneven-length dial rewritten.
+- [x] The military harness set, determinism and save round-trip (war_harness F1e restated).
+
+## BL-1754 (battle viewer smoke) — opened 2026-11-27
+
+Ben, 2026-11-27: larger sub-units, and a small smoke animation in the bottom-right corner of a
+sub-unit that takes damage. Requirements: battle-viewer-smoke.
+
+- [x] Tiles a fifth of the side's width, 34-64 px; the window opens at 900 x 640.
+- [x] Smoke on a sub-unit that lost readiness or men since the day before; restarts on each day shown.
+- [x] battle_viewer.lua capture on the rebuilt release app.
+- [ ] Live click: the smoke plays on a step and at the live end.
+
+## BL-1753 (battle join and flank) — opened 2026-11-27
+
+Ben, 2026-11-27: units join and leave a battle one at a time; a flank costs the defender 30% more
+readiness; a unit can be in several battles, its sub-units shared. Requirements: battle-join-flank.
+
+- [x] A late attacker joins the battle and its attacking stack; a defender arriving joins the defence.
+- [x] The edges the attack holds, read daily; two or more flank (flank_readiness_permille 1300).
+- [x] A unit in two battles: harness rows for both roles and the shared wear.
+- [ ] Live click: a joiner in the viewer mid-fight.
+
+## BL-1752 (sub-unit targeting) — opened 2026-11-27
+
+Ben, 2026-11-27: each sub-unit fires at a drawn enemy sub-unit in the line; a fallen-back one stops
+firing and is never a target; a side breaks when its whole line has fallen back. Overturns
+2026-10-29's no-draw. Requirements: subunit-targeting.
+
+- [x] side_hits counts the line only; shots carry exact shares of the side's day.
+- [x] The seeded draw, weighted by the target unit's visible share; retargeting; deaths on the last target.
+- [x] A unit's readiness is its sub-units' reading; reconcile keeps their spread.
+- [x] C10 re-expressed for the new rule; lengths hold without a retune.
+- [x] Verify capture of the viewer on the rebuilt app (battle_viewer.lua passes).
+- [ ] Live click: the spread in the viewer.
+
+## BL-1750 (battle viewer) — opened 2026-11-26
+
+Ben, 2026-11-25: an attack never sets out; the contact edge carries a battle mark whose press opens a
+viewer of the fight, sub-unit by sub-unit. Requirements: battle-viewer.
+
+- [x] The advance is a march: the won hop as an order, held out of that day's march.
+- [x] The day record carries the dug-in flag and each side's men lost (v103, unreleased).
+- [x] The glide never sets out toward a contested hop; a stopped glide eases back.
+- [x] The battle mark on the contact edge; a press selects the battle and toggles the viewer.
+- [x] The viewer popup, fed by the record and the concluded dispatch.
+- [x] Harnesses, verify script, ACTIONS entries, cold review, live click (passed 2026-11-27).
+
+## BL-1749 (sub-unit battles) — opened 2026-11-25
+
+Ben, 2026-11-25: hits land sub-unit to sub-unit under today's totals; 2:1 about 30 days, 3:1
+about 15. Requirements: subunit-battles.
+
+- [x] Sub-unit state on units and combatants (elements, readiness pool); v103 save; hashed when held.
+- [x] The line: readiness and deaths front first, fallen back at zero, rally from the back, refit the emptiest.
+- [x] Out of contact the sub-units level and rejoin the line.
+- [x] The day record per battle, saved, copied onto the concluded dispatch.
+- [x] Rout line 1500 → 3000: parity 51, 1.5:1 92, 2:1 35, 3:1 14 days.
+- [x] Harnesses (C4, C10, D6c-e, save round trip PL, prefix sums), cold review and its fixes. C5 held failing for Ben (NR-1277 item 12).
+
+## BL-1748 (land unit establishment) — opened 2026-11-25
+
+Ben, 2026-11-25: a rifle unit is 1000 men in ten sub-units, a tank unit 50 tanks in five; costs and
+item draws stay per unit, the people grow. Requirements: land-unit-establishment.
+
+- [x] Class table: establishment, sub-units, recruits per element, element noun; reference men helper.
+- [x] Hire, muster, opening unit, garrisons raise the class establishment; recruits per hire; base output 1000.
+- [x] Per-head economy readers go through reference men (upkeep, fills, refill kit, LP, AI running cost, strength).
+- [x] The round weights men by reference; outside damage converts reference men to elements.
+- [x] Save: v102 records class-sized units; an older stream counts reference men (pools not scaled).
+- [x] UI names elements; ACTIONS.json hire_unit entry. Live click passed 2026-11-27 (R7).
+- [x] Harnesses: combat invariance, costs, recruits, save round trip, determinism; cold review.
+
 ## BL-1747 (virtual playtest recorder) — opened 2026-11-25
 
 Ben, 2026-11-25: headless AI play over the seed library, gathered monthly.

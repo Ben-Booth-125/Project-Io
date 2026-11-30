@@ -73,10 +73,11 @@ int take_heads(population_centre_component& p, int64_t n)
 
 } // namespace
 
-int hire_unit_recruits(uint16_t /*row*/)
+int hire_unit_recruits(uint16_t row)
 {
-    // Every hire musters `hire_batch_manpower` men (advance_musters): its men are that.
-    return hire_batch_manpower;
+    // BL-1748: a hire musters its class's establishment (advance_musters) and spends
+    // each element's recruits - 1000 for a rifle unit, 200 for a tank unit.
+    return row_hire_recruits(row);
 }
 
 int wing_crew(const recipe_registry& reg, uint16_t row)
@@ -266,8 +267,11 @@ std::array<float, resource_count> refill_goods_per_man(const world& w, const uni
             }
         per[static_cast<std::size_t>(pick)] += hire_axis_cost;
     }
+    // BL-1748: per ELEMENT - the hire's goods over the elements it raises.
+    const int   scale    = unit_scale_establishment(u);
+    const float elements = static_cast<float>(scale > 0 ? scale : hire_batch_manpower);
     for (float& q : per)
-        q /= static_cast<float>(hire_batch_manpower);
+        q /= elements;
     return per;
 }
 
@@ -402,7 +406,9 @@ std::vector<recruit_refill> plan_recruit_refills(const world& w, const recipe_re
         auto lit = left.find(u.owner);
         if (lit == left.end())
             lit = left.emplace(u.owner, std::max<int32_t>(0, nit->second.land_recruits)).first;
-        int planned = static_cast<int>(std::min<int64_t>(lacks, lit->second));
+        // BL-1748: `planned` is ELEMENTS; each takes its crew in recruits.
+        const int crew = unit_recruits_per_element(u);
+        int planned = static_cast<int>(std::min<int64_t>(lacks, lit->second / crew));
         if (planned <= 0)
             continue;
         const std::array<float, resource_count> per = refill_goods_per_man(w, u);
@@ -417,14 +423,14 @@ std::vector<recruit_refill> plan_recruit_refills(const world& w, const recipe_re
                 kit_per_man += per[r];
                 per_cost    += per[r] * shelf_price_bound(w, u.owner, r);
             }
-        per_cost += rate * (mil.recruits.lp_per_recruit + kit_per_man);
+        per_cost += rate * (mil.recruits.lp_per_recruit * unit_reference_per_element(u) + kit_per_man);
         float& rm = room.at(u.owner);
         if (per_cost > 0.0f)
             planned = std::min<int>(planned, static_cast<int>(std::floor(std::max(0.0f, rm) / per_cost)));
         if (planned <= 0)
             continue;
         rm -= per_cost * static_cast<float>(planned);
-        lit->second -= planned;
+        lit->second -= static_cast<int64_t>(planned) * crew;
         std::array<float, resource_count> qty{};
         for (std::size_t r = 0; r < resource_count; ++r)
             qty[r] = per[r] * static_cast<float>(planned);
@@ -461,7 +467,8 @@ int apply_recruit_refills(world& w, const std::vector<recruit_refill>& plan, con
         // Re-bounded against the live state: nothing between the plan and here may have
         // moved either, but a refill never overfills a unit or overdraws a pool.
         n = std::min(n, unit_establishment(u) - u.count);
-        n = std::min<int>(n, std::max<int32_t>(0, nit->second.land_recruits));
+        const int crew = unit_recruits_per_element(u); // BL-1748: n is elements
+        n = std::min<int>(n, std::max<int32_t>(0, nit->second.land_recruits) / crew);
         if (n <= 0)
             continue;
         // BL-1423: EACH MAN COMES WITH HIS EQUIPMENT. The plan reserved his kit on the
@@ -509,7 +516,7 @@ int apply_recruit_refills(world& w, const std::vector<recruit_refill>& plan, con
         if (n <= 0)
             continue;
         u.count += n;
-        nit->second.land_recruits -= n;
+        nit->second.land_recruits -= n * crew;
         delivered += n;
         if (tally != nullptr)
             tally->men += n;

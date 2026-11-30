@@ -67,8 +67,10 @@ struct campaign_battle_params
     // They continue while one unit is trying to move and end when readiness runs
     // out. Some battles may easily take 90-180 days."). The `max_rounds` stalemate
     // that stood here (6) is gone: a fight ends only when a side is broken (no unit
-    // of it left fighting) or a side withdraws, and the attacker cancelling its move
-    // IS its withdrawal (`attacker_withdrew`, priced below).
+    // of it left fighting) or a side withdraws. In the campaign a side leaves by
+    // marching its units away, free (`*_withdrew` with no price, MILITARY.md
+    // § Battles, "Breaking off"); the priced withdrawal below is a resolver
+    // primitive the campaign no longer calls (retired, Ben 2026-11-27).
 
     // NO SWING (Ben, 2026-10-29: "Let's not add battle randomness ... remove the
     // swing too"; MILITARY.md § Battles). The per-round power swing (`swing_permille`
@@ -99,49 +101,37 @@ struct campaign_battle_params
     int readiness_cost = 185;
 
     /// A BATTLE IS WEEKS LONG, NOT DAYS (Ben, 2026-10-29; MILITARY.md § Battles).
-    /// Two terms on the damage a side takes in a day, applied to the landed hits
-    /// after the visible share, so men and readiness slow together and a battle
-    /// kills the same share of its men it always did, over more days:
+    /// One term on the damage a side takes in a day, applied to the landed hits after
+    /// the visible share, so men and readiness slow together and a battle kills the
+    /// same share of its men it always did, over more days:
     ///
     ///   day_damage_permille — every day's landed damage x this. At 125 (1/8) a
     ///     parity fight of base infantry, which the round once spent in about seven
     ///     days, runs about forty (move_by_days D6; 167 measured 29.8, the low edge).
-    ///   the ROUT TERM — when the side dealing the damage out-hits the side taking
-    ///     it by more than `rout_ratio_permille` (raw hits, the
-    ///     ground included), the damage is raised by the excess ratio CUBED:
-    ///     x (ratio / rout_ratio)^3, capped at `rout_cap_permille`. Below the line
-    ///     nothing changes, so the contested band (about 1.5:1, where breaking a
-    ///     defender lies) is the longest fight; above it a rout stays fast — at
-    ///     3:1 the beaten side takes 8x the base, about the old pace.
-    /// Measured in campaign_battle_harness C4 and move_by_days_harness D6.
+    ///
+    /// NO ROUT TERM (Ben, 2026-11-27, retired): an uneven fight is quicker only because
+    /// the larger side fires more. Measured in campaign_battle_harness C4 and C10a and
+    /// move_by_days_harness D6.
     int day_damage_permille = 125;
-    int rout_ratio_permille = 1500;
-    int rout_cap_permille   = 12000;
 
-    /// LIKE FORCES ENTRENCH, AND SUPPLY DECIDES THE STALEMATE (Ben, 2026-10-29;
-    /// MILITARY.md § Battles). When neither side out-hits the other by more than
-    /// `entrench_ratio_permille` (raw hits, the ground included —
-    /// the rout term's measure, mirrored), the battle is DUG IN for that day:
-    ///   - the day's landed damage KILLS fewer men: its men share is scaled by
-    ///     `entrench_casualty_permille` (dug-in troops lose cohesion, not lives); the
-    ///     readiness share lands in full, so it is the stocks that decide;
-    ///   - every fighting unit regains `land_combatant::entrench_recovery` readiness
-    ///     after the day's damage, never above its morale - the caller sets it from
-    ///     the unit's carried supplies (`unit_entrench_recovery_permille`), so a fed,
-    ///     armed side holds and a starved one erodes and breaks.
-    /// Leaving the band leaves entrenchment the same day. No randomness is added (Ben,
-    /// 2026-10-29): a battle has no draw at all.
-    /// THE CALIBRATION (BL-1453): 1250 is the rout line's mirror nearer parity. An
-    /// open parity fight of base infantry spends the attacker's readiness at about
-    /// 20 a day (day_damage 125: some fifty days with no recovery - the 30-60 the
-    /// ruling asks of a parity battle its supplies do not cover); a fully supplied
-    /// unit regains 40 a day, above the 28 or so a modern row (quality 1.44) loses at
-    /// parity, so two fed sides hold (move_by_days D6: live at day 400); and a dug-in day
-    /// kills a tenth of the men an open one does, so a year of holding does not
-    /// bleed the fed side out.
+    /// FLANKING (Ben, 2026-11-27; MILITARY.md § Battles, "Flanking"): while the attack
+    /// holds two or more edges of the defended tile, the readiness its fire spends on
+    /// the defender is x this. Readiness only, never deaths; it does not stack.
+    int flank_readiness_permille = 1300;
+
+    /// LIKE FORCES ENTRENCH (Ben, 2026-10-29; MILITARY.md § Battles). When neither side
+    /// out-hits the other by more than `entrench_ratio_permille` (raw hits, the ground
+    /// included), the battle is DUG IN for that day: the day's landed damage KILLS fewer
+    /// men - its men share is scaled by `entrench_casualty_permille` (dug-in troops lose
+    /// cohesion, not lives); the readiness share lands in full. Leaving the band leaves
+    /// entrenchment the same day.
+    /// NO READINESS RECOVERS IN A BATTLE (Ben, 2026-11-27, retiring the dug-in recovery
+    /// of 2026-10-29): stocks refill in the fight, readiness only out of contact. So no
+    /// fight holds forever: a parity fight is fought out in some fifty days (day_damage
+    /// 125, base infantry spending about 20 readiness a day), and supply decides it
+    /// through the fire it keeps up (`land_combatant::supply`, `carried`).
     int entrench_ratio_permille    = 1250;
     int entrench_casualty_permille = 100;
-    int entrench_recovery_permille = 40;
 
     /// How much the battle ground's terrain_defence divides the ATTACKER's hits:
     /// hits x 1000 / (1000 + terrain_defence x this / 1000). At 1000 a mountain
@@ -160,11 +150,12 @@ struct campaign_battle_params
     /// Out of contact, PER DAY (Ben, 2026-10-28: readiness and morale recover daily,
     /// on the day step with the march and the battles): readiness regained (scaled by
     /// supply, never above morale), and the most morale moves toward the unit's
-    /// supply. The values are the per-tick figures carried onto the day unchanged, so
-    /// a spent unit at full supply is fit again in ten days and a lost battle's morale
-    /// (100) is regained in ten - a first cut on the day grain, not a measured one.
-    int readiness_recovery_permille = 100;
-    int morale_recovery_permille    = 10;
+    /// supply. RAISED FOR ATTRITION (Ben, 2026-11-27): readiness recovers only out of a
+    /// battle, so a beaten line must come back quickly for a war to be a long contest of
+    /// attrition rather than a spiral of lost fights - a spent unit at full supply is fit
+    /// again in five days, and a lost battle's morale (100) is regained in four.
+    int readiness_recovery_permille = 200;
+    int morale_recovery_permille    = 25;
 
     /// WITHDRAWAL COST. Disengaging is a first-class verb, not a failure state,
     /// but it is never free — otherwise committing force carries no risk and
@@ -306,7 +297,12 @@ struct campaign_battle_outcome
 struct land_combatant
 {
     entity_id         unit      = null_entity;
-    int               men       = 0;    ///< HP: men fit to fight. Mutated by the round.
+    int               men       = 0;    ///< HP: ELEMENTS fit to fight (men, tanks, guns). Mutated by the round.
+    /// BL-1748 (MILITARY.md § The unit model): the unit's CLASS's establishment, the elements
+    /// per 50 reference men (`unit_scale_establishment`). The round reads `men` as REFERENCE
+    /// men (men x k_land_reference_men / establishment) and lands deaths as elements. 0 (a
+    /// caller that records none): men ARE reference men, and the round is exactly what it was.
+    int               establishment = 0;
     int               readiness = 1000; ///< Per-mille. Mutated by the round; 0 = out of the fight.
     int               morale    = 1000; ///< Per-mille. Scales the hits this unit deals.
     /// Per-mille. Scales the hits this unit deals: its CARRIED SUPPLIES' term on
@@ -326,13 +322,9 @@ struct land_combatant
     /// each round (`visible_share_permille`); 1000 (fully seen) for a caller that
     /// models no recon, which leaves the round exactly as it was.
     int               visible   = 1000;
-    /// BL-1453 (entrenchment): readiness, per-mille, this unit regains each DAY of
-    /// an entrenched fight, from its carried supplies. Set by the caller
-    /// (`unit_entrench_recovery_permille`); 0 for a caller that models none.
-    int               entrench_recovery = 0;
     /// BL-1453 (cold review): the sub-unit remainders carried day to day - readiness
-    /// in (milli-hits x 1000) against men x readiness_cost, men in milli-hits against
-    /// hp_cost. Built from and written back to the unit (`unit_component::
+    /// in (milli-hits x 10^6) against one element's reference milli-men x readiness_cost
+    /// (BL-1752: one sub-unit pool point), men in milli-hits against hp_cost. Built from and written back to the unit (`unit_component::
     /// battle_ready_carry` / `battle_hp_carry`, saved).
     int64_t           ready_carry = 0;
     int64_t           hp_carry    = 0;
@@ -343,6 +335,94 @@ struct land_combatant
     /// in the open. Held inside 1000 - stats.hardness. Set by `fortify_combatant` on a
     /// defender; 0 elsewhere, which leaves the round exactly as it was.
     int               cover       = 0;
+    /// BL-1749 (MILITARY.md § Battles, "Sub-units"): the unit's class's sub-unit count,
+    /// and its sub-units in line order, held in step with `men` and `readiness` by the
+    /// round (`reconcile_sub_units`). 0: the caller models none, and the round is
+    /// exactly what it was - the sub-units only say where the day's totals land.
+    int                         subunit_count = 0;
+    std::vector<sub_unit_state> subs;
+};
+
+/// BL-1749: where a sub-unit stands - in the line (readiness above zero), fallen back
+/// (no readiness, still with its unit and still firing) or destroyed (no elements).
+enum class sub_unit_line : uint8_t
+{
+    in_line     = 0,
+    fallen_back = 1,
+    destroyed   = 2,
+};
+
+inline sub_unit_line sub_unit_status(const sub_unit_state& s)
+{
+    return s.elements == 0 ? sub_unit_line::destroyed
+         : s.pool > 0      ? sub_unit_line::in_line
+                           : sub_unit_line::fallen_back;
+}
+
+/// A sub-unit's readiness, per-mille (its pool over its elements; 0 when destroyed).
+inline int sub_unit_readiness(const sub_unit_state& s)
+{
+    return s.elements > 0 ? static_cast<int>(s.pool / s.elements) : 0;
+}
+
+/// BL-1749 (MILITARY.md § Battles, "Sub-units"): bring @p subs into step with a unit of
+/// @p count elements at @p readiness per-mille. Pure, integer, no draw.
+///   - EMPTY: @p n sub-units (at least 1, at most `k_max_sub_units`), the elements split evenly, the
+///     remainder to the lowest indices, levelled.
+///   - ELEMENTS LOST fall front first: the lowest-index sub-unit in the line, then the next;
+///     with none in the line, the lowest-index one standing. Each takes the UNIT's readiness
+///     with it, so the unit's readiness is unchanged by its deaths. ELEMENTS GAINED (a refit) go to the emptiest, ties to the lowest index.
+///   - READINESS: the pools sum to exactly @p readiness x @p count. An excess is spent front
+///     first; a shortfall RALLIES - the highest-index fallen-back sub-unit first, to full,
+///     then the rest from the back. @p level instead sets every sub-unit to @p readiness
+///     (out of contact, every sub-unit recovers and rejoins the line).
+void reconcile_sub_units(std::vector<sub_unit_state>& subs, int count, int readiness, int n, bool level);
+
+/// BL-1752: a unit's readiness as its sub-units hold it - their pools' mean over their
+/// elements, floored, and at least 1 while any sub-unit stands in the line. 0 when the
+/// line is empty. A readiness equal to this is the sub-units' own, and reconciling with
+/// it leaves their spread alone.
+int sub_units_readiness(const std::vector<sub_unit_state>& subs);
+
+/// BL-1749: one unit in one day's record - its side (0 attacker, 1 defender) and its
+/// sub-units as the day ended.
+struct battle_day_unit
+{
+    entity_id                   unit = null_entity;
+    uint8_t                     side = 0;
+    std::vector<sub_unit_state> subs;
+    bool operator==(const battle_day_unit& o) const { return unit == o.unit && side == o.side && subs == o.subs; }
+};
+
+/// BL-1749: the day record's bounds - at most this many days a battle, units a day. The
+/// recorder stops at them and the v103 reader refuses past them.
+inline constexpr std::size_t k_battle_day_max_days  = std::size_t{1} << 16;
+inline constexpr std::size_t k_battle_day_max_units = std::size_t{1} << 12;
+/// The most sub-units a unit may hold (a class's count is at most ten).
+inline constexpr int k_max_sub_units = 64;
+
+/// BL-1749 (MILITARY.md § Battles, "Sub-units", the day's record): what the battle viewer
+/// draws for one day fought - every unit's sub-units and each side's readiness after the
+/// day's damage, before the day's retreats.
+struct battle_day_record
+{
+    int32_t                      attacker_readiness = 0;
+    int32_t                      defender_readiness = 0;
+    /// BL-1750 (SELECTION.md § The battle viewer): the day's last round was fought
+    /// ENTRENCHED (`campaign_round_entrenched`) - the viewer's dug-in shading.
+    uint8_t                      entrenched = 0;
+    /// BL-1750: each side's men lost since the battle opened, as the player counts them
+    /// (`unit_personnel`, the sum the viewer's header shows) - NOT the dispatch's
+    /// `*_men_lost`, which are reference men for sentiment. Summed day by day.
+    int32_t                      attacker_lost = 0;
+    int32_t                      defender_lost = 0;
+    std::vector<battle_day_unit> units;
+    bool operator==(const battle_day_record& o) const
+    {
+        return attacker_readiness == o.attacker_readiness && defender_readiness == o.defender_readiness
+            && entrenched == o.entrenched && attacker_lost == o.attacker_lost
+            && defender_lost == o.defender_lost && units == o.units;
+    }
 };
 
 /// BL-1453 (MILITARY.md § Recon, Ben 2026-10-29): THE VISIBLE SHARE of a defending
@@ -481,12 +561,19 @@ struct active_battle
     /// until it covers the stealthiest defender. Saved (world_save_version 67).
     int32_t attacker_recon_milli = 0;
 
+    /// RETIRED (Ben, 2026-11-27): nothing sets it, and an older save's value is
+    /// dropped on load. Kept so the save layout reads unchanged.
     /// A withdrawal asked for since the last round batch, honoured at the TICK
     /// BOUNDARY before the next one. Held here rather than applied on request
     /// because that delay IS the withdrawal window — applying it the instant it
     /// is asked for would make breaking off free of the round you are already in.
     /// Cleared once honoured.
     withdrawing_side withdraw_requested = withdrawing_side::none;
+
+    /// BL-1749 (MILITARY.md § Battles, "Sub-units"): ONE RECORD PER DAY FOUGHT, oldest
+    /// first - the battle viewer's history. Saved (the v103 section); not hashed (it is a
+    /// display buffer, as `state.rounds` is); erased with the battle.
+    std::vector<battle_day_record> days;
 };
 
 /// Ordering for `world::battles` — (tile, attacker, defender), ascending.
@@ -505,6 +592,14 @@ inline bool battle_order_less(const active_battle& a, const active_battle& b)
 /// Two sides that deal nothing are not (a fight with no hits has nothing to dig in
 /// against; it runs until the attacker withdraws).
 bool battle_entrenched(int64_t a, int64_t b, const campaign_battle_params& params = {});
+
+/// BL-1750: would the NEXT round of @p st, between these sides as they stand, be fought
+/// entrenched? The round's own test (`step_campaign_battle` reads it through this), so the
+/// day record's dug-in flag cannot drift from what the round did.
+bool campaign_round_entrenched(const campaign_battle_state&       st,
+                               const std::vector<land_combatant>& attacker,
+                               const std::vector<land_combatant>& defender,
+                               const campaign_battle_params&      params = {});
 
 /// Fold @p id into the battle's stream seed. Exposed so a caller can log it
 /// and so a harness can assert that two different identities really do produce
@@ -528,12 +623,16 @@ campaign_battle_state begin_campaign_battle(const campaign_battle_identity&    i
 /// round deals nothing and absorbs nothing — its spent units are overrun, the
 /// enemy's hits landing on them in full — and is broken. Returns false once the
 /// battle is over (@p st.end set), at which point further calls are no-ops.
-/// Consumes NO draw (Ben, 2026-10-29: battles carry no randomness): the round is
-/// the deterministic arithmetic of its inputs.
+/// BL-1752 (Ben, 2026-11-27): the side totals are the deterministic arithmetic of its
+/// inputs; the one draw is where each sub-unit's shot lands, off @p st.stream_seed, the
+/// round and the shooter, so a replay fights the same battle. @p defender_flanked: the
+/// attack holds two or more edges of the defended tile, and the readiness its fire
+/// spends on the defender costs `flank_readiness_permille`.
 bool step_campaign_battle(campaign_battle_state&        st,
                           std::vector<land_combatant>&  attacker,
                           std::vector<land_combatant>&  defender,
-                          const campaign_battle_params& params = {});
+                          const campaign_battle_params& params = {},
+                          bool                          defender_flanked = false);
 
 /// Break off. The withdrawing side pays the three-term parting cost IN MEN —
 /// `quote_withdrawal`'s total, per-mille of its standing men, floor shares then

@@ -2,6 +2,7 @@
 
 #include "detail_level.hpp"     // fold_state — the drill-through disclosure target (BL-214)
 #include "world/components.hpp"   // building_type / resource_type
+#include "world/campaign_battle.hpp" // battle_day_record - the battle viewer's copy (BL-1750)
 #include "world/corp_command.hpp" // corp_command — the seam the ledger presses queue onto
 #include "world/entity.hpp"
 #include "world/sentiment.hpp"    // sentiment_value — the Diplomacy ledger's trend samples
@@ -195,6 +196,66 @@ struct unit_glide
     float     y     = -1.0f;
 };
 
+/// BL-1750 (SELECTION.md § The battle element): one battle mark as this frame drew it,
+/// at the midpoint of the edge between the attacking stack's tile and the defended tile.
+/// `pos` is the mark's FLAT ground point; on the 3D ground the mark stands upright where
+/// the camera shows it, so - as a unit counter's zone - a press is asked with the screen
+/// cursor less `shift` when `stands`, else with the ground point under the cursor. A press
+/// inside `r` selects the battle and toggles the viewer. `screen` is where it is drawn.
+struct battle_mark_drawn
+{
+    ImVec2    pos{};
+    ImVec2    screen{};
+    bool      stands   = false;
+    ImVec2    shift{};
+    float     r        = 0.0f;
+    entity_id tile     = null_entity;
+    entity_id attacker = null_entity;
+    entity_id defender = null_entity;
+    uint32_t  province = 0;
+    bool      mine     = false; ///< The player is a side (the viewer opens only on these).
+};
+
+/// BL-1750 (SELECTION.md § The battle viewer): the viewer's view state. Its copy of the
+/// battle's day record is refreshed from the live battle every frame and kept, with who
+/// held the field, once the battle is erased, until the player closes it.
+struct battle_viewer_state
+{
+    bool      open     = false;
+    entity_id tile     = null_entity; ///< The battle's identity: (tile, attacker, defender).
+    entity_id attacker = null_entity;
+    entity_id defender = null_entity;
+    uint32_t  province = 0;
+    /// The pressed mark's screen position: the popup opens BESIDE it, never over it, so
+    /// the re-press that closes it (the toggle rule) can always reach the mark.
+    ImVec2    anchor{};
+    bool      place    = false;   ///< Position the window from `anchor` on its next draw.
+    bool      concluded     = false;
+    entity_id field_held_by = null_entity; ///< Concluded only; null for a break-off or unknown.
+    bool      broke_off     = false;
+    std::vector<battle_day_record> days;
+    /// Every unit the record has named, in first-seen order: what the viewer needs of it
+    /// once it is gone (its class's image, its nouns, whether it joined from beside).
+    struct unit_info
+    {
+        entity_id   id = null_entity;
+        uint8_t     side = 0;   ///< 0 attacker, 1 defender (the record's tag).
+        uint8_t     cls  = 0;   ///< land_class.
+        uint16_t    type = 0;   ///< Roster type, for its display name.
+        bool        joined = false;
+        bool        type_known = false; ///< Read from the live unit once.
+        std::string noun_one, noun_many;
+    };
+    std::vector<unit_info> units;
+    std::size_t units_noted = 0; ///< Days of the record already walked for units.
+    // Live only (Ben, 2026-11-27): the viewer always shows the latest recorded day; the
+    // timeline draws the history behind it, and nothing scrubs or replays it.
+    /// The day the smoke last started on, and when (ImGui time): a sub-unit hit on the
+    /// day shown puffs smoke once each time that day comes up.
+    int    smoke_day = -1;
+    double smoke_t0  = 0.0;
+};
+
 struct unit_marker_summary
 {
     entity_id owner       = null_entity; ///< The corp/nation entity owning this group.
@@ -205,6 +266,7 @@ struct unit_marker_summary
     long long men           = 0; ///< Men standing (HP).
     long long establishment = 0; ///< The count the units are raised to (unit_establishment).
     long long ready_men     = 0; ///< Sum of men x readiness_permille: / men / 1000 is the men-weighted readiness.
+    bool      seen          = true; ///< Every unit in the group is SEEN by the player (unit_seen_by_player): a rival's bars draw only then.
 
     /// Contract-committed stub (BL-575, wave 1). Always false — no writer sets
     /// it true yet. BL-573 (wave 4 of the same batch) adds the real per-unit
@@ -290,16 +352,6 @@ struct construction_state
     /// draw pass is iterating it would invalidate the iteration.
     entity_id     pending_demolish = null_entity;
 
-    /// Pending withdraw-from-battle request (BL-469) — set by the battle card's
-    /// Withdraw press and executed by `app::render` via `apply_corp_command`'s
-    /// `withdraw_from_battle` verb. Same deferred path as `pending_tile`, for the
-    /// same reason (UI surfaces hold only `const world&`).
-    ///
-    /// Both fields are needed: a nation can be in more than one battle over one
-    /// tile, so the counterparty NAMES which fight is being left. The battle is
-    /// named by its defended tile (2026-10-27). null = nothing pending.
-    entity_id     pending_withdraw_tile     = null_entity;
-    entity_id     pending_withdraw_against  = null_entity;
 
     // (BL-343's pending_law_toggle lived here until BL-480: enactment is the
     // author nation's act now, so no player surface enqueues a law flip.)
@@ -1815,6 +1867,12 @@ struct ui_state
         selected_battle_defender = null_entity;
         selected_convoy          = 0;
     }
+
+    /// BL-1750: the battle marks this frame drew (the canvas rebuilds them every frame).
+    std::vector<battle_mark_drawn> battle_marks;
+    /// BL-1750: the battle viewer popup. Independent of the selection: it stays open on a
+    /// concluded fight after the battle (and so the card) is gone.
+    battle_viewer_state battle_viewer;
 
     // --- The selected front (BL-1427; SELECTION.md § The front element) ----
     // A front has NO ENTITY ID: it is derived from the territory map

@@ -391,6 +391,13 @@ uint64_t world::state_hash(int tick) const
             for (const entity_id t : u.order.path) fnv1a_u32(h, t);
             fnv1a_u32(h, static_cast<uint32_t>(u.order.next_index));
             fnv1a_f32(h, u.order.progress);
+            if (u.order.retreat) // off its default only: a world with no retreat hashes as it did
+                fnv1a_u32(h, 0x52455452u);
+            if (u.order.leaving != null_entity) // the break-off's bar, off its default only
+            {
+                fnv1a_u32(h, 0x4C454156u);
+                fnv1a_u32(h, u.order.leaving);
+            }
             // BL-1421: the fight's state, folded ONLY OFF ITS DEFAULTS — the
             // battles precedent below. A unit raised to its count, at full
             // readiness and morale, hashes exactly as it did before this item,
@@ -493,6 +500,18 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_u32(h, 0x41524D59u); // "ARMY"
                 fnv1a_u32(h, u.army_group);
             }
+            if (u.class_sized) // BL-1748: only a unit counted in its class's elements
+                fnv1a_u32(h, 0x53495A45u); // "SIZE"
+            if (!u.sub_units.empty()) // BL-1749: only a unit that has fought
+            {
+                fnv1a_u32(h, 0x53554255u); // "SUBU"
+                fnv1a_u32(h, static_cast<uint32_t>(u.sub_units.size()));
+                for (const sub_unit_state& s : u.sub_units)
+                {
+                    fnv1a_u32(h, s.elements);
+                    fnv1a_i32(h, s.pool);
+                }
+            }
         }
     }
 
@@ -525,16 +544,16 @@ uint64_t world::state_hash(int tick) const
         }
     }
 
-    // BL-1502 (MILITARY.md § Occupation): the occupation layer, ascending tile, folded
-    // only when a tile is occupied, so a world at peace hashes as it did.
-    if (!tile_occupier.empty())
+    // BL-1772 (MILITARY.md § Occupation): every occupied tile's rightful owner, ascending
+    // tile, folded only when a tile is occupied, so a world at peace hashes as it did.
+    if (!tile_rightful_owner.empty())
     {
-        fnv1a_u32(h, 0x544F4343u); // "TOCC"
-        fnv1a_u32(h, static_cast<uint32_t>(tile_occupier.size()));
-        for (const auto& [tile, occupier] : tile_occupier)
+        fnv1a_u32(h, 0x54524F57u); // "TROW"
+        fnv1a_u32(h, static_cast<uint32_t>(tile_rightful_owner.size()));
+        for (const auto& [tile, rightful] : tile_rightful_owner)
         {
             fnv1a_u32(h, tile);
-            fnv1a_u32(h, occupier);
+            fnv1a_u32(h, rightful);
         }
     }
 
@@ -787,6 +806,18 @@ uint64_t world::state_hash(int tick) const
                         fnv1a_i32(h, u.ammo_owed);
                         fnv1a_i32(h, u.equipment_owed);
                         fnv1a_i32(h, u.fuel_owed);
+                    }
+                    if (u.class_sized) // BL-1748: aboard as ashore, only when set
+                        fnv1a_u32(h, 0x53495A45u); // "SIZE"
+                    if (!u.sub_units.empty()) // BL-1749: aboard as ashore
+                    {
+                        fnv1a_u32(h, 0x53554255u); // "SUBU"
+                        fnv1a_u32(h, static_cast<uint32_t>(u.sub_units.size()));
+                        for (const sub_unit_state& s : u.sub_units)
+                        {
+                            fnv1a_u32(h, s.elements);
+                            fnv1a_i32(h, s.pool);
+                        }
                     }
                 }
             }

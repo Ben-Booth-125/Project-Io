@@ -1425,21 +1425,37 @@ int main()
         check(w.battles.empty() && province_holder_for(w, goal) == f.B,
               "F1d thirty days later no battle has run and the holder stays returned");
         // The counterfactual, so F1d can fail: the same battle left running after the
-        // holder is handed back DOES write the holder within the thirty days.
+        // holder is handed back DOES run and break the defender within the thirty days.
+        // (BL-1755 (no rout term), 2026-11-27: this row once read the holder moving; that
+        // leaned on the rout term killing the lone defender on day 1. Without it the man
+        // is spent, not killed, and falls back inside the province, so by the one-tile
+        // rule the holder stays - correctly. The row now reads that a battle ran and broke
+        // the defender, which is the half of F1d a running battle would falsify.)
         fixture g; build(g);
         (void)declare_war(g.w, sp, g.A, g.B, { goal });
         const entity_id ga = g.w.create_entity();
         { unit_component uc{}; uc.position = nb; uc.owner = g.A; uc.count = 3000; uc.establishment = 3000; g.w.units[ga] = uc; }
-        { const entity_id gb = g.w.create_entity(); unit_component uc{}; uc.position = t; uc.owner = g.B; uc.count = 1; uc.establishment = 1; g.w.units[gb] = uc; }
+        const entity_id gb = g.w.create_entity();
+        { unit_component uc{}; uc.position = t; uc.owner = g.B; uc.count = 1; uc.establishment = 1; g.w.units[gb] = uc; }
         (void)open_tile_battle(g.w, 0, t, g.A, g.B, { ga });
         g.w.province_holder[holder_index(g.w, goal)] = g.B;
+        int concluded = 0, rounds = 0;
         for (int day = 1; day <= 30; ++day)
-            (void)run_military_day(g.w, reg, day);
-        std::printf("    [F1e] battles=%zu holder=%s units=%zu rounds=%d\n", g.w.battles.size(),
-                    province_holder_for(g.w, goal) == g.A ? "A" : "B", g.w.units.size(),
-                    g.w.battles.empty() ? -1 : g.w.battles.front().state.rounds_fought);
-        check(province_holder_for(g.w, goal) == g.A,
-              "F1e (counterfactual) a battle left running moves the holder within thirty days");
+        {
+            const military_day_result r = run_military_day(g.w, reg, day);
+            concluded += r.battles.concluded;
+            rounds    += r.battles.rounds;
+        }
+        const auto gbit = g.w.units.find(gb);
+        // A RETREAT WALKS (Ben, 2026-11-27): a broken defender is given its fall-back and
+        // walks it at its class's pace - this registry authors none, so it is still walking.
+        const bool spent = gbit == g.w.units.end() || gbit->second.count <= 0 || gbit->second.readiness_permille <= 0
+                        || gbit->second.position != t || gbit->second.order.retreat;
+        std::printf("    [F1e] battles=%zu concluded=%d rounds=%d defender spent or gone=%d holder=%s\n",
+                    g.w.battles.size(), concluded, rounds, (int)spent,
+                    province_holder_for(g.w, goal) == g.A ? "A" : "B");
+        check(g.w.battles.empty() && concluded == 1 && rounds > 0 && spent,
+              "F1e (counterfactual) a battle left running is fought and breaks the defender within thirty days");
     }
     {
         // F2: a truce refuses a bare hostility too, either way, mutating nothing.

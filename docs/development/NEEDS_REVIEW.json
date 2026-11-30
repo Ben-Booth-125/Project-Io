@@ -96,7 +96,7 @@
    "title": "Should a rival's unit counter show its HP and readiness?",
    "raised": "2026-10-27",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "BL-1425 (unit counter render)",
    "what": "The counter and the unit card show HP, readiness and morale for the player's own units only. A rival's counter shows its owner colour and unit count, and its card shows no condition bars. This follows BL-068 (a rival's internals stay private) as the battle card already applies it. Your brief said units show HP and readiness, without saying whose.",
    "why_it_matters": "Seeing a rival's spent units is how a player picks where to push, and fronts (BL-1427) will lean on it; but it is a widening of what the player sees of another nation, which is yours to rule.",
@@ -111,7 +111,7 @@
     "src/ui/selection_panel.cpp",
     "docs/ui/DISCOVERY.md"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-11-27/28: C, by contact or recon - a rival's condition shows on its card and its counter once it is seen (beside one of the player's units, in a battle with them, or revealed by air recon). Done as BL-1771 (unit sighting)."
   },
   {
    "id": "NR-1090",
@@ -2347,6 +2347,150 @@
    "status": "open",
    "source": "BL-1751 (building price rule)",
    "what": "Taken on Ben's behalf while repricing (PRODUCTION.md § What a building costs and earns). (1) THE RESCALE is exactly /3: an iron mine nets 10.2 a month, so a 200 mine earns twice its cost in 3.3 years; every credit figure in scripts/ and src/world moved together, every credits->X conversion x3 (wealth_scale, wage_weight, trade_conducted, count_per_credit, the survey score), the C++ bare-registry defaults left as they were (a harness world prices itself), and the history sim's own unit untouched (treasury_credit_per_mille carries it across). (2) HEAVY WORKS make twice the goods a batch from twice the inputs (recipes.lua), window 6 years, every heavy good cut to fit 2,500: 34-56% cheaper; machinery and consumer goods 13%, alloys 23%, propellant 15%. (3) SPACECRAFT COMPONENTS priced at the plain route's break-even (57.5) so it does not lose; the heavy route then pays back in 3.5 years, and the plain route goes red on M2 (floor price). (4) CAMPS priced at their rule cost on a 4-year window, at most 150 (stone/sand 85, clay/peat 105, fibre 115, timber 140, hides 150). (5) THE DEPOT's steel 30 -> 25: at 30 the steel alone topped its 150. (6) INFRASTRUCTURE UPKEEP raised to 1% of cost a month where under it (launchpad 25, silo 30, orbital battery 40, astronaut centre 12, university and institute 8, port 6), the two bases kept at none (BL-1463). (7) THE LARGE-FACILITY ALARM threshold is 700 of a building's own credits: launchpad, airbase and silo as before, now also the orbital battery, astronaut centre and university. (8) THE OPENING COST CURVE is retired (credit and material scale 1, curve_materials removed): one bill for live builds and foundings. Units' goods upkeep now reads 0.78x of twice their wage at base prices, inside the value anchor's +/-25% (tools/verify/value_anchor itself fails on main: it does not know small_arms)."
+  },
+  {
+   "id": "NR-1277",
+   "title": "Sub-unit battles and 1000-man units: the calls I made inside your rulings",
+   "raised": "2026-11-25",
+   "kind": "decision",
+   "status": "open",
+   "source": "combat and battle viewer design session (BL-1748 (land unit thousand men), BL-1749 (sub-unit battles), BL-1750 (battle viewer))",
+   "what": "You ruled: 1000-man units (population draw changes, costs and item draw do not); sub-units under today's totals; 2:1 about 30 days, 3:1 about 15, an empty line breaks at once; an attack does not set out, and the edge carries the viewer. I wrote these to make it whole, in MILITARY.md and SELECTION.md. (1) A military base makes 1000 land recruits a quarter, not 50, so a base still raises one unit a quarter; the opening pool is 4000, not 200. The alternative keeps 50 a quarter and makes a unit take five years of one base. (2) Logistic Points per recruit fall to a thousandth of a unit's refill, so a whole refill costs what it did. (3) Absolute-hit damage (air, missiles, bombardment) is rescaled with the unit, or it falls to a twentieth. (4) Fallen-back sub-units still fire: today's totals count every man. Making only the line fire is a natural first step toward the fully discrete round. (5) Deaths land front first, entrenched recovery rallies the rearmost fallen-back sub-unit first, and refit fills the emptiest sub-unit first. (6) Progress banked toward a hop is dropped when a hostile stack steps onto it, and the winner's advance is now an ordinary march hop rather than instant. (7) The viewer shows no forecast of the fight's length (the mockup's 'of ~50'), opens only for your own fights, and leaves Withdraw on the card. Added 2026-11-25 with the build, after your ruling that each class divides differently: (8) A land unit is sized by its class: rifle, motorised and mechanised 1000 men in ten sub-units of 100; light armour 50 vehicles and armour 50 tanks, five sub-units of 10; artillery 24 guns, four batteries of 6; air defence 12 launchers, four of 3. A vehicle draws 3 recruits, a tank 4, a gun 8, a launcher 6, so a tank hire takes 200 heads and a battery 192. Every full unit fights and costs as the old 50 did. (9) An old save (below v102) is not resized: its units keep counting reference men, so a rifle unit there reads 50 men and fights, costs and refills as before; units raised after it read their class's elements. The alternative resizes on load, which shows every unit in elements but leaves a garrison's or remnant's size to arithmetic. The recruit pools are not scaled either. Added 2026-11-25 with BL-1749 (sub-unit battles): (10) The ladder is set by moving the rout line from 1.5:1 to 3:1 of raw hits, cap unchanged. Measured (C4, one fight a ratio): parity 51 days, 1.5:1 92 (was 90), 1.75:1 49, 2:1 35, 2.5:1 23, 3:1 14, falling every step. With no rout term at all the battle already runs 2:1 about 35 and 3:1 about 14, so no gentler curve reaches 30 at 2:1 without dropping 3:1 under 15; 35 is the nearest. (11) A unit's deaths take its MEAN readiness from the sub-unit they land on, not that sub-unit's own. This keeps the unit's readiness exactly today's (C10a: every day equal at 1:1 to 3:1). Taking the sub-unit's own would raise the mean as a weak front dies, lengthening battles. One edge follows: when deaths land on a sub-unit fuller than the unit's mean, it cannot hold the surplus, so it goes to a fallen-back sub-unit (rallying it a sliver) to keep the unit's readiness exact. (12) The harness row C5 'a mountain costs an attacker: takes longer and costs more men' now FAILS, and is left failing for your call. With 2:1 weeks long, a 2:1 assault on a mountain takes 141 days and loses 14 men; on plains 35 days and 29 men (it was 12 days and 10). The ground halves the attacker's hits, pulling the fight toward the dug-in band where few die, so a mountain now costs time, not men. Either re-scope the row to time (twice as long), or make a mountain cost men too, which is work on the entrenchment band. Added 2026-11-26 with BL-1750 (battle viewer): (13) A unit in the surf of a contested landing still comes ashore at once on a won field; only a stack on land walks its advance, since the surf unit stands on its ship's water tile. (14) NEEDS YOUR CALL. A winner on a front or a defend-province order takes that order again before it walks its advance, since the advance is now an ordinary order. For a defender this is systematic: the defend pass sends it back to its post, so a won counter-attack no longer steps onto the won tile and no longer frees it from occupation. The tile stays occupied by the beaten nation with no one on it. A pushing front may also pick another tile first. Before, the advance put the unit there at once. Options: (a) the defend and front passes leave a unit alone while it walks an advance (a small saved flag on the unit); (b) the defend pass treats an enemy-occupied empty tile in its province as a target, so it walks back and frees it; (c) accept it. I have built none of them. (15) Every battle on a tile now draws its own mark on its own edge; before, a tile two fights shared drew one, the player's. (16) A verify read, verify.battle_viewer(), reports what the viewer draws (open, the day shown, ended, per side the sub-units in each state, whose fight it is) and the marks' screen positions. It names no tile. I took it under the reads-what-the-surface-draws pattern of the ninth and eleventh grants; yours to revoke. (17) The viewer's men lost are reference men, the dispatch's own count, so a tank unit's losses read in men, not tanks.",
+   "why_it_matters": "Item 1 decides how fast a nation can arm and how fast a province empties: a base now takes 1000 heads a quarter, so a 10,000-head centre gives ten quarters. Item 4 decides whether a failing line still hurts the enemy. Item 6 gives a defender a few days to re-take an emptied tile. Item 8 decides what a player reads on a card (50 tanks, 24 guns) and how many heads each arm costs; item 9 lets an old save mix \"50 men\" and \"1000 men\" rifle units.",
+   "options": [
+    "Accept as written",
+    "Keep base output at 50 a quarter",
+    "Only the line fires",
+    "Keep the advance instant",
+    "Change the class table",
+    "C5: re-scope to time",
+    "C5: a mountain should cost more men too"
+   ],
+   "recommendation": "Accept as written",
+   "files": [
+    "docs/military/MILITARY.md",
+    "docs/ui/SELECTION.md"
+   ],
+   "resolution": null
+  },
+  {
+   "id": "NR-1271",
+   "title": "Drawn targets, joiners, flanks and multi-battle units: the calls I made inside your rulings",
+   "raised": "2026-11-27",
+   "kind": "decision",
+   "status": "open",
+   "source": "combat and battle viewer design session (BL-1752 (sub-unit targeting), BL-1753 (battle join and flank))",
+   "what": "You ruled: a seeded draw picks each shot's target among the enemy's in-line sub-units; a fallen-back one neither fires nor is fired at, and a side breaks when its whole line has fallen back; units ordered in join on either side; a flank is any edge no attacker holds, +30% readiness on all attacker fire while held, no stacking; and a unit can be in several battles, its sub-units shared. I wrote these to make it whole, in MILITARY.md § Battles. (1) FLANK READING: the defender is flanked while the attacking units in the fight stand on two or more edges, read daily. That counts a stack beside the tile that joined on the opening day as a flank too, not only a later joiner. (2) VISIBILITY: the side's day is scaled by the enemy's visible share as before, and a sub-unit is drawn in proportion to its unit's visible share, so a half-seen unit is hit half as often; per-shot scaling instead lost most of each shot to rounding. (3) A DEFENDER JOINS whatever else it fights: every defending unit on the defended tile is in the defence, matching ruling 1's defending stack. (4) A UNIT IN TWO BATTLES FIRES IN FULL IN EACH, as the defending stack always has; it is worn in both. (5) NO RETUNE: with ten sub-units the lengths hold unchanged (parity 51 days, 2:1 34, 3:1 13), so day_damage and the rout term stay. (6) AN ATTACKER opens or joins only one attack at a time; only being attacked adds a battle. (7) TARGET WEIGHT (cold review): a sub-unit is drawn by the reference men in it the enemy sees, not one ticket per sub-unit. Uniform tickets made a 10-sub-unit rifle unit soak about twice the fire per man of a 5-sub-unit tank unit, and a depleted sub-unit as likely a target as a full one. (8) THE BREAKING DAY: deaths left when the line empties land on the sub-units still standing rather than being dropped.",
+   "why_it_matters": "(1) decides whether a stack waiting beside the tile when the fight opens already flanks; (4) decides whether holding a unit at a junction of two fronts doubles its fire, which favours wide fronts. (7) is the literal reading of 'randomly fires at one opponent' versus fire that finds men.",
+   "options": "(1) flank only from a joiner after the opening day; (4) split a multi-battle unit's fire across its battles. (7) one ticket per sub-unit, uniform, as you worded it.",
+   "recommendation": "Keep both as built: they are the legible readings, and the harness rows (campaign_battle C10m, battle_engagement B24c, B24f) will move with either change.",
+   "files": [
+    "docs/military/MILITARY.md",
+    "src/world/campaign_battle.cpp",
+    "src/world/battle_system.cpp"
+   ],
+   "resolution": null
+  },
+  {
+   "id": "NR-1272",
+   "title": "A fresh joiner routs a starved defender in one day: the rout term's cliff, not the flank",
+   "raised": "2026-11-27",
+   "kind": "question",
+   "status": "resolved",
+   "source": "combat and battle viewer design session (BL-1753 (battle join and flank))",
+   "what": "You saw flanked battles end almost at once. The flank is a x1.3 multiplier on readiness damage only, as you meant it. The collapse comes from elsewhere. Traced on seed 22: one rifle unit against one, 48 days, both sides' carried stocks drained to about 14% (supply 124 and 146 permille), dug in, the defender losing about 1 readiness a day. On day 49 a second rifle unit joined from another edge with its stocks at 959. Its hits are about 8x either starved unit's, so attacker raw hits went 2,092 to 18,536 against 2,445. That 7.6:1 is past the rout line (3:1) and the cube hits the cap (x12). Entrenchment also ends. The defender's day damage went from 65 to 23,677 milli-hits, about 360x: readiness 989 to 391 in one day, 0 the next. The flank's own part is x1.3 of that.",
+   "why_it_matters": "Two things combine: (1) carried stocks drain to a seventh over a long fight even for a defender on its own ground in this world, so any fresh unit dwarfs a worn one; (2) the rout term jumps from x1 to x12 in one step when one joiner flips the ratio. Together a single reinforcement ends a 48-day fight in two days.",
+   "options": "(a) Keep it: a fresh unit arriving on a starved one should rout it, and the lesson is supply. (b) Ease the rout cliff: ramp the rout multiplier in over a few days rather than in one step, or lower the cap. (c) Look at supply: why both sides' carried stocks drain to 14% on the front, the defender on its own ground included.",
+   "recommendation": "(c) first, then decide (a) or (b). The starved stocks are the bigger lever, and I have not checked whether they are right for this tile.",
+   "files": [
+    "src/world/campaign_battle.cpp",
+    "src/world/battle_system.cpp",
+    "docs/military/MILITARY.md"
+   ],
+   "resolution": "Ben, 2026-11-27: 'Let's remove this. Battles with more attackers than defenders should be quicker just because there are more attackers.' The rout term is retired (BL-1755 (no rout term)); the length targets hold without it (parity 51, 2:1 35, 3:1 17 days). The supply drain question (option c) stays open as an observation, not filed."
+  },
+  {
+   "id": "NR-1273",
+   "title": "Free break-off makes the priced Withdraw command redundant",
+   "raised": "2026-11-27",
+   "kind": "question",
+   "status": "resolved",
+   "source": "combat and battle viewer design session (BL-1768 (battle break-off))",
+   "what": "Under your ruling a unit leaves a battle by marching away, free, and a side whose last unit has gone concludes as withdrawn at no price. The Withdraw command (withdraw_from_battle) still charges the three-term price in men. A player can now march every unit of a side away and get the same ending for nothing, so the priced command is never the better choice.",
+   "why_it_matters": "The pursuit term was the brake on a losing side escaping. Free break-off removes it, so the priced command is now never the better choice.",
+   "options": [
+    "(a) Retire Withdraw and its price.",
+    "(b) Keep Withdraw as a one-press whole-side break-off, made free to match.",
+    "(c) Put a price on the march-away (your answer was free)."
+   ],
+   "recommendation": "(b): one press for a whole side is still useful, and it keeps one rule for leaving.",
+   "files": [
+    "src/world/battle_system.cpp",
+    "src/world/corp_command.cpp",
+    "docs/military/MILITARY.md"
+   ],
+   "resolution": "Ben, 2026-11-27: (a) - 'Retire withdraw'. Done as BL-1769 (withdraw retired). The verb keeps its wire number and is refused. Consequence raised as NR-1274: a unit in the surf now has no way to abort a landing."
+  },
+  {
+   "id": "NR-1274",
+   "title": "With Withdraw retired, a landing in the surf cannot be called off",
+   "raised": "2026-11-27",
+   "kind": "question",
+   "status": "resolved",
+   "source": "combat and battle viewer design session (BL-1769 (withdraw retired))",
+   "what": "A unit in the surf of a contested landing takes no march, so it cannot break off. Withdraw was its one way back aboard before it breaks. Now it fights on until it is beaten, or its transport sails and leaves it.",
+   "why_it_matters": "A player who sees a landing going badly has no lever but losing the men or the unit.",
+   "options": [
+    "(a) Leave it: a landing is a commitment.",
+    "(b) Let a surf unit's march back aboard count as breaking off, free.",
+    "(c) Let the transport's own order recall its units in the surf."
+   ],
+   "recommendation": "(b): it keeps one rule for leaving - march away, free.",
+   "files": [
+    "src/world/corp_command.cpp",
+    "src/world/battle_system.cpp",
+    "docs/military/MILITARY.md"
+   ],
+   "resolution": "Ben, 2026-11-27: (b) - 'March back aboard'. Done as BL-1770 (surf back aboard): a right-click on the units' own water."
+  },
+  {
+   "id": "NR-1275",
+   "title": "A capital taken at war moves, and does not move back at peace",
+   "raised": "2026-11-28",
+   "kind": "decision",
+   "status": "open",
+   "source": "BL-1772 (occupier owns ground)",
+   "what": "Occupation now moves ground through the cession's transfer, so a nation whose capital tile is occupied moves its capital the way a ceded capital does: to its remaining province with the largest population centre, its free hub with it. When the tile goes home at peace, the capital stays where it moved. I took that as the simplest reading.",
+   "why_it_matters": "Losing the capital is now a real, lasting cost of being overrun. If you want it to snap back at peace, the transfer needs a restore step for the generation capital and its hub.",
+   "options": [
+    "A: it stays where it moved (as built)",
+    "B: it returns to its old tile at peace, hub and all"
+   ],
+   "recommendation": "A",
+   "files": [
+    "src/world/war.cpp"
+   ],
+   "resolution": null
+  },
+  {
+   "id": "NR-1276",
+   "title": "War stations rarely fire: poor treasuries, and armies on roadless ground",
+   "raised": "2026-11-28",
+   "kind": "decision",
+   "status": "open",
+   "source": "BL-1773 (war stations)",
+   "what": "Over 16 seeds x 20 quarters the pass found a short army 31 times and laid 2 chains. Two walls remain: (1) treasury - one hub costs 3k-21k, about a warring nation's whole treasury, so 10 checks refused even at 1x; (2) no chain - 19 checks found the army on roadless ground (a station needs a road on its tile), so no hub can stand in reach of it.",
+   "why_it_matters": "The stalemate fix only bites where an army stands near roads and its nation has cash. Laying a road to the army, or a cheaper wartime station, would each be a further grant.",
+   "options": [
+    "A: leave as built",
+    "B: grant a road spur laid with the chain to an army past its roads",
+    "C: fund it - war stations draw first on the war chest, ahead of other builds"
+   ],
+   "recommendation": "B",
+   "files": [
+    "src/world/corp_ai.cpp"
+   ],
+   "resolution": null
   }
  ]
 }

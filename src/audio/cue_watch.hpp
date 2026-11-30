@@ -54,7 +54,6 @@ private:
     int                                    m_overlay = 0;
     std::set<int>                          m_alerts;
     std::set<std::pair<entity_id, entity_id>> m_wars;
-    std::set<std::tuple<entity_id, entity_id, entity_id>> m_battles;
     std::set<entity_id>                    m_building;   ///< own sites still under construction
     std::set<entity_id>                    m_stalled;    ///< own sites paused, per the stall read
     std::size_t                            m_tech_held = 0;

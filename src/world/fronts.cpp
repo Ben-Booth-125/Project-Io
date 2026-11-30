@@ -473,6 +473,68 @@ std::vector<push_rank> push_order(const world& w, const std::map<entity_id, int6
     return order;
 }
 
+/// A PUSH TAKES SUPPORTED GROUND (Ben, 2026-11-27; MILITARY.md § Fronts, "A push keeps its
+/// line"): a target is supported when, once taken, it touches at least this many tiles its
+/// nation already controls - so a unit never steps out onto a one-tile spearhead with its
+/// only way back behind it, and a unit that has got ahead waits for the line beside it.
+constexpr int k_push_support_min = 2;
+
+/// The tiles of @p held that are supported for @p nation (`k_push_support_min`). When no
+/// tile of the front is (a span of one tile, a sharp point), every tile is: the rule spaces
+/// a line's advance, it never freezes a front that has only a point to push from.
+std::set<entity_id> push_supported(const world& w, raster_source& rs, entity_id nation,
+                                   const std::map<entity_id, int64_t>& held)
+{
+    std::set<entity_id> out;
+    for (const auto& [t, s] : held)
+    {
+        const auto tit = w.tiles.find(t);
+        if (tit == w.tiles.end())
+            continue;
+        int ours = 0;
+        for (int side = 0; side < 6; ++side)
+            if (const entity_id n = neighbour_of(w, rs, tit->second, side);
+                n != null_entity && owner_of(w, n) == nation)
+                ++ours;
+        if (ours >= k_push_support_min)
+            out.insert(t);
+    }
+    if (out.empty())
+        for (const auto& [t, s] : held)
+            out.insert(t);
+    return out;
+}
+
+/// A PUSH KEEPS TO ITS LANE (Ben, 2026-11-27): line unit @p i targets only the tiles whose
+/// nearest line slot is its own (@p slots, one per line unit; units sharing a slot tile
+/// share its lane), and only supported ones (@p supported) - then in the push's order,
+/// weakest stack first, nearest its slot, lower tile id. Every candidate is in some
+/// unit's lane, so the line as a whole still reaches every tile across the span.
+std::vector<push_rank> push_lane_order(const world& w, const std::map<entity_id, int64_t>& held,
+                                       const std::set<entity_id>& supported,
+                                       const std::vector<entity_id>& slots, std::size_t i)
+{
+    std::map<entity_id, int64_t> lane;
+    if (i >= slots.size())
+        return {};
+    for (const auto& [t, s] : held)
+    {
+        if (supported.count(t) == 0)
+            continue;
+        const int mine = hex_distance(w, slots[i], t);
+        bool nearest = true;
+        for (const entity_id other : slots)
+            if (hex_distance(w, other, t) < mine)
+            {
+                nearest = false;
+                break;
+            }
+        if (nearest)
+            lane.emplace(t, s);
+    }
+    return push_order(w, lane, slots[i]);
+}
+
 /// The push's candidate tiles (Ben, 2026-10-27: "fronts and push use tiles too"):
 /// the LAND tiles of `f.neighbour` with a hex side onto `f`'s span, ascending id.
 std::set<entity_id> push_candidates(const world& w, raster_source& rs, const front& f)
@@ -800,10 +862,9 @@ bool occupy_on_entry(world& w, entity_id nation, uint16_t type, entity_id tile, 
         return false; // a naval row takes no ground
     if (is_water(tit->second.substrate) && !tile_has_road(tit->second))
         return false; // water is not ground; a bridge is a road
-    const auto own = w.tile_to_nation.find(tile);
-    if (own == w.tile_to_nation.end() || own->second == null_entity)
-        return false; // no one's tile
     const entity_id holder = w.tile_controller(tile);
+    if (holder == null_entity)
+        return false; // no one's tile
     if (holder == nation || !at_war(w, nation, holder))
         return false;
     if (!batch_open)
@@ -811,32 +872,62 @@ bool occupy_on_entry(world& w, entity_id nation, uint16_t type, entity_id tile, 
         reanchor_fronts(w); // the old fronts, before the first write (fronts.hpp)
         batch_open = true;
     }
-    // The layer's one invariant: an occupier is at war with the tile's OWNER. A nation
-    // driving out a third party it has no war with the owner of hands the tile home.
-    if (nation != own->second && at_war(w, nation, own->second))
-        w.tile_occupier[tile] = nation;
+    // BL-1772 (Ben, 2026-11-28): TAKEN GROUND BELONGS TO THE OCCUPIER. The tile passes to
+    // it through the cession's own transfer, its rightful owner remembered. The record's one
+    // invariant: an occupier is at war with the tile's RIGHTFUL owner, so a rightful owner
+    // re-entering frees its ground, and a nation driving out a third party it has no war
+    // with the rightful owner of hands the tile home.
+    const entity_id rightful = w.tile_legal_owner(tile);
+    if (nation != rightful && at_war(w, nation, rightful))
+    {
+        w.tile_rightful_owner[tile] = rightful;
+        transfer_tiles(w, holder, nation, { tile }, /*reanchor_first=*/false); // the batch did
+    }
     else
-        w.tile_occupier.erase(tile);
-    ++w.territory_generation; // the front cache reads it; ownership and catchment did not move
+    {
+        w.tile_rightful_owner.erase(tile);
+        transfer_tiles(w, holder, rightful, { tile }, /*reanchor_first=*/false);
+    }
+    ++w.territory_generation;
     return true;
 }
 
 void clear_occupation_at_peace(world& w)
 {
-    std::vector<entity_id> ending; // ascending: the map is
-    for (const auto& [tile, occupier] : w.tile_occupier)
+    // BL-1772 (Ben, 2026-11-28): AT PEACE THE GROUND GOES HOME, with every building on it,
+    // those the occupier built included, through the cession's own transfer. Grouped by
+    // (holder, rightful owner), ascending; each group's tiles ascending.
+    std::map<std::pair<entity_id, entity_id>, std::vector<entity_id>> home;
+    for (const auto& [tile, rightful] : w.tile_rightful_owner) // ascending: the map is
     {
-        const auto own = w.tile_to_nation.find(tile);
-        if (own == w.tile_to_nation.end() || !at_war(w, occupier, own->second))
-            ending.push_back(tile);
+        const entity_id holder = w.tile_controller(tile);
+        if (holder == null_entity || holder == rightful || !at_war(w, holder, rightful))
+            home[{ holder, rightful }].push_back(tile);
     }
-    if (ending.empty())
+    if (home.empty())
         return;
-    reanchor_fronts(w); // the old fronts, before the first erase (fronts.hpp)
-    for (const entity_id tile : ending)
-        w.tile_occupier.erase(tile);
+    reanchor_fronts(w); // the old fronts, before the first write (fronts.hpp)
+    for (const auto& [pair, tiles] : home)
+        for (const entity_id tile : tiles)
+            w.tile_rightful_owner.erase(tile);
+    for (const auto& [pair, tiles] : home)
+        transfer_tiles(w, pair.first, pair.second, tiles, /*reanchor_first=*/false); // done above
     ++w.territory_generation;
     reanchor_fronts(w);
+}
+
+bool push_tile_supported(const world& w, entity_id nation, entity_id tile)
+{
+    const auto tit = w.tiles.find(tile);
+    if (tit == w.tiles.end())
+        return false;
+    raster_source rs{ w, {} };
+    int ours = 0;
+    for (int side = 0; side < 6; ++side)
+        if (const entity_id n = neighbour_of(w, rs, tit->second, side);
+            n != null_entity && owner_of(w, n) == nation)
+            ++ours;
+    return ours >= k_push_support_min;
 }
 
 bool front_may_push(const world& w, const front& f)
@@ -850,10 +941,11 @@ entity_id front_push_target(const world& w, const front& f, int64_t* defence)
         *defence = 0;
     raster_source rs{ w, {} };
     const std::map<entity_id, int64_t> held = push_strengths(w, f.nation, push_candidates(w, rs, f));
+    const std::set<entity_id> supported = push_supported(w, rs, f.nation, held); // as the step reads it
     entity_id best = null_entity;
     int64_t best_s = std::numeric_limits<int64_t>::max();
     for (const auto& [t, s] : held) // ascending: the first at the lowest strength wins
-        if (s < best_s)
+        if (supported.count(t) != 0 && s < best_s)
         {
             best_s = s;
             best   = t;
@@ -861,6 +953,12 @@ entity_id front_push_target(const world& w, const front& f, int64_t* defence)
     if (defence != nullptr && best != null_entity)
         *defence = best_s;
     return best;
+}
+
+bool& war_hub_pass_enabled()
+{
+    static bool on = true;
+    return on;
 }
 
 rival_march_tally*& rival_march_tally_sink()
@@ -891,11 +989,15 @@ std::vector<entity_id> front_push_tiles(world& w, const recipe_registry& reg, co
         return out;
     raster_source rs{ w, {} };
     const std::map<entity_id, int64_t> held = push_strengths(w, f.nation, push_candidates(w, rs, f));
+    const std::set<entity_id> supported = push_supported(w, rs, f.nation, held);
     unit_draw_memo memo; // BL-1707: the nation's cover, read as the step reads it
     // BL-1643: a battery never pushes, and the line's slots are spaced among the line alone.
     std::vector<entity_id> line, batteries;
     split_line(w, reg, members, line, batteries);
     const std::size_t n = line.size(), len = f.span.size();
+    std::vector<entity_id> slots(n);
+    for (std::size_t j = 0; j < n; ++j)
+        slots[j] = f.span[((2 * j + 1) * len) / (2 * n)];
     for (std::size_t m = 0; m < members.size(); ++m)
     {
         const auto li = std::find(line.begin(), line.end(), members[m]);
@@ -903,11 +1005,12 @@ std::vector<entity_id> front_push_tiles(world& w, const recipe_registry& reg, co
             continue; // a battery: no push target
         const std::size_t i = static_cast<std::size_t>(li - line.begin());
         const unit_component& u = w.units.at(members[m]);
-        if (u.count <= 0 || u.position == null_entity || unit_refitting(u) || unit_in_battle(w, members[m]))
+        if (u.count <= 0 || u.position == null_entity || unit_refitting(u) || unit_in_battle(w, members[m])
+            || u.order.retreat)
             continue;
         if (owner_of(w, u.position) == f.neighbour && !at_war(w, f.nation, f.neighbour))
             continue;
-        const std::vector<push_rank> order = push_order(w, held, f.span[((2 * i + 1) * len) / (2 * n)]);
+        const std::vector<push_rank> order = push_lane_order(w, held, supported, slots, i);
         const std::function<bool(const tile_component&)> wall =
             march_wall(u.type, class_wall(reg.military(), u.type));
         for (const push_rank& r : order)
@@ -1142,12 +1245,13 @@ front_step advance_defenders(world& w, const recipe_registry& reg)
             continue;
         const entity_id nation = u.owner;
 
-        // A province with no ground of the nation's left ends the order (a cession).
+        // A province with no ground of the nation's left ends the order (a cession). Ground an
+        // enemy occupies is still its own to take back (BL-1772: the rightful owner's).
         const province* pr = w.provinces.find(u.defend_province);
         bool any_own = false;
         if (pr != nullptr)
             for (const entity_id t : pr->tiles)
-                if (const auto own = w.tile_to_nation.find(t); own != w.tile_to_nation.end() && own->second == nation)
+                if (w.tile_controller(t) == nation || w.tile_legal_owner(t) == nation)
                 {
                     any_own = true;
                     break;
@@ -1299,7 +1403,8 @@ front_step advance_fronts(world& w, const recipe_registry& reg)
         return march_check(w, owner, uid, tile, null_entity, nullptr, &reg.military());
     };
     const auto busy = [&](entity_id uid, const unit_component& u) {
-        return u.count <= 0 || u.position == null_entity || unit_refitting(u) || unit_in_battle(w, uid);
+        return u.count <= 0 || u.position == null_entity || unit_refitting(u) || unit_in_battle(w, uid)
+            || u.order.retreat; // walking its fall-back out (Ben, 2026-11-27)
     };
 
     for (const auto& [nk, uids] : groups)
@@ -1441,6 +1546,13 @@ front_step advance_fronts(world& w, const recipe_registry& reg)
             raster_source rs{ w, {} };
             const std::map<entity_id, int64_t> held =
                 push_strengths(w, nk.first, push_candidates(w, rs, *f));
+            // A push keeps its line (Ben, 2026-11-27): each unit takes only supported
+            // ground in its own lane - the tiles nearest its slot - so the line advances
+            // together and no unit runs out ahead into a pocket.
+            const std::set<entity_id> supported = push_supported(w, rs, nk.first, held);
+            std::vector<entity_id> slots(n);
+            for (std::size_t j = 0; j < n; ++j)
+                slots[j] = slot_of(j);
             // BL-1707 (MILITARY.md § Fronts, "A push stops where supply stops"; Ben,
             // 2026-11-19, made per unit at his live click): a target the unit would not be
             // fed on is skipped like a walled one, so a unit with no fed target holds its
@@ -1460,11 +1572,12 @@ front_step advance_fronts(world& w, const recipe_registry& reg)
                 if (owner_of(w, u.position) == f->neighbour && !at_war(w, nk.first, f->neighbour))
                     continue;
                 const entity_id slot = slot_of(i);
-                // The targets in the push's order: weakest stack, then nearest the slot,
-                // then the lower tile id. BL-1455: a target the unit's class cannot
+                // The targets of its lane in the push's order: weakest stack, then nearest
+                // the slot, then the lower tile id. BL-1455: a target the unit's class cannot
                 // enter is skipped, and a target whose every route crosses its walls
                 // (rejected_terrain) gives way to the next; the first legal one wins.
-                const std::vector<push_rank> order = push_order(w, held, slot);
+                const std::vector<push_rank> order = push_lane_order(w, held, supported, slots, i);
+                (void)slot;
                 const wall_fn wall = march_wall(u.type, class_wall(reg.military(), u.type));
                 bool done = false;
                 for (const push_rank& r : order)

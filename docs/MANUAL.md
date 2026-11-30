@@ -369,7 +369,7 @@ intelligence channel.
 
 Units are hired at a military base from an era-keyed roster. A battle opens whenever hostile units
 share a province — declared hostility between nations — and plays out over ticks in seeded
-rounds, with withdrawal priced rather than free.
+rounds. A side leaves a battle by marching its units away, free.
 Each round resolves unit class matchup by formation doctrine, modified by terrain, supply state and
 season. Winter costs the attacker attrition and the defender readiness. Your own battles show as a
 marker on the map and a battle card.

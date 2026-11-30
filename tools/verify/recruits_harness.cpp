@@ -504,9 +504,14 @@ int main()
         check(!avail.empty(), "R4a the fixture fields a land row");
         const uint16_t row = avail.empty() ? 0
             : static_cast<uint16_t>(avail.front() - unit_roster_table().data());
-        check(hire_unit_recruits(row) == 50, "R4b a land hire's men are 50 (hire_batch_manpower)");
+        // BL-1748 (MILITARY.md § The unit model): a hire spends its class's establishment x
+        // its recruits per element - 1000 for a rifle row, 200 for a tank row.
+        const int H = hire_unit_recruits(row);
+        check(H == row_size(row).establishment * row_size(row).recruits_per_element && H > hire_batch_manpower,
+              "R4b a land hire's recruits are its class's establishment x recruits per element ("
+                  + std::to_string(H) + ")");
 
-        nat(f).land_recruits = 49;
+        nat(f).land_recruits = H - 1;
         const std::string before = to_bytes(f.w);
         const float treasury = nat(f).treasury;
         check(hire_unit_check(f.w, reg, f.nation, tile(f, 5), row) == corp_command_result::rejected_no_recruits,
@@ -517,13 +522,13 @@ int main()
               "R4d the seam refuses it before money moves, and mutates nothing");
         check(recruit_shortfall_text(50, 49) == "Needs 50 recruits; the pool holds 49",
               "R4e the shortfall in the shelf's words: \"" + recruit_shortfall_text(50, 49) + "\"");
-        nat(f).land_recruits = 50;
+        nat(f).land_recruits = H;
         check(hire_unit_check(f.w, reg, f.nation, tile(f, 5), row) == corp_command_result::applied,
-              "R4f with 50 the check passes");
+              "R4f with the hire's recruits the check passes");
         const corp_command_result r2 = hire_unit(f, reg, 5, row);
         check(r2 == corp_command_result::applied && nat(f).land_recruits == 0 && f.w.musters.size() == 1
                   && nat(f).treasury < treasury,
-              "R4g the hire applies, pays, and spends its 50 recruits");
+              "R4g the hire applies, pays, and spends its recruits");
         check(hire_unit_check(f.w, reg, f.nation, tile(f, 7), row) == corp_command_result::rejected_placement,
               "R4h the pool is checked after the base: no base is still rejected_placement");
 
@@ -787,24 +792,26 @@ int main()
         const auto avail = available_rows(f.w, f.nation, campaign_roster_band_for(reg.era()));
         const uint16_t row = avail.empty() ? 0
             : static_cast<uint16_t>(avail.front() - unit_roster_table().data());
-        nat(f).land_recruits = 800; // above the 750 cap one base gives
-        check(hire_unit(f, reg, 5, row) == corp_command_result::applied && nat(f).land_recruits == 750
+        const int H = hire_unit_recruits(row); // BL-1748: the class's recruits, above the 750 cap
+        nat(f).land_recruits = H + 50;
+        check(hire_unit(f, reg, 5, row) == corp_command_result::applied && nat(f).land_recruits == 50
                   && f.w.musters.size() == 1,
-              "R11a the hire spends its 50 (800 -> 750)");
+              "R11a the hire spends its recruits (" + std::to_string(H + 50) + " -> 50)");
         f.w.buildings.erase(base); // the base is lost mid-muster
         const float treasury = nat(f).treasury;
         advance_musters(f.w);
-        check(f.w.musters.empty() && nat(f).land_recruits == 800 && f.w.units.empty(),
-              "R11b the dropped muster returns its 50 recruits, uncapped by the pool's cap (750 -> 800)");
+        check(f.w.musters.empty() && nat(f).land_recruits == H + 50 && f.w.units.empty(),
+              "R11b the dropped muster returns its recruits, uncapped by the pool's cap of 750 (50 -> "
+                  + std::to_string(H + 50) + ")");
         check(nat(f).treasury == treasury, "R11c credits stay as they are: no refund of money");
 
         fixture d; build(d);
         const entity_id db = add_building(d, 5, building_type::military_base);
-        nat(d).land_recruits = 50;
-        (void)hire_unit(d, reg, 5, row);
+        nat(d).land_recruits = H;
+        const bool hired_d = hire_unit(d, reg, 5, row) == corp_command_result::applied && nat(d).land_recruits == 0;
         d.w.buildings.at(db).decommissioned = true;
         advance_musters(d.w);
-        check(d.w.musters.empty() && nat(d).land_recruits == 50,
+        check(hired_d && d.w.musters.empty() && nat(d).land_recruits == H,
               "R11d a muster at a decommissioned base is dropped and refunded too");
 
         muster_order m;
@@ -1127,7 +1134,7 @@ int main()
         add_building(s, 6, building_type::airbase);
         add_building(s, 7, building_type::port);
         add_unit(s, 1, 10, 50);
-        nat(s).land_recruits = 500; nat(s).air_recruits = 200; nat(s).sea_recruits = 250;
+        nat(s).land_recruits = 1500; nat(s).air_recruits = 200; nat(s).sea_recruits = 250; // BL-1748: a hire is 1000
         const auto avail = available_rows(s.w, s.nation, campaign_roster_band_for(reg.era()));
         const uint16_t row = avail.empty() ? 0
             : static_cast<uint16_t>(avail.front() - unit_roster_table().data());

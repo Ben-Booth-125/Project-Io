@@ -1,6 +1,7 @@
 // BL-1431 — missiles, interceptors and tactical nuclear warheads. See missiles.hpp.
 
 #include "missiles.hpp"
+#include "unit_roster.hpp" // BL-1748: unit_reference_men
 
 #include "air_combat.hpp"     // air_tile_distance, air_province_distance, wing_class, wing_stats, condition_bites
 #include "battle_system.hpp"  // units_in_live_battles
@@ -620,10 +621,12 @@ void apply_missile_strike(world& w, const recipe_registry& reg, entity_id nation
             continue;
         unit_component& u = uit->second;
         const int men = std::min(u.count, static_cast<int>(h.men));
+        const int64_t ref_before = unit_reference_men_milli(u);
         u.count -= men;
         u.readiness_permille = std::max<int32_t>(0, u.readiness_permille - h.readiness);
-        if (men > 0)
-            note_battle_losses(w, nation, u.owner, 0, men); // force_used: the loser observes the firer
+        const int ref_lost = static_cast<int>((ref_before - unit_reference_men_milli(u)) / 1000); // BL-1748
+        if (ref_lost > 0)
+            note_battle_losses(w, nation, u.owner, 0, ref_lost); // force_used: the loser observes the firer
     }
     for (const auto& [bid, loss] : plan.building_hits)
         if (const auto bit = w.buildings.find(bid); bit != w.buildings.end())

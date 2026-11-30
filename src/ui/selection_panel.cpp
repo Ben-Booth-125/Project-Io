@@ -6,7 +6,7 @@
 #include "missile_panel.hpp" // BL-1431: the unit card's missile section
 #include "world/artillery.hpp" // BL-1643: artillery_range_tiles, artillery_traits
 #include "world/resource_names.hpp"
-#include "world/battle_system.hpp"      // active_battle, quote_withdrawal, read_battle_phase (BL-469)
+#include "world/battle_system.hpp"      // active_battle, read_battle_phase (BL-469)
 
 #include "building_state.hpp" // BL-1239: the one running-state classification (hover card, Production, Status)
 #include "charts.hpp"
@@ -2299,25 +2299,28 @@ void draw_unit_group_selection(const world& w, const recipe_registry& reg, ui_st
 
             ImGui::TableSetColumnIndex(c0 + 2);
             const int est = unit_establishment(u);
-            if (own)
+            // A rival's row shows its condition once SIGHTED (Ben, 2026-11-27): beside one of
+            // the player's units, in a battle with them, or revealed by recon (stat_grid.hpp).
+            const bool shown = own || unit_seen_by_player(w, uid);
+            if (shown)
                 ImGui::Text("%d / %d", u.count, est);
             else
                 ImGui::Text("%d", u.count);
 
             ImGui::TableSetColumnIndex(c0 + 3);
-            if (own)
+            if (shown)
                 draw_unit_cell_bar(est > 0 ? static_cast<float>(u.count) / est : 0.0f, palette::unit_hp);
             else
                 ImGui::TextDisabled("\xe2\x80\x94");
 
             ImGui::TableSetColumnIndex(c0 + 4);
-            if (own)
+            if (shown)
                 draw_unit_cell_bar(u.readiness_permille / 1000.0f, palette::unit_readiness);
             else
                 ImGui::TextDisabled("\xe2\x80\x94");
 
             ImGui::TableSetColumnIndex(c0 + 5);
-            if (own)
+            if (shown)
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::unit_morale),
                                    "%.0f%%", u.morale_permille / 10.0f);
             else
@@ -2608,7 +2611,7 @@ void draw_battle_side(const world& w, const char* label, entity_id corp,
         if (uit == w.units.end() || uit->second.count <= 0)
             continue;
         const unit_component& u = uit->second;
-        ImGui::Text("%d men", u.count);
+        ImGui::Text("%d %s", u.count, unit_element_noun(u, u.count)); // BL-1748: men, tanks, guns
         ImGui::SameLine();
         ImGui::TextDisabled("x %.2f quality x %.2f supply = %lld",
                             roster_type_quality_permille(u.type) / 1000.0f,
@@ -2688,59 +2691,13 @@ void draw_battle_selection(world& w, ui_state& ui)
                      b.state.defender_strength_permille,
                      show_all || b.defender == player);
 
-    // --- the withdraw press ----------------------------------------------
-    // THE ONE DECISION THE SPAN CONTAINS, and the reason the card exists at all.
-    // The price is quoted from the resolver's own arithmetic (quote_withdrawal)
-    // rather than recomputed here: a second copy in a surface is a second place
-    // for the quoted price to drift from the price actually charged.
-    ImGui::Spacing();
-    ImGui::Separator();
-    if (!mine)
+    // --- leaving -------------------------------------------------------------
+    // The priced Withdraw press is RETIRED (Ben, 2026-11-27): a unit leaves a battle by
+    // marching away, free (MILITARY.md § Battles, "Breaking off").
+    if (mine)
     {
-        ImGui::BeginDisabled();
-        ImGui::Button("Withdraw");
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::TextDisabled("Not your fight.");
-    }
-    else
-    {
-        const withdrawing_side side = (b.attacker == player) ? withdrawing_side::attacker
-                                                             : withdrawing_side::defender;
-        const withdrawal_price q = quote_withdrawal(b, side, params);
-        const bool already = (b.withdraw_requested != withdrawing_side::none);
-
-        ImGui::BeginDisabled(already);
-        if (ImGui::Button("Withdraw"))
-            ImGui::OpenPopup("confirm_withdraw");
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        // All three terms legible, and updating as rounds pass — the per-round
-        // term is what makes leaving late dear, so hiding it inside a total would
-        // hide the shape of the decision.
-        ImGui::TextDisabled("costs %.1f%%  (base %.1f + %d days %.1f + pursuit %.1f)",
-                            q.total / 10.0f, q.base / 10.0f,
-                            b.state.rounds_fought, q.per_round / 10.0f, q.pursuit / 10.0f);
-        if (already)
-            ImGui::TextDisabled("Withdrawal ordered — it takes effect next tick.");
-
-        // Confirm on press, the declare_hostile pattern (BL-449): breaking off is
-        // priced and irreversible, so it is not a thing to do by mis-click.
-        if (ImGui::BeginPopup("confirm_withdraw"))
-        {
-            ImGui::Text("Break off, forfeiting %.1f%% of your remaining force?", q.total / 10.0f);
-            if (ImGui::Button("Break off"))
-            {
-                ui.construction.pending_withdraw_tile = b.tile;
-                ui.construction.pending_withdraw_against =
-                    (b.attacker == player) ? b.defender : b.attacker;
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Hold"))
-                ImGui::CloseCurrentPopup();
-            ImGui::EndPopup();
-        }
+        ImGui::Spacing();
+        ImGui::TextDisabled("To break off, march your units away.");
     }
 }
 
@@ -5534,7 +5491,7 @@ void draw_nation_selection_body(const world& w, const recipe_registry& reg, cons
         int units = 0;
         long long men = 0;
         for (const auto& [uid, u] : w.units)
-            if (u.owner == nid && u.count > 0) { ++units; men += u.count; }
+            if (u.owner == nid && u.count > 0) { ++units; men += unit_personnel(u); } // BL-1748: crews count
         ImGui::Text("Army %d %s, %lld men", units, units == 1 ? "unit" : "units", men);
         ImGui::Text("Treasury %s", fmt::credits(n.treasury).c_str());
     }

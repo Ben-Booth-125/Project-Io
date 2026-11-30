@@ -224,9 +224,11 @@ and is the one grid the unit card and the designer share, so the two cannot disa
   (`../SELECTION.md`) — the class image on the left, the grid filling the rest.
 - **In the designer** it sits at the bottom right, design stats only (a design has no HP or stocks),
   with the signed deltas of § The designer.
-- **A rival's unit (Ben, 2026-10-29)** shows its **design stats only once seen** — in a battle with
-  one of the player's units, or revealed by recon. Its internals (HP, readiness, morale and the
-  three stocks) stay hidden (BL-068); unseen, the cells read "—".
+- **A rival's unit (Ben, 2026-10-29)** shows nothing until it is **seen**: in a battle with one of
+  the player's units, revealed by recon, or **sighted** — one of the player's units stands on a
+  tile beside it, the six hexes a march crosses (Ben, 2026-11-27). Seen, it shows its design stats
+  and its **condition** — HP, readiness and morale (Ben, 2026-11-27). Its three stocks stay hidden
+  (BL-068); unseen, every cell reads "—".
 - **What the cells read (reading, BL-1454).** HP is the unit's men, its bar men over establishment;
   readiness, morale and the three stocks are percentages of full, each barred. Combat and recon
   and stealth are the unit's own numbers (`unit_land_stats`: its class plus the kit it recorded,

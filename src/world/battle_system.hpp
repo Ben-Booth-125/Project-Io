@@ -128,29 +128,16 @@ struct battle_dispatch
     /// index to pick a phrase, so wording is stable for a given fight and varies
     /// between fights — WITHOUT consuming a draw (the BL-290 tongue-bank idiom).
     uint64_t stream_seed = 0;
+
+    /// BL-1749 (MILITARY.md § Battles, "Sub-units"): a CONCLUDED battle's day record,
+    /// copied out before the battle is erased, so the viewer can show how it ended.
+    /// Empty on every other dispatch (a live battle's record is on the battle).
+    std::vector<battle_day_record> days;
 };
 
 /// The phase a battle reads as, given its state and what just happened. Pure.
 battle_phase read_battle_phase(const active_battle& b, int attacker_swing, int defender_swing,
                                const campaign_battle_params& params);
-
-/// The CURRENT price of breaking off, per-mille of the side's standing men, with its
-/// three terms separated so a surface can show them (BL-469 asks for exactly
-/// this: "the three terms legible ... updating as rounds pass").
-///
-/// Exposed rather than recomputed in the UI: the resolver already owns this
-/// arithmetic, and a second copy in a card is a second place for it to drift from
-/// what withdrawing actually costs.
-struct withdrawal_price
-{
-    int base = 0;      ///< The flat price of turning your back at all.
-    int per_round = 0; ///< Every round already fought adds to it.
-    int pursuit = 0;   ///< Scaled by how far BEHIND the withdrawing side is.
-    int total = 0;     ///< base + per_round + pursuit, clamped as the resolver clamps it.
-};
-
-withdrawal_price quote_withdrawal(const active_battle& b, withdrawing_side side,
-                                  const campaign_battle_params& params = {});
 
 /// What one tick's battle pass did. Reported rather than asserted — the counts
 /// are what a harness reads to know the pass is not silently inert, which is the
@@ -169,6 +156,11 @@ struct battle_tick
     /// dispatch stream (BL-468) and the card (BL-469) read. Includes battles that
     /// CONCLUDED this tick, which the record itself no longer holds.
     std::vector<battle_dispatch> dispatches;
+
+    /// BL-1750 (MILITARY.md § Battles, "The field": the advance is a march): the units
+    /// given today the one hop onto a field they won, ascending battle then unit order.
+    /// Today's march holds them (`run_unit_march`'s @p hold_today); they walk from tomorrow.
+    std::vector<entity_id> advancing;
 };
 
 /// Step every live battle by ONE DAY: `rounds_per_day` rounds each (BL-1445, move
@@ -213,15 +205,6 @@ entity_id tile_bunker(const world& w, entity_id tile, entity_id owner);
 /// @return the bunker, or null when there is none (nothing changed).
 entity_id fortify_defenders(const world& w, const active_battle& b, std::vector<land_combatant>& def,
                             const campaign_battle_params& p = {});
-
-/// BL-1453 (MILITARY.md § Battles, "Like forces entrench, and supply decides the
-/// stalemate"): the readiness, per-mille, unit @p unit regains each DAY of an
-/// entrenched fight from its CARRIED STOCKS (BL-1452) — `p.entrench_recovery_permille`
-/// when it is fed (food full) and its ammunition is above its floor, else 0 (a hungry
-/// unit, or one at the ammunition floor, does not recover). THE ONE PREDICATE the
-/// battle pass reads. 0 for an unknown unit.
-int unit_entrench_recovery_permille(const world& w, entity_id unit,
-                                    const campaign_battle_params& p = {});
 
 /// BL-1453: the day of battle @p b the next round is fought on, 1-based - its rounds
 /// fought / `rounds_per_day`, plus one. What the battle card shows.
@@ -299,21 +282,6 @@ bool open_tile_battle(world& w, int tick, entity_id tile, entity_id attacker, en
 /// @return battles opened.
 int open_tile_battles(world& w, int tick, std::vector<tile_attack> attacks,
                       const land_recon_params& rp = {});
-
-/// Request that @p corp break off the battle it is fighting over @p tile.
-///
-/// @p against NAMES THE FIGHT: a nation can be in more than one battle over one
-/// tile, because a third nation attacking the same tile opens its OWN battle.
-/// Pass `null_entity` to mean "the first, in sorted order", which is the honest
-/// reading of an unspecified request rather than a hidden choice.
-///
-/// Honoured at the TICK BOUNDARY, before the next round batch — which is what
-/// makes the withdrawal window a real window rather than a same-instant escape.
-/// Returns false and MUTATES NOTHING if there is no such battle, or if @p corp is
-/// not a participant in it: this is reachable from the AI-facing seam, where a
-/// rejection must leave the world byte-identical.
-bool request_withdraw(world& w, entity_id corp, entity_id tile,
-                      entity_id against = null_entity);
 
 /// The ground a battle over @p tile is fought on: the defended tile's own
 /// terrain (ruling 2, since 2026-10-27). Exposed so it can be asserted. Returns

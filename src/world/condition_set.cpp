@@ -124,11 +124,13 @@ float measure_condition(const condition& c, const world& w, entity_id subject_co
 
         case condition_subject::military_units:
         {
+            // BL-1748: REFERENCE men, so a threshold keeps its meaning as units grow to
+            // their class's size (a full unit of any class is k_reference_men).
             long long n = 0; // integer sum: order-independent by construction
             for (const auto& [uid, uc] : w.units)
                 if (uc.owner == subject_corp)
-                    n += uc.count;
-            return static_cast<float>(n);
+                    n += unit_reference_men_milli(uc);
+            return static_cast<float>(n / 1000);
         }
 
         case condition_subject::military_strength:

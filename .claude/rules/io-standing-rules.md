@@ -91,6 +91,13 @@ rule has a fuller authority, it is cited — this file does not redefine it.
   `verify.stage_prospect(n)` may write what they name for a fixture and return its ids or counts.
   Reason: a check cannot press a fleet mark, a base order or a site row it cannot find. Verify-only,
   behind `--verify`.
+  **Twelfth (Ben, 2026-11-27):** the verify STAGING call `verify.war_fixture(per_class)` may put the
+  player nation at war with its land neighbour across the longest shared front, fill both war chests
+  (treasury, land recruits, every good on each home shelf), raise units of each land class per front
+  on both sides through the hire verb, assign them to the facing fronts and set those fronts to Push.
+  It returns counts and the neighbour's id only, never a position. Reason for the grant: a saturated,
+  well-supplied front with a mixed army cannot otherwise be staged, and the battle model and viewer
+  need to be seen at that scale. Verify-only, behind `--verify`.
 - Do **not** use unprotected sol2 calls where errors can occur.
 - Do **not** add SQLite — flat binary serialisation is correct for the prototype.
 - Do **not** build AI faction behaviour beyond the data-model minimum stub. A **register of

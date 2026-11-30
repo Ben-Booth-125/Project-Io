@@ -1,4 +1,6 @@
 #include "body_surface_canvas.hpp"
+#include "stat_grid.hpp" // unit_seen_by_player: a sighted rival's counter bars
+#include "battle_viewer.hpp" // BL-1750: toggle_battle_viewer - the battle mark's press
 #include "ui_scale.hpp" // BL-1495: px, px_const
 #include "diplomacy_ledger.hpp" // open_declaration — the right-click declare-and-attack
 #include "text_fit.hpp"
@@ -2167,7 +2169,8 @@ std::vector<entity_id> order_units_of(const world& w, const ui_state& state)
 /// What a right-click on @p tile would order @p units to do.
 struct unit_order_target
 {
-    int       kind   = 0;           ///< 0 none, 1 move, 2 attack, 3 declare hostility and attack.
+    int       kind   = 0;           ///< 0 none, 1 move, 2 attack, 3 declare hostility and attack,
+                                    ///< 4 back aboard (units in the surf, on their own water).
     entity_id nation = null_entity; ///< The nation whose stack stands on the tile (2, 3).
 };
 
@@ -2178,6 +2181,20 @@ unit_order_target resolve_unit_order(const world& w, const std::vector<entity_id
     if (units.empty() || tile == null_entity)
         return t;
     const auto tit = w.tiles.find(tile);
+    // BACK ABOARD (Ben, 2026-11-27, NR-1274 (b)): units in the surf of a landing, pressed
+    // on their own water - their transport's tile - break off and go back aboard, free.
+    {
+        bool all_surf = true;
+        for (entity_id u : units)
+            if (const auto uit = w.units.find(u); uit == w.units.end() || uit->second.landing_ship == null_entity
+                                                   || uit->second.position != tile)
+                all_surf = false;
+        if (all_surf)
+        {
+            t.kind = 4;
+            return t;
+        }
+    }
     if (tit == w.tiles.end() || is_water(tit->second.substrate))
         return t; // a land march only: water is ignored
     bool all_here = true;
@@ -3376,6 +3393,22 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         for (const auto& [uid, uc] : w.units)
             if (uc.count > 0 && uc.order.dest != null_entity)
                 marching.push_back(uid);
+        // BL-1750 (MILITARY.md § Marching, "An attack never sets out"): who stands where, so
+        // a glide never sets out toward a hop another nation's stack holds - the sim opens a
+        // battle there (or re-paths), and walks nothing toward it.
+        std::unordered_map<entity_id, std::vector<entity_id>> owners_on;
+        if (!marching.empty())
+            for (const auto& [uid, uc] : w.units)
+                if (uc.count > 0 && uc.position != null_entity)
+                    owners_on[uc.position].push_back(uc.owner);
+        const auto foreign_on = [&](entity_id tile, entity_id owner) {
+            const auto it = owners_on.find(tile);
+            if (it == owners_on.end())
+                return false;
+            for (const entity_id o : it->second)
+                if (o != owner) return true;
+            return false;
+        };
         if (!marching.empty())
         {
             std::sort(marching.begin(), marching.end());
@@ -3403,6 +3436,8 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 if (!march_glide_point(w, reg, uc, eff, from, to, t))
                     continue;
                 const entity_id next = uc.order.path[uc.order.next_index];
+                if (foreign_on(next, uc.owner) || foreign_on(to, uc.owner))
+                    continue; // BL-1750: a contested hop - it does not set out (and eases back below)
                 gliding.insert(uid);
                 glide_sig += (static_cast<std::uint64_t>(uid) + 1u)
                            * (static_cast<std::uint64_t>(next) + 1u);
@@ -3427,6 +3462,45 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             }
         }
         s_march_start.swap(march_start_now);
+
+        // BL-1750: A GLIDE THAT STOPS SHORT EASES BACK. A unit that was gliding last frame
+        // and no longer is - its hop became contested, its battle opened, its order went -
+        // while it still stands on the tile it set out from, draws a few frames more as a
+        // glide at t = 0, so the counter's trail (chase_point, below) slides it home rather
+        // than snapping it into its stack.
+        struct glide_ease { entity_id from = null_entity, to = null_entity; int frames = 0; };
+        constexpr int k_ease_frames = 24;
+        static std::unordered_map<entity_id, glide_ease> s_glide_ease;
+        std::unordered_map<entity_id, glide_ease> ease_now;
+        for (const unit_glide& g : state.unit_glides)
+            for (const entity_id uid : g.ids)
+                ease_now[uid] = { g.from, g.to, k_ease_frames };
+        std::vector<entity_id> easing;
+        for (const auto& [uid, e] : s_glide_ease)
+            if (gliding.count(uid) == 0 && e.frames > 0)
+                easing.push_back(uid);
+        std::sort(easing.begin(), easing.end());
+        for (const entity_id uid : easing)
+        {
+            const glide_ease& e = s_glide_ease.at(uid);
+            const auto uit = w.units.find(uid);
+            if (uit == w.units.end() || uit->second.count <= 0 || uit->second.position != e.from)
+                continue;
+            const auto here = w.tiles.find(e.from);
+            if (here == w.tiles.end() || here->second.body != state.active_body || w.tiles.count(e.to) == 0)
+                continue;
+            gliding.insert(uid);
+            glide_sig += (static_cast<std::uint64_t>(uid) + 1u) * (static_cast<std::uint64_t>(e.to) + 1u);
+            unit_glide g;
+            g.ids.push_back(uid);
+            g.owner = uit->second.owner;
+            g.from  = e.from;
+            g.to    = e.to;
+            g.t     = 0.0f;
+            state.unit_glides.push_back(std::move(g));
+            ease_now[uid] = { e.from, e.to, e.frames - 1 };
+        }
+        s_glide_ease.swap(ease_now);
     }
     static std::uint64_t s_glide_sig = 0;
 
@@ -3516,6 +3590,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 grp_it->men           += uc.count;
                 grp_it->establishment += unit_establishment(uc);
                 grp_it->ready_men     += static_cast<long long>(uc.count) * uc.readiness_permille;
+                // A rival's bars draw once every unit in the group is seen (Ben, 2026-11-28):
+                // beside one of the player's units, in a battle with them, or by recon.
+                if (grp_it->seen && !is_player_side(w, uc.owner))
+                    grp_it->seen = unit_seen_by_player(w, uid);
             }
         }
 
@@ -3916,8 +3994,9 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     // both maps are small, so a miss on every other tile was the whole cost.
     static std::vector<float>   vision_raster;
     static std::vector<uint8_t> tile_flags; // bit 0 built, bit 1 owned
-    // The battle drawn on each defended tile this frame (BL-1443), filled below.
-    static std::unordered_map<entity_id, const active_battle*> battle_mark;
+    // The battles drawn from each defended tile this frame (BL-1443), filled below. Every
+    // one: each draws on its own edge (BL-1750), so a tile two fights share shows two marks.
+    static std::unordered_map<entity_id, std::vector<const active_battle*>> battle_mark;
     vision_raster.assign(raster_ok ? raster.size() : 0u, 0.0f);
     tile_flags.assign(raster_ok ? raster.size() : 0u, 0u);
     const auto raster_index_of = [&](entity_id tid) -> int {
@@ -3952,19 +4031,14 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         for (const auto& [tid, groups] : tile_units)
             if (const int ri = raster_index_of(tid); ri >= 0)
                 tile_flags[static_cast<std::size_t>(ri)] |= 4u;
-        // Bit 3: a battle's defended tile (BL-1443). The player's own fight wins
-        // a tile two battles share; otherwise the first in `world::battles`'
-        // sorted order, so the pick is stable.
+        // Bit 3: a battle's defended tile (BL-1443). Every battle on it, in
+        // `world::battles`' sorted order; each is drawn on its own contact edge.
         battle_mark.clear();
         for (const active_battle& b : w.battles)
         {
             if (b.ground_tile == null_entity)
                 continue;
-            const bool mine = is_player_side(w, b.attacker) || is_player_side(w, b.defender);
-            const auto [it, fresh] = battle_mark.try_emplace(b.ground_tile, &b);
-            if (!fresh && mine && !is_player_side(w, it->second->attacker)
-                && !is_player_side(w, it->second->defender))
-                it->second = &b;
+            battle_mark[b.ground_tile].push_back(&b);
             if (const int ri = raster_index_of(b.ground_tile); ri >= 0)
                 tile_flags[static_cast<std::size_t>(ri)] |= 8u;
         }
@@ -4042,6 +4116,19 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         return flat_of_canon(cx_, cy_);
     };
     const ImVec2 mouse_g    = ground_pt(mouse);
+    // BL-1750: the battle mark under the cursor, asked as a counter's zone is (an upright
+    // mark with the screen cursor less its shift, a flat one with the ground point; the
+    // marks are registered by the draw pass, which runs before the press).
+    const auto battle_mark_under = [&](ImVec2 g) -> const battle_mark_drawn* {
+        for (const battle_mark_drawn& m : state.battle_marks)
+        {
+            const ImVec2 c = m.stands ? ImVec2{ mouse.x - m.shift.x, mouse.y - m.shift.y } : g;
+            const float dx = c.x - m.pos.x, dy = c.y - m.pos.y;
+            if (dx * dx + dy * dy <= m.r * m.r)
+                return &m;
+        }
+        return nullptr;
+    };
     // The centred tile (BL-521) stands where the camera shows its ground, height included.
     if (centred_now && g3d)
         state.planetary_center_screen = view_pt(state.planetary_center_screen);
@@ -6559,6 +6646,12 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         ImVec2 pos; float r; ImU32 fill; int count; float hp, ready; bool bars, hovered;
     };
     std::vector<deferred_counter> unit_counters_drawn;
+    // BL-1750: the battle marks, drawn after the tile pass (see the tile loop's battle mark).
+    struct deferred_battle_mark
+    {
+        ImVec2 pos; float r; ImU32 col; const active_battle* b; bool mine;
+    };
+    std::vector<deferred_battle_mark> battle_marks_drawn;
 
     // The two provinces the outline can light (BL-511): selected and hovered.
     const province* sel_prov = state.selected_province != 0
@@ -7195,21 +7288,45 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             // fighting is happening is public, the way a rival's buildings are —
             // and the card withholds the internals. Tinted by whether it is yours,
             // so the two read apart at a glance.
+            //
+            // ON THE CONTACT EDGE (Ben, 2026-11-25; SELECTION.md § The battle element): at
+            // the midpoint of the edge between the attacking stack's tile and the defended
+            // tile, since an attack never sets out and both stacks stand at their centres.
+            // Drawn after the tile pass (`battle_marks_drawn`), so the neighbouring hex never
+            // paints over its half, and registered for the press that opens the viewer.
             if ((tflags & 8u) && !w.battles.empty() && draw_r >= 6.0f)
             {
                 if (const auto bm = battle_mark.find(id); bm != battle_mark.end())
-                {
-                    const active_battle* b = bm->second;
-                    const bool mine = (b->attacker == player_owner
-                                    || b->defender == player_owner
-                                    || b->attacker == w.player_entity
-                                    || b->defender == w.player_entity); // BL-1406
-                    const ImU32 col = mine ? IM_COL32(255, 120, 90, 235)
-                                           : IM_COL32(190, 170, 160, 190);
-                    const int u0 = dl->VtxBuffer.Size;
-                    icons::battle(dl, {cx, cy}, std::max(3.0f, draw_r * 0.42f), col);
-                    upright({cx, cy}, u0);
-                }
+                    for (const active_battle* b : bm->second)
+                    {
+                        const bool mine = (b->attacker == player_owner
+                                        || b->defender == player_owner
+                                        || b->attacker == w.player_entity
+                                        || b->defender == w.player_entity); // BL-1406
+                        ImVec2 at{ cx, cy };
+                        entity_id from = null_entity; // the attacking stack's tile
+                        for (const std::vector<entity_id>* side : { &b->attacking_units, &b->attacker_units })
+                        {
+                            for (const entity_id uid : *side)
+                                if (const auto uu = w.units.find(uid);
+                                    uu != w.units.end() && uu->second.count > 0 && uu->second.position != id)
+                                { from = uu->second.position; break; }
+                            if (from != null_entity) break;
+                        }
+                        if (const auto ft = w.tiles.find(from);
+                            ft != w.tiles.end() && ft->second.body == state.active_body)
+                        {
+                            const ImVec2 dl_c = hex_local_centre(t_col, t_row, hex_size);
+                            ImVec2 al = hex_local_centre(ft->second.grid_x, ft->second.grid_y, hex_size);
+                            const float lp = static_cast<float>(gw) * col_step; // the short way round
+                            if (al.x - dl_c.x > lp * 0.5f)      al.x -= lp;
+                            else if (dl_c.x - al.x > lp * 0.5f) al.x += lp;
+                            at = { cx + (al.x - dl_c.x) * 0.5f * zoom, cy + (al.y - dl_c.y) * 0.5f * zoom };
+                        }
+                        const ImU32 col = mine ? IM_COL32(255, 120, 90, 235)
+                                               : IM_COL32(190, 170, 160, 190);
+                        battle_marks_drawn.push_back({ at, std::max(3.0f, draw_r * 0.42f), col, b, mine });
+                    }
             }
 
             // UNIT COUNTERS (BL-1425; MILITARY.md § Land — on the canvas). One
@@ -7248,9 +7365,9 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                             const ImVec2 mpos{ start_x + spacing * static_cast<float>(gi), uy };
                             const ImU32  fill = corp_identity(grp.owner);
                             // HP is men over establishment; readiness men-weighted.
-                            // The bars are the player's own units' only (BL-068's
-                            // rule that a rival's internals stay private — the
-                            // battle card's precedent; NR-1088 asks Ben).
+                            // The bars are the player's own units', and a rival's once
+                            // every unit of it is SEEN (Ben, 2026-11-28; military.md
+                            // § The stat grid) — unseen, its internals stay private (BL-068).
                             const float hp = grp.establishment > 0
                                 ? static_cast<float>(grp.men) / static_cast<float>(grp.establishment) : 0.0f;
                             const float ready = grp.men > 0
@@ -7263,7 +7380,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                             const bool hovered = state.overlay == overlay_mode::none
                                               && state.hovered_entity == grp.sample_unit;
                             unit_counters_drawn.push_back({ mpos, ur, fill, grp.count, hp, ready,
-                                                            /*bars=*/grp.owner == player_owner, hovered });
+                                                            /*bars=*/grp.owner == player_owner || grp.seen, hovered });
 
                             // Hit zone (BL-031/BL-059/BL-575): the group's LOWEST-id
                             // unit is the click/hover target — same "lowest id wins"
@@ -7925,9 +8042,12 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 continue;
             int men = 0;
             long long est = 0, ready = 0;
+            bool seen = true;
             for (const entity_id uid : g.ids)
             {
                 const unit_component& uc = w.units.at(uid);
+                if (seen && !is_player_side(w, uc.owner))
+                    seen = unit_seen_by_player(w, uid);
                 men   += uc.count;
                 est   += unit_establishment(uc);
                 ready += static_cast<long long>(uc.count) * uc.readiness_permille;
@@ -7945,7 +8065,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 const ImVec2 mpos{ sc.x + static_cast<float>(k) * period_px, uy };
                 unit_counters_drawn.push_back({ mpos, ur, corp_identity(g.owner),
                                                 static_cast<int>(g.ids.size()), hp, rd,
-                                                /*bars=*/g.owner == player_owner, hovered });
+                                                /*bars=*/g.owner == player_owner || seen, hovered });
                 marker_hit_zone hz;
                 hz.id     = g.ids.front();
                 hz.kind   = marker_hit_zone::kind::unit;
@@ -8733,6 +8853,34 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         upright(uc.pos, u0);
     }
 
+    // BL-1750: THE BATTLE MARKS, on their contact edges, over the counters either side.
+    // A dark disc behind the blades so the mark reads as a press on any ground; a ring
+    // when its viewer is open. Registered for the press (ground space, as hover asks).
+    state.battle_marks.clear();
+    for (const deferred_battle_mark& m : battle_marks_drawn)
+    {
+        const battle_viewer_state& bv = state.battle_viewer;
+        const bool viewing = bv.open && bv.tile == m.b->tile && bv.attacker == m.b->attacker
+                          && bv.defender == m.b->defender;
+        const int u0 = dl->VtxBuffer.Size;
+        dl->AddCircleFilled(m.pos, m.r * 1.25f, IM_COL32(14, 14, 18, 200));
+        if (viewing)
+            dl->AddCircle(m.pos, m.r * 1.25f, IM_COL32(255, 255, 255, 230), 0, 2.0f);
+        icons::battle(dl, m.pos, m.r, m.col);
+        upright(m.pos, u0);
+        battle_mark_drawn bm;
+        bm.pos      = m.pos;
+        bm.screen   = view_pt(m.pos); // the camera's: a screen point
+        stand_zone(m.pos, bm.stands, bm.shift);
+        bm.r        = m.r * 1.3f;
+        bm.tile     = m.b->tile;
+        bm.attacker = m.b->attacker;
+        bm.defender = m.b->defender;
+        bm.province = m.b->province;
+        bm.mine     = m.mine;
+        state.battle_marks.push_back(bm);
+    }
+
     // Trade-flow lens (BL-1222; LENSES.md § Trade-flow lens). Reads only the
     // player's own dispatcher record (`w.player_trade_flow`, written by
     // dispatch_convoys for the player corporation alone), so no rival shipment,
@@ -9185,12 +9333,12 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     state.unit_order_hover = order_target.kind;
     if (order_target.kind != 0)
     {
-        const ImU32 oc = order_target.kind == 1 ? palette::order_move
+        const ImU32 oc = (order_target.kind == 1 || order_target.kind == 4) ? palette::order_move
                        : order_target.kind == 2 ? palette::order_attack
                                                 : palette::order_declare;
         for (int s = 0; s < 6; ++s)
             dl->AddLine(hover_verts[s], hover_verts[(s + 1) % 6], oc, 3.0f);
-        if (order_target.kind != 1)
+        if (order_target.kind == 2 || order_target.kind == 3)
         {
             float gx = 0.0f, gy = 0.0f;
             for (const ImVec2& v : hover_verts) { gx += v.x; gy += v.y; }
@@ -9206,6 +9354,8 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             std::snprintf(line, sizeof line, "Click: march here");
         else if (order_target.kind == 1)
             std::snprintf(line, sizeof line, "Right-click: move");
+        else if (order_target.kind == 4)
+            std::snprintf(line, sizeof line, "Right-click: break off, back aboard");
         else if (order_target.kind == 2)
             std::snprintf(line, sizeof line, "Right-click: attack %s", who);
         else
@@ -9861,6 +10011,30 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                     state.construction.last_message = site_press_refusal(w, reg, state, hovered_tile);
                 }
             }
+        }
+        else if (const battle_mark_drawn* mark =
+                     (!state.construction.active && state.overlay == overlay_mode::none && !declaring)
+                         ? battle_mark_under(mouse_g) : nullptr;
+                 mark != nullptr)
+        {
+            // BL-1750 (SELECTION.md § The battle viewer): A PRESS ON THE BATTLE MARK selects
+            // the battle (the card) and toggles its viewer - a second press on the same mark
+            // closes it. The viewer opens only on a fight the player is in; a rival-vs-rival
+            // mark opens the card alone, unless the spectator god view lifts that.
+            state.selected_units.clear();
+            state.selected_entity       = null_entity;
+            state.selected_province     = 0;
+            state.province_sync_entity  = null_entity;
+            state.selection_cycle_stage = 0;
+            state.clear_front_selection();
+            state.clear_lens_region_selection();
+            state.clear_battle_selection();
+            state.selected_battle_province = mark->province;
+            state.selected_battle_attacker = mark->attacker;
+            state.selected_battle_defender = mark->defender;
+            if (mark->mine || (state.spectating && state.god_view))
+                toggle_battle_viewer(state, mark->tile, mark->attacker, mark->defender,
+                                     mark->screen);
         }
         else if (!state.construction.active && ImGui::GetIO().KeyShift
                  && state.overlay == overlay_mode::none && !declaring)

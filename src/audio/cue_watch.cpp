@@ -10,6 +10,8 @@
 #include "world/space_units.hpp"
 
 #include <imgui.h>
+
+#include <algorithm>
 #include <imgui_internal.h>
 
 #include <algorithm>
@@ -149,17 +151,20 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
     for (auto it = m_wars.begin(); it != m_wars.end();)
         it = w.wars.count(*it) ? std::next(it) : m_wars.erase(it);
 
-    // ---- Battles: one cue as a battle begins (on canvas). Won and lost are silent (Ben,
-    //      2026-11-22: "drop the sound for a battle being won or lost").
-    std::set<std::tuple<entity_id, entity_id, entity_id>> battles;
-    for (const active_battle& b : w.battles)
-    {
-        if (me == null_entity || (b.attacker != me && b.defender != me)) continue;
-        auto key = std::make_tuple(b.tile, b.attacker, b.defender);
-        battles.insert(key);
-        if (!m_battles.count(key) && on_canvas(w, ui, tile_body(w, b.tile))) fire("battle_begin");
-    }
-    m_battles = std::move(battles);
+    // ---- Battles: continuous gunfire WHILE the battle viewer is open on a live battle with
+    //      time running (Ben, 2026-11-27: on the main map it is too dense) - the mixer's
+    //      battle layer, not a repeated clip. The viewer opens only on the player's own
+    //      battles. Won and lost stay silent (Ben, 2026-11-22).
+    bool viewing = false;
+    if (me != null_entity && f.speed > 0 && !ui.show_system_menu && ui.battle_viewer.open)
+        for (const active_battle& b : w.battles)
+            if (b.tile == ui.battle_viewer.tile && b.attacker == ui.battle_viewer.attacker
+                && b.defender == ui.battle_viewer.defender)
+            {
+                viewing = true;
+                break;
+            }
+    mx.set_battle(viewing ? 1.f : 0.f);
 
     // ---- Once a day: construction, stalls, research, space --------------------------------
     bool stall_fired = false;

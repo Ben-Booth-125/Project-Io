@@ -32,17 +32,20 @@
 // CMake glob ignores it. Follows the corp_agency_harness.cpp pattern.
 
 #include "world/budget_system.hpp"
+#include "world/campaign_settle.hpp" // BL-1773: k_campaign_settle_ticks
 #include "world/components.hpp"
 #include "world/corp_ai.hpp"
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
 #include "world/logistic_points.hpp" // BL-1395: the chain row reads routing
+#include "world/logistics.hpp"       // BL-1773: invalidate_logistics_caches
 #include "world/market_clearing.hpp"
 #include "world/nation_budget.hpp" // budget_claim (R6, Sprint N3 T5)
 #include "world/recipe_registry.hpp"
 #include "world/survey_system.hpp"  // survey_cost (R6)
 #include "world/unit_designs.hpp" // set_class_equipment_waived_for_harness
 #include "world/unit_roster.hpp"
+#include "world/war.hpp"   // BL-1773: war_record
 #include "world/world.hpp"
 
 #include <cstdint>
@@ -287,6 +290,17 @@ std::string serialise_bb(const corp_blackboard& bb)
 // city, the logistics anchor) at column 0, a rich iron deposit at column @p rich_col. The rival
 // is the only candidate builder; the player corp exists only to be the player.
 // ---------------------------------------------------------------------------
+/// BL-1452: every capital holds a running hub - its free source - which the chain
+/// starts from. A completed one on @p tile, standing on whoever holds the ground.
+void add_capital_hub(world& w, entity_id tile)
+{
+    building_component bc{};
+    bc.type = building_type::inland_logistics_hub;
+    bc.tile = tile;
+    bc.ticks_remaining = 0;
+    w.buildings[w.create_entity()] = bc;
+}
+
 struct chain_result { bool built = false; int hubs = 0; bool covered = false; int extra = 0; };
 chain_result run_chain_scene(int rich_col, float max_reach)
 {
@@ -313,6 +327,7 @@ chain_result run_chain_scene(int rich_col, float max_reach)
         w.nations[nation] = nc;
     }
     w.population_centre_tile[w.create_entity()] = tiles[0];
+    add_capital_hub(w, tiles[0]);
     const entity_id m = w.create_entity();
     {
         market_component mc{};
@@ -381,6 +396,219 @@ chain_result run_chain_scene(int rich_col, float max_reach)
         }
     }
     return out;
+}
+
+// ---------------------------------------------------------------------------
+// BL-1773 (AI_OPPONENT.md § 11, "AI lays stations to feed its armies at war", Ben
+// 2026-11-28): a nation at war lays the hub chain to its worst-fed army on ground it
+// holds. The BL-1395 row again, split: Rowland holds columns 0-29 (capital at 0),
+// Enemy 30-49, columns 50-59 sea. Rowland OCCUPIES Enemy's columns 30-45 (BL-1772:
+// held by the occupier, Enemy remembered as rightful owner), and an infantry unit of
+// Rowland's stands at @p unit_col. The pass is called directly.
+// ---------------------------------------------------------------------------
+struct war_hub_scene
+{
+    world w;
+    recipe_registry reg = make_registry();
+    entity_id body = null_entity, rowland = null_entity, enemy = null_entity, player = null_entity;
+    entity_id unit = null_entity;
+    std::vector<entity_id> tiles;
+};
+
+void make_war_hub_scene(war_hub_scene& s, int unit_col, bool war = true, float treasury = 1.0e6f)
+{
+    world& w = s.w;
+    s.body = w.create_entity();
+    {
+        body_component b{};
+        b.name = "Row"; b.type = body_type::planet; b.grid_width = 60; b.grid_height = 1;
+        b.orbital_radius_au = 1.0f; b.survey.phase = survey_phase::surveyed;
+        w.bodies[s.body] = b;
+    }
+    for (int c = 0; c < 60; ++c)
+        s.tiles.push_back(make_tile(w, s.body, c, 0, c >= 50 ? terrain_substrate::ocean : terrain_substrate::rocky, 0.0f));
+    s.rowland = w.create_entity();
+    s.enemy   = w.create_entity();
+    nation_component rn{}, en{};
+    rn.name = "Rowland"; rn.treasury = treasury; rn.capital_tile = s.tiles[0];
+    en.name = "Enemy";   en.treasury = 1.0e6f;   en.capital_tile = s.tiles[49];
+    for (int c = 0; c < 50; ++c)
+    {
+        const entity_id t = s.tiles[static_cast<std::size_t>(c)];
+        const bool rowland_holds = c < 30 || (war && c <= 45);
+        (rowland_holds ? rn : en).tiles.push_back(t);
+        w.tile_to_nation[t] = rowland_holds ? s.rowland : s.enemy;
+        if (c >= 30 && rowland_holds)
+            w.tile_rightful_owner[t] = s.enemy;
+    }
+    w.nations[s.rowland] = rn;
+    w.nations[s.enemy]   = en;
+    w.population_centre_tile[w.create_entity()] = s.tiles[0];
+    w.population_centre_tile[w.create_entity()] = s.tiles[49];
+    add_capital_hub(w, s.tiles[0]);
+    add_capital_hub(w, s.tiles[49]);
+    s.player = w.create_entity();
+    {
+        nation_component pc{}; pc.name = "Player"; pc.treasury = 10.0f;
+        w.nations[s.player] = pc;
+    }
+    w.player_entity = s.player;
+    if (war)
+    {
+        war_record rec;
+        rec.declarer = s.rowland;
+        rec.defender = s.enemy;
+        w.wars[{ s.rowland, s.enemy }] = rec;
+    }
+    s.unit = w.create_entity();
+    unit_component uc{};
+    uc.owner = s.rowland; uc.position = s.tiles[static_cast<std::size_t>(unit_col)];
+    uc.count = 50; uc.type = 0; // Levy Spear: a land row
+    w.units[s.unit] = uc;
+
+    building_economics hub;
+    hub.build_cost = 50.0f; hub.build_duration_ticks = 2.0f; hub.maintenance = 1.0f;
+    s.reg.set_economics(building_type::inland_logistics_hub, hub);
+    construction_params cp = s.reg.construction();
+    cp.max_logistics_reach = 24.0f;
+    s.reg.set_construction(cp);
+    w.current_day_tick = w.current_econ_tick = k_campaign_settle_ticks;
+}
+
+std::vector<entity_id> hubs_of(const world& w, entity_id n)
+{
+    std::vector<entity_id> out;
+    for (const entity_id bid : w.nations.at(n).state_assets)
+        if (w.buildings.at(bid).type == building_type::inland_logistics_hub)
+            out.push_back(bid);
+    return out;
+}
+
+void rows_war_hub()
+{
+    // WH1 / WH2: an army past its roads on occupied ground draws the chain to it.
+    {
+        war_hub_scene s;
+        make_war_hub_scene(s, 44);
+        const war_hub_pick p = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
+        const std::vector<entity_id> hubs = hubs_of(s.w, s.rowland);
+        std::printf("    war hub (unit 44): block %d, short %d, hubs %d, laid %d, target col %d\n",
+                    static_cast<int>(p.block), p.short_units, p.hubs, p.laid,
+                    p.target == null_entity ? -1 : s.w.tiles.at(p.target).grid_x);
+        check(p.block == war_hub_block::none && p.short_units == 1 && p.target == s.tiles[44]
+                  && p.laid >= 1 && static_cast<int>(hubs.size()) == p.laid && p.laid <= p.hubs,
+              "BL-1773 WH1: at war, a nation lays the hub chain to its army past its roads, on ground it occupies");
+        world done = s.w;
+        for (const entity_id h : hubs)
+            done.buildings.at(h).ticks_remaining = 0;
+        lp_reach_memo memo;
+        const entity_id paid = unit_supply_draw_tile(done, memo, s.rowland, s.tiles[44]);
+        const float cover = paid == null_entity ? 0.0f
+            : lp_route_to(done, memo, s.rowland, s.body, paid).cover;
+        bool on_held = true, on_occupied = false;
+        for (const entity_id h : hubs)
+        {
+            const entity_id ht = s.w.buildings.at(h).tile;
+            on_held = on_held && s.w.tile_controller(ht) == s.rowland;
+            on_occupied = on_occupied || s.w.tile_occupied(ht);
+        }
+        check(cover >= 1.0f - 1e-5f && on_held && on_occupied,
+              "BL-1773 WH2: once its hubs stand the army is fed in full, every hub on ground the nation holds, "
+              "the chain carried onto ground it occupies");
+        // WH3: the brake - with its hubs still building, no second chain.
+        s.w.units.at(s.unit).position = s.tiles[20];
+        const war_hub_pick again = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
+        check(again.block == war_hub_block::building && again.laid == 0 && hubs_of(s.w, s.rowland).size() == hubs.size(),
+              "BL-1773 WH3: no new chain while a hub of its own is still being built on that body");
+    }
+    // WH4: at peace, nothing - and a fed army asks for nothing.
+    {
+        war_hub_scene s;
+        make_war_hub_scene(s, 20, /*war=*/false);
+        const war_hub_pick p = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
+        war_hub_scene f;
+        make_war_hub_scene(f, 1);
+        const war_hub_pick q = score_nation_war_hub(f.w, f.reg, f.rowland, k_campaign_settle_ticks);
+        check(p.block == war_hub_block::at_peace && hubs_of(s.w, s.rowland).empty()
+                  && q.block == war_hub_block::fed && hubs_of(f.w, f.rowland).empty(),
+              "BL-1773 WH4: at peace no hub is laid, and an army fed in full at war asks for none");
+    }
+    // WH5: never the player's nation; and the settle lays nothing.
+    {
+        war_hub_scene s;
+        make_war_hub_scene(s, 44);
+        s.w.player_entity = s.rowland;
+        const war_hub_pick p = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
+        war_hub_scene e;
+        make_war_hub_scene(e, 44);
+        const war_hub_pick q = score_nation_war_hub(e.w, e.reg, e.rowland, k_campaign_settle_ticks - 1);
+        check(p.block == war_hub_block::not_scored && hubs_of(s.w, s.rowland).empty()
+                  && q.block == war_hub_block::not_scored && hubs_of(e.w, e.rowland).empty(),
+              "BL-1773 WH5: the player's nation is never built for, and the settle lays nothing");
+    }
+    // WH6: a treasury short of twice the chain lays nothing and moves nothing.
+    {
+        war_hub_scene s;
+        make_war_hub_scene(s, 44, true, 1.0f);
+        const uint64_t before = s.w.state_hash(0);
+        const war_hub_pick p = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
+        check(p.block == war_hub_block::treasury && hubs_of(s.w, s.rowland).empty() && s.w.state_hash(0) == before,
+              "BL-1773 WH6: a treasury short of this tick's hubs' capex lays nothing, and the world is unmoved");
+    }
+    // WH8: only held ground. (a) Enemy holds a strip 12-16 between the capital and the army
+    // at 20: no chain crosses it, so nothing is laid on either side. (b) A unit standing on
+    // ground the nation does not hold (Enemy's column 47) asks for nothing.
+    {
+        war_hub_scene s;
+        make_war_hub_scene(s, 20);
+        for (int c = 12; c <= 16; ++c)
+            s.w.tile_to_nation[s.tiles[static_cast<std::size_t>(c)]] = s.enemy;
+        const war_hub_pick p = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
+        war_hub_scene e;
+        make_war_hub_scene(e, 47);
+        const war_hub_pick q = score_nation_war_hub(e.w, e.reg, e.rowland, k_campaign_settle_ticks);
+        check(p.block == war_hub_block::no_site && p.short_units == 1 && hubs_of(s.w, s.rowland).empty()
+                  && q.block == war_hub_block::fed && q.short_units == 0 && hubs_of(e.w, e.rowland).empty(),
+              "BL-1773 WH8: no chain crosses ground the nation does not hold, and a unit on such ground asks for none");
+    }
+    // WH9: the prefix. A door of reach 14 admits only the chain's first hubs: they are laid,
+    // the rest wait; once they stand, the next evaluation extends the chain, until fed.
+    {
+        war_hub_scene s;
+        make_war_hub_scene(s, 44);
+        construction_params cp = s.reg.construction();
+        cp.max_logistics_reach = 14.0f;
+        s.reg.set_construction(cp);
+        const war_hub_pick first = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
+        int rounds = 1, total = first.laid;
+        war_hub_pick last = first;
+        while (rounds < 12 && last.laid > 0)
+        {
+            for (const entity_id h : hubs_of(s.w, s.rowland))
+                s.w.buildings.at(h).ticks_remaining = 0;
+            invalidate_logistics_caches(s.w); // as a completion does
+            last = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
+            total += last.laid;
+            ++rounds;
+        }
+        lp_reach_memo memo;
+        const entity_id paid = unit_supply_draw_tile(s.w, memo, s.rowland, s.tiles[44]);
+        const float cover = paid == null_entity ? 0.0f : lp_route_to(s.w, memo, s.rowland, s.body, paid).cover;
+        std::printf("    war hub prefix (reach 14): first laid %d of %d planned; %d rounds, %d hubs, cover %.3f, last block %d\n",
+                    first.laid, first.planned, rounds, total, cover, static_cast<int>(last.block));
+        check(first.laid >= 1 && first.laid < first.planned && rounds > 2 && cover >= 1.0f - 1e-5f
+                  && last.block == war_hub_block::fed,
+              "BL-1773 WH9: a chain longer than the door admits is laid by its prefix, extended as hubs stand, until the army is fed");
+    }
+    // WH7: determinism - two scenes, one pass each, the same hubs on the same tiles.
+    {
+        war_hub_scene a, b;
+        make_war_hub_scene(a, 44);
+        make_war_hub_scene(b, 44);
+        (void)score_nation_war_hub(a.w, a.reg, a.rowland, k_campaign_settle_ticks);
+        (void)score_nation_war_hub(b.w, b.reg, b.rowland, k_campaign_settle_ticks);
+        check(a.w.state_hash(0) == b.w.state_hash(0), "BL-1773 WH7: two identical scenes lay identical chains");
+    }
 }
 
 int main()
@@ -1318,6 +1546,9 @@ int main()
         std::printf("    chain scene (site 30, reach 4): built %d, hubs %d\n", r.built ? 1 : 0, r.hubs);
         check(!r.built && r.hubs == 0, "BL-1395: a site no legal chain reaches this tick is not built, and no hub is laid");
     }
+
+    // ---- BL-1773: a nation at war lays stations behind its armies -----------------
+    rows_war_hub();
 
     std::printf("\n%s (%d failure%s)\n", g_failures == 0 ? "ALL PASS" : "FAILURES",
                 g_failures, g_failures == 1 ? "" : "s");

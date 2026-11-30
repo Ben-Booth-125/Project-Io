@@ -619,7 +619,7 @@
   ],
   [
    "gameplay.withdraw_from_battle",
-   "The BATTLE CARD in the Selection element (BL-469, landed 2026-08-21): select a live battle and its 'Break off' press sits under the withdrawal price, with a confirm popup. Also a corp_verb, so an agent issues it against the corp-command seam (ProjectIo --serve, COMMAND opcode) without going through the card."
+   "RETIRED (Ben, 2026-11-27): no control issues it. A battle is left by marching away, free (gameplay.march_unit; MILITARY.md § Battles, \"Breaking off\"). The verb keeps its wire number (24, append-only) and is refused."
   ],
   [
    "gameplay.raze_centre",
@@ -764,6 +764,14 @@
   [
    "canvas.unit_press_marching",
    "The Planetary canvas: a marching unit's counter, drawn apart from its tile's stack on the hop it is walking (BL-1507; MILITARY.md § Land — on the canvas)."
+  ],
+  [
+   "canvas.battle_mark_press",
+   "The Planetary canvas: a battle mark (two crossed blades on a dark disc) at the midpoint of the edge between the attacking stack's tile and the defended tile, one per live battle (BL-1750; SELECTION.md § The battle element, § The battle viewer). A white ring round it while its viewer is open."
+  ],
+  [
+   "canvas.battle_viewer_controls",
+   "The battle viewer popup (BL-1750; SELECTION.md § The battle viewer): a header (province, ground, attack or defend, phase word, day n), the two sides' units as blocks of sub-unit tiles (yours left) as they stand today, and the timeline with both readiness curves over the whole fight and the dug-in days shaded. Live only (Ben, 2026-11-27): no scrub, step or play."
   ],
   [
    "canvas.convoy_select",

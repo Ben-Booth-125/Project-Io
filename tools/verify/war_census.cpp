@@ -222,15 +222,15 @@ seed_result run_seed(std::uint32_t seed, int last_tick, bool print_trace)
                 ++r.embargo_repealed;
         embargo_prev = w.nation_embargoes;
         // BL-1502: the ground held against its owners, at each tick's end, and the pushes.
-        occupied_max = std::max(occupied_max, w.tile_occupier.size());
-        occupied_ticks += w.tile_occupier.empty() ? 0 : 1;
+        occupied_max = std::max(occupied_max, w.tile_rightful_owner.size());
+        occupied_ticks += w.tile_rightful_owner.empty() ? 0 : 1;
         push_orders_max = std::max(push_orders_max, w.front_orders.size());
-        // The layer's one invariant, every tick: an occupier is at war with the tile's owner,
-        // and it is never the owner. Nothing else in the sim could keep this by accident.
-        for (const auto& [tile, occupier] : w.tile_occupier)
+        // The record's one invariant, every tick (BL-1772): the tile's owner - its occupier -
+        // is at war with its rightful owner, and is never it.
+        for (const auto& [tile, rightful] : w.tile_rightful_owner)
         {
             const auto own = w.tile_to_nation.find(tile);
-            if (own == w.tile_to_nation.end() || own->second == occupier || !at_war(w, occupier, own->second))
+            if (own == w.tile_to_nation.end() || own->second == rightful || !at_war(w, own->second, rightful))
                 ++occupation_broken;
         }
         // BL-1479 (NR-1104): how often grievance holds - every ordered pair of distinct
@@ -348,7 +348,7 @@ seed_result run_seed(std::uint32_t seed, int last_tick, bool print_trace)
     }
     // BL-1502 (MILITARY.md § Occupation): the ground held against its owners at the end.
     std::printf("  seed %u: occupied tiles at the end %zu, at most %zu, on %d tick(s); at most %zu push order(s)\n", seed,
-                w.tile_occupier.size(), occupied_max, occupied_ticks, push_orders_max);
+                w.tile_rightful_owner.size(), occupied_max, occupied_ticks, push_orders_max);
     if (occupation_broken != 0)
     {
         std::printf("  FAIL  seed %u: %d occupied tile(s), over the ticks, held by a nation not at war with the owner\n",

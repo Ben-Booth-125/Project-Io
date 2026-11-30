@@ -79,7 +79,7 @@ entity_id space_launch_pad_of(const world& w, entity_id nation, entity_id body)
             continue;
         const building_component& b = bit->second;
         if (b.type != building_type::launchpad || b.ticks_remaining > 0 || b.decommissioned
-            || b.state_idle || !(b.workforce_assigned > 0.0f) || w.tile_occupied(b.tile))
+            || b.state_idle || !(b.workforce_assigned > 0.0f))
             continue;
         const auto tit = w.tiles.find(b.tile);
         if (tit != w.tiles.end() && tit->second.body == body)
