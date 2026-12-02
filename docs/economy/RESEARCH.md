@@ -39,9 +39,9 @@ building is what it costs (Ben, 2026-11-13).** Three sources, and no credit buys
 
 | Source | What it is |
 |---|---|
-| **A base** | Every nation earns **100 RP a month**, whatever its treasury or size. Every nation starts equal (§ Who holds technology) and reaches its power surges on its own |
-| **Research institutes** | Each research institute the nation runs adds **5% of the base**, 5 RP a month |
-| **Universities** | Each University the nation runs adds **10% of the base**, 10 RP a month. A University may stand only in a City (4)+ centre (`POPULATION.md` § Strata gate buildings), and it also raises the nation's qualification fraction |
+| **A base** | Every nation earns **600 RP a month** (Ben, 2026-12-02; was 100), whatever its treasury or size. Every nation starts equal (§ Who holds technology) and reaches its power surges on its own |
+| **Research institutes** | Each research institute the nation runs adds **5% of the base**, 30 RP a month |
+| **Universities** | Each University the nation runs adds **10% of the base**, 60 RP a month. A University may stand only in a City (4)+ centre (`POPULATION.md` § Strata gate buildings), and it also raises the nation's qualification fraction |
 
 A building adds its share only while it runs: staffed and not idled, paying its maintenance and wages as
 any building does.
@@ -157,13 +157,19 @@ arm's rim major alone; a kit run that now ends that arm is no requirement of the
 
 **An age lasts about eighty years (Ben, 2026-10-10)**, and the tree is priced to it: the richest
 nation, researching without pause, completes the whole tree inside the age, and the median nation
-reaches its first ring-2 major in about nine years (112 months), inside a band of eight to ten and a
-half, with its fastest tenth no sooner than a year and a quarter (Ben, 2026-11-13: re-pinned to the
-free base's measured pacing).
+reaches its first ring-2 major in about a year and a third (16 months), inside a band of fifteen to
+twenty-one months, with its fastest tenth no sooner than a year (Ben, 2026-12-02: re-pinned to the
+600 base's measured pacing).
+
+**The base is set so that rivals reach space inside the age (Ben, 2026-12-02).** At 100 RP a
+month no nation held Rocketry before 2024 and none launched by 2040: the age ran at a fifth of its
+designed pace. The base is 600, and the pacing it is held to is space, read by the virtual playtest
+over the sixteen library seeds to 2040: the first launch about 1995, the first station about 2005,
+and the median major holding half the tree by 2000 and four fifths of it at 2040.
 
 **Research costs three times the 2026-10-10 price (Ben, 2026-11-11: *"the game's pacing is far too fast"*).** The RP unit is tripled in the same change that makes the tick a month; RP accrual keeps its per-year value. The age's length and the first-major interval are re-measured against the new price, and the figures in this section are the measured ones.
 
-**Measured under the free base (2026-11-13, the sixteen library seeds, 240 live months):** the median nation reaches its first ring-2 major in **112 months**, its fastest tenth in 102, and every nation reaches one inside twenty years. Nations bunch because wealth no longer buys RP: they separate only by the research buildings they run. The credit line had read 124 months, 50 for the fastest tenth, and a quarter of nations never reaching one.
+**Measured under the 600 base (2026-12-02, the sixteen library seeds, 96 live months):** the median nation reaches its first ring-2 major in **16 months**, its fastest tenth in 14, and every nation reaches one inside eight years. At the 100 base the same reading was 112 months and 102. Nations bunch because wealth no longer buys RP: they separate only by the research buildings they run. The credit line had read 124 months, 50 for the fastest tenth, and a quarter of nations never reaching one.
 
 **A node costs its tier's base × its ring × the RP unit.** The unit is a dial, set so that a nation
 spending a typical research share reaches a power surge — a major — at steady intervals through the

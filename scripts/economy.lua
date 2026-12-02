@@ -1563,16 +1563,20 @@ economy = {
     -- University 10%; no credit buys RP (both line terms 0, so the line spends nothing)
     -- and the economy source is retired (rp_per_economy_unit 0). The comments below
     -- record the superseded dials.
+    -- Ben, 2026-12-02: the base is SIX TIMES 100. At 100 no rival held Rocketry before 2024
+    -- or launched by 2040 (virtual playtest, 16 seeds); at 600 the first launch reads 1995,
+    -- the first station 2005 and the median major holds half the tree by 2000. The two
+    -- building shares keep their ruled 5% and 10% of the base.
     research = {
-        base_rp_per_nation          = 100.0, -- a month (Ben, 2026-11-13; was 40)
+        base_rp_per_nation          = 600.0, -- a month (Ben, 2026-12-02; was 100)
         rp_per_research_credit      = 0.0,
         -- BL-1305 (sprint 53): 20 -> 10. Real treasuries (BL-1298) made the
         -- concave term outrun the band (median 14 quarters, p10 7); re-fit in band
         -- (nation_tech_harness R0, 16 seeds, 32 q): sqrt 20: p10 7 p50 14 p90 25 |
         -- 12: 11/18/27 | 10: 12/20/28 | 8: 14/22/28. Base 120 kept (Ben's).
         rp_per_research_credit_sqrt = 0.0, -- retired (Ben, 2026-11-13; was 10 / sqrt(3) a month)
-        rp_per_university           = 10.0, -- 10% of the base a month (Ben, 2026-11-13)
-        rp_per_institute            = 5.0,  -- 5% of the base a month (Ben, 2026-11-13)
+        rp_per_university           = 60.0, -- 10% of the base a month (Ben, 2026-11-13; was 10 on the 100 base)
+        rp_per_institute            = 30.0, -- 5% of the base a month (Ben, 2026-11-13; was 5 on the 100 base)
         rp_per_cost_unit            = 600.0, -- x3 (Ben, 2026-11-11: research costs triple; was 200)
         -- BL-1324 (rising tech prices; RESEARCH.md § Cost, Ben 2026-10-15): node
         -- prices rise through the age and RP grow with the economy. The price is

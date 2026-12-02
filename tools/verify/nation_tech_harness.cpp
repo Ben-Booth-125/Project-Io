@@ -2429,6 +2429,9 @@ void rows_r0(const std::vector<std::uint32_t>& seeds, int quarters, bool twice, 
     // RE-PINNED (Ben, 2026-11-13, BL-1650 free research): median 16-21 x scale (96-126 months at
     // scale 6). Cause: the free 100 RP base replaced the credit line; pooled over the 16 library
     // seeds the median read 112 months and p10 102, every nation reaching it, against 124 and 50.
+    // RE-PINNED (Ben, 2026-12-02, BL-1778 research base 600): median 2.5-3.5 x scale (15-21 months
+    // at scale 6), p10 >= 2 x scale. Cause: the base rose 100 -> 600 RP a month; pooled over the 16
+    // library seeds the median read 16 months and p10 14, every nation reaching it, against 112 and 102.
     const double sc = used.rp_per_cost_unit / 100.0;
     double tree_units = 0.0;
     for (int n = 0; n < io::dg::node_count; ++n) tree_units += io::dg::nodes[static_cast<std::size_t>(n)].cost_units;
@@ -2437,11 +2440,11 @@ void rows_r0(const std::vector<std::uint32_t>& seeds, int quarters, bool twice, 
                 "  the whole tree (%.0f units, %.0f RP at the opening price; R4 runs the rising one) in %.0f quarters (%.1f years).\n",
                 best_full, tree_units, tree_units * used.rp_per_cost_unit, tree_q, tree_q / static_cast<double>(k_econ_ticks_per_year));
     std::printf("  thresholds: >= %.0f%% reach it in %d; median in [%.0f, %.0f]; p10 >= %.0f\n",
-                100.0 * k_min_reach, static_cast<int>(16 * sc), 16 * sc, 21 * sc, 2.5 * sc);
+                100.0 * k_min_reach, static_cast<int>(16 * sc), 2.5 * sc, 3.5 * sc, 2.0 * sc);
     check(quarters >= static_cast<int>(16 * sc) && frac >= k_min_reach,
           "R0g PACING: >= 90% of nations with a source reach their first ring-2 major in 16 x scale quarters");
-    check(med_q >= 16.0 * sc && med_q <= 21.0 * sc, "R0h PACING: the median nation reaches it in 16-21 x scale quarters");
-    check(fast_q >= 2.5 * sc, "R0i PACING: the fastest decile takes no fewer than ~2.5 x scale quarters");
+    check(med_q >= 2.5 * sc && med_q <= 3.5 * sc, "R0h PACING: the median nation reaches it in 2.5-3.5 x scale quarters");
+    check(fast_q >= 2.0 * sc, "R0i PACING: the fastest decile takes no fewer than ~2 x scale quarters");
 }
 
 // ---------------------------------------------------------------------------

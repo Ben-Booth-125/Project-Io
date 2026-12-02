@@ -4218,6 +4218,31 @@
     "tools/verify/population_mvp.cpp"
    ],
    "design": "Design in POPULATION.md section The labour pool and SELECTION.md (tile figure row) (Ben, 2026-11-25). Calls by Ben: labour follows the people (a fixed share works), the tile column header carries the tile's own centre population, and the figure is the employed only. WORK: centre_labour_units (5% of heads, a unit is 1,000 workers) replaces labour_by_scale; the tile figure row grows to five cells with Population and Employed widest; building workforce readouts in workers; the + press on the Build here list keeps the tile selected; population_mvp re-aimed (and its promotion rows at headcount, BL-1776). Same day (Ben, 2026-11-25): the Used cell shows the points used alone, its need in the hover, and the two Logistic Points cells are the narrowest; the tile column's pin anchors to the window padding, not the scrolled content region, so it no longer rises as the building list scrolls. Same day (Ben, 2026-11-25): the five figure cells spread across the whole row."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-02",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (Ben, 2026-12-02: adopt 600 RP a month)",
+   "category": "Economy",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/economy/RESEARCH.md",
+   "id": "BL-1778",
+   "short_name": "RESEARCH_BASE_600",
+   "difficulty": 2,
+   "title": "Raise the free research base from 100 to 600 RP a month, so rivals reach space inside the age",
+   "files": [
+    "scripts/economy.lua",
+    "docs/economy/RESEARCH.md",
+    "tools/verify/nation_tech_harness.cpp",
+    "tools/session/playtest_pool.js"
+   ],
+   "design": "Ben, 2026-12-02; the rule is RESEARCH.md § Research points and § Cost. The base is 600 RP a month; institutes and Universities keep 5% and 10% of it (30 and 60). Evidence, virtual playtest over the 16 library seeds to 2040 (playtest_runs/main1201 vs rp_b600): first Rocketry 2024 -> 1969, first launch none -> 1995, first station none -> 2005, tree held by 2000 12% -> 50%, at 2040 19% -> 81%, wars a decade 0.13 -> 1.75, treasury/income 6.3x -> 1.4x; processors running 87.5% -> 78.3%, wall s/decade 113 -> 188. WORK: (1) dial and shares (done in the working tree); (2) nation_tech_harness R0h/R0i pacing re-pinned to the measured reading; (3) RESEARCH.md § Cost measured figures; (4) re-pin digests and any pin the dial moves, on Ben's go; (5) the Rocketry playtest band moves with NR-1267."
   }
  ]
 }

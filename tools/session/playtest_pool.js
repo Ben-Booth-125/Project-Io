@@ -47,7 +47,7 @@ const TARGETS = [
     { key: 'tech_2000',           label: 'Tree held by 2000, median major',       lo: 0.40, hi: 0.60, fmt: 'pct' },
     { key: 'tech_end',            label: 'Tree held at the end, median major',    lo: 0.90, hi: null, fmt: 'pct' },
     { key: 'tech_gap_years',      label: 'Years from first to last major at 50%', lo: null, hi: 15,   fmt: 'num' },
-    { key: 'first_rocketry',      label: 'First Rocketry (year)',                 lo: 1975, hi: 1985, fmt: 'year' },
+    { key: 'first_rocketry',      label: 'First Rocketry (year)',                 lo: 1965, hi: 1975, fmt: 'year' }, // Ben, 2026-12-02: re-banded from 1975-85; a launch trails Rocketry ~25 years
     { key: 'first_launch',        label: 'First launch (year)',                   lo: 1985, hi: 1995, fmt: 'year' },
     { key: 'majors_launch_2000',  label: 'Majors launched by 2000',               lo: 0.5,  hi: null, fmt: 'pct' },
     { key: 'first_station',       label: 'First station (year)',                  lo: 2000, hi: 2020, fmt: 'year' },
