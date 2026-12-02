@@ -129,7 +129,7 @@ Each kind routes its 'go to' to the right place:
 | **Front** (non-entity) | Its own card — § The front element. | | None: a front is selected from its line on the canvas. |
 | **Market** | § The market element. | | Canvas: `focus_on_tile` on the market's **capital** — the population centre it is named for (Ben, 2026-11-20), not its clearing `centre_tile`, which is a trade site near the city. A market no centre names lands on its centre tile; an unanchored one frames its body's surface. |
 | **Nation** | § The nation element. | | Canvas: `focus_on_tile` on the nation's **capital** (`nation_component::capital_tile`; Ben, 2026-11-20). |
-| **Space asset** (a satellite or a station) | None. | The shared space-asset summary, the same the hover card draws: owner, role (a satellite) or modules and crew (a station), node, state. | None: it is pressed on the Circumplanetary rung it is drawn on. A station is selected by its core's id; its modules are not selectable on their own. |
+| **Space asset** (a satellite or a station) | The player's own station: § The station element, where it is managed. A rival's station or satellite: that element's incognito version. | The player's own satellite: the shared space-asset summary, the same the hover card draws: owner, role, node, state. | None: it is pressed on the Circumplanetary rung it is drawn on. A station is selected by its core's id; its modules are not selectable on their own. |
 | **Space unit** (a ship; its fleet) | The player's own: **Move**, **Dock** / **Undock**, **Refuel**, **Bombard**; a Lander's **Embark colonists** and **Found base** — § The space-unit element. A rival's: none. | The shared space-unit summary, the same the hover card draws: hull, owner, node or transit, Δv budget, propellant, hull points, cargo, firepower. | None: it is pressed on the Circumplanetary or Solar rung it is drawn on. |
 
 So 'go to' is itself polymorphic over the canvas rung: most kinds land on a tile, a body
@@ -713,11 +713,45 @@ along its lane, the lowest id on a tie. When the anchor changes, or a convoy joi
 or leaves, the marker slides to its new point over a few frames rather than snapping, and a
 convoy leaving a shared marker sets out from where the marker was drawn.
 
+### The station element (Ben, 2026-12-02)
+
+**A station is managed from the Selection element, not from the Space ledger** (Ben, 2026-12-02:
+*"move satellite management to the selection element"*). BL-1792 (station selection element) owns
+it. The Space ledger's Stations view is an inventory whose rows select a station here
+(`ledgers/space.md`).
+
+**The layout's frame is settled.** **Templates** sit top left, **the station's grid** below them,
+and **every buildable module** in a list to the right. The element's height, whether the grid draws
+to scale, and where crew, power and life support read are open as a design question (NR-1281).
+
+**The element is the station's designated action area.** § The centre presents; it does not operate
+gives way here, newest-dated winning: fitting a station is a spatial act on the thing selected.
+
+- **The grid is drawn as it is**: 5 × 3 at first, the core in the centre slot, every other slot
+  empty or holding a module. **Edge slots are marked**; a Dock or Shipyard offered for an inner slot
+  is greyed with the reason. An enclosed edge module shows *idle — needs an edge slot*.
+- **The module list** holds every module research has unlocked, each with its power, crew and life
+  support. Choosing one for an empty slot quotes and launches it; a filled slot offers remove or
+  move.
+- **The budgets** — power, crew room, life support, crew — read as supply against demand; a module
+  stopped by a shortfall is marked so.
+- **Templates** save the current layout under a name, or apply a saved one, queuing a launch per
+  unfilled slot with its total quoted first. **Upgrade** grows the grid when research allows,
+  quoted like any launch.
+
+**A rival's station or satellite opens an incognito version** (Ben, 2026-12-02; BL-1793 (rival
+station incognito)). It is the same frame with the levers gone: owner, class, node and the visible
+module outlines only. Crew, stock and output are never shown.
+
 ### The space-unit element
 
 A press on a fleet mark (`../military/SPACE_FLEETS.md`: one nation's units at one node) selects its
 **lead unit**, the lowest id. The card is the shared space-unit summary, then — for a fleet of more
 than one — a row per unit, a press on which selects that unit instead.
+
+**The fleet card follows the land army selection element** (Ben, 2026-12-02; BL-1794 (fleet
+selection element)): § The unit group element and § The army group element are its model. Which
+layout it takes is open as a design question (NR-1282).
 
 For the player's own unit, not in transit, the card carries its **orders**, the way a land unit's
 right-click carries its march: a ship is ordered from where it is drawn, and the Space ledger is the
@@ -742,10 +776,10 @@ the band's height rather than what the summary leaves below it.
 - **Found base** is a toggle on a Lander landed on another body's surface, open once the nation
   holds Off-World Bases. A Lander lands at a body's surface, not on a tile, so the player picks the
   site. Lit, it reads the colonists and the base kit aboard every Lander of the nation landed there
-  against what a founding needs, then lists the ground a founding could take: one row per province
-  with mapped, unclaimed land, at its most habitable such tile, most habitable first, each saying
-  whether its deposits are prospected. Picking a row (a toggle) shows **Confirm found base**, greyed
-  with the reason while the colonists or the kit fall short.
+  against what a founding needs, and opens the body's surface canvas with the candidate sites drawn
+  on it (`../politics/NATIONS.md` § Off-world bases; Ben, 2026-12-02). Only fully prospected
+  provinces are candidates. Picking a site (a toggle) shows **Confirm found base**, greyed with the
+  reason while the colonists or the kit fall short.
 
 A refused order answers on the card's message line with the seam's reason.
 
@@ -1060,8 +1094,8 @@ See [DISCOVERY.md](DISCOVERY.md) for the model authority (the geographic fog thi
 - **`in_transit`** — `En route — ETA <days> d`.
 - **`scanning`** — `Surveying <k>/<N> — ETA <days> d` under a dispatched probe. A body the player
   maps from orbit instead (DISCOVERY.md § Mapping, then prospecting) reads the two steps:
-  `Mapped <k>/<N> from orbit`, `Prospected <p>/<N> on the ground`, then what prospects it — the
-  player's landed Landers and active rovers there, a region a month each — or that prospecting
+  `Mapped <k>/<N> from orbit`, `Prospected <p>/<N> on the ground` (provinces), then what prospects
+  it — the player's landed Landers and active rovers there — or that prospecting
   waits for mapping, or that nothing on the ground is prospecting yet.
 - **`surveyed`** — the hero action switches to **"Go to surface"**, which descends via
   `focus_on_entity` — surveying is done, the move now is to look.

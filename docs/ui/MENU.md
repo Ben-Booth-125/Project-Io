@@ -167,9 +167,10 @@ fare stays on the canvas; the labour read is a roll-up on the
   war in the world. The corporation stance surface it once hosted retired with the corporation
   (Ben, 2026-10-23; `ledgers/corporation.md` § Slot 8). It follows the *ledgers-start-closed*
   convention above.
-- **Space** (slot 9) is four tabs, **Launch**, **Assets**, **Stations** and **Crew**
+- **Space** (slot 9) is five tabs, **Launch**, **Assets**, **Stations**, **Prospecting** and **Crew**
   (`ledgers/space.md`): what the nation can launch and to where, everything it holds in near
-  space, the station designer, and the astronaut pool. It is broad — every asset, every station,
+  space, its stations (selected here, managed on the Selection element), what it has prospected,
+  and the astronaut pool. It is broad — every asset, every station,
   the whole pool — and its subject is a curated system, so it is inserted after Diplomacy rather
   than appended below the tail. It draws `icons::satellite`, the thing it launches.
 - **Scope-widening names (settled by Q&A 2026-06-15).**

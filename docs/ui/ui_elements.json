@@ -2257,7 +2257,7 @@
    "kind": "sub-element",
    "parent": "UI-146",
    "source": [
-    "docs/ui/ledgers/space.md § The station designer",
+    "docs/ui/SELECTION.md § The station element",
     "docs/economy/SPACE_ASSETS.md § Space stations",
     "src/ui/space_ledger.cpp"
    ],

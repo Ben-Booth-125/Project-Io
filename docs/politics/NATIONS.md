@@ -140,7 +140,8 @@ sentiment model, not two.
 ### Off-world bases — a nation's ground on another body (Ben, 2026-11-10)
 
 **A base is a capital on another body.** A nation founds one by landing **colonists** and a
-**base kit** on a mapped tile of another body's surface (`../military/SPACE_FLEETS.md`, the Lander).
+**base kit** on a fully prospected province of another body's surface (`../military/SPACE_FLEETS.md`,
+the Lander; `../ui/DISCOVERY.md` § Mapping, then prospecting).
 The colonists are population drawn from one of the nation's home population centres, and a base
 needs a minimum number of them to be founded (`../economy/POPULATION.md`).
 
@@ -150,9 +151,12 @@ roads from it (`../economy/LOGISTICS.md`), the nation builds on the ground it ho
 own-ground rule above, and the body's market works as every body's does (`../economy/MARKETS.md`).
 Nothing about production, logistics or markets is special off-world; only the ground is.
 
-**A body with no provinces is partitioned when the first base lands on it**, by the same rules the
-home world's provinces were (`../generation/PROVINCES.md`), so ground off-world is held, built and
-taken as ground at home is.
+**The site is picked on the body's surface** (Ben, 2026-12-02; BL-1797 (moon base siting)). Found
+base opens the body's surface canvas with the candidate sites drawn on it and their deposits
+readable. Only fully prospected provinces are candidates.
+
+**Ground off-world is held, built and taken as ground at home is** (`../generation/PROVINCES.md`).
+How a body is partitioned into provinces as bases appear is open as a design question (NR-1283).
 
 **A base must be kept alive.** Its population needs the habitability its body gives
 (`../CLIMATE.md`) and, where that falls short, life-support goods bought off its own market each

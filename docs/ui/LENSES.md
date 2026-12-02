@@ -488,6 +488,14 @@ six of the twelve built lenses reachable only by the `L` / `Shift+L` cycle that 
 mentions. The keyboard cycle still reaches every lens from every rung; the strip is the discovery
 surface, not the only door.
 
+**On a space rung, a lens must change the canvas visibly** (Ben, 2026-12-02: *"I can't see any
+noticeable change clicking on them"*; BL-1796 (space lenses rework)). Each Circumplanetary and Solar
+lens is re-asked its question and drawn so that pressing it changes the canvas at a glance.
+
+**A lens with no answer on a rung leaves that rung's strip** (Ben, 2026-12-02). The drawing each
+space-rung lens takes is open as a design question, and so are the Circumplanetary and Solar rows
+above.
+
 **Every lens has a glyph on the strip (Ben, 2026-10-07).** Each built lens sits in at least one
 rung row, and each carries its **own** glyph: no lens borrows another lens's mark, and no lens is
 keyboard-only. Adding a lens means adding it to a rung row and giving it a glyph in

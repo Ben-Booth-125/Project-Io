@@ -145,17 +145,22 @@ The rung draws the anchor's part of the orbital graph
 | Low and high orbit | Two thin rings around the anchor and around each moon, inside the moon-orbit spacing, the high ring wider. Structural colour, a touch brighter than the moon-orbit rings. |
 | Lagrange points | A small diamond at each L1, L2, L4 and L5 of every planet–moon pair shown, placed from the pair's live angles, so it moves with the moon. Labelled on hover. |
 | Slot occupancy | Beside each node, a row of small pips — one per slot, filled for a held slot in its holder's identity colour, hollow for a free one. |
-| Satellites | A small glyph at its node, in its owner's colour, with its role's icon. |
-| Stations | A larger glyph at its node, in its owner's colour, sized by its grid. |
+| Satellites | A small glyph on its node's orbit, in its owner's colour, with its role's icon. |
+| Stations | A larger glyph on its node's orbit, in its owner's colour, sized by its grid. |
 | In transit | A short dashed segment along the link the asset travels, with a marker at its share of the way. |
-| Fleets | One mark per nation per node: a pointed hull in the owner's colour carrying the lead unit's hull mark, the fleet's size as a badge. On a ring's upper side, or above a diamond. In transit, on its segment at its share of the way. |
+| Fleets | One mark per nation per node: a pointed hull in the owner's colour carrying the lead unit's hull mark, the fleet's size as a badge. Idle, on its node's orbit. In transit, on its segment at its share of the way. |
 | Debris | A small cluster of shards beside a node whose debris level is above the floor, larger for more; the level is on the node's hover card. |
 | Solar storm | A bolt at the upper right of a satellite the month's storm darkens, or a station whose modules it stops (`../EVENTS.md` § Solar storms). |
 
+**Space assets are bodies on their orbits** (Ben, 2026-12-02: *"render space assets as orbiting
+bodies, the same as the moons"*; BL-1795 (space assets orbit)). A satellite, a station or an idle
+fleet is placed on its node's orbit and advances along it with the date, as a moon does. The slot
+pips and the Lagrange diamonds stay as the node's anchors.
+
 **Hover** a node: its name, its free slots, and the thrust cost and days from the player's home
 surface. **Hover** a satellite or station: its owner, class or role, and state. **Press** a satellite
-or station: it becomes `selected_entity`, and the Selection band shows its card; double-press on a
-station opens the Space ledger's designer on it. A node is not a selectable entity.
+or station: it becomes `selected_entity`, and the Selection band shows its card; a station's card is
+where it is managed (`SELECTION.md` § The station element). A node is not a selectable entity.
 
 **Mark floor (Ben, 2026-12-02, space playtest).** Satellite, station and fleet marks are drawn at a
 constant pixel size that never falls below a legible floor, so a role's or a hull's glyph reads at a

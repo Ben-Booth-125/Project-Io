@@ -246,7 +246,7 @@ yields less further out.
 | **Habitation** | Adds crew room. |
 | **Life support** | Adds life support; buys food rations off the home shelf each month. |
 | **Fuel depot** | Holds propellant, for refuelling docked space units. Stocked off the market of its owner's base on the body below, else off the home shelf (`ERAS.md` § The propellant loop). |
-| **Shipyard** | Builds space units too large to launch from a surface. Edge only. |
+| **Shipyard** | Builds space units too large to launch from a surface. A mid-game module that takes its material from space (Ben, 2026-12-02). Edge only. |
 | **Microgravity factory** | Turns goods bought off the home shelf into goods only orbit can make, sold onto the home market. |
 | **Observatory** | **Maps** every body in its owner's comms coverage that its owner has not mapped whole: two regions every three months on each (`../ui/DISCOVERY.md` § Mapping, then prospecting). |
 | **Comms relay** | Puts the nodes around its station inside its owner's comms coverage (§ Signal delay). |
