@@ -50,8 +50,10 @@ then runs a year through the day loop, and saves on **2000 Jan 1st**:
 9. **Fit a module** to the station, then **Upgrade to 7x5**.
 10. **Dock** a Frigate at your station (it is in home high orbit), then **Refuel** it there.
 11. **Refuel** a Frigate in home low orbit, off the pad below.
-12. **Move** a Frigate to the moon's low orbit. Does the refit reach it now?
-13. **Lander:** embark colonists on the Lander in home low orbit, fly it to the moon, land it.
+12. **Move** a Frigate to the moon's low orbit. **Expect it greyed (over budget)**: the reach census
+    puts the ring-2 Frigate at 5.7 of the 8.4-9.9 the trip costs, on every seed (NR-1286, A or B).
+13. **Lander:** embark colonists on the Lander in home low orbit, fly it to the moon, land it. Its
+    tank is full now; round one's was part-empty from the staging.
 
 ## C — The economy
 
