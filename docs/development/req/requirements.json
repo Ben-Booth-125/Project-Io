@@ -9552,6 +9552,66 @@
      "evidence": "A live look on the war save is owed."
     }
    ]
+  },
+  {
+   "brief": "chrome-restyle",
+   "title": "BL-1779..BL-1784 - The UI chrome restyle: one frame, one palette, the tech card and basin (STYLE.md)",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "open",
+   "written": "2026-12-02",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "BL-1779: every STYLE.md § 3-5 value lives in src/ui/style.hpp; ImGui's theme is built from those tokens on every UI-scale apply (no StyleColorsDark left in the shell); the Chakra Petch / Plex Sans / Plex Mono faces load at the § 4 ratios when bundled, and the UI falls back to the current font without them.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": ""
+    },
+    {
+     "id": "R2",
+     "text": "BL-1780: one frame primitive draws STYLE.md § 2 - chamfer, bezel and its three hairlines, edge notches by the edge-length rule, wear seeded by the panel id and clipped to the bezel, scanlines over the well - and the card form of § 2.6; identical pixels across two runs; lengths scale with the UI.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": ""
+    },
+    {
+     "id": "R3",
+     "text": "BL-1781: the header, nav rail, fold-out ledgers, Selection element, time panel, minimap and comms dock each draw the frame and lay out in its well, with no content lost to clipping at UI scales 0.75, 1.0 and 1.25; every rail slot, a Selection press, the time controls and the minimap still answer a live click.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": ""
+    },
+    {
+     "id": "R4",
+     "text": "BL-1782: the shared hover card draws the card form (amber hairline, chamfer, top tick, half scanlines) with its glance/stick/leave behaviour unchanged.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": ""
+    },
+    {
+     "id": "R5",
+     "text": "BL-1783: hovering a tech node on the Digitisation or Early Space ring shows the full tech card - ID plate and tier marks, branch glyph with name and tree/branch, RP cost, one advantage row per effect, Unlocks - keeping the pair, placeholder, quest and state lines; checked live in the app.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": ""
+    },
+    {
+     "id": "R6",
+     "text": "BL-1784: both research rings sit in a terraced basin - one flat disc per cost ring stepping lighter inward, a lip and a shadow line per step, links as grooves - in greys only.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": ""
+    },
+    {
+     "id": "R7",
+     "text": "No sim change: the world digests are untouched by the restyle (UI-only diff).",
+     "kind": "headless",
+     "status": "pending",
+     "evidence": ""
+    }
+   ]
   }
  ]
 }
