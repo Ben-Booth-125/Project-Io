@@ -4646,6 +4646,30 @@
     "docs/economy/SPACE_ASSETS.md"
    ],
    "design": "Ben, 2026-12-02 (space playtest G45): 'I don't think we should have distant assets lag.' Waits on NR-1284; the work follows the ruling."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-02",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (found by the BL-1790 lane, 2026-12-02)",
+   "category": "Economy",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/economy/FINANCE.md",
+   "id": "BL-1802",
+   "short_name": "SPACE_UPKEEP_BOOKED",
+   "difficulty": 2,
+   "title": "Book space units upkeep, life-support rations and fuel-depot fills into the monthly return",
+   "files": [
+    "src/world/space_units.cpp",
+    "src/world/space_effects.cpp",
+    "docs/economy/FINANCE.md"
+   ],
+   "design": "Found 2026-12-02 by BL-1790 (space upkeep line). SPACE_ASSETS.md puts space upkeep inside the nation net (FINANCE.md § The monthly return), but three charges leave the treasury unbooked: space units monthly upkeep (space_units.cpp ~909-913), life-support rations (space_effects.cpp ~63) and fuel-depot fills (space_units.cpp ~968). They appear in no return, so the net overstates. WORK: book each into upkeep_unbooked (or the purchases it is), so the return and the overview Space segment carry them; drop the hover caveat BL-1790 added. Moves upkeep_unbooked, which the state hash reads: re-pin the digests on Ben go."
   }
  ]
 }
