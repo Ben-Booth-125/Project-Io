@@ -2239,7 +2239,7 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
             for (const auto& [tid, tc] : w.tiles) // order-free: max deposit, ties lowest id
             {
                 if (tc.body != target || is_water(tc.substrate)
-                    || !survey_tile_prospected(w, nation, target, tc.grid_x, tc.grid_y)
+                    || !survey_tile_id_prospected(w, nation, tid)
                     || w.tile_to_nation.count(tid) != 0 || occupied.count(tid) != 0)
                     continue;
                 const uint32_t pid = w.provinces.province_of(tid);

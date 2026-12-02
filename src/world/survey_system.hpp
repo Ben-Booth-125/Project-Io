@@ -122,24 +122,30 @@ void advance_surveys(world& w, int days);
 // ---------------------------------------------------------------------------
 // Mapping, then prospecting (BL-1600) — DISCOVERY.md § Mapping, then prospecting
 // ---------------------------------------------------------------------------
-// Off the home world a survey reveals in two steps, PER NATION: a region is first
+// Off the home world a survey reveals in two steps, PER NATION: ground is first
 // MAPPED (its tiles and terrain readable to that nation) from orbit — by a Survey
 // satellite at one of the body's nodes or a working station Observatory with the
 // body in its owner's comms coverage (space_effects.hpp) — and only then
 // PROSPECTED (its deposit bands readable to that nation) on the ground, by an
 // ACTIVE rover or a LANDED Lander at the body's surface.
 //
-// THE STORE is `world::survey_knowledge`, keyed (nation, body): the mapped
-// regions are the raster prefix [0, regions_mapped), the prospected regions a
-// byte per region, set only inside the mapped prefix. The home world and the star
-// are never recorded: the home world is surveyed for every nation, the star has
-// no ground.
+// THE UNITS. Mapping runs REGION by region (the survey partition above).
+// Prospecting runs PROVINCE by province (Ben, 2026-12-02; BL-1798 (prospecting
+// rework)): a province is revealed whole, with its deposits, and only once every
+// tile of it is mapped. A body with no provinces is partitioned by the generation
+// rule when it is first prospected (`partition_body_if_unpartitioned`); a
+// generated world partitioned every gridded body already.
 //
-// PROSPECTING ORDER. One region at a time, nearest the landing first. No landing
-// TILE is modelled (a Lander lands at a body's surface NODE, space_units.hpp), so
-// the landing stands at region 0 — the first region mapping reaches — and the
-// nearest unprospected mapped region is the one with the least squared distance
-// in region cells from it, ties to the lower raster index. Deterministic.
+// THE STORE is `world::survey_knowledge`, keyed (nation, body): the mapped
+// regions are the raster prefix [0, regions_mapped), the prospected provinces a
+// set of province ids. The home world and the star are never recorded: the home
+// world is surveyed for every nation, the star has no ground.
+//
+// PROSPECTING ORDER. One province at a time, nearest the landing first. No
+// landing TILE is modelled (a Lander lands at a body's surface NODE,
+// space_units.hpp), so the landing stands at tile (0, 0) — the first ground
+// mapping reaches — and the nearest province is the one whose nearest tile has the
+// least squared distance from it, ties to the lower province id. Deterministic.
 //
 // THE PLAYER'S MIRROR. The canvases draw the player's geographic fog from the one
 // per-body store, `body_component::survey`. So mapping or prospecting for the
@@ -147,8 +153,8 @@ void advance_surveys(world& w, int days);
 // body is `hidden`, or already being mapped from orbit): `scanning` with
 // `regions_done` = the mapped count and `ticks_remaining` =
 // `k_survey_ticks_orbit_mapped` (no probe schedule: `advance_surveys` leaves it),
-// and `surveyed` once every region is both mapped and prospected. Another
-// nation's mapping never writes it.
+// and `surveyed` once every region is mapped and every province prospected.
+// Another nation's mapping never writes it.
 // ---------------------------------------------------------------------------
 
 /// `survey_state::ticks_remaining` of a body being mapped from orbit for the
@@ -165,17 +171,38 @@ const body_survey_knowledge* survey_knowledge_of(const world& w, entity_id natio
 /// Has @p nation mapped region @p region of @p body? The home world: always.
 bool survey_region_mapped(const world& w, entity_id nation, entity_id body, int region);
 
-/// Has @p nation prospected region @p region of @p body? The home world: always.
+/// Is region @p region of @p body wholly prospected for @p nation — mapped, and
+/// every tile of it in a prospected province? The home world: always. DERIVED
+/// (the save's region bytes read it); a walk of the tiles, not a per-frame read.
 bool survey_region_prospected(const world& w, entity_id nation, entity_id body, int region);
 
 /// Is tile (col, row) of @p body mapped for @p nation — its terrain readable?
 bool survey_tile_mapped(const world& w, entity_id nation, entity_id body, int col, int row);
 
-/// Is tile (col, row) of @p body prospected for @p nation — its deposit band
-/// readable? Only ever true on mapped ground.
+/// Is tile (col, row) of @p body prospected for @p nation — its province
+/// prospected, so its deposit band readable? Only ever true on mapped ground.
 bool survey_tile_prospected(const world& w, entity_id nation, entity_id body, int col, int row);
 
-/// Is @p body surveyed for @p nation — every region mapped and prospected?
+/// The same answer for a tile held by id (the cheap form for a per-tile loop).
+bool survey_tile_id_prospected(const world& w, entity_id nation, entity_id tile);
+
+/// Has @p nation mapped every tile of @p pr? The home world: always.
+bool survey_province_mapped(const world& w, entity_id nation, const province& pr);
+
+/// Has @p nation prospected province @p pid of @p body? The home world: always.
+bool survey_province_prospected(const world& w, entity_id nation, entity_id body, uint32_t pid);
+
+/// @p nation's provinces of @p body: how many there are, how many it has mapped
+/// whole and how many it has prospected. The home world: all of each.
+struct survey_province_tally
+{
+    int total      = 0;
+    int mapped     = 0;
+    int prospected = 0;
+};
+survey_province_tally survey_province_counts(const world& w, entity_id nation, entity_id body);
+
+/// Is @p body surveyed for @p nation — every region mapped, every province prospected?
 bool survey_body_surveyed_for(const world& w, entity_id nation, entity_id body);
 
 /// Map up to @p k more regions of @p body for @p nation, in raster order. Returns
@@ -186,14 +213,19 @@ int survey_map_regions(world& w, entity_id nation, entity_id body, int k);
 /// Why a prospecting step did or did not prospect.
 enum class survey_prospect_result
 {
-    prospected,     ///< One region prospected.
-    not_mapped,     ///< Refused: no mapped region left unprospected (nothing mapped, or all done).
-    complete,       ///< Every region already mapped and prospected.
+    prospected,     ///< One province prospected.
+    not_mapped,     ///< Refused: no wholly mapped province left unprospected (nothing mapped, or all done).
+    complete,       ///< Every region mapped and every province prospected.
     invalid         ///< The home world, the star, a body with no grid, or no such nation.
 };
 
-/// Prospect ONE region of @p body for @p nation: the unprospected mapped region
-/// nearest the landing (see above). Refused (`not_mapped`) when no mapped region
-/// is left to prospect — prospecting never runs ahead of mapping.
-survey_prospect_result survey_prospect_region(world& w, entity_id nation, entity_id body,
-                                              int* region_out = nullptr);
+/// Prospect ONE province of @p body for @p nation: the unprospected, wholly mapped
+/// province nearest the landing (see above). Refused (`not_mapped`) when none is
+/// left — prospecting never runs ahead of mapping. Partitions a body with no
+/// provinces first. @p province_out names the province prospected (0 none).
+survey_prospect_result survey_prospect_province(world& w, entity_id nation, entity_id body,
+                                                uint32_t* province_out = nullptr);
+
+/// Prospect up to @p k provinces of @p body for @p nation, one at a time by the
+/// rule above; stops at the first refusal. Returns how many it prospected.
+int survey_prospect_provinces(world& w, entity_id nation, entity_id body, int k);

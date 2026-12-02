@@ -14,12 +14,12 @@
 //   E1  embarking is refused off the home body, without a pad, over the berths, by
 //       another nation and on a cargo Lander; each refusal writes nothing.
 //   E2  embarking draws the heads off the home centre and puts them aboard.
-//   F1  founding is refused: without the key, on unmapped ground, without
+//   F1  founding is refused: on an unprospected province (BL-1798), without the key, on unmapped ground, without
 //       colonists, without the kit, on water, on the home body, on a tile another
 //       nation holds; each refusal writes nothing (hash and stream unchanged).
 //   F2  a founding: a population centre with every colonist on the tile, the tile
 //       and its whole province the nation's (province holder too), the moon
-//       partitioned on this first landing, a market founded there, a Track laid,
+//       partitioned by its first prospect (BL-1798), a market founded there, a Track laid,
 //       the colonists and the kit spent.
 //   F3  a second founding in the held province is refused (claimed).
 //   B1  a building is placed on base ground by the nation's ordinary build door,
@@ -314,7 +314,9 @@ space_command_outcome found(fixture& f, entity_id nation, entity_id tile)
     return apply_space_command(f.w, make_reg(), c);
 }
 
-/// Board 4, land the Lander on the moon, map the moon whole.
+/// Board 4, land the Lander on the moon, map the moon whole and (BL-1798: a base
+/// stands only on a fully prospected province) prospect every province of it - the
+/// first prospect partitions the moon.
 void ready(fixture& f)
 {
     embark(f, f.a, f.passenger, 4);
@@ -322,6 +324,7 @@ void ready(fixture& f)
     u.state = space_unit_state::landed;
     u.node = u.dest = {f.moon, orbital_node_kind::surface};
     survey_map_regions(f.w, f.a, f.moon, 99);
+    survey_prospect_provinces(f.w, f.a, f.moon, 1 << 20);
 }
 
 /// The full programme: ready, found at (4, 3), stock the shelf, two quarters.
@@ -395,10 +398,17 @@ void rows_found()
         bool all = true;
         std::string why;
         const auto expect = [&](bool r, const char* what) { all = all && r; if (!r) { why += " "; why += what; } };
-        // No colonists yet; the left half of the moon mapped (region 0: columns 0..7).
+        // No colonists yet; the left half of the moon mapped (region 0: columns 0..7),
+        // nothing prospected: BL-1798, a base stands only on a fully prospected province.
         survey_map_regions(f.w, f.a, f.moon, 1);
         std::string b0 = to_bytes(f.w);
         std::uint64_t h0 = f.w.state_hash(0);
+        expect(found(f, f.a, mt(f, 4, 3)).base == offworld_base_result::rejected_unprospected, "unprospected");
+        expect(unchanged(f, b0, h0), "unprospected-wrote");
+        survey_map_regions(f.w, f.a, f.moon, 99);
+        survey_prospect_provinces(f.w, f.a, f.moon, 1 << 20);
+        b0 = to_bytes(f.w);
+        h0 = f.w.state_hash(0);
         expect(found(f, f.a, mt(f, 4, 3)).base == offworld_base_result::rejected_no_colonists, "colonists");
         expect(unchanged(f, b0, h0), "colonists-wrote");
         ready(f);
@@ -410,6 +420,7 @@ void rows_found()
         expect(found(f, f.a, mt(f, 12, 3)).base == offworld_base_result::rejected_unmapped, "unmapped");
         expect(unchanged(f, b0, h0), "key/unmapped-wrote");
         survey_map_regions(f.w, f.a, f.moon, 99);
+        survey_prospect_provinces(f.w, f.a, f.moon, 1 << 20);
         b0 = to_bytes(f.w);
         h0 = f.w.state_hash(0);
         expect(found(f, f.a, mt(f, GW - 1, 3)).base == offworld_base_result::rejected_invalid, "water");
@@ -430,15 +441,17 @@ void rows_found()
             ++f.w.catchment_generation;
         }
         expect(unchanged(f, b0, h0), "wrote");
-        check(all, "F1", "refused: no colonists, no key, unmapped, water, the home body, an unknown tile, short kit, "
-                         "another nation's tile" + (why.empty() ? std::string() : " FAILED:" + why));
-        check(f.w.offworld_bases.empty() && f.w.provinces.province_of(mt(f, 4, 3)) == 0 && space_unit_colonists(f.w, f.passenger) == 4,
-              "F1b", "every refusal wrote nothing: no base, the moon still unpartitioned, the colonists aboard");
+        check(all, "F1", "refused: unprospected (BL-1798), no colonists, no key, unmapped, water, the home body, "
+                         "an unknown tile, short kit, another nation's tile"
+                         + (why.empty() ? std::string() : " FAILED:" + why));
+        check(f.w.offworld_bases.empty() && f.w.provinces.province_of(mt(f, 4, 3)) != 0 && space_unit_colonists(f.w, f.passenger) == 4,
+              "F1b", "every refusal wrote nothing: no base, the colonists aboard; the moon partitioned by its first "
+                     "prospect (BL-1798), not by a founding");
     }
 
     fixture f; build(f);
-    ready(f);
-    const std::size_t provinces_before = f.w.provinces.provinces.size();
+    const std::size_t provinces_before = f.w.provinces.provinces.size(); // the moon unpartitioned
+    ready(f); // BL-1798: its first prospect partitions it
     const std::size_t markets_before = f.w.markets.size();
     const entity_id home_holder = province_holder_for(f.w, f.w.provinces.province_of(f.w.nations.at(f.a).capital_tile));
     const entity_id tile = mt(f, 4, 3);
@@ -461,7 +474,7 @@ void rows_found()
     check(pr != nullptr && pr->body == f.moon && f.w.provinces.provinces.size() > provinces_before
               && province_holder_for(f.w, pid) == f.a && owned == static_cast<int>(pr->tiles.size()) && owned > 1
               && province_holder_for(f.w, f.w.provinces.province_of(f.w.nations.at(f.a).capital_tile)) == home_holder,
-          "F2b", fmt("the moon partitioned on first landing (%zu -> %zu provinces); province %u (%zu tiles) all Alpha's, "
+          "F2b", fmt("the moon partitioned by its first prospect (%zu -> %zu provinces); province %u (%zu tiles) all Alpha's, "
                      "held by Alpha; the home world's holders unmoved",
                      provinces_before, f.w.provinces.provinces.size(), pid, pr ? pr->tiles.size() : 0));
     {
@@ -645,7 +658,7 @@ void rows_determinism_and_save()
     }
 
     // Tampers. Section: u32 n, (centre, i32 founded, i32 unfed, i32 carry), u32 n, (unit, i32 count).
-    const std::size_t s0 = b.size() - sec - (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */) /* the build queue (v105) */); // BL-1606 (v91) follows
+    const std::size_t s0 = b.size() - sec - (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */) /* the build queue (v105) */); // BL-1606 (v91) follows
     const std::size_t base0 = s0 + 4;
     const std::size_t col0 = s0 + 4 + 16 + 4;
     const auto refused = [&](std::string bad) {

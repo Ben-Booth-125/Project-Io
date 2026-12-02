@@ -388,6 +388,7 @@ entity_id found_base(fixture& f, const recipe_registry& reg)
     u.state = space_unit_state::landed;
     u.node = u.dest = {f.moon, orbital_node_kind::surface};
     survey_map_regions(f.w, f.a, f.moon, 99);
+    survey_prospect_provinces(f.w, f.a, f.moon, 1 << 20); // BL-1798: a base stands on a prospected province
     space_command fb;
     fb.nation = f.a;
     fb.verb = static_cast<uint8_t>(space_verb::found_base);

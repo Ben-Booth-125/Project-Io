@@ -238,18 +238,19 @@ void draw_survey_section(const world& w, ui_state& ui, entity_id body_id)
             {
                 // BL-1610 (DISCOVERY.md § Mapping, then prospecting): mapped from
                 // orbit, prospected on the ground — both steps' progress, and what
-                // is prospecting now (one region a quarter each).
+                // is prospecting now (one province a quarter each; BL-1798: mapping
+                // counts regions, prospecting provinces).
                 const body_survey_knowledge* k = survey_knowledge_of(w, player_nation(w), body_id);
-                int mapped = 0, total = s.regions_total, prospected = 0;
+                int mapped = 0, total = s.regions_total;
                 if (k != nullptr)
                 {
                     mapped = k->regions_mapped;
                     total  = k->regions_total;
-                    for (const uint8_t b : k->prospected)
-                        prospected += b != 0 ? 1 : 0;
                 }
+                const survey_province_tally pt = survey_province_counts(w, player_nation(w), body_id);
+                const int prospected = pt.prospected;
                 ImGui::Text("Mapped %d/%d from orbit", mapped, total);
-                ImGui::Text("Prospected %d/%d on the ground", prospected, total);
+                ImGui::Text("Prospected %d/%d on the ground (provinces)", prospected, pt.total);
                 // The prospectors space_effects.cpp steps: active rovers and landed
                 // Landers at this body's surface.
                 const entity_id me = player_nation(w);
@@ -262,11 +263,15 @@ void draw_survey_section(const world& w, ui_state& ui, entity_id body_id)
                     if (a.owner == me && a.cls == space_asset_class::rover && a.state == space_asset_state::active
                         && a.node.kind == orbital_node_kind::surface && a.node.body == body_id)
                         ++ground;
-                if (prospected >= mapped)
-                    ImGui::TextDisabled("%s", mapped < total ? "Prospecting waits for mapping."
-                                                             : "Every region prospected.");
+                // A body not yet partitioned (pt.total 0) has nothing prospected and
+                // partitions at its first prospect; mapped ground waits on a prospector.
+                if (pt.total > 0 && prospected >= pt.mapped)
+                    ImGui::TextDisabled("%s", prospected < pt.total ? "Prospecting waits for mapping."
+                                                                    : "Every province prospected.");
+                else if (mapped == 0)
+                    ImGui::TextDisabled("Prospecting waits for mapping.");
                 else if (ground > 0)
-                    ImGui::TextDisabled("Prospecting: %d on the ground, a region every three months each.", ground);
+                    ImGui::TextDisabled("Prospecting: %d on the ground, a province every three months each.", ground);
                 else
                     ImGui::TextDisabled("Land a Lander or a rover here to prospect.");
                 break;

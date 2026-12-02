@@ -2660,7 +2660,10 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     // ===== END BL-1597 =====
     // ===== BEGIN BL-1600 (v86): SURVEY KNOWLEDGE, the last section =====
     // Each (nation, body) record ascending: (nation, body, i32 regions_total,
-    // i32 regions_mapped, regions_total x u8 prospected).
+    // i32 regions_mapped, regions_total x u8 prospected). BL-1798: prospecting is by
+    // province now, so the region bytes are DERIVED - a mapped region reads prospected
+    // when every tile of it lies in a prospected province - and the provinces
+    // themselves are the v108 section's.
     if (world_stream_has_prospecting(version))
     {
         w_u32(out, static_cast<uint32_t>(w.survey_knowledge.size()));
@@ -2670,8 +2673,24 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
             w_id(out, key.second);
             w_i32(out, k.regions_total);
             w_i32(out, k.regions_mapped);
-            for (const uint8_t b : k.prospected)
-                w_u8(out, b);
+            const std::size_t nr = static_cast<std::size_t>(std::max(0, k.regions_total));
+            std::vector<uint8_t> seen(nr, 0), all(nr, 1);
+            if (const auto bit = w.bodies.find(key.second); bit != w.bodies.end() && !k.provinces.empty())
+                for (const auto& [tid, tc] : w.tiles) // order-free: a per-region AND
+                {
+                    if (tc.body != key.second)
+                        continue;
+                    const int r = survey_region_of(bit->second.grid_width, bit->second.grid_height, tc.grid_x, tc.grid_y);
+                    if (r < 0 || static_cast<std::size_t>(r) >= nr)
+                        continue;
+                    seen[static_cast<std::size_t>(r)] = 1;
+                    const uint32_t pid = w.provinces.province_of(tid);
+                    if (pid == 0 || !std::binary_search(k.provinces.begin(), k.provinces.end(), pid))
+                        all[static_cast<std::size_t>(r)] = 0;
+                }
+            for (std::size_t r = 0; r < nr; ++r)
+                w_u8(out, (!k.provinces.empty() && static_cast<int>(r) < k.regions_mapped && seen[r] != 0 && all[r] != 0)
+                              ? uint8_t{1} : uint8_t{0});
         }
     }
     // ===== END BL-1600 =====
@@ -2980,6 +2999,23 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1802 =====
+
+    // ===== BEGIN BL-1798 (v108): PROSPECTED PROVINCES, the last section =====
+    // One record per survey knowledge record, in the v86 section's order:
+    // (nation, body, u32 n, n x u32 province id ascending).
+    if (world_stream_has_province_prospects(version))
+    {
+        w_u32(out, static_cast<uint32_t>(w.survey_knowledge.size()));
+        for (const auto& [key, k] : w.survey_knowledge)
+        {
+            w_id(out, key.first);
+            w_id(out, key.second);
+            w_u32(out, static_cast<uint32_t>(k.provinces.size()));
+            for (const uint32_t pid : k.provinces)
+                w_u32(out, pid);
+        }
+    }
+    // ===== END BL-1798 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3169,7 +3205,7 @@ std::size_t world_save_prospecting_section_bytes(const world& w)
 {
     std::size_t n = 4;
     for (const auto& [key, k] : w.survey_knowledge)
-        n += 16 + k.prospected.size();
+        n += 16 + static_cast<std::size_t>(std::max(0, k.regions_total));
     return n;
 }
 
@@ -3222,6 +3258,20 @@ void write_world_snapshot_pre_build_queue(const world& w, std::ostream& out)
 std::size_t world_save_build_queue_section_bytes(const world& w)
 {
     return 4 + 16 * w.build_queue.size();
+}
+
+void write_world_snapshot_pre_province_prospects(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1798): the v107 stream shape - no prospected provinces section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_province_prospects);
+}
+
+std::size_t world_save_province_prospects_section_bytes(const world& w)
+{
+    std::size_t n = 4;
+    for (const auto& [key, k] : w.survey_knowledge)
+        n += 12 + 4 * k.provinces.size();
+    return n;
 }
 
 void write_world_snapshot_pre_army_groups(const world& w, std::ostream& out)
@@ -4016,6 +4066,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_build_queue,  world_save_build_queue_section_bytes },      // v105
         // BL-1802: after the build queue in writer order.
         { 2 * k_space_key + k_world_save_version_space_books,  world_save_space_books_section_bytes },      // v107
+        // BL-1798: after the space books in writer order.
+        { 2 * k_space_key + k_world_save_version_province_prospects, world_save_province_prospects_section_bytes }, // v108
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -4029,8 +4081,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1772: v104 adds no section (v78's occupation section changes meaning).
     // The build queue (Ben, 2026-11-25): v105 appends the queue.
     // BL-1801: v106 adds no section (v83's order-queue words are written zero).
-    // BL-1802: v107 appends the space books.
-    static_assert(world_save_version == k_world_save_version_space_books
+    // BL-1802: v107 appends the space books. BL-1798: v108 appends the prospected provinces.
+    static_assert(world_save_version == k_world_save_version_province_prospects
+                      && k_world_save_version_province_prospects == k_world_save_version_space_books + 1
                       && k_world_save_version_space_books == k_world_save_version_signal_retired + 1
                       && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
                       && k_world_save_version_build_queue == k_world_save_version_occupier_owns + 1
@@ -4137,6 +4190,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_build_queue // v104, no build queue (Ben, 2026-11-25)
             && version != k_world_save_version_pre_signal_retired // BL-1801: v105, its order queue may hold orders
             && version != k_world_save_version_pre_space_books // BL-1802: v106, no space part split out
+            && version != k_world_save_version_pre_province_prospects // BL-1798: v107, prospecting by region
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -7076,7 +7130,10 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // ===== END BL-1597 =====
     // ===== BEGIN BL-1600 (v86): survey knowledge. Untrusted, refused whole on any
     // breach of world_save.hpp's v86 paragraph. A v85 (and older) stream ends
-    // before it: nothing mapped off the home world. =====
+    // before it: nothing mapped off the home world. BL-1798: the region bytes are
+    // kept aside; a v108 stream's provinces replace them, an older stream's convert
+    // (the v108 block below). =====
+    std::map<std::pair<entity_id, entity_id>, std::vector<uint8_t>> legacy_prospected_regions;
     if (world_stream_has_prospecting(version))
     {
         uint32_t count = 0;
@@ -7098,14 +7155,15 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             if (kn.regions_total != survey_region_count(bc.grid_width, bc.grid_height)
                 || kn.regions_mapped < 1 || kn.regions_mapped > kn.regions_total)
                 return false;
-            kn.prospected.resize(static_cast<std::size_t>(kn.regions_total));
+            std::vector<uint8_t> bytes(static_cast<std::size_t>(kn.regions_total), 0);
             for (int r = 0; r < kn.regions_total; ++r)
             {
                 uint8_t b = 0;
                 if (!r_u8(in, b) || b > 1 || (b == 1 && r >= kn.regions_mapped))
                     return false;
-                kn.prospected[static_cast<std::size_t>(r)] = b;
+                bytes[static_cast<std::size_t>(r)] = b;
             }
+            legacy_prospected_regions.emplace(key, std::move(bytes));
             s.survey_knowledge.emplace_hint(s.survey_knowledge.end(), key, std::move(kn));
         }
     }
@@ -7701,6 +7759,70 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
     }
     // ===== END BL-1802 =====
+    // ===== BEGIN BL-1798 (v108): prospected provinces. Untrusted, refused whole on any
+    // breach of world_save.hpp's v108 paragraph. A v107 (and older) stream ends before
+    // it: its v86 region bytes convert - a province reads prospected when every tile of
+    // it lay in a prospected region. =====
+    if (world_stream_has_province_prospects(version))
+    {
+        uint32_t count = 0;
+        if (!r_u32(in, count) || count != s.survey_knowledge.size())
+            return false;
+        auto it = s.survey_knowledge.begin();
+        for (uint32_t k = 0; k < count; ++k, ++it)
+        {
+            std::pair<entity_id, entity_id> key{null_entity, null_entity};
+            uint32_t n = 0;
+            if (!r_id(in, key.first) || !r_id(in, key.second) || !r_u32(in, n) || key != it->first
+                || n > s.tiles.size())
+                return false;
+            std::vector<uint32_t> ids;
+            ids.reserve(n);
+            for (uint32_t i = 0; i < n; ++i)
+            {
+                uint32_t pid = 0;
+                if (!r_u32(in, pid) || (!ids.empty() && pid <= ids.back()))
+                    return false;
+                const auto tit = s.tiles.find(static_cast<entity_id>(pid));
+                if (tit == s.tiles.end() || tit->second.body != key.second)
+                    return false;
+                ids.push_back(pid);
+            }
+            it->second.provinces = std::move(ids);
+        }
+    }
+    else
+    {
+        for (auto& [key, kn] : s.survey_knowledge)
+        {
+            const auto lit = legacy_prospected_regions.find(key);
+            const auto bit = s.bodies.find(key.second);
+            if (lit == legacy_prospected_regions.end() || bit == s.bodies.end())
+                continue;
+            const std::vector<uint8_t>& bytes = lit->second;
+            for (const province& pr : s.provinces.provinces) // ascending id
+            {
+                if (pr.body != key.second || pr.tiles.empty())
+                    continue;
+                bool all = true;
+                for (const entity_id t : pr.tiles)
+                {
+                    const auto tit = s.tiles.find(t);
+                    const int r = tit == s.tiles.end() ? -1
+                        : survey_region_of(bit->second.grid_width, bit->second.grid_height,
+                                           tit->second.grid_x, tit->second.grid_y);
+                    if (r < 0 || static_cast<std::size_t>(r) >= bytes.size() || bytes[static_cast<std::size_t>(r)] == 0)
+                    {
+                        all = false;
+                        break;
+                    }
+                }
+                if (all)
+                    kn.provinces.push_back(pr.id);
+            }
+        }
+    }
+    // ===== END BL-1798 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

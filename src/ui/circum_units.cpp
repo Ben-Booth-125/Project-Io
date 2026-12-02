@@ -718,11 +718,16 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
                 f.found_armed = !f.found_armed;
                 f.found_tile  = null_entity;
                 f.embark_armed = f.move_armed = f.bombard_armed = false;
+                // BL-1797 (moon base siting): lit, it opens the body's surface canvas,
+                // where the candidate sites draw with their deposits readable. The
+                // selection stays on this Lander, so the card stays up beside it.
+                if (f.found_armed)
+                    focus_on_surface(w, ui, body);
             }
             if (lit) ImGui::PopStyleColor();
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("%s", tech ? "Choose mapped ground for a base.\nIt claims its province."
+                ImGui::SetTooltip("%s", tech ? "Choose a fully prospected province for a base.\nIt claims that province."
                                              : "Needs: Off-World Bases researched.");
             publish("found_base", tech, tech ? nullptr : "needs Off-World Bases researched");
 
@@ -736,60 +741,61 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
                                    "Base kit landed here: %.0f of %.0f %s", static_cast<double>(kit),
                                    static_cast<double>(bp.kit_qty), presentation_of(bp.kit_res).name);
 
-                // The ground a founding could take: land this nation has MAPPED here,
-                // nobody's, with no centre or building on it, in a province no nation
-                // holds. One row per province - the founding claims the whole of it -
-                // at its most habitable such tile (ties to the lower row, then column).
-                std::set<entity_id> occupied;
-                for (const auto& [cid, t] : w.population_centre_tile)
-                    occupied.insert(t);
-                for (const auto& [bid, b] : w.buildings)
-                    occupied.insert(b.tile);
-                struct site { uint32_t pid; entity_id tile; int col, row; float hab; bool prospected; };
-                std::map<uint32_t, site> best;
-                for (const auto& [tid, t] : w.tiles)
-                {
-                    if (t.body != body || is_water(t.substrate)
-                        || !survey_tile_mapped(w, me, body, t.grid_x, t.grid_y)
-                        || w.tile_to_nation.count(tid) != 0 || occupied.count(tid) != 0)
-                        continue;
-                    const uint32_t pid = w.provinces.province_of(tid);
-                    if (pid != 0 && province_holder_for(w, pid) != null_entity)
-                        continue;
-                    const site s{pid, tid, t.grid_x, t.grid_y, t.habitability,
-                                 survey_tile_prospected(w, me, body, t.grid_x, t.grid_y)};
-                    const auto it = best.find(pid);
-                    if (it == best.end() || s.hab > it->second.hab
-                        || (s.hab == it->second.hab
-                            && std::tie(s.row, s.col) < std::tie(it->second.row, it->second.col)))
-                        best[pid] = s;
-                }
-                std::vector<site> sites;
-                for (const auto& [pid, s] : best)
-                    sites.push_back(s);
+                // The CANDIDATES (BL-1797 (moon base siting); NATIONS.md § Off-world
+                // bases: "only fully prospected provinces are candidates"): one row per
+                // province this nation has fully prospected that no nation holds - the
+                // founding claims the whole of it - at its most habitable free tile.
+                // The same list the surface canvas draws (offworld_base_candidates).
+                std::vector<offworld_base_site> sites = offworld_base_candidates(w, me, body);
                 std::stable_sort(sites.begin(), sites.end(),
-                                 [](const site& a, const site& b) { return a.hab > b.hab; });
+                                 [](const offworld_base_site& a, const offworld_base_site& b) { return a.hab > b.hab; });
                 bool chosen_listed = false;
-                for (const site& s : sites)
+                for (const offworld_base_site& s : sites)
                     chosen_listed = chosen_listed || s.tile == f.found_tile;
                 if (!chosen_listed)
                     f.found_tile = null_entity; // the ground was taken, or the list moved
 
-                ImGui::TextDisabled("Mapped ground to found on:");
+                ImGui::TextDisabled("Prospected provinces to found on:");
                 ImGui::BeginChild("##fleet_found", ImVec2(list_width(), list_height(f.found_tile != null_entity ? 2 : 0)),
                                   ImGuiChildFlags_Borders);
-                for (const site& s : sites)
+                for (const offworld_base_site& s : sites)
                 {
-                    // The tile names the row (a province id means nothing to the
-                    // player); the state that decides the pick follows it.
-                    char label[160];
-                    std::snprintf(label, sizeof label, "(%d, %d)  habitability %.2f  %s%s", s.col, s.row,
-                                  static_cast<double>(s.hab), s.prospected ? "prospected" : "deposits unknown",
-                                  s.pid == 0 ? "  unpartitioned" : "");
+                    // The province names the row, then the site tile and what decides
+                    // the pick: its habitability and the goods the province holds (its
+                    // deposits are read: it is prospected).
+                    std::string goods;
+                    int n_goods = 0;
+                    if (const province* pr = w.provinces.find(s.province))
+                        for (std::size_t r = 0; r < resource_count; ++r)
+                        {
+                            bool any = false;
+                            for (const entity_id t : pr->tiles)
+                                if (const auto tit = w.tiles.find(t);
+                                    tit != w.tiles.end() && tit->second.resource_deposit[r] > 0.0f)
+                                {
+                                    any = true;
+                                    break;
+                                }
+                            if (!any)
+                                continue;
+                            if (n_goods < 3)
+                                goods += std::string(n_goods > 0 ? ", " : "") + presentation_of(static_cast<resource_type>(r)).name;
+                            ++n_goods;
+                        }
+                    if (n_goods > 3)
+                        goods += " +" + std::to_string(n_goods - 3);
+                    char label[200];
+                    std::snprintf(label, sizeof label, "%s (%d, %d)  habitability %.2f  %s",
+                                  province_display_name(w, s.province).c_str(), s.col, s.row,
+                                  static_cast<double>(s.hab), goods.empty() ? "no deposits" : goods.c_str());
                     const bool chosen = s.tile == f.found_tile;
                     ImGui::PushID(static_cast<int>(s.tile));
                     if (ImGui::Selectable(label, chosen))
+                    {
                         f.found_tile = chosen ? null_entity : s.tile; // the toggle: a chosen row un-picks
+                        if (!chosen)
+                            focus_on_tile(w, ui, s.tile); // frame the pick on the surface canvas
+                    }
                     ImGui::PopID();
                     space_fleet_ui_state::site_row r;
                     r.name = label;
@@ -797,11 +803,11 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
                     r.col = s.col;
                     r.row = s.row;
                     r.chosen = chosen;
-                    r.prospected = s.prospected;
+                    r.prospected = true; // a candidate is fully prospected (BL-1798)
                     f.site_rows.push_back(r);
                 }
                 if (sites.empty())
-                    ImGui::TextDisabled("No mapped, unclaimed ground here.");
+                    ImGui::TextDisabled("No fully prospected, unclaimed province here yet.");
                 ImGui::EndChild();
 
                 if (f.found_tile != null_entity)

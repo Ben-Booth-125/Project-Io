@@ -656,6 +656,11 @@ struct space_fleet_ui_state
         bool  chosen = false, prospected = false;
     };
     std::vector<site_row> site_rows;
+    /// BL-1797 (moon base siting): what the Planetary canvas drew for an armed Found
+    /// base on the Lander's body - the candidate provinces (-1 when it drew none:
+    /// not armed, or another body) and the hexes it washed. Counts only.
+    int candidate_provinces_drawn = -1;
+    int candidate_tiles_drawn     = 0;
     /// BL-1610: what the base orders drew — colonists aboard this unit and its free
     /// berths; colonists and base kit aboard the nation's Landers landed at this body,
     /// against what a founding needs. -1 when the card did not draw the line.
@@ -713,7 +718,7 @@ struct space_designer_state
 
 struct space_ledger_state
 {
-    /// 0 = Launch (default), 1 = Assets, 2 = Stations, 3 = Crew.
+    /// 0 = Launch (default), 1 = Assets, 2 = Stations, 3 = Crew, 4 = Prospecting (BL-1798).
     int view = 0;
 
     // ── Launch ───────────────────────────────────────────────────────────────
@@ -749,8 +754,24 @@ struct space_ledger_state
     std::string message;
 
     // ── Published each frame the ledger draws; x < 0 = absent. ───────────────
-    float tab_x[4] = {-1.0f, -1.0f, -1.0f, -1.0f};
-    float tab_y[4] = {-1.0f, -1.0f, -1.0f, -1.0f};
+    /// Tabs by VIEW index: 0 Launch, 1 Assets, 2 Stations, 3 Crew, 4 Prospecting
+    /// (BL-1798; drawn between Stations and Crew, numbered last so no older index moves).
+    static constexpr int k_tab_count = 5;
+    float tab_x[k_tab_count] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
+    float tab_y[k_tab_count] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
+    /// BL-1798 (prospecting rework): the Prospecting view's rows, one per body the
+    /// player has mapped ground on - provinces prospected of the body's total,
+    /// regions mapped, the goods its prospected provinces hold, and the candidate
+    /// sites a base could take there. A row press opens that body's surface.
+    struct drawn_prospect
+    {
+        entity_id   body = null_entity;
+        std::string body_name;
+        int   prospected = 0, provinces = 0, mapped = 0, regions = 0, sites = 0;
+        std::string goods;
+        float x = -1.0f, y = -1.0f;
+    };
+    std::vector<drawn_prospect> prospect_rows;
     struct drawn_press { float x = -1.0f, y = -1.0f; bool enabled = false; std::string reason; int id = 0; };
     std::vector<drawn_press> class_presses;  ///< id = class index.
     std::vector<drawn_press> role_presses;   ///< id = role.

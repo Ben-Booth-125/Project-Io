@@ -1289,8 +1289,9 @@ uint64_t world::state_hash(int tick) const
                 }
             }
         }
-        // BL-1600: each nation's mapped and prospected regions off the home world —
-        // folded only when non-empty, so a world nobody mapped hashes as before.
+        // BL-1600: each nation's mapped regions and (BL-1798) prospected provinces
+        // off the home world — folded only when non-empty, so a world nobody mapped
+        // hashes as before.
         if (!survey_knowledge.empty())
         {
             fnv1a_u32(h, 0x1600u); // tag
@@ -1301,8 +1302,9 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_u32(h, key.second);
                 fnv1a_i32(h, k.regions_total);
                 fnv1a_i32(h, k.regions_mapped);
-                if (!k.prospected.empty())
-                    fnv1a_bytes(h, k.prospected.data(), k.prospected.size());
+                fnv1a_u32(h, static_cast<uint32_t>(k.provinces.size()));
+                for (const uint32_t pid : k.provinces)
+                    fnv1a_u32(h, pid);
             }
         }
         // BL-1596: the cargo aboard and the trade Haulers' trips — folded only when
