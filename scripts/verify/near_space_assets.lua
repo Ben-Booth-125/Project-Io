@@ -38,7 +38,12 @@ end
 verify.expect(#sats == staged.satellites, "every staged satellite is drawn")
 verify.expect(#stations == staged.stations + (staged.rival_stations or 0), "the staged stations are drawn")
 -- The player's station was staged first: the lowest id.
-table.sort(stations, function(a, b) return a.id < b.id end)
+-- (No table library in the verify sandbox: an insertion sort.)
+for i = 2, #stations do
+    local v, j = stations[i], i - 1
+    while j >= 1 and stations[j].id > v.id do stations[j + 1] = stations[j]; j = j - 1 end
+    stations[j + 1] = v
+end
 local n_owners = 0
 for _ in pairs(owners) do n_owners = n_owners + 1 end
 verify.expect(n_owners >= 2, "two owners' assets are drawn")
