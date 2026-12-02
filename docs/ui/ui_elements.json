@@ -174,23 +174,6 @@
    "checks": []
   },
   {
-   "id": "UI-008",
-   "name": "Scale bar + zoom slider",
-   "kind": "control",
-   "parent": "UI-001",
-   "source": [
-    "docs/ui/SOLAR.md § Visual elements",
-    "src/ui/canvas_scale.hpp"
-   ],
-   "summary": "Bottom-centre overlay: AU scale bar plus a logarithmic zoom slider (right = in, left = out). Shared implementation with the Circumplanetary canvas.",
-   "interesting_question": "n/a — a shared, mechanically simple control.",
-   "resolution": "n/a",
-   "checks": [
-    "canvas_levels",
-    "zoom_ladder"
-   ]
-  },
-  {
    "id": "UI-009",
    "name": "Circumplanetary Canvas",
    "kind": "canvas",

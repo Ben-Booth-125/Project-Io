@@ -1,6 +1,5 @@
 #include "circumplanetary_canvas.hpp"
 
-#include "canvas_scale.hpp"
 #include "circum_assets.hpp"
 #include "circum_nodes.hpp"
 #include "circum_units.hpp" // BL-1609: fleets, debris
@@ -390,14 +389,6 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
             dl->AddText(bp, badge_col, buf); // fit-exempt: on-canvas label; panel/box sized from measured entries
         }
     }
-
-    // Scale bar + zoom slider — primary view only, pinned to the bottom centre.
-    // Shared with the Solar canvas via draw_scale_zoom_overlay. Drawn before the
-    // input_enabled early-out so it stays put while an ImGui panel captures the
-    // mouse. `scale * zoom` is the live pixels-per-AU.
-    if (apply_view)
-        draw_scale_zoom_overlay("circum", origin, size, scale * zoom,
-                                state.circum_zoom, zoom_min, zoom_max);
 
     if (!input_enabled)
         return;

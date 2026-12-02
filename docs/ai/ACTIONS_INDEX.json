@@ -198,10 +198,6 @@
    "Keyboard."
   ],
   [
-   "canvas.zoom_slider",
-   "The scale-bar + zoom-slider overlay pinned to the bottom-centre of the primary canvas — present on the Solar and Circumplanetary rungs only (primary view only, never on the minimap copy; the Planetary surface has no slider)."
-  ],
-  [
    "canvas.zoom_wheel",
    "The primary canvas (all three rungs)."
   ],

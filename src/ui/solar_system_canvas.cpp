@@ -1,6 +1,5 @@
 #include "solar_system_canvas.hpp"
 
-#include "canvas_scale.hpp"
 #include "circum_units.hpp" // BL-1609: the fleet marks
 #include "highlight.hpp"
 #include "icons.hpp"
@@ -387,16 +386,6 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
 
     // BL-1609: the fleets, over the bodies and lanes.
     draw_circum_fleets(dl, fleet_marks, hovered_fleet_id, state.selected_entity);
-
-    // Scale bar + zoom slider — primary view only, pinned to the bottom centre.
-    // Shared with the Circumplanetary canvas via draw_scale_zoom_overlay. Drawn
-    // before the input_enabled early-out so it stays put while an ImGui panel
-    // (including this slider itself) captures the mouse; the slider is a real
-    // ImGui widget and handles its own input regardless. `scale * zoom` is the
-    // live pixels-per-AU; the slider writes back to state.solar_zoom.
-    if (apply_view)
-        draw_scale_zoom_overlay("solar", origin, size, scale * zoom,
-                                state.solar_zoom, zoom_min, zoom_max);
 
     if (!input_enabled)
         return;

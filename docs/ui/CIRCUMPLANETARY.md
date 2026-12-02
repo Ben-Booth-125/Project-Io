@@ -70,7 +70,6 @@ name). If `active_body` is unknown, the canvas shows a "No body selected" notice
 | Body label | Anchor and moon names in the small default font, below each circle. White. |
 | Selection indicator | Unfilled circle around `selected_entity`, 3 px larger than its radius, through the shared highlight convention (`src/ui/highlight.hpp`). White. When a moon overlaps the anchor under the cursor, **only one** highlights — the nearest centre wins (anchor on an exact tie); a hit-test pass resolves the single hovered body before drawing, matching the Solar canvas. |
 | Hover tooltip | Body name, type string, and orbital radius (from the anchor for moons). |
-| Scale bar + zoom slider | The shared bottom-centre overlay (primary view only; CANVASES.md § Shared view controls), the same helper the Solar canvas uses. |
 
 Moon orbital radii are **not** true scale — real moon distances would render on
 top of the planet — they use a visible offset, consistent with how moons are

@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*315 entries — 90 gameplay · 47 canvas · 16 lens · 115 ledger · 47 chrome.*
+*314 entries — 90 gameplay · 46 canvas · 16 lens · 115 ledger · 47 chrome.*
 
 ---
 
@@ -2067,22 +2067,6 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Expected output.** The view zooms about the canvas centre. On the Planetary rung a press lands on the next rung of the fixed x2 ladder (same ladder as the wheel; the baked ground reads the next level of the body's one master at once — detail does not change with zoom, only scale; the land is a 3D surface under a camera whose tilt follows the zoom; the drawn zoom glides to it over 0.18 s about the canvas centre, and under --verify lands at once, BL-1653); on the other rungs it is a continuous x1.1 change. No selection or lens state changes.
 
 **Reason to select.** Zoom without the mouse — the keyboard leg of the pan/zoom pair for keyboard-only driving.
-
-### `canvas.zoom_slider` — The scale-bar + zoom-slider overlay pinned to the bottom-centre of the primary canvas — present on the Solar and Circumplanetary rungs only (primary view only, never on the minimap copy; the Planetary surface has no slider).
-
-**Press.** Click and drag the slider handle.
-
-| Arg | Type | Meaning |
-|---|---|---|
-| `zoom` | `float` | The target zoom factor. The track is logarithmic: left end = most zoomed out (zoom_min), right end = most zoomed in (zoom_max). The slider carries no value text; the scale bar beside it gives the distance reading. |
-
-**Valid when:**
-- The app is in-game.
-- The primary rung is Solar or Circumplanetary.
-
-**Expected output.** The current rung's zoom factor is set directly to the dragged position, clamped to the same bounds the scroll wheel uses. This is an absolute selector, not a toggle — its position always reflects the current zoom, and wheel zooming moves it. No selection, pan, rung, lens, or speed change.
-
-**Reason to select.** Jump to a known framing in one gesture — e.g. all the way out to see the whole system — instead of scrolling notch by notch.
 
 ### `canvas.zoom_wheel` — The primary canvas (all three rungs).
 
