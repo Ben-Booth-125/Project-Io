@@ -4819,6 +4819,25 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             dests[i++] = row;
         }
         out["dest_rows"] = dests;
+        // BL-1794 (SELECTION.md § The space-unit element): the fleet card - whether it
+        // drew (not a ship's own card), how many ships the orders apply to, and one row
+        // per ship: its unit, its name's centre (the door to its card), its tick box's
+        // centre (-1 when the card draws none) and whether it is ticked.
+        out["fleet_view"] = f.fleet_view;
+        out["ship_card"]  = static_cast<unsigned>(f.ship_card);
+        out["subjects"]   = f.subjects;
+        sol::table ships = lua.create_table();
+        int k = 1;
+        for (const auto& r : f.ship_rows)
+        {
+            sol::table row = lua.create_table();
+            row["unit"] = static_cast<unsigned>(r.unit);
+            row["x"] = r.x; row["y"] = r.y;
+            row["tick_x"] = r.tick_x; row["tick_y"] = r.tick_y;
+            row["ticked"] = r.ticked;
+            ships[k++] = row;
+        }
+        out["ships"] = ships;
         return out;
     });
     // BL-1610: the space-unit card's base orders as the Selection band LAST DREW

@@ -1135,7 +1135,7 @@
   ],
   [
    "gameplay.space_unit_move",
-   "The Selection band's space-unit card (SELECTION.md § The space-unit element): the Move press, the 'Whole fleet' tick, the destination list, the 'Move costs delta-v x of y' line and Confirm move."
+   "The Selection band's space-unit card (SELECTION.md § The space-unit element): the Move press, the fleet card's ship tick boxes, the destination list, the 'Move costs delta-v x of y' line and Confirm move."
   ],
   [
    "gameplay.space_unit_dock",

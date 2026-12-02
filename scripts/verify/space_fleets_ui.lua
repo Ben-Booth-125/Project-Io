@@ -81,6 +81,45 @@ verify.expect(press.move ~= nil and press.dock ~= nil and press.refuel ~= nil an
     "the card carries Move, Dock, Refuel and Bombard")
 if press.dock ~= nil then verify.expect(not press.dock.enabled, "Dock is off with no station of the player's here") end
 
+-- ── BL-1794 (fleet selection element): the army group element's frame ──
+print(string.format("space_fleets_ui: fleet card %s, %d ship rows, orders on %d",
+    tostring(card.fleet_view), #card.ships, card.subjects or 0))
+verify.expect(card.fleet_view and #card.ships == 2, "a fleet of two opens the fleet card, one row per ship")
+verify.expect(card.subjects == 2, "with none ticked the orders apply to the whole fleet")
+local grid = verify.stat_grids()["space_fleet"]
+verify.expect(grid ~= nil and #grid > 0, "the fleet card draws the fleet's stat grid")
+local row2 = card.ships[2]
+if row2 ~= nil and row2.tick_x > 0 then
+    verify.click(row2.tick_x, row2.tick_y)
+    verify.frames(2)
+    card = verify.fleet_card()
+    verify.expect(card.subjects == 1 and card.ships[2].ticked, "a ticked ship takes the orders alone")
+    verify.capture("space_fleets_ticked")
+    verify.click(row2.tick_x, row2.tick_y)
+    verify.frames(2)
+    card = verify.fleet_card()
+    verify.expect(card.subjects == 2, "unticking returns the orders to the whole fleet")
+end
+if row2 ~= nil then
+    -- A row's name is the door to that ship's card; its header leads back.
+    verify.click(row2.x, row2.y)
+    verify.frames(2)
+    card = verify.fleet_card()
+    verify.expect(not card.fleet_view and card.ship_card == row2.unit and verify.circum_selected() == row2.unit,
+        "a row's name opens that ship's card")
+    verify.capture("space_fleets_ship_card")
+    for _, p in ipairs(card.presses) do press[p.name] = p end
+    verify.expect(press.fleet_back ~= nil, "a ship's card carries the way back to its fleet")
+    if press.fleet_back ~= nil then
+        verify.click(press.fleet_back.x, press.fleet_back.y)
+        verify.frames(2)
+        card = verify.fleet_card()
+        verify.expect(card.fleet_view and verify.circum_selected() == mine.lead, "back returns to the fleet card")
+    end
+    press = {}
+    for _, p in ipairs(card.presses) do press[p.name] = p end
+end
+
 -- ── Move: armed, a destination picked, the preview, confirmed ──
 verify.click(press.move.x, press.move.y)
 verify.frames(2)

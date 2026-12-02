@@ -760,8 +760,8 @@ the band's height rather than what the summary leaves below it.
 
 - **Move** is a toggle. Lit, it lists every node the unit can be sent to with the path's Δv and
   days, cheapest burn first, greyed where the budget cannot pay. Picking a row (a toggle again) shows **"Move costs Δv
-  x of y"** against the budget before **Confirm move** sends it. **Whole fleet** sends every unit of
-  the fleet, held to the weakest budget.
+  x of y"** against the budget before **Confirm move** sends it. With no ship ticked it sends every
+  unit of the fleet, held to the weakest budget; ticked ships are held to the weakest of theirs.
 - **Dock** berths it at the player's station at its node; **Undock** releases it.
 - **Refuel** fills the tanks where SPACE_FLEETS.md § Thrust allows.
 - **Bombard** is a toggle, open only to a unit with an orbital-missile armament in a low orbit. Lit,
