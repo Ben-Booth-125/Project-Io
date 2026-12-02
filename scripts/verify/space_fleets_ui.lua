@@ -172,14 +172,71 @@ if led.open and led.tab_design_x > 0 then
             verify.click(frig.x, frig.y)
             verify.frames(2)
             d = verify.space_designs()
-            verify.expect(d.open_hull == 3 and #d.design_presses >= 1, "a hull row expands its slots in place with a Save press")
+            -- BL-1799: the row opens the space design canvas on the Frigate.
+            verify.expect(d.open_hull == 3 and d.drawn_hull == 3 and #d.design_presses >= 1,
+                          "a hull row opens the space design canvas with a Save press")
+            verify.expect(#d.hull_tabs == 5, "the canvas's hull picker lists the five hulls")
+            verify.expect(#d.slot_boxes == 4, "the Frigate draws four slots on its hull (drive, tanks, armour, armament)")
+            verify.expect(d.valid and d.dv_empty > 0 and math.abs(d.dv_laden - d.dv_empty) < 0.01,
+                          "the staged design reads live: a Frigate has no hold, so laden equals empty")
+            local drive = nil
+            for _, b in ipairs(d.slot_boxes) do if b.id == 0 then drive = b end end
+            if drive ~= nil then
+                verify.click(drive.x, drive.y)
+                verify.frames(2)
+                d = verify.space_designs()
+                verify.expect(d.slot_open == 0 and #d.module_rows >= 1, "a slot box opens its module list")
+                print(string.format("space_fleets_ui: drive list %d rows; dv empty %.1f, dry %.0f, wet %.0f, upkeep %.1f",
+                                    #d.module_rows, d.dv_empty, d.dry_mass, d.wet_mass, d.upkeep))
+            end
             verify.capture("space_fleets_designer")
+            if drive ~= nil then
+                verify.click(drive.x, drive.y)
+                verify.frames(2)
+                d = verify.space_designs()
+                verify.expect(d.slot_open == -1, "re-pressing the lit slot box folds its list (the toggle rule)")
+            end
             verify.click(frig.x, frig.y)
             verify.frames(2)
             d = verify.space_designs()
-            verify.expect(d.open_hull == -1, "re-pressing the open hull row folds it (the toggle rule)")
+            verify.expect(d.open_hull == -1, "re-pressing the open hull row closes the canvas (the toggle rule)")
         end
     end
 else
     print("space_fleets_ui: the Military ledger did not open; the designer leg is skipped")
+end
+
+-- ── BL-1800: the Military ledger's Recruit tab, Space theatre ──
+led = verify.military_ledger()
+if led.open and led.tab_recruit_x > 0 then
+    verify.click(led.tab_recruit_x, led.tab_recruit_y)
+    verify.frames(2)
+    led = verify.military_ledger()
+    local rspace = nil
+    for _, t in ipairs(led.theatre_tabs) do if t.tab == 0 and t.theatre == "space" then rspace = t end end
+    verify.expect(rspace ~= nil, "Recruit offers a Space theatre")
+    if rspace ~= nil then
+        verify.click(rspace.x, rspace.y)
+        verify.frames(2)
+        led = verify.military_ledger()
+        verify.expect(led.recruit_theatre == "space", "the Space tab switches Recruit to the space sites")
+        print(string.format("space_fleets_ui: Recruit Space lists %d sites, %d rows", led.space_sites, #led.space_raises))
+        for _, r in ipairs(led.space_raises) do
+            print(string.format("  site %-6d %s hull %d raise %s %s", r.site, r.at_station and "station" or "pad",
+                r.hull, r.enabled and "live" or "off", r.reason))
+            verify.expect(r.enabled or r.reason ~= "", "a greyed Raise names its reason")
+        end
+        if #led.space_raises > 0 then
+            local r = led.space_raises[1]
+            verify.click(r.design_x, r.design_y)
+            verify.frames(2)
+            local d = verify.space_designs()
+            verify.expect(d.open_hull == r.hull, "a row's Design press opens the space design canvas on its hull")
+            verify.click(r.design_x, r.design_y)
+            verify.frames(2)
+            d = verify.space_designs()
+            verify.expect(d.open_hull == -1, "re-pressing it closes the canvas (the toggle rule)")
+        end
+        verify.capture("space_fleets_recruit")
+    end
 end

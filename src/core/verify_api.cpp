@@ -80,6 +80,7 @@
 #include "ui/rail_tool.hpp"          // BL-1255: rail_player_nation
 #include "world/orbital_graph.hpp"   // BL-1590: orbital_slot_capacity - the near-space fixture
 #include "ui/circum_units.hpp"      // BL-1609: space_hull_label, the fleet reads
+#include "ui/space_design_canvas.hpp" // BL-1799: space_designer_open_hull, the canvas read
 #include "world/space_units.hpp"     // BL-1609: the space fleet fixture
 #include "world/market_clearing.hpp" // BL-1241: stage_one mirrors place_building's market emergence
 #include "world/trade.hpp"           // BL-1516: market_trade_points, corp_trade_markets - the gate check
@@ -3468,7 +3469,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             ttabs[++k] = e;
         }
         out["theatre_tabs"]   = ttabs;
-        out["recruit_theatre"] = std::string(k_theatres[std::clamp(m.theatre[0], 0, 2)]);
+        out["recruit_theatre"] = std::string(k_theatres[std::clamp(m.theatre[0], 0, 3)]); // BL-1800: Recruit adds Space
         out["design_theatre"]  = std::string(k_theatres[std::clamp(m.theatre[1], 0, 3)]);
         sol::table ports = st.create_table();
         k = 0;
@@ -3556,6 +3557,22 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             sclasses[++k] = e;
         }
         out["sea_classes"] = sclasses;
+        // BL-1800: the Recruit Space tab as drawn - each (site, hull) row's Raise press and
+        // its door onto the space design canvas, whether Raise is live, the cost and boost
+        // the row prints and why it is greyed. On screen already.
+        sol::table sp = st.create_table();
+        k = 0;
+        for (const auto& r : m.space_raises)
+        {
+            sol::table e = st.create_table();
+            e["site"] = static_cast<unsigned>(r.site); e["at_station"] = r.at_station; e["hull"] = r.hull;
+            e["x"] = r.x; e["y"] = r.y; e["design_x"] = r.design_x; e["design_y"] = r.design_y;
+            e["enabled"] = r.enabled; e["price"] = r.price; e["boost"] = r.boost; e["reason"] = r.reason;
+            sp[++k] = e;
+        }
+        out["space_raises"] = sp;
+        out["space_sites"]  = m.space_sites;
+        out["space_message"] = m.space_raise_hull >= 0 ? m_ui.space.message : std::string();
         return out;
     });
 
@@ -5004,7 +5021,37 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         sol::table out = lua.create_table();
         out["hull_rows"]      = press_rows(lua, m_ui.fleet.hull_rows);
         out["design_presses"] = press_rows(lua, m_ui.fleet.design_presses);
-        out["open_hull"]      = m_ui.fleet.design_hull;
+        // BL-1799: the space design canvas as drawn - the hull it is open on (-1 none),
+        // its hull picker, the slot boxes on the hull, the open slot's module rows, the
+        // return control and the stats strip's figures. On screen already.
+        const space_designer_state& d = m_ui.space_designer;
+        out["open_hull"]  = ui::space_designer_open_hull(m_ui);
+        out["drawn_hull"] = d.drawn_hull;
+        auto canvas_rows = [&lua](const std::vector<space_designer_state::press>& ps) {
+            sol::table t = lua.create_table();
+            int i = 1;
+            for (const auto& p : ps)
+            {
+                sol::table row = lua.create_table();
+                row["id"] = p.id; row["name"] = p.name; row["x"] = p.x; row["y"] = p.y;
+                row["enabled"] = p.enabled; row["active"] = p.active; row["reason"] = p.reason;
+                t[i++] = row;
+            }
+            return t;
+        };
+        out["hull_tabs"]   = canvas_rows(d.hull_tabs);
+        out["slot_boxes"]  = canvas_rows(d.slot_boxes);
+        out["module_rows"] = canvas_rows(d.module_rows);
+        out["slot_open"]   = d.slot_open;
+        out["back_x"]      = d.back_x;
+        out["back_y"]      = d.back_y;
+        out["valid"]       = d.valid;
+        out["changed"]     = d.changed;
+        out["dv_empty"]    = d.dv_empty;
+        out["dv_laden"]    = d.dv_laden;
+        out["dry_mass"]    = d.dry_mass;
+        out["wet_mass"]    = d.wet_mass;
+        out["upkeep"]      = d.upkeep;
         return out;
     });
     // BL-1609: a verify-only STAGING fixture for the fleet draw. It writes straight
@@ -5419,6 +5466,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         else if (n == "unit_designer")    s = detail_surface::unit_designer; // key = land class
         else if (n == "air_designer")     s = detail_surface::air_designer;  // BL-1450: key = air class
         else if (n == "ship_designer")    s = detail_surface::ship_designer; // BL-1534: key = ship class
+        else if (n == "space_designer")   s = detail_surface::space_designer; // BL-1799: key = space hull
         if (s == detail_surface::none) ui::fold(m_ui);
         else                           ui::expand(m_ui, s, key.value_or(0));
     });

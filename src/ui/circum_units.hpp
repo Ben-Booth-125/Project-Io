@@ -114,9 +114,8 @@ void draw_circum_fleet_card(const world& w, entity_id unit, ImVec2 mouse);
 /// `ui.selected_entity` is not a space unit.
 bool draw_space_unit_selection(const world& w, ui_state& ui);
 
-/// The Military ledger's Design tab, Space theatre: one row per hull, each
-/// expanding in place to its slots (a picker per slot) and a Save press that
-/// queues `set_unit_design`.
+/// The Military ledger's Design tab, Space theatre: one row per hull, each the
+/// door onto the space design canvas (BL-1799, space_design_canvas.hpp), a toggle.
 void draw_space_hull_designs(const world& w, ui_state& ui);
 
 } // namespace ui

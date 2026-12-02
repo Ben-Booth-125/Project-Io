@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**102 surfaces** — 6 settled, 96 awaiting Ben's wording.
+**103 surfaces** — 6 settled, 97 awaiting Ben's wording.
 
 ---
 
@@ -338,13 +338,21 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 *Demanded by BL-1433, BL-1437, BL-1450, BL-1463, BL-1472 · `src/ui/military_ledger.cpp,src/ui/nav_pane.cpp,src/ui/wing_card.cpp,src/ui/hover_card.cpp` · id `military_ledger`*
 
-### The Military ledger's Design tab gains a Space theatre: one row per space hull, each a toggle that expands in place to the hull's slots, each slot a list of the modules it takes (a module whose research is missing is greyed with the node that opens it), and a Save design press
+### The space design canvas: a full-canvas takeover keyed by space hull, opened from the Military ledger's Design Space rows and the Recruit Space rows' Design press. A hull picker across the top; the hull drawn as a schematic with its slots on it stern to bow (drive, tanks, then the payload), each a box naming the module fitted; a box press opens that slot's module list at the right (each module's figures, its delta-v change and kit goods; a module research has not opened greyed with the node that opens it); a stats strip under the hull - delta-v empty and laden, mass dry and wet, upkeep a month, then tank, cargo, berths, crew, firepower, armour, hull points and kit goods, previewing a hovered module; Save design and Revert.
 
-**Answers:** What will my next space units carry, and what research would widen the choice?
+**Answers:** What is this hull carrying, how far will it go, and what can it carry instead?
 
-**Because:** A space unit is raised from its nation's saved design for its hull (SPACE_FLEETS.md § A space unit is raised to a design), so without a designer every unit is the default fit. The rows expand in place (DRILL_THROUGH.md) because a hull has at most six slots - a full canvas would be space without content. Greyed modules with their node tell the player what space research buys.
+**Because:** Ben, 2026-12-02: the Design tab's in-place rows 'need a dedicated canvas item for designing space assets'. A space design is a trade of reach against payload: a drive and a tank set the delta-v, and every tonne of armour, armament or cargo takes some back, so the question is answered only by the figures moving as the parts change - which wants the slots, the module list and the live stats on one screen, not a combo per slot in a 380 px column (DRILL_THROUGH.md, the full-canvas rung). Drawing the slots on the hull says which part is which without a legend, and laden beside empty delta-v is the number a hauler is chosen by (SPACE_FLEETS.md § Thrust - the delta-v budget). Greyed modules with their node tell the player what space research buys. One draft per hull, kept for the session, so leaving the canvas to check a pad or a shelf loses nothing.
 
-*Demanded by BL-1609 · `src/ui/circum_units.cpp`, `src/ui/military_ledger.cpp` · id `military_space_designer`*
+*Demanded by BL-1609, BL-1799 · `src/ui/space_design_canvas.cpp`, `src/ui/circum_units.cpp`, `src/ui/military_ledger.cpp` · id `military_space_designer`*
+
+### The Military ledger's Recruit tab, Space theatre: one heading per place a space unit is raised - each completed Launchpad of the nation (its place and body, the boost banked) and each of its stations with a Shipyard (its node, Shipyards working) - and under each the hulls it can raise (a pad: the surface-launchable hulls; a Shipyard: all five), each row with a Design press onto the space design canvas, a Raise press greyed with its reason, and the cost with the boost (a pad) or the propellant off the home shelf (a Shipyard).
+
+**Answers:** Where can I raise a space unit, which can I raise there, and what will it cost?
+
+**Because:** Ben, 2026-12-02: building a ship belongs in a panel on the Military ledger's Recruit tab, with launchpads and stations with shipyards as the candidates. The raise verb existed only on the command seam, so a player could not raise a ship at all. The candidates are listed rather than picked because a pad and a Shipyard differ in what they can raise (a Cruiser only at a Shipyard) and in what the raise takes (the climb's boost against the pad's bank; the home shelf for a yard), and the comparison is the point. A greyed Raise names its reason in the verb's own order, so a refusal reads before the press, as the land rows do.
+
+*Demanded by BL-1800 · `src/ui/military_ledger.cpp` · id `military_space_recruit`*
 
 ### Selection band - the Missiles section of the player's own launcher card (destroyer, capital ship, submarine, multirole or bomber wing, or a missile silo's expanded building card) and air defence unit card
 
