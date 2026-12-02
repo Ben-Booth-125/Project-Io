@@ -645,7 +645,7 @@ void rows_determinism_and_save()
     }
 
     // Tampers. Section: u32 n, (centre, i32 founded, i32 unfed, i32 carry), u32 n, (unit, i32 count).
-    const std::size_t s0 = b.size() - sec - (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + world_save_build_queue_section_bytes(x.w) /* the build queue (v105) */); // BL-1606 (v91) follows
+    const std::size_t s0 = b.size() - sec - (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */) /* the build queue (v105) */); // BL-1606 (v91) follows
     const std::size_t base0 = s0 + 4;
     const std::size_t col0 = s0 + 4 + 16 + 4;
     const auto refused = [&](std::string bad) {

@@ -213,10 +213,16 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
         if (has_life_support)
         {
             const float qty = std::max(0.0f, p.rations_per_crew) * static_cast<float>(b.crew_aboard);
+            const auto own = w.nations.find(st.owner);
+            const float before = own != w.nations.end() ? own->second.treasury : 0.0f;
             const float paid = buy_off_shelf(w, st.owner, space_home_market_of(w, st.owner),
                                              resource_type::food_rations, qty, reservation_mult);
             if (paid >= 0.0f)
             {
+                // BL-1802: the rations are the station's running cost, bought after the
+                // return is written - booked on the next one inside `upkeep`.
+                if (paid > 0.0f && own != w.nations.end())
+                    book_space_charge(own->second, before);
                 ++rep.stations_fed;
                 rep.rations_bought += qty;
                 rep.rations_spent  += paid;

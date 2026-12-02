@@ -908,7 +908,12 @@ void run_space_unit_quarter(world& w, const space_unit_params& p, const station_
         const auto nit = w.nations.find(u.owner);
         if (nit != w.nations.end() && nit->second.treasury >= u.upkeep)
         {
+            // BL-1802: a standing cost paid after the return is written, booked on the
+            // next one as its `upkeep` (FINANCE.md § The monthly return), as a space
+            // asset's upkeep is.
+            const float before = nit->second.treasury;
             nit->second.treasury -= u.upkeep;
+            book_space_charge(nit->second, before);
             u.unpaid_quarters = 0;
             r.upkeep_paid += u.upkeep;
             ++r.paid;
@@ -965,7 +970,11 @@ void run_space_unit_quarter(world& w, const space_unit_params& p, const station_
             continue;
         const float credits = want * price;
         m.inventory[pr] = std::max(0.0f, m.inventory[pr] - want);
+        // BL-1802: the fill is the depot's running supply, bought after the return is
+        // written - booked on the next one inside `upkeep`, with its space part.
+        const float before = nit->second.treasury;
         nit->second.treasury -= credits;
+        book_space_charge(nit->second, before);
         w.station_depot_stock[sid] = have + want;
         r.depot_bought += want;
         r.depot_spent  += credits;

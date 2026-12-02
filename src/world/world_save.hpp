@@ -939,7 +939,22 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// older stream carrying v83's section is read too (`k_world_save_version_pre_signal_retired`):
 /// its pending orders are validated exactly as before and then DROPPED - an order that was
 /// waiting for a signal is not applied on load; the nation reissues it, and it lands at once.
-inline constexpr uint32_t world_save_version = 106;
+/// **107 (BL-1802; FINANCE.md § The monthly return) - THE SPACE BOOKS.** Appended last, after
+/// v105's build queue (v106 adds no section), after a u32 count: every nation whose unbooked
+/// upkeep holds a space part (`nation_component::space_unbooked`), ascending id, as (id, f64
+/// space_unbooked) - 12 bytes. Untrusted: ids strictly ascending, each a nation of the stream;
+/// each value finite, positive and never more than that nation's `upkeep_unbooked` (it is a
+/// part of it). Refused whole otherwise. v106 is a STRICT PREFIX of v107 and is read too
+/// (`k_world_save_version_pre_space_books`), as a world whose unbooked upkeep splits out no
+/// space part (v105 and older as well): the return books the same, the overview's Space
+/// segment reads zero until the next month.
+inline constexpr uint32_t world_save_version = 107;
+
+/// BL-1802: the first version carrying the space-books section (see above).
+inline constexpr uint32_t k_world_save_version_space_books = 107;
+
+/// BL-1802: v106, a strict prefix of v107.
+inline constexpr uint32_t k_world_save_version_pre_space_books = k_world_save_version_space_books - 1;
 
 /// BL-1801: the first version whose v83 order-queue words are always zero (see above).
 inline constexpr uint32_t k_world_save_version_signal_retired = 106;
@@ -1368,6 +1383,8 @@ inline constexpr bool world_stream_has_sub_units(uint32_t v) { return v >= k_wor
 inline constexpr bool world_stream_has_build_queue(uint32_t v) { return v >= k_world_save_version_build_queue && !world_stream_is_space_line(v); }
 /// BL-1801: from v106 the v83 section's order-queue words are always zero (signal delay retired).
 inline constexpr bool world_stream_signal_retired(uint32_t v) { return v >= k_world_save_version_signal_retired && !world_stream_is_space_line(v); }
+/// BL-1802: from v107 the stream ends with the space-books section.
+inline constexpr bool world_stream_has_space_books(uint32_t v) { return v >= k_world_save_version_space_books && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1730,6 +1747,12 @@ void write_world_snapshot_pre_build_queue(const world& w, std::ostream& out);
 
 /// The build queue: the v102 section's bytes (4 + 16 per order).
 std::size_t world_save_build_queue_section_bytes(const world& w);
+
+/// BL-1802, VERIFICATION ONLY: the v106 stream shape - no space-books section.
+void write_world_snapshot_pre_space_books(const world& w, std::ostream& out);
+
+/// BL-1802: the v107 section's bytes (4 + 12 per nation with a space part).
+std::size_t world_save_space_books_section_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit

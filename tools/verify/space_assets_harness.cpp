@@ -577,7 +577,7 @@ int main()
                                + world_save_ships_section_bytes(w) + world_save_growth_carry_section_bytes(w) // the space merge: main's v81..v83
                                + world_save_ended_section_bytes(w) + world_save_missile_section_bytes(w)     // and v89, before the space sections
                                + world_save_station_section_bytes(w) + world_save_early_space_section_bytes(w) // BL-1583 (v81), BL-1612 (v82)
-                               + (world_save_space_node_section_bytes(w) + (world_save_space_unit_section_bytes(w) + (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + world_save_build_queue_section_bytes(w) /* the build queue (v105) */))))))))); // BL-1581 (v83); BL-1637 (v96) last
+                               + (world_save_space_node_section_bytes(w) + (world_save_space_unit_section_bytes(w) + (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w) + world_save_space_books_section_bytes(w) /* BL-1802 (v107) */) /* the build queue (v105) */))))))))); // BL-1581 (v83); BL-1637 (v96) last
         // BL-1582: the launch-gate staging (a gridless tile, its pad, the shelf) predates
         // v53 tiles; the v50 rows read the world without it.
         const auto unstaged = [](world x) {
@@ -856,7 +856,7 @@ int main()
             const bool ok = from_bytes(b, back);
             check(ok && back.state_hash(0) == kw.state_hash(0) && to_bytes(back) == b,
                   "A14", "the space nodes round-trip (equal state_hash, byte-identical re-serialise)");
-            const std::size_t sec = b.size() - (world_save_space_node_section_bytes(kw) + (world_save_space_unit_section_bytes(kw) + (world_save_space_battle_section_bytes(kw) + (world_save_prospecting_section_bytes(kw) + (world_save_space_convoy_section_bytes(kw) + (world_save_debris_section_bytes(kw) + (world_save_space_bombard_section_bytes(kw) + (world_save_offworld_base_section_bytes(kw) + (world_save_space_firsts_section_bytes(kw) + world_save_transit_origin_section_bytes(kw) + world_save_launch_boost_section_bytes(kw) + world_save_province_names_section_bytes(kw) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(kw) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(kw) + (world_save_class_sized_section_bytes(kw) + world_save_sub_unit_section_bytes(kw) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + world_save_build_queue_section_bytes(kw) /* the build queue (v105) */)))))))));
+            const std::size_t sec = b.size() - (world_save_space_node_section_bytes(kw) + (world_save_space_unit_section_bytes(kw) + (world_save_space_battle_section_bytes(kw) + (world_save_prospecting_section_bytes(kw) + (world_save_space_convoy_section_bytes(kw) + (world_save_debris_section_bytes(kw) + (world_save_space_bombard_section_bytes(kw) + (world_save_offworld_base_section_bytes(kw) + (world_save_space_firsts_section_bytes(kw) + world_save_transit_origin_section_bytes(kw) + world_save_launch_boost_section_bytes(kw) + world_save_province_names_section_bytes(kw) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(kw) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(kw) + (world_save_class_sized_section_bytes(kw) + world_save_sub_unit_section_bytes(kw) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(kw) + world_save_space_books_section_bytes(kw) /* BL-1802 (v107) */) /* the build queue (v105) */)))))))));
             const std::size_t words = sec + 4 + kw.space_assets.size() * 10; // the retired queue's two words
             std::uint32_t w0 = 1, w1 = 1;
             std::memcpy(&w0, &b[words], 4);
@@ -907,7 +907,8 @@ int main()
                     u32(t, 2);                       // next_space_order_id
                     u32(t, 1);                       // one order
                     t += order(verb, id, due);
-                    t += b.substr(words + 8);
+                    // A v105/v106 stream ends before the v107 space books (BL-1802).
+                    t += b.substr(words + 8, b.size() - (words + 8) - world_save_space_books_section_bytes(kw));
                     return t;
                 };
                 const std::uint8_t retask_verb = static_cast<std::uint8_t>(space_verb::retask_satellite);
@@ -923,7 +924,7 @@ int main()
                       "a v105 pending order id at or past next_space_order_id refuses the stream whole");
                 check(refused_bytes(legacy(k_world_save_version_pre_signal_retired, retask_verb, 1, -1)), "A14",
                       "a v105 pending order due at a negative tick refuses the stream whole");
-                check(refused_bytes(legacy(world_save_version, retask_verb, 1, 8)), "A14",
+                check(refused_bytes(legacy(k_world_save_version_signal_retired, retask_verb, 1, 8)), "A14",
                       "the same order in a v106 stream refuses the stream whole");
             }
             // The node rows: the first asset (the home satellite) at index 0.
@@ -1100,7 +1101,7 @@ int main()
         const std::size_t lb  = world_save_launch_boost_section_bytes(x.w); // BL-1637 (v96), after it
         const std::size_t pn  = world_save_province_names_section_bytes(x.w); // BL-1708 (v98), after that
         const std::size_t us  = world_save_unit_stocks_section_bytes(x.w) + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */)
-                              + world_save_build_queue_section_bytes(x.w); // BL-1678 (v100), BL-1737 (v101), BL-1748/1749 (v102, v103), then the build queue (v105) last
+                              + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */); // BL-1678 (v100), BL-1737 (v101), BL-1748/1749 (v102, v103), then the build queue (v105) last
         std::ostringstream o89(std::ios::binary);
         write_world_snapshot_pre_transit_origin(x.w, o89);
         world old;

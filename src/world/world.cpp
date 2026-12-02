@@ -102,6 +102,22 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_f32(h, q.research);
         }
     }
+    // BL-1802: the space part of the unbooked upkeep - folded only where non-zero, so a
+    // world whose nations paid no space charge since their last return keeps its hash.
+    {
+        std::vector<entity_id> ids;
+        for (const auto& [nid, nc] : nations)
+            if (nc.space_unbooked != 0.0)
+                ids.push_back(nid);
+        std::sort(ids.begin(), ids.end());
+        for (const entity_id id : ids)
+        {
+            const nation_component& nc = nations.at(id);
+            fnv1a_u32(h, 0x5BACEu);
+            fnv1a_u32(h, id);
+            fnv1a_bytes(h, &nc.space_unbooked, sizeof nc.space_unbooked);
+        }
+    }
 
     // Buildings: every field the AI / economy tick may mutate.
     {

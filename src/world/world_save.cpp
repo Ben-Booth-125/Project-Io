@@ -2962,6 +2962,39 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END THE BUILD QUEUE =====
+
+    // ===== BEGIN BL-1802 (v107): THE SPACE BOOKS, the last section =====
+    // Every nation with a non-zero space part of its unbooked upkeep, ascending id.
+    if (world_stream_has_space_books(version))
+    {
+        std::vector<entity_id> ids;
+        for (const auto& [nid, nc] : w.nations)
+            if (nc.space_unbooked != 0.0)
+                ids.push_back(nid);
+        std::sort(ids.begin(), ids.end());
+        w_u32(out, static_cast<uint32_t>(ids.size()));
+        for (const entity_id nid : ids)
+        {
+            w_id(out, nid);
+            w_f64(out, w.nations.at(nid).space_unbooked);
+        }
+    }
+    // ===== END BL-1802 =====
+}
+
+void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1802): the v106 stream shape - no space-books section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_space_books);
+}
+
+std::size_t world_save_space_books_section_bytes(const world& w)
+{
+    std::size_t n = 0;
+    for (const auto& [nid, nc] : w.nations)
+        if (nc.space_unbooked != 0.0)
+            ++n;
+    return 4 + 12 * n;
 }
 
 void write_world_snapshot_pre_missiles(const world& w, std::ostream& out)
@@ -3981,6 +4014,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_sub_units, world_save_sub_unit_section_bytes },            // v103
         // The build queue: after the sub-units in writer order.
         { 2 * k_space_key + k_world_save_version_build_queue,  world_save_build_queue_section_bytes },      // v105
+        // BL-1802: after the build queue in writer order.
+        { 2 * k_space_key + k_world_save_version_space_books,  world_save_space_books_section_bytes },      // v107
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -3994,7 +4029,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1772: v104 adds no section (v78's occupation section changes meaning).
     // The build queue (Ben, 2026-11-25): v105 appends the queue.
     // BL-1801: v106 adds no section (v83's order-queue words are written zero).
-    static_assert(world_save_version == k_world_save_version_signal_retired
+    // BL-1802: v107 appends the space books.
+    static_assert(world_save_version == k_world_save_version_space_books
+                      && k_world_save_version_space_books == k_world_save_version_signal_retired + 1
                       && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
                       && k_world_save_version_build_queue == k_world_save_version_occupier_owns + 1
                       && k_world_save_version_occupier_owns == k_world_save_version_sub_units + 1
@@ -4099,6 +4136,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_occupier_owns // BL-1772: v103, the occupier over the owner's ground
             && version != k_world_save_version_pre_build_queue // v104, no build queue (Ben, 2026-11-25)
             && version != k_world_save_version_pre_signal_retired // BL-1801: v105, its order queue may hold orders
+            && version != k_world_save_version_pre_space_books // BL-1802: v106, no space part split out
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -7640,6 +7678,29 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         s.build_queue = std::move(queue);
     }
     // ===== END THE BUILD QUEUE =====
+    // ===== BEGIN BL-1802 (v107): THE SPACE BOOKS. Untrusted, refused whole on any breach of
+    // world_save.hpp's v107 paragraph. A v106 (and older) stream ends before it: no space part
+    // is split out of the unbooked upkeep. =====
+    if (world_stream_has_space_books(version))
+    {
+        uint32_t count = 0;
+        if (!r_u32(in, count) || count > s.nations.size())
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            entity_id nid = null_entity;
+            double    v   = 0.0;
+            if (!r_id(in, nid) || !r_f64(in, v) || nid == null_entity || (k > 0 && nid <= prev))
+                return false;
+            prev = nid;
+            const auto nit = s.nations.find(nid);
+            if (nit == s.nations.end() || !std::isfinite(v) || !(v > 0.0) || v > nit->second.upkeep_unbooked)
+                return false;
+            nit->second.space_unbooked = v;
+        }
+    }
+    // ===== END BL-1802 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all
