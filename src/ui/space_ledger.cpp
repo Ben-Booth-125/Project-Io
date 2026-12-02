@@ -1362,6 +1362,7 @@ bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state
     const entity_id   id = ui.selected_entity;
     const entity_id   me = player_nation(w);
     space_ledger_state& m = ui.space;
+    const char* const k_hidden = "Not yours: its crew, stock and output are not shown.";
 
     if (const auto sit = w.stations.find(id); sit != w.stations.end())
     {
@@ -1378,9 +1379,25 @@ bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state
             m.slot   = -1;
             m.moving = false;
         }
-        if (me == null_entity || st.owner != me)
-            return false; // a rival's station: the shared space-asset summary
         m.element = id;
+        const bool own = me != null_entity && st.owner == me;
+        m.incognito = !own;
+        if (!own)
+        {
+            // BL-1793 (rival station incognito): the same frame, the levers gone.
+            m.slot   = -1;
+            m.moving = false;
+            draw_element_columns(
+                m, [&] { draw_station_grid(w, me, st, nullptr, false, m); },
+                [&] {
+                    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Station  %dx%d", st.width(),
+                                       st.height());
+                    draw_owner_line(w, st.owner);
+                    ImGui::Text("Node: %s", orbital_node_display_name(w, st.node).c_str());
+                },
+                [&] { ImGui::TextDisabled("%s", k_hidden); });
+            return true;
+        }
         const bool levers = !ui.spectating;
         if (!levers)
         {
@@ -1408,7 +1425,38 @@ bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state
         return true;
     }
 
-    return false; // a satellite: the shared space-asset summary
+    // A rival's satellite: the same frame, incognito. The player's own satellite
+    // takes the shared space-asset summary (SELECTION.md's table).
+    const auto ait = w.space_assets.find(id);
+    if (ait == w.space_assets.end() || ait->second.cls != space_asset_class::satellite)
+        return false;
+    const space_asset& a = ait->second;
+    if (me != null_entity && a.owner == me)
+        return false;
+    m.element   = id;
+    m.incognito = true;
+    draw_element_columns(
+        m,
+        [&] {
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            const float  r     = std::clamp(std::min(avail.x, avail.y) * 0.3f, ui::px(12.0f), ui::px(40.0f));
+            const ImVec2 p     = ImGui::GetCursorScreenPos();
+            icons::satellite_marker(ImGui::GetWindowDrawList(), {p.x + avail.x * 0.5f, p.y + r * 1.4f}, r, a.role,
+                                    palette::nation_colour(a.owner), a.state == space_asset_state::in_transit);
+            ImGui::Dummy({avail.x, r * 2.8f});
+        },
+        [&] {
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s",
+                               space_asset_title(w, id).c_str());
+            draw_owner_line(w, a.owner);
+            const std::string node = orbital_node_display_name(w, a.node);
+            if (a.state == space_asset_state::in_transit)
+                ImGui::Text("Bound for: %s", node.c_str());
+            else
+                ImGui::Text("Node: %s", node.c_str());
+        },
+        [&] { ImGui::TextDisabled("%s", k_hidden); });
+    return true;
 }
 
 void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, bool& open)

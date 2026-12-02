@@ -43,8 +43,10 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
 /// takes a module from the list, a filled one offers Remove or Move. Every press
 /// queues a `space_command` on `ui.space.pending`, the ledger's own seam.
 ///
-/// Returns false for anything but the player's own station: the band falls
-/// through to the shared space-asset summary.
+/// A RIVAL's station or satellite opens the same frame incognito (BL-1793): owner,
+/// class, node and the module outlines only, no levers, no crew, stock or output.
+/// The player's own satellite is not drawn here: returns false and the band falls
+/// through to the shared space-asset summary. Returns false for any other kind.
 bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state& ui);
 
 /// The seam's answer to a press, in the ledger's words (app writes it to `message`).

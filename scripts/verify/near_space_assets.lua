@@ -6,14 +6,16 @@
 -- verify.near_space_fixture() stages, at the home body's nodes: two player
 -- satellites in low orbit, a player station in high orbit, a rival satellite in
 -- high orbit, and a player survey satellite in transit to the first moon's L4.
+-- With its rival_station flag it also stages a rival station (BL-1793).
 -- Frames: the rung at rest, a hover on a satellite (its card), a hover on the
--- station, and the station selected after a press (the station element, BL-1792).
+-- station, the station selected after a press (the station element, BL-1792),
+-- and a rival's satellite and station selected (the incognito frame, BL-1793).
 
 verify.goto_surface("home")
 verify.command("ascend")
 verify.frames(2)
 
-local staged = verify.near_space_fixture()
+local staged = verify.near_space_fixture(true)
 print(string.format("near_space_assets: staged %d satellites, %d stations",
     staged.satellites, staged.stations))
 verify.expect(staged.satellites >= 2, "the fixture staged satellites")
@@ -79,6 +81,39 @@ local el = verify.space_ledger()
 verify.expect(el.element == st.id, "the station element shows the pressed station")
 verify.expect(not el.incognito, "your own station is not incognito")
 verify.expect(#el.slots == 15 and el.slots[1].kind >= 0, "its grid reads the research module in slot 0")
+
+-- BL-1793: a rival's satellite and station open the incognito frame.
+local rival_sat = nil
+for _, a in ipairs(sats) do if a.owner ~= st.owner then rival_sat = a end end
+verify.expect(rival_sat ~= nil, "a rival satellite is drawn")
+if rival_sat then
+    verify.click(rival_sat.x, rival_sat.y)
+    verify.mouse(-1, -1)
+    verify.frames(2)
+    el = verify.space_ledger()
+    verify.expect(el.element == rival_sat.id and el.incognito, "a rival satellite opens the incognito frame")
+    verify.expect(#el.module_presses == 0 and el.save.x < 0 and el.upgrade.x < 0, "no levers on a rival satellite")
+    verify.capture("near_space_assets_rival_satellite")
+end
+local rival_st = stations[2]
+verify.expect(rival_st ~= nil and rival_st.owner ~= st.owner, "a rival station is drawn")
+if rival_st then
+    verify.click(rival_st.x, rival_st.y)
+    verify.mouse(-1, -1)
+    verify.frames(2)
+    el = verify.space_ledger()
+    verify.expect(el.element == rival_st.id and el.incognito, "a rival station opens the incognito frame")
+    local held, read = 0, 0
+    for _, sl in ipairs(el.slots) do
+        if sl.held then held = held + 1 end
+        if sl.kind >= 0 or sl.state ~= "" then read = read + 1 end
+    end
+    verify.expect(#el.slots == 15 and held == 1, "its grid outlines the one held module: " .. held)
+    verify.expect(read == 0, "no module's kind or state is read")
+    verify.expect(#el.module_presses == 0 and el.save.x < 0 and el.upgrade.x < 0 and not el.budget.drawn,
+        "no levers and no budgets on a rival station")
+    verify.capture("near_space_assets_rival_station")
+end
 
 -- A press on a satellite selects it.
 verify.click(s.x, s.y)
