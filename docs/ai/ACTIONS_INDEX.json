@@ -943,7 +943,7 @@
   ],
   [
    "ledger.space_launch",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press."
+   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the boost header ('Boost b / cap  (+r a day)': what the home pad has banked, its cap and its daily intake; 'Boost - no staffed Launchpad on your home body.' without one), the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press."
   ],
   [
    "ledger.space_retask",
