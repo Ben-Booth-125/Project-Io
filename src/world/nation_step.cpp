@@ -239,7 +239,7 @@ void run_nation_step(world& w, const recipe_registry& reg, economy_report& repor
 
     // ---- 7c. Space effects (BL-1584 / BL-1586, SPACE_ASSETS.md) — right after
     // the station step, so the budgets it counted are the ones the modules work
-    // by: life support buys its rations, Research modules in coverage earn RP,
+    // by: life support buys its rations, Research modules earn RP,
     // factories trade a lot, Survey satellites and Observatories map regions.
     // No asset and no station does nothing, so such a world ticks as before.
     run_space_effects(w, space_effects_params{}, reg.stations(), reg.price_band().reservation_mult,
