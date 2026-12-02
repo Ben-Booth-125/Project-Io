@@ -2466,6 +2466,11 @@ struct ui_state
     std::vector<fleet_drawn> solar_fleets_drawn;
     entity_id                circum_fleet_hovered = null_entity; ///< The hovered fleet's lead (either rung).
 
+    /// BL-1796 (space lenses rework): how many marks the active lens drew on the
+    /// space rung last frame (primary view only; 0 when the lens has no answer
+    /// there). A count, for `verify.space_lens()`; nothing else.
+    int                      space_lens_marks = 0;
+
     /// BL-1609: each node's debris mark as drawn (`verify.circum_debris()`).
     struct debris_drawn
     {

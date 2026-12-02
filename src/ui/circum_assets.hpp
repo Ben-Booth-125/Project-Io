@@ -19,9 +19,12 @@
 // (icons::satellite_marker / icons::station_marker). One in transit draws at
 // its DESTINATION at half strength: it already holds that node's slot.
 //
-// WHERE AT A NODE. Around a ring, the marks walk down the ring's side from
-// its equator — the low orbit's right side, the high orbit's left, mirroring
-// the pip rows on its top. Under a diamond, in a row centred below it.
+// WHERE AT A NODE (BL-1795, space assets orbit). Each mark rides its node's
+// orbit — a ring, or the halo of radius k_circum_halo_r round a diamond — and
+// advances along it with the sim date (`circum_node_mark::phase`, a pure
+// function of the date), as a moon does. Along the orbit the marks keep their
+// order and spacing: from the low orbit's right equator, the high orbit's left,
+// a diamond's foot; the whole run turns together.
 //
 // IN TRANSIT (BL-1614). An asset in transit still draws its ghost at the
 // DESTINATION (it already holds that slot), and — where the world recorded where

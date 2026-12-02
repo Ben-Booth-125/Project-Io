@@ -145,10 +145,10 @@ The rung draws the anchor's part of the orbital graph
 | Low and high orbit | Two thin rings around the anchor and around each moon, inside the moon-orbit spacing, the high ring wider. Structural colour, a touch brighter than the moon-orbit rings. |
 | Lagrange points | A small diamond at each L1, L2, L4 and L5 of every planet–moon pair shown, placed from the pair's live angles, so it moves with the moon. Labelled on hover. |
 | Slot occupancy | Beside each node, a row of small pips — one per slot, filled for a held slot in its holder's identity colour, hollow for a free one. |
-| Satellites | A small glyph on its node's orbit, in its owner's colour, with its role's icon. |
-| Stations | A larger glyph on its node's orbit, in its owner's colour, sized by its grid. |
+| Satellites | A small glyph riding its node's orbit, in its owner's colour, with its role's icon. |
+| Stations | A larger glyph riding its node's orbit, in its owner's colour, sized by its grid. |
 | In transit | A short dashed segment along the link the asset travels, with a marker at its share of the way. |
-| Fleets | One mark per nation per node: a pointed hull in the owner's colour carrying the lead unit's hull mark, the fleet's size as a badge. Idle, on its node's orbit. In transit, on its segment at its share of the way. |
+| Fleets | One mark per nation per node: a pointed hull in the owner's colour carrying the lead unit's hull mark, the fleet's size as a badge. Idle, riding its node's orbit. In transit, on its segment at its share of the way. |
 | Debris | A small cluster of shards beside a node whose debris level is above the floor, larger for more; the level is on the node's hover card. |
 | Solar storm | A bolt at the upper right of a satellite the month's storm darkens, or a station whose modules it stops (`../EVENTS.md` § Solar storms). |
 
@@ -156,6 +156,21 @@ The rung draws the anchor's part of the orbital graph
 bodies, the same as the moons"*; BL-1795 (space assets orbit)). A satellite, a station or an idle
 fleet is placed on its node's orbit and advances along it with the date, as a moon does. The slot
 pips and the Lagrange diamonds stay as the node's anchors.
+
+- **The orbit.** A low or high orbit's occupants ride its ring. A Lagrange point has no ring, so its
+  occupants ride a **halo** — a fixed 26 px circle round its diamond, which moves with the moon as the
+  diamond does.
+- **The motion.** Every occupant turns counter-clockwise, as the moons do. A low orbit turns once in
+  8 days, a high orbit once in 20, a halo once in 40, each from a start angle fixed by its node, so
+  neighbouring orbits do not turn in step. The angle is a pure function of the node and the sim date:
+  a paused game holds still, and the same date draws the same sky.
+- **Order on the orbit.** Several occupants of one node keep their order and spacing along it and turn
+  together: satellites and stations from the low orbit's right equator, the high orbit's left and a
+  halo's foot; fleets from the low orbit's upper left, the high orbit's upper right and a halo's top.
+- **Hover and press follow the mark.** The target is wherever the mark is drawn this frame.
+- **What does not orbit.** A fleet landed on a surface stands beside its body, and a fleet in transit
+  draws on its segment. A satellite or station in transit rides its destination's orbit at half
+  strength, its segment ending on it. Debris stays beside its node.
 
 **Hover** a node: its name, its free slots, and the thrust cost and days from the player's home
 surface. **Hover** a satellite or station: its owner, class or role, and state. **Press** a satellite
