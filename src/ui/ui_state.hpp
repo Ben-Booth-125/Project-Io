@@ -535,6 +535,28 @@ struct military_ledger_state
     std::vector<drawn_ship_row> ship_rows;   ///< Recruit's "Your ships": each press selects it.
     std::vector<drawn_class> sea_class_rows; ///< Design's Sea rows (cls = ship_class).
     std::vector<drawn_base> ports; ///< The Sea picker's rows (`units` unused, 0).
+
+    // ── BL-1800: the Space tab (military.md § Grouped by theatre) ──
+    /// The last space Raise press: its site and hull (-1 = none). The press queues a
+    /// `raise_unit` on `space.pending`; app writes the answer to `space.message`.
+    entity_id space_raise_site = null_entity;
+    int       space_raise_hull = -1;
+    /// Published each frame the Space tab draws: one row per (site, hull) - the site
+    /// is a Launchpad building (`at_station` false) or a station (true); `x`/`y` the
+    /// Raise press, `design_x`/`design_y` the row's door onto the space design canvas.
+    struct drawn_space_raise
+    {
+        entity_id   site = null_entity;
+        bool        at_station = false;
+        int         hull = 0;
+        float       x = -1.0f, y = -1.0f, design_x = -1.0f, design_y = -1.0f;
+        bool        enabled = false;
+        float       price = 0.0f;       ///< Credits for the kit and a full tank; 0 when unpriced.
+        float       boost = 0.0f;       ///< A pad: the climb's boost; 0 at a station.
+        std::string reason;             ///< Why Raise is off; empty when live.
+    };
+    std::vector<drawn_space_raise> space_raises;
+    int space_sites = 0; ///< Candidates listed (pads plus stations with a Shipyard).
 };
 
 /// The Diplomacy ledger's view state (rail slot 8; docs/ui/ledgers/diplomacy.md):
@@ -619,10 +641,6 @@ struct space_fleet_ui_state
     bool      found_armed   = false; ///< Found base is lit: the site list shows (a toggle).
     entity_id found_tile    = null_entity; ///< The site row chosen (a toggle), null none.
 
-    /// The Design tab's Space theatre: the hull expanded in place (-1 none) and its draft.
-    int design_hull = -1;
-    std::array<uint8_t, 6> draft{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-
     // ── Published each frame; empty when the surface did not draw. ──
     struct press { std::string name; float x = -1.0f, y = -1.0f; bool enabled = false; std::string reason; };
     std::vector<press> presses;        ///< move, dock / undock, refuel, bombard, confirm_move.
@@ -665,8 +683,32 @@ struct space_fleet_ui_state
     int  subjects   = 0;     ///< Ships the orders apply to this frame.
     float preview_dv = -1.0f, preview_budget = -1.0f;
     bool  preview_ok = false;
-    std::vector<press> hull_rows;      ///< The designer's hull rows; `enabled` = a live design stands.
-    std::vector<press> design_presses; ///< The open hull's Save press.
+    std::vector<press> hull_rows;      ///< The Design tab's Space rows; `enabled` = a live design stands.
+    std::vector<press> design_presses; ///< BL-1799: the space design canvas's Save and Revert presses.
+};
+
+/// BL-1799 (military.md § The space design canvas): the space design canvas, a
+/// full-canvas takeover (`detail_surface::space_designer`, key = space_hull). A pick
+/// DRAFTS - one draft per hull, kept while the session lasts - and Save sends
+/// `set_unit_design` through `space.pending`. VIEW state, never serialised.
+struct space_designer_state
+{
+    std::array<std::array<uint8_t, 6>, 5> draft{}; ///< Per hull: an item id per slot kind, 0xFF none.
+    std::array<bool, 5> drafted{};                 ///< Per hull: a draft stands (else the live design shows).
+    int slot_open = -1;                            ///< The slot whose module list shows (a toggle), -1 none.
+    int hover_item = -1;                           ///< The module row hovered last frame: the stats preview it.
+    bool save_pressed = false;                     ///< Save was pressed: the seam's answer (`space.message`) shows.
+
+    // ── Published each frame the canvas draws; empty / -1 when it did not. ──
+    struct press { std::string name; float x = -1.0f, y = -1.0f; bool enabled = false, active = false; std::string reason; int id = -1; };
+    int   drawn_hull = -1;
+    std::vector<press> hull_tabs;   ///< The hull picker (`id` = space_hull, `active` = the one shown).
+    std::vector<press> slot_boxes;  ///< The slots drawn on the hull (`id` = space_unit_slot, `name` = fitted module).
+    std::vector<press> module_rows; ///< The open slot's modules (`id` = catalogue id, `enabled` = researched, `active` = fitted).
+    float back_x = -1.0f, back_y = -1.0f; ///< The return control.
+    bool  valid = false;            ///< The drafted design fills every slot.
+    int   changed = 0;              ///< Slots that differ from the live design.
+    float dv_empty = 0.0f, dv_laden = 0.0f, dry_mass = 0.0f, wet_mass = 0.0f, upkeep = 0.0f; ///< As drawn.
 };
 
 struct space_ledger_state
@@ -2482,6 +2524,8 @@ struct ui_state
 
     /// BL-1609: the space-unit card and the Design tab's Space theatre.
     space_fleet_ui_state fleet;
+    /// BL-1799: the space design canvas.
+    space_designer_state space_designer;
 
     /// BL-1610: the two-step survey mask as the Planetary canvas LAST DREW it —
     /// how many tiles took the mapped-not-prospected wash this frame, and how many

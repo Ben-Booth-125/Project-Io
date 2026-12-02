@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*313 entries — 89 gameplay · 46 canvas · 16 lens · 115 ledger · 47 chrome.*
+*315 entries — 89 gameplay · 46 canvas · 16 lens · 117 ledger · 47 chrome.*
 
 ---
 
@@ -3425,19 +3425,19 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** Detach part of an army to hold other ground.
 
-### `ledger.military_theatre_tab` — Military ledger (nav rail slot 7), Recruit and Design tabs: the row of theatre tabs under them, 'Land N', 'Air N' and 'Sea N', and under Design a fourth, 'Space N' - each names its theatre and counts its rows (Recruit Land: the land types shown; Recruit Air and Design Air: the six air classes; Design Land: the seven land classes; Sea: 0; Design Space: the five hulls). The active one is lit.
+### `ledger.military_theatre_tab` — Military ledger (nav rail slot 7), Recruit and Design tabs: the row of theatre tabs under them, 'Land N', 'Air N', 'Sea N' and 'Space N' - each names its theatre and counts its rows (Recruit Land: the land types shown; Recruit Air and Design Air: the six air classes; Design Land: the seven land classes; Sea: the four ship classes; Space: the five hulls). The active one is lit.
 
 **Press.** Click a theatre tab. A SELECTOR, not a toggle (ledgers/military.md § Grouped by theatre, Ben 2026-11-02): re-pressing the active tab does nothing. Each of Recruit and Design keeps its own theatre; Land by default.
 
 | Arg | Type | Meaning |
 |---|---|---|
 | `tab` | `0 Recruit, 1 Design` | The tab the theatre row sits under. |
-| `theatre` | `0 Land, 1 Air, 2 Sea, 3 Space (Design only)` | The theatre tab pressed. |
+| `theatre` | `0 Land, 1 Air, 2 Sea, 3 Space` | The theatre tab pressed. |
 
 **Valid when:**
 - The Military ledger is open (nav rail slot 7).
 
-**Expected output.** The view lists that theatre alone. Recruit's Land holds the military-base picker, the land roster and the muster queue; Recruit's Air holds the airbase picker, the six air rows and the player's wings; Recruit's Sea holds one row per completed port of your nation under a picker (the first chosen; choosing one is a target selection with no other effect), or 'No port', the four ship rows and your ships. Design's Land holds the land classes and the obsolete toggles; Design's Air the six air classes; Design's Sea reads 'Ships are not designed yet.'; Design's Space lists the five space hulls (ledger.military_space_design). No world change.
+**Expected output.** The view lists that theatre alone. Recruit's Land holds the military-base picker, the land roster and the muster queue; Recruit's Air holds the airbase picker, the six air rows and the player's wings; Recruit's Sea holds one row per completed port of your nation under a picker (the first chosen; choosing one is a target selection with no other effect), or 'No port', the four ship rows and your ships; Recruit's Space lists each Launchpad and each station with a Shipyard and the hulls each can raise (ledger.military_space_raise), or 'No Launchpad or Shipyard'. Design's Land holds the land classes and the obsolete toggles; Design's Air the six air classes; Design's Sea the four ship classes; Design's Space lists the five space hulls (ledger.military_space_design). No world change.
 
 **Reason to select.** Work one theatre at a time: the ledger column is narrow, and land and air together are long.
 
@@ -4002,22 +4002,59 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** See how each goal stands and go to it.
 
-### `ledger.military_space_design` — Military ledger (nav rail slot 7), Design tab, Space theatre: one row per hull class - Hauler, Lander, Tug, Frigate, Cruiser - with its live design's delta-v, cargo, firepower, armour and hull points, or 'No live design' (the Cruiser 'built at a Shipyard only').
+### `ledger.military_space_design` — Military ledger (nav rail slot 7), Design tab, Space theatre: one row per hull class - Hauler, Lander, Tug, Frigate, Cruiser - with its saved design's delta-v, cargo, firepower, armour and hull points, or 'No saved design' (the Cruiser 'built at a Shipyard only').
 
-**Press.** Press a hull row: a TOGGLE that expands it in place to a picker per slot (Drive, Tanks, and the hull's payload: Armament, Armour, Bay or Debris arm; items not yet researched are greyed) and a Save design press; pressing the open row folds it. Save design queues set_unit_design through apply_space_command (verb 11, cls = the hull, design = an item per slot).
+**Press.** Press a hull row: a TOGGLE that opens the space design canvas on that hull (ledger.space_design_canvas); pressing the row of the hull the canvas is open on closes it.
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull designed. |
-| `design` | `an item id per slot kind` | Every slot the hull has must hold an item that fits it. |
+| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull the canvas opens on. |
 
 **Valid when:**
 - The Military ledger is open on Design, Space theatre.
-- Save: every slot filled, and the nation holds the hull's key and every item's key (refused whole otherwise: rejected_tech_locked).
 
-**Expected output.** The hull's live design is the drafted one: units raised from now on take it (a unit keeps the design it was raised to). The row's figures update.
+**Expected output.** The canvas region shows the space design canvas on that hull; the ledger stays open beside it. No world change.
 
-**Reason to select.** Trade reach against payload and armour before raising a ship.
+**Reason to select.** Open a hull's design to trade reach against payload and armour before raising a ship.
+
+### `ledger.space_design_canvas` — The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row or a Recruit Space row's Design press. A hull picker across the top (the five hulls; one not researched is dimmed); the hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; Save design and Revert.
+
+**Press.** Press a hull in the picker: a SELECTOR that switches the canvas to that hull (re-pressing the shown hull does nothing). Press a slot box: a TOGGLE that opens that slot's module list (the lit box folds it). Press a module row: fits it in the hull's draft (a one-of-n selector; the fitted row does nothing; a module not researched is disabled and names the node that opens it). Hover a module row: the stats strip previews the design with it fitted. Save design queues set_unit_design through apply_space_command (verb 13, cls = the hull, design = an item per slot). Revert drops the hull's draft. The return control, Escape, the opening press again, or closing the Military ledger closes the canvas.
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull the canvas shows. |
+| `slot` | `0 Drive, 1 Tanks, 2 Armament, 3 Armour, 4 Bay, 5 Debris arm` | The slot box pressed; only the hull's own slots are drawn. |
+| `module` | `a catalogue item id that fits the slot and the hull` | The module row pressed. |
+
+**Valid when:**
+- The canvas is open (a Design Space row, or a Recruit Space row's Design press).
+- A module row: the nation holds the module's research key; a spectator picks nothing.
+- Save design: every slot holds a module, the nation holds the hull's key and every module's key, and the draft differs from the saved design (refused whole otherwise: rejected_tech_locked / rejected_invalid). Disabled with its reason as the tooltip.
+
+**Expected output.** A pick changes the hull's draft only: the slot box names the new module and is marked changed, and the stats strip reads the draft. Save makes the draft the hull's one saved design: units raised from now take it; a unit keeps the design it was raised to. The seam's answer shows under Save. Leaving the canvas keeps the draft for the session.
+
+**Reason to select.** Trade reach against payload and armour before raising a ship: read the delta-v empty and laden as the parts change.
+
+### `ledger.military_space_raise` — Military ledger (nav rail slot 7), Recruit tab, Space theatre: a heading per place a space unit is raised - 'Launchpad - <place>, <body>' with 'Boost banked N', then 'Station - <node>' with 'Shipyard: N of M working' - and under each a row per hull it can raise (a pad: Hauler, Lander, Tug, Frigate; a Shipyard: all five), each with a Design press, a Raise press, the cost and the boost against the pad's bank (a pad) or the propellant off the home shelf (a Shipyard), and the reason when Raise is greyed. 'No Launchpad or Shipyard' when there is none.
+
+**Press.** Press Raise on a row: queues raise_unit through apply_space_command (verb 14, cls = the hull; at a pad node_body = the pad's body; at a Shipyard subject = the station). Hover Raise: what the raise buys off the shelf (kit goods, a full tank of propellant) and the crew it draws, or why it is off. Press Design: a TOGGLE opening the space design canvas on that hull (ledger.space_design_canvas).
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `site` | `a Launchpad building id or a station id` | The heading the row sits under. |
+| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull raised. |
+
+**Valid when:**
+- The Military ledger is open on Recruit, Space theatre.
+- The hull has a saved design and the nation holds its research and every module's (else 'No saved design' / 'Not researched: <node>').
+- A pad: the hull launches from a surface; the pad is the body's working (staffed, not idled) pad; the body is not blockaded; the pad has banked the climb's boost.
+- A Shipyard: at least one of the station's Shipyards is working.
+- The shelf sells the kit and a full tank (a pad: the pad's market; a Shipyard: the home shelf), the treasury pays, and the astronaut pool holds the crew. Each failing check greys Raise with its reason.
+
+**Expected output.** The unit is raised to the hull's saved design: at a pad, idle in the body's low orbit with a full tank, the climb's boost spent off the pad; at a Shipyard, docked at the station. The kit and the tank are bought off the shelf, the crew drawn from the pool. The tab's result line reads 'Raise: done.'; a refusal is the pressed row's Raise tooltip.
+
+**Reason to select.** Put a hauler, lander, tug or warship into space where it is cheapest to raise: a moon's pad climbs for a fraction of the home world's boost.
 
 ### `ledger.military_sea_raise` — Military ledger, Recruit, Sea tab: one row per ship type with its price and a Raise press, under the port picker.
 

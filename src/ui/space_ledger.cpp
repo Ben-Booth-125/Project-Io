@@ -1,5 +1,6 @@
 #include "space_ledger.hpp"
 
+#include "space_design_canvas.hpp" // space_unit_refusal_text
 #include "circum_nodes.hpp"   // orbital_node_display_name
 #include "foldout_column.hpp"
 #include "format.hpp"
@@ -205,6 +206,15 @@ const char* verb_name(uint8_t v)
         case space_verb::move_satellite:   return "Move satellite";
         case space_verb::found_base:       return "Found base";       // BL-1601
         case space_verb::embark_colonists: return "Embark colonists"; // BL-1601
+        // BL-1609 / BL-1799 / BL-1800: the space-unit verbs.
+        case space_verb::set_unit_design:  return "Save design";
+        case space_verb::raise_unit:       return "Raise";
+        case space_verb::move_unit:        return "Move";
+        case space_verb::move_fleet:       return "Move fleet";
+        case space_verb::dock_unit:        return "Dock";
+        case space_verb::undock_unit:      return "Undock";
+        case space_verb::refuel_unit:      return "Refuel";
+        case space_verb::bombard:          return "Bombard";
     }
     return "Order";
 }
@@ -1350,6 +1360,8 @@ std::string space_outcome_text(const space_command& c, const space_command_outco
         return std::string(what) + ": refused - a satellite holds the orbit it was launched to.";
     if (v == space_verb::retask_satellite || v == space_verb::move_satellite)
         return std::string(what) + ": refused.";
+    if (space_verb_is_unit(v) && o.unit != 0xFF) // BL-1800: a space-unit verb's own refusal
+        return std::string(what) + ": refused - " + space_unit_refusal_text(o.unit);
     if (v == space_verb::found_base || v == space_verb::embark_colonists) // BL-1610
         return std::string(what) + ": refused - " + base_refusal(o.base);
     if (o.station == station_result::rejected_launch)

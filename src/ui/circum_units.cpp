@@ -1,5 +1,7 @@
 #include "circum_units.hpp"
 
+#include "space_design_canvas.hpp" // BL-1799: the Design tab's Space rows open it
+
 #include "highlight.hpp"
 #include "hover_card.hpp"
 #include "icons.hpp"
@@ -1223,32 +1225,19 @@ void draw_space_hull_designs(const world& w, ui_state& ui)
 {
     space_fleet_ui_state& f = ui.fleet;
     f.hull_rows.clear();
-    f.design_presses.clear();
     const entity_id me = player_nation(w);
     const auto& hulls = space_hull_table();
-    const auto& cat   = space_item_catalogue();
     for (std::size_t hi = 0; hi < space_hull_count; ++hi)
     {
         const space_hull h = static_cast<space_hull>(hi);
         const space_design* live = me != null_entity ? space_unit_design_of(w, me, h) : nullptr;
-        const bool open = f.design_hull == static_cast<int>(hi);
         ImGui::PushID(static_cast<int>(hi) + 0x70000);
-        // The row is the door: a toggle that expands the hull's slots in place.
-        if (ImGui::Selectable(hulls[hi].name, open))
-        {
-            if (open)
-                f.design_hull = -1;
-            else
-            {
-                f.design_hull = static_cast<int>(hi);
-                f.draft.fill(k_no_space_item);
-                if (live != nullptr)
-                    for (std::size_t s = 0; s < space_unit_slot_count; ++s)
-                        f.draft[s] = (*live)[s];
-            }
-        }
+        // BL-1799: the row is the door onto the space design canvas, a toggle - the
+        // press that opened the canvas on this hull closes it.
+        if (ImGui::Selectable(hulls[hi].name, space_designer_open_on(ui, static_cast<int>(hi))))
+            toggle_space_designer(ui, static_cast<int>(hi));
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Design the %s: one item per slot.\nItems open with far-space research.",
+            ImGui::SetTooltip("Open the %s on the space design canvas: its slots on the hull, a module per slot.",
                               hulls[hi].name);
         space_fleet_ui_state::press row;
         row.name = hulls[hi].name;
@@ -1266,80 +1255,7 @@ void draw_space_hull_designs(const world& w, ui_state& ui)
         }
         else
         {
-            ImGui::TextDisabled("No live design%s", hulls[hi].surface_launch ? "" : " - built at a Shipyard only");
-        }
-        if (open)
-        {
-            ImGui::Indent();
-            static const char* const k_slot_names[space_unit_slot_count] = {"Drive", "Tanks", "Armament",
-                                                                             "Armour", "Bay", "Debris arm"};
-            for (std::size_t s = 0; s < space_unit_slot_count; ++s)
-            {
-                if (!space_hull_has_slot(h, static_cast<space_unit_slot>(s)))
-                    continue;
-                const uint8_t cur = f.draft[s];
-                const char* cur_name = cur < cat.size() ? cat[cur].name : "(empty)";
-                ImGui::PushID(static_cast<int>(s));
-                // Leave the slot's label room at the right of a narrow ledger.
-                ImGui::SetNextItemWidth(std::max(80.0f, ImGui::GetContentRegionAvail().x
-                                                        - ImGui::CalcTextSize("Debris arm").x
-                                                        - ImGui::GetStyle().ItemInnerSpacing.x));
-                if (ImGui::BeginCombo(k_slot_names[s], cur_name)) // a selector: switches what fills the slot
-                {
-                    for (std::size_t i = 0; i < cat.size(); ++i)
-                    {
-                        const space_item& it = cat[i];
-                        if (static_cast<std::size_t>(it.slot) != s || (it.hull_mask & (1u << hi)) == 0)
-                            continue;
-                        const bool held = me != null_entity && (it.key.empty() || nation_has_mechanic(w, me, it.key));
-                        ImGui::BeginDisabled(!held);
-                        if (ImGui::Selectable(it.name, cur == i))
-                            f.draft[s] = static_cast<uint8_t>(i);
-                        ImGui::EndDisabled();
-                        if (!held && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                            ImGui::SetTooltip("Not yet researched.");
-                    }
-                    ImGui::EndCombo();
-                }
-                ImGui::PopID();
-            }
-            space_design d{};
-            for (std::size_t s = 0; s < space_unit_slot_count; ++s)
-                d[s] = f.draft[s];
-            const space_design_stats st = evaluate_space_design(h, d);
-            if (st.valid)
-                ImGui::TextDisabled("This design: " IO_DV " %.1f, cargo %.0f, firepower %.0f, armour %.0f",
-                                    static_cast<double>(st.dv_capacity), static_cast<double>(st.cargo),
-                                    static_cast<double>(st.firepower), static_cast<double>(st.armour));
-            else
-                ImGui::TextDisabled("Fill every slot to save.");
-            const bool hull_held = me != null_entity && (hulls[hi].key.empty() || nation_has_mechanic(w, me, hulls[hi].key));
-            const bool can_save = st.valid && hull_held && !ui.spectating;
-            ImGui::BeginDisabled(!can_save);
-            if (ImGui::Button("Save design"))
-            {
-                space_command c;
-                c.nation = me;
-                c.verb   = static_cast<uint8_t>(space_verb::set_unit_design);
-                c.cls    = static_cast<uint8_t>(hi);
-                for (std::size_t s = 0; s < space_unit_slot_count; ++s)
-                    c.design[s] = f.draft[s];
-                ui.space.pending.push_back(c);
-            }
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip(!hull_held ? "This hull is not yet researched."
-                                  : !st.valid ? "Every slot must hold an item." : "Make this the hull's live design.");
-            space_fleet_ui_state::press save;
-            save.name = "save";
-            save.x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
-            save.y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
-            save.enabled = can_save;
-            save.reason = !hull_held ? "hull not researched" : !st.valid ? "a slot is empty" : "";
-            f.design_presses.push_back(save);
-            if (!ui.space.message.empty())
-                ImGui::TextWrapped("%s", ui.space.message.c_str());
-            ImGui::Unindent();
+            ImGui::TextDisabled("No saved design%s", hulls[hi].surface_launch ? "" : " - built at a Shipyard only");
         }
         ImGui::PopID();
         ImGui::Spacing();
