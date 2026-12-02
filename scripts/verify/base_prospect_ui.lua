@@ -148,8 +148,15 @@ verify.expect(not bc.found_armed and #bc.sites == 0, "re-pressing the lit Found 
 
 press = presses()
 verify.click(press.found_base.x, press.found_base.y)
-verify.frames(2)
+verify.frames(3)
 bc = verify.base_card()
+-- BL-1797 (moon base siting): lit, Found base opens the moon's surface canvas with
+-- the candidate sites drawn on it, one per fully prospected, unheld province.
+print(string.format("base_prospect_ui: the canvas draws %d candidate provinces (%d hexes) for %d site rows",
+    bc.canvas_candidates, bc.canvas_candidate_tiles, #bc.sites))
+verify.expect(bc.canvas_candidates == #bc.sites and bc.canvas_candidate_tiles > 0,
+    "Found base opens the surface canvas with every candidate site drawn")
+verify.capture("base_prospect_candidates")
 local site = bc.sites[1]
 if site == nil then return end
 for i = 1, math.min(4, #bc.sites) do

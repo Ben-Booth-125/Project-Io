@@ -157,7 +157,7 @@ readable. Only fully prospected provinces are candidates.
 
 **Ground off-world is held, built and taken as ground at home is** (`../generation/PROVINCES.md`).
 **The first base on a body claims its province; the rest stay neutral** (Ben, 2026-12-02, NR-1283).
-A body with no provinces is partitioned when the first base lands on it. That base's nation holds the
+A body with no provinces is partitioned when it is first prospected. The first base's nation holds the
 province the base stands in. Every other province stays neutral: any nation may prospect it, and a
 later base, of any nation, claims the province it stands in.
 

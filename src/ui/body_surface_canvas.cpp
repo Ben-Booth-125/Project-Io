@@ -3792,6 +3792,36 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             {tit->second.grid_x, tit->second.grid_y, rt.side});
     }
 
+    // BL-1797 (moon base siting; NATIONS.md § Off-world bases): while the selected
+    // Lander's Found base is lit and this is the body it landed on, the CANDIDATE
+    // SITES draw here - every province the player has fully prospected that no
+    // nation holds (offworld_base_candidates, the card's own list), washed, with its
+    // site tile ringed; the chosen site's province brighter. Prospected ground reads
+    // its deposits (prospect_view.hpp), so the Resource lens shows what each holds.
+    std::map<uint32_t, entity_id> found_sites; // province -> its site tile
+    uint32_t found_chosen_pid = 0;
+    state.fleet.candidate_provinces_drawn = -1;
+    state.fleet.candidate_tiles_drawn     = 0;
+    if (state.fleet.found_armed && state.fleet.unit == state.selected_entity)
+        if (const auto uit = w.space_units.find(state.fleet.unit);
+            uit != w.space_units.end() && uit->second.owner == player_nation(w)
+            && uit->second.state == space_unit_state::landed
+            && uit->second.node.kind == orbital_node_kind::surface && uit->second.node.body == state.active_body)
+        {
+            for (const offworld_base_site& s : offworld_base_candidates(w, player_nation(w), state.active_body))
+            {
+                found_sites[s.province] = s.tile;
+                if (s.tile == state.fleet.found_tile)
+                    found_chosen_pid = s.province;
+            }
+            state.fleet.candidate_provinces_drawn = static_cast<int>(found_sites.size());
+        }
+    // BL-1797: off the home world a nation's ground is lit at every zoom (a moon
+    // never zooms out far enough for the far map's nation hue), so a base's
+    // territory reads at the body's full zoom-out. Plain canvas only.
+    const bool light_offworld_territory = state.overlay == overlay_mode::none
+                                       && state.active_body != w.home_body;
+
     // Scarcity lens pre-pass (BL-018): a market-level field, not a per-tile one.
     // Scarcity is driven by **supply shortfall** — how much demand outran supply
     // last tick for the selected good, per market (independent of price). Each
@@ -7519,6 +7549,26 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 }
             }
 
+            // BL-1797: a nation's ground off the home world, lit in its colour.
+            if (light_offworld_territory && revealed)
+                if (const auto nit = w.tile_to_nation.find(id);
+                    nit != w.tile_to_nation.end() && nit->second != null_entity)
+                    dl->AddConvexPolyFilled(verts, 6, with_alpha(palette::nation_colour(nit->second), 0.35f));
+
+            // BL-1797: THE CANDIDATE SITES of an armed Found base (resolved above).
+            if (!found_sites.empty() && revealed)
+                if (const uint32_t fpid = w.provinces.province_of(id); fpid != 0)
+                    if (const auto fs = found_sites.find(fpid); fs != found_sites.end())
+                    {
+                        const bool chosen = fpid == found_chosen_pid;
+                        dl->AddConvexPolyFilled(verts, 6, chosen ? IM_COL32(140, 220, 160, 90)
+                                                                 : IM_COL32(140, 220, 160, 40));
+                        if (fs->second == id)
+                            dl->AddPolyline(verts, 6, chosen ? palette::selection : IM_COL32(150, 235, 170, 255),
+                                            ImDrawFlags_Closed, chosen ? 3.0f : 2.0f);
+                        ++state.fleet.candidate_tiles_drawn;
+                    }
+
             // THE NO-LOGISTICS FLAG (Ben, 2026-10-25): a site the chosen building
             // could take but no Logistic Point source reaches carries the struck
             // truck, so the amber wash is never the only channel saying it. Only
@@ -9985,6 +10035,17 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             {
                 state.pending_march_dest_tile = hovered_tile;
             }
+        }
+        else if (state.fleet.candidate_provinces_drawn >= 0)
+        {
+            // BL-1797 (moon base siting): AN ARMED FOUND BASE claims the click, as the
+            // march pick does. A press on a candidate province picks its site (a
+            // toggle: the chosen one un-picks), for the card's Confirm found base; a
+            // press anywhere else does nothing and leaves the Lander selected, so the
+            // card stays up. Found base on the card disarms.
+            const uint32_t fpid = hovered_tile != null_entity ? w.provinces.province_of(hovered_tile) : 0u;
+            if (const auto fs = found_sites.find(fpid); fpid != 0 && fs != found_sites.end())
+                state.fleet.found_tile = state.fleet.found_tile == fs->second ? null_entity : fs->second;
         }
         else if (site_active && site_f.armed)
         {
