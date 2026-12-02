@@ -401,6 +401,10 @@ space_command_outcome apply_space_command(world& w, const recipe_registry& reg, 
     if (o.result != space_command_result::applied)
         return o;
     const space_verb v = static_cast<space_verb>(c.verb);
+    // BL-1787: a satellite holds its orbit, so a move is refused now, never queued
+    // to be refused later. (A move queued in an old save is dropped as it lands.)
+    if (v == space_verb::move_satellite)
+        return execute(w, reg, c);
     if (space_verb_delayed(v) && !space_node_covered(w, c.nation, target_node(w, c)))
     {
         if (w.space_orders.size() >= k_space_orders_max || w.next_space_order_id == UINT32_MAX)

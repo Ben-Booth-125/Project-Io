@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*315 entries — 90 gameplay · 47 canvas · 16 lens · 115 ledger · 47 chrome.*
+*314 entries — 89 gameplay · 47 canvas · 16 lens · 115 ledger · 47 chrome.*
 
 ---
 
@@ -1319,26 +1319,6 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Expected output.** applied: the satellite's role changes, free. Or queued outside coverage.
 
 **Reason to select.** Repurpose a satellite already in a scarce slot.
-
-### `gameplay.space_move_satellite` — No UI surface yet: the Space ledger offers no satellite Move. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
-
-**Press.** In-process: apply_space_command({nation, verb=10 move_satellite, subject=satellite, node_body, node_kind}).
-
-| Arg | Type | Meaning |
-|---|---|---|
-| `subject` | `entity_id (space asset)` | The nation's own active satellite. |
-| `node_body` | `entity_id (body)` | The body whose orbital node is named. Never the star. |
-| `node_kind` | `uint8 orbital_node_kind` | 0 surface, 1 low orbit, 2 high orbit, 3 L1, 4 L2, 5 L4, 6 L5 (an L-point keyed on the pair's smaller body). |
-
-**Valid when:**
-- The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
-- The satellite is active (in place and paid); the node is an orbital node other than its own, with a free slot.
-- Rocketry is held; the home shelf holds the path's propellant (from where the satellite sits) and the treasury pays it plus the thrust credits — no Launchpad, no components, no base credits.
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
-
-**Expected output.** applied: the satellite is in transit to the new node for the path's months; its old slot frees at once and the new one is held. Or queued outside coverage.
-
-**Reason to select.** Shift a satellite to a node where its role serves better, or out of a crowded orbit.
 
 ### `gameplay.space_load_cargo` — No UI surface yet (the circumplanetary canvas's fleet controls are the UI lane's). In-process: src/world/space_convoy.hpp, the space-unit seam beside order_space_unit / refuel_space_unit. Not on apply_space_command or the --serve / MCP transport yet (a SPACE line beside COMMAND is owed).
 

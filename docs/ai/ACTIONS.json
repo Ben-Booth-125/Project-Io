@@ -23,7 +23,8 @@
   "controls that were never on the command seam by design.",
   "",
   "THE PRE-GAME WIZARD IS OUT OF SCOPE (Ben, 2026-09-09, ruling on NR-804). The startup wizard - its rounds, per-round Reroll, Next and Begin - gets no entries here and no startup.* family. The dictionary exists for an agent playing the game, and nobody plays the wizard; a startup family would be inventory with no reader. The \"any control change updates its entry\" rule above does not reach it. Stated rather than left silent because the silence is what made it a question.",
-  "THE MENU'S SEED AND RESOURCES ENTRIES ARE RETIRED (BL-1279, 2026-10-13). chrome.menu_set_seed, chrome.menu_roll_seed, chrome.menu_copy_seed and chrome.menu_set_abundance named controls that moved from the main menu to the wizard's setup round with the nation targets (STARTUP.md section Rounds, Ben 2026-10-11). The pre-game wizard is out of scope here (the ruling above), so they are removed rather than re-homed, and no entry is added for the setup round's controls."
+  "THE MENU'S SEED AND RESOURCES ENTRIES ARE RETIRED (BL-1279, 2026-10-13). chrome.menu_set_seed, chrome.menu_roll_seed, chrome.menu_copy_seed and chrome.menu_set_abundance named controls that moved from the main menu to the wizard's setup round with the nation targets (STARTUP.md section Rounds, Ben 2026-10-11). The pre-game wizard is out of scope here (the ruling above), so they are removed rather than re-homed, and no entry is added for the setup round's controls.",
+  "THE SATELLITE MOVE ENTRY IS RETIRED (BL-1787, 2026-12-02). gameplay.space_move_satellite is removed: a satellite holds the orbit it is launched to and is never moved (SPACE_ASSETS.md section Satellites; Ben, 2026-12-02). The seam keeps verb 10 (append-only, saved) and refuses it whole, satellite = rejected_fixed_orbit; no agent should issue it."
  ],
  "entries": [
   {
@@ -4992,37 +4993,6 @@
    ],
    "expected_output": "applied: the satellite's role changes, free. Or queued outside coverage.",
    "reason_to_select": "Repurpose a satellite already in a scarce slot."
-  },
-  {
-   "id": "gameplay.space_move_satellite",
-   "family": "gameplay",
-   "surface": "No UI surface yet: the Space ledger offers no satellite Move. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).",
-   "press": "In-process: apply_space_command({nation, verb=10 move_satellite, subject=satellite, node_body, node_kind}).",
-   "args": [
-    {
-     "name": "subject",
-     "type": "entity_id (space asset)",
-     "meaning": "The nation's own active satellite."
-    },
-    {
-     "name": "node_body",
-     "type": "entity_id (body)",
-     "meaning": "The body whose orbital node is named. Never the star."
-    },
-    {
-     "name": "node_kind",
-     "type": "uint8 orbital_node_kind",
-     "meaning": "0 surface, 1 low orbit, 2 high orbit, 3 L1, 4 L2, 5 L4, 6 L5 (an L-point keyed on the pair's smaller body)."
-    }
-   ],
-   "preconditions": [
-    "The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.",
-    "The satellite is active (in place and paid); the node is an orbital node other than its own, with a free slot.",
-    "Rocketry is held; the home shelf holds the path's propellant (from where the satellite sits) and the treasury pays it plus the thrust credits — no Launchpad, no components, no base credits.",
-    "SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once."
-   ],
-   "expected_output": "applied: the satellite is in transit to the new node for the path's months; its old slot frees at once and the new one is held. Or queued outside coverage.",
-   "reason_to_select": "Shift a satellite to a node where its role serves better, or out of a crowded orbit."
   },
   {
    "id": "gameplay.space_load_cargo",
