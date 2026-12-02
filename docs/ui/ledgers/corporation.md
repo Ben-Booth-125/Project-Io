@@ -36,10 +36,13 @@ nation fields units.
 **The chart is two horizontal bars sharing a left edge (Ben, 2026-11-05).** Earnings on top — what the nation's
 buildings sold, plus the tariff and the tax that return to the treasury (`NATIONS.md` § 2); every
 outflow of the nation's monthly return stacked on the bar below — **Inputs, Maintenance, Wages,
-Upkeep** — each segment its own shade, naming itself and its figure on hover. **Upkeep** is the
-garrison's pay and the space assets' upkeep (Ben, 2026-11-07). It keeps its own segment rather than
-folding into Wages because a standing cost buried inside Wages is a term nobody can tune against: the
-player cuts it by disbanding a unit or letting an asset go, not by the labour dial. The former
+Upkeep, Space** — each segment its own shade, naming itself and its figure on hover. **Upkeep** is the
+garrison's pay (Ben, 2026-11-07). It keeps its own segment rather than folding into Wages because a
+standing cost buried inside Wages is a term nobody can tune against: the player cuts it by disbanding
+a unit, not by the labour dial. **Space** is the space assets' upkeep — satellites, rovers, crewed
+missions, stations — drawn out of the return's `upkeep` for the same reason (BL-1790, space upkeep
+line; `FINANCE.md` § Surfaces): the player cuts it by letting an asset go. Its hover lists each
+class's monthly sum. The former
 **Interest**, **Levies** and **Subsidies** segments have no subject (Ben, 2026-10-23): a nation
 never runs into debt, the extraction levy retired, and no nation pays another's industry.
 

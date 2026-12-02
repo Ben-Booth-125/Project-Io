@@ -75,6 +75,18 @@ struct corp_rollups
     /// read off `nation_component::research_unbooked` between ticks.
     float research = 0.0f;
 
+    /// BL-1790 (FINANCE.md § The monthly return): the space part of `budget.upkeep`,
+    /// derived per asset at draw time — what each ACTIVE satellite, rover or crewed
+    /// mission (`space_assets`) and each active station part (`space_stations`) paid
+    /// this month. `space_assets + space_stations` never exceeds `budget.upkeep`; the
+    /// Balance card draws it as its own Space segment and the rest as Upkeep.
+    /// `space_units` is what the nation's space units paid: a treasury debit the
+    /// return does not book, so it is named on the Space hover card and charted nowhere.
+    float space_assets   = 0.0f;
+    float space_stations = 0.0f;
+    float space_units    = 0.0f;
+    float space_booked() const { return space_assets + space_stations; }
+
     /// The quarter's net: the budget's, plus a nation's tax income, less its research.
     float net() const { return budget.net() + tax_income - research; }
 };
@@ -98,7 +110,7 @@ struct balance_columns
     std::size_t           earning_count = 0;
 
     /// Every outflow `corp_budget::net()` subtracts, each its own segment.
-    charts::stack_segment expenses[8]{}; // BL-1335: + Taxes; BL-1539: + Research
+    charts::stack_segment expenses[9]{}; // BL-1335: + Taxes; BL-1539: + Research; BL-1790: + Space
     std::size_t           expense_count = 0;
 
     /// Sum of the drawn expense segments — the quarter's real expenditure.
@@ -114,8 +126,11 @@ struct balance_columns
 /// Build the Balance card's columns from a measured quarter. Pure. @p refunds is
 /// the quarter's return's `refunds` (BL-1215), drawn as its own earnings segment
 /// when positive and absent otherwise. @p research (BL-1539) likewise, on the expense side.
+/// @p space (BL-1790) is the space part of `b.upkeep`: drawn as its own Space segment, with
+/// @p space_detail as its hover lines, and taken out of Upkeep so the column still totals.
 balance_columns build_balance_columns(const corp_budget& b, float refunds = 0.0f,
-                                      float tax_income = 0.0f, float research = 0.0f);
+                                      float tax_income = 0.0f, float research = 0.0f,
+                                      float space = 0.0f, const char* space_detail = nullptr);
 
 /// How many cards the ledger draws. One; exposed so a check can assert that
 /// rather than trusting a comment.

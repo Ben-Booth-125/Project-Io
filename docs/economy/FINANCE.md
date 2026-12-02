@@ -402,6 +402,12 @@ an idle producer leaving the shelf is what clears a glut.
 
 - **Budget ledger** — the itemised flow breakdown, the player's nation only
   (`src/ui/balance_ledger.cpp`, `economy_panel.cpp`).
+- **Nation overview** — the Balance card's two bars, earnings against expenses, one segment per
+  flow of the return. **Space** is its own expense line (BL-1790, space upkeep line): the monthly
+  upkeep of the nation's satellites, rovers and crewed missions, and of its stations' cores and
+  modules, which the return books inside `upkeep`. The bar draws it apart and takes it out of
+  Upkeep, which then reads as the garrison's pay, so the column still totals. Its hover card lists
+  each class's monthly sum, and names what the nation's space units pay.
 - **Header** — the RUNWAY read ("how long until the treasury runs dry", BL-177 runway) shows only
   while the net is negative — a growing treasury has no runway to run out. See `docs/ui/HEADER.md`.
 - **Per-building profitability** — unit economics per building via
