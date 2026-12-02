@@ -9578,7 +9578,7 @@
     },
     {
      "id": "R3",
-     "text": "BL-1781: the header, nav rail, fold-out ledgers, Selection element, time panel, minimap and comms dock each draw the frame and lay out in its well, with no content lost to clipping at UI scales 0.75, 1.0 and 1.25; every rail slot, a Selection press, the time controls and the minimap still answer a live click.",
+     "text": "BL-1781: the header, nav rail, fold-out ledgers, Selection element, time panel and minimap each draw the frame and lay out in its well, with no content lost to clipping at UI scales 0.75, 1.0 and 1.25; every rail slot, a Selection press, the time controls and the minimap still answer a live click.",
      "kind": "visual",
      "status": "pending",
      "evidence": ""

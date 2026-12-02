@@ -18,7 +18,7 @@ the exploration that led here is `design/GLOBAL_STYLE_SHEET.md` § Shell chrome 
 ## 1. Which surfaces take the frame
 
 Every shell panel: the header strip, the nav rail, the fold-out ledgers, the Selection
-element, the time panel, the minimap, the comms dock, and the hover cards (in the card form,
+element, the time panel, the minimap, and the hover cards (in the card form,
 § 2.6). A full-canvas takeover (the tech tree) sits inside the canvas rect and draws its own
 background (§ 6); its own cards take the card form.
 

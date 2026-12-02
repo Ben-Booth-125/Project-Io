@@ -28,7 +28,10 @@ void draw_hover_card(ImVec2 anchor,
     // Pinned to the anchor the card was summoned at, NOT the live cursor
     // (BL-228): a card that slides with the pointer cannot be read to the end of
     // a line, and offers nowhere to move the pointer TO in order to dismiss it.
-    const ImVec2 pos = { anchor.x + ui::px(4.0f), anchor.y - kYOffset };
+    // Kept on screen: a card near the right edge shifts left rather than spilling off.
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float right = vp->WorkPos.x + vp->WorkSize.x;
+    const ImVec2 pos = { std::min(anchor.x + ui::px(4.0f), right - kWidth), anchor.y - kYOffset };
 
     ImGui::SetNextWindowPos(pos, ImGuiCond_Always, {0.0f, 1.0f});
     ImGui::SetNextWindowSize({ kWidth, 0.0f }); // 0 height = auto

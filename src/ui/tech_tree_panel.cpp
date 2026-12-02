@@ -807,8 +807,8 @@ advantage_row row_of(const Effect& e)
     }
     advantage_row r = split_prose(e.what != nullptr && e.what[0] != '\0' ? e.what : pretty_key(e.target));
     r.unread = kind == dg::effect_kind::unread;
-    if (r.figure.empty())
-        r.figure = r.unread ? "\xC2\xB7" : "+"; // a mechanic or unlock opens; an unread row is prose
+    if (r.figure.empty() && r.unread)
+        r.figure = "\xC2\xB7"; // an unread row is prose; a mechanic has no figure (STYLE.md § 7)
     return r;
 }
 
@@ -845,10 +845,7 @@ std::vector<advantage_row> rows_of(const Effects& effects, int begin, int end, c
             part.erase(part.begin());
         if (!part.empty())
         {
-            advantage_row r = split_prose(part);
-            if (r.figure.empty())
-                r.figure = "+";
-            rows.push_back(r);
+            rows.push_back(split_prose(part));
         }
         pos = end_at + 1;
     }
@@ -2465,8 +2462,13 @@ void draw_tech_tree_panel(const world& w, const research_params& p, ui_state& s)
     const bool canvas_hovered = ImGui::IsWindowHovered();
 
     // --- BL-1613: the age switch, then the age's tree
+    // The tabs draw in the top channel and the tree in the one under it, so the basin's
+    // opaque plates (STYLE.md § 6) sit beneath the tabs rather than over them.
+    dl->ChannelsSplit(2);
+    dl->ChannelsSetCurrent(1);
     const int age_before = s.tech_tree_age;
     draw_age_tabs(w, p, s, canvas);
+    dl->ChannelsSetCurrent(0);
     if (s.tech_tree_age != age_before)
     {
         // A different tree: its own camera and no hover carried across.
@@ -2493,6 +2495,7 @@ void draw_tech_tree_panel(const world& w, const research_params& p, ui_state& s)
     }
     const nation_view v = view_of(w);
 
+    dl->ChannelsMerge();
     ImGui::End();
 
     // --- the shared hover card: glance, then stick (TOOLTIP.md § The model)

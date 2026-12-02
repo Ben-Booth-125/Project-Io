@@ -10305,8 +10305,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         ImGui_ImplSDLRenderer3_Shutdown();
         ImGui_ImplSDL3_Shutdown();
         ImGui::DestroyContext();
-        ImGui::CreateContext();
-        ImGui::StyleColorsDark();
+        ImGui::CreateContext(); // the chrome theme comes from apply_ui_scale below
         ImGui_ImplSDL3_InitForSDLRenderer(m_window, m_renderer);
         ImGui_ImplSDLRenderer3_Init(m_renderer);
         // BL-1495: every script starts at 12 px, the smallest fit, so a check holds
