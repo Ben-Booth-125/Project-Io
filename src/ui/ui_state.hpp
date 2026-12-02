@@ -604,7 +604,11 @@ struct space_fleet_ui_state
 {
     entity_id unit = null_entity;   ///< The unit the armed state belongs to.
     bool      move_armed    = false; ///< Move is lit: the destination list shows (a toggle).
-    bool      move_fleet    = false; ///< "Whole fleet": the move takes every unit of the fleet.
+    // BL-1794 (SELECTION.md § The space-unit element): the fleet card. An order applies
+    // to the ticked ships, or to the whole fleet when none is ticked.
+    entity_id fleet_lead = null_entity; ///< The fleet the ticks belong to (its lowest id).
+    entity_id ship_card  = null_entity; ///< A ship's own card, opened from its fleet row; null = the fleet card.
+    std::vector<entity_id> ticks;       ///< The ticked ships, in press order.
     bool      dest_set      = false; ///< A destination row is chosen (a toggle).
     entity_id dest_body     = null_entity;
     int       dest_kind     = 1;
@@ -648,6 +652,17 @@ struct space_fleet_ui_state
         bool  affordable = false, chosen = false;
     };
     std::vector<dest_row> dest_rows;
+    /// BL-1794: the fleet card's ship rows as drawn - the unit, its name's centre (the
+    /// door to its card), its tick box's centre, whether ticked. Empty on a ship's card.
+    struct ship_row
+    {
+        entity_id unit = null_entity;
+        float x = -1.0f, y = -1.0f, tick_x = -1.0f, tick_y = -1.0f;
+        bool  ticked = false;
+    };
+    std::vector<ship_row> ship_rows;
+    bool fleet_view = false; ///< The fleet card drew (not a ship's own card).
+    int  subjects   = 0;     ///< Ships the orders apply to this frame.
     float preview_dv = -1.0f, preview_budget = -1.0f;
     bool  preview_ok = false;
     std::vector<press> hull_rows;      ///< The designer's hull rows; `enabled` = a live design stands.

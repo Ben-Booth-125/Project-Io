@@ -1421,7 +1421,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_embark_colonists` — The Selection band's space-unit card for the player's own Lander with passenger berths (SELECTION.md § The space-unit element): the Embark colonists press, the count slider and Confirm embark. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam; the verb is offworld_base.hpp's. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
-**Press.** Press Embark colonists: a TOGGLE - lit, it shows the count (thousands, a berth each; every free berth by default) and Confirm embark <n> thousand; pressing it again while lit disarms it. Greyed with its reason where boarding cannot happen: not at the home body (idle in its low orbit, or landed), no staffed Launchpad there, or every berth taken. The summary reads 'Colonists: n thousand of b berths'. In-process: apply_space_command({nation, verb=12 embark_colonists, subject=lander, slot=colonists}). A refusal answers on the card's message line with the verb's reason.
+**Press.** Press Embark colonists: a TOGGLE - lit, it shows the count (thousands, a berth each; every free berth by default) and Confirm embark <n> thousand; pressing it again while lit disarms it. Greyed with its reason where boarding cannot happen: not at the home body (idle in its low orbit, or landed), no staffed Launchpad there, or every berth taken. The summary reads 'Colonists: n thousand of b berths'. On the fleet card it takes the Landers among the ticked ships, or among the whole fleet when none is ticked: the count runs to their free berths together, and Confirm fills them in ascending id, one command per Lander. In-process: apply_space_command({nation, verb=12 embark_colonists, subject=lander, slot=colonists}). A refusal answers on the card's message line with the verb's reason.
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1458,9 +1458,9 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Open ground on another body: build, extract and trade there as at home.
 
-### `gameplay.space_unit_move` — The Selection band's space-unit card (SELECTION.md § The space-unit element): the Move press, the 'Whole fleet' tick, the destination list, the 'Move costs delta-v x of y' line and Confirm move.
+### `gameplay.space_unit_move` — The Selection band's space-unit card (SELECTION.md § The space-unit element): the Move press, the fleet card's ship tick boxes, the destination list, the 'Move costs delta-v x of y' line and Confirm move.
 
-**Press.** Press Move: a TOGGLE - lit, it lists every node the unit can be sent to with the path's delta-v and days (greyed '(over budget)' where the budget cannot pay); pressing it again while lit disarms it. Press a destination row (a toggle: the chosen row un-picks) to see the move's delta-v against the budget, then Confirm move. Tick 'Whole fleet' to send every unit of the fleet, held to the weakest budget. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb move_unit (13) or move_fleet (14), subject = the unit, node = the destination.
+**Press.** Press Move: a TOGGLE - lit, it lists every node the unit can be sent to with the path's delta-v and days (greyed '(over budget)' where the budget cannot pay); pressing it again while lit disarms it. Press a destination row (a toggle: the chosen row un-picks) to see the move's delta-v against the budget, then Confirm move. On the fleet card the move takes the ticked ships, or the whole fleet when none is ticked: the whole fleet goes as one move_fleet; ticked ships go as one move_unit each; either way the list and the preview are held to the weakest budget among them. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb move_unit (13) or move_fleet (14), subject = the unit, node = the destination.
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1477,7 +1477,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_unit_dock` — The Selection band's space-unit card: the Dock press (Undock while docked).
 
-**Press.** Press Dock to berth the unit at the player's station at its node; press Undock to release a docked unit. One-shot verbs, not toggles: the card's state line says which it is. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb dock_unit (15), target = the station; undock_unit (16).
+**Press.** Press Dock to berth the unit at the player's station at its node; press Undock to release a docked unit. One-shot verbs, not toggles: the card's state line says which it is. On the fleet card they take the ticked ships, or the whole fleet when none is ticked, one command per ship: Undock shows when every one of them is docked, else Dock berths those that are not. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb dock_unit (15), target = the station; undock_unit (16).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1494,7 +1494,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_unit_refuel` — The Selection band's space-unit card: the Refuel press.
 
-**Press.** Press Refuel. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb refuel_unit (17).
+**Press.** Press Refuel. On the fleet card it takes the ticked ships, or the whole fleet when none is ticked, one command per ship. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb refuel_unit (17).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1510,7 +1510,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_unit_bombard` — The Selection band's space-unit card: the Bombard press and its list of hostile ground below.
 
-**Press.** Press Bombard: a TOGGLE - lit, it lists the hostile ground on the body below ('<Nation> ground: <building>'); press a row to set the standing order. While an order stands the button stays lit, and pressing it lifts the order. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb bombard (18), target_kind 1 (province), target = the province; clear = lift.
+**Press.** Press Bombard: a TOGGLE - lit, it lists the hostile ground on the body below ('<Nation> ground: <building>'); press a row to set the standing order. While an order stands the button stays lit, and pressing it lifts the order. On the fleet card it takes the ticked ships, or the whole fleet when none is ticked: a row sets the order on each of them armed with orbital missiles, and the lit press lifts every standing order among them. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb bombard (18), target_kind 1 (province), target = the province; clear = lift.
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -2329,7 +2329,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - In-game with the Circumplanetary or Solar rung primary.
 - Every nation's space units draw, the player's and rivals' alike.
 
-**Expected output.** Hover: the shared hover card - the hull ('Frigate'), the owner nation in its colour, the node (or the node it left and the one it is bound for, with the days to go), the delta-v budget against its capacity, propellant, hull points, cargo, firepower and armour, and a standing bombard order. Press: the lead unit becomes the selection, its mark is ringed, and the Selection band shows the same summary, the fleet's units as rows (a row selects that unit), and - for the player's own unit - its orders. No world change.
+**Expected output.** Hover: the shared hover card - the hull ('Frigate'), the owner nation in its colour, the node (or the node it left and the one it is bound for, with the days to go), the delta-v budget against its capacity, propellant, hull points, cargo, firepower and armour, and a standing bombard order. Press: the lead unit becomes the selection and its mark is ringed. A fleet of more than one opens the FLEET CARD (SELECTION.md § The space-unit element): a header (the lead's hull, the owner, 'N ships', the node or the transit, and '>' go to the body's Circumplanetary rung); the fleet mark drawn large; the fleet's stat grid, each stat its mean with its range beneath; one row per ship with a tick box, its hull, its delta-v as a bar against a full tank, propellant, hull points and cargo - a row's name opens that ship's own card, whose '< Fleet' press leads back; and, for the player's own fleet, the orders column, which applies to the ticked ships or to the whole fleet when none is ticked. A single ship's card shows the same summary as the hover card and its orders beside it. No world change.
 
 **Reason to select.** See whose ships are where, how far each can still go, and pick one up to order it.
 
