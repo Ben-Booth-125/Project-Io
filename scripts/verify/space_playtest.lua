@@ -22,9 +22,17 @@
 --                         lander (with a base kit) landed on it; a passenger lander idle in
 --                         home low orbit.
 --
+-- BL-1791 (space playtest economy) then makes it a programme that runs: space_economy_fixture
+-- banks the pads, crews to the astronaut cap, fits the station a Dock, a Fuel depot, Power,
+-- Habitation and Life support through the real fit verb, refits every hull to its best
+-- researched drive and tanks (Frigates at half tank), stands the space industry on admitted
+-- ground by the capital and stocks its shelf. The world then runs a year through the day loop
+-- (opening 1999, saved on 2000 Jan 1st), so prices, the pad intake and the module launches are
+-- live, and the pads are re-banked before the save.
+--
 -- A mock, not a history: the year names the calendar only, and nothing here ran forty years.
 
-local SEED, EPOCH, ES_RING = 0, 2000, 3
+local SEED, EPOCH, ES_RING, RUN_DAYS = 0, 1999, 3, 365 -- 1999 + 365 days opens on 2000 Jan 1st
 
 verify.new_world(SEED, EPOCH)
 verify.fold_world()
@@ -53,7 +61,17 @@ print(string.format("space_playtest: moon base kit staged %s on %s", tostring(bp
 assert((ns.satellites or 0) > 0 and (fl.units or 0) > 0 and bp.staged,
        "a space fixture staged nothing")
 
+local ec = verify.space_economy_fixture()
+print(string.format("space_playtest: economy - modules %d, designs %d, units refit %d, plants %d, pads %d, astronauts %d",
+                    ec.modules or 0, ec.designs or 0, ec.units or 0, ec.plants or 0, ec.pads or 0, ec.astronauts or 0))
+assert(ec.ok, "space_economy_fixture refused")
+
+local ran = verify.day_step(RUN_DAYS)
+print(string.format("space_playtest: ran %d days", ran))
+print(string.format("space_playtest: pads re-banked %d", verify.bank_pads()))
+
 assert(verify.save("space_playtest.iosave"), "save failed")
+assert(verify.load("space_playtest.iosave"), "the save does not load back")
 print("space_playtest: saved space_playtest.iosave")
 
 -- Two frames for the record: the home rung and the solar rung.

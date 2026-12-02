@@ -1962,6 +1962,17 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             ui::battle_viewer_note_dispatches(m_ui, day_dispatches);
             SDL_PumpEvents(); // heartbeat, as econ_step's
         }
+        // The clock walks with the days (BL-1791): the save's envelope and the time
+        // panel read the sim loop's day tick, not the world's, so a script that ran a
+        // year and saved opened a year early. Speed stays as it is.
+        {
+            const uint64_t d0 = m_sim_loop.day_tick();
+            const uint64_t d1 = d0 + static_cast<uint64_t>(advanced);
+            const uint64_t e  = static_cast<uint64_t>(sim_loop::econ_tick_days);
+            m_sim_loop.restore(m_sim_loop.sim_tick() + static_cast<uint64_t>(advanced) * sim_loop::sim_ticks_per_day,
+                               d1, m_sim_loop.econ_tick() + (d1 / e - d0 / e),
+                               m_sim_loop.elapsed_days() + advanced, m_sim_loop.speed());
+        }
         return advanced;
     });
 
@@ -9717,6 +9728,215 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             const bool site  = opts ? opts->get_or("site", false) : false;
             return static_cast<unsigned>(stage_one(tile, kind, detail.value_or(""), rival, site));
         });
+
+    // BL-1791 (space playtest economy): a verify-only STAGING fixture that turns the
+    // space fixtures' staged programme into one a player can run. On the player
+    // nation: every Launchpad's boost banked to the cap; astronauts at the cap; the
+    // first station fitted, through fit_station_module, with a Dock (edge), a Fuel
+    // depot, Power, Habitation and Life support; every hull's design re-fitted to its
+    // best researched drive and tanks (payload slots keep their item), and every
+    // standing unit refitted the same way - Frigates at half tank so Refuel has work;
+    // the space industry stood on admitted ground nearest the capital (propellant,
+    // spacecraft assembly, refining, alloys, electronics, steel); the home shelf of
+    // their inputs and outputs stocked deep; the treasury floored at 20M. Returns
+    // counts only.
+    v.set_function("space_economy_fixture", [this, stage_one](sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        sol::table out = lua.create_table();
+        out["ok"] = false;
+        const entity_id pn  = player_nation(m_world);
+        const auto      nit = m_world.nations.find(pn);
+        if (nit == m_world.nations.end())
+            return out;
+        nation_component& nc = nit->second;
+        const space_asset_params sp{};
+        const station_params     stp{};
+        nc.treasury = std::max(nc.treasury, 2.0e7f);
+
+        const auto bank_pads = [&]() {
+            int pads = 0;
+            for (const entity_id b : nc.state_assets)
+                if (auto bit = m_world.buildings.find(b);
+                    bit != m_world.buildings.end() && bit->second.type == building_type::launchpad)
+                {
+                    bit->second.boost = sp.boost_cap;
+                    ++pads;
+                }
+            return pads;
+        };
+        bank_pads();
+        nc.astronauts = std::max(1, astronaut_cap(m_world, stp, pn));
+
+        // The station: the modules a working programme docks, refuels and crews with.
+        int fitted = 0;
+        for (auto& [sid, st] : m_world.stations)
+        {
+            if (st.owner != pn)
+                continue;
+            const station_module_kind kinds[] = {station_module_kind::dock, station_module_kind::fuel_depot,
+                                                 station_module_kind::power, station_module_kind::habitation,
+                                                 station_module_kind::life_support};
+            for (const station_module_kind k : kinds)
+            {
+                const bool edge = k == station_module_kind::dock;
+                const int  n    = static_cast<int>(st.slots.size());
+                for (int s = 0; s < n; ++s)
+                {
+                    if (s == st.centre() || st.slots[static_cast<std::size_t>(s)] != null_entity
+                        || (edge && !station_slot_on_edge(st.level, s)))
+                        continue;
+                    bank_pads();
+                    if (fit_station_module(m_world, sp, stp, pn, sid, s, k).result == station_result::ok)
+                        ++fitted;
+                    break;
+                }
+            }
+            break; // the first station only
+        }
+        out["modules"] = fitted;
+
+        // Best researched drive and tanks per hull; payload slots keep their item.
+        const auto& cat = space_item_catalogue();
+        const auto open = [&](std::string_view key) { return key.empty() || nation_has_mechanic(m_world, pn, key); };
+        const auto best_in = [&](space_hull h, space_unit_slot s, auto score) -> int {
+            int best = -1;
+            for (std::size_t i = 0; i < cat.size(); ++i)
+                if (cat[i].slot == s && (cat[i].hull_mask & (1u << static_cast<unsigned>(h))) != 0 && open(cat[i].key)
+                    && (best < 0 || score(cat[i]) > score(cat[static_cast<std::size_t>(best)])))
+                    best = static_cast<int>(i);
+            return best;
+        };
+        const auto refit = [&](space_hull h, space_design d) {
+            const int drv = best_in(h, space_unit_slot::drive, [](const space_item& it) { return it.exhaust; });
+            const int tnk = best_in(h, space_unit_slot::tanks, [](const space_item& it) { return it.tank; });
+            if (drv >= 0) d[static_cast<std::size_t>(space_unit_slot::drive)] = static_cast<uint8_t>(drv);
+            if (tnk >= 0) d[static_cast<std::size_t>(space_unit_slot::tanks)] = static_cast<uint8_t>(tnk);
+            return d;
+        };
+        int designs = 0;
+        for (auto& [hull_u8, d] : m_world.space_unit_designs[pn])
+        {
+            const space_design nd = refit(static_cast<space_hull>(hull_u8), d);
+            if (evaluate_space_design(static_cast<space_hull>(hull_u8), nd).valid)
+            {
+                d = nd;
+                ++designs;
+            }
+        }
+        int units = 0;
+        for (auto& [uid, u] : m_world.space_units)
+        {
+            if (u.owner != pn)
+                continue;
+            const space_design nd = refit(u.hull, u.design);
+            const space_design_stats st = evaluate_space_design(u.hull, nd);
+            if (!st.valid)
+                continue;
+            u.design      = nd;
+            u.hull_points = st.hull_points;
+            u.upkeep      = st.upkeep;
+            u.propellant  = u.hull == space_hull::frigate ? st.tank * 0.5f : st.tank;
+            ++units;
+        }
+        out["designs"] = designs;
+        out["units"]   = units;
+
+        // The space industry, on admitted ground nearest the capital.
+        int plants = 0;
+        const auto cit = m_world.tiles.find(nc.capital_tile);
+        if (cit != m_world.tiles.end())
+        {
+            const entity_id body = cit->second.body;
+            const int gw = m_world.bodies.at(body).grid_width;
+            const int cx = cit->second.grid_x, cy = cit->second.grid_y;
+            body_reach_field(m_world, body);
+            std::vector<std::pair<int, entity_id>> ground;
+            for (const auto& [tid, tc] : m_world.tiles)
+            {
+                if (tc.body != body)
+                    continue;
+                const auto tn = m_world.tile_to_nation.find(tid);
+                if (tn == m_world.tile_to_nation.end() || tn->second != pn)
+                    continue;
+                int dx = std::abs(tc.grid_x - cx);
+                dx = std::min(dx, gw - dx);
+                ground.emplace_back(dx + std::abs(tc.grid_y - cy), tid);
+            }
+            std::sort(ground.begin(), ground.end());
+            const std::pair<const char*, int> works[] = {
+                {"Propellant Plant", 3}, {"Spacecraft Assembly Plant", 2}, {"Fuel Refinery", 2},
+                {"Alloy Works", 1}, {"Electronics Lab", 1}, {"Steel Mill", 1}};
+            for (const auto& [group, count] : works)
+            {
+                uint16_t rid = no_recipe;
+                for (std::size_t i = 0; i < m_registry.recipe_count(); ++i)
+                    if (const recipe* rc = m_registry.get_recipe(static_cast<uint16_t>(i)); rc && rc->group == group)
+                    {
+                        rid = static_cast<uint16_t>(i);
+                        break;
+                    }
+                if (rid == no_recipe)
+                    continue;
+                int placed = 0;
+                for (const auto& [dist, tid] : ground)
+                {
+                    if (placed >= count)
+                        break;
+                    if (!placement_rules::can_place_in_world(m_world, tid, building_type::processing_facility,
+                                                             resource_type::iron_ore,
+                                                             m_registry.construction().max_logistics_reach, pn,
+                                                             m_registry.placement_gate_for(building_type::processing_facility, rid)))
+                        continue;
+                    if (const entity_id b = stage_one(tid, "processing", group, false, false); b != null_entity)
+                    {
+                        m_world.buildings.at(b).workforce_assigned = 1.0f;
+                        ++placed;
+                        ++plants;
+                    }
+                }
+            }
+        }
+        out["plants"] = plants;
+
+        // The home shelf: the space goods and what makes them.
+        if (const auto mit = m_world.markets.find(space_home_market(m_world, pn)); mit != m_world.markets.end())
+        {
+            const std::pair<resource_type, float> stock[] = {
+                {resource_type::propellant, 200000.0f}, {resource_type::spacecraft_components, 100000.0f},
+                {resource_type::refined_fuel, 60000.0f}, {resource_type::petroleum, 60000.0f},
+                {resource_type::alloys, 40000.0f}, {resource_type::electronics, 40000.0f},
+                {resource_type::steel, 40000.0f}, {resource_type::ree_alloy, 20000.0f},
+                {resource_type::silicon, 20000.0f}, {resource_type::refined_copper, 20000.0f},
+                {resource_type::machinery, 20000.0f}, {resource_type::water, 40000.0f}};
+            for (const auto& [r, q] : stock)
+            {
+                const std::size_t i = static_cast<std::size_t>(r);
+                mit->second.inventory[i] = std::max(mit->second.inventory[i], q);
+                if (!(mit->second.price[i] > 0.0f))
+                    mit->second.price[i] = mit->second.base_price[i] > 0.0f ? mit->second.base_price[i] : 100.0f;
+            }
+        }
+        out["pads"] = bank_pads();
+        out["astronauts"] = nc.astronauts;
+        out["ok"] = true;
+        return out;
+    });
+    // The pad bank alone, for after a run forward (BL-1791).
+    v.set_function("bank_pads", [this]() -> int {
+        const entity_id pn = player_nation(m_world);
+        const auto nit = m_world.nations.find(pn);
+        if (nit == m_world.nations.end())
+            return 0;
+        int pads = 0;
+        for (const entity_id b : nit->second.state_assets)
+            if (auto bit = m_world.buildings.find(b);
+                bit != m_world.buildings.end() && bit->second.type == building_type::launchpad)
+            {
+                bit->second.boost = space_asset_params{}.boost_cap;
+                ++pads;
+            }
+        return pads;
+    });
 
     // THE LOGISTICS LENS'S CHAIN FIXTURE (Ben, 2026-10-25: "a lens that shows each chain
     // link"). Stages, on the player nation's own ground on the active body, a chain
