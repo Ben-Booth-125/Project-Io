@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*147 entries — 83 open, 64 resolved.*
+*148 entries — 84 open, 64 resolved.*
 
 ---
 
@@ -918,6 +918,13 @@ BL-1801 (signal delay call). SPACE_ASSETS.md § Signal delay: an order to an ass
 SELECTION.md § The centre presents; it does not operate (Ben, 2026-08-29) keeps levers off the Selection centre. Ben 2026-12-02 moved station management (templates, grid, module list) into the Selection element, which is all levers. The docs now say the older ruling gives way for the station element, newest-dated winning. Confirm, or say where the levers should sit (e.g. a fold-out from the element).
 
 **Why it matters.** Sets whether the 08-29 rule is narrowed for stations only or retired; BL-1794 (fleet selection element) will ask the same question.
+
+### NR-1286 — The ring-2 Frigate cannot reach the home moon: inflate the chemical drive, or cheapen the orbital paths?
+*question · raised 2026-12-02 · from BL-1789 (space reach budget), census tools/verify/space_reach_census.cpp over the 16 library seeds*
+
+Shipped: home low orbit to moon low orbit costs 8.37-9.88; the ring-2 Frigate holds 5.71, so 0/16 seeds (ring-2 Hauler also 0/16). Ring-3 kit (nuclear thermal) reaches 16/16. (A) drive.chemical exhaust 10 -> 18: Frigate 16/16, smallest blast radius, but the nuclear drive lead falls from 2x to 1.1x and its ring-3 node is nearly worthless (raise nuclear to 36 to keep 2x). (B) orbital_graph low_high_fraction 0.40 -> 0.20 and high_lagrange_fraction 0.25 -> 0.15: Frigate 16/16 and the ring-4 Lander gets home empty 16/16; brings the moon transfer to ~0.40 of a climb (real-world ~0.43, shipped 0.71); every non-climb path gets cheaper (satellite launches to high orbit, convoys, rival AI), digests likely move. Census lane leans B. Also: no laden Lander and no laden ring-2 Hauler gets home without a refuel - intended?
+
+**Why it matters.** Until this is ruled, a Frigate is an Earth-orbit ship only for a whole ring of the tree.
 
 ---
 
