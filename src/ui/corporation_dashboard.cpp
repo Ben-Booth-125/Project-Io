@@ -9,6 +9,7 @@
 #include "format.hpp"
 #include "player_side.hpp"
 #include "presentation.hpp"
+#include "chrome_type.hpp" // BL-1781: titles, section titles, labels (STYLE.md § 4)
 #include "world/survey_system.hpp" // survey_tile_visible: a rival's force past the survey is unseen
 #include "world/standing.hpp"
 
@@ -162,7 +163,7 @@ void standing_body(const world& w, const recipe_registry& reg, const economy_rep
             if (v > mine) ++rank;
         rows.push_back({label, mine, leader, rank, of});
 
-        ImGui::TextUnformatted(label);
+        chrome::label(label); // BL-1781: a field label
         char pos[32];
         std::snprintf(pos, sizeof pos, "#%d of %d", rank, of);
         const float pw = ImGui::CalcTextSize(pos).x;
@@ -185,7 +186,9 @@ void standing_body(const world& w, const recipe_registry& reg, const economy_rep
     };
 
     ImGui::Spacing();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Standing");
+    ImGui::PushFont(font_section()); // BL-1781: a section title (STYLE.md § 4)
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "STANDING");
+    ImGui::PopFont();
     ImGui::Separator();
     row("GDP", "%.0f", "What your buildings' goods sell for in a year.", gdp);
     row("Market share", "%.1f%%", "Your share of what the markets cleared last month.", share);
@@ -356,12 +359,14 @@ void draw_corporation_dashboard(const world& w, const recipe_registry& reg,
     // ── The resting column: the card, and its chart under it ──
     if (ui::foldout_begin("Nation overview"))
     {
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s", name);
+        chrome::title(name, palette::selection); // BL-1781: the ledger title (STYLE.md § 4)
         ImGui::Separator();
 
         ImGui::PushID(0);
+        ImGui::PushFont(font_section()); // BL-1781: a section title (STYLE.md § 4)
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s",
-                           k_balance_title);
+                           chrome::caps(k_balance_title).c_str());
+        ImGui::PopFont();
         ImGui::SameLine();
         gutter_text(verdict_col, verdict);
         // in_place = false: the card already shows its content at rest, so `⌄`
@@ -387,7 +392,7 @@ void draw_corporation_dashboard(const world& w, const recipe_registry& reg,
         // design (the row that opened it stays visible), so repeating the
         // verdict would print the same figure twice on one screen — and the net
         // line under the chart is already the third.
-        ImGui::SeparatorText(k_balance_title);
+        chrome::section(k_balance_title);
         balance_body(r);
         standing_body(w, reg, report, standings, s, corp);
         fold_overlay_end(s);

@@ -6,6 +6,7 @@
 #include "generation_charts.hpp" // the chain-stage charts, shared with the wizard (BL-211)
 #include "nation_history.hpp"    // the Ages view's nation filter (BL-1295)
 #include "presentation.hpp"
+#include "chrome_type.hpp"       // BL-1781: section titles, table headers, figures (STYLE.md § 4)
 #include "world/components.hpp"
 #include "world/era_timelapse.hpp" // the recorded Era -1 replay the Ages view folds over
 
@@ -256,7 +257,7 @@ void draw_tile_inspector(const world& w, ui_state& s,
             }
         }
 
-        ImGui::SeparatorText("Plates");
+        chrome::section("Plates");
         ImGui::TextDisabled("%zu plates - %d tiles on a collision, %d on a rift",
                             cs->plates.size(), collide_total, rift_total);
         ImGui::Spacing();
@@ -269,19 +270,22 @@ void draw_tile_inspector(const world& w, ui_state& s,
             ImGui::TableSetupColumn("Tiles");
             ImGui::TableSetupColumn("Collision");
             ImGui::TableSetupColumn("Rift");
-            ImGui::TableHeadersRow();
+            chrome::headers_row();
             for (std::size_t p = 0; p < cs->plates.size(); ++p)
             {
                 ImGui::TableNextRow();
                 // The pressed plate is highlighted, which is what makes this a
                 // DESTINATION rather than a table that happens to contain it.
                 if (s.selected_plate == static_cast<int>(p))
-                    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0,
-                                           IM_COL32(255, 255, 255, 40));
+                    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, // BL-1781: selected row (STYLE.md § 5)
+                                           style::alpha(style::amber, style::row_select_tint));
                 ImGui::TableSetColumnIndex(0);
+                ImGui::PushFont(font_figure()); // BL-1781: the figure columns
                 ImGui::Text("%zu", p);
+                ImGui::PopFont();
                 ImGui::TableSetColumnIndex(1);
                 ImGui::TextDisabled(cs->plates[p].oceanic ? "Oceanic" : "Continental");
+                ImGui::PushFont(font_figure()); // BL-1781: Tiles, Collision, Rift
                 ImGui::TableSetColumnIndex(2);
                 ImGui::Text("%d", tiles[p]);
                 ImGui::TableSetColumnIndex(3);
@@ -294,12 +298,13 @@ void draw_tile_inspector(const world& w, ui_state& s,
                     ImGui::Text("%d", rift[p]);
                 else
                     ImGui::TextDisabled("-");
+                ImGui::PopFont();
             }
             ImGui::EndTable();
         }
 
         ImGui::Spacing();
-        ImGui::SeparatorText("Placeholder surface");
+        chrome::section("Placeholder surface");
         ImGui::TextWrapped(
             "First cut. What is missing is the per-boundary NARRATIVE - which "
             "pair met, in which epoch, and what the meeting raised or opened. Those lines "
@@ -554,7 +559,7 @@ void draw_tile_inspector(const world& w, ui_state& s,
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         ImDrawList*  dl     = ImGui::GetWindowDrawList();
         dl->AddRectFilled(origin, ImVec2(origin.x + avail, origin.y + mh),
-                          IM_COL32(18, 20, 26, 255));
+                          style::well); // BL-1781: the map's inset (STYLE.md § 3)
 
         // One dot per region, at its anchor's grid position, in its owner's
         // colour. Region granularity is what makes this cheap to draw as well

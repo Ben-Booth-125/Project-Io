@@ -6,6 +6,7 @@
 #include "icons.hpp"
 #include "plot_history.hpp"
 #include "presentation.hpp"
+#include "chrome_type.hpp"    // BL-1781: section titles, table headers, figure cells (STYLE.md § 4)
 #include "text_fit.hpp"
 
 #include "world/market_clearing.hpp" // market_for_tile — the nation list, market names
@@ -881,7 +882,7 @@ void draw_trade_table(const char* table_id, const std::vector<trade_row_record>&
     ImGui::TableSetupColumn(automatic ? "Units" : "Pts", ImGuiTableColumnFlags_WidthFixed, w_pts);
     if (removable)
         ImGui::TableSetupColumn("##x", ImGuiTableColumnFlags_WidthFixed, w_rm);
-    ImGui::TableHeadersRow();
+    chrome::headers_row();
 
     int automatic_row = 0;
     for (const trade_row_record& r : rows)
@@ -941,7 +942,10 @@ void draw_trade_table(const char* table_id, const std::vector<trade_row_record>&
         }
 
         ImGui::TableSetColumnIndex(col++);
-        ImGui::Text("%.1f", static_cast<double>(automatic ? r.units : r.points));
+        {
+            const chrome::figure_font fig; // BL-1781: a numeric column
+            ImGui::Text("%.1f", static_cast<double>(automatic ? r.units : r.points));
+        }
         if (ImGui::BeginItemTooltip())
         {
             if (automatic)
@@ -1019,7 +1023,7 @@ void draw_potential_table(const std::vector<potential_trade_record>& rows,
     ImGui::TableSetupColumn("With",    ImGuiTableColumnFlags_WidthStretch, 1.0f);
     ImGui::TableSetupColumn("Profit",  ImGuiTableColumnFlags_WidthFixed, w_marg);
     ImGui::TableSetupColumn("##use",   ImGuiTableColumnFlags_WidthFixed, w_use);
-    ImGui::TableHeadersRow();
+    chrome::headers_row();
 
     static const std::string k_none;
     int id = 0;
@@ -1048,8 +1052,11 @@ void draw_potential_table(const std::vector<potential_trade_record>& rows,
         potential_row_tooltip(r, no_take_reason);
 
         ImGui::TableSetColumnIndex(3);
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(IM_COL32(90, 200, 140, 255)),
-                           "+%.2f", static_cast<double>(r.margin_per_point));
+        {
+            const chrome::figure_font fig; // BL-1781: a numeric column
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(IM_COL32(90, 200, 140, 255)),
+                               "+%.2f", static_cast<double>(r.margin_per_point));
+        }
         // The row is a ranking; the hover is the arithmetic behind it, so nothing
         // is asserted that cannot be checked.
         potential_row_tooltip(r, no_take_reason);
@@ -1105,7 +1112,7 @@ void draw_history_table(const std::vector<exchange_row_record>& rows)
     // seller and buyer, is in the hover.
     ImGui::TableSetupColumn("With",    ImGuiTableColumnFlags_WidthStretch, 1.6f);
     ImGui::TableSetupColumn("Revenue", ImGuiTableColumnFlags_WidthFixed, w_rev);
-    ImGui::TableHeadersRow();
+    chrome::headers_row();
 
     int id = 0;
     for (const exchange_row_record& r : rows)
@@ -1157,7 +1164,10 @@ void draw_history_table(const std::vector<exchange_row_record>& rows)
         }
 
         ImGui::TableSetColumnIndex(3);
-        ImGui::TextUnformatted(ui::fmt::abbreviate(static_cast<double>(r.revenue)).c_str());
+        {
+            const chrome::figure_font fig; // BL-1781: a numeric column
+            ImGui::TextUnformatted(ui::fmt::abbreviate(static_cast<double>(r.revenue)).c_str());
+        }
 
         if (ImGui::BeginItemTooltip())
         {
@@ -1254,11 +1264,11 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
         constexpr int k_hist_cap = 6;
 
         // --- Trade points: made, reserved, auto -------------------------------
-        ImGui::SeparatorText("Trade points");
+        chrome::section("Trade points");
         draw_trade_points(g_points, state, corp);
 
         // --- READ 1: my trades ---------------------------------------------------
-        ImGui::SeparatorText("My trades");
+        chrome::section("My trades");
         if (g_my_trades.empty())
         {
             ImGui::TextDisabled("No trade of yours leaves or lands here.");
@@ -1298,7 +1308,7 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
         }
 
         // --- READ 2: the automatic trades here ----------------------------------
-        ImGui::SeparatorText("Automatic Trades");
+        chrome::section("Automatic Trades");
         if (!g_market_trades_open)
         {
             // THE GATE, STATED. A shut gate and an empty list are different
@@ -1320,7 +1330,7 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
         }
 
         // --- READ 3: potential trades -----------------------------------------
-        ImGui::SeparatorText("Potential trades");
+        chrome::section("Potential trades");
         if (g_potential.empty())
         {
             ImGui::TextDisabled("No route to or from here clears its haulage.");
@@ -1360,7 +1370,7 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
         }
 
         // --- The history half --------------------------------------------------
-        ImGui::SeparatorText("Recent exchanges");
+        chrome::section("Recent exchanges");
         if (g_exchanges.empty())
         {
             ImGui::TextDisabled("Nothing has cleared here yet.");
@@ -1462,9 +1472,10 @@ void sold_here(const world& w, entity_id mid, market_top_record& rec)
 void draw_metric(int slot, const char* label, bool known, float value, const char* why)
 {
     g_market_top.metric_label_y[slot] = ImGui::GetCursorScreenPos().y;
-    ImGui::TextDisabled("%s", label);
+    chrome::label(label); // BL-1781: a field label (STYLE.md § 4)
     ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 0.5f);
     g_market_top.metric_figure_y[slot] = ImGui::GetCursorScreenPos().y;
+    ImGui::PushFont(font_figure()); // BL-1781: the figure face, measured as it draws
     const std::string figure = known ? fmt::credits(value) : std::string{"\xE2\x80\x94"};
     const float avail = ImGui::GetContentRegionAvail().x;
     const float fig_w = ImGui::CalcTextSize(figure.c_str()).x;
@@ -1472,11 +1483,10 @@ void draw_metric(int slot, const char* label, bool known, float value, const cha
     g_market_top.metric_figure_w[slot]     = fig_w;
     if (fig_w <= avail)
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - fig_w));
-    if (known)
-        ImGui::TextUnformatted(figure.c_str());
-    else
+    ImGui::TextUnformatted(figure.c_str()); // an em dash when there is no figure
+    ImGui::PopFont();
+    if (!known)
     {
-        ImGui::TextUnformatted(figure.c_str()); // em dash: no figure
         if (ImGui::BeginItemTooltip())
         {
             ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
@@ -1621,7 +1631,7 @@ void draw_row_graph(const std::vector<float>& price_series, float base,
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
     ImGui::Dummy(size);
 
-    const ImU32 frame_col = IM_COL32(70, 76, 92, 255);
+    const ImU32 frame_col = style::rule; // BL-1781: chrome token (STYLE.md § 3)
     const ImU32 base_col  = IM_COL32(120, 126, 142, 200);
 
     // The 1.0 reference — the good's own base price. Every row draws it at the
@@ -1906,6 +1916,7 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
         std::vector<goods_row> rows;
         rows.reserve(resource_count);
         float fig_shelf = 0.0f, fig_price = 0.0f, fig_body = 0.0f, fig_vbase = 0.0f;
+        ImGui::PushFont(font_figure()); // BL-1781: the figures are measured in the face they draw in
         for (std::size_t r = 0; r < resource_count; ++r)
         {
             if (mc.base_price[r] <= 0.0f)
@@ -1929,6 +1940,7 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             fig_shelf = std::max(fig_shelf, ImGui::CalcTextSize(row.shelf_text.c_str()).x);
             rows.push_back(std::move(row));
         }
+        ImGui::PopFont();
 
         // EVERY COLUMN COMES FROM THE LIVE FONT, AND THE NAME TAKES WHAT IS LEFT. The
         // column host is ~380 px at 1280 and 384 px at 1920 (`shell_column_width`), so
@@ -1941,7 +1953,11 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
         // siblings that ate it entirely.
         const float arrow_w = std::floor(em * 0.65f + ImGui::GetStyle().FramePadding.x);
         const auto  head_w  = [&](const char* label, int uid) {
-            return ImGui::CalcTextSize(label).x + (uid == s.market_goods_sort_col ? arrow_w : 0.0f);
+            // BL-1781: a heading is set in the label face, in capitals (STYLE.md § 5).
+            ImGui::PushFont(font_label());
+            const float tw = ImGui::CalcTextSize(chrome::caps(label).c_str()).x;
+            ImGui::PopFont();
+            return tw + (uid == s.market_goods_sort_col ? arrow_w : 0.0f);
         };
         const auto  fixed   = [&](const char* label, int uid, float fig) {
             return std::ceil(std::max(head_w(label, uid), fig)) + 1.0f;
@@ -1963,6 +1979,7 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
         // sorted column's arrow, the label is drawn whole beside it, and each one's press
         // point and fit are published for the check.
         ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+        ImGui::PushFont(font_label()); // BL-1781: headings in the label face, capitals, mute
         for (int ci = 0; ci < n_cols; ++ci)
         {
             if (!ImGui::TableSetColumnIndex(ci))
@@ -1974,7 +1991,7 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             std::snprintf(id, sizeof id, "##goods_hdr%d", ci);
             ImGui::TableHeader(id);
             if (ci > 0) // the glyph column has no heading
-                ImGui::GetWindowDrawList()->AddText(at, ImGui::GetColorU32(ImGuiCol_Text), name);
+                ImGui::GetWindowDrawList()->AddText(at, style::mute, chrome::caps(name).c_str());
             const ImVec2 rmin = ImGui::GetItemRectMin();
             const ImVec2 rmax = ImGui::GetItemRectMax();
             goods_header_record h;
@@ -1985,6 +2002,7 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             h.have = have;
             g_goods_headers.push_back(std::move(h));
         }
+        ImGui::PopFont();
 
         if (ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs(); specs && specs->SpecsDirty)
         {
@@ -2042,7 +2060,8 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             if (mid == s.market_ledger_aimed_market &&
                 s.market_ledger_aim_resource == static_cast<int>(r))
             {
-                ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, IM_COL32(70, 110, 160, 110));
+                ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, // BL-1781: selected-row tint (STYLE.md § 5)
+                                       style::alpha(style::amber, style::row_select_tint));
                 if (s.market_ledger_aim_scroll)
                 {
                     ImGui::SetScrollHereY(0.5f);
@@ -2060,6 +2079,7 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             ImGui::PopStyleColor();
 
             int col = 2;
+            ImGui::PushFont(font_figure()); // BL-1781: Shelf..v.Base are figure columns
             // THE SHELF (ledgers/market.md § 2): what this market holds of the good. An
             // empty shelf is dimmed, so the eye finds what is actually there to buy.
             ImGui::TableSetColumnIndex(col++);
@@ -2086,6 +2106,7 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
                                          IM_COL32(150, 158, 178, 255);
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(vb_col),
                                "%.2fx", static_cast<double>(row.vs_base));
+            ImGui::PopFont();
 
             ImGui::TableSetColumnIndex(col);
             const float gw = ImGui::GetContentRegionAvail().x;

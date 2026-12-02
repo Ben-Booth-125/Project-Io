@@ -4,6 +4,7 @@
 #include "foldout_column.hpp"
 #include "format.hpp"
 #include "presentation.hpp"
+#include "chrome_type.hpp" // BL-1781: labels, table headers, figure cells (STYLE.md § 4)
 
 #include "world/nation_tech.hpp"    // nation_has_mechanic — the module, role and upgrade keys
 #include "world/orbital_graph.hpp"
@@ -574,7 +575,7 @@ void draw_assets(const world& w, entity_id nation, space_ledger_state& m)
 
         if (expanded && a.cls == space_asset_class::satellite)
         {
-            ImGui::TextDisabled("Retask");
+            chrome::label("Retask"); // BL-1781: a field label
             for (int r = 1; r < static_cast<int>(space_satellite_role_count); ++r)
             {
                 if (r > 1)
@@ -804,7 +805,7 @@ void draw_designer(const world& w, const recipe_registry& reg, entity_id nation,
                 ImGui::TableSetupColumn("Crew");
                 ImGui::TableSetupColumn("LS");
                 ImGui::TableSetupColumn("Room");
-                ImGui::TableHeadersRow();
+                chrome::headers_row();
                 for (int k = 0; k < static_cast<int>(station_fittable_kind_count); ++k)
                 {
                     if (!nation_has_mechanic(w, nation, module_key(k)))
@@ -836,6 +837,7 @@ void draw_designer(const world& w, const recipe_registry& reg, entity_id nation,
                     m.module_presses.push_back(p);
                     ImGui::TableNextColumn();
                     const float pw = spec.power_supply > 0.0f ? spec.power_supply : -spec.power_draw;
+                    const chrome::figure_font fig; // BL-1781: the four figure columns
                     ImGui::TextDisabled("%+.0f", static_cast<double>(pw));
                     ImGui::TableNextColumn();
                     ImGui::TextDisabled("%d", spec.crew_needed);
@@ -875,7 +877,7 @@ void draw_designer(const world& w, const recipe_registry& reg, entity_id nation,
 
     // Templates: save the current layout, or apply a saved one.
     ImGui::Separator();
-    ImGui::TextDisabled("Templates");
+    chrome::label("Templates"); // BL-1781: a field label
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
     ImGui::InputTextWithHint("##tplname", "Template name", m.template_name, sizeof(m.template_name));
     ImGui::SameLine();
@@ -1037,7 +1039,7 @@ void draw_crew(const world& w, const recipe_registry& reg, entity_id nation, spa
 
     // Need against supply: crew aboard every station against what its working set needs.
     ImGui::Separator();
-    ImGui::TextDisabled("Where they are");
+    chrome::label("Where they are"); // BL-1781: a field label
     int needed = 0, aboard = 0;
     for (const entity_id id : player_stations(w, nation))
     {

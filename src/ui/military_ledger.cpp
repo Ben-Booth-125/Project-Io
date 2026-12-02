@@ -7,6 +7,7 @@
 #include "format.hpp"             // fmt::credits
 #include "nav_pane.hpp"           // close_all_panels — the no-base door takes the column
 #include "presentation.hpp"
+#include "chrome_type.hpp"        // BL-1781: labels, table headers (STYLE.md § 4)
 #include "unit_designer.hpp"      // the Design tab's class rows open it
 #include "army_group_ui.hpp"      // BL-1737: the Groups tab's rows
 #include "view_nav.hpp"           // BL-1737: focus_on_entity, a double press on a group row
@@ -111,7 +112,7 @@ void raise_tooltip(const std::string& why, float price, float room, const hire_g
         ImGui::TableSetupColumn("Takes");
         ImGui::TableSetupColumn("Needs");
         ImGui::TableSetupColumn("Held");
-        ImGui::TableHeadersRow();
+        chrome::headers_row();
         const auto row = [](const char* name, const std::string& need, const std::string& have, bool short_) {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
@@ -377,7 +378,7 @@ void draw_recruit(const world& w, const recipe_registry& reg, ui_state& s)
                          [&](const base_row& b) { return b.id == m.base; }))
             m.base = bases.front().id;
 
-        ImGui::TextDisabled("Raise at");
+        chrome::label("Raise at"); // BL-1781: a field label
         for (const base_row& b : bases)
         {
             ImGui::PushID(static_cast<int>(b.id));
@@ -508,7 +509,7 @@ void draw_recruit(const world& w, const recipe_registry& reg, ui_state& s)
 
     // ── Muster queue ────────────────────────────────────────────────────────
     ImGui::Separator();
-    ImGui::TextDisabled("Mustering");
+    chrome::label("Mustering"); // BL-1781: a field label
     std::vector<const muster_order*> queue;
     for (const muster_order& o : w.musters)
         if (mine(o.owner))
@@ -578,7 +579,7 @@ void draw_recruit_air(const world& w, const recipe_registry& reg, ui_state& s)
         if (std::none_of(bases.begin(), bases.end(),
                          [&](const base_row& b) { return b.id == m.air_base; }))
             m.air_base = bases.front().id;
-        ImGui::TextDisabled("Raise at");
+        chrome::label("Raise at"); // BL-1781: a field label
         for (const base_row& b : bases)
         {
             ImGui::PushID(static_cast<int>(b.id) + 0x30000);
@@ -698,7 +699,7 @@ void draw_recruit_air(const world& w, const recipe_registry& reg, ui_state& s)
 
     // ── Your wings ── each a press that selects it (its card sets the mission).
     ImGui::Separator();
-    ImGui::TextDisabled("Your wings");
+    chrome::label("Your wings"); // BL-1781: a field label
     int shown = 0;
     for (const auto& [wid, wg] : w.wings)
     {
@@ -787,7 +788,7 @@ void draw_recruit_sea(const world& w, const recipe_registry& reg, ui_state& s)
     {
         if (std::find(ports.begin(), ports.end(), m.sea_base) == ports.end())
             m.sea_base = ports.front();
-        ImGui::TextDisabled("Ports");
+        chrome::label("Ports"); // BL-1781: a field label
         for (const entity_id pid : ports)
         {
             ImGui::PushID(static_cast<int>(pid) + 0x70000);
@@ -908,7 +909,7 @@ void draw_recruit_sea(const world& w, const recipe_registry& reg, ui_state& s)
 
     // ── Your ships ── each a press that selects it (its card gives its orders).
     ImGui::Separator();
-    ImGui::TextDisabled("Your ships");
+    chrome::label("Your ships"); // BL-1781: a field label
     int shown = 0;
     for (const auto& [sid, sh] : w.ships)
     {
@@ -1095,7 +1096,11 @@ void draw_groups(const world& w, ui_state& s)
     for (const entity_id g : army_groups_of(w, nation))
         if (!army_group_members(w, g).empty())
             groups.push_back(g);
-    ImGui::TextDisabled("Army groups (%d)", static_cast<int>(groups.size()));
+    {
+        char head[48]; // BL-1781: a field label
+        std::snprintf(head, sizeof head, "Army groups (%d)", static_cast<int>(groups.size()));
+        chrome::label(head);
+    }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip(groups.empty() ? "Select two or more of your units and press Form group."
                                          : "Press a group to show its card; double-press to go to it. "
@@ -1149,11 +1154,13 @@ void draw_groups(const world& w, ui_state& s)
             toggle_pin(s, g);
         const bool hov = ImGui::IsItemHovered();
         const ImVec2 q1 = {q0.x + pin_w, q0.y + pin_w};
-        dl->AddRectFilled(q0, q1, on ? IM_COL32(70, 58, 30, 255) : (hov ? IM_COL32(52, 56, 72, 255)
-                                                                         : IM_COL32(34, 36, 48, 255)), 4.0f);
-        dl->AddRect(q0, q1, on ? palette::pinned : IM_COL32(90, 95, 110, 255), 4.0f);
+        // BL-1781 (STYLE.md § 5): idle well_alt plate on a rule border, hover lifts the
+        // fill and brightens the border; on keeps the pinned identity colour.
+        dl->AddRectFilled(q0, q1, hov ? style::mix(style::well_alt, style::ink, style::hover_lift)
+                                      : style::well_alt, 4.0f);
+        dl->AddRect(q0, q1, on ? palette::pinned : (hov ? style::bezel_hi : style::rule), 4.0f);
         icons::pin(dl, {(q0.x + q1.x) * 0.5f, (q0.y + q1.y) * 0.5f}, pin_w * 0.34f,
-                   on ? palette::pinned : IM_COL32(170, 175, 190, 255));
+                   on ? palette::pinned : style::ink);
         if (hov)
             ImGui::SetTooltip(on ? "Unpin: take this group off the watch list."
                                  : "Pin: keep this group on the watch list, right of the canvas.");
