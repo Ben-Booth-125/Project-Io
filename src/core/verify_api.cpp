@@ -2035,9 +2035,15 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     //
     // Use sparingly: a check that pins a seed is testing one world, so anything
     // that should hold for EVERY world belongs in a headless harness instead.
-    v.set_function("new_world", [this](unsigned seed) {
+    // Optional @p epoch: the calendar year play opens on (world_params::epoch_year,
+    // what --epoch sets for a new interactive world). It names the calendar only;
+    // a scenario script that saves a world for live play (space_playtest.lua) is
+    // the reader. A year outside --epoch's band, or 0, is ignored.
+    v.set_function("new_world", [this](unsigned seed, sol::optional<long long> epoch) {
         world_params p = m_active_world_params;
         p.seed = static_cast<uint32_t>(seed);
+        if (epoch && *epoch != 0 && *epoch >= -100000 && *epoch <= 100000)
+            p.epoch_year = *epoch;
         // REBUILT, NOT REUSED (BL-1092's overrun capture found it): since
         // BL-1085 `setup_world` generates only when no world is held, so on a
         // verify run -- which always holds one -- this call silently kept the
@@ -4927,6 +4933,9 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         h.owner     = pn;
         h.phase     = space_haul_phase::held;
         h.cargo_res = bp.kit_res;
+        // The shelf the kit was bought off: a held haul names one, and the save's
+        // reader refuses one that names no market (found 2026-12-02 by space_playtest).
+        h.src_market = space_home_market(m_world, pn);
         h.target    = surface;
         h.home      = surface;
         m_world.space_hauls[carrier] = h;
@@ -4937,6 +4946,26 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["carrier"]   = static_cast<unsigned>(carrier);
         out["at_home"]   = static_cast<unsigned>(at_home);
         return out;
+    });
+    // A verify-only STAGING call for the space playtest save (space_playtest.lua):
+    // the player nation holds every Early Space node of ring <= @p max_ring, the
+    // first of each pick-one pair where both would be held, so the rest of the tree
+    // is left to research live. Returns how many nodes it holds.
+    v.set_function("hold_early_space", [this](int max_ring) -> int {
+        const entity_id pn = player_nation(m_world);
+        if (pn == null_entity)
+            return 0;
+        auto& es = m_world.nation_tech[pn].es_held;
+        for (int n = 0; n < io::es::node_count; ++n)
+            if (io::es::nodes[static_cast<std::size_t>(n)].ring <= max_ring)
+                es.set(static_cast<std::size_t>(n));
+        for (int n = 0; n < io::es::node_count; ++n)
+        {
+            const int ex = io::es::nodes[static_cast<std::size_t>(n)].excludes;
+            if (ex > n && es.test(static_cast<std::size_t>(n)) && es.test(static_cast<std::size_t>(ex)))
+                es.reset(static_cast<std::size_t>(ex));
+        }
+        return static_cast<int>(es.count());
     });
     // BL-1610: a verify-only STAGING call - prospect up to @p n regions of the active
     // body for the player nation, by the prospecting rule itself (nearest the
