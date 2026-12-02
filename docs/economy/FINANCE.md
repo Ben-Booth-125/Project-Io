@@ -355,6 +355,8 @@ since the last return. Every other debit or credit lands elsewhere in the tick a
 - **Survey dispatch** — debited upfront.
 - **A launch** — a space asset's launch cost, once, at the launch (`SPACE_ASSETS.md`). Its monthly
   upkeep is booked; the launch is a purchase, as construction is.
+- **A microgravity factory's trade** — the silicon it buys off the home shelf and the electronics it
+  sells onto it (`SPACE_ASSETS.md`). It is trade, not a charge, so it books nowhere.
 - **Trade** — the haul a trade pays at dispatch (its purchase at the source shelf is billed at the
   clear and *is* in `expenditure`), and the **import tariff** a nation's goods pay on entering a
   foreign nation's market, credited to that market's nation (`NATIONS.md` § The import tariff).

@@ -2228,7 +2228,7 @@
     "docs/economy/SPACE_ASSETS.md",
     "src/ui/space_ledger.cpp"
    ],
-   "summary": "Rail slot 9. Four tabs - Launch (default: class and role picker, the destination list with free slots and thrust cost, the quote with the seam's refusal, Launch), Assets (each satellite, station and mission with node, state, upkeep and coverage; a satellite expands to Retask), Stations (the picker and the designer), Crew (pool, cap, centres, rate, need against aboard). The pending line - orders waiting on a signal - sits under the tabs on every view. Every press goes through apply_space_command.",
+   "summary": "Rail slot 9. Four tabs - Launch (default: class and role picker, the destination list with free slots and thrust cost, the quote with the seam's refusal, Launch), Assets (each satellite, station and mission with node, state, upkeep and coverage; a satellite expands to Retask), Stations (the picker and the designer), Crew (pool, cap, centres, rate, need against aboard). Every press goes through apply_space_command.",
    "interesting_question": "A launch can be refused for nine reasons. Does the player learn which before pressing, or after?",
    "resolution": "Before: the quote is the seam's own pure quote, so the disabled Launch carries the exact refusal the press would get, printed beside it.",
    "checks": [
