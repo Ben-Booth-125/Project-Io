@@ -18,6 +18,8 @@ namespace {
 ImFont* g_font_body   = nullptr;
 ImFont* g_font_title  = nullptr;
 ImFont* g_font_figure = nullptr;
+ImFont* g_font_section = nullptr; // Chakra Petch at 1.0 B (STYLE.md § 4 section title)
+ImFont* g_font_label   = nullptr; // Chakra Petch at 0.8 B (STYLE.md § 4 label)
 float   g_base_px     = 16.0f;
 
 // Glyph range (BL-234). Without this ImGui builds its default atlas — Basic
@@ -175,6 +177,7 @@ ImFont* load_ui_font(float size_px, float density)
         g_font_body   = io.Fonts->AddFontDefault(&cfg);
         g_font_title  = g_font_body;
         g_font_figure = g_font_body;
+        g_font_section = g_font_label = g_font_body;
         io.FontDefault = g_font_body;
         return g_font_body;
     }
@@ -186,6 +189,14 @@ ImFont* load_ui_font(float size_px, float density)
                              size_px * style::type_figure, density);
     if (!g_font_title)  g_font_title  = g_font_body;
     if (!g_font_figure) g_font_figure = g_font_body;
+    // ImGui 1.91 cannot resize a face at draw time, so each title-face step of the
+    // § 4 scale is its own atlas entry. A missing title face was logged above.
+    g_font_section = add_face(pick(k_title_face, body_path, "section", false), symbols,
+                              size_px * style::type_section_title, density);
+    g_font_label   = add_face(pick(k_title_face, body_path, "label", false), symbols,
+                              size_px * style::type_label, density);
+    if (!g_font_section) g_font_section = g_font_body;
+    if (!g_font_label)   g_font_label   = g_font_body;
 
     io.FontDefault = g_font_body;
     return g_font_body;
@@ -195,13 +206,15 @@ ImFont* reload_ui_font(float size_px, float density)
 {
     ImGuiIO& io = ImGui::GetIO();
     io.Fonts->Clear();
-    g_font_body = g_font_title = g_font_figure = nullptr;
+    g_font_body = g_font_title = g_font_figure = g_font_section = g_font_label = nullptr;
     return load_ui_font(size_px, density);
 }
 
 ImFont* font_body()   { return g_font_body ? g_font_body : ImGui::GetFont(); }
 ImFont* font_title()  { return g_font_title ? g_font_title : font_body(); }
 ImFont* font_figure() { return g_font_figure ? g_font_figure : font_body(); }
+ImFont* font_section() { return g_font_section ? g_font_section : font_body(); }
+ImFont* font_label()   { return g_font_label ? g_font_label : font_body(); }
 
 float panel_title_px() { return g_base_px * style::type_panel_title; }
 
