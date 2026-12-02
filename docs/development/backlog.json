@@ -4670,6 +4670,32 @@
     "docs/economy/FINANCE.md"
    ],
    "design": "Found 2026-12-02 by BL-1790 (space upkeep line). SPACE_ASSETS.md puts space upkeep inside the nation net (FINANCE.md § The monthly return), but three charges leave the treasury unbooked: space units monthly upkeep (space_units.cpp ~909-913), life-support rations (space_effects.cpp ~63) and fuel-depot fills (space_units.cpp ~968). They appear in no return, so the net overstates. WORK: book each into upkeep_unbooked (or the purchases it is), so the return and the overview Space segment carry them; drop the hover caveat BL-1790 added. Moves upkeep_unbooked, which the state hash reads: re-pin the digests on Ben go."
+  },
+  {
+   "glyph": "○",
+   "sprint": 70,
+   "version_goal": null,
+   "written": "2026-12-02",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (space playtest economy, 2026-12-02)",
+   "category": "Economy",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/economy/PRODUCTION.md",
+   "id": "BL-1803",
+   "short_name": "SPACE_GOODS_MARGIN",
+   "difficulty": 3,
+   "title": "Space goods plants idle: Spacecraft Assembly has no margin at base prices, and one pad cannot keep a plant busy",
+   "files": [
+    "scripts/world_gen.lua",
+    "scripts/recipes.lua",
+    "scripts/economy.lua",
+    "docs/economy/PRODUCTION.md",
+    "docs/economy/SPACE_ASSETS.md"
+   ],
+   "design": "Measured 2026-12-02 on space_playtest.iosave (seed 0, a year run with 3 Propellant Plants, 2 Spacecraft Assembly Plants and their inputs stocked deep): every one of the five ended the year at workforce 0, idle, because the player workforce solver found nothing to earn. (1) Spacecraft Assembly at base prices: out 2 x 57.5 = 115, in 4 x 21.73 alloys + 2 x 13.87 electronics = 114.7, before labour. (2) Demand: a pad draws 2.5 boost a day (SPACE_ASSETS.md § Boost), a third components, so one programme wants ~25 components and ~50 propellant a month; one plant outruns it and the shelf price falls. WORK: measure base prices and pad intake against what a space programme should buy in Era 1, then propose (a) the components price or recipe so the plant clears a margin and (b) intake or launch demand so a programme keeps at least one plant of each running; Ben rules the figures."
   }
  ]
 }

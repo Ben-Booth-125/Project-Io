@@ -1,8 +1,8 @@
-# Space playtest — click-through list (2026-12-02)
+# Space playtest — round two click list (2026-12-02)
 
-A live pass over the space surfaces on a staged save. A draft, not authority: the owning docs are
-`economy/SPACE_ASSETS.md`, `military/SPACE_FLEETS.md`, `ui/CIRCUMPLANETARY.md`, `ui/SOLAR.md`,
-`ui/SELECTION.md` § The space-unit element and `ui/ledgers/space.md`.
+A draft, not authority. Round one's findings are filed as BL-1785..1791 and BL-1802 (fixes) and
+sprint 70, BL-1792..1801 (space you can play). This round re-runs what round one could not reach,
+and checks each fix.
 
 ## The save
 
@@ -12,101 +12,63 @@ A live pass over the space surfaces on a staged save. A draft, not authority: th
 .\build_rel\ProjectIo.exe --load space_playtest.iosave
 ```
 
-Regenerate it with `.\build_rel\ProjectIo.exe --verify scripts/verify/space_playtest.lua`.
+**What changed since round one** (BL-1791, space playtest economy). Seed 0 opens in 1999, is staged,
+then runs a year through the day loop, and saves on **2000 Jan 1st**:
 
-**What is staged** (seed 0, calendar opens 2000; a mock, nothing ran forty years):
+- **Pad boost banked to its cap** (1,500). It refills at 2.5 a day.
+- **Astronauts at the cap** of your training centres, not over it.
+- **The station** carries a Dock, a Fuel depot, Power, Habitation and Life support, fitted through
+  the real verb, beside its Research module.
+- **Every space unit refit** to its best researched drive and tanks. The Frigates sit at half tank,
+  so Refuel has work.
+- **Space industry** on your ground by the capital: 3 Propellant Plants, 2 Spacecraft Assembly
+  Plants, 2 Fuel Refineries, an Alloy Works, an Electronics Lab and a Steel Mill. Their inputs are
+  stocked deep; propellant and components are left thin, so the plants have a market.
+- The year ran live, so prices, the pad's intake, the rival nations and the module launches are
+  the world's own, not staged.
 
-- **Tech:** every Digitisation node held (the space side of each pick-one pair). Early Space rings
-  1–3 held. Left to research: **Landers, Orbital Tugs, Cruisers, Ice Extraction, Electrolysis
-  Plants, Orbital Defence Battery** and the ring-4 travel/quest nodes.
-- **Ground:** a Launchpad and an Astronaut Training Centre on the capital tile. 40 astronauts.
-  Treasury at least 5M. A deep home shelf of spacecraft components and propellant.
-- **Near space:** observation and comms satellites in home low orbit. A station core in home high
-  orbit with one research module. A rival navigation satellite in high orbit. A survey satellite
-  in transit to the moon's L4.
-- **Fleets:** a Frigate design. Two Frigates idle in home low orbit, one in transit to the moon. A
-  rival Frigate in home high orbit, beside debris.
-- **Moon:** mapped, not prospected. A passenger Lander (with colonists) and a cargo Lander (with a
-  base kit) landed there. A passenger Lander idle in home low orbit.
+## A — Fixes to check
 
-Mark each line ✅ / ❌ / 🤔 with a note. "Probe" lines test a gap the docs already admit.
+1. **Zoom slider gone** (BL-1785): no scale bar or slider at the bottom of Circumplanetary or Solar.
+   The wheel still zooms.
+2. **Bigger marks** (BL-1786): satellites, the station and fleets read at a glance on
+   Circumplanetary, and are easier to hover and press.
+3. **Boost readout** (BL-1788): Space ledger → Launch opens with `Boost b / cap (+2.5 a day)`. Each
+   destination row shows the boost it needs, greyed with `~n days` when short.
+4. Launch a satellite. It should now go. Then launch until boost runs short, and read the refusal:
+   it names what the pad holds, what the launch needs, and the wait.
+5. **Stations view:** the module list and Upgrade show `Needs N boost; B banked`.
+6. **Satellites hold their orbit** (BL-1787): no way to move a satellite anywhere.
+7. **Space upkeep line** (BL-1790): nation overview → the expenditure bar has a **Space** segment.
+   Hover it for each class's monthly sum. (Round one: asset upkeep sat under **Upkeep**, not
+   Inputs. Inputs holds the pad's daily boost buying.)
 
-## A — Getting to space (the zoom ladder)
+## B — Blocked last round, try again
 
-1. From the Planetary rung, zoom out to the Circumplanetary rung. The home world, its moons, low
-   and high rings and the L-point diamonds draw.
-2. Zoom out again to the Solar rung, and back down. The ladder is a toggle both ways.
-3. Hover a ring line, a diamond and a slot-pip row. Each shows its node card.
-4. Drag the bottom zoom slider on Circumplanetary and Solar.
-5. Minimap lenses on Circumplanetary: Market, Scarcity, Supply. On Solar: Supply, Reach, Supply
-   routes. Each one draws something legible.
+8. Launch a **satellite**, a **station core**, a **crewed mission** and a **rover**. What happens on
+   each arrival?
+9. **Fit a module** to the station, then **Upgrade to 7x5**.
+10. **Dock** a Frigate at your station (it is in home high orbit), then **Refuel** it there.
+11. **Refuel** a Frigate in home low orbit, off the pad below.
+12. **Move** a Frigate to the moon's low orbit. Does the refit reach it now?
+13. **Lander:** embark colonists on the Lander in home low orbit, fly it to the moon, land it.
 
-## B — Satellites and stations (Space ledger, nav slot 9)
+## C — The economy
 
-6. Open the Space ledger from the satellite glyph. Re-press it: it closes.
-7. Tabs: Launch / Assets / Stations / Crew. Re-pressing the active tab closes the ledger.
-8. **Assets:** the two satellites, the station and the in-transit survey satellite are listed.
-9. Expand a satellite row and **Retask** its role. The canvas mark follows.
-10. **Launch:** class Satellite, pick a role, a destination row, Launch. Treasury drops, the shelf
-    drops, a new mark appears (in transit, then active).
-11. Launch to a node whose slots are full. The refusal names why.
-12. **Launch a Station core** to a free node. A second station appears.
-13. **Launch a Crewed mission** and a **Rover** to the moon. What happens on arrival?
-14. **Stations:** pick the station, pick an empty slot, **fit a module**. Then Remove one, and
-    Move one to another slot.
-15. **Templates:** save the layout by name, apply it to the second station, delete it.
-16. **Upgrade to 7x5** — does the truss launch's cost show and land?
-17. **Crew:** the 40 astronauts read sensibly against the station's crew.
-18. On the canvas, click a satellite mark and the station mark. The Selection band shows each.
-19. Hover a rival's navigation satellite. Its card names the owner, and says no more than it should.
+14. Run a few months at speed. Do the Propellant and Spacecraft Assembly plants stay staffed and
+    in profit? (The "idle buildings" alert should not name them.)
+15. Watch the propellant and components price at the home market as the pad draws.
+16. Does the treasury hold up, with the space programme and the plants running?
+17. **Second pass on the rivals (F40):** over a year, does any rival launch or build a pad?
 
-## C — Fleets (Circumplanetary canvas + Selection band)
+## D — Known, not in this build
 
-20. Click the Frigate fleet mark in home low orbit. The band shows the lead unit and a row per unit.
-21. Press a unit row: that unit becomes the selection.
-22. **Move:** arm it, read the destination list (Δv and days, cheapest first, over-budget greyed).
-    Pick the moon's low orbit and read "Move costs Δv x of y". Confirm.
-23. **Whole fleet** move: both Frigates go, held to the weaker budget.
-24. Watch the in-transit Frigate arrive at the moon (run time forward).
-25. **Dock** at your station's node, then **Undock**. **Refuel**, and where it is refused, read why.
-26. Hover the rival Frigate and the debris at high orbit. Is debris legible on the node?
-27. Move a Frigate into high orbit beside the rival. Does anything happen without a war? (Probe.)
-28. Switch to the Solar rung with a Frigate in transit. Its mark draws there too.
-
-## D — The moon base (Selection band, Lander cards)
-
-29. Go to the moon's surface. Mapped ground draws terrain; deposits are hidden until prospected.
-30. Select the landed passenger Lander. **Found base** lights: colonists and kit read against need.
-31. Pick a province row (most habitable first), then **Confirm found base**. A base appears, and
-    the moon's ground becomes yours.
-32. Does the landed Lander prospect regions month by month? Check a region before and after.
-33. Select the Lander idle in home low orbit. **Embark colonists** at home: the count, Confirm.
-    Fly it to the moon and land it.
-
-## E — Research and design
-
-34. Open research (nav slot 4 or F9). The **Early Space** tab is open, not "(locked)".
-35. Shift-click **Landers** to queue it; shift-click again to unqueue (the toggle).
-36. Queue a ring-4 node and run time until it lands. The arrival notice reads right.
-37. **Military ledger → Design → Space:** a row per hull (Hauler, Lander, Tug, Frigate, Cruiser).
-    Expand Hauler, pick a drive, tanks and bay; unresearched items are greyed. **Save design.**
-
-## F — Economy and time
-
-38. Run a few months at speed. Upkeep for satellites, the station and the fleet lands in the
-    monthly return (Finance), and nothing decays while paid.
-39. The spacecraft components and propellant shelf drains on launch, and the price reacts.
-40. Watch the rival nation. Does its AI take any space action of its own over a year?
-41. Save (F5) and reload. Every staged asset, unit and base is where it was.
-
-## G — Known gaps to probe (the docs say "no UI surface yet")
-
-42. **Raise a new hull.** SPACE_FLEETS says hulls are raised at a pad or a shipyard. Look for the
-    press on the Launchpad card. If none exists, that is a finding.
-43. **Satellite Move.** No Space-ledger press yet: confirm it is absent rather than broken.
-44. **Load / unload cargo** and **Bombard**: the band shows Bombard only on a missile-armed hull in
-    low orbit. The staged Frigates carry the cheapest kit, so Bombard may never light.
-45. **Signal delay:** is there any visible sign that a far asset lags?
+- The station and fleet Selection elements, space design canvas, Space recruit tab, prospecting
+  rework, base siting, orbiting-body marks and lens rework are sprint 70. Their layouts wait on
+  NR-1281..1285.
+- Space units' upkeep, life-support rations and fuel-depot fills leave the treasury without
+  showing in the return yet (BL-1802, space upkeep booked). The Space segment's hover says so.
+- The reach census (BL-1789) may change hull figures after this save.
 
 ## Notes
 

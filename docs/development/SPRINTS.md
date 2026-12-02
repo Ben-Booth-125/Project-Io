@@ -137,6 +137,7 @@ and/or a version goal (v0.1.1 etc.).
 - BL-1799 (SPACE_DESIGN_CANVAS)
 - BL-1800 (SPACE_RECRUIT_TAB)
 - BL-1801 (SIGNAL_DELAY_CALL)
+- BL-1803 (SPACE_GOODS_MARGIN)
 
 Ahead of it, not in it: the fix round BL-1785 (zoom slider retire), BL-1786 (space mark floor), BL-1787 (satellite fixed orbit), BL-1788 (launch boost readout), BL-1789 (space reach budget), BL-1790 (space upkeep line), BL-1791 (space playtest economy).
 

@@ -9899,11 +9899,12 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         }
         out["plants"] = plants;
 
-        // The home shelf: the space goods and what makes them.
+        // The home shelf: the plants' inputs deep, the space goods thin - a deep shelf
+        // of propellant or components priced the plants out and they idled (2026-12-02).
         if (const auto mit = m_world.markets.find(space_home_market(m_world, pn)); mit != m_world.markets.end())
         {
             const std::pair<resource_type, float> stock[] = {
-                {resource_type::propellant, 200000.0f}, {resource_type::spacecraft_components, 100000.0f},
+                {resource_type::propellant, 3000.0f}, {resource_type::spacecraft_components, 2000.0f}, // thin: the plants make them
                 {resource_type::refined_fuel, 60000.0f}, {resource_type::petroleum, 60000.0f},
                 {resource_type::alloys, 40000.0f}, {resource_type::electronics, 40000.0f},
                 {resource_type::steel, 40000.0f}, {resource_type::ree_alloy, 20000.0f},
