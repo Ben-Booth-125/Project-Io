@@ -4265,7 +4265,7 @@ void app::render()
 
     // Space presses (ledgers/space.md): every launch, station, template and
     // satellite order through the near-space seam an agent's command takes —
-    // validated whole, queued as a pending order outside comms coverage. A
+    // validated whole and applied at once (signal delay is retired, NR-1284). A
     // spectator issues nothing. The answer is the ledger's message line.
     for (const space_command& cmd : m_ui.space.pending)
     {

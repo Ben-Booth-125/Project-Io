@@ -341,15 +341,6 @@ void same_line_if_fits(const char* label)
         ImGui::SameLine();
 }
 
-int pending_for(const world& w, entity_id nation, entity_id subject)
-{
-    int n = 0;
-    for (const space_order& o : w.space_orders)
-        if (o.cmd.nation == nation && (subject == null_entity || o.cmd.subject == subject))
-            ++n;
-    return n;
-}
-
 std::vector<entity_id> player_stations(const world& w, entity_id nation)
 {
     std::vector<entity_id> out;
@@ -357,29 +348,6 @@ std::vector<entity_id> player_stations(const world& w, entity_id nation)
         if (st.owner == nation)
             out.push_back(id);
     return out;
-}
-
-// ── The pending line ────────────────────────────────────────────────────────
-
-void draw_pending_line(const world& w, entity_id nation, space_ledger_state& m)
-{
-    m.pending_orders = pending_for(w, nation, null_entity);
-    if (m.pending_orders == 0)
-    {
-        ImGui::TextDisabled("No orders waiting on a signal.");
-        return;
-    }
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::station_idle),
-                       "%d order%s pending - no signal", m.pending_orders, m.pending_orders == 1 ? "" : "s");
-    if (ImGui::IsItemHovered())
-    {
-        ImGui::BeginTooltip();
-        ImGui::TextUnformatted("Outside comms coverage: each waits a month.");
-        for (const space_order& o : w.space_orders)
-            if (o.cmd.nation == nation)
-                ImGui::Text("%s - due month %d", verb_name(o.cmd.verb), o.due_tick);
-        ImGui::EndTooltip();
-    }
 }
 
 // ── Launch ──────────────────────────────────────────────────────────────────
@@ -627,7 +595,6 @@ void draw_assets(const world& w, entity_id nation, space_ledger_state& m)
             continue;
         ++rows;
         const bool covered = space_node_covered(w, nation, a.node);
-        const int  waiting = pending_for(w, nation, id);
         char label[200];
         const std::string node = orbital_node_display_name(w, a.node);
         if (a.cls == space_asset_class::satellite)
@@ -656,10 +623,9 @@ void draw_assets(const world& w, entity_id nation, space_ledger_state& m)
         d.role = static_cast<int>(a.role);
         d.state = static_cast<int>(a.state);
         d.covered = covered;
-        d.pending = waiting > 0;
         m.asset_rows.push_back(d);
 
-        // The row's second line: state, upkeep, coverage, a pending order.
+        // The row's second line: state, upkeep, coverage (reach: NR-1284).
         const char* state = a.state == space_asset_state::in_transit ? "in transit"
                           : a.state == space_asset_state::decaying   ? "decaying"
                                                                      : "active";
@@ -682,10 +648,7 @@ void draw_assets(const world& w, entity_id nation, space_ledger_state& m)
         if (covered)
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::positive), "in coverage");
         else
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::station_idle), "no signal");
-        if (waiting > 0)
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::station_idle),
-                               "pending - no signal (%d)", waiting);
+            ImGui::TextDisabled("out of coverage");
 
         if (expanded && a.cls == space_asset_class::satellite)
         {
@@ -1197,10 +1160,6 @@ std::string space_outcome_text(const space_command& c, const space_command_outco
                 return std::string(what) + ": " + std::to_string(o.fitted) + " launched, "
                      + std::to_string(o.skipped) + " skipped.";
             return std::string(what) + ": done.";
-        case space_command_result::queued:
-            return std::string(what) + ": pending - no signal. It waits a month.";
-        case space_command_result::rejected_queue_full:
-            return std::string(what) + ": refused - too many orders are waiting.";
         case space_command_result::rejected_not_owner:
             return std::string(what) + ": refused - not yours.";
         case space_command_result::rejected_unknown_nation:
@@ -1244,7 +1203,6 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
     m.template_presses.clear();
     m.budget = {};
     m.crew   = {};
-    m.pending_orders = 0;
     m.view_top = m.view_bottom = -1.0f;
 
     if (!open)
@@ -1275,7 +1233,6 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
         m.view = 0;
 
     const entity_id nation = player_nation(w);
-    draw_pending_line(w, nation, m);
     if (!m.message.empty())
         ImGui::TextWrapped("%s", m.message.c_str());
     ImGui::Separator();

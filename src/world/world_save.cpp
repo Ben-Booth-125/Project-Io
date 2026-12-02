@@ -2556,7 +2556,8 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
 
     // world_save_version 83 (BL-1581, BL-1586, BL-1587): THE SPACE NODES AND THE
     // PENDING ORDERS, the last section — every asset's node and role, then the
-    // signal-delay queue in its stored order.
+    // signal-delay queue's two words. BL-1801 (v106): signal delay is retired, so
+    // the queue is gone and both words are written zero at every version.
     if (world_stream_has_space_nodes(version))
     {
         w_u32(out, static_cast<uint32_t>(w.space_assets.size()));
@@ -2567,27 +2568,8 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
             w_enum(out, a.node.kind);
             w_enum(out, a.role);
         }
-        w_u32(out, w.next_space_order_id);
-        w_u32(out, static_cast<uint32_t>(w.space_orders.size()));
-        for (const space_order& o : w.space_orders)
-        {
-            const space_command& c = o.cmd;
-            w_u32(out, o.id);
-            w_i32(out, o.due_tick);
-            w_id(out, c.nation);
-            w_u8(out, c.verb);
-            w_u8(out, c.cls);
-            w_u8(out, c.role);
-            w_id(out, c.node_body);
-            w_u8(out, c.node_kind);
-            w_id(out, c.subject);
-            w_i32(out, c.slot);
-            w_i32(out, c.slot_to);
-            w_u8(out, c.module);
-            w_str(out, c.name);
-            w_u8(out, c.layout.level);
-            w_bytes(out, c.layout.kinds);
-        }
+        w_u32(out, 0u); // the retired next_space_order_id
+        w_u32(out, 0u); // the retired queue's count
     }
     // ===== BEGIN BL-1594 / BL-1595 (v84): THE SPACE UNITS, the last section =====
     // The designs (nation, then hull, ascending), the units (ascending id) and the
@@ -3422,10 +3404,7 @@ void write_world_snapshot_pre_space_nodes(const world& w, std::ostream& out)
 std::size_t world_save_space_node_section_bytes(const world& w)
 {
     std::size_t n = 4 + w.space_assets.size() * (4 + 4 + 1 + 1);
-    n += 4 + 4;
-    for (const space_order& o : w.space_orders)
-        n += 4 + 4 + 4 + 1 + 1 + 1 + 4 + 1 + 4 + 4 + 4 + 1 + (4 + o.cmd.name.size()) + 1
-           + (4 + o.cmd.layout.kinds.size());
+    n += 4 + 4; // BL-1801: the retired order queue's two words, always zero
     return n;
 }
 
@@ -4014,7 +3993,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1749: v103 appends the sub-units and the day records.
     // BL-1772: v104 adds no section (v78's occupation section changes meaning).
     // The build queue (Ben, 2026-11-25): v105 appends the queue.
-    static_assert(world_save_version == k_world_save_version_build_queue
+    // BL-1801: v106 adds no section (v83's order-queue words are written zero).
+    static_assert(world_save_version == k_world_save_version_signal_retired
+                      && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
                       && k_world_save_version_build_queue == k_world_save_version_occupier_owns + 1
                       && k_world_save_version_occupier_owns == k_world_save_version_sub_units + 1
                       && k_world_save_version_sub_units == k_world_save_version_land_establishment + 1
@@ -4117,6 +4098,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_sub_units // BL-1749: v102, no unit has fought in sub-units
             && version != k_world_save_version_pre_occupier_owns // BL-1772: v103, the occupier over the owner's ground
             && version != k_world_save_version_pre_build_queue // v104, no build queue (Ben, 2026-11-25)
+            && version != k_world_save_version_pre_signal_retired // BL-1801: v105, its order queue may hold orders
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -6766,22 +6748,48 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             }
         }
 
-        if (!r_u32(in, s.next_space_order_id) || !r_u32(in, count) || count > k_space_orders_max)
+        // BL-1801 (v106): signal delay is retired and the queue with it. A v106 stream
+        // writes both words zero; an older stream's pending orders are validated as they
+        // always were, then DROPPED (an order waiting for a signal is not applied on load).
+        uint32_t next_order_id = 0;
+        if (!r_u32(in, next_order_id) || !r_u32(in, count))
             return false;
-        s.space_orders.reserve(count);
+        if (world_stream_signal_retired(version) && (next_order_id != 0 || count != 0))
+            return false;
+        constexpr uint32_t k_legacy_space_orders_max = 4096;
+        if (count > k_legacy_space_orders_max)
+            return false;
+        // The verbs the retired rule delayed: an older stream queued none other.
+        const auto legacy_delayed = [](uint8_t verb) {
+            switch (static_cast<space_verb>(verb))
+            {
+                case space_verb::fit_module:
+                case space_verb::remove_module:
+                case space_verb::refit_module:
+                case space_verb::apply_template:
+                case space_verb::upgrade_station:
+                case space_verb::retask_satellite:
+                case space_verb::move_satellite:
+                    return true;
+                default:
+                    return false;
+            }
+        };
+        uint32_t last_id = 0;
         for (uint32_t k = 0; k < count; ++k)
         {
-            space_order o;
-            space_command& c = o.cmd;
-            if (!r_u32(in, o.id) || !r_i32(in, o.due_tick) || !r_id(in, c.nation) || !r_u8(in, c.verb)
+            uint32_t      id       = 0;
+            int32_t       due_tick = 0;
+            space_command c;
+            if (!r_u32(in, id) || !r_i32(in, due_tick) || !r_id(in, c.nation) || !r_u8(in, c.verb)
                 || !r_u8(in, c.cls) || !r_u8(in, c.role) || !r_id(in, c.node_body)
                 || !r_u8(in, c.node_kind) || !r_id(in, c.subject) || !r_i32(in, c.slot)
                 || !r_i32(in, c.slot_to) || !r_u8(in, c.module) || !r_str(in, c.name)
                 || !r_u8(in, c.layout.level) || !r_bytes(in, c.layout.kinds))
                 return false;
-            if ((k > 0 && o.id <= s.space_orders.back().id) || o.id >= s.next_space_order_id
-                || o.due_tick < 0 || s.nations.count(c.nation) == 0 || c.verb >= space_verb_count
-                || !space_verb_delayed(static_cast<space_verb>(c.verb))
+            if ((k > 0 && id <= last_id) || id >= next_order_id
+                || due_tick < 0 || s.nations.count(c.nation) == 0 || c.verb >= space_verb_count
+                || !legacy_delayed(c.verb)
                 || c.cls >= space_asset_class_count || c.role >= space_satellite_role_count
                 || c.node_kind >= orbital_node_kind_count
                 || (c.module != k_no_station_module && c.module >= station_fittable_kind_count)
@@ -6789,7 +6797,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 || c.layout.kinds.size() > static_cast<std::size_t>(station_grid_width(k_station_max_level)
                                                                     * station_grid_height(k_station_max_level)))
                 return false;
-            s.space_orders.push_back(std::move(o));
+            last_id = id; // validated, then dropped
         }
     }
     else

@@ -8,18 +8,17 @@
 struct world;
 
 // ---------------------------------------------------------------------------
-// Comms coverage (BL-1587) — which orbital nodes a nation's orders reach at once
+// Comms coverage (BL-1587) — a nation's reach in near space
 // ---------------------------------------------------------------------------
-// docs/economy/SPACE_ASSETS.md § Signal delay. Coverage is DERIVED, never
+// docs/economy/SPACE_ASSETS.md § Comms coverage. Coverage is DERIVED, never
 // stored: a pure function of the world's assets and stations.
 //
 //   * the nation's home body's low and high orbit, always;
 //   * every node of a body an ACTIVE Comms satellite of the nation orbits;
 //   * a WORKING Comms relay module's station node and every node one link away.
 //
-// This interface is fixed so callers (the order seam, module effects, the UI)
-// can be written against it while BL-1587's lane fills it. The first
-// implementation covers the home orbits only.
+// Coverage gates REACH only (NR-1284 retired signal delay): the Observatory maps
+// the bodies in it, and the UI draws it. No order and no data waits on it.
 // ---------------------------------------------------------------------------
 
 /// Every node in @p nation's comms coverage, ascending.

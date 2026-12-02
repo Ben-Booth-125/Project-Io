@@ -45,10 +45,9 @@
 //       construction opens only with astronaut_training.
 //   S15 SLOTS: a core holds one slot of its node; a second core to the full
 //       node is refused whole; a module rides inside the core's slot.
-//   S16 SIGNAL DELAY: station verbs in coverage land at once; outside it they
-//       queue, round-trip the save, wait exactly one quarter and land in issue
-//       order; a no-longer-legal order is dropped and reported; templates save
-//       at once; malformed commands refuse whole.
+//   S16 ORDERS LAND AT ONCE (BL-1801, signal delay retired): station verbs land
+//       at once in coverage or out; an illegal one (a filled slot) is refused at
+//       once; templates save and apply at once; malformed commands refuse whole.
 //
 // Build: node tools/verify/build_harness.js station_harness
 // Run:   build_gen/verify/station_harness.exe
@@ -169,7 +168,7 @@ void build(fixture& f)
 struct snap
 {
     std::uint64_t hash;
-    std::size_t   assets, stations, templates, orders;
+    std::size_t   assets, stations, templates;
     std::uint32_t cursor;
     float         ta, tb;
     int32_t       pa, pb;
@@ -179,7 +178,7 @@ struct snap
 snap take(const fixture& f)
 {
     return {f.w.state_hash(0), f.w.space_assets.size(), f.w.stations.size(), f.w.station_templates.size(),
-            f.w.space_orders.size(), f.w.next_entity_id(), f.w.nations.at(f.a).treasury,
+            f.w.next_entity_id(), f.w.nations.at(f.a).treasury,
             f.w.nations.at(f.b).treasury, f.w.nations.at(f.a).astronauts, f.w.nations.at(f.b).astronauts,
             space_fixture::shelf_of(f.w, f.market, resource_type::spacecraft_components),
             space_fixture::shelf_of(f.w, f.market, resource_type::propellant)};
@@ -188,7 +187,7 @@ snap take(const fixture& f)
 bool same(const snap& x, const snap& y)
 {
     return x.hash == y.hash && x.assets == y.assets && x.stations == y.stations
-        && x.templates == y.templates && x.orders == y.orders && x.cursor == y.cursor && x.ta == y.ta
+        && x.templates == y.templates && x.cursor == y.cursor && x.ta == y.ta
         && x.tb == y.tb && x.pa == y.pa && x.pb == y.pb && x.comp == y.comp && x.prop == y.prop;
 }
 
@@ -1000,8 +999,8 @@ int main()
         check(core.node == hi && mod.node == hi, "S15", "the core and its module sit at the station's node");
     }
 
-    // ---- S16 signal delay (BL-1587) ----------------------------------------
-    std::printf("--- S16 signal delay on station orders ---\n");
+    // ---- S16 station orders land at once (BL-1801: signal delay retired) ----
+    std::printf("--- S16 station orders, in coverage or out ---\n");
     {
         fixture g;
         build(g);
@@ -1020,62 +1019,46 @@ int main()
                   && g.w.stations.at(home.station).slots[6] == fh.asset && fh.asset != null_entity,
               "S16", "a fit to a station in coverage (home high orbit) lands at once");
 
+        // BL-1801 (NR-1284): signal delay is retired - outside coverage lands at once too.
         g.w.current_econ_tick = 3;
         fit.subject = moon.station;
         const snap b0 = take(g);
         const space_command_outcome fm = apply_space_command(g.w, reg, fit);
         const snap b1 = take(g);
-        check(moon.result == station_result::ok && fm.result == space_command_result::queued
-                  && g.w.stations.at(moon.station).slots[6] == null_entity && b1.assets == b0.assets
-                  && b1.ta == b0.ta && b1.comp == b0.comp && b1.orders == b0.orders + 1
-                  && g.w.space_orders.back().due_tick == 4,
-              "S16", "a fit to a station outside coverage (moon low orbit) is queued: nothing launched, nothing paid, due next quarter");
+        check(moon.result == station_result::ok && fm.result == space_command_result::applied
+                  && g.w.stations.at(moon.station).slots[6] == fm.asset && fm.asset != null_entity
+                  && b1.assets == b0.assets + 1,
+              "S16", "a fit to a station outside coverage (moon low orbit) lands at once (no signal delay)");
         space_command up;
         up.nation = g.a;
         up.verb = static_cast<uint8_t>(space_verb::upgrade_station);
         up.subject = moon.station;
         const space_command_outcome um = apply_space_command(g.w, reg, up);
-        check(um.result == space_command_result::queued && g.w.stations.at(moon.station).level == 0, "S16",
-              "an upgrade outside coverage is queued too");
-        {
-            // The queue round-trips the save.
-            const std::string b = to_bytes(g.w);
-            world back;
-            check(from_bytes(b, back) && back.space_orders.size() == 2 && back.state_hash(0) == g.w.state_hash(0)
-                      && to_bytes(back) == b,
-                  "S16", "two pending station orders round-trip (equal hash, byte-identical)");
-        }
-        economy_report r3;
-        run_nation_step(g.w, reg, r3, 3);
-        check(g.w.stations.at(moon.station).slots[6] == null_entity && g.w.space_orders.size() == 2
-                  && r3.space_orders.applied == 0,
-              "S16", "the issuing quarter's nation step (3) leaves both waiting");
-        g.w.current_econ_tick = 4;
-        economy_report r4;
-        run_nation_step(g.w, reg, r4, 4);
         const space_station& ms = g.w.stations.at(moon.station);
         const entity_id landed = ms.level == 1 ? ms.slots[static_cast<std::size_t>(slot_of(1, 2, 2))] : null_entity;
-        check(g.w.space_orders.empty() && r4.space_orders.applied == 2 && ms.level == 1 && landed != null_entity
+        check(um.result == space_command_result::applied && ms.level == 1 && landed != null_entity
                   && g.w.space_assets.at(landed).module == static_cast<uint8_t>(station_module_kind::power)
-                  && g.w.space_assets.at(landed).launch_tick == 4,
-              "S16", "exactly one quarter later (4) the fit and then the upgrade land, in issue order (the module keeps its place)");
+                  && g.w.space_assets.at(landed).launch_tick == 3,
+              "S16", "an upgrade outside coverage lands at once too (the module keeps its place)");
+        {
+            const std::string b = to_bytes(g.w);
+            world back;
+            check(from_bytes(b, back) && back.state_hash(0) == g.w.state_hash(0) && to_bytes(back) == b,
+                  "S16", "the stations round-trip (equal hash, byte-identical)");
+        }
 
-        // A pending order that is no longer legal is dropped and reported.
+        // A fit to a slot already filled is refused at once, nothing touched.
         g.w.current_econ_tick = 5;
         space_command f2 = fit;
         f2.slot = 0;
-        const space_command_outcome q2 = apply_space_command(g.w, reg, f2);
         fit_station_module(g.w, sp, stp, g.a, moon.station, 0, station_module_kind::cargo_hold); // the slot fills first (a direct, in-process fit)
-        g.w.current_econ_tick = 6;
-        economy_report r6;
-        run_nation_step(g.w, reg, r6, 6);
-        check(q2.result == space_command_result::queued && r6.space_orders.dropped == 1
-                  && r6.space_orders.dropped_orders.size() == 1
-                  && r6.space_orders.dropped_orders[0].second.station == station_result::rejected_slot_occupied
-                  && g.w.space_orders.empty(),
-              "S16", "a fit whose slot was filled before its signal is dropped and reported (rejected_slot_occupied)");
+        const snap q0 = take(g);
+        const space_command_outcome q2 = apply_space_command(g.w, reg, f2);
+        check(q2.result == space_command_result::rejected_refused
+                  && q2.station == station_result::rejected_slot_occupied && same(q0, take(g)),
+              "S16", "a fit to a filled slot is refused at once (rejected_slot_occupied), nothing touched");
 
-        // Template verbs on the ground are never delayed; apply to a far station is.
+        // Template verbs: saving and applying both land at once, wherever the station is.
         space_command sv;
         sv.nation = g.a;
         sv.verb = static_cast<uint8_t>(space_verb::save_template);
@@ -1092,9 +1075,9 @@ int main()
         const space_command_outcome ao = apply_space_command(g.w, reg, ap);
         ap.subject = home.station;
         const space_command_outcome ah = apply_space_command(g.w, reg, ap);
-        check(so.result == space_command_result::applied && ao.result == space_command_result::queued
+        check(so.result == space_command_result::applied && ao.result == space_command_result::applied
                   && ah.result == space_command_result::applied && ah.fitted == 1,
-              "S16", "saving a template applies at once; applying it waits outside coverage and lands at once inside");
+              "S16", "saving a template applies at once; applying it lands at once, in coverage or out");
 
         // Validation on the station verbs: refused whole.
         auto refused_whole = [&](space_command c, space_command_result want, const char* what) {
@@ -1116,7 +1099,7 @@ int main()
         refused_whole(c, space_command_result::rejected_invalid, "an unknown station");
         c = fit;
         c.nation = g.b;
-        refused_whole(c, space_command_result::rejected_not_owner, "another nation's station (not queued either)");
+        refused_whole(c, space_command_result::rejected_not_owner, "another nation's station");
         c = sv;
         c.name = std::string(65, 'x');
         refused_whole(c, space_command_result::rejected_invalid, "a 65-byte template name");

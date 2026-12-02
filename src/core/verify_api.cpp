@@ -3214,7 +3214,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // press with its refusal and quote, the asset rows, the station rows, the
     // designer's grid (each slot's module kind, edge mark and state), the module
     // list's presses, the budgets as drawn, the template presses, Upgrade, the
-    // crew read and the pending line's count. Verify-only, behind --verify.
+    // crew read. Verify-only, behind --verify.
     v.set_function("space_ledger", [this]() {
         sol::state& st = m_lua.state();
         const auto& m = m_ui.space;
@@ -3234,7 +3234,6 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["open"]    = m_ui.show_space_ledger;
         out["view"]    = m.view;
         out["message"] = m.message;
-        out["pending_orders"] = m.pending_orders;
         out["view_top"]       = m.view_top;
         out["view_bottom"]    = m.view_bottom;
         sol::table tabs = st.create_table();
@@ -3267,7 +3266,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         {
             sol::table e = st.create_table();
             e["id"] = static_cast<unsigned>(a.id); e["cls"] = a.cls; e["role"] = a.role; e["state"] = a.state;
-            e["covered"] = a.covered; e["pending"] = a.pending; e["x"] = a.x; e["y"] = a.y;
+            e["covered"] = a.covered; e["x"] = a.x; e["y"] = a.y;
             assets[++k] = e;
         }
         out["asset_rows"]     = assets;
