@@ -439,6 +439,7 @@ target_compile_options(io_ground_bake PRIVATE ${IO_WARNING_FLAGS})
 # absorbed silently.
 if(MSVC)
     set_source_files_properties(src/core/verify_api.cpp src/ui/startup_screens.cpp
+        src/world/world_save.cpp
         PROPERTIES COMPILE_OPTIONS "/bigobj")
 endif()
 

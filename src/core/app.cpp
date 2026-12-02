@@ -15,6 +15,7 @@
 
 #include "ui/army_group_ui.hpp"   // BL-1737: select_army_group after a reshaping press
 #include "world/army_groups.hpp" // BL-1737: army_group_name
+#include "ui/chrome_frame.hpp"     // BL-1780: verify-only frame specimens
 #include "ui/construction_sites.hpp"
 #include "ui/body_surface_canvas.hpp"
 #include "ui/rail_tool.hpp" // BL-1255: rail_player_nation for the Rail group presses
@@ -343,6 +344,42 @@ float ui_fit_px(int window_h)
     return std::clamp(px, k_ui_fit_min_px, k_ui_fit_max_px);
 }
 } // namespace
+
+void app::draw_chrome_specimen()
+{
+    // Two panels drawn as real ImGui windows through frame_current_window (so the
+    // frame-under-content path is what is checked), and one card. Fixed screen positions
+    // in UI px, so a capture of the same scale is the same frame every run.
+    constexpr ImGuiWindowFlags k_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground
+        | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing
+        | ImGuiWindowFlags_NoNav;
+    struct spec { const char* name; float x, y, w, h; ImGuiID id; };
+    const spec panels[] = {
+        {"##chrome_specimen_a", 380.0f, 120.0f, 320.0f, 220.0f, 0x1780A001u},
+        {"##chrome_specimen_b", 380.0f, 370.0f, 700.0f, 160.0f, 0x1780B002u},
+    };
+    for (const spec& p : panels)
+    {
+        ImGui::SetNextWindowPos(ui::px(p.x, p.y));
+        ImGui::SetNextWindowSize(ui::px(p.w, p.h));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+        if (ImGui::Begin(p.name, nullptr, k_flags))
+        {
+            ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+            const ImRect well = ui::frame_current_window(p.id);
+            ImGui::SetCursorScreenPos({well.Min.x + ui::px(8.0f), well.Min.y + ui::px(6.0f)});
+            ImGui::BeginGroup(); // the group holds the indent the cursor was set to
+            ImGui::TextUnformatted("FRAME SPECIMEN");
+            ImGui::TextDisabled("content sits over the scanlines");
+            ImGui::EndGroup();
+        }
+        ImGui::End();
+        ImGui::PopStyleVar();
+    }
+    ImDrawList* fg = ImGui::GetForegroundDrawList();
+    const ImRect card = ui::draw_card_frame(fg, ImRect(ui::px(740.0f, 120.0f), ui::px(1020.0f, 300.0f)));
+    fg->AddText(card.Min, IM_COL32(230, 226, 216, 255), "CARD SPECIMEN");
+}
 
 void app::apply_ui_scale()
 {
@@ -4429,6 +4466,10 @@ void app::render()
         s_frame_stats,
         {ui::shell_column_width(disp.x) + margin, ui::header_panel_height + margin},
         m_ui.show_frame_hud);
+
+    // BL-1780: the chrome frame specimens, verify-only (verify.chrome_frame_specimen).
+    if (m_chrome_specimen)
+        draw_chrome_specimen();
 
     s_frame_stats.mark_build_end();
     ImGui::Render();

@@ -4385,6 +4385,12 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         apply_ui_scale();
     });
 
+    // BL-1780: draw the chrome frame specimens (two panels and a card, fixed positions)
+    // over the shell on the following frames, so a capture can see the frame at a known size.
+    v.set_function("chrome_frame_specimen", [this](sol::optional<bool> on) {
+        m_chrome_specimen = on.value_or(true);
+    });
+
     // BL-1515: the alert strip as drawn: each alert's words and press. All on screen.
     v.set_function("alerts", [this](sol::this_state ts) {
         sol::state_view lua(ts);
