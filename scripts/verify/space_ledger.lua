@@ -193,6 +193,7 @@ press(l.slots[2].x, l.slots[2].y)
 check(led().slot == -1, "re-pressing the picked slot un-picks it")
 
 -- 6. Crew.
+l = led()
 press(l.tabs[4].x, l.tabs[4].y)
 l = led()
 check(l.view == 3 and l.crew.drawn, "Crew view")

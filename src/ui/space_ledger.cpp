@@ -1569,8 +1569,16 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
     for (int o = 0; o < space_ledger_state::k_tab_count; ++o)
     {
         const int i = k_tab_order[o];
+        // Five tabs overflow the ledger's width: a tab that would cross the edge
+        // starts a new row rather than being clipped.
         if (o > 0)
-            ImGui::SameLine();
+        {
+            const ImGuiStyle& sty = ImGui::GetStyle();
+            const float tab_w = ImGui::CalcTextSize(k_tabs[i]).x + sty.FramePadding.x * 2.0f;
+            const float right = ImGui::GetItemRectMax().x + sty.ItemSpacing.x + tab_w;
+            if (right <= ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x)
+                ImGui::SameLine();
+        }
         ui::nav_button(k_tabs[i], i, m.view, &open);
         centre_of_last_item(m.tab_x[i], m.tab_y[i]);
     }
