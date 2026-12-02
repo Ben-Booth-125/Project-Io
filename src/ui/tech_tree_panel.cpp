@@ -4,6 +4,7 @@
 #include "format.hpp"
 #include "hover_card.hpp"
 #include "presentation.hpp"
+#include "style.hpp"
 
 #include "../world/digitisation_tree_data.hpp"
 #include "../world/space_tech_keys.hpp" // BL-1613: the gate's Rocketry key
@@ -69,7 +70,7 @@ constexpr float kHubRadius     = 40.0f;  ///< The empty hub the tree names sit i
 constexpr float kNameRadius    = 42.0f;  ///< A tree name's centre, raw base units, on its tree's axis.
 
 /// The radii between the four cost rings (RESEARCH.md: rings run inside out
-/// and stand for cost), drawn as faint guides.
+/// and stand for cost): the edges of the basin's plates (STYLE.md § 6).
 constexpr float kRingEdge[3] = {118.0f, 179.0f, 245.0f};
 
 struct node_place
@@ -527,6 +528,33 @@ void dashed_circle(ImDrawList* dl, ImVec2 c, float r, ImU32 col, float thick, in
         dl->PathArcTo(c, r, a0, a1, 4);
         dl->PathStroke(col, 0, thick);
     }
+}
+
+// ---------------------------------------------------------------------------
+// The terraced basin (STYLE.md § 6) — the ground the research canvases sit in.
+// ---------------------------------------------------------------------------
+
+/// Plate @p i of @p n (0 = outermost): near the ground at the rim, bezel at the core.
+ImU32 terrace_fill(int i, int n)
+{
+    const float t = 0.25f + 0.75f * static_cast<float>(i) / static_cast<float>(std::max(1, n - 1));
+    return style::mix(style::ground, style::bezel, t);
+}
+
+/// One plate of the basin: a flat disc with a 2 px bezel_lo shadow just outside its
+/// edge and a bezel_hi hairline on its lip. Callers draw outermost first.
+void terrace_disc(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    constexpr int segs = 180;
+    dl->AddCircle(c, r + 1.0f, style::bezel_lo, segs, 2.0f);
+    dl->AddCircleFilled(c, r, fill, segs);
+    dl->AddCircle(c, r - 0.5f, style::alpha(style::bezel_hi, 0.45f), segs, 1.0f);
+}
+
+/// A link's groove: a dark 3 px channel the link line is drawn into.
+void link_groove(ImDrawList* dl, ImVec2 a, ImVec2 b)
+{
+    dl->AddLine(a, b, style::bezel_lo, 3.0f);
 }
 
 void dashed_line(ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 col, float thick, float dash)
@@ -1150,11 +1178,13 @@ int draw_dg_ring(const world& w, ui_state& s, ImDrawList* dl, const foldout_rect
 
     dl->PushClipRect({canvas.x, canvas.y}, {canvas.x + canvas.w, canvas.y + canvas.h}, true);
 
-    // --- ring guides: the three edges between the four cost rings
-    for (const float e : kRingEdge)
+    // --- the terraced basin (STYLE.md § 6): one flat plate per cost ring, outermost
+    // first, each a step lighter; the plate edges are the edges between the rings,
+    // so every node ring sits on its own plate.
     {
-        const ImVec2 edge = at(0.0f, e);
-        dashed_circle(dl, centre, edge.x - centre.x, IM_COL32(120, 126, 138, 60), 1.0f, 72);
+        const float plate_r[4] = {kRimRadius + 22.0f, kRingEdge[2], kRingEdge[1], kRingEdge[0]};
+        for (int i = 0; i < 4; ++i)
+            terrace_disc(dl, centre, at(0.0f, plate_r[i]).x - centre.x, terrace_fill(i, 4));
     }
     // Sector dividers between the three trees.
     for (int t = 0; t < 3; ++t)
@@ -1166,6 +1196,16 @@ int draw_dg_ring(const world& w, ui_state& s, ImDrawList* dl, const foldout_rect
     std::array<ImVec2, dg::node_count> scr{};
     for (int i = 0; i < dg::node_count; ++i)
         scr[static_cast<std::size_t>(i)] = at(L[static_cast<std::size_t>(i)].ang, L[static_cast<std::size_t>(i)].r);
+
+    // --- link grooves first, so no groove cuts across another link's line
+    for (int i = 0; i < dg::node_count; ++i)
+    {
+        const dg::node& n = node_at(i);
+        for (int g = 0; g < n.group_count; ++g)
+            for (const std::int16_t m : n.groups[static_cast<std::size_t>(g)])
+                if (m >= 0)
+                    link_groove(dl, scr[static_cast<std::size_t>(m)], scr[static_cast<std::size_t>(i)]);
+    }
 
     // --- links: requirement -> node; AND links (2+ groups) in the accent
     for (int i = 0; i < dg::node_count; ++i)
@@ -1792,12 +1832,58 @@ int draw_es_tree(const world& w, const research_params& p, ui_state& s, ImDrawLi
     for (int i = 0; i < es::node_count; ++i)
         scr[static_cast<std::size_t>(i)] = at(L[static_cast<std::size_t>(i)]);
 
+    // The terraced basin (STYLE.md § 6), laid as horizontal plates: one per cost ring,
+    // ring 1 (the core) at the top, each plate's edge midway between its ring's last
+    // row and the next ring's first, so every ring's rows sit on their own plate.
+    {
+        float lo[5], hi[5];
+        for (int r = 1; r <= 4; ++r) { lo[r] = 1e9f; hi[r] = -1e9f; }
+        for (int i = 0; i < es::node_count; ++i)
+        {
+            const int r = std::clamp<int>(es_at(i).ring, 1, 4);
+            lo[r] = std::min(lo[r], L[static_cast<std::size_t>(i)].y);
+            hi[r] = std::max(hi[r], L[static_cast<std::size_t>(i)].y);
+        }
+        const float x0 = canvas.x, x1 = canvas.x + canvas.w;
+        const float y_top = canvas.y, y_bot = canvas.y + canvas.h;
+        // Outermost (ring 4) first: it fills the canvas; each inner plate covers from
+        // the top down to its own edge.
+        dl->AddRectFilled({x0, y_top}, {x1, y_bot}, terrace_fill(0, 4));
+        float prev_edge = 1e9f;
+        for (int r = 3; r >= 1; --r)
+        {
+            if (lo[r] > hi[r])
+                continue; // no nodes in this ring
+            int next = r + 1;
+            while (next <= 4 && lo[next] > hi[next])
+                ++next;
+            float edge_rows = hi[r] + 0.5f;
+            if (next <= 4)
+                edge_rows = 0.5f * (hi[r] + lo[next]); // rings that share rows split them evenly
+            const float ey = std::min(prev_edge, centre.y + (top + edge_rows) * k);
+            prev_edge = ey;
+            dl->AddLine({x0, ey + 1.0f}, {x1, ey + 1.0f}, style::bezel_lo, 2.0f);
+            dl->AddRectFilled({x0, y_top}, {x1, ey}, terrace_fill(4 - r, 4));
+            dl->AddLine({x0, ey - 0.5f}, {x1, ey - 0.5f}, style::alpha(style::bezel_hi, 0.45f), 1.0f);
+        }
+    }
+
     // Column dividers between the three branches.
     for (int b = 1; b < es::branch_count; ++b)
     {
         const float x = centre.x + (static_cast<float>(b) - 1.5f) * kEsColumn * k;
         dashed_line(dl, {x, centre.y + (top - kEsHeadRows) * k}, {x, centre.y + (top + es_rows()) * k},
                     IM_COL32(120, 126, 138, 70), 1.0f, 6.0f);
+    }
+
+    // Link grooves first, so no groove cuts across another link's line.
+    for (int i = 0; i < es::node_count; ++i)
+    {
+        const es::node& n = es_at(i);
+        for (int g = 0; g < n.group_count; ++g)
+            for (const std::int16_t m : n.groups[static_cast<std::size_t>(g)])
+                if (m >= 0)
+                    link_groove(dl, scr[static_cast<std::size_t>(m)], scr[static_cast<std::size_t>(i)]);
     }
 
     // Links: requirement -> node; AND links (2+ groups) in the accent.
