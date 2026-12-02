@@ -3212,9 +3212,13 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // frame and nothing else — the open view, every tab's press, the launch class
     // and role presses, the destination rows (node, free slots, press), the Launch
     // press with its refusal and quote, the asset rows, the station rows, the
-    // designer's grid (each slot's module kind, edge mark and state), the module
-    // list's presses, the budgets as drawn, the template presses, Upgrade, the
-    // crew read and the pending line's count. Verify-only, behind --verify.
+    // crew read and the pending line's count. Then THE STATION ELEMENT as the
+    // Selection band drew it (BL-1792; SELECTION.md § The station element): the
+    // station or satellite it shows (`element`, 0 = not drawn), whether it is a
+    // rival's incognito frame (BL-1793), each column's visible span, the grid (each
+    // slot's module kind - -1 where unread - edge mark, held mark and state), the
+    // module list's presses, the budgets as drawn, the template presses and
+    // Upgrade. Verify-only, behind --verify.
     v.set_function("space_ledger", [this]() {
         sol::state& st = m_lua.state();
         const auto& m = m_ui.space;
@@ -3274,6 +3278,16 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["retask_presses"] = presses_t(m.retask_presses);
         out["station_rows"]   = presses_t(m.station_rows);
         out["station"]        = static_cast<unsigned>(m.station);
+        out["element"]        = static_cast<unsigned>(m.element);
+        out["incognito"]      = m.incognito;
+        sol::table cols = st.create_table();
+        for (int i = 0; i < 3; ++i)
+        {
+            sol::table e = st.create_table();
+            e["top"] = m.col_top[i]; e["bottom"] = m.col_bottom[i];
+            cols[i + 1] = e;
+        }
+        out["columns"]        = cols;
         out["slot"]           = m.slot;
         out["moving"]         = m.moving;
         out["grid_w"]         = m.grid_w;
@@ -3284,7 +3298,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         {
             sol::table e = st.create_table();
             e["idx"] = s.idx; e["kind"] = s.kind; e["core"] = s.core; e["edge"] = s.edge;
-            e["state"] = s.state; e["x"] = s.x; e["y"] = s.y;
+            e["held"] = s.held; e["state"] = s.state; e["x"] = s.x; e["y"] = s.y;
             slots[++k] = e;
         }
         out["slots"]            = slots;
@@ -5119,8 +5133,11 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // research module, a rival nation's navigation satellite in high orbit, and
     // a player survey satellite in transit to the first moon's L4 (BL-1614: left
     // the home low orbit a quarter ago, a quarter to go, its origin recorded).
+    // BL-1793: with @p rival_station true it also stages, last, a rival nation's
+    // station core with one module at the first home node with a slot free (high
+    // orbit, then low), so a check can open the incognito frame on it.
     // Returns the counts it staged and nothing else.
-    v.set_function("near_space_fixture", [this](sol::this_state ts) -> sol::table {
+    v.set_function("near_space_fixture", [this](sol::this_state ts, sol::optional<bool> rival_station) -> sol::table {
         sol::state_view lua(ts);
         sol::table out = lua.create_table();
         out["satellites"] = 0;
@@ -5170,27 +5187,32 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         const orbital_node high {home, orbital_node_kind::high_orbit};
         if (stage(pn, space_asset_class::satellite, low, space_satellite_role::observation, false)) ++sats;
         if (stage(pn, space_asset_class::satellite, low, space_satellite_role::comms, false)) ++sats;
-        if (const entity_id core = stage(pn, space_asset_class::station_core, high,
-                                         space_satellite_role::none, false))
-        {
+        // A station core with one research module in slot 0.
+        auto stage_station = [&](entity_id owner, const orbital_node& node) -> bool {
+            const entity_id core = stage(owner, space_asset_class::station_core, node,
+                                         space_satellite_role::none, false);
+            if (core == null_entity)
+                return false;
             space_station st;
-            st.id = core; st.owner = pn; st.core = core; st.node = high; st.level = 0;
+            st.id = core; st.owner = owner; st.core = core; st.node = node; st.level = 0;
             st.slots.assign(static_cast<std::size_t>(st.width() * st.height()), null_entity);
             st.slots[static_cast<std::size_t>(st.centre())] = core;
             space_asset& c = m_world.space_assets.at(core);
             c.station = core; c.station_slot = static_cast<int16_t>(st.centre()); c.crew = 2;
             space_asset mod;
-            mod.id = m_world.create_entity(); mod.owner = pn;
-            mod.cls = space_asset_class::station_module; mod.node = high;
-            mod.dest = {home, space_slot::orbit}; mod.state = space_asset_state::active;
+            mod.id = m_world.create_entity(); mod.owner = owner;
+            mod.cls = space_asset_class::station_module; mod.node = node;
+            mod.dest = {node.body, space_slot::orbit}; mod.state = space_asset_state::active;
             mod.launch_tick = mod.arrival_tick = m_world.current_econ_tick;
             mod.station = core; mod.station_slot = 0;
             mod.module = static_cast<uint8_t>(station_module_kind::research); mod.crew = 1;
             st.slots[0] = mod.id;
             m_world.space_assets.emplace(mod.id, mod);
             m_world.stations.emplace(core, std::move(st));
+            return true;
+        };
+        if (stage_station(pn, high))
             ++stations;
-        }
         if (stage(rival, space_asset_class::satellite, high, space_satellite_role::navigation, false)) ++sats;
         if (moon != null_entity
             && stage(pn, space_asset_class::satellite, {moon, orbital_node_kind::l4},
@@ -5198,6 +5220,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             ++sats;
         out["satellites"] = sats;
         out["stations"]   = stations;
+        int rival_stations = 0;
+        if (rival_station.value_or(false) && (stage_station(rival, high) || stage_station(rival, low)))
+            ++rival_stations;
+        out["rival_stations"] = rival_stations;
         return out;
     });
     // The selected entity's id (0 = none), so a check can prove a press on a
