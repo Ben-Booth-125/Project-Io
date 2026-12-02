@@ -55,8 +55,10 @@ then runs a year through the day loop, and saves on **2000 Jan 1st**:
 
 ## C — The economy
 
-14. Run a few months at speed. Do the Propellant and Spacecraft Assembly plants stay staffed and
-    in profit? (The "idle buildings" alert should not name them.)
+14. Run a few months at speed. **Expect the Propellant and Spacecraft Assembly plants idle**: the
+    save's year left all five at zero staff. Assembly has no margin at base prices, and one pad's
+    draw (~50 propellant, ~25 components a month) cannot keep a plant busy (BL-1803, space goods
+    margin). Confirm what the cards say about why.
 15. Watch the propellant and components price at the home market as the pad draws.
 16. Does the treasury hold up, with the space programme and the plants running?
 17. **Second pass on the rivals (F40):** over a year, does any rival launch or build a pad?
