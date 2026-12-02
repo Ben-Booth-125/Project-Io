@@ -8,8 +8,15 @@
 
 #include "ui_scale.hpp"     // px: the column scales with the UI (BL-1495)
 
-#include <imgui.h>
+#include "chrome_frame.hpp" // frame_current_window: the column takes the chrome frame (BL-1781)
+#include "fonts.hpp"        // font_label: tab labels (STYLE.md § 4)
+#include "style.hpp"        // the chrome tokens (STYLE.md § 3, § 5)
 
+#include <imgui.h>
+#include <imgui_internal.h> // the window's scrollbar geometry, to repaint it over the frame
+
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <string>
 
@@ -136,21 +143,84 @@ void foldout_scroll_child(const char* key)
     g_scroll_claimed = true;
 }
 
+namespace {
+
+/// The column's wear seed: one id for every ledger, because the column is one surface
+/// in one rect (STYLE.md § 2.4) - switching ledgers must not reshuffle its scratches.
+ImGuiID column_frame_id()
+{
+    static const ImGuiID id = ImHashStr("foldout_column");
+    return id;
+}
+
+/// Repaint the window's vertical scrollbar grab over the frame. ImGui draws the
+/// scrollbar inside Begin(), and the frame drawn right after it paints the well over
+/// it; the hit area is untouched, so only the paint is restored - the grab geometry
+/// ImGui::ScrollbarEx computes, kept inside the well.
+void repaint_scrollbar(const ImRect& well)
+{
+    ImGuiWindow* win = ImGui::GetCurrentWindow();
+    if (!win->ScrollbarY) return;
+    const ImGuiStyle& st = ImGui::GetStyle();
+    ImRect bb = ImGui::GetWindowScrollbarRect(win, ImGuiAxis_Y);
+    bb.Min.y = std::max(bb.Min.y, well.Min.y);
+    bb.Max.y = std::min(bb.Max.y, well.Max.y);
+    bb.Max.x = std::min(bb.Max.x, well.Max.x);
+    const float inset_x = std::clamp(std::floor((bb.GetWidth() - 2.0f) * 0.5f), 0.0f, 3.0f);
+    const float inset_y = std::clamp(std::floor((bb.GetHeight() - 2.0f) * 0.5f), 0.0f, 3.0f);
+    bb.Expand(ImVec2(-inset_x, -inset_y));
+    const float track = bb.GetHeight();
+    if (track <= 0.0f || bb.GetWidth() <= 0.0f) return;
+    const float visible  = win->InnerRect.GetHeight();
+    const float contents = std::max({win->ContentSize.y + win->WindowPadding.y * 2.0f, visible, 1.0f});
+    const float grab     = std::clamp(track * (visible / contents), st.GrabMinSize, track);
+    const float max_s    = std::max(1.0f, contents - visible);
+    const float ratio    = std::clamp(win->Scroll.y / max_s, 0.0f, 1.0f);
+    const float y0       = bb.Min.y + ratio * (track - grab);
+
+    const ImGuiID sid = ImGui::GetWindowScrollbarID(win, ImGuiAxis_Y);
+    const ImGuiContext& g = *GImGui;
+    const ImU32 col = (g.ActiveId == sid) ? style::amber
+                    : (g.HoveredId == sid) ? style::bezel_hi : style::bezel;
+    win->DrawList->AddRectFilled({bb.Min.x, y0}, {bb.Max.x, y0 + grab}, col);
+}
+
+} // namespace
+
 bool foldout_begin(const char* name)
 {
     const foldout_rect r = foldout_column_rect();
     ImGui::SetNextWindowPos({r.x, r.y}, ImGuiCond_Always);
     ImGui::SetNextWindowSize({r.w, r.h}, ImGuiCond_Always);
 
+    // BL-1781 (STYLE.md § 1): the column takes the chrome frame. ImGui draws no
+    // background; the frame draws the bezel and the well. The window border is sized
+    // to the bezel but drawn transparent: ImGui insets the scrollbar by the border
+    // size, which keeps the scrollbar inside the well instead of over the ring.
     constexpr ImGuiWindowFlags flags =
         ImGuiWindowFlags_NoTitleBar          |
         ImGuiWindowFlags_NoResize            |
         ImGuiWindowFlags_NoMove              |
         ImGuiWindowFlags_NoCollapse          |
         ImGuiWindowFlags_NoBringToFrontOnFocus |
-        ImGuiWindowFlags_NoSavedSettings;
+        ImGuiWindowFlags_NoSavedSettings     |
+        ImGuiWindowFlags_NoBackground;
 
+    const float  bezel = style::frame_bezel;
+    const ImVec2 pad0  = ImGui::GetStyle().WindowPadding;
+    const ImVec2 pad   = {std::max(pad0.x, bezel + px(4.0f)), std::max(pad0.y, bezel + px(4.0f))};
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, bezel);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, pad);
+    ImGui::PushStyleColor(ImGuiCol_Border, style::alpha(style::rule, 0.0f));
     const bool open = ImGui::Begin(name, nullptr, flags);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(2);
+
+    if (open)
+        repaint_scrollbar(frame_current_window(column_frame_id()));
+    // A child scroller's own background would cover the well's scanlines; let the
+    // column show through. Popped in foldout_end, which every caller reaches.
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, style::alpha(style::well, 0.0f));
 
     // Apply a pending verify scroll. GetScrollMaxY() here is derived from the
     // PREVIOUS frame's content size, which is why the request is sticky — the first
@@ -166,17 +236,56 @@ bool foldout_begin(const char* name)
 
 void foldout_end()
 {
+    ImGui::PopStyleColor(); // ImGuiCol_ChildBg, pushed in foldout_begin
     ImGui::End();
 }
+
+namespace {
+
+/// A tab's on-screen text: the label before any "##" id suffix, in capitals (STYLE.md
+/// § 4: labels are Chakra Petch caps). ASCII-only, so a UTF-8 name passes unharmed.
+std::string tab_caps(const char* label)
+{
+    std::string shown(label);
+    if (const size_t hash = shown.find("##"); hash != std::string::npos)
+        shown.resize(hash);
+    for (char& c : shown)
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return shown;
+}
+
+} // namespace
 
 void nav_button(const char* label, int id, int& view, bool* close)
 {
     const bool active = (view == id);
+    // The text shows in capitals; "###" keys the press on the caller's whole label.
+    const std::string shown = tab_caps(label) + "###" + label;
     // SOUND.md: the press sounds on mouse down, so say now what it will do.
-    audio::hint_ui(ImGui::GetID(label), active ? (close ? "ui_ledger_close" : "ui_press") : "ui_tab");
+    audio::hint_ui(ImGui::GetID(shown.c_str()), active ? (close ? "ui_ledger_close" : "ui_press") : "ui_tab");
+
+    // STYLE.md § 5, tabs are buttons: idle is the theme's well_alt plate and rule
+    // border; active is an amber border and label with no fill; hover lifts the border
+    // to bezel_hi, never blue.
     if (active)
-        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-    if (ImGui::Button(label))
+    {
+        const ImU32 none = style::alpha(style::well_alt, 0.0f);
+        ImGui::PushStyleColor(ImGuiCol_Button, none);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, none);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, style::bezel_lo);
+        ImGui::PushStyleColor(ImGuiCol_Text, style::amber);
+        ImGui::PushStyleColor(ImGuiCol_Border, style::amber);
+    }
+    ImGui::PushFont(font_label());
+    const bool pressed = ImGui::Button(shown.c_str());
+    ImGui::PopFont();
+    if (active)
+        ImGui::PopStyleColor(5);
+    else if (ImGui::IsItemHovered())
+        ImGui::GetWindowDrawList()->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+                                            style::bezel_hi, 0.0f, 0, px(1.0f));
+
+    if (pressed)
     {
         // BL-126 toggle rule: re-clicking the active tab closes the hosting ledger (clears
         // its show_* flag); clicking a different tab is an ordinary view change. When no
@@ -189,8 +298,6 @@ void nav_button(const char* label, int id, int& view, bool* close)
             view = id;
         }
     }
-    if (active)
-        ImGui::PopStyleColor();
 }
 
 } // namespace ui

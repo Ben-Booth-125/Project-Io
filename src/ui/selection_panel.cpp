@@ -20,6 +20,8 @@
 #include "world/stance.hpp"       // is_hostile, are_friends - the nation card's stance word
 
 #include "foldout_column.hpp" // shell fold-out column host (shared with the ledgers)
+#include "fonts.hpp"          // font_title / font_label — the header's title and kind (BL-1781)
+#include "style.hpp"          // the chrome tokens (STYLE.md § 3)
 #include "format.hpp"         // fmt::credits — the god-view corp readout (BL-408)
 #include "hex_render.hpp"      // draw_tile_neighbourhood — the card's zoomed tile view
 #include "front_view.hpp"      // BL-1427: the front card, Assign to front
@@ -6048,13 +6050,28 @@ void draw_selection_content(world& w, const recipe_registry& reg,
 
         const char* title = selection_title(w, kind, ui.selected_entity);
         const char* sub   = selection_kind_name(kind); // the muted trailing KIND
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s", title);
+        // BL-1781 (STYLE.md § 4): the title in the panel-title face, the kind in the
+        // label face, both in capitals; the kind in `mute`, on the title's baseline.
+        auto caps = [](const char* s) {
+            std::string out(s);
+            for (char& c : out)
+                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            return out;
+        };
+        const float title_y = ImGui::GetCursorPosY();
+        ImGui::PushFont(font_title());
+        const float title_px = ImGui::GetFontSize();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s", caps(title).c_str());
+        ImGui::PopFont();
         // Suppress the redundant type label when the title is already the kind name
         // (e.g. a tile titles as "Tile"), avoiding "Tile · Tile".
         if (std::strcmp(title, sub) != 0)
         {
             ImGui::SameLine();
-            ImGui::TextDisabled("%s", sub);
+            ImGui::PushFont(font_label());
+            ImGui::SetCursorPosY(title_y + (title_px - ImGui::GetFontSize()) * 0.8f);
+            ImGui::TextColored(ui::style::vec(ui::style::mute), "%s", caps(sub).c_str());
+            ImGui::PopFont();
         }
 
         // Right-align the 'go to' button at the content region's right edge.
