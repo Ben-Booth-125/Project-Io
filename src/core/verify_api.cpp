@@ -3376,6 +3376,12 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             stage(building_type::astronaut_training_centre);
         }
         out["staged"] = staged;
+        // A pad banks boost day by day (SPACE_ASSETS.md § Boost); a staged one starts
+        // empty, so every launch the ledger check presses was refused for boost.
+        for (const entity_id b : nc.state_assets)
+            if (auto bit = m_world.buildings.find(b);
+                bit != m_world.buildings.end() && bit->second.type == building_type::launchpad)
+                bit->second.boost = space_asset_params{}.boost_cap;
         bool shelf = false;
         if (const auto mit = m_world.markets.find(space_home_market(m_world, nation)); mit != m_world.markets.end())
         {
