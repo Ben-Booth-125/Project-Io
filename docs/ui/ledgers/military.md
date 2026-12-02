@@ -104,11 +104,19 @@ beside the land ones; each opens the same full-canvas designer with its own slot
 avionics; hull, armament, sensors).
 
 **Design has a Space tab** (`../../military/SPACE_FLEETS.md` § A space unit is raised to a design): a
-row per space hull, each a toggle that expands in place to the hull's slots, one module list per slot
-(a module whose research is missing is greyed with the node that opens it), and a **Save design**
-press. It expands in place rather than taking the canvas because a hull has at most six slots and no
-art yet. Space units are raised and ordered elsewhere — at a pad or a shipyard, and from the
-space-unit card (`../SELECTION.md` § The space-unit element) — so Recruit has no Space tab.
+row per space hull, each the door to the space design canvas below.
+
+**Recruit has a Space tab** (Ben, 2026-12-02; BL-1800 (space recruit tab)). It raises a space unit
+at a **Launchpad**, or at a station with a **Shipyard**, the candidates its picker lists. The
+Shipyard is a mid-game module that takes its material from space (`../../economy/SPACE_ASSETS.md`
+§ Space stations). A raised unit is ordered from the space-unit card (`../SELECTION.md` § The
+space-unit element).
+
+**Space units are designed on a dedicated design canvas** (Ben, 2026-12-02; BL-1799 (space design
+canvas)). It opens from the Recruit Space tab, from the Design Space tab, and from wherever a unit
+can be raised: a pad, or a station with a Shipyard. It shows the hull picked, its slots drawn on the
+hull, a module list per slot, and the stats live: Δv empty and laden, mass, upkeep. A module whose
+research is missing is greyed with the node that opens it.
 
 **A wing is ordered from the canvas.** With a wing selected, right-clicking a province assigns the
 wing there on its current mission; a province out of range is refused with its distance and the

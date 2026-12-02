@@ -73,7 +73,11 @@ A space unit is in one of four states:
 **Launchpad** on a body the nation holds, and launched to that body's low orbit; the climb spends
 the pad's boost (`../economy/SPACE_ASSETS.md` § Boost), and the hull's kit and tank are bought off
 that body's shelf. Any hull may be raised at a station's **Shipyard**, and
-appears docked there.
+appears docked there. The Shipyard is a mid-game module that takes its material from space.
+
+**Raising is pressed from Military > Recruit > Space** (Ben, 2026-12-02; BL-1800 (space recruit
+tab)). The tab lists the nation's Launchpads and its stations with a Shipyard as the places to
+raise at (`../ui/ledgers/military.md` § Grouped by theatre).
 
 **The climb is what makes a body cheap or dear.** A launch's boost scales with the
 surface-to-low-orbit link's Δv, which grows with the body's mass and its atmosphere. **A launch from
