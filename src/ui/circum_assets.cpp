@@ -16,9 +16,13 @@ namespace ui {
 namespace {
 
 // Constant pixel sizes (CIRCUMPLANETARY.md § Orbital nodes): none scale with zoom.
-constexpr float k_sat_r        = 5.5f;  ///< A satellite plate's radius.
-constexpr float k_station_r0   = 8.5f;  ///< A level-0 station's half-extent...
-constexpr float k_station_step = 2.0f;  ///< ...and what each grid ring adds.
+// The mark floor (Ben, 2026-12-02, space playtest): a mark is drawn at least this
+// big so its role glyph reads - about twice the size it first had. The hover and
+// press target is the drawn radius, so it grows with it.
+constexpr float k_sat_r         = 11.0f; ///< A satellite plate's radius (was 5.5).
+constexpr float k_station_r0    = 8.5f;  ///< A level-0 station's half-extent...
+constexpr float k_station_step  = 2.0f;  ///< ...and what each grid ring adds...
+constexpr float k_station_floor = 17.0f; ///< ...never drawn smaller than this.
 constexpr float k_gap          = 3.0f;  ///< Between neighbouring marks.
 constexpr float k_hit_pad      = 2.0f;
 
@@ -81,7 +85,8 @@ std::vector<circum_asset_mark> layout_circum_assets(const world& w,
             m.in_transit = core->state == space_asset_state::in_transit;
             m.storm      = space_asset_storm_struck(w, *core);
             m.node_index = static_cast<int>(ni);
-            m.r          = k_station_r0 + k_station_step * static_cast<float>(st.level);
+            m.r          = std::max(k_station_floor,
+                                    k_station_r0 + k_station_step * static_cast<float>(st.level));
             here.push_back(m);
         }
         for (const auto& [aid, a] : w.space_assets)

@@ -8,9 +8,9 @@
 
 ## Headline
 
-**135 elements. 2 committed goldens in the whole repo** (icon_silhouettes_overview.png, icon_silhouettes_supply_lens.png).
+**134 elements. 2 committed goldens in the whole repo** (icon_silhouettes_overview.png, icon_silhouettes_supply_lens.png).
 
-**56 of 135 elements can be changed without any check going red.**
+**55 of 134 elements can be changed without any check going red.**
 That is the number that matters to a UI pass: the re-verification cost is near zero,
 and so is the safety net.
 
@@ -19,7 +19,7 @@ and so is the safety net.
 | **GOLDEN** | 3 | A committed `scripts/verify/golden/*.png` diffs this element on every run. It fails by itself. |
 | **ASSERTED** | 76 | No golden, but a covering check calls `verify.expect` on real content. It fails by itself. |
 | **CLIP-ONLY** | 12 | The only assertion reaching it is `expect_no_clipping`. Green means "no string overran its box", not "this element is right". |
-| **CAPTURE-ONLY** | 36 | A check frames it and saves a PNG. Nothing fails. A human eye is the entire check. |
+| **CAPTURE-ONLY** | 35 | A check frames it and saves a PNG. Nothing fails. A human eye is the entire check. |
 | **NONE** | 8 | No verify script drives this element at all. |
 
 ## GOLDEN (3)
@@ -128,14 +128,13 @@ and so is the safety net.
 | `UI-116` History Ledger (Story/Chain/Ages/Tectonics) > Ages view | view | `ages_replay` | 0 | 1 | 0 |
 | `UI-115` History Ledger (Story/Chain/Ages/Tectonics) > Tectonics view | view | `ledger_pass` | 0 | 1 | 0 |
 
-## CAPTURE-ONLY (36)
+## CAPTURE-ONLY (35)
 
 | Element | Kind | Covering checks | expect | clip | clicks |
 |---|---|---|---|---|---|
 | `UI-003` Solar Canvas > Asteroid belt render | sub-element | `canvas_levels` | 0 | 0 | 0 |
 | `UI-004` Solar Canvas > Survey badge | sub-element | `survey` | 0 | 0 | 0 |
 | `UI-005` Solar Canvas > Activity badge | sub-element | `commercial_fog` | 0 | 0 | 0 |
-| `UI-008` Solar Canvas > Scale bar + zoom slider | control | `canvas_levels`, `zoom_ladder` | 0 | 0 | 0 |
 | `UI-010` Circumplanetary Canvas > Anchor + moon orbit render | sub-element | `canvas_levels` | 0 | 0 | 0 |
 | `UI-014` Planetary Canvas > Hex tile grid render | sub-element | `tile_texture`, `province_render`, `zoom_ladder` | 0 | 0 | 0 |
 | `UI-015` Planetary Canvas > Terrain channels (composition hue + landform relief/glyph) | sub-element | `landform_relief`, `tile_texture`, `continents_terrain` | 0 | 0 | 0 |
@@ -187,9 +186,13 @@ and so is the safety net.
 Checks driving a surface no catalogue element claims. This is the catalogue's
 staleness detector — a non-empty list means the UI grew and the spine did not.
 
+- `army_groups` (4 captures, 24 expects) — Verify army groups (BL-1737, army groups; docs/military/MILITARY.md § Army groups,
+- `battle_viewer` (2 captures, 0 expects) — Verify the battle viewer (BL-1750; docs/ui/SELECTION.md § The battle viewer).
 - `border_hard_edges` (4 captures, 1 expects) — BL-1292 (borders hard edges) — the plain canvas at the three widest rungs, framed
 - `campaign_lapse` (4 captures, 1 expects) — campaign_lapse — BL-723's visual half: the spectated campaign as a film strip.
 - `canvas_vector_perf` (1 captures, 0 expects) — The Planetary canvas's vector layer at every rung (sprint 51; PLANETARY.md
+- `centre_promotion` (1 captures, 4 expects) — Centre promotion is a build (Ben, 2026-11-25; docs/economy/POPULATION.md § Promotion is a
+- `coast_detail` (1 captures, 0 expects) — BL-1721 (coast texture follows land) - RENDERING.md § Level of detail, the close-zoom
 - `construct_tooltip` (2 captures, 1 expects) — Verify a disabled Construct button says why on hover (Ben, 2026-11-09: "When clicking on a
 - `construction_sites_ties` (0 captures, 0 expects) — How often the site ledger's rows TIE on estimated net (Ben, 2026-10-25). A
 - `culture_overrun` (6 captures, 2 expects) — BL-1092 R4 -- THE 400 BCE CLAMP on an OVERRUN seed (Ben, 2026-09-24,
@@ -209,8 +212,10 @@ staleness detector — a non-empty list means the UI grew and the spine did not.
 - `history_lapse_hard` (7 captures, 5 expects) — THE HARD BORDER on the Empires round, and its carry into Exploration
 - `history_lapse_marks` (7 captures, 2 expects) — THE MARKS THAT EARN THEIR PLACE (BL-1094; Ben, 2026-09-24, sprint 47
 - `history_lapse_works` (8 captures, 8 expects) — THE WORKS AND THE RUNG ON ROUND 6 (BL-1099, BL-1100; Ben, 2026-09-24,
+- `lane_h_selection` (1 captures, 0 expects) — Playtest 2 lane H (Ben, 2026-11-22): the tile card's figure row with its
 - `lens_strip_glyphs` (7 captures, 3 expects) — BL-1225 (every lens on strip): every built lens sits in at least one rung row
 - `locator_plan` (1 captures, 0 expects) — The locator's buildings, seen from above (Ben, 2026-11-20; LAYOUT.md § The locator).
+- `logistics_network_view` (9 captures, 18 expects) — Visual verification for two lens rulings (Ben, 2026-11-22). LENSES.md owns both.
 - `names_and_voice` (6 captures, 10 expects) — BL-1106 -- THE TICKER AND BOARD SPEAK THE HISTORY'S WORDS.
 - `pan_perf` (0 captures, 0 expects) — Pan-cost measurement (the "stutter while panning" report, 2026-08-02).
 - `realm_identity` (11 captures, 20 expects) — A realm keeps its identity across the wizard's seams (BL-1087 colour,
@@ -223,6 +228,7 @@ staleness detector — a non-empty list means the UI grew and the spine did not.
 - `route_curves` (2 captures, 5 expects) — ROADS AS THINNER CURVES, SEA LANES ON THEIR SEA PATH (Ben, 2026-10-03, playing
 - `routes_and_splits` (10 captures, 16 expects) — BL-1092 -- ROUTES AND SPLITS ON THE MAP: the migration shows its roads
 - `settlement_bands` (2 captures, 0 expects) — BL-1711 (settlement size rendering) - RENDERING.md § Installations, the band table
+- `space_playtest` (2 captures, 0 expects) — The space playtest save (Ben, 2026-12-02): a mock campaign around the year 2000 with
 - `terrain_variants` (1 captures, 0 expects) — BL-1243 (terrain variant families) — RENDERING.md § Mountains, rivers and
 - `tooltip_symbols` (2 captures, 3 expects) — BL-1703 (terse tooltips): the hover card writes its quantities as symbols
 - `towns_denser` (3 captures, 4 expects) — TOWNS DENSER (BL-1258; Ben, 2026-10-10: towns should read like the it3 C-F
@@ -232,6 +238,8 @@ staleness detector — a non-empty list means the UI grew and the spine did not.
 - `turbulence_lean` (5 captures, 1 expects) — Verification for BL-839 — the historical turbulence lean, in the wizard.
 - `ui_scale_down` (8 captures, 0 expects) — BL-1495 (UI scale down): the default 12 px UI, side by side with the 16 px step.
 - `unit_counter` (8 captures, 0 expects) — Verify the land unit counter, the unit card and the unit group (BL-1425 R1-R3,
+- `units_over_site` (2 captures, 6 expects) — BL-1722 (units over construction wheel) - RENDERING.md § Draw order on the ground:
 - `units_survive_quarters` (0 captures, 0 expects) — Do units survive the quarters in the --verify world?
+- `war_saturated` (1 captures, 0 expects) — The saturated-front scenario (Ben, 2026-11-27; the standing rules' twelfth grant).
 - `wharf_on_shore` (5 captures, 0 expects) — BL-1218 (wharf placed on shore): the construction ledger offers a Fishing
 

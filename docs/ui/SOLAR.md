@@ -63,7 +63,6 @@ Economic and military data (supply routes, faction presence, convoy paths) are o
 | Trade corridors | The player's persistent trade routes (BL-088, persistent trade routes) drawn as lit lanes between endpoint bodies (primary view only): fresh routes glow (`palette::activity_corridor`), stale routes fade to grey. Commercial reach made visible; see [`DISCOVERY.md`](DISCOVERY.md). |
 | Convoys | The Supply lens draws a line per live convoy between its endpoint bodies (`w.convoys`, `supply_system.cpp`), primary view only. Inter-body traffic is all this rung carries — the radius-2 convoy **vision beam** is an intra-body layer and belongs to the surface ([`DISCOVERY.md`](DISCOVERY.md)). |
 | Space fleets | Every nation's space units (`../military/SPACE_FLEETS.md`), primary view only, gathered per nation per **body** — every node of a body reads as the body at this scale — as one fleet mark (`icons::space_fleet_marker`) at the body's upper-left, the count as its badge. A unit travelling **between** bodies draws in the transit idiom: a dashed segment from the body it left to the body it is bound for, its mark at its share of the way. A move within one body's nodes is the Circumplanetary rung's to draw. Hover shows the lead unit's card; a press selects it (`SELECTION.md` § The space-unit element). A fleet wins the pointer over a body. |
-| Scale bar + zoom slider | The shared bottom-centre overlay (primary view only; CANVASES.md § Shared view controls). Its scale bar reports the **AU** it spans at the current zoom — this rung's unit. |
 
 ---
 

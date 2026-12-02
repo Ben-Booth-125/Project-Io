@@ -988,25 +988,6 @@
    "reason_to_select": "Zoom without the mouse — the keyboard leg of the pan/zoom pair for keyboard-only driving."
   },
   {
-   "id": "canvas.zoom_slider",
-   "family": "canvas",
-   "surface": "The scale-bar + zoom-slider overlay pinned to the bottom-centre of the primary canvas — present on the Solar and Circumplanetary rungs only (primary view only, never on the minimap copy; the Planetary surface has no slider).",
-   "press": "Click and drag the slider handle.",
-   "args": [
-    {
-     "name": "zoom",
-     "type": "float",
-     "meaning": "The target zoom factor. The track is logarithmic: left end = most zoomed out (zoom_min), right end = most zoomed in (zoom_max). The slider carries no value text; the scale bar beside it gives the distance reading."
-    }
-   ],
-   "preconditions": [
-    "The app is in-game.",
-    "The primary rung is Solar or Circumplanetary."
-   ],
-   "expected_output": "The current rung's zoom factor is set directly to the dragged position, clamped to the same bounds the scroll wheel uses. This is an absolute selector, not a toggle — its position always reflects the current zoom, and wheel zooming moves it. No selection, pan, rung, lens, or speed change.",
-   "reason_to_select": "Jump to a known framing in one gesture — e.g. all the way out to see the whole system — instead of scrolling notch by notch."
-  },
-  {
    "id": "canvas.zoom_wheel",
    "family": "canvas",
    "surface": "The primary canvas (all three rungs).",

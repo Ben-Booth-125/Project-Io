@@ -70,7 +70,6 @@ name). If `active_body` is unknown, the canvas shows a "No body selected" notice
 | Body label | Anchor and moon names in the small default font, below each circle. White. |
 | Selection indicator | Unfilled circle around `selected_entity`, 3 px larger than its radius, through the shared highlight convention (`src/ui/highlight.hpp`). White. When a moon overlaps the anchor under the cursor, **only one** highlights — the nearest centre wins (anchor on an exact tie); a hit-test pass resolves the single hovered body before drawing, matching the Solar canvas. |
 | Hover tooltip | Body name, type string, and orbital radius (from the anchor for moons). |
-| Scale bar + zoom slider | The shared bottom-centre overlay (primary view only; CANVASES.md § Shared view controls), the same helper the Solar canvas uses. |
 
 Moon orbital radii are **not** true scale — real moon distances would render on
 top of the planet — they use a visible offset, consistent with how moons are
@@ -157,6 +156,12 @@ The rung draws the anchor's part of the orbital graph
 surface. **Hover** a satellite or station: its owner, class or role, and state. **Press** a satellite
 or station: it becomes `selected_entity`, and the Selection band shows its card; double-press on a
 station opens the Space ledger's designer on it. A node is not a selectable entity.
+
+**Mark floor (Ben, 2026-12-02, space playtest).** Satellite, station and fleet marks are drawn at a
+constant pixel size that never falls below a legible floor, so a role's or a hull's glyph reads at a
+glance: a satellite at an 11 px radius, a station core at 17 px (its grid enlarges it from there), a
+fleet at 13 px — about twice the Solar rung's fleet mark. The hover and press target is the drawn
+mark, so it grows with the floor.
 
 **Space units** draw at nodes and in transit in the same idiom (`../military/SPACE_FLEETS.md`).
 **Hover** a fleet: the lead unit's card — hull, owner, node or transit, Δv budget, propellant, hull
