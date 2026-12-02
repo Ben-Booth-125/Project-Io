@@ -316,7 +316,9 @@ void draw_space_asset_summary(const world& w, entity_id id)
         }
         const int room = std::max(0, st->width() * st->height() - 1);
         ImGui::Text("Modules: %d of %d (%dx%d grid)", modules, room, st->width(), st->height());
-        ImGui::Text("Crew: %d", crew);
+        // BL-1793 (rival station incognito): a rival's crew is not shown.
+        if (a->owner == player_nation(w))
+            ImGui::Text("Crew: %d", crew);
     }
     else
     {
