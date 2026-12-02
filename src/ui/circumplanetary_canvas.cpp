@@ -219,6 +219,14 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         // for a row of assets under them.
         circum_frame f{view_origin, zoom, scale};
         f.safe_bottom = origin.y + size.y - selection_band_height(size.x, size.y) - 28.0f;
+        // BL-1795 (space assets orbit): satellites, stations and idle fleets ride
+        // their node's orbit at a phase that is a pure function of the sim date:
+        // the world's day tick, plus the fraction of today the continuous sim clock
+        // has run (the app mirrors both each frame; a harness that steps days moves
+        // the tick alone, and its clock reads no fraction). No frame-time state.
+        const double day  = static_cast<double>(w.current_day_tick);
+        const double frac = state.sim_now_days - day;
+        f.days = day + ((frac >= 0.0 && frac <= 1.0) ? frac : 0.0);
         node_marks  = layout_circum_nodes(w, anchor, moons, radii, f);
         asset_marks = layout_circum_assets(w, node_marks);
         state.circum_nodes_drawn.clear();

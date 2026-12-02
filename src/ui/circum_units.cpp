@@ -58,14 +58,18 @@ const char* state_label(space_unit_state s)
     return "?";
 }
 
-/// The point on a ring node where fleets ride: the low orbit's upper left, the
-/// high orbit's upper right, walked along the ring by @p arc px.
-ImVec2 ring_fleet_point(const circum_node_mark& m, float arc)
+/// The point on a node's orbit where fleets ride (BL-1795, space assets orbit):
+/// the low orbit's upper left, the high orbit's upper right, a diamond halo's
+/// top, walked along the orbit by @p arc px - and the whole run advanced by the
+/// node's date phase, so an idle fleet circles its node as a moon does.
+ImVec2 orbit_fleet_point(const circum_node_mark& m, float arc)
 {
-    const bool  low = m.node.kind == orbital_node_kind::low_orbit;
-    const float th0 = low ? 3.14159265f * 1.25f : 3.14159265f * 1.75f; // screen angles: up is negative y
-    const float th  = th0 + (low ? -1.0f : 1.0f) * arc / std::max(1.0f, m.ring_r);
-    return { m.pos.x + std::cos(th) * m.ring_r, m.pos.y + std::sin(th) * m.ring_r };
+    constexpr float k_pi = 3.14159265f;
+    const bool  ring = m.ring_r > 0.0f;
+    const bool  low  = m.node.kind == orbital_node_kind::low_orbit;
+    const float th0  = !ring ? k_pi * 1.5f : low ? k_pi * 1.25f : k_pi * 1.75f; // screen angles: up is negative y
+    const float dir  = ring && low ? -1.0f : 1.0f;
+    return circum_orbit_point(m, th0 + dir * arc / std::max(1.0f, m.orbit_r));
 }
 
 const circum_node_mark* mark_of(const std::vector<circum_node_mark>& nodes, orbital_node n)
@@ -174,10 +178,7 @@ std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::v
             if (nm == nullptr)
                 continue;
             float& arc = walked[n];
-            if (nm->ring_r > 0.0f)
-                m.pos = ring_fleet_point(*nm, arc);
-            else
-                m.pos = { nm->pos.x - arc, nm->pos.y - 5.0f - 4.0f - m.r - 10.0f };
+            m.pos = orbit_fleet_point(*nm, arc);
             arc += 2.0f * m.r + k_gap;
         }
         out.push_back(m);
