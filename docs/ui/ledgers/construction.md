@@ -14,7 +14,7 @@ menus-are-broad-ledgers rule in `MENU.md`.
 ledger's Construction view, not a surface of its own. Per-building configuration is targeted the
 same way: the **levers** (production method, workforce) draw for the **selected building**, below
 the Buildings view's roster. Neither breaks the rule, because a ledger may be *entered* by a
-targeted press without becoming a targeted surface (`SELECTION.md` § The centre presents; it does
+targeted press without becoming a targeted surface (`SELECTION.md` § The centre may operate; it does
 not operate): the roster is the whole estate, and selecting one building is how you aim it.
 
 **One construction element, two doors.** The nav rail's slot 3 and the tile Selection element's
@@ -329,8 +329,8 @@ takes. A row press is a door, not a toggle: it selects and frames.
 
 **Method** (`draw_production_method_section`) and **Workforce** (`draw_building_workforce_page`)
 draw below the roster for `ui_state::selected_entity`, when that is a player-owned building.
-They live here because the Selection element's centre presents data and never holds levers (Ben,
-2026-08-29; `SELECTION.md` § The centre presents, which owns that rule). **The same function
+They live here because they act across the estate as well as on one building (`SELECTION.md`
+§ The centre may operate). **The same function
 bodies** the card's accordion used to host are called from here — never a second set of controls
 writing `workforce_target` and `try_switch_recipe`, because two sets of controls on one field is
 how two surfaces come to disagree. A building still under construction shows "Under construction."

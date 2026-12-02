@@ -4373,7 +4373,7 @@
     "tools/verify/space_reach_census.cpp",
     "docs/military/SPACE_FLEETS.md"
    ],
-   "design": "Ben, 2026-12-02 (space playtest C22, C28, D33): the staged Frigate cannot reach the moon's low orbit, and a passenger Lander idle in home low orbit 'not enough fuel to manoeuvre'. A Lander exists to land on a moon, so a world where no researched design reaches the home moon is a balance defect. WORK: (1) a headless census: per hull, the best design each Early Space ring opens, its Δv capacity empty and laden, against the path Δv from home low orbit to the moon's low orbit, the moon's surface and back, on the 16 library seeds; (2) if a ring-3 Lander cannot land on the home moon and return to its low orbit, or a ring-2 Frigate cannot reach the moon's low orbit, propose the smallest data change that fixes it (tank, drive or path figures) with before/after rows; the change itself waits on Ben unless it stays inside a ruled range. STOP once the census and proposal are written."
+   "design": "Ben, 2026-12-02 (space playtest C22, C28, D33): the staged Frigate cannot reach the moon's low orbit, and a passenger Lander idle in home low orbit 'not enough fuel to manoeuvre'. A Lander exists to land on a moon, so a world where no researched design reaches the home moon is a balance defect. WORK: (1) a headless census: per hull, the best design each Early Space ring opens, its Δv capacity empty and laden, against the path Δv from home low orbit to the moon's low orbit, the moon's surface and back, on the 16 library seeds; (2) if a ring-3 Lander cannot land on the home moon and return to its low orbit, or a ring-2 Frigate cannot reach the moon's low orbit, propose the smallest data change that fixes it (tank, drive or path figures) with before/after rows; the change itself waits on Ben unless it stays inside a ruled range. STOP once the census and proposal are written. RULED Ben, 2026-12-02 (NR-1286): option A, drive.chemical exhaust 10 -> 18."
   },
   {
    "glyph": "○",
@@ -4429,7 +4429,7 @@
    "version_goal": null,
    "written": "2026-12-02",
    "parked": false,
-   "blocked_on": "NR-1281",
+   "blocked_on": null,
    "requires": [],
    "author": "Claude (Ben's space playtest, 2026-12-02)",
    "status": "open",
@@ -4475,7 +4475,7 @@
    "version_goal": null,
    "written": "2026-12-02",
    "parked": false,
-   "blocked_on": "NR-1282",
+   "blocked_on": null,
    "requires": [],
    "author": "Claude (Ben's space playtest, 2026-12-02)",
    "status": "open",
@@ -4541,7 +4541,7 @@
    "version_goal": null,
    "written": "2026-12-02",
    "parked": false,
-   "blocked_on": "NR-1283",
+   "blocked_on": null,
    "requires": [
     "BL-1798"
    ],
@@ -4631,7 +4631,7 @@
    "version_goal": null,
    "written": "2026-12-02",
    "parked": false,
-   "blocked_on": "NR-1284",
+   "blocked_on": null,
    "requires": [],
    "author": "Claude (Ben's space playtest, 2026-12-02)",
    "status": "open",
@@ -4641,11 +4641,11 @@
    "category": "Economy",
    "priority": "C",
    "authority_doc": "docs/economy/SPACE_ASSETS.md",
-   "title": "Keep, cut or retire signal delay (Ben's call)",
+   "title": "Retire signal delay whole: orders and data reach space at once",
    "files": [
     "docs/economy/SPACE_ASSETS.md"
    ],
-   "design": "Ben, 2026-12-02 (space playtest G45): 'I don't think we should have distant assets lag.' Waits on NR-1284; the work follows the ruling."
+   "design": "Ben, 2026-12-02 (space playtest G45): 'I don't think we should have distant assets lag.' Waits on NR-1284; the work follows the ruling. RULED Ben, 2026-12-02 (NR-1284): retire it whole; coverage stays as reach for Observatory mapping and the Comms fog lift (SPACE_ASSETS.md § Comms coverage)."
   },
   {
    "glyph": "○",

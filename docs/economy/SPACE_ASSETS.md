@@ -3,7 +3,7 @@
 > **Settles:** what makes an asset a space asset rather than a building · the near-space classes ·
 > who launches them · the orbital graph, its nodes, links and thrust cost · orbital slots · how an
 > asset is launched, placed and kept · satellite roles and what each does · astronauts · what a
-> station is, how its modules are fitted and what each module does · signal delay and comms
+> station is, how its modules are fitted and what each module does · comms
 > coverage.
 > **Not here:** fixed surface installations and their recipes (PRODUCTION) · when each class and
 > module unlocks (RESEARCH, the Digitisation tree) · which resources space makes reachable
@@ -178,7 +178,7 @@ that wants a satellite elsewhere launches another.
 
 | Role | What it does while active |
 |---|---|
-| **Comms** | Puts its body's nodes inside its owner's comms coverage (§ Signal delay). With the *Communication Satellites* technology, it also lifts the activity fog on every market its owner trades with. |
+| **Comms** | Puts its body's nodes inside its owner's comms coverage (§ Comms coverage). With the *Communication Satellites* technology, it also lifts the activity fog on every market its owner trades with. |
 | **Navigation** | Cuts its owner's logistics cost on the body it orbits. |
 | **Observation** | Lifts the vision fog over the body it orbits, for its owner. |
 | **Survey** | **Maps** the body it orbits, for its owner: four regions every three months, in raster order (`../ui/DISCOVERY.md` § Mapping, then prospecting). |
@@ -250,31 +250,22 @@ yields less further out.
 | **Shipyard** | Builds space units too large to launch from a surface. A mid-game module that takes its material from space (Ben, 2026-12-02). Edge only. |
 | **Microgravity factory** | Turns goods bought off the home shelf into goods only orbit can make, sold onto the home market. |
 | **Observatory** | **Maps** every body in its owner's comms coverage that its owner has not mapped whole: two regions every three months on each (`../ui/DISCOVERY.md` § Mapping, then prospecting). |
-| **Comms relay** | Puts the nodes around its station inside its owner's comms coverage (§ Signal delay). |
+| **Comms relay** | Puts the nodes around its station inside its owner's comms coverage (§ Comms coverage). |
 | **Cargo hold** | A stockpile in orbit, for space convoys (`../military/SPACE_FLEETS.md`). |
 | **Market** | Makes the station a market centre, trading with its owner's home market by convoy. |
 
 **A station's upkeep is the sum of its parts**: the core's and each fitted module's.
 
-## Signal delay (Ben, 2026-11-10)
+## Comms coverage (Ben, 2026-12-02)
 
-**A nation's orders reach space only through its comms coverage.** Coverage is a set of orbital
-nodes:
+**Orders and data reach space at once** (Ben, 2026-12-02, NR-1284: signal delay is retired whole).
+No order waits for a signal, and a Research module, an Observation satellite or a Survey satellite
+earns what it earns wherever it is.
 
-- A nation's **home body's** low and high orbit are always covered — the ground stations see them.
-- A **Comms satellite** covers every node of the body it orbits.
-- A **Comms relay** module covers its station's node and every node one link from it.
-
-**An order to an asset outside coverage waits one month** before it takes effect: fitting a
-module, applying a template or retasking a satellite. The order is shown as *pending —
-no signal* until then. An order inside coverage takes effect at once.
-
-**Data comes home only through coverage.** A Research module's points, an Observation satellite's
-fog lift and a Survey satellite's progress are earned only while their node is covered. Out of
-coverage the asset still works, and its upkeep is still paid, but what it learns waits for a signal.
-
-**Why.** Coverage is what makes the Comms satellite and the relay worth their slots, and it makes
-the first relay at a moon the step that turns a flag-planting into a working presence.
+**Coverage remains as reach.** A nation's coverage is its home body's low and high orbit, every node
+of a body one of its **Comms satellites** orbits, and a **Comms relay**'s node and every node one
+link from it. An Observatory maps the bodies in its owner's coverage, and a Comms satellite lifts the
+activity fog as § Satellites says. That is all coverage gates.
 
 ## Debris (Ben, 2026-11-10)
 

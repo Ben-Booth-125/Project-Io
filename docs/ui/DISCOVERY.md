@@ -72,7 +72,7 @@ readable.
 
 - **Mapping is done from orbit**: by a Survey satellite at one of the body's nodes, or by a station
   Observatory with the body in its owner's comms coverage (`../economy/SPACE_ASSETS.md` § Satellites,
-  § Signal delay). It runs region by region, in the same raster order as a scan.
+  § Comms coverage). It runs region by region, in the same raster order as a scan.
 - **Prospecting is done on the ground**: by a **rover** or a **Lander** at the body's surface
   (`../military/SPACE_FLEETS.md`). It prospects mapped ground only, nearest the landing first.
 
@@ -98,8 +98,8 @@ surveyed, as before.
   takes over a province is open as a design question. Mapping comes first in the month, so ground
   mapped this month can be prospected in it.
 - **Prospecting never runs ahead of mapping.** A prospector with no mapped ground left to prospect
-  does nothing that month. Prospecting needs no comms coverage: § Signal delay
-  (`../economy/SPACE_ASSETS.md`) gates only what orbital assets send home.
+  does nothing that month. Prospecting needs no comms coverage: § Comms coverage
+  (`../economy/SPACE_ASSETS.md`) gates only what an Observatory maps.
 - **Nearest the landing first.** The next province prospected is the unprospected one nearest the
   landing, ties to the earlier in raster order.
 - **The player's map.** The player's mapping and prospecting are what its Planetary canvas draws.

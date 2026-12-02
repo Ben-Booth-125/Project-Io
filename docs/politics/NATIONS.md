@@ -156,7 +156,10 @@ base opens the body's surface canvas with the candidate sites drawn on it and th
 readable. Only fully prospected provinces are candidates.
 
 **Ground off-world is held, built and taken as ground at home is** (`../generation/PROVINCES.md`).
-How a body is partitioned into provinces as bases appear is open as a design question (NR-1283).
+**The first base on a body claims its province; the rest stay neutral** (Ben, 2026-12-02, NR-1283).
+A body with no provinces is partitioned when the first base lands on it. That base's nation holds the
+province the base stands in. Every other province stays neutral: any nation may prospect it, and a
+later base, of any nation, claims the province it stands in.
 
 **A base must be kept alive.** Its population needs the habitability its body gives
 (`../CLIMATE.md`) and, where that falls short, life-support goods bought off its own market each

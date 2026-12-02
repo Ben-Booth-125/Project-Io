@@ -94,29 +94,17 @@ render through the same two-column split:
   `draw_selection_facts`. Everything encyclopedic (orbit, composition,
   deposits, prices) lives in the ledgers.
 
-### The centre presents; it does not operate
+### The centre may operate (Ben, 2026-12-02)
 
-**The Selection element's centre presents DATA and never holds levers** (Ben, 2026-08-29). A
-dial that changes the world belongs to a ledger; the centre says what the selected thing *is*
-and what it is *doing*. The element is a **reading** surface with one designated place to act.
+**The Selection element may hold levers** (Ben, 2026-12-02, NR-1285: the rule that its centre
+presents data and never operates is retired). A control that acts on the selected thing may sit on
+its card, beside what the card reports. The 2026-08-29 rule had moved such controls to the ledgers;
+a ledger still holds what acts on many things at once, and a control that already lives in a ledger
+may stay there.
 
-**This REVERSES NR-245** — *"There is no Manage link — every control it would route to lives on
-this card"* — for the centre specifically, and the reversal is recorded rather than quietly
-applied, newest-dated winning. What NR-245 was avoiding remains avoided: there is still no
-Manage link and no round trip through a second surface, because the ledger that now holds the
-levers is reachable from the card's own action grid.
-
-The boundary runs **around the centre, not around the element**. The right-hand **action grid**
-is the designated action area and keeps its buttons; the centre's paged accordion keeps only
-pages that report. Where a page's whole content is a control — a recipe switcher, a workforce
-slider — that page moves to the ledger for its kind.
-
-
-The rule composes with the **menus-are-broad-ledgers** test in `MENU.md` rather than fighting it.
-That test asks whether a *surface* earns a rail slot; this one asks where a *control* lives once
-the surface exists. A ledger may be entered by a targeted press without becoming a targeted
-surface: the Buildings ledger is a broad roster of the whole estate, and selecting one building
-is how you aim it.
+The **menus-are-broad-ledgers** test in `MENU.md` still asks whether a *surface* earns a rail slot.
+Where a control lives once the surface exists is now a choice of fit: on the card when it acts on the
+one thing selected, in a ledger when it acts across the estate.
 
 Each kind routes its 'go to' to the right place:
 
@@ -518,7 +506,7 @@ The preview and the province card do not move; two columns change.
    it must not show.
 
    The card holds ONE lever, the method (Ben, 2026-11-11; `../economy/PRODUCTION.md` § One
-   building per product): the one exception to § The centre presents. Beneath the method line, the
+   building per product). Beneath the method line, the
    player's own processing building shows one press per legal step from its stack's method — its
    upgrade, its variants — each saying what it is and what it costs the whole stack
    ("Upgrade to Bessemer Converter - 100 cr for the 2 buildings here, one way"). A building with
@@ -720,12 +708,15 @@ convoy leaving a shared marker sets out from where the marker was drawn.
 it. The Space ledger's Stations view is an inventory whose rows select a station here
 (`ledgers/space.md`).
 
-**The layout's frame is settled.** **Templates** sit top left, **the station's grid** below them,
-and **every buildable module** in a list to the right. The element's height, whether the grid draws
-to scale, and where crew, power and life support read are open as a design question (NR-1281).
+**The element takes the band's height in three columns** (Ben, 2026-12-02, NR-1281):
 
-**The element is the station's designated action area.** § The centre presents; it does not operate
-gives way here, newest-dated winning: fitting a station is a spatial act on the thing selected.
+1. **Left — templates over the grid.** The template row (name field, Save layout, each saved
+   template's Apply and Delete) sits top left; the station's grid fills the column below it, each
+   slot sized to fit the column, not drawn to scale.
+2. **Centre — the budgets.** Power, crew room, life support and crew as supply against demand, the
+   node, the upkeep, and Upgrade with its quote.
+3. **Right — the module list.** Every module research has unlocked, one row each with its power, crew
+   and life support, and its boost and credit quote.
 
 - **The grid is drawn as it is**: 5 × 3 at first, the core in the centre slot, every other slot
   empty or holding a module. **Edge slots are marked**; a Dock or Shipyard offered for an inner slot
@@ -749,9 +740,18 @@ A press on a fleet mark (`../military/SPACE_FLEETS.md`: one nation's units at on
 **lead unit**, the lowest id. The card is the shared space-unit summary, then — for a fleet of more
 than one — a row per unit, a press on which selects that unit instead.
 
-**The fleet card follows the land army selection element** (Ben, 2026-12-02; BL-1794 (fleet
-selection element)): § The unit group element and § The army group element are its model. Which
-layout it takes is open as a design question (NR-1282).
+**The fleet card is the army group element's frame with an orders column** (Ben, 2026-12-02,
+NR-1282; BL-1794 (fleet selection element)). § The army group element is its model:
+
+1. **Header** — the lead unit's hull and the fleet's owner, `N ships`, the node or the transit, then
+   Merge, Split off and 'go to'.
+2. **The counter column and the fleet's stat grid** — the fleet mark drawn large, then each stat as
+   the fleet's mean with its range beneath.
+3. **One row per ship**, each with a tick box, its hull, its Δv budget as a bar against a full tank,
+   its propellant, hull points and cargo. A row's name is the door to that ship's card.
+4. **The orders column** on the right — Move, Dock or Undock, Refuel, Bombard, and on a Lander
+   Embark colonists and Found base. An order applies to the ticked ships, or to the whole fleet when
+   none is ticked.
 
 For the player's own unit, not in transit, the card carries its **orders**, the way a land unit's
 right-click carries its march: a ship is ordered from where it is drawn, and the Space ledger is the

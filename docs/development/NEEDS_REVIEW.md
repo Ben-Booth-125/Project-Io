@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*148 entries — 84 open, 64 resolved.*
+*148 entries — 78 open, 70 resolved.*
 
 ---
 
@@ -883,48 +883,6 @@ Over 16 seeds x 20 quarters the pass found a short army 31 times and laid 2 chai
 > **Recommendation:** Accept; read the urban shape in a 16-seed sweep before tuning the prices.
 
 *Files: `scripts/economy.lua`, `src/world/construction.cpp`, `src/world/corp_ai.cpp`, `src/world/city_names.cpp`*
-
-### NR-1281 — Station selection element: which layout?
-*question · raised 2026-12-02 · from BL-1792 (space playtest, 2026-12-02)*
-
-BL-1792 (station selection element). Proposals A/B/C are in the closing message of the 2026-12-02 session and the sprint 70 notes. Templates top left, grid below and the module list right are Ben's; the open choices are the element's height, whether the grid draws to scale, and where crew, power and life support read.
-
-**Why it matters.** Gates a sprint 70 item: the work waits on this call.
-
-### NR-1282 — Fleet selection element: which proposal?
-*question · raised 2026-12-02 · from BL-1794 (space playtest, 2026-12-02)*
-
-BL-1794 (fleet selection element), modelled on the land army element. Proposals A/B/C are in the closing message of the 2026-12-02 session.
-
-**Why it matters.** Gates a sprint 70 item: the work waits on this call.
-
-### NR-1283 — How is a moon partitioned as bases appear?
-*question · raised 2026-12-02 · from BL-1797 (space playtest, 2026-12-02)*
-
-BL-1797 (moon base siting). Options: (A) the moon is pre-partitioned into provinces at generation like any body, and a base claims the province it stands in; (B) a base claims a radius of tiles that grows with the base, provinces drawn only around bases; (C) the first base claims the province, later bases of other nations claim others, unclaimed provinces stay neutral and prospectable.
-
-**Why it matters.** Gates a sprint 70 item: the work waits on this call.
-
-### NR-1284 — Signal delay: keep, cut or retire?
-*question · raised 2026-12-02 · from BL-1801 (space playtest, 2026-12-02)*
-
-BL-1801 (signal delay call). SPACE_ASSETS.md § Signal delay: an order to an asset outside comms coverage (home orbits, a Comms satellite's body, a relay's node and neighbours) waits one month, and research, observation and survey data earned out of coverage wait for a signal. Ben, 2026-12-02: 'I don't think we should have distant assets lag.' Options: (A) retire it whole, Comms satellites and the relay keep another job (B) keep only the data half: orders are instant, data waits for coverage (C) keep it.
-
-**Why it matters.** Gates a sprint 70 item: the work waits on this call.
-
-### NR-1285 — The station element puts levers on the Selection centre
-*question · raised 2026-12-02 · from BL-1792 (station selection element), space playtest 2026-12-02*
-
-SELECTION.md § The centre presents; it does not operate (Ben, 2026-08-29) keeps levers off the Selection centre. Ben 2026-12-02 moved station management (templates, grid, module list) into the Selection element, which is all levers. The docs now say the older ruling gives way for the station element, newest-dated winning. Confirm, or say where the levers should sit (e.g. a fold-out from the element).
-
-**Why it matters.** Sets whether the 08-29 rule is narrowed for stations only or retired; BL-1794 (fleet selection element) will ask the same question.
-
-### NR-1286 — The ring-2 Frigate cannot reach the home moon: inflate the chemical drive, or cheapen the orbital paths?
-*question · raised 2026-12-02 · from BL-1789 (space reach budget), census tools/verify/space_reach_census.cpp over the 16 library seeds*
-
-Shipped: home low orbit to moon low orbit costs 8.37-9.88; the ring-2 Frigate holds 5.71, so 0/16 seeds (ring-2 Hauler also 0/16). Ring-3 kit (nuclear thermal) reaches 16/16. (A) drive.chemical exhaust 10 -> 18: Frigate 16/16, smallest blast radius, but the nuclear drive lead falls from 2x to 1.1x and its ring-3 node is nearly worthless (raise nuclear to 36 to keep 2x). (B) orbital_graph low_high_fraction 0.40 -> 0.20 and high_lagrange_fraction 0.25 -> 0.15: Frigate 16/16 and the ring-4 Lander gets home empty 16/16; brings the moon transfer to ~0.40 of a climb (real-world ~0.43, shipped 0.71); every non-climb path gets cheaper (satellite launches to high orbit, convoys, rival AI), digests likely move. Census lane leans B. Also: no laden Lander and no laden ring-2 Hauler gets home without a refuel - intended?
-
-**Why it matters.** Until this is ruled, a Frigate is an Earth-orbit ship only for a whole ring of the tree.
 
 ---
 
@@ -1898,4 +1856,58 @@ A unit in the surf of a contested landing takes no march, so it cannot break off
 > **RESOLVED.** Ben, 2026-11-25: "Yes, re-pin". The 5% share stands; seeds 2, 17 and 31 re-pinned, 16/16 pass.
 
 *Files: `src/world/economy_system.hpp`, `tools/verify/player_seed_sweep.cpp`*
+
+### NR-1281 — Station selection element: which layout?
+*question · raised 2026-12-02 · from BL-1792 (space playtest, 2026-12-02)*
+
+BL-1792 (station selection element). Proposals A/B/C are in the closing message of the 2026-12-02 session and the sprint 70 notes. Templates top left, grid below and the module list right are Ben's; the open choices are the element's height, whether the grid draws to scale, and where crew, power and life support read.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+> **RESOLVED.** Ben, 2026-12-02: A - band height, three columns (templates over grid / budgets / module list). Written into SELECTION.md § The station element.
+
+### NR-1282 — Fleet selection element: which proposal?
+*question · raised 2026-12-02 · from BL-1794 (space playtest, 2026-12-02)*
+
+BL-1794 (fleet selection element), modelled on the land army element. Proposals A/B/C are in the closing message of the 2026-12-02 session.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+> **RESOLVED.** Ben, 2026-12-02: B - the army group frame with an orders column. Written into SELECTION.md § The space-unit element.
+
+### NR-1283 — How is a moon partitioned as bases appear?
+*question · raised 2026-12-02 · from BL-1797 (space playtest, 2026-12-02)*
+
+BL-1797 (moon base siting). Options: (A) the moon is pre-partitioned into provinces at generation like any body, and a base claims the province it stands in; (B) a base claims a radius of tiles that grows with the base, provinces drawn only around bases; (C) the first base claims the province, later bases of other nations claim others, unclaimed provinces stay neutral and prospectable.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+> **RESOLVED.** Ben, 2026-12-02: C - the first base claims its province, the rest stay neutral and prospectable. Written into NATIONS.md § Off-world bases.
+
+### NR-1284 — Signal delay: keep, cut or retire?
+*question · raised 2026-12-02 · from BL-1801 (space playtest, 2026-12-02)*
+
+BL-1801 (signal delay call). SPACE_ASSETS.md § Signal delay: an order to an asset outside comms coverage (home orbits, a Comms satellite's body, a relay's node and neighbours) waits one month, and research, observation and survey data earned out of coverage wait for a signal. Ben, 2026-12-02: 'I don't think we should have distant assets lag.' Options: (A) retire it whole, Comms satellites and the relay keep another job (B) keep only the data half: orders are instant, data waits for coverage (C) keep it.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+> **RESOLVED.** Ben, 2026-12-02: retire it whole. SPACE_ASSETS.md § Comms coverage keeps coverage as reach only (Observatory mapping, the Comms fog lift); no order or data waits.
+
+### NR-1285 — The station element puts levers on the Selection centre
+*question · raised 2026-12-02 · from BL-1792 (station selection element), space playtest 2026-12-02*
+
+SELECTION.md § The centre presents; it does not operate (Ben, 2026-08-29) keeps levers off the Selection centre. Ben 2026-12-02 moved station management (templates, grid, module list) into the Selection element, which is all levers. The docs now say the older ruling gives way for the station element, newest-dated winning. Confirm, or say where the levers should sit (e.g. a fold-out from the element).
+
+**Why it matters.** Sets whether the 08-29 rule is narrowed for stations only or retired; BL-1794 (fleet selection element) will ask the same question.
+
+> **RESOLVED.** Ben, 2026-12-02: retire the rule. SELECTION.md § The centre may operate.
+
+### NR-1286 — The ring-2 Frigate cannot reach the home moon: inflate the chemical drive, or cheapen the orbital paths?
+*question · raised 2026-12-02 · from BL-1789 (space reach budget), census tools/verify/space_reach_census.cpp over the 16 library seeds*
+
+Shipped: home low orbit to moon low orbit costs 8.37-9.88; the ring-2 Frigate holds 5.71, so 0/16 seeds (ring-2 Hauler also 0/16). Ring-3 kit (nuclear thermal) reaches 16/16. (A) drive.chemical exhaust 10 -> 18: Frigate 16/16, smallest blast radius, but the nuclear drive lead falls from 2x to 1.1x and its ring-3 node is nearly worthless (raise nuclear to 36 to keep 2x). (B) orbital_graph low_high_fraction 0.40 -> 0.20 and high_lagrange_fraction 0.25 -> 0.15: Frigate 16/16 and the ring-4 Lander gets home empty 16/16; brings the moon transfer to ~0.40 of a climb (real-world ~0.43, shipped 0.71); every non-climb path gets cheaper (satellite launches to high orbit, convoys, rival AI), digests likely move. Census lane leans B. Also: no laden Lander and no laden ring-2 Hauler gets home without a refuel - intended?
+
+**Why it matters.** Until this is ruled, a Frigate is an Earth-orbit ship only for a whole ring of the tree.
+
+> **RESOLVED.** Ben, 2026-12-02: A - drive.chemical exhaust 10 -> 18. The nuclear drive stays at its figure.
 
