@@ -3212,9 +3212,13 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // frame and nothing else — the open view, every tab's press, the launch class
     // and role presses, the destination rows (node, free slots, press), the Launch
     // press with its refusal and quote, the asset rows, the station rows, the
-    // designer's grid (each slot's module kind, edge mark and state), the module
-    // list's presses, the budgets as drawn, the template presses, Upgrade, the
-    // crew read and the pending line's count. Verify-only, behind --verify.
+    // crew read and the pending line's count. Then THE STATION ELEMENT as the
+    // Selection band drew it (BL-1792; SELECTION.md § The station element): the
+    // station or satellite it shows (`element`, 0 = not drawn), whether it is a
+    // rival's incognito frame (BL-1793), each column's visible span, the grid (each
+    // slot's module kind - -1 where unread - edge mark, held mark and state), the
+    // module list's presses, the budgets as drawn, the template presses and
+    // Upgrade. Verify-only, behind --verify.
     v.set_function("space_ledger", [this]() {
         sol::state& st = m_lua.state();
         const auto& m = m_ui.space;
@@ -3274,6 +3278,16 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["retask_presses"] = presses_t(m.retask_presses);
         out["station_rows"]   = presses_t(m.station_rows);
         out["station"]        = static_cast<unsigned>(m.station);
+        out["element"]        = static_cast<unsigned>(m.element);
+        out["incognito"]      = m.incognito;
+        sol::table cols = st.create_table();
+        for (int i = 0; i < 3; ++i)
+        {
+            sol::table e = st.create_table();
+            e["top"] = m.col_top[i]; e["bottom"] = m.col_bottom[i];
+            cols[i + 1] = e;
+        }
+        out["columns"]        = cols;
         out["slot"]           = m.slot;
         out["moving"]         = m.moving;
         out["grid_w"]         = m.grid_w;
@@ -3284,7 +3298,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         {
             sol::table e = st.create_table();
             e["idx"] = s.idx; e["kind"] = s.kind; e["core"] = s.core; e["edge"] = s.edge;
-            e["state"] = s.state; e["x"] = s.x; e["y"] = s.y;
+            e["held"] = s.held; e["state"] = s.state; e["x"] = s.x; e["y"] = s.y;
             slots[++k] = e;
         }
         out["slots"]            = slots;

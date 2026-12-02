@@ -674,9 +674,10 @@ struct space_ledger_state
     /// The satellite row expanded in place (its Retask presses); null = none.
     entity_id expanded = null_entity;
 
-    // ── Stations / the designer ──────────────────────────────────────────────
-    /// The station the designer shows (a station id); re-validated each frame,
-    /// falling back to the player's lowest-id station.
+    // ── The station element (SELECTION.md § The station element) ───────────
+    // A station is managed from the Selection element; the Stations view is its
+    // inventory. The element keeps its pick here, beside the ledger's queue.
+    /// The station the element last drew; a different one drops the pick.
     entity_id station = null_entity;
     /// The pressed slot (-1 none). Pressing it again un-picks it (a toggle).
     int       slot = -1;
@@ -716,12 +717,20 @@ struct space_ledger_state
     };
     std::vector<drawn_asset> asset_rows;
     std::vector<drawn_press> retask_presses; ///< id = role (the expanded satellite's).
-    std::vector<drawn_press> station_rows;   ///< id = station id.
+    std::vector<drawn_press> station_rows;   ///< id = station id; a press selects it.
+    /// The station element as the Selection band drew it this frame: the station or
+    /// satellite it shows (null = not drawn), whether it is a rival's incognito frame
+    /// (BL-1793), and each column's visible screen span (left, centre, right).
+    entity_id element   = null_entity;
+    bool      incognito = false;
+    float     col_top[3]    = {-1.0f, -1.0f, -1.0f};
+    float     col_bottom[3] = {-1.0f, -1.0f, -1.0f};
     struct drawn_slot
     {
         int   idx = 0;
-        int   kind = -1;          ///< A station_module_kind, -1 empty.
+        int   kind = -1;          ///< A station_module_kind, -1 empty or unread (incognito).
         bool  core = false, edge = false;
+        bool  held = false;       ///< A module (not the core) holds the slot.
         std::string state;        ///< "", "working", "stopped", "idle_edge", "refitting", "not_ready".
         float x = -1.0f, y = -1.0f;
     };

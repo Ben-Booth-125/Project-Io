@@ -7,7 +7,7 @@
 -- satellites in low orbit, a player station in high orbit, a rival satellite in
 -- high orbit, and a player survey satellite in transit to the first moon's L4.
 -- Frames: the rung at rest, a hover on a satellite (its card), a hover on the
--- station, and the station selected after a press.
+-- station, and the station selected after a press (the station element, BL-1792).
 
 verify.goto_surface("home")
 verify.command("ascend")
@@ -34,7 +34,9 @@ for _, a in ipairs(assets) do
     owners[a.owner] = true
 end
 verify.expect(#sats == staged.satellites, "every staged satellite is drawn")
-verify.expect(#stations == staged.stations, "the staged station is drawn")
+verify.expect(#stations == staged.stations + (staged.rival_stations or 0), "the staged stations are drawn")
+-- The player's station was staged first: the lowest id.
+table.sort(stations, function(a, b) return a.id < b.id end)
 local n_owners = 0
 for _ in pairs(owners) do n_owners = n_owners + 1 end
 verify.expect(n_owners >= 2, "two owners' assets are drawn")
@@ -71,6 +73,12 @@ verify.expect(verify.circum_selected() == st.id, "a press on the station selects
 verify.mouse(-1, -1)
 verify.frames(2)
 verify.capture("near_space_assets_station_selected")
+
+-- BL-1792: your own station opens the station element, with its levers.
+local el = verify.space_ledger()
+verify.expect(el.element == st.id, "the station element shows the pressed station")
+verify.expect(not el.incognito, "your own station is not incognito")
+verify.expect(#el.slots == 15 and el.slots[1].kind >= 0, "its grid reads the research module in slot 0")
 
 -- A press on a satellite selects it.
 verify.click(s.x, s.y)

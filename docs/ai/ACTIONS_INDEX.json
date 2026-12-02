@@ -946,32 +946,32 @@
    "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Assets view: a satellite row, expanded in place, and its Retask role presses."
   ],
   [
-   "ledger.space_designer_slot",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view: the station picker and the designer grid - 5x3, 7x5 or 9x7 slots drawn as they are, the core ('Core') at the centre, each fitted module by its short tag, edge slots outlined, a module stopped by a shortfall outlined red, an edge-only module off the edge outlined amber; the budgets above it (Power, Crew room, Life support, Crew, each supply / demand, red when short)."
+   "ledger.selection_station_slot",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The grid: 5x3, 7x5 or 9x7 slots drawn as they are, each sized to fit the column, the core ('Core') at the centre, each fitted module by its short tag (where the cell is wide enough), edge slots outlined, a module stopped by a shortfall outlined red, an edge-only module off the edge outlined amber. The budgets in the centre column: Power, Crew room, Life support, Crew, each supply / demand, red when short."
   ],
   [
-   "ledger.space_fit_module",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, an empty slot picked: the module list."
+   "ledger.selection_station_fit_module",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The right column's module list: every module research has unlocked, one row each with its power, crew, life support and room, and its boost and credit quote; the list heads with the module launch's boost need."
   ],
   [
-   "ledger.space_remove_module",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, a filled slot picked: Remove."
+   "ledger.selection_station_remove_module",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). A filled slot picked: Remove, beside the module's name at the head of the right column."
   ],
   [
-   "ledger.space_move_module",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, a filled slot picked: Move, then an empty slot."
+   "ledger.selection_station_move_module",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). A filled slot picked: Move, beside Remove at the head of the right column, then an empty grid slot."
   ],
   [
-   "ledger.space_save_template",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, Templates: the name field and 'Save layout'."
+   "ledger.selection_station_save_template",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The template row, top left: the name field and 'Save layout'."
   ],
   [
-   "ledger.space_apply_template",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, Templates: a saved template's Apply and Delete presses."
+   "ledger.selection_station_apply_template",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The template row, top left: each saved template's 'Apply <name>' and its 'x' (delete); hovering Apply gives the template's grid size and module count."
   ],
   [
-   "ledger.space_upgrade",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view: 'Upgrade to 7x5' / 'Upgrade to 9x7' with the truss launch's cost."
+   "ledger.selection_station_upgrade",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The centre column, under the budgets, node and upkeep: 'Upgrade to 7x5' / 'Upgrade to 9x7' with the truss launch's cost."
   ],
   [
    "ledger.diplomacy_tab",
@@ -1067,31 +1067,31 @@
   ],
   [
    "gameplay.space_fit_module",
-   "The Space ledger (nav rail slot 9): ledger.space_fit_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_fit_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_remove_module",
-   "The Space ledger (nav rail slot 9): ledger.space_remove_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_remove_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_refit_module",
-   "The Space ledger (nav rail slot 9): ledger.space_move_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_move_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_apply_template",
-   "The Space ledger (nav rail slot 9): ledger.space_apply_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_apply_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_save_template",
-   "The Space ledger (nav rail slot 9): ledger.space_save_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_save_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_delete_template",
-   "The Space ledger (nav rail slot 9): ledger.space_apply_template (Delete). In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_apply_template (Delete). In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_upgrade_station",
-   "The Space ledger (nav rail slot 9): ledger.space_upgrade. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_upgrade. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_retask_satellite",

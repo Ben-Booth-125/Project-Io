@@ -1171,7 +1171,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Open a crewed platform: the frame every module is fitted into.
 
-### `gameplay.space_fit_module` — The Space ledger (nav rail slot 9): ledger.space_fit_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_fit_module` — The Space ledger (nav rail slot 9): ledger.selection_station_fit_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=2 fit_module, subject=station, slot, module}).
 
@@ -1193,7 +1193,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Give a station power, crew room, research, a dock — whatever its role needs.
 
-### `gameplay.space_remove_module` — The Space ledger (nav rail slot 9): ledger.space_remove_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_remove_module` — The Space ledger (nav rail slot 9): ledger.selection_station_remove_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=3 remove_module, subject=station, slot}).
 
@@ -1211,7 +1211,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Free a slot for a better module, or shed a module's upkeep.
 
-### `gameplay.space_refit_module` — The Space ledger (nav rail slot 9): ledger.space_move_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_refit_module` — The Space ledger (nav rail slot 9): ledger.selection_station_move_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=4 refit_module, subject=station, slot=from, slot_to=to}).
 
@@ -1230,7 +1230,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Bring an enclosed Dock back to the edge after an upgrade, or rearrange a layout.
 
-### `gameplay.space_apply_template` — The Space ledger (nav rail slot 9): ledger.space_apply_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_apply_template` — The Space ledger (nav rail slot 9): ledger.selection_station_apply_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=5 apply_template, subject=station, name}).
 
@@ -1248,7 +1248,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Build a station out to a saved plan in one order.
 
-### `gameplay.space_save_template` — The Space ledger (nav rail slot 9): ledger.space_save_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_save_template` — The Space ledger (nav rail slot 9): ledger.selection_station_save_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=6 save_template, name, layout}).
 
@@ -1266,7 +1266,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Keep a station layout to apply again.
 
-### `gameplay.space_delete_template` — The Space ledger (nav rail slot 9): ledger.space_apply_template (Delete). In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_delete_template` — The Space ledger (nav rail slot 9): ledger.selection_station_apply_template (Delete). In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=7 delete_template, name}).
 
@@ -1283,7 +1283,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Tidy away a layout no longer wanted.
 
-### `gameplay.space_upgrade_station` — The Space ledger (nav rail slot 9): ledger.space_upgrade. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_upgrade_station` — The Space ledger (nav rail slot 9): ledger.selection_station_upgrade. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=8 upgrade_station, subject=station}).
 
@@ -1827,7 +1827,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The app is in-game with the Circumplanetary rung primary.
 - Every nation's satellites and stations at the rung's nodes draw, the player's and rivals' alike.
 
-**Expected output.** Hover: the shared hover card - the title ("Observation satellite", "Station"), the owner nation in its colour, the role (a satellite) or modules of the grid's slots and crew (a station), the node, and the state (in place; decaying with the unpaid months; in transit with the node it left and the months to arrival). Press: the asset becomes the selection, its mark is ringed, and the Selection band shows the same summary. No world change.
+**Expected output.** Hover: the shared hover card - the title ("Observation satellite", "Station"), the owner nation in its colour, the role (a satellite) or modules of the grid's slots and crew (a station), the node, and the state (in place; decaying with the unpaid months; in transit with the node it left and the months to arrival). Press: the asset becomes the selection and its mark is ringed. Your own station opens the Selection band's station element, where it is managed (ledger.selection_station_slot); a satellite shows the same summary as the hover card. A rival's station shows the same summary. No world change.
 
 **Reason to select.** See who holds which place around a planet and what each satellite there does, before choosing where to launch or move your own.
 
@@ -3559,7 +3559,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - The Space ledger is open.
 
-**Expected output.** Shows that view. Re-clicking the active tab closes the ledger. LAUNCH: the class picker, the destination picker and the quote (ledger.space_launch). ASSETS: one row per satellite, station core, crewed mission and rover of yours that is not lost - class (and a satellite's role), node, state (in transit with its arrival month / active / decaying), upkeep per month, 'in coverage' or 'no signal', and 'pending - no signal (N)' when an order to it waits. A station row opens the Stations view on that station; a satellite row expands in place (ledger.space_retask). STATIONS: the station picker and the designer (ledger.space_designer_slot). CREW: the astronaut pool, its cap (per running Astronaut Training Centre), the centres built and running, astronauts trained per month (0 at the cap), then each station's crew aboard against crew needed and each crewed mission's crew.
+**Expected output.** Shows that view. Re-clicking the active tab closes the ledger. LAUNCH: the class picker, the destination picker and the quote (ledger.space_launch). ASSETS: one row per satellite, station core, crewed mission and rover of yours that is not lost - class (and a satellite's role), node, state (in transit with its arrival month / active / decaying), upkeep per month, 'in coverage' or 'no signal', and 'pending - no signal (N)' when an order to it waits. A station row selects that station (the Selection band's station element, ledger.selection_station_slot); a satellite row expands in place (ledger.space_retask). STATIONS: the inventory - one row per station you hold, 'Station - <node> (WxH, N modules)', with 'pending - no signal (N)' under a row whose orders wait; a row press selects that station and the Selection band manages it (ledger.selection_station_slot). A selector: re-pressing the selected row keeps it selected. CREW: the astronaut pool, its cap (per running Astronaut Training Centre), the centres built and running, astronauts trained per month (0 at the cap), then each station's crew aboard against crew needed and each crewed mission's crew.
 
 **Reason to select.** Move between the four questions the ledger answers.
 
@@ -3596,59 +3596,60 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** Give a satellite the job its node needs now.
 
-### `ledger.space_designer_slot` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view: the station picker and the designer grid - 5x3, 7x5 or 9x7 slots drawn as they are, the core ('Core') at the centre, each fitted module by its short tag, edge slots outlined, a module stopped by a shortfall outlined red, an edge-only module off the edge outlined amber; the budgets above it (Power, Crew room, Life support, Crew, each supply / demand, red when short).
+### `ledger.selection_station_slot` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The grid: 5x3, 7x5 or 9x7 slots drawn as they are, each sized to fit the column, the core ('Core') at the centre, each fitted module by its short tag (where the cell is wide enough), edge slots outlined, a module stopped by a shortfall outlined red, an edge-only module off the edge outlined amber. The budgets in the centre column: Power, Crew room, Life support, Crew, each supply / demand, red when short.
 
-**Press.** Pick a station row (a selector), then click a grid slot. Click the picked slot again to un-pick it.
+**Press.** Click a grid slot. Click the picked slot again to un-pick it.
 
 | Arg | Type | Meaning |
 |---|---|---|
 | `slot` | `grid slot` | row * width + col; the core's centre slot does nothing. |
 
 **Valid when:**
-- You hold a station (the view says to launch a core otherwise).
+- The selected station is yours (a rival's opens incognito: no levers).
+- Not spectating (a spectator sees the station without levers).
 
-**Expected output.** An EMPTY slot lists the module kinds research has unlocked, each with its power, crew, life support, room, launch cost and whether it is edge-only (ledger.space_fit_module). A FILLED slot offers Remove and Move (ledger.space_remove_module, ledger.space_move_module). Hovering a slot names its module and state (working, stopped - a budget falls short, idle - needs an edge slot, refitting, in transit) and whether it is an edge slot.
+**Expected output.** An EMPTY slot reads 'Slot N: choose a module' over the module list, whose rows are now live (ledger.selection_station_fit_module). A FILLED slot reads its module's name with Remove and Move (ledger.selection_station_remove_module, ledger.selection_station_move_module). With nothing picked the list reads 'Press a slot to fit, remove or move.' and its rows are greyed. Hovering a slot names its module and state (working, stopped - a budget falls short, idle - needs an edge slot, refitting, in transit) and whether it is an edge slot.
 
 **Reason to select.** See the station as it is and choose what goes where.
 
-### `ledger.space_fit_module` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, an empty slot picked: the module list.
+### `ledger.selection_station_fit_module` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The right column's module list: every module research has unlocked, one row each with its power, crew, life support and room, and its boost and credit quote; the list heads with the module launch's boost need.
 
-**Press.** Click a module's name.
+**Press.** Pick an empty slot (ledger.selection_station_slot), then click a module's name.
 
 | Arg | Type | Meaning |
 |---|---|---|
 | `module` | `station_module_kind` | The row pressed; only researched kinds are listed. |
 
 **Valid when:**
-- Disabled with its reason on hover: 'Needs an edge slot.' (Dock, Shipyard on an inner slot), 'Not enough astronauts to crew it.', or the module launch's refusal - a pad short of boost says what it holds, what the launch needs and 'ready in ~n days at full intake'. The list heads with the module launch's boost: 'Needs N boost; B banked', greyed with the wait when short.
+- Disabled with its reason on hover: 'Press an empty slot first.', 'Needs an edge slot.' (Dock, Shipyard on an inner slot), 'Not enough astronauts to crew it.', or the module launch's refusal - a pad short of boost says what it holds, what the launch needs and 'ready in ~n days at full intake'. The list heads with 'Needs N boost; B banked', greyed with the wait when short.
 
-**Expected output.** Issues gameplay.space_fit_module. The module launches to the station's node and takes the slot; it counts in the budgets once it arrives. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_fit_module. The module launches to the station's node and takes the slot; it counts in the budgets once it arrives. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
 
 **Reason to select.** Give a station power, crew room, research, a dock - whatever its role needs.
 
-### `ledger.space_remove_module` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, a filled slot picked: Remove.
+### `ledger.selection_station_remove_module` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). A filled slot picked: Remove, beside the module's name at the head of the right column.
 
 **Press.** Click Remove.
 
 **Valid when:**
 - A module (not the core) is in the picked slot.
 
-**Expected output.** Issues gameplay.space_remove_module: the slot frees, nothing is refunded. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_remove_module: the slot frees, nothing is refunded. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
 
 **Reason to select.** Free a slot for a module the station needs more.
 
-### `ledger.space_move_module` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, a filled slot picked: Move, then an empty slot.
+### `ledger.selection_station_move_module` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). A filled slot picked: Move, beside Remove at the head of the right column, then an empty grid slot.
 
 **Press.** Click Move (it reads 'Moving - press an empty slot'; click it again to disarm), then click an empty grid slot.
 
 **Valid when:**
 - The module has arrived.
 
-**Expected output.** Issues gameplay.space_refit_module from the picked slot to the pressed one: a launch-free refit, working again three months later. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_refit_module from the picked slot to the pressed one: a launch-free refit, working again three months later. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
 
 **Reason to select.** Put an edge module back on the edge after an upgrade, or rearrange a station.
 
-### `ledger.space_save_template` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, Templates: the name field and 'Save layout'.
+### `ledger.selection_station_save_template` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The template row, top left: the name field and 'Save layout'.
 
 **Press.** Type a name, then click Save layout.
 
@@ -3659,29 +3660,29 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - A name is typed (Save is disabled with 'Name the template first.' otherwise).
 
-**Expected output.** Issues gameplay.space_save_template with the station's current layout (each slot's module kind, the centre empty) at its grid size. The template appears in the list below. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_save_template with the station's current layout (each slot's module kind, the centre empty) at its grid size. The template appears on the template row as 'Apply <name>' with its 'x' (delete). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
 
 **Reason to select.** Keep a working layout to repeat on the next station.
 
-### `ledger.space_apply_template` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, Templates: a saved template's Apply and Delete presses.
+### `ledger.selection_station_apply_template` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The template row, top left: each saved template's 'Apply <name>' and its 'x' (delete); hovering Apply gives the template's grid size and module count.
 
-**Press.** Click Apply (or Delete) beside a template.
+**Press.** Click 'Apply <name>' (or its 'x' to delete it).
 
 **Valid when:**
 - The template is yours.
 
-**Expected output.** Apply issues gameplay.space_apply_template on the shown station: a launch per slot not yet filled to match; the message says how many launched and how many were skipped. Delete issues gameplay.space_delete_template. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Apply issues gameplay.space_apply_template on the selected station: a launch per slot not yet filled to match; the message says how many launched and how many were skipped. Delete issues gameplay.space_delete_template. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
 
 **Reason to select.** Fit a station to a known layout in one press.
 
-### `ledger.space_upgrade` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view: 'Upgrade to 7x5' / 'Upgrade to 9x7' with the truss launch's cost.
+### `ledger.selection_station_upgrade` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The centre column, under the budgets, node and upkeep: 'Upgrade to 7x5' / 'Upgrade to 9x7' with the truss launch's cost.
 
 **Press.** Click Upgrade.
 
 **Valid when:**
 - The grid is not at its largest; the upgrade's key is held ('Not researched yet.'); the truss launch's quote is clear (its refusal on hover; a pad short of boost says what it holds, what the launch needs and 'ready in ~n days at full intake'). Under the press: 'Needs N boost; B banked', greyed with the wait when short.
 
-**Expected output.** Issues gameplay.space_upgrade_station: the grid grows one ring, the core still central and every module keeping its place; an edge module no longer on the edge goes idle. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_upgrade_station: the grid grows one ring, the core still central and every module keeping its place; an edge module no longer on the edge goes idle. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
 
 **Reason to select.** Room for more modules.
 

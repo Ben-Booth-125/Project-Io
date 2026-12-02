@@ -18,9 +18,8 @@ namespace ui {
 ///   crew drawn. A refused launch says why, in the seam's own refusal.
 /// - **Assets**: one row per satellite, station and mission — class, role, node,
 ///   state, upkeep, comms coverage; a satellite row expands in place to Retask it.
-/// - **Stations**: the station picker and the designer — the grid drawn as it is,
-///   core at the centre, edge slots marked; the budgets above it; the module list
-///   of a pressed empty slot; Remove / Move for a filled one; templates; Upgrade.
+/// - **Stations**: the inventory — one row per station; a row SELECTS it, and the
+///   Selection element manages it (draw_station_selection below).
 /// - **Crew**: the astronaut pool, its cap, the training centres and their rate,
 ///   and crew needed against crew aboard.
 ///
@@ -35,6 +34,18 @@ namespace ui {
 /// @param s    UI state — the ledger's view state and its queued presses.
 /// @param open Open/closed flag; toggled by the nav rail.
 void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, bool& open);
+
+/// THE STATION ELEMENT (SELECTION.md § The station element): the Selection band's
+/// card for a selected station, the band's height in three columns — the template
+/// row over the grid drawn as it is (core at the centre, edge slots marked, each
+/// slot sized to the column) / the budgets, node, upkeep and Upgrade / the module
+/// list research has unlocked. A slot press picks it (a toggle); an empty slot
+/// takes a module from the list, a filled one offers Remove or Move. Every press
+/// queues a `space_command` on `ui.space.pending`, the ledger's own seam.
+///
+/// Returns false for anything but the player's own station: the band falls
+/// through to the shared space-asset summary.
+bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state& ui);
 
 /// The seam's answer to a press, in the ledger's words (app writes it to `message`).
 std::string space_outcome_text(const space_command& c, const space_command_outcome& o);
