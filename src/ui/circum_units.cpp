@@ -32,7 +32,10 @@ namespace ui {
 
 namespace {
 
-constexpr float k_fleet_r   = 6.5f;  ///< A fleet mark's radius, px (constant at any zoom).
+constexpr float k_fleet_r   = 6.5f;  ///< A Solar fleet mark's radius, px (constant at any zoom).
+/// A Circumplanetary fleet mark's radius, px: the rung's mark floor (Ben, 2026-12-02,
+/// space playtest), about twice the Solar mark so its hull glyph reads.
+constexpr float k_circum_fleet_r = 13.0f;
 constexpr float k_gap       = 4.0f;
 constexpr float k_hit_pad   = 2.0f;
 #define IO_DV "\xE2\x88\x86v" // U+2206, the glyph the space ledger prints for delta-v
@@ -155,14 +158,14 @@ std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::v
     for (auto& [key, m] : at)
     {
         const orbital_node n = key.first;
-        m.r = k_fleet_r;
+        m.r = k_circum_fleet_r;
         ImVec2 p{};
         if (n.kind == orbital_node_kind::surface)
         {
             if (!circum_node_endpoint(nodes, n, {0.0f, 0.0f}, &p))
                 continue;
             float& arc = walked[n];
-            m.pos = { p.x - 14.0f - arc, p.y - 10.0f };
+            m.pos = { p.x - 7.5f - m.r - arc, p.y - 10.0f };
             arc += 2.0f * m.r + k_gap;
         }
         else
@@ -192,7 +195,7 @@ std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::v
         (void)circum_node_endpoint(nodes, to, a, &b);
         m.from = a;
         m.to   = b;
-        m.r    = k_fleet_r;
+        m.r    = k_circum_fleet_r;
         m.pos  = { a.x + (b.x - a.x) * m.share, a.y + (b.y - a.y) * m.share };
         out.push_back(m);
     }
