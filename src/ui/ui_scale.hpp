@@ -45,7 +45,7 @@ struct px_const
 };
 
 /// Set the factor from @p font_px, reload the font at that size, and rebuild ImGui's
-/// style from a fresh dark base scaled by the factor. The caller destroys the
+/// style from a fresh chrome-theme base (apply_chrome_theme) scaled by the factor. The caller destroys the
 /// renderer backend's font texture afterwards so the new atlas uploads next frame.
 void apply_ui_scale(float font_px);
 

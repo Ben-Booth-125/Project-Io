@@ -39,4 +39,20 @@ ImFont* load_ui_font(float size_px = 16.0f, float density = 1.0f);
 /// @return        The loaded font.
 ImFont* reload_ui_font(float size_px, float density = 1.0f);
 
+/// **The three faces (BL-1779; docs/ui/STYLE.md § 4).** One atlas holds all three, at
+/// their ratios of the base size the last load_ui_font took:
+///   - font_body():   IBM Plex Sans at 1.0 B — the default font.
+///   - font_title():  Chakra Petch Medium at the panel-title size (panel_title_px()).
+///   - font_figure(): IBM Plex Mono at 0.96 B, tabular digits.
+/// Each face missing from assets/fonts/ falls back to the body font (Plex Sans, else
+/// DejaVuSans or a system face) at its own size, logged once. Every face carries the
+/// body's glyph ranges, the symbol blocks merged in from the DejaVu chain. Valid until
+/// the next reload_ui_font; push them per frame, never cache them.
+ImFont* font_body();
+ImFont* font_title();
+ImFont* font_figure();
+
+/// The panel-title size in UI px: 1.23 x the base size (STYLE.md § 4).
+float panel_title_px();
+
 } // namespace ui
