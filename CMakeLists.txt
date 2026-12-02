@@ -438,7 +438,9 @@ target_compile_options(io_ground_bake PRIVATE ${IO_WARNING_FLAGS})
 # that quietly grows past the limit still reports it here instead of being
 # absorbed silently.
 if(MSVC)
+    # world_save.cpp joined 2026-12-02: a cold build stopped on it with C1128.
     set_source_files_properties(src/core/verify_api.cpp src/ui/startup_screens.cpp
+        src/world/world_save.cpp
         PROPERTIES COMPILE_OPTIONS "/bigobj")
 endif()
 
