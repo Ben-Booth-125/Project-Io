@@ -49,7 +49,7 @@ const std::array<space_hull_spec, space_hull_count> k_hulls{{
 /// (the bays: no research node names a bay).
 const std::vector<space_item> k_items{
     //  id                       name                          slot                      hulls        key                               mass  ve    tank  cargo pax fp     arm   hp
-    {"drive.chemical",        "Restartable chemical drive", space_unit_slot::drive,      k_all_hulls, space_keys::drive_chemical,        4.0f, 10.0f, 0.0f,  0.0f, 0, 0.0f,  0.0f,  0.0f,
+    {"drive.chemical",        "Restartable chemical drive", space_unit_slot::drive,      k_all_hulls, space_keys::drive_chemical,        4.0f, 18.0f, 0.0f,  0.0f, 0, 0.0f,  0.0f,  0.0f,
      {g(rt::spacecraft_components, 4.0f), g(rt::machinery, 2.0f), none()}},
     {"drive.nuclear_thermal", "Nuclear thermal drive",      space_unit_slot::drive,      k_all_hulls, space_keys::drive_nuclear_thermal, 8.0f, 20.0f, 0.0f,  0.0f, 0, 0.0f,  0.0f,  0.0f,
      {g(rt::spacecraft_components, 8.0f), g(rt::electronics, 3.0f), g(rt::machinery, 2.0f)}},
