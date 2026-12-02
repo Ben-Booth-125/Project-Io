@@ -1,8 +1,10 @@
 #include "nav_pane.hpp"
 #include "ui_scale.hpp" // BL-1495: px
 
+#include "chrome_frame.hpp" // BL-1781: the rail takes the chrome frame
 #include "icons.hpp"
 #include "presentation.hpp"
+#include "style.hpp"
 #include "audio/ui_cues.hpp" // SOUND.md: the press sounds on mouse down
 
 #include <imgui.h>
@@ -42,6 +44,41 @@ void slot_tooltip(const char* title, const char* blurb, bool reserved)
         ImGui::TextDisabled("Not yet built.");
     ImGui::PopTextWrapPos();
     ImGui::EndTooltip();
+}
+
+/// Whether rail slot @p slot (1-based) has its ledger open.
+bool slot_open(const ui_state& s, int slot)
+{
+    switch (slot)
+    {
+    case 1:  return s.show_corporation_panel;
+    case 2:  return s.show_balance_ledger;
+    case 3:  return s.show_construction_panel;
+    case 4:  return s.show_tech_tree;
+    case 5:  return s.show_market_ledger;
+    case 6:  return s.show_convoys_ledger;
+    case 7:  return s.show_military_ledger;
+    case 8:  return s.show_diplomacy_ledger;
+    case 9:  return s.show_space_ledger;
+    case 10: return s.show_tile_ledger;
+    case 11: return s.show_generation_ledger;
+    case 12: return s.show_decision_feed;
+    case 13: return s.show_strategy_readout;
+    default: return false;
+    }
+}
+
+/// A control plate (STYLE.md § 5): top-left and bottom-right corners cut, 1 px border.
+void slot_plate(ImDrawList* dl, ImVec2 a, ImVec2 z, ImU32 fill, ImU32 edge)
+{
+    const float c = std::min(static_cast<float>(style::button_cut), 0.5f * (z.x - a.x));
+    const ImVec2 pts[6] = {{a.x + c, a.y}, {z.x, a.y}, {z.x, z.y - c},
+                           {z.x - c, z.y}, {a.x, z.y}, {a.x, a.y + c}};
+    dl->AddConvexPolyFilled(pts, 6, fill);
+    // The border sits half a pixel inside so it lands on whole pixels.
+    const ImVec2 e[6] = {{a.x + c, a.y + 0.5f}, {z.x - 0.5f, a.y + 0.5f}, {z.x - 0.5f, z.y - c},
+                         {z.x - c, z.y - 0.5f}, {a.x + 0.5f, z.y - 0.5f}, {a.x + 0.5f, a.y + c}};
+    dl->AddPolyline(e, 6, edge, ImDrawFlags_Closed, 1.0f);
 }
 
 /// Where each rail slot was drawn on the last frame, in slot order (index 0 =
@@ -152,8 +189,19 @@ void draw_nav_pane(ui_state& state, float top_offset)
         ImGuiWindowFlags_NoSavedSettings;
 
     // Tight padding so square icon slots fill the narrow rail.
+    // Both clear the 4 px bezel. BL-1781 (STYLE.md § 1): the rail takes the chrome
+    // frame, which is its background and border.
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::px(6.0f, 8.0f));
-    ImGui::Begin("##nav_pane", nullptr, flags);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::Begin("##nav_pane", nullptr, flags | ImGuiWindowFlags_NoBackground);
+    ImGui::PopStyleVar();
+    frame_current_window(ImGui::GetID("nav_pane"));
+
+    // The slots draw their own plates (STYLE.md § 5), so the Selectable's own
+    // header fills stand down.
+    ImGui::PushStyleColor(ImGuiCol_Header,        IM_COL32(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive,  IM_COL32(0, 0, 0, 0));
 
     // NINE curated slots from MENU.md § Menu set and ordering, then a
     // three-slot developer/observability tail (10-12). The tail is the foot of
@@ -458,16 +506,31 @@ void draw_nav_pane(ui_state& state, float top_offset)
         // "not yet available" is carried by colour while the shape still says
         // WHICH system the slot is for. The tooltips ("Research (coming)", …)
         // already named them; the glyphs now agree.
-        const ImVec2 centre = {p0.x + slot_size * 0.5f, p0.y + slot_size * 0.5f};
-        const float  r      = slot_size * 0.30f;
-        const ImU32  dim    = IM_COL32(110, 116, 132, 255);
-        const ImU32  closed = IM_COL32(225, 228, 235, 255);
-        const ImU32  open   = palette::selection;
+        // BL-1781 (STYLE.md § 5): the slot's plate. The OPEN slot is the one filled
+        // control - solid amber, its glyph knocked out dark; an idle slot is a
+        // well_alt plate with a rule border, lit to bezel_hi on hover and stepped
+        // down to bezel_lo while pressed.
+        const bool open_now = slot_open(state, slot);
+        const bool hot      = ImGui::IsItemHovered();
+        const bool pressed  = ImGui::IsItemActive();
+        {
+            const ImVec2 a = p0, z = {p0.x + slot_size, p0.y + slot_size};
+            ImU32 fill = style::well_alt, edge = style::rule;
+            if (open_now)     { fill = style::amber; edge = style::amber; }
+            else if (pressed) { fill = style::bezel_lo; edge = style::bezel_lo; }
+            else if (hot)     { fill = style::mix(style::well_alt, style::ink, style::hover_lift); edge = style::bezel_hi; }
+            slot_plate(dl, a, z, fill, edge);
+        }
 
-        // Which system am I in? The Selectable's ImGuiCol_Header fill is nearly
-        // invisible, so the OPEN slot lights its glyph in the selection accent —
-        // the same idiom the minimap lens strip already uses for its active lens,
-        // so the two icon strips read as one vocabulary rather than two (BL-174).
+        const float  sink   = pressed && !open_now ? ui::px(1.0f) : 0.0f; // pressed: content 1 px down
+        const ImVec2 centre = {p0.x + slot_size * 0.5f, p0.y + slot_size * 0.5f + sink};
+        const float  r      = slot_size * 0.30f;
+        const ImU32  dim    = style::faint;
+        const ImU32  closed = style::ink;
+        const ImU32  open   = style::bezel_lo;
+
+        // Which system am I in? The OPEN slot's plate is filled amber and its glyph
+        // knocked out dark (BL-174's question, STYLE.md § 5's answer).
         const auto lit = [&](bool is_open) { return is_open ? open : closed; };
 
         switch (slot)
@@ -514,6 +577,7 @@ void draw_nav_pane(ui_state& state, float top_offset)
         }
     }
 
+    ImGui::PopStyleColor(3);
     ImGui::End();
     ImGui::PopStyleVar();
 }

@@ -7,8 +7,11 @@
 #include "core/sim_loop.hpp"
 #include "core/save_names.hpp"   // the named-save rule the escape menu's form asks
 #include "ui/format.hpp"
+#include "ui/chrome_frame.hpp" // BL-1781: the panel takes the chrome frame
+#include "ui/fonts.hpp"
 #include "ui/icons.hpp"
 #include "ui/presentation.hpp"
+#include "ui/style.hpp"
 #include "ui/shell_metrics.hpp"
 #include "ui/ui_state.hpp"
 #include "audio/ui_cues.hpp" // SOUND.md: the press sounds on mouse down
@@ -112,7 +115,12 @@ void draw_time_panel(ui_state& state, sim_loop& sim, int& prev_speed, const ImVe
             ImGuiWindowFlags_NoNav               |
             ImGuiWindowFlags_NoBringToFrontOnFocus |
             ImGuiWindowFlags_NoSavedSettings;
-        ImGui::Begin("##time_panel", nullptr, time_flags);
+        // BL-1781 (STYLE.md § 1): the panel takes the chrome frame, which is its
+        // background and border.
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+        ImGui::Begin("##time_panel", nullptr, time_flags | ImGuiWindowFlags_NoBackground);
+        ImGui::PopStyleVar();
+        ui::frame_current_window(ImGui::GetID("time_panel"));
 
         const uint64_t day = sim.day_tick();
         const ui::fmt::calendar_date date = ui::fmt::date_from_day(day);
@@ -183,8 +191,15 @@ void draw_time_panel(ui_state& state, sim_loop& sim, int& prev_speed, const ImVe
             for (int i = 0; i < n; ++i)
             {
                 const bool active = (sim.speed() == speeds[i]);
+                // The active tier (STYLE.md § 5): amber border and label, no fill.
                 if (active)
-                    ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+                {
+                    ImGui::PushStyleColor(ImGuiCol_Button,        IM_COL32(0, 0, 0, 0));
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(0, 0, 0, 0));
+                    ImGui::PushStyleColor(ImGuiCol_ButtonActive,  IM_COL32(0, 0, 0, 0));
+                    ImGui::PushStyleColor(ImGuiCol_Border,        ui::style::amber);
+                    ImGui::PushStyleColor(ImGuiCol_Text,          ui::style::amber);
+                }
                 // SOUND.md: the press sounds on mouse down, so name the change it will make.
                 {
                     const int now = sim.speed();
@@ -228,7 +243,7 @@ void draw_time_panel(ui_state& state, sim_loop& sim, int& prev_speed, const ImVe
                         ImGui::GetColorU32(ImGuiCol_Text), 1.0f);
                 }
                 if (active)
-                    ImGui::PopStyleColor();
+                    ImGui::PopStyleColor(5);
                 // BL-178: name each tier's REAL rate on hover. The multipliers were
                 // already documented in the F1 hotkey sheet but never on the control
                 // itself, so the ladder was unreadable where the player uses it.
@@ -253,9 +268,9 @@ void draw_time_panel(ui_state& state, sim_loop& sim, int& prev_speed, const ImVe
                 state.confirm_exit_pending = false;
             }
             const bool  gear_hot = ImGui::IsItemHovered();
-            const ImU32 gear_col = state.show_system_menu ? palette::selection
-                                 : gear_hot ? IM_COL32(232, 236, 246, 255)
-                                            : IM_COL32(170, 178, 192, 255);
+            const ImU32 gear_col = state.show_system_menu ? ui::style::amber
+                                 : gear_hot ? ui::style::ink
+                                            : ui::style::mute;
             state.escape_drawn[ui_state::esc_gear].x = g0.x + gear_w * 0.5f;
             state.escape_drawn[ui_state::esc_gear].y = g0.y + time_btn_h * 0.5f;
             state.escape_gear_w = gear_w;
