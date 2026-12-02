@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*146 entries — 82 open, 64 resolved.*
+*147 entries — 83 open, 64 resolved.*
 
 ---
 
@@ -911,6 +911,13 @@ BL-1797 (moon base siting). Options: (A) the moon is pre-partitioned into provin
 BL-1801 (signal delay call). SPACE_ASSETS.md § Signal delay: an order to an asset outside comms coverage (home orbits, a Comms satellite's body, a relay's node and neighbours) waits one month, and research, observation and survey data earned out of coverage wait for a signal. Ben, 2026-12-02: 'I don't think we should have distant assets lag.' Options: (A) retire it whole, Comms satellites and the relay keep another job (B) keep only the data half: orders are instant, data waits for coverage (C) keep it.
 
 **Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+### NR-1285 — The station element puts levers on the Selection centre
+*question · raised 2026-12-02 · from BL-1792 (station selection element), space playtest 2026-12-02*
+
+SELECTION.md § The centre presents; it does not operate (Ben, 2026-08-29) keeps levers off the Selection centre. Ben 2026-12-02 moved station management (templates, grid, module list) into the Selection element, which is all levers. The docs now say the older ruling gives way for the station element, newest-dated winning. Confirm, or say where the levers should sit (e.g. a fold-out from the element).
+
+**Why it matters.** Sets whether the 08-29 rule is narrowed for stations only or retired; BL-1794 (fleet selection element) will ask the same question.
 
 ---
 
