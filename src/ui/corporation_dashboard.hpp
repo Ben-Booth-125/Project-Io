@@ -75,17 +75,20 @@ struct corp_rollups
     /// read off `nation_component::research_unbooked` between ticks.
     float research = 0.0f;
 
-    /// BL-1790 (FINANCE.md § The monthly return): the space part of `budget.upkeep`,
-    /// derived per asset at draw time — what each ACTIVE satellite, rover or crewed
-    /// mission (`space_assets`) and each active station part (`space_stations`) paid
-    /// this month. `space_assets + space_stations` never exceeds `budget.upkeep`; the
-    /// Balance card draws it as its own Space segment and the rest as Upkeep.
-    /// `space_units` is what the nation's space units paid: a treasury debit the
-    /// return does not book, so it is named on the Space hover card and charted nowhere.
+    /// BL-1790 / BL-1802 (FINANCE.md § The monthly return): the space part of
+    /// `budget.upkeep` — `space_total`, read off `nation_component::space_unbooked`:
+    /// every space charge since the last return, booked inside `upkeep`. It never
+    /// exceeds `budget.upkeep`; the Balance card draws it as its own Space segment and
+    /// the rest as Upkeep. The hover card splits it per class, derived at draw time:
+    /// what each ACTIVE satellite, rover or crewed mission (`space_assets`), each active
+    /// station part (`space_stations`) and each paid-up space unit (`space_units`) paid,
+    /// and the rest (`space_supply`) the life-support rations and depot propellant.
+    float space_total    = 0.0f;
     float space_assets   = 0.0f;
     float space_stations = 0.0f;
     float space_units    = 0.0f;
-    float space_booked() const { return space_assets + space_stations; }
+    float space_supply   = 0.0f;
+    float space_booked() const { return space_total; }
 
     /// The quarter's net: the budget's, plus a nation's tax income, less its research.
     float net() const { return budget.net() + tax_income - research; }

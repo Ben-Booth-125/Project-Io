@@ -39,8 +39,9 @@ outflow of the nation's monthly return stacked on the bar below — **Inputs, Ma
 Upkeep, Space** — each segment its own shade, naming itself and its figure on hover. **Upkeep** is the
 garrison's pay (Ben, 2026-11-07). It keeps its own segment rather than folding into Wages because a
 standing cost buried inside Wages is a term nobody can tune against: the player cuts it by disbanding
-a unit, not by the labour dial. **Space** is the space assets' upkeep — satellites, rovers, crewed
-missions, stations — drawn out of the return's `upkeep` for the same reason (BL-1790, space upkeep
+a unit, not by the labour dial. **Space** is every space charge — the upkeep of satellites, rovers, crewed
+missions, stations and space units, and the rations and depot propellant stations buy — drawn out
+of the return's `upkeep` for the same reason (BL-1790, space upkeep
 line; `FINANCE.md` § Surfaces): the player cuts it by letting an asset go. Its hover lists each
 class's monthly sum. The former
 **Interest**, **Levies** and **Subsidies** segments have no subject (Ben, 2026-10-23): a nation

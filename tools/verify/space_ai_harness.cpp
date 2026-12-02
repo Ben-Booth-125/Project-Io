@@ -195,7 +195,7 @@ int assets_of_nation(const world& w, entity_id n)
 
 /// One quarter, in the nation step's order: the pad's intake (BL-1637, as the economy
 /// step runs it before the nations act; the clear that bills it is not run here), the
-/// pick, the queue, the assets, the stations.
+/// pick, the assets, the stations.
 std::vector<space_ai_pick> quarter(world& w, const recipe_registry& reg, int tick)
 {
     w.current_econ_tick = tick;
@@ -205,7 +205,6 @@ std::vector<space_ai_pick> quarter(world& w, const recipe_registry& reg, int tic
     }
     std::vector<space_ai_pick> picks;
     run_nation_space_ai(w, reg, &picks);
-    run_space_orders(w, reg, tick);
     run_space_asset_step(w, reg.space_assets(), tick);
     run_station_step(w, reg.stations(), tick);
     return picks;
@@ -944,21 +943,7 @@ int main()
                   && f.w.state_hash(0) == h0 && f.w.space_assets.size() == n0,
               "P6", "an empty astronaut pool founds no station: crew_short, nothing touched");
     }
-    {
-        // A pending order waits: a fit queued outside coverage blocks the next pick.
-        fixture f;
-        build(f);
-        space_order o;
-        o.id = f.w.next_space_order_id++;
-        o.due_tick = f.w.current_econ_tick + 1;
-        o.cmd.nation = f.a;
-        o.cmd.verb = static_cast<uint8_t>(space_verb::delete_template);
-        o.cmd.name = "x";
-        f.w.space_orders.push_back(o);
-        const space_ai_pick k = choose_space_action(f.w, reg, f.a, p);
-        check(k.action == space_ai_action::none && k.block == space_ai_block::pending_order,
-              "P6", "a pending near-space order of its own: pending_order, no new pick");
-    }
+    // BL-1801 (NR-1284): signal delay is retired, so no pending order blocks a pick.
 
     // ---- P7 settle ------------------------------------------------------------------
     {

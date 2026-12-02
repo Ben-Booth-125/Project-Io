@@ -15,7 +15,7 @@
 | View | Question it answers |
 |---|---|
 | **Launch** (default) | What can I launch, to where, and what will it cost? The view heads with the home pad's boost — *Boost b / cap (+r a day)*, banked against the cap and the daily intake. A class picker (satellite with its role, station core, crewed mission, rover), a destination picker listing orbital nodes with their free slots, the boost a launch there needs and the path's thrust cost, and the quote: the boost the launch spends against what the home pad has banked, credits, travel days, crew drawn. Refused launches say why. |
-| **Assets** | What do I have up there? One row per satellite, station and mission: class, role, node, state (in transit / active / decaying), upkeep, and whether its node is in comms coverage. Orders waiting on a signal show as *pending — no signal*. |
+| **Assets** | What do I have up there? One row per satellite, station and mission: class, role, node, state (in transit / active / decaying), upkeep, and whether its node is in comms coverage. |
 | **Stations** | Which stations do I hold? An inventory: a row selects that station, and the Selection element manages it. |
 | **Prospecting** | What have I prospected, and where can I found a base? (Ben, 2026-12-02; BL-1798 (prospecting rework)) |
 | **Crew** | How many astronauts do I hold, how fast are they trained, and where are they? |

@@ -484,7 +484,7 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
     std::map<entity_id, int> space_block; // a space_ai_block; absent = no row (the player's nation)
     std::map<entity_id, int> space_quote; // BL-1615: the refused quote's space_launch_result (0 = none)
     std::map<entity_id, int> far_block;   // BL-1608: the last far_space_block met (0 = acted)
-    static const char* const k_block_names[] = {"acted", "no_rocketry", "no_launchpad", "pending_order",
+    static const char* const k_block_names[] = {"acted", "no_rocketry", "no_launchpad",
                                                 "crew_short", "reserve", "refused", "nothing_wanted"};
     struct space_census
     {

@@ -240,6 +240,7 @@ void apply_budget(world& w,
             const double upkeep_out     = nc.upkeep_unbooked;
             nc.research_unbooked        = 0.0;
             nc.upkeep_unbooked          = 0.0;
+            nc.space_unbooked           = 0.0; // BL-1802: its space part, booked inside upkeep_out
 
             corp_budget bud;
             float book_value = 0.0f;

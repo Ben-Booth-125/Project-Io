@@ -769,7 +769,7 @@ struct space_ledger_state
     {
         entity_id id = null_entity;
         int   cls = 0, role = 0, state = 0;
-        bool  covered = false, pending = false;
+        bool  covered = false;
         float x = -1.0f, y = -1.0f;
     };
     std::vector<drawn_asset> asset_rows;
@@ -810,7 +810,6 @@ struct space_ledger_state
         int  pool = 0, cap = 0, centres = 0, running = 0, rate = 0, needed = 0, aboard = 0;
     };
     drawn_crew crew;
-    int pending_orders = 0;                  ///< Orders waiting on a signal (the pending line's count).
     /// The ledger window's visible screen span this frame, so a script can tell a
     /// press scrolled out of the column from one on screen. < 0 = not drawn.
     float view_top = -1.0f, view_bottom = -1.0f;

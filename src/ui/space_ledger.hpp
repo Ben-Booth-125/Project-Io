@@ -23,8 +23,6 @@ namespace ui {
 /// - **Crew**: the astronaut pool, its cap, the training centres and their rate,
 ///   and crew needed against crew aboard.
 ///
-/// Under the tabs, on every view, the pending line: orders waiting on a signal.
-///
 /// NOT A SECOND WRITE PATH. Every press queues a `space_command` on
 /// `s.space.pending`; `app::render` sends it through `apply_space_command`
 /// (src/world/space_command.hpp) and writes the answer to `s.space.message`.

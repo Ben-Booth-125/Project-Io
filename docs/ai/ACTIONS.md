@@ -1145,7 +1145,6 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - A satellite's role key is held (space_role_comms / _navigation / _observation / _survey).
 - A satellite needs a free slot at the node (orbital_slot_capacity; rejected_no_slot).
 - The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on its home body, and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
-- Never delayed: the ground stations see the pad.
 
 **Expected output.** applied: a space asset in transit to the node (arrival after the path's months, never sooner than the old per-reach floor), the goods gone from the home shelf, the cost gone from the treasury. A satellite holds one slot of its node while in transit or in place.
 
@@ -1165,7 +1164,6 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The node is an orbital node (not a surface) with a free slot (the core holds one).
 - The nation holds space_station_core (Rocketry) and its astronaut pool can crew the core (rejected_no_crew).
 - The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on its home body, and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
-- Never delayed.
 
 **Expected output.** applied: a station core in transit to the node, opening a 5x3 grid with the core central; its crew leave the pool.
 
@@ -1187,9 +1185,9 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The module kind's key is held (space_module_*; the Shipyard's is far space's and closed in Era 1) — rejected_tech_locked.
 - The astronaut pool crews the module.
 - The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on its home body, and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: a module launched into the slot (it rides inside the core's orbital slot); or queued outside coverage.
+**Expected output.** applied: a module launched into the slot (it rides inside the core's orbital slot).
 
 **Reason to select.** Give a station power, crew room, research, a dock — whatever its role needs.
 
@@ -1205,9 +1203,9 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - The slot holds a module (rejected_slot_empty otherwise).
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: the module asset is removed and its slot freed; nothing is refunded; an arrived module's crew stay aboard on the core. Or queued outside coverage.
+**Expected output.** applied: the module asset is removed and its slot freed; nothing is refunded; an arrived module's crew stay aboard on the core.
 
 **Reason to select.** Free a slot for a better module, or shed a module's upkeep.
 
@@ -1224,9 +1222,9 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - from != to, both in range; the module has arrived; the destination is empty.
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: launch-free — the module moves and works again three months later. Or queued outside coverage.
+**Expected output.** applied: launch-free — the module moves and works again three months later.
 
 **Reason to select.** Bring an enclosed Dock back to the edge after an upgrade, or rearrange a layout.
 
@@ -1242,9 +1240,9 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - The template exists (rejected_unknown_template).
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: one fit per slot the station has not filled to match the template, each its own launch, ascending slot; slots that differ or cannot be filled are skipped and counted. Or queued outside coverage.
+**Expected output.** applied: one fit per slot the station has not filled to match the template, each its own launch, ascending slot; slots that differ or cannot be filled are skipped and counted.
 
 **Reason to select.** Build a station out to a saved plan in one order.
 
@@ -1260,7 +1258,6 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - At most 64 templates per nation (rejected_template_full).
-- Never delayed: a template is the nation's own record on the ground.
 
 **Expected output.** applied: the template is stored under its name.
 
@@ -1277,7 +1274,6 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - The template exists (rejected_unknown_template).
-- Never delayed.
 
 **Expected output.** applied: the template is forgotten.
 
@@ -1296,9 +1292,9 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - Below the last level (rejected_max_level).
 - The upgrade's key is held: 5x3 -> 7x5 needs space_grid_7x5; 7x5 -> 9x7 needs space_grid_9x7, far space's (closed in Era 1).
 - The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on its home body, and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: a truss segment launches and the grid grows one ring, the core central and every module keeping its place. Or queued outside coverage.
+**Expected output.** applied: a truss segment launches and the grid grows one ring, the core central and every module keeping its place.
 
 **Reason to select.** Make room for more modules.
 
@@ -1314,9 +1310,9 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - The role's key is held (rejected_tech_locked).
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: the satellite's role changes, free. Or queued outside coverage.
+**Expected output.** applied: the satellite's role changes, free.
 
 **Reason to select.** Repurpose a satellite already in a scarce slot.
 
@@ -1432,7 +1428,6 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands - each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own - and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing. A refusal by the verb itself is rejected_refused, with `base` naming the reason; it too mutates nothing.
 - The unit is a Lander with passenger berths (rejected_not_lander), idle in its nation's home body's low orbit or landed on its surface (rejected_wrong_node), and the nation holds a completed, staffed Launchpad on that body (rejected_no_pad).
 - The colonists fit the berths left free (rejected_no_berths), and one of the nation's centres on its home body can spare them and keep a thousand (rejected_no_people); the most populous is drawn from, ties to the lower id.
-- Never delayed.
 
 **Expected output.** applied: the heads leave that home population centre and ride aboard the Lander (world::space_colonists, saved at world_save_version 88). A unit lost with colonists aboard loses them.
 
@@ -1452,7 +1447,6 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The tile is land on a gridded body other than the star and the nation's home body (rejected_invalid), and the nation has MAPPED it (rejected_unmapped; DISCOVERY.md § Mapping, then prospecting).
 - Nobody owns the tile, no centre or building stands on it, and no nation holds its province (rejected_claimed).
 - The nation's Landers landed on that body's surface carry, between them, at least 2 colonists (thousands; rejected_no_colonists) and 20 machinery held as cargo, the base kit (rejected_no_kit). Both are first-cut stand-ins, not yet authored by a doc.
-- Never delayed.
 
 **Expected output.** applied: a body with no provinces is partitioned; the base's province becomes the nation's (every unowned tile, and the holder); a population centre with every landed colonist stands on the tile; the body's market is founded there if it had none; a Track is laid from the tile; the colonists and the kit are spent. From then on the base buys its life support (water and food rations per thousand, by the habitability its tile lacks) off its own market each month, or shrinks. Saved (world_save_version 88).
 
@@ -1460,7 +1454,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_unit_move` — The Selection band's space-unit card (SELECTION.md § The space-unit element): the Move press, the fleet card's ship tick boxes, the destination list, the 'Move costs delta-v x of y' line and Confirm move.
 
-**Press.** Press Move: a TOGGLE - lit, it lists every node the unit can be sent to with the path's delta-v and days (greyed '(over budget)' where the budget cannot pay); pressing it again while lit disarms it. Press a destination row (a toggle: the chosen row un-picks) to see the move's delta-v against the budget, then Confirm move. On the fleet card the move takes the ticked ships, or the whole fleet when none is ticked: the whole fleet goes as one move_fleet; ticked ships go as one move_unit each; either way the list and the preview are held to the weakest budget among them. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb move_unit (13) or move_fleet (14), subject = the unit, node = the destination.
+**Press.** Press Move: a TOGGLE - lit, it lists every node the unit can be sent to with the path's delta-v and days (greyed '(over budget)' where the budget cannot pay); pressing it again while lit disarms it. Press a destination row (a toggle: the chosen row un-picks) to see the move's delta-v against the budget, then Confirm move. On the fleet card the move takes the ticked ships, or the whole fleet when none is ticked: the whole fleet goes as one move_fleet; ticked ships go as one move_unit each; either way the list and the preview are held to the weakest budget among them. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb move_unit (13) or move_fleet (14), subject = the unit, node = the destination.
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1477,7 +1471,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_unit_dock` — The Selection band's space-unit card: the Dock press (Undock while docked).
 
-**Press.** Press Dock to berth the unit at the player's station at its node; press Undock to release a docked unit. One-shot verbs, not toggles: the card's state line says which it is. On the fleet card they take the ticked ships, or the whole fleet when none is ticked, one command per ship: Undock shows when every one of them is docked, else Dock berths those that are not. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb dock_unit (15), target = the station; undock_unit (16).
+**Press.** Press Dock to berth the unit at the player's station at its node; press Undock to release a docked unit. One-shot verbs, not toggles: the card's state line says which it is. On the fleet card they take the ticked ships, or the whole fleet when none is ticked, one command per ship: Undock shows when every one of them is docked, else Dock berths those that are not. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb dock_unit (15), target = the station; undock_unit (16).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1494,7 +1488,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_unit_refuel` — The Selection band's space-unit card: the Refuel press.
 
-**Press.** Press Refuel. On the fleet card it takes the ticked ships, or the whole fleet when none is ticked, one command per ship. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb refuel_unit (17).
+**Press.** Press Refuel. On the fleet card it takes the ticked ships, or the whole fleet when none is ticked, one command per ship. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb refuel_unit (17).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1510,7 +1504,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_unit_bombard` — The Selection band's space-unit card: the Bombard press and its list of hostile ground below.
 
-**Press.** Press Bombard: a TOGGLE - lit, it lists the hostile ground on the body below ('<Nation> ground: <building>'); press a row to set the standing order. While an order stands the button stays lit, and pressing it lifts the order. On the fleet card it takes the ticked ships, or the whole fleet when none is ticked: a row sets the order on each of them armed with orbital missiles, and the lit press lifts every standing order among them. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb bombard (18), target_kind 1 (province), target = the province; clear = lift.
+**Press.** Press Bombard: a TOGGLE - lit, it lists the hostile ground on the body below ('<Nation> ground: <building>'); press a row to set the standing order. While an order stands the button stays lit, and pressing it lifts the order. On the fleet card it takes the ticked ships, or the whole fleet when none is ticked: a row sets the order on each of them armed with orbital missiles, and the lit press lifts every standing order among them. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb bombard (18), target_kind 1 (province), target = the province; clear = lift.
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -3548,7 +3542,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - In-game
 
-**Expected output.** Toggles the Space ledger open in the fold-out column; re-click closes; opening closes any other ledger. No lens on open. Four tabs - Launch (default), Assets, Stations, Crew; re-clicking the ACTIVE tab closes the ledger (toggle rule), another tab is a view change (ledger.space_tab). Under the tabs on every view, the pending line: 'No orders waiting on a signal.' or 'N orders pending - no signal', its tooltip listing each order and the month it is due.
+**Expected output.** Toggles the Space ledger open in the fold-out column; re-click closes; opening closes any other ledger. No lens on open. Four tabs - Launch (default), Assets, Stations, Crew; re-clicking the ACTIVE tab closes the ledger (toggle rule), another tab is a view change (ledger.space_tab).
 
 **Reason to select.** Answers 'what does my nation have in space, and what can it launch next?'.
 
@@ -3559,7 +3553,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - The Space ledger is open.
 
-**Expected output.** Shows that view. Re-clicking the active tab closes the ledger. LAUNCH: the class picker, the destination picker and the quote (ledger.space_launch). ASSETS: one row per satellite, station core, crewed mission and rover of yours that is not lost - class (and a satellite's role), node, state (in transit with its arrival month / active / decaying), upkeep per month, 'in coverage' or 'no signal', and 'pending - no signal (N)' when an order to it waits. A station row selects that station (the Selection band's station element, ledger.selection_station_slot); a satellite row expands in place (ledger.space_retask). STATIONS: the inventory - one row per station you hold, 'Station - <node> (WxH, N modules)', with 'pending - no signal (N)' under a row whose orders wait; a row press selects that station and the Selection band manages it (ledger.selection_station_slot). A selector: re-pressing the selected row keeps it selected. CREW: the astronaut pool, its cap (per running Astronaut Training Centre), the centres built and running, astronauts trained per month (0 at the cap), then each station's crew aboard against crew needed and each crewed mission's crew.
+**Expected output.** Shows that view. Re-clicking the active tab closes the ledger. LAUNCH: the class picker, the destination picker and the quote (ledger.space_launch). ASSETS: one row per satellite, station core, crewed mission and rover of yours that is not lost - class (and a satellite's role), node, state (in transit with its arrival month / active / decaying), upkeep per month, 'in coverage' or 'out of coverage' (coverage is reach only: every order lands at once). A station row selects that station (the Selection band's station element, ledger.selection_station_slot); a satellite row expands in place (ledger.space_retask). STATIONS: the inventory - one row per station you hold, 'Station - <node> (WxH, N modules)'; a row press selects that station and the Selection band manages it (ledger.selection_station_slot). A selector: re-pressing the selected row keeps it selected. CREW: the astronaut pool, its cap (per running Astronaut Training Centre), the centres built and running, astronauts trained per month (0 at the cap), then each station's crew aboard against crew needed and each crewed mission's crew.
 
 **Reason to select.** Move between the four questions the ledger answers.
 
@@ -3577,7 +3571,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 - A destination is chosen (Launch is disabled with 'Choose a destination first.' otherwise).
 - The quote (quote_space_launch; for a station core also quote_found_station) is clear. A refused quote disables Launch and prints the refusal beside it, in the seam's own reasons: not researched (Rocketry or the payload's key), no staffed Launchpad on the home body, every slot at the node held, no path, the home shelf cannot fill the goods, the treasury cannot pay, or for a core not enough astronauts. A pad short of boost refuses with what it holds, what the launch needs and the wait: 'The launchpad holds B of the N boost this launch needs: ready in ~n days at full intake.' (the wait assumes the pad's full daily intake; a short shelf or treasury slows it).
 
-**Expected output.** The quote above the press: the whole cost; the boost the launch spends against what the home pad has banked; launch and thrust credits; travel in months and days; for a station core the crew drawn. Launch issues gameplay.space_launch (satellite, crewed mission, rover) or gameplay.space_found_station (station core). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** The quote above the press: the whole cost; the boost the launch spends against what the home pad has banked; launch and thrust credits; travel in months and days; for a station core the crew drawn. Launch issues gameplay.space_launch (satellite, crewed mission, rover) or gameplay.space_found_station (station core). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Put a satellite, a station core, a crew or a rover into space, knowing its price first.
 
@@ -3592,7 +3586,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - The role is not the satellite's own (disabled: 'It already holds this role.') and its key is held (disabled: 'Not researched yet.').
 
-**Expected output.** Issues gameplay.space_retask_satellite. Outside comms coverage it waits a month as a pending order and the row shows 'pending - no signal'. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_retask_satellite. It lands at once, in coverage or out (signal delay is retired, NR-1284). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Give a satellite the job its node needs now.
 
@@ -3623,7 +3617,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - Disabled with its reason on hover: 'Press an empty slot first.', 'Needs an edge slot.' (Dock, Shipyard on an inner slot), 'Not enough astronauts to crew it.', or the module launch's refusal - a pad short of boost says what it holds, what the launch needs and 'ready in ~n days at full intake'. The list heads with 'Needs N boost; B banked', greyed with the wait when short.
 
-**Expected output.** Issues gameplay.space_fit_module. The module launches to the station's node and takes the slot; it counts in the budgets once it arrives. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_fit_module. The module launches to the station's node and takes the slot; it counts in the budgets once it arrives. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Give a station power, crew room, research, a dock - whatever its role needs.
 
@@ -3634,7 +3628,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - A module (not the core) is in the picked slot.
 
-**Expected output.** Issues gameplay.space_remove_module: the slot frees, nothing is refunded. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_remove_module: the slot frees, nothing is refunded. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Free a slot for a module the station needs more.
 
@@ -3645,7 +3639,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - The module has arrived.
 
-**Expected output.** Issues gameplay.space_refit_module from the picked slot to the pressed one: a launch-free refit, working again three months later. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_refit_module from the picked slot to the pressed one: a launch-free refit, working again three months later. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Put an edge module back on the edge after an upgrade, or rearrange a station.
 
@@ -3660,7 +3654,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - A name is typed (Save is disabled with 'Name the template first.' otherwise).
 
-**Expected output.** Issues gameplay.space_save_template with the station's current layout (each slot's module kind, the centre empty) at its grid size. The template appears on the template row as 'Apply <name>' with its 'x' (delete). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_save_template with the station's current layout (each slot's module kind, the centre empty) at its grid size. The template appears on the template row as 'Apply <name>' with its 'x' (delete). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Keep a working layout to repeat on the next station.
 
@@ -3671,7 +3665,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - The template is yours.
 
-**Expected output.** Apply issues gameplay.space_apply_template on the selected station: a launch per slot not yet filled to match; the message says how many launched and how many were skipped. Delete issues gameplay.space_delete_template. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Apply issues gameplay.space_apply_template on the selected station: a launch per slot not yet filled to match; the message says how many launched and how many were skipped. Delete issues gameplay.space_delete_template. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Fit a station to a known layout in one press.
 
@@ -3682,7 +3676,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - The grid is not at its largest; the upgrade's key is held ('Not researched yet.'); the truss launch's quote is clear (its refusal on hover; a pad short of boost says what it holds, what the launch needs and 'ready in ~n days at full intake'). Under the press: 'Needs N boost; B banked', greyed with the wait when short.
 
-**Expected output.** Issues gameplay.space_upgrade_station: the grid grows one ring, the core still central and every module keeping its place; an edge module no longer on the edge goes idle. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_upgrade_station: the grid grows one ring, the core still central and every module keeping its place; an edge module no longer on the edge goes idle. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Room for more modules.
 

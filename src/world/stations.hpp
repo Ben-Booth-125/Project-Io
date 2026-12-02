@@ -55,8 +55,8 @@ struct world;
 // upgrade `space_grid_7x5`, the second `space_grid_9x7` (far space: closed).
 //
 // WHAT IS NOT HERE: module EFFECTS (research points, rations, the factory, the
-// observatory, the relay — BL-1584), signal delay (space_command.hpp queues an
-// order outside coverage), any UI, any AI. The verbs are in-process; an agent seam over them must
+// observatory, the relay — BL-1584), any UI, any AI. Every order applies at once
+// (signal delay is retired, NR-1284). The verbs are in-process; an agent seam over them must
 // validate wire input as that seam's rule requires.
 //
 // DETERMINISM. Every store is a std::map / std::vector walked in key or index

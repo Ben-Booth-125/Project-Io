@@ -1554,13 +1554,6 @@ space_ai_pick choose_space_action(const world& w, const recipe_registry& reg, en
         pick.block = space_ai_block::no_launchpad;
         return pick;
     }
-    for (const space_order& o : w.space_orders)
-        if (o.cmd.nation == nation)
-        {
-            pick.block = space_ai_block::pending_order;
-            return pick;
-        }
-
     // What it already holds, ascending id.
     bool      has_comms = false;
     entity_id station   = null_entity;
@@ -1777,7 +1770,7 @@ int run_nation_space_ai(world& w, const recipe_registry& reg, std::vector<space_
                     break;
             }
             pick.result = apply_space_command(w, reg, c).result;
-            if (pick.result == space_command_result::applied || pick.result == space_command_result::queued)
+            if (pick.result == space_command_result::applied)
                 ++issued;
             else
                 pick.block = space_ai_block::refused;

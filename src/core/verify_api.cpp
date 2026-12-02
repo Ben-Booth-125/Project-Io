@@ -3213,7 +3213,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // frame and nothing else — the open view, every tab's press, the launch class
     // and role presses, the destination rows (node, free slots, press), the Launch
     // press with its refusal and quote, the asset rows, the station rows, the
-    // crew read and the pending line's count. Then THE STATION ELEMENT as the
+    // crew read. Then THE STATION ELEMENT as the
     // Selection band drew it (BL-1792; SELECTION.md § The station element): the
     // station or satellite it shows (`element`, 0 = not drawn), whether it is a
     // rival's incognito frame (BL-1793), each column's visible span, the grid (each
@@ -3239,7 +3239,6 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["open"]    = m_ui.show_space_ledger;
         out["view"]    = m.view;
         out["message"] = m.message;
-        out["pending_orders"] = m.pending_orders;
         out["view_top"]       = m.view_top;
         out["view_bottom"]    = m.view_bottom;
         sol::table tabs = st.create_table();
@@ -3272,7 +3271,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         {
             sol::table e = st.create_table();
             e["id"] = static_cast<unsigned>(a.id); e["cls"] = a.cls; e["role"] = a.role; e["state"] = a.state;
-            e["covered"] = a.covered; e["pending"] = a.pending; e["x"] = a.x; e["y"] = a.y;
+            e["covered"] = a.covered; e["x"] = a.x; e["y"] = a.y;
             assets[++k] = e;
         }
         out["asset_rows"]     = assets;
