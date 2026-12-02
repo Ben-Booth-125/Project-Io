@@ -2,6 +2,7 @@
 
 #include "foldout_column.hpp" // the shell-column host + nav_button's toggle rule
 #include "presentation.hpp"   // substrate_name / cover_name / landform_name
+#include "chrome_type.hpp"    // BL-1781: labels, table headers, figure cells (STYLE.md § 4)
 #include "world/components.hpp"
 
 #include <imgui.h>
@@ -195,7 +196,7 @@ void field_table(const char* id, const std::vector<field_row>& rows)
     {
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
-        ImGui::TextUnformatted(r.label);
+        chrome::label(r.label); // BL-1781: a field label
         ImGui::TableSetColumnIndex(1);
         ImGui::TextUnformatted(r.value.c_str());
     }
@@ -218,7 +219,7 @@ void dist_table(const char* id, const std::vector<dist_row>& rows, int total)
     ImGui::TableSetupColumn("Category", ImGuiTableColumnFlags_WidthStretch, 2.2f);
     ImGui::TableSetupColumn("Tiles",    ImGuiTableColumnFlags_WidthStretch, 1.2f);
     ImGui::TableSetupColumn("Share",    ImGuiTableColumnFlags_WidthStretch, 1.2f);
-    ImGui::TableHeadersRow();
+    chrome::headers_row();
     for (const dist_row& r : rows)
     {
         const float pct = (total > 0)
@@ -226,6 +227,7 @@ void dist_table(const char* id, const std::vector<dist_row>& rows, int total)
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         ImGui::TextUnformatted(r.label);
+        const chrome::figure_font fig; // BL-1781: Tiles and Share are figure columns
         ImGui::TableSetColumnIndex(1);
         ImGui::Text("%d", r.count);
         ImGui::TableSetColumnIndex(2);
@@ -381,7 +383,7 @@ void draw_generation_ledger(const world& w, ui_state& s,
             ImGui::TableSetupColumn("Band", ImGuiTableColumnFlags_WidthStretch, 2.2f);
             ImGui::TableSetupColumn("Rows", ImGuiTableColumnFlags_WidthStretch, 1.6f);
             ImGui::TableSetupColumn("Count", ImGuiTableColumnFlags_WidthStretch, 0.9f);
-            ImGui::TableHeadersRow();
+            chrome::headers_row();
 
             int run_start = 0;
             for (int row = 1; row <= rec->gh; ++row)
@@ -394,6 +396,7 @@ void draw_generation_ledger(const world& w, ui_state& s,
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
                     ImGui::TextUnformatted(band_name(prev));
+                    const chrome::figure_font fig; // BL-1781: Rows and Count are figure columns
                     ImGui::TableSetColumnIndex(1);
                     ImGui::Text("%d - %d", run_start, row - 1);
                     ImGui::TableSetColumnIndex(2);

@@ -22,6 +22,7 @@
 #include "foldout_column.hpp" // shell fold-out column host (shared with the ledgers)
 #include "fonts.hpp"          // font_title / font_label — the header's title and kind (BL-1781)
 #include "style.hpp"          // the chrome tokens (STYLE.md § 3)
+#include "chrome_type.hpp"    // BL-1781: the cards' titles, labels, table headers (STYLE.md § 4)
 #include "format.hpp"         // fmt::credits — the god-view corp readout (BL-408)
 #include "hex_render.hpp"      // draw_tile_neighbourhood — the card's zoomed tile view
 #include "front_view.hpp"      // BL-1427: the front card, Assign to front
@@ -925,8 +926,8 @@ void draw_production_method_section(world& w, const recipe_registry& reg,
 
         const ImVec2 p0 = ImGui::GetCursorScreenPos();
         const ImVec2 p1 = {p0.x + row_w, p0.y + row_h};
-        dl->AddRectFilled(p0, p1, IM_COL32(20, 22, 28, 255), 3.0f);
-        dl->AddRect(p0, p1, active ? palette::selection : IM_COL32(70, 70, 78, 255), 3.0f, 0,
+        dl->AddRectFilled(p0, p1, ui::style::well_alt, 3.0f); // BL-1781: chrome tokens (STYLE.md § 5)
+        dl->AddRect(p0, p1, active ? palette::selection : ui::style::rule, 3.0f, 0,
                    active ? 2.0f : 1.0f);
 
         ImGui::BeginChild("##method_row", {row_w, row_h}, false, ImGuiWindowFlags_NoScrollbar);
@@ -1345,9 +1346,9 @@ bool tile_icon_button(const char* id, ImVec2 sz, bool enabled, const char* tip,
     // tone" per Ben's playtest note) tint its glyph without touching every other
     // glyph button's neutral grey — 0 means "use the default", so every existing
     // caller is unaffected.
-    const ImU32 gcol = !enabled ? IM_COL32(110, 110, 116, 255)
+    const ImU32 gcol = !enabled ? ui::style::faint // BL-1781: chrome tokens (STYLE.md § 5)
                      : (glyph_col_override != 0) ? glyph_col_override
-                                                  : IM_COL32(215, 215, 220, 255);
+                                                  : ui::style::ink;
     glyph(ImGui::GetWindowDrawList(), {p.x + sz.x * 0.5f, p.y + sz.y * 0.5f},
           std::min(sz.x, sz.y) * 0.5f, gcol);
     // A disabled button says why (Ben, 2026-11-09): ImGui reports no hover on a disabled
@@ -1669,7 +1670,7 @@ void draw_unit_selection_body(const world& w, const recipe_registry& reg, ui_sta
     {
         const ImVec2 p  = ImGui::GetCursorScreenPos();
         const ImVec2 mx = {p.x + left_w, p.y + total_h};
-        dl->AddRectFilled(p, mx, IM_COL32(16, 18, 24, 255), 3.0f);
+        dl->AddRectFilled(p, mx, ui::style::well_alt, 3.0f); // BL-1781: an inset (STYLE.md § 3)
         const unit_art& art = unit_art_for(unit_land_class(uit->second));
         if (art.tex != nullptr && art.width > 0 && art.height > 0)
         {
@@ -1685,7 +1686,7 @@ void draw_unit_selection_body(const world& w, const recipe_registry& reg, ui_sta
             const float  gr = std::min(left_w, total_h) * 0.5f - ui::px(10.0f);
             glyph_soldier(dl, gc, std::max(4.0f, gr), IM_COL32(190, 200, 210, 255));
         }
-        dl->AddRect(p, mx, IM_COL32(90, 90, 100, 255), 3.0f);
+        dl->AddRect(p, mx, ui::style::rule, 3.0f);
         ImGui::Dummy({left_w, total_h});
     }
     ImGui::SameLine();
@@ -2017,7 +2018,7 @@ void draw_unit_cell_bar(float share, ImU32 col)
     const float  lh = ImGui::GetTextLineHeight();
     const float  bh = std::max(ui::px(4.0f), lh * 0.40f);
     const float  y0 = p.y + (lh - bh) * 0.5f;
-    dl->AddRectFilled({p.x, y0}, {p.x + wd, y0 + bh}, IM_COL32(60, 64, 74, 255), 2.0f);
+    dl->AddRectFilled({p.x, y0}, {p.x + wd, y0 + bh}, ui::style::rule, 2.0f); // BL-1781: the track
     const float s = std::clamp(share, 0.0f, 1.0f);
     if (s > 0.0f)
         dl->AddRectFilled({p.x, y0}, {p.x + wd * s, y0 + bh}, col, 2.0f);
@@ -2226,7 +2227,7 @@ void draw_unit_group_selection(const world& w, const recipe_registry& reg, ui_st
         ImDrawList*  dl = ImGui::GetWindowDrawList();
         const ImVec2 p  = ImGui::GetCursorScreenPos();
         const ImVec2 mx = {p.x + left_w, p.y + total_h};
-        dl->AddRectFilled(p, mx, IM_COL32(16, 18, 24, 255), 3.0f);
+        dl->AddRectFilled(p, mx, ui::style::well_alt, 3.0f); // BL-1781: an inset (STYLE.md § 3)
         const entity_id player_owner = player_actor(w);
         const ImU32 fill = palette::corp_identity_colour(
             head.owner == player_owner ? w.player_entity : head.owner, w.player_entity);
@@ -2235,7 +2236,7 @@ void draw_unit_group_selection(const world& w, const recipe_registry& reg, ui_st
                             est > 0 ? static_cast<float>(men) / static_cast<float>(est) : 0.0f,
                             men > 0 ? static_cast<float>(ready_men) / static_cast<float>(men) / 1000.0f : 0.0f,
                             /*show_bars=*/own);
-        dl->AddRect(p, mx, IM_COL32(90, 90, 100, 255), 3.0f);
+        dl->AddRect(p, mx, ui::style::rule, 3.0f);
         ImGui::Dummy({left_w, total_h});
     }
     ImGui::SameLine();
@@ -2264,7 +2265,7 @@ void draw_unit_group_selection(const world& w, const recipe_registry& reg, ui_st
         ImGui::TableSetupColumn("HP",        ImGuiTableColumnFlags_None, 1.0f);
         ImGui::TableSetupColumn("Readiness", ImGuiTableColumnFlags_None, 1.3f);
         ImGui::TableSetupColumn("Morale",    ImGuiTableColumnFlags_None, 1.0f);
-        ImGui::TableHeadersRow();
+        chrome::headers_row();
 
         entity_id open = null_entity;
         for (const entity_id uid : group)
@@ -2528,9 +2529,7 @@ bool draw_convoy_selection(const world& w, ui_state& ui)
     const char* mode = c.mode == convoy_mode::sea ? "Sea"
                      : c.mode == convoy_mode::air ? "Air"
                      : c.mode == convoy_mode::space ? "Space" : "Land";
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Convoy");
-    ImGui::SameLine();
-    ImGui::TextDisabled("%s", mode);
+    chrome::card_kind(chrome::card_title("Convoy", palette::selection), mode); // BL-1781
     ImGui::Separator();
     const bool show_all = is_player_side(w, c.corp) || (ui.spectating && ui.god_view);
     {
@@ -2594,7 +2593,7 @@ void draw_battle_side(const world& w, const char* label, entity_id corp,
                       bool show_units)
 {
     const char* side_name = owner_display_name(w, corp); // BL-1406: a nation's side
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s", label);
+    chrome::label(label); // BL-1781: a field label
     ImGui::SameLine();
     ImGui::TextUnformatted(side_name != nullptr ? side_name : "Unknown");
 
@@ -2652,8 +2651,8 @@ void draw_battle_selection(world& w, ui_state& ui)
         read_battle_phase(b, 0, 0, params); // no swing context on a redraw; state alone
 
     // --- header -----------------------------------------------------------
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Battle");
-    ImGui::SameLine();
+    const chrome::title_line tl = chrome::card_title("Battle", palette::selection); // BL-1781
+    chrome::same_line(tl);
     ImGui::Text("%s", battle_phase_word(phase));
     ImGui::SameLine();
     // The days fought so far, with no denominator: a battle has no maximum duration
@@ -3104,7 +3103,7 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
     ImGui::TableSetupColumn("##makes",  ImGuiTableColumnFlags_WidthFixed, construction_grid::makes);
     ImGui::TableSetupColumn("Net",      ImGuiTableColumnFlags_WidthFixed, construction_grid::bar);
     ImGui::TableSetupColumn("##state",  ImGuiTableColumnFlags_WidthFixed, construction_grid::state);
-    ImGui::TableHeadersRow();
+    chrome::headers_row();
 
     for (std::size_t si = 0; si < stacks.size(); ++si)
     {
@@ -4181,7 +4180,7 @@ void draw_province_card(const world& w, const recipe_registry& reg, const econom
     ImGui::BeginChild("##province_card", {card_w, total_h}, true,
                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar |
                       ImGuiWindowFlags_NoScrollWithMouse);
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Province");
+    chrome::card_title("Province", palette::selection); // BL-1781 (STYLE.md § 4)
 
     const province_build_table pb = province_builds(w, tile_id);
     if (!pb.known)
@@ -4303,7 +4302,7 @@ void draw_province_card(const world& w, const recipe_registry& reg, const econom
         ImGui::TableSetupColumn("Built",    ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Built").x + cpad);
         ImGui::TableSetupColumn("Max",      ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Max").x + cpad);
         ImGui::TableSetupColumn("Resource", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Resource").x + cpad);
-        ImGui::TableHeadersRow();
+        chrome::headers_row();
         for (const province_build_row& r : pb.rows)
         {
             const resource_presentation& rp = presentation_of(r.resource);
@@ -4806,7 +4805,7 @@ void draw_tile_build_here(world& w, const recipe_registry& reg, ui_state& ui, en
     const float pair_gap = ui::px(2.0f);
     ImGui::TableSetupColumn("##press", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort,
                             2.0f * press + pair_gap);
-    ImGui::TableHeadersRow();
+    chrome::headers_row();
 
     // THE ORDER: the header's sort, ties to the option order. Net puts unpriced rows
     // last whichever way it runs, so a dash never reads as the best (or worst) figure.
@@ -5080,7 +5079,7 @@ void draw_tile_selection(world& w, const recipe_registry& reg, const economy_rep
         {
             // The title is the word alone (Ben, 2026-11-22): the grid position was a
             // row the player never reads, and the canvas already marks the tile.
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Tile");
+            const chrome::title_line tl = chrome::card_title("Tile", palette::selection); // BL-1781
             // Road tier (BL-184): the canvas draws the three tiers by weight
             // alone, with no key, so the card names the tier at the moment of
             // interest. Moved here from the retired header row.
@@ -5089,7 +5088,7 @@ void draw_tile_selection(world& w, const recipe_registry& reg, const economy_rep
             // reading of this card) belong to the lane that owns this file.
             if (const char* tier = road_tier_name(max_road_tier(tile)))
             {
-                ImGui::SameLine();
+                chrome::same_line(tl);
                 ImGui::TextDisabled("\xc2\xb7 %s", tier);
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("Road tier: Track (thin) - Road - Highway (thick, bright).\n"
@@ -5135,9 +5134,7 @@ void draw_deposit_selection(const world& w, ui_state& ui)
     const auto rt = static_cast<resource_type>(ri);
     const resource_presentation& rp = presentation_of(rt);
 
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(rp.colour), "%s", rp.name);
-    ImGui::SameLine();
-    ImGui::TextDisabled("Deposit");
+    chrome::card_kind(chrome::card_title(rp.name, rp.colour), "Deposit"); // BL-1781
     ImGui::Separator();
 
     // Counted over the ACTIVE BODY only, because that is the region the lens drew
@@ -5186,10 +5183,12 @@ void draw_plate_selection(ui_state& ui)
 {
     const ui_state::plate_summary& f = ui.selected_plate_facts;
 
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection),
-                       "Plate %d", ui.selected_plate);
-    ImGui::SameLine();
-    ImGui::TextDisabled(f.oceanic ? "Oceanic" : "Continental");
+    {
+        char title[32]; // BL-1781: the card title and its kind (STYLE.md § 4)
+        std::snprintf(title, sizeof title, "Plate %d", ui.selected_plate);
+        chrome::card_kind(chrome::card_title(title, palette::selection),
+                          f.oceanic ? "Oceanic" : "Continental");
+    }
     ImGui::Separator();
 
     if (f.tiles == 0)
@@ -5255,8 +5254,8 @@ bool draw_front_selection(const world& w, ui_state& ui)
 
     // ── Header: Front · Neighbour ·  N tiles · Stance ──
     {
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Front");
-        ImGui::SameLine();
+        const chrome::title_line tl = chrome::card_title("Front", palette::selection); // BL-1781
+        chrome::same_line(tl);
         const char* nb = actor_name(w, view.f.neighbour);
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(st_col), "%s",
                            (nb != nullptr && nb[0] != '\0') ? nb : "\xe2\x80\x94");
@@ -5279,8 +5278,11 @@ bool draw_front_selection(const world& w, ui_state& ui)
     // ── Left: the assigned units, one row each ──
     const std::vector<entity_id> units = front_units(w, nation, view.f.key);
     ImGui::BeginChild("##front_units", {left_w, total_h}, false, ImGuiWindowFlags_NoSavedSettings);
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection),
-                       "Assigned units (%d)", static_cast<int>(units.size()));
+    {
+        char head[48]; // BL-1781: a field label
+        std::snprintf(head, sizeof head, "Assigned units (%d)", static_cast<int>(units.size()));
+        chrome::label(head);
+    }
     if (units.empty())
     {
         ImGui::TextDisabled("None. Assign units from a unit's card or a unit group.");
@@ -5295,7 +5297,7 @@ bool draw_front_selection(const world& w, ui_state& ui)
             ImGui::TableSetupColumn("Unit",      ImGuiTableColumnFlags_None, 2.0f);
             ImGui::TableSetupColumn("Fights as", ImGuiTableColumnFlags_None, 1.4f);
             ImGui::TableSetupColumn("Strength",  ImGuiTableColumnFlags_None, 1.2f);
-            ImGui::TableHeadersRow();
+            chrome::headers_row();
             entity_id open = null_entity;
             for (const entity_id uid : units)
             {
@@ -5519,7 +5521,7 @@ void draw_market_selection_body(const world& w, ui_state& ui, entity_id mid)
             ImGui::TableSetupColumn("Volume",  ImGuiTableColumnFlags_WidthStretch, 1.0f);
             ImGui::TableSetupColumn("Price",   ImGuiTableColumnFlags_WidthStretch, 1.0f);
             ImGui::TableSetupColumn("vs base", ImGuiTableColumnFlags_WidthStretch, 1.3f);
-            ImGui::TableHeadersRow();
+            chrome::headers_row();
             for (const std::size_t r : order)
             {
                 const resource_presentation& rp = presentation_of(static_cast<resource_type>(r));
@@ -5876,14 +5878,14 @@ void draw_selection_locator(world& w, ui_state& ui, ImVec2 origin, ImVec2 size)
         const ImVec2 p  = ImGui::GetCursorScreenPos();
         const ImVec2 sz = ImGui::GetContentRegionAvail();
         const ImVec2 mx = {p.x + sz.x, p.y + sz.y};
-        dl->AddRectFilled(p, mx, IM_COL32(16, 18, 24, 255), 3.0f);
+        dl->AddRectFilled(p, mx, ui::style::well_alt, 3.0f); // BL-1781: an inset (STYLE.md § 3)
         if (tile != null_entity && w.tiles.count(tile))
         {
             if (!ui.ground_neigh_req.valid)
                 request_neighbourhood_page(w, ui, tile, 2);
             draw_tile_neighbourhood(dl, w, tile, p, sz, /*radius=*/2, &ui.ground);
         }
-        dl->AddRect(p, mx, IM_COL32(90, 90, 100, 255), 3.0f);
+        dl->AddRect(p, mx, ui::style::rule, 3.0f);
     }
     ImGui::End();
     ImGui::PopStyleVar();

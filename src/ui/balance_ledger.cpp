@@ -5,6 +5,7 @@
 #include "foldout_column.hpp" // shell fold-out column host (BL-122)
 #include "header_panel.hpp"   // player_cargo_value — shared Cargo Value (BL-171)
 #include "presentation.hpp"
+#include "chrome_type.hpp"    // BL-1781: titles, section titles, table headers (STYLE.md § 4)
 
 #include "world/building_profit.hpp"  // estimate_building_profit (rank table, BL-171)
 #include "world/corp_command.hpp"     // BL-1335: set_tax_tier (the Taxes control's press)
@@ -50,8 +51,8 @@ void dotted_hline(ImDrawList* dl, float x0, float x1, float y, ImU32 col)
 // (BL-112) by keeping zero in range so the climb to profit reads.
 void draw_profit_chart(ImDrawList* dl, ImVec2 mn, ImVec2 mx, const std::vector<float>& profit)
 {
-    const ImU32 grid_col  = IM_COL32(120, 120, 120, 150);
-    const ImU32 label_col = IM_COL32(150, 150, 150, 255);
+    const ImU32 grid_col  = ui::style::rule; // BL-1781: chrome tokens (STYLE.md § 3)
+    const ImU32 label_col = ui::style::mute;
     const ImU32 line_col  = IM_COL32(212, 175, 55, 255); // gold
 
     const float gutter = ui::px(44.0f);
@@ -130,9 +131,12 @@ int draw_tier_control(const char* label, int tier, const char* what_it_does, boo
     const float avail = ImGui::GetContentRegionAvail().x;
 
     // Centred label.
-    const ImVec2 lts = ImGui::CalcTextSize(label);
+    // BL-1781: a field label - the label face, capitals, mute (STYLE.md § 4).
+    ImGui::PushFont(ui::font_label());
+    const ImVec2 lts = ImGui::CalcTextSize(ui::chrome::caps(label).c_str());
+    ImGui::PopFont();
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - lts.x) * 0.5f);
-    ImGui::TextUnformatted(label);
+    ui::chrome::label(label);
 
     // Centred button row: [–] I II III IV V [+].
     const char* nums[] = {"I", "II", "III", "IV", "V"};
@@ -234,9 +238,12 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
 
     // --- Corp name header (centred). ---
     {
-        const ImVec2 ts = ImGui::CalcTextSize(actor_name.c_str());
+        // BL-1781: the title face, capitals (STYLE.md § 4); measured in that face.
+        ImGui::PushFont(font_title());
+        const ImVec2 ts = ImGui::CalcTextSize(chrome::caps(actor_name.c_str()).c_str());
+        ImGui::PopFont();
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, (content_w - ts.x) * 0.5f));
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s", actor_name.c_str());
+        chrome::title(actor_name.c_str(), palette::selection);
     }
     ImGui::Spacing();
 
@@ -336,7 +343,7 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
     // sheet. This listing answers the player's three questions (which laws bind
     // me, whose are they, what do they cost me); the richer browse surface is
     // BL-186's laws ledger, the politics BL-345's relationship axis.
-    ImGui::SeparatorText("Laws");
+    chrome::section("Laws");
     if (w.laws.empty())
     {
         ImGui::TextDisabled("No laws on the books.");
@@ -385,7 +392,7 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
     ImGui::Spacing();
 
     // --- Assets. ---
-    ImGui::SeparatorText("Assets");
+    chrome::section("Assets");
     ImGui::Text("Buildings Owned : %d", static_cast<int>(owned->size()));
 
     // BL-1406: a nation's income is its own state-ledger row (sales onto the shelf).
@@ -403,7 +410,7 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
     // --- Top-8 buildings by profit, with rank change vs a year ago (BL-171). Profit
     // is the per-building estimated net (BL-074); the rank-change column compares the
     // current rank to `prior_rank` (the ranking a year - 12 monthly econ ticks - ago, kept by app). ---
-    ImGui::SeparatorText("Top buildings by profit");
+    chrome::section("Top buildings by profit");
     const std::vector<std::pair<entity_id, float>> ranking =
         rank_player_buildings_by_profit(w, reg, report);
     if (ranking.empty())
@@ -416,7 +423,7 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
         ImGui::TableSetupColumn("Building",   ImGuiTableColumnFlags_WidthStretch, 3.0f);
         ImGui::TableSetupColumn("Profit/mo", ImGuiTableColumnFlags_WidthStretch, 2.0f);
         ImGui::TableSetupColumn("vs yr",       ImGuiTableColumnFlags_WidthStretch, 1.4f);
-        ImGui::TableHeadersRow();
+        chrome::headers_row();
 
         const int shown = std::min<int>(8, static_cast<int>(ranking.size()));
         for (int i = 0; i < shown; ++i)
@@ -447,7 +454,10 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
             ImGui::TableSetColumnIndex(1);
             const ImU32 pc = (net < 0.0f) ? palette::negative
                            : (net > 0.0f) ? palette::positive : palette::neutral;
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(pc), "%+.0f", static_cast<double>(net));
+            {
+                const chrome::figure_font fig;
+                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(pc), "%+.0f", static_cast<double>(net));
+            }
 
             // Rank change vs a year (12 monthly econ ticks) ago: ▲/▼ places moved, "new" if unranked then.
             ImGui::TableSetColumnIndex(2);

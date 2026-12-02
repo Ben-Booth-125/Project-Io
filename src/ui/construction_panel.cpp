@@ -14,6 +14,7 @@
 #include "hover_card.hpp"      // draw_hover_card - the SHARED hover frame (BL-1365)
 #include "icons.hpp"           // the glyph vocabulary the one-line rows read in (BL-1365)
 #include "text_fit.hpp"        // fit_text - the name column's elision
+#include "chrome_type.hpp"       // BL-1781: titles, table headers, figure cells (STYLE.md § 4)
 #include "presentation.hpp"    // building_type_name / extraction_building_name — the shared roster vocabulary
 #include "selection_panel.hpp" // the build bar and the two relocated levers
 #include "ui_state.hpp"
@@ -267,7 +268,7 @@ int construction_grid_text(const char* site, const char* text, float max_w, bool
 
 void construction_grid_bar(ImDrawList* dl, ImVec2 mn, ImVec2 mx, float frac, ImU32 colour)
 {
-    dl->AddRectFilled(mn, mx, IM_COL32(48, 50, 58, 255), 2.0f); // track
+    dl->AddRectFilled(mn, mx, ui::style::rule, 2.0f); // track (BL-1781: chrome token)
     const float w    = mx.x - mn.x;
     const float fill = std::min(std::max(w * std::clamp(frac, 0.0f, 1.0f), 2.0f), std::max(w, 0.0f));
     if (w > 0.0f)
@@ -794,7 +795,7 @@ void draw_queue_section(const world& w, const recipe_registry& reg, ui_state& ui
     ImGui::TableSetupColumn("Days",  ImGuiTableColumnFlags_WidthFixed, days_w);
     ImGui::TableSetupColumn("Cost",  ImGuiTableColumnFlags_WidthFixed, construction_grid::cost);
     ImGui::TableSetupColumn("##state", ImGuiTableColumnFlags_WidthFixed, construction_grid::state);
-    ImGui::TableHeadersRow();
+    chrome::headers_row();
 
     const float row_h = construction_row_height();
     ImDrawList* dl    = ImGui::GetWindowDrawList();
@@ -868,10 +869,13 @@ void draw_queue_section(const world& w, const recipe_registry& reg, ui_state& ui
         // a paused row prints an em dash and leaves the saying-why to the card.
         const ImVec2 ep  = ImGui::GetCursorScreenPos();
         const int    eta = construction_eta_days(row.rd, row.days_left);
-        if (eta < 0)
-            ImGui::TextColored(construction_status_colour(row.rd), "\xe2\x80\x94");
-        else
-            ImGui::TextColored(construction_status_colour(row.rd), "%d", eta);
+        {
+            const chrome::figure_font fig; // BL-1781: a numeric column
+            if (eta < 0)
+                ImGui::TextColored(construction_status_colour(row.rd), "\xe2\x80\x94");
+            else
+                ImGui::TextColored(construction_status_colour(row.rd), "%d", eta);
+        }
         {
             // The days column explains the COUNT, and an em dash is a reading
             // too: a paused build has no honest ETA, which is why the cell is blank
@@ -891,7 +895,10 @@ void draw_queue_section(const world& w, const recipe_registry& reg, ui_state& ui
 
         ImGui::TableSetColumnIndex(4);
         const ImVec2 cp = ImGui::GetCursorScreenPos();
-        ImGui::TextDisabled("%s", fmt::abbreviate(static_cast<double>(row.cost_left)).c_str());
+        {
+            const chrome::figure_font fig; // BL-1781: a numeric column
+            ImGui::TextDisabled("%s", fmt::abbreviate(static_cast<double>(row.cost_left)).c_str());
+        }
         {
             char buf[200];
             std::snprintf(buf, sizeof buf,
@@ -1016,8 +1023,10 @@ void draw_building_levers(world& w, const recipe_registry& reg, const economy_re
     ui.construction_ui.levers_for = sel; // what was actually drawn for, not what was asked
 
     ImGui::Separator();
+    ImGui::PushFont(font_section()); // BL-1781: a section title, capitals (STYLE.md § 4)
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s",
-                       building_group_name(w, reg, bit->second).c_str());
+                       chrome::caps(building_group_name(w, reg, bit->second).c_str()).c_str());
+    ImGui::PopFont();
     if (const auto tit = w.tiles.find(bit->second.tile); tit != w.tiles.end())
     {
         ImGui::SameLine();
@@ -1034,7 +1043,7 @@ void draw_building_levers(world& w, const recipe_registry& reg, const economy_re
 
     draw_production_method_section(w, reg, report, sel); // draws nothing for a non-processing type
     ImGui::Spacing();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Workforce");
+    chrome::label("Workforce"); // BL-1781: a field label (STYLE.md § 4)
     // BL-1322: read-only — the game sets it (the slider retired).
     (void)draw_workforce_bar(bit->second);
 }

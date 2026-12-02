@@ -4,6 +4,7 @@
 #include "charts.hpp"         // draw_stacked_band / draw_value_bar
 #include "foldout_column.hpp" // the shell-column host this ledger draws into
 #include "presentation.hpp"   // palette, corp_identity_colour
+#include "chrome_type.hpp"    // BL-1781: titles and labels (STYLE.md § 4)
 #include "world/corp_ai.hpp"  // corp_verb_label / corp_decision_reason_label / bucket_for_reason
 #include "world/world.hpp"
 
@@ -111,7 +112,7 @@ void draw_bucket_share_bar(float width, const std::array<std::uint32_t, 3>& buck
     ImDrawList*  dl = ImGui::GetWindowDrawList();
 
     ImGui::Dummy({width, h});
-    dl->AddRectFilled({p.x, p.y}, {p.x + width, p.y + h}, IM_COL32(255, 255, 255, 28), h * 0.5f);
+    dl->AddRectFilled({p.x, p.y}, {p.x + width, p.y + h}, style::well_alt, h * 0.5f); // BL-1781: an inset (STYLE.md § 3)
 
     float total = 0.0f;
     for (int b = 0; b < bucket_count; ++b)
@@ -404,10 +405,8 @@ void draw_strategy_readout(const world& w, const strategy_readout_state& s,
         // --- One corporation: the full profile -------------------------------
         const auto& p = s.corps.at(st.strategy_readout_corp);
 
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(
-                               palette::corp_identity_colour(st.strategy_readout_corp,
-                                                             w.player_entity)),
-                           "%s", corp_name(w, st.strategy_readout_corp));
+        chrome::title(corp_name(w, st.strategy_readout_corp), // BL-1781: the profile's title
+                      palette::corp_identity_colour(st.strategy_readout_corp, w.player_entity));
         ImGui::PushStyleColor(ImGuiCol_Text, palette::text_secondary);
         ImGui::Text("%u decisions in window, %llu observed lifetime",
                     p.window_total, static_cast<unsigned long long>(p.lifetime_total));
@@ -417,7 +416,7 @@ void draw_strategy_readout(const world& w, const strategy_readout_state& s,
         // Bucket split, quarter by quarter — the stacked band. The transition
         // is the artifact worth seeing: the quarter a corp falls out of
         // nice-to-have and never recovers is the quarter it lost.
-        ImGui::TextUnformatted("Bucket split by month");
+        chrome::label("Bucket split by month"); // BL-1781: a field label
         {
             const ImVec2 bp = ImGui::GetCursorScreenPos();
             const float  bw = std::max(ui::px(60.0f), ImGui::GetContentRegionAvail().x - ui::px(4.0f));
@@ -433,7 +432,7 @@ void draw_strategy_readout(const world& w, const strategy_readout_state& s,
                 layers[b].colour = bucket_colour(b);
             }
             dl->AddRectFilled({bp.x, bp.y}, {bp.x + bw, bp.y + bh},
-                              IM_COL32(255, 255, 255, 14));
+                              style::well_alt); // BL-1781: an inset (STYLE.md § 3)
             charts::draw_stacked_band(dl, {bp.x, bp.y}, {bp.x + bw, bp.y + bh},
                                       layers, bucket_count);
         }
@@ -448,7 +447,7 @@ void draw_strategy_readout(const world& w, const strategy_readout_state& s,
         // expander and a consolidator have visibly different mixes; the label
         // vocabulary is corp_verb_label, the same words the feed and the
         // history log narrate with.
-        ImGui::TextUnformatted("Verb mix");
+        chrome::label("Verb mix"); // BL-1781: a field label
         {
             const auto ranked = ranked_nonzero(p.verbs.data(), p.verbs.size());
             const std::uint32_t ceiling = ranked.empty() ? 1u : ranked.front().first;
@@ -463,7 +462,7 @@ void draw_strategy_readout(const world& w, const strategy_readout_state& s,
         // Reason tally — which reasons actually fired, each bar tinted by the
         // priority bucket its reason maps to (bucket_for_reason), so the tally
         // teaches the spend-bucket vocabulary instead of sitting beside it.
-        ImGui::TextUnformatted("Reasons");
+        chrome::label("Reasons"); // BL-1781: a field label
         {
             const auto ranked = ranked_nonzero(p.reasons.data(), p.reasons.size());
             const std::uint32_t ceiling = ranked.empty() ? 1u : ranked.front().first;
