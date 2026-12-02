@@ -1688,6 +1688,25 @@
    ]
   },
   {
+   "id": "UI-155",
+   "name": "Research panel: tech card",
+   "kind": "sub-element",
+   "parent": "UI-108",
+   "source": [
+    "docs/ui/STYLE.md",
+    "docs/ui/TOOLTIP.md",
+    "src/ui/tech_tree_panel.cpp",
+    "src/ui/hover_card.cpp",
+    "src/ui/icons.cpp"
+   ],
+   "summary": "The hover card on a research node, in either age's tree: the shared hover card's card form, wider, carrying the full tech card of STYLE.md § 7 - the node id on an amber plate with one slanted tick per cost ring it reaches, the tree glyph in an amber square beside the name and its tree and branch, the RP cost in amber, the advantage one row per effect (figure in cyan, subject in body type), the nodes it unlocks - then, below a rule, its requirements, pick-one and quest notes and the nation's state.",
+   "interesting_question": "The advantage rows are read off the store's machine effects, not its prose: does a modifier's key-and-scope subject ('extraction rate · petroleum') read as well as the designer's sentence it replaces?",
+   "resolution": "Open - the rows are derived from each node's `effects` rows (modifier figures formatted, prose rows split at their first figure), falling back to the advantage prose split on ';' only for a node with no machine rows; whether the derived subjects want a player-facing label per modifier subject is a judgement for the visual review.",
+   "checks": [
+    "tech_tree_panel"
+   ]
+  },
+  {
    "id": "UI-109",
    "name": "Frame-budget HUD",
    "kind": "element",

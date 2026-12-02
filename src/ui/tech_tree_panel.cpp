@@ -1,8 +1,10 @@
 #include "tech_tree_panel.hpp"
 
 #include "foldout_column.hpp"
+#include "fonts.hpp"
 #include "format.hpp"
 #include "hover_card.hpp"
+#include "icons.hpp"
 #include "presentation.hpp"
 #include "style.hpp"
 
@@ -665,19 +667,375 @@ void outward_text(ImDrawList* dl, ImFont* font, float size, ImVec2 at, float ang
     dl->AddText(font, size, p, col, text); // fit-exempt: free-standing ring label, no container to fit
 }
 
-/// The hover card's body for node @p i.
+// ---------------------------------------------------------------------------
+// The tech card (BL-1783; docs/ui/STYLE.md § 7) - the head both ages' hover
+// cards share: ID plate and tier marks, the tree glyph beside the name, the RP
+// cost, the advantage one row per effect, and what the node unlocks.
+// ---------------------------------------------------------------------------
+
+constexpr float kTechCardWidthPx = 320.0f; ///< The tech card's width, UI px (the shared card is 200).
+constexpr int   kCardMaxRing     = 4;      ///< Cost rings run 1..4, inside out.
+
+/// One advantage row: the figure (cyan) and what it moves (body type).
+struct advantage_row
+{
+    std::string figure;
+    std::string subject;
+    bool        unread = false; ///< The system it moves is not built: drawn faint.
+    std::string key;            ///< A modifier's subject key, so a list scope's rows fold into one.
+    std::string scope;          ///< That modifier's scope, as the subject names it.
+};
+
+/// What the tech card's head shows, read off either age's node.
+struct card_head
+{
+    const char*                id       = "";
+    const char*                name     = "";
+    std::string                kind;        ///< "MAJOR", "MAJOR · PICK ONE", "MINOR · EARLY SPACE".
+    int                        ring     = 1;
+    int                        rp       = 0;
+    const char*                tree_key = ""; ///< "PR" / "NE" / "ST"; "" for a joint.
+    std::string                lineage;     ///< "PRODUCTION · EXTRACTION".
+    std::vector<advantage_row> rows;
+    std::vector<std::string>   unlocks;
+};
+
+std::string upper(std::string s)
+{
+    for (char& c : s)
+        if (c >= 'a' && c <= 'z')
+            c = static_cast<char>(c - 'a' + 'A');
+    return s;
+}
+
+/// "extraction_rate" -> "extraction rate"; a dotted kit id keeps its last segment.
+std::string pretty_key(const std::string& key)
+{
+    std::string s = key;
+    if (const auto dot = s.rfind('.'); dot != std::string::npos)
+        s = s.substr(dot + 1);
+    std::replace(s.begin(), s.end(), '_', ' ');
+    return s;
+}
+
+/// A modifier's scope as its subject's qualifier: "resource:petroleum" -> "petroleum"; "all" -> "".
+std::string pretty_scope(const std::string& scope)
+{
+    if (scope.empty() || scope == "all")
+        return {};
+    const auto c = scope.find(':');
+    return pretty_key(c == std::string::npos ? scope : scope.substr(c + 1));
+}
+
+/// A modifier's value as the card's figure: a small multiplier as a percentage
+/// (x1.25 -> +25%), a large one as a factor (x1.5), an add as a percentage under 1.
+std::string modifier_figure(bool multiply, float v)
+{
+    char b[32];
+    if (multiply)
+    {
+        const float pct = std::round((v - 1.0f) * 1000.0f) / 10.0f;
+        if (std::fabs(pct) < 50.0f)
+            std::snprintf(b, sizeof b, "%+g%%", static_cast<double>(pct));
+        else
+            std::snprintf(b, sizeof b, "x%g", static_cast<double>(std::round(v * 100.0f) / 100.0f));
+    }
+    else if (std::fabs(v) < 1.0f)
+        std::snprintf(b, sizeof b, "%+g%%", static_cast<double>(std::round(v * 1000.0f) / 10.0f));
+    else
+        std::snprintf(b, sizeof b, "%+g", static_cast<double>(v));
+    return b;
+}
+
+/// A prose token that is a figure: signed ("+25%", "-2", "x1.5") or a percentage ("25%").
+bool is_figure(const std::string& t)
+{
+    if (t.size() < 2)
+        return false;
+    const bool sign = t[0] == '+' || t[0] == '-' || t[0] == 'x';
+    const bool pct  = t.back() == '%';
+    if (!sign && !pct)
+        return false;
+    bool digit = false;
+    for (std::size_t i = sign ? 1 : 0, e = pct ? t.size() - 1 : t.size(); i < e; ++i)
+    {
+        if (t[i] >= '0' && t[i] <= '9')
+            digit = true;
+        else if (t[i] != '.')
+            return false;
+    }
+    return digit;
+}
+
+/// A prose effect split into its first figure and the rest:
+/// "Mine maintenance -10%" -> {"-10%", "Mine maintenance"}; no figure -> {"", prose}.
+advantage_row split_prose(const std::string& what)
+{
+    std::size_t pos = 0;
+    while (pos < what.size())
+    {
+        std::size_t end = what.find(' ', pos);
+        if (end == std::string::npos)
+            end = what.size();
+        std::string tok = what.substr(pos, end - pos);
+        while (!tok.empty() && (tok.back() == ',' || tok.back() == ';' || tok.back() == ':'))
+            tok.pop_back();
+        if (is_figure(tok))
+        {
+            std::string rest = what.substr(0, pos) + what.substr(std::min(what.size(), end + 1));
+            while (!rest.empty() && rest.back() == ' ')
+                rest.pop_back();
+            return {tok, rest};
+        }
+        pos = end + 1;
+    }
+    return {"", what};
+}
+
+/// One effect row of either age's `effects` table (the two generated structs share a shape).
+template <class Effect>
+advantage_row row_of(const Effect& e)
+{
+    const auto kind = static_cast<dg::effect_kind>(e.kind);
+    if (kind == dg::effect_kind::modifier)
+    {
+        std::string subject = pretty_key(e.subject);
+        const std::string scope = pretty_scope(e.scope);
+        if (!scope.empty())
+            subject += " \xC2\xB7 " + scope;
+        return {modifier_figure(static_cast<int>(e.op) == 0, e.value), subject, false, e.subject, scope};
+    }
+    advantage_row r = split_prose(e.what != nullptr && e.what[0] != '\0' ? e.what : pretty_key(e.target));
+    r.unread = kind == dg::effect_kind::unread;
+    if (r.figure.empty())
+        r.figure = r.unread ? "\xC2\xB7" : "+"; // a mechanic or unlock opens; an unread row is prose
+    return r;
+}
+
+/// The advantage rows of the node holding effect rows [begin, end); the prose split on ';'
+/// when the store gives the node no machine rows.
+template <class Effects>
+std::vector<advantage_row> rows_of(const Effects& effects, int begin, int end, const char* advantage)
+{
+    std::vector<advantage_row> rows;
+    for (int k = begin; k < end && k < static_cast<int>(effects.size()); ++k)
+    {
+        advantage_row r = row_of(effects[static_cast<std::size_t>(k)]);
+        // A list scope is one store row per member: the same figure on the same subject
+        // reads as one row naming every member.
+        if (!rows.empty() && !r.key.empty() && !r.scope.empty() && rows.back().key == r.key
+            && rows.back().figure == r.figure && !rows.back().scope.empty())
+        {
+            rows.back().subject += ", " + r.scope;
+            continue;
+        }
+        rows.push_back(std::move(r));
+    }
+    if (!rows.empty())
+        return rows;
+    std::string prose = advantage != nullptr ? advantage : "";
+    std::size_t pos = 0;
+    while (pos <= prose.size())
+    {
+        std::size_t end_at = prose.find(';', pos);
+        if (end_at == std::string::npos)
+            end_at = prose.size();
+        std::string part = prose.substr(pos, end_at - pos);
+        while (!part.empty() && part.front() == ' ')
+            part.erase(part.begin());
+        if (!part.empty())
+        {
+            advantage_row r = split_prose(part);
+            if (r.figure.empty())
+                r.figure = "+";
+            rows.push_back(r);
+        }
+        pos = end_at + 1;
+    }
+    return rows;
+}
+
+/// The nodes whose requirement groups name node @p i: the ones it completes a group of.
+/// A travel node reads "(travel)" after its name.
+template <class Nodes, class Tier>
+std::vector<std::string> unlocks_of(const Nodes& nodes, int i, Tier travel)
+{
+    std::vector<std::string> out;
+    for (const auto& n : nodes)
+    {
+        bool names = false;
+        for (int g = 0; g < n.group_count && !names; ++g)
+            for (const std::int16_t m : n.groups[static_cast<std::size_t>(g)])
+                if (m == i)
+                    names = true;
+        if (names)
+            out.push_back(std::string(n.name) + (n.t == travel ? " (travel)" : ""));
+    }
+    return out;
+}
+
+/// The tree's glyph (ICONS.md § 2, the tech card's tree glyphs); a joint, on no tree,
+/// draws the research mark.
+void tree_glyph(ImDrawList* dl, ImVec2 c, float r, const char* tree, ImU32 col)
+{
+    if (std::strcmp(tree, "PR") == 0)      icons::tree_production(dl, c, r, col);
+    else if (std::strcmp(tree, "NE") == 0) icons::tree_network(dl, c, r, col);
+    else if (std::strcmp(tree, "ST") == 0) icons::tree_state(dl, c, r, col);
+    else                                   icons::research(dl, c, r, col);
+}
+
+/// A font, or the current one when the face is missing.
+ImFont* face(ImFont* f) { return f != nullptr ? f : ImGui::GetFont(); }
+
+/// A section label ("ADVANTAGE") in the label face, mute.
+void card_label(const char* text)
+{
+    ImGui::PushFont(face(font_label()));
+    ImGui::PushStyleColor(ImGuiCol_Text, style::mute);
+    ImGui::TextUnformatted(text);
+    ImGui::PopStyleColor();
+    ImGui::PopFont();
+}
+
+/// Draws the tech card's head (STYLE.md § 7) at the cursor, the full content width.
+void draw_card_head(const card_head& h)
+{
+    ImDrawList* dl   = ImGui::GetWindowDrawList();
+    const float full = ImGui::GetContentRegionAvail().x;
+    const float x0   = ImGui::GetCursorScreenPos().x;
+
+    // --- the ID plate and the tier marks
+    {
+        ImGui::PushFont(face(font_figure()));
+        const float  pad = px(3.0f);
+        const ImVec2 ts  = ImGui::CalcTextSize(h.id);
+        const ImVec2 p0  = ImGui::GetCursorScreenPos();
+        const ImVec2 p1  = {p0.x + ts.x + 2.0f * pad, p0.y + ts.y + 2.0f * pad};
+        dl->AddRect(p0, p1, style::amber, 0.0f, 0, 1.0f);
+        dl->AddText({p0.x + pad, p0.y + pad}, style::amber, h.id);
+        ImGui::Dummy({p1.x - p0.x, p1.y - p0.y});
+        ImGui::PopFont();
+
+        ImGui::SameLine(0.0f, px(6.0f));
+        ImGui::PushFont(face(font_label()));
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ((p1.y - p0.y) - ImGui::GetTextLineHeight()) * 0.5f);
+        ImGui::PushStyleColor(ImGuiCol_Text, style::mute);
+        ImGui::TextUnformatted(h.kind.c_str());
+        ImGui::PopStyleColor();
+        ImGui::PopFont();
+
+        // One slanted tick per cost ring the node is on, outlined up to the outermost.
+        const float tw = px(4.0f), th = px(11.0f), slant = px(3.0f), gap = px(2.0f);
+        const float step = tw + slant + gap;
+        const float right = x0 + full;
+        const float ty    = p0.y + ((p1.y - p0.y) - th) * 0.5f;
+        for (int k = 0; k < kCardMaxRing; ++k)
+        {
+            const float  bx = right - static_cast<float>(kCardMaxRing - k) * step + gap;
+            const ImVec2 q[4] = {{bx + slant, ty}, {bx + slant + tw, ty}, {bx + tw, ty + th}, {bx, ty + th}};
+            if (k < h.ring)
+                dl->AddConvexPolyFilled(q, 4, style::amber);
+            else
+                dl->AddPolyline(q, 4, style::amber, ImDrawFlags_Closed, 1.0f);
+        }
+        ImGui::SetCursorScreenPos({x0, p1.y + px(6.0f)});
+        ImGui::Dummy({0.0f, 0.0f});
+    }
+
+    // --- the tree glyph in its square, the name and the lineage beside it
+    {
+        const float  sq = px(44.0f);
+        const ImVec2 s0 = ImGui::GetCursorScreenPos();
+        dl->AddRect(s0, {s0.x + sq, s0.y + sq}, style::amber, 0.0f, 0, 1.0f);
+        tree_glyph(dl, {s0.x + sq * 0.5f, s0.y + sq * 0.5f}, sq * 0.30f, h.tree_key, style::ink);
+        ImGui::Dummy({sq, sq});
+        ImGui::SameLine(0.0f, px(8.0f));
+        ImGui::BeginGroup();
+        ImGui::PushTextWrapPos(x0 + full - ImGui::GetWindowPos().x);
+        ImGui::PushFont(face(font_title()));
+        ImGui::PushStyleColor(ImGuiCol_Text, style::ink);
+        ImGui::TextWrapped("%s", upper(h.name).c_str());
+        ImGui::PopStyleColor();
+        ImGui::PopFont();
+        ImGui::PushFont(face(font_label()));
+        ImGui::PushStyleColor(ImGuiCol_Text, style::mute);
+        ImGui::TextWrapped("%s", h.lineage.c_str());
+        ImGui::PopStyleColor();
+        ImGui::PopFont();
+        ImGui::PopTextWrapPos();
+        ImGui::EndGroup();
+        const float below = std::max(s0.y + sq, ImGui::GetItemRectMax().y);
+        ImGui::SetCursorScreenPos({x0, below + px(6.0f)});
+        ImGui::Dummy({0.0f, 0.0f});
+    }
+
+    // --- the RP cost
+    {
+        card_label("RP COST");
+        ImGui::SameLine(0.0f, px(8.0f));
+        ImGui::PushFont(face(font_figure()));
+        ImGui::PushStyleColor(ImGuiCol_Text, style::amber);
+        ImGui::Text("%d RP", h.rp);
+        ImGui::PopStyleColor();
+        ImGui::PopFont();
+    }
+
+    // --- the advantage, one row per effect: the figure in cyan, the subject in body type
+    ImGui::Spacing();
+    card_label("ADVANTAGE");
+    {
+        const float col = px(58.0f);
+        for (const advantage_row& r : h.rows)
+        {
+            const float rx = ImGui::GetCursorPosX();
+            ImGui::PushFont(face(font_figure()));
+            ImGui::PushStyleColor(ImGuiCol_Text, style::cyan);
+            ImGui::TextUnformatted(r.figure.c_str());
+            ImGui::PopStyleColor();
+            ImGui::PopFont();
+            ImGui::SameLine(rx + col);
+            ImGui::PushStyleColor(ImGuiCol_Text, r.unread ? style::faint : style::ink);
+            ImGui::TextWrapped("%s", r.subject.c_str());
+            ImGui::PopStyleColor();
+        }
+    }
+
+    // --- what it unlocks
+    ImGui::Spacing();
+    card_label("UNLOCKS");
+    {
+        std::string list;
+        for (const std::string& u : h.unlocks)
+            list += (list.empty() ? "" : ", ") + u;
+        ImGui::PushStyleColor(ImGuiCol_Text, h.unlocks.empty() ? style::faint : style::ink);
+        ImGui::TextWrapped("%s", list.empty() ? "Nothing further on its line." : list.c_str());
+        ImGui::PopStyleColor();
+    }
+    ImGui::Separator();
+}
+
+/// The hover card's body for node @p i: the tech card's head (STYLE.md § 7), then the
+/// node's notes and the nation's state below the rule.
 void hover_body(const world& w, const research_params& p, const nation_view& v, int i)
 {
     const dg::node& n = node_at(i);
-    ImGui::TextUnformatted(n.name);
-    char line[160];
-    std::snprintf(line, sizeof line, "%s%s | ring %d | %d RP", tier_label(n),
-                  is_pair(n) ? " (pick one)" : "", static_cast<int>(n.ring),
-                  static_cast<int>(static_cast<float>(n.cost_units) * p.rp_per_cost_unit));
-    ImGui::PushStyleColor(ImGuiCol_Text, palette::text_secondary);
-    ImGui::TextWrapped("%s", line); // the card is 200 px: a pair major's line runs past it
-    ImGui::PopStyleColor();
-    ImGui::Separator();
+    card_head h;
+    h.id   = n.id;
+    h.name = n.name;
+    h.kind = upper(tier_label(n)) + (is_pair(n) ? " \xC2\xB7 PICK ONE" : "");
+    h.ring = n.ring;
+    h.rp   = static_cast<int>(static_cast<float>(n.cost_units) * p.rp_per_cost_unit);
+    if (const int b = branch_index(n.branch); b >= 0)
+    {
+        const dg::branch_info& bi = dg::branches[static_cast<std::size_t>(b)];
+        h.tree_key = bi.tree;
+        h.lineage  = upper(bi.tree_name) + " \xC2\xB7 " + upper(bi.name);
+    }
+    else
+        h.lineage = "DIGITISATION \xC2\xB7 JOINT";
+    h.rows    = rows_of(dg::effects, n.effect_begin, n.effect_end, n.advantage);
+    h.unlocks = unlocks_of(dg::nodes, i, dg::tier::travel);
+    draw_card_head(h);
     if (n.is_placeholder)
     {
         ImGui::PushStyleColor(ImGuiCol_Text, palette::research_muted);
@@ -685,8 +1043,9 @@ void hover_body(const world& w, const research_params& p, const nation_view& v, 
                            n.placeholder);
         ImGui::PopStyleColor();
     }
-    ImGui::TextWrapped("%s", n.advantage);
+    ImGui::PushStyleColor(ImGuiCol_Text, palette::text_secondary);
     ImGui::TextWrapped("%s", requires_line(n).c_str());
+    ImGui::PopStyleColor();
     if (is_pair(n))
     {
         ImGui::PushStyleColor(ImGuiCol_Text, palette::research_danger);
@@ -1679,17 +2038,26 @@ std::string es_refusal_reason(const world& w, const research_params& p, const es
 void es_hover_body(const world& w, const research_params& p, const es_view& v, int i)
 {
     const es::node& n = es_at(i);
-    ImGui::TextUnformatted(n.name);
-    char line[160];
-    std::snprintf(line, sizeof line, "Early Space | %s | ring %d | %d RP", es_tier_label(n),
-                  static_cast<int>(n.ring),
-                  static_cast<int>(static_cast<float>(n.cost_units) * p.rp_per_cost_unit));
+    card_head h; // the tech card's head (STYLE.md § 7), as the Digitisation card draws it
+    h.id   = n.id;
+    h.name = n.name;
+    h.kind = upper(es_tier_label(n)) + " \xC2\xB7 EARLY SPACE";
+    h.ring = n.ring;
+    h.rp   = static_cast<int>(static_cast<float>(n.cost_units) * p.rp_per_cost_unit);
+    if (const int b = es_branch_index(n.branch); b >= 0)
+    {
+        const es::branch_info& bi = es::branches[static_cast<std::size_t>(b)];
+        h.tree_key = bi.tree;
+        h.lineage  = upper(bi.tree_name) + " \xC2\xB7 " + upper(bi.name);
+    }
+    else
+        h.lineage = "EARLY SPACE \xC2\xB7 JOINT";
+    h.rows    = rows_of(es::effects, n.effect_begin, n.effect_end, n.advantage);
+    h.unlocks = unlocks_of(es::nodes, i, es::tier::travel);
+    draw_card_head(h);
     ImGui::PushStyleColor(ImGuiCol_Text, palette::text_secondary);
-    ImGui::TextWrapped("%s", line);
-    ImGui::PopStyleColor();
-    ImGui::Separator();
-    ImGui::TextWrapped("%s", n.advantage);
     ImGui::TextWrapped("%s", es_requires_line(n).c_str());
+    ImGui::PopStyleColor();
     if (n.is_quest)
     {
         ImGui::PushStyleColor(ImGuiCol_Text, palette::research_warning);
@@ -2172,7 +2540,7 @@ void draw_tech_tree_panel(const world& w, const research_params& p, ui_state& s)
                 es_hover_body(w, p, ev, node);
             else
                 hover_body(w, p, v, node);
-        }, &mn, &mx);
+        }, &mn, &mx, kTechCardWidthPx); // the tech card is wider than the shared card (STYLE.md § 7)
         s.tech_tree_card_min_x = mn.x;
         s.tech_tree_card_min_y = mn.y;
         s.tech_tree_card_max_x = mx.x;

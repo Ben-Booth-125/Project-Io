@@ -1786,6 +1786,49 @@ void history(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
     dl->AddLine({ centre.x + hw, centre.y + r }, { centre.x, centre.y }, colour, 1.5f);
 }
 
+void tree_production(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
+{
+    // A hex nut: a flat-sided hexagon with a square bore, the machined part. Stroke-only,
+    // which keeps it clear of industry's filled sawtooth factory.
+    ImVec2 hex[6];
+    for (int k = 0; k < 6; ++k)
+    {
+        const float a = (60.0f * static_cast<float>(k)) * 3.14159265f / 180.0f; // flat top and bottom
+        hex[k] = {centre.x + r * std::cos(a), centre.y + r * 0.92f * std::sin(a)};
+    }
+    dl->AddPolyline(hex, 6, colour, ImDrawFlags_Closed, 1.5f);
+    const float b = r * 0.34f;
+    dl->AddRect({centre.x - b, centre.y - b}, {centre.x + b, centre.y + b}, colour, 0.0f, 0, 1.5f);
+}
+
+void tree_network(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
+{
+    // Three square nodes at a triangle's corners, joined edge to edge: the network.
+    const float s = std::max(1.5f, r * 0.24f);
+    const ImVec2 a = {centre.x, centre.y - r * 0.70f};
+    const ImVec2 b = {centre.x - r * 0.78f, centre.y + r * 0.62f};
+    const ImVec2 c = {centre.x + r * 0.78f, centre.y + r * 0.62f};
+    dl->AddLine(a, b, colour, 1.5f);
+    dl->AddLine(b, c, colour, 1.5f);
+    dl->AddLine(c, a, colour, 1.5f);
+    for (const ImVec2& q : {a, b, c})
+        dl->AddRectFilled({q.x - s, q.y - s}, {q.x + s, q.y + s}, colour);
+}
+
+void tree_state(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
+{
+    // A pediment over three columns on a stepped base: the institution, the state.
+    const float x0 = centre.x - r, x1 = centre.x + r;
+    const float top = centre.y - r * 0.90f, lintel = centre.y - r * 0.40f;
+    const float foot = centre.y + r * 0.62f, base = centre.y + r * 0.90f;
+    const ImVec2 ped[] = {{x0, lintel}, {centre.x, top}, {x1, lintel}};
+    dl->AddPolyline(ped, 3, colour, ImDrawFlags_Closed, 1.5f);
+    for (const float k : {-0.62f, 0.0f, 0.62f})
+        dl->AddLine({centre.x + r * k, lintel}, {centre.x + r * k, foot}, colour, 1.5f);
+    dl->AddLine({x0 + r * 0.15f, foot}, {x1 - r * 0.15f, foot}, colour, 1.5f);
+    dl->AddLine({x0, base}, {x1, base}, colour, 1.5f);
+}
+
 void research(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
 {
     // Branching tree: a stem rising from the bottom to a fork, then two
