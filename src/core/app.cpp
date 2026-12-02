@@ -308,7 +308,8 @@ app::app()
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGui::StyleColorsDark();
+    // No StyleColorsDark here (BL-1779): apply_ui_scale() below builds the style from
+    // the chrome tokens (ui::apply_chrome_theme).
     ImGui_ImplSDL3_InitForSDLRenderer(m_window, m_renderer);
     ImGui_ImplSDLRenderer3_Init(m_renderer);
 

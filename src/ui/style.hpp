@@ -110,3 +110,13 @@ inline constexpr float row_select_tint = 0.12f; ///< Selected table row, amber.
 inline constexpr float row_rule_alpha  = 0.60f; ///< Row dividers, rule at this alpha.
 
 } // namespace ui::style
+
+namespace ui {
+
+/// **The ImGui theme from the chrome tokens (STYLE.md § 8).** Fills every ImGui colour
+/// slot from the palette above and zeroes rounding (the chrome is chamfered, never
+/// rounded), with 1 px window and frame borders. Takes the place of StyleColorsDark;
+/// apply_ui_scale() builds a fresh style with it, then scales the sizes.
+void apply_chrome_theme(ImGuiStyle& style);
+
+} // namespace ui
