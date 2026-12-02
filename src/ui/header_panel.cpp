@@ -7,6 +7,9 @@
 #include "text_fit.hpp"
 
 #include "icons.hpp"                 // BL-1472: the theatre glyphs
+#include "chrome_frame.hpp"          // BL-1781: the strip takes the chrome frame
+#include "fonts.hpp"                 // BL-1781: label and figure faces
+#include "style.hpp"
 
 #include "world/economy_system.hpp" // BL-577: economy_report, for budgets[player].subsidies
 #include "world/recipe_registry.hpp"
@@ -22,6 +25,33 @@
 namespace ui {
 
 namespace {
+
+/// Width of @p s set in @p f (BL-1781: labels and figures are measured in their own face).
+float face_w(ImFont* f, const char* s)
+{
+    return f->CalcTextSizeA(f->FontSize, FLT_MAX, 0.0f, s).x;
+}
+
+/// Moves the cursor so a line in @p f sits on the row's shared baseline: the
+/// baseline of a body line centred on @p cy (window-local). Faces of different
+/// sizes then read as one line, after a SameLine or at the row's start.
+void centre_line(ImFont* f, float cy)
+{
+    ImFont* const body = font_body();
+    const float baseline = cy - body->FontSize * 0.5f + body->Ascent;
+    ImGui::SetCursorPosY(baseline - f->Ascent);
+}
+
+/// A field name in the label step (STYLE.md § 4): Chakra Petch caps, mute.
+void field_label(const char* s, float cy)
+{
+    centre_line(font_label(), cy);
+    ImGui::PushFont(font_label());
+    ImGui::PushStyleColor(ImGuiCol_Text, style::mute);
+    ImGui::TextUnformatted(s);
+    ImGui::PopStyleColor();
+    ImGui::PopFont();
+}
 
 header_recruits_record& recruits_record()
 {
@@ -293,12 +323,19 @@ void draw_header_panel(const world& w,
         ImGuiWindowFlags_NoBringToFrontOnFocus |
         ImGuiWindowFlags_NoSavedSettings;
 
-    ImGui::Begin("##header_panel", nullptr, flags);
+    // BL-1781 (STYLE.md § 1): the strip takes the chrome frame; the frame is its
+    // background and border, so the window draws neither.
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::Begin("##header_panel", nullptr, flags | ImGuiWindowFlags_NoBackground);
+    ImGui::PopStyleVar();
+    frame_current_window(ImGui::GetID("header_panel"));
 
-    // Vertically centre the single content row within the tall strip. Every element
-    // on the row is drawn at one frame height, so centring the
-    // start Y centres the whole row.
-    ImGui::SetCursorPosY((header_panel_height - ImGui::GetFrameHeight()) * 0.5f);
+    // Vertically centre the single content row within the tall strip: every piece
+    // on the row is set on the strip's centre line in its own face (BL-1781).
+    const float row_cy = header_panel_height * 0.5f;
+    ImFont* const f_body = font_body();
+    ImFont* const f_fig  = font_figure();
+    ImFont* const f_lab  = font_label();
 
     // BL-1406: the TREASURY of the player's nation (HEADER.md § Contents). A
     // nation never runs into debt, so the figure has no negative state and the
@@ -369,13 +406,13 @@ void draw_header_panel(const world& w,
     }
 
     // HEADER.md § Contents: TREASURY 1.2M (+34/mo)   |   CARGO 40K
-    float used_width = ImGui::CalcTextSize("TREASURY").x + item_spacing.x +
-                       ImGui::CalcTextSize(fmt::credits(treasury).c_str()).x + item_spacing.x +
-                       ImGui::CalcTextSize("(").x +
-                       ImGui::CalcTextSize(fmt::rate(net, "mo").c_str()).x +
-                       ImGui::CalcTextSize(")").x +
-                       ImGui::CalcTextSize("   |   CARGO").x + item_spacing.x +
-                       ImGui::CalcTextSize(fmt::credits(valuation).c_str()).x;
+    float used_width = face_w(f_lab, "TREASURY") + item_spacing.x +
+                       face_w(f_fig, fmt::credits(treasury).c_str()) + item_spacing.x +
+                       face_w(f_body, "(") +
+                       face_w(f_fig, fmt::rate(net, "mo").c_str()) +
+                       face_w(f_body, ")") +
+                       face_w(f_body, "   |   ") + face_w(f_lab, "CARGO") + item_spacing.x +
+                       face_w(f_fig, fmt::credits(valuation).c_str());
 
     const float available  = ImGui::GetContentRegionAvail().x;
 
@@ -398,9 +435,9 @@ void draw_header_panel(const world& w,
     //   full   "   |   RUNWAY  12q"   - label and value
     //   value  "   |   12q"           - label dropped, value kept (tooltip explains)
     //   none                          - folded into the treasury's tooltip instead
-    const float runway_sep_w   = ImGui::CalcTextSize("   |   ").x;
-    const float runway_label_w = ImGui::CalcTextSize("RUNWAY").x + item_spacing.x;
-    const float runway_val_w   = ImGui::CalcTextSize(runway_meaningful ? runway_text.c_str() : "36mo").x;
+    const float runway_sep_w   = face_w(f_body, "   |   ");
+    const float runway_label_w = face_w(f_lab, "RUNWAY") + item_spacing.x;
+    const float runway_val_w   = face_w(f_fig, runway_meaningful ? runway_text.c_str() : "36mo");
     {
         header_recruits_record& rec = recruits_record();
         rec.room        = money_room;
@@ -467,9 +504,11 @@ void draw_header_panel(const world& w,
     constexpr const char* k_cargo_tip = "Your trades' goods in transit, at the price where they land.";
 
     // --- Treasury ---
-    ImGui::TextDisabled("TREASURY");
+    field_label("TREASURY", row_cy);
     money_tooltip(k_treasury_tip, runway_folded);
     ImGui::SameLine();
+    centre_line(f_fig, row_cy);
+    ImGui::PushFont(f_fig);
     {
         // The figures draw through fit_text (BL-215): the drop ladder above runs
         // first, so elision is the genuine last resort container 4 permits.
@@ -480,12 +519,16 @@ void draw_header_panel(const world& w,
                  ImGui::GetContentRegionAvail().x);
         ImGui::PopStyleColor();
     }
+    ImGui::PopFont();
     money_tooltip(k_treasury_tip, runway_folded);
 
     // --- Last-tick net, in brackets beside the treasury ---
     ImGui::SameLine();
+    centre_line(f_body, row_cy);
     ImGui::TextDisabled("(");
     ImGui::SameLine(0.0f, 0.0f);
+    centre_line(f_fig, row_cy);
+    ImGui::PushFont(f_fig);
     {
         const ImU32 col = value_colour(fmt::sign_of(net));
         ImGui::PushStyleColor(ImGuiCol_Text, col);
@@ -493,28 +536,45 @@ void draw_header_panel(const world& w,
                  ImGui::GetContentRegionAvail().x);
         ImGui::PopStyleColor();
     }
+    ImGui::PopFont();
     money_tooltip(k_net_tip, runway_folded);
     ImGui::SameLine(0.0f, 0.0f);
+    centre_line(f_body, row_cy);
     ImGui::TextDisabled(")");
 
     // --- Cargo in transit, valued where it lands ---
     ImGui::SameLine(0.0f, 0.0f);
-    ImGui::TextDisabled("   |   CARGO");
+    centre_line(f_body, row_cy);
+    ImGui::TextDisabled("   |   ");
+    ImGui::SameLine(0.0f, 0.0f);
+    field_label("CARGO", row_cy);
     money_tooltip(k_cargo_tip, false);
     ImGui::SameLine();
+    centre_line(f_fig, row_cy);
+    ImGui::PushFont(f_fig);
     fit_text(text_box::header_strip, "header.cargo", fmt::credits(valuation).c_str(),
              ImGui::GetContentRegionAvail().x);
+    ImGui::PopFont();
     money_tooltip(k_cargo_tip, false);
 
     // --- BL-177: runway — how long the treasury lasts at the current burn ---
     if (show_runway)
     {
         ImGui::SameLine();
-        ImGui::TextDisabled(show_runway_label ? "   |   RUNWAY" : "   |  ");
+        centre_line(f_body, row_cy);
+        ImGui::TextDisabled(show_runway_label ? "   |   " : "   |  ");
+        if (show_runway_label)
+        {
+            ImGui::SameLine(0.0f, 0.0f);
+            field_label("RUNWAY", row_cy);
+        }
         ImGui::SameLine();
         const ImU32 col = runway_urgent ? palette::negative
                                         : ImGui::GetColorU32(ImGuiCol_Text);
+        centre_line(f_fig, row_cy);
+        ImGui::PushFont(f_fig);
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col), "%s", runway_text.c_str());
+        ImGui::PopFont();
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", runway_tip.c_str());
     }

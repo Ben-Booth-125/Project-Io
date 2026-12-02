@@ -41,6 +41,7 @@
 #include "world/sea_combat.hpp"   // BL-1534: ship_crew, for the hire's refusal
 #include "ui/market_ledger.hpp"
 #include "ui/fonts.hpp"
+#include "ui/style.hpp"          // BL-1781: the minimap chrome tokens
 #include "ui/ui_scale.hpp"
 #include "ui/generation_charts.hpp" // the shared chain-stage charts (BL-211)
 #include "ui/decision_feed.hpp"     // the AI decision feed (BL-407)
@@ -3052,12 +3053,12 @@ void app::render()
         // canvas occupies the rest. The overlay-lens controls used to sit in a
         // mode bar below the inset — they now live in a bottom-left strip
         // (ui::draw_overlay_controls), so the inset takes the full height here.
-        const float  title_h      = ImGui::GetTextLineHeight() + ui::px(6.0f);
+        // BL-1781: the title is set in the panel-title face (STYLE.md § 4), so the
+        // bar is measured in it.
+        const float  title_h      = ui::font_title()->FontSize + ui::px(6.0f);
         // BL-093: a lens mode bar occupies the bottom row of the minimap box; the
         // inset canvas is carved down to leave room for it.
         const float  lens_bar_h   = ImGui::GetFrameHeight() + ui::px(6.0f);
-        const ImVec2 inset_origin = { mm_origin.x, mm_origin.y + title_h };
-        const ImVec2 inset_size   = { mm_w, mm_h - title_h - lens_bar_h };
 
         // Route input: the whole minimap box blocks the primary behind it; only
         // the inset canvas receives minimap input. An ImGui panel under the
@@ -3066,33 +3067,21 @@ void app::render()
         const bool mouse_in_mm =
             mp.x >= mm_origin.x && mp.x <= mm_origin.x + mm_w &&
             mp.y >= mm_origin.y && mp.y <= mm_origin.y + mm_h;
-        const bool mouse_in_inset =
-            mp.x >= inset_origin.x && mp.x <= inset_origin.x + inset_size.x &&
-            mp.y >= inset_origin.y && mp.y <= inset_origin.y + inset_size.y;
         const bool panel_blocking = io.WantCaptureMouse;
         const bool primary_input  = !mouse_in_mm && !panel_blocking;
-        const bool minimap_input  = mouse_in_inset && !panel_blocking;
 
-        // Draw the primary rung full-window, then the zoom-out neighbour into the
-        // inset. The minimap title names what the inset shows.
-        const char* mm_title = "Project Io";
+        // Draw the primary rung full-window first; then the minimap's chrome frame
+        // over it (BL-1781, STYLE.md § 1), and the zoom-out neighbour into the
+        // frame's well. The box keeps its rect; the title bar, the inset and the
+        // lens bar lay out inside the well, so nothing draws on the bezel.
         switch (m_ui.primary_level)
         {
             case canvas_level::solar:
                 ui::draw_solar_system_canvas(m_world, m_ui, {0.0f, 0.0f}, disp, primary_input, false);
-                // No CANVAS rung above solar, but there is a rung: the galaxy the
-                // system sits in. Replaces the flat branding fill MINIMAP.md
-                // § The top rung recorded as a placeholder. Fixed and authored —
-                // every campaign is a different world under the same sky.
-                ui::draw_star_map(inset_origin, inset_size, static_cast<float>(m_ui.sim_now_days));
-                mm_title = "Galaxy";
                 break;
 
             case canvas_level::circumplanetary:
                 ui::draw_circumplanetary_canvas(m_world, m_ui, {0.0f, 0.0f}, disp, primary_input, false);
-                ui::draw_solar_system_canvas(m_world, m_ui, inset_origin, inset_size, minimap_input, true);
-                if (m_world.star_body != null_entity && m_world.bodies.count(m_world.star_body))
-                    mm_title = m_world.bodies.at(m_world.star_body).name.c_str();
                 break;
 
             case canvas_level::planetary:
@@ -3140,6 +3129,49 @@ void app::render()
                 ui::draw_body_surface_canvas(m_world, m_ui, m_registry, m_last_econ_report,
                                              m_generation_report, {0.0f, 0.0f}, disp,
                                              primary_input);
+                break;
+        }
+
+        // Overlay pass — drawn over the primary canvas (full window), below the
+        // minimap chrome. A no-op unless an overlay lens is active.
+        ui::draw_canvas_overlay(m_world, m_ui, m_ui.primary_level,
+                                {0.0f, 0.0f}, disp, ImGui::GetBackgroundDrawList());
+
+        // --- Minimap chrome: the frame, then the inset in its well ---
+        ImDrawList* bdl = ImGui::GetBackgroundDrawList();
+        const ImRect mm_well = ui::draw_panel_frame(
+            bdl, ImRect{mm_origin, {mm_origin.x + mm_w, mm_origin.y + mm_h}}, ImGui::GetID("minimap"));
+        const float  well_w       = mm_well.GetWidth();
+        const ImVec2 inset_origin = { mm_well.Min.x, mm_well.Min.y + title_h };
+        const ImVec2 inset_size   = { well_w, std::max(0.0f, mm_well.GetHeight() - title_h - lens_bar_h) };
+        const bool mouse_in_inset =
+            mp.x >= inset_origin.x && mp.x <= inset_origin.x + inset_size.x &&
+            mp.y >= inset_origin.y && mp.y <= inset_origin.y + inset_size.y;
+        const bool minimap_input  = mouse_in_inset && !panel_blocking;
+
+        // The zoom-out neighbour into the inset. The minimap title names what the
+        // inset shows. The top rung used to fill the inset with a flat dark
+        // placeholder so the full-window solar canvas did not show through;
+        // draw_star_map now owns that rectangle and paints its own opaque sky.
+        const char* mm_title = "Project Io";
+        switch (m_ui.primary_level)
+        {
+            case canvas_level::solar:
+                // No CANVAS rung above solar, but there is a rung: the galaxy the
+                // system sits in. Replaces the flat branding fill MINIMAP.md
+                // § The top rung recorded as a placeholder. Fixed and authored —
+                // every campaign is a different world under the same sky.
+                ui::draw_star_map(inset_origin, inset_size, static_cast<float>(m_ui.sim_now_days));
+                mm_title = "Galaxy";
+                break;
+
+            case canvas_level::circumplanetary:
+                ui::draw_solar_system_canvas(m_world, m_ui, inset_origin, inset_size, minimap_input, true);
+                if (m_world.star_body != null_entity && m_world.bodies.count(m_world.star_body))
+                    mm_title = m_world.bodies.at(m_world.star_body).name.c_str();
+                break;
+
+            case canvas_level::planetary:
                 ui::draw_circumplanetary_canvas(m_world, m_ui, inset_origin, inset_size, minimap_input, true);
                 {
                     const entity_id anchor = ui::circumplanetary_anchor(m_world, m_ui.active_body);
@@ -3149,37 +3181,29 @@ void app::render()
                 break;
         }
 
-        // Overlay pass — drawn over the primary canvas (full window), below the
-        // minimap chrome. A no-op unless an overlay lens is active.
-        ui::draw_canvas_overlay(m_world, m_ui, m_ui.primary_level,
-                                {0.0f, 0.0f}, disp, ImGui::GetBackgroundDrawList());
+        // Title bar: the well is its ground; the title in the panel-title face, in
+        // capitals (STYLE.md § 4), over a rule.
+        {
+            std::string title = mm_title;
+            for (char& ch : title)
+                if (ch >= 'a' && ch <= 'z')
+                    ch = static_cast<char>(ch - 'a' + 'A');
+            ImFont* const tf = ui::font_title();
+            bdl->AddText(tf, tf->FontSize,
+                         {mm_well.Min.x + ui::px(5.0f), mm_well.Min.y + ui::px(3.0f)},
+                         ui::style::ink, title.c_str()); // fit-exempt: chrome strip authored to fit at the 1280x720 floor
+            bdl->AddLine({mm_well.Min.x, inset_origin.y - 0.5f}, {mm_well.Max.x, inset_origin.y - 0.5f},
+                         ui::style::rule);
+        }
 
-        // --- Minimap chrome, drawn on top of the inset ---
-        ImDrawList* bdl = ImGui::GetBackgroundDrawList();
+        // Lens mode bar along the bottom of the well (BL-093): a rule above it; the
+        // interactive glyph row is an ImGui window positioned over it. Relocated
+        // from the former bottom-left strip so the selection element can own the
+        // whole bottom-left corner.
+        const float lens_bar_y = mm_well.Max.y - lens_bar_h;
+        bdl->AddLine({mm_well.Min.x, lens_bar_y}, {mm_well.Max.x, lens_bar_y}, ui::style::rule);
 
-        // The top rung used to fill the inset with a flat dark placeholder here,
-        // so the full-window solar canvas did not show through. draw_star_map
-        // above now owns that rectangle and paints its own opaque background —
-        // this fill would land on top of it and erase the sky.
-
-        // Title bar.
-        bdl->AddRectFilled(mm_origin, {mm_origin.x + mm_w, mm_origin.y + title_h}, IM_COL32(28, 30, 40, 255));
-        bdl->AddText({mm_origin.x + ui::px(5.0f), mm_origin.y + ui::px(3.0f)}, IM_COL32(220, 225, 235, 255), mm_title); // fit-exempt: chrome strip authored to fit at the 1280x720 floor
-
-        // Lens mode bar along the bottom of the minimap box (BL-093). The bar fill
-        // is chrome (drawn here); the interactive seven-glyph row is an ImGui window
-        // positioned over it. Relocated from the former bottom-left strip so the
-        // selection element can own the whole bottom-left corner.
-        const float lens_bar_y = mm_origin.y + mm_h - lens_bar_h;
-        bdl->AddRectFilled({mm_origin.x, lens_bar_y},
-                           {mm_origin.x + mm_w, mm_origin.y + mm_h}, IM_COL32(28, 30, 40, 255));
-        bdl->AddLine({mm_origin.x, lens_bar_y}, {mm_origin.x + mm_w, lens_bar_y},
-                     IM_COL32(90, 95, 110, 255));
-
-        // Border around the whole minimap box.
-        bdl->AddRect(mm_origin, {mm_origin.x + mm_w, mm_origin.y + mm_h}, IM_COL32(90, 95, 110, 255));
-
-        ui::draw_overlay_controls(m_ui, mm_origin.x, lens_bar_y, mm_w);
+        ui::draw_overlay_controls(m_ui, mm_well.Min.x, lens_bar_y, well_w);
     }
 
     // Time panel — top-right (BL-138/BL-313), extracted to ui::draw_time_panel

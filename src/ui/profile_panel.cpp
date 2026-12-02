@@ -1,6 +1,8 @@
 #include "profile_panel.hpp"
 #include "ui_scale.hpp" // BL-1495: px, px_const
 #include "foldout_column.hpp"
+#include "chrome_frame.hpp" // BL-1781
+#include "fonts.hpp"
 
 #include "presentation.hpp"
 #include "text_fit.hpp"
@@ -30,7 +32,12 @@ void draw_profile_panel(const world& w)
         ImGuiWindowFlags_NoBringToFrontOnFocus |
         ImGuiWindowFlags_NoSavedSettings;
 
-    ImGui::Begin("##profile_panel", nullptr, flags);
+    // BL-1781 (STYLE.md § 1): the identity tile takes the chrome frame, which is its
+    // background and border.
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::Begin("##profile_panel", nullptr, flags | ImGuiWindowFlags_NoBackground);
+    ImGui::PopStyleVar();
+    frame_current_window(ImGui::GetID("profile_panel"));
 
     // BL-1406 (PROFILE.md § Contents): the card names the player's NATION — the
     // player IS its nation (CONCEPT.md § Player identity). BL-1417 (PROFILE.md §
@@ -50,6 +57,14 @@ void draw_profile_panel(const world& w)
             nation_name = nat_it->second.name.c_str();
     }
 
+    // The name is the tile's title: Chakra Petch at the panel-title step, in capitals
+    // (STYLE.md § 4).
+    std::string title = nation_name;
+    for (char& ch : title)
+        if (ch >= 'a' && ch <= 'z')
+            ch = static_cast<char>(ch - 'a' + 'A');
+    ImGui::PushFont(font_title());
+
     const float rule_w = ui::px(4.0f);
     const ImVec2    p0     = ImGui::GetCursorScreenPos();
     const float     line_h = ImGui::GetTextLineHeight();
@@ -61,10 +76,11 @@ void draw_profile_panel(const world& w)
     // generated names never spill past the fixed card edge; a truncated line
     // carries the full text as a hover tooltip (BL-091).
     const float avail = ImGui::GetContentRegionAvail().x;
-    fit_text(text_box::header_strip, "profile.nation_name", nation_name, avail);
+    fit_text(text_box::header_strip, "profile.nation_name", title.c_str(), avail);
     // BL-145: focus readout hidden blanket (industrial_focus stays a data-model
     // field for world-gen/economy, just not surfaced in UI).
     ImGui::EndGroup();
+    ImGui::PopFont();
 
     ImGui::End();
 }
