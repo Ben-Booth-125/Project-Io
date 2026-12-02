@@ -570,8 +570,11 @@ private:
     /// style.ScaleAllSizes and ui::px at one factor. Never inside a frame (the atlas is
     /// locked there); a no-op when the px is unchanged.
     void apply_ui_scale();
+    /// BL-1780: the verify-only chrome frame specimens - two framed windows and a card.
+    void draw_chrome_specimen();
     float m_ui_font_px = 0.0f;           ///< BL-1495: the px last applied; 0 = none yet.
     float m_ui_scale_override_px = 0.0f; ///< BL-1495: verify-only fixed px; 0 = fit the window.
+    bool  m_chrome_specimen = false;     ///< BL-1780: verify-only; draw the chrome frame specimens.
 
     /// How many rounds the New World wizard walks (BL-167, extended to five by
     /// BL-816 and to SIX by BL-860). Declared here rather than beside the wizard
