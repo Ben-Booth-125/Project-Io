@@ -149,6 +149,32 @@
     "BL-1611 (FAR_SPACE_SPECTATOR_CHECK)"
    ],
    "notes": []
+  },
+  {
+   "id": 70,
+   "theme": "Space you can play",
+   "state": "open",
+   "status_line": "open: designed from Ben's space playtest; four layout and rule calls (NR-1281..1284) gate the UI items; the fix round (BL-1785..1791) runs ahead of it",
+   "opened_date": "2026-12-02",
+   "closed_date": null,
+   "author": "Claude (Ben's space playtest, 2026-12-02)",
+   "goal": "A player runs an early space programme from the surfaces they already use: stations and fleets managed from the Selection element, units designed on their own canvas and raised from Military > Recruit, moons prospected province by province before a base is founded on ground the player can see, and space drawn as bodies in motion with lenses that answer.",
+   "planned": [
+    "BL-1792 (STATION_SELECTION_ELEMENT)",
+    "BL-1793 (RIVAL_STATION_INCOGNITO)",
+    "BL-1794 (FLEET_SELECTION_ELEMENT)",
+    "BL-1795 (SPACE_ASSETS_ORBIT)",
+    "BL-1796 (SPACE_LENSES_REWORK)",
+    "BL-1797 (MOON_BASE_SITING)",
+    "BL-1798 (PROSPECTING_REWORK)",
+    "BL-1799 (SPACE_DESIGN_CANVAS)",
+    "BL-1800 (SPACE_RECRUIT_TAB)",
+    "BL-1801 (SIGNAL_DELAY_CALL)"
+   ],
+   "notes": [
+    "Ahead of it, not in it: the fix round BL-1785 (zoom slider retire), BL-1786 (space mark floor), BL-1787 (satellite fixed orbit), BL-1788 (launch boost readout), BL-1789 (space reach budget), BL-1790 (space upkeep line), BL-1791 (space playtest economy).",
+    "Later, not planned: bombardment and the later-game space conflict (playtest G44); nothing happens when rival fleets share a node in peace (C27), which is the design."
+   ]
   }
  ],
  "next_up": "SPRINT 61 CLOSED 2026-11-05 (no version cut). v0.3.0 needs the naval system and a playtest with a few wars. BL-1470 (sentiment contributors) passed its live click 2026-11-05; BL-1490 (province resource clip) waits on BL-1495 (UI scale down); BL-1494 (new-library tick-50 stall) leads the economy work. SPRINT 63 (UI, QOL and the opening) OPEN 2026-11-05: Ben's playtest list is filed; the payback census has read: research is the missing money and the door quotes mirages on scarce goods.",

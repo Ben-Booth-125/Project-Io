@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*142 entries — 78 open, 64 resolved.*
+*146 entries — 82 open, 64 resolved.*
 
 ---
 
@@ -883,6 +883,34 @@ Over 16 seeds x 20 quarters the pass found a short army 31 times and laid 2 chai
 > **Recommendation:** Accept; read the urban shape in a 16-seed sweep before tuning the prices.
 
 *Files: `scripts/economy.lua`, `src/world/construction.cpp`, `src/world/corp_ai.cpp`, `src/world/city_names.cpp`*
+
+### NR-1281 — Station selection element: which layout?
+*question · raised 2026-12-02 · from BL-1792 (space playtest, 2026-12-02)*
+
+BL-1792 (station selection element). Proposals A/B/C are in the closing message of the 2026-12-02 session and the sprint 70 notes. Templates top left, grid below and the module list right are Ben's; the open choices are the element's height, whether the grid draws to scale, and where crew, power and life support read.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+### NR-1282 — Fleet selection element: which proposal?
+*question · raised 2026-12-02 · from BL-1794 (space playtest, 2026-12-02)*
+
+BL-1794 (fleet selection element), modelled on the land army element. Proposals A/B/C are in the closing message of the 2026-12-02 session.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+### NR-1283 — How is a moon partitioned as bases appear?
+*question · raised 2026-12-02 · from BL-1797 (space playtest, 2026-12-02)*
+
+BL-1797 (moon base siting). Options: (A) the moon is pre-partitioned into provinces at generation like any body, and a base claims the province it stands in; (B) a base claims a radius of tiles that grows with the base, provinces drawn only around bases; (C) the first base claims the province, later bases of other nations claim others, unclaimed provinces stay neutral and prospectable.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+### NR-1284 — Signal delay: keep, cut or retire?
+*question · raised 2026-12-02 · from BL-1801 (space playtest, 2026-12-02)*
+
+BL-1801 (signal delay call). SPACE_ASSETS.md § Signal delay: an order to an asset outside comms coverage (home orbits, a Comms satellite's body, a relay's node and neighbours) waits one month, and research, observation and survey data earned out of coverage wait for a signal. Ben, 2026-12-02: 'I don't think we should have distant assets lag.' Options: (A) retire it whole, Comms satellites and the relay keep another job (B) keep only the data half: orders are instant, data waits for coverage (C) keep it.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
 
 ---
 

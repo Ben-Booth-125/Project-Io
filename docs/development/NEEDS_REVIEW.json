@@ -2557,6 +2557,46 @@
     "tools/verify/player_seed_sweep.cpp"
    ],
    "resolution": "Ben, 2026-11-25: \"Yes, re-pin\". The 5% share stands; seeds 2, 17 and 31 re-pinned, 16/16 pass."
+  },
+  {
+   "id": "NR-1281",
+   "title": "Station selection element: which layout?",
+   "raised": "2026-12-02",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1792 (space playtest, 2026-12-02)",
+   "what": "BL-1792 (station selection element). Proposals A/B/C are in the closing message of the 2026-12-02 session and the sprint 70 notes. Templates top left, grid below and the module list right are Ben's; the open choices are the element's height, whether the grid draws to scale, and where crew, power and life support read.",
+   "why_it_matters": "Gates a sprint 70 item: the work waits on this call."
+  },
+  {
+   "id": "NR-1282",
+   "title": "Fleet selection element: which proposal?",
+   "raised": "2026-12-02",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1794 (space playtest, 2026-12-02)",
+   "what": "BL-1794 (fleet selection element), modelled on the land army element. Proposals A/B/C are in the closing message of the 2026-12-02 session.",
+   "why_it_matters": "Gates a sprint 70 item: the work waits on this call."
+  },
+  {
+   "id": "NR-1283",
+   "title": "How is a moon partitioned as bases appear?",
+   "raised": "2026-12-02",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1797 (space playtest, 2026-12-02)",
+   "what": "BL-1797 (moon base siting). Options: (A) the moon is pre-partitioned into provinces at generation like any body, and a base claims the province it stands in; (B) a base claims a radius of tiles that grows with the base, provinces drawn only around bases; (C) the first base claims the province, later bases of other nations claim others, unclaimed provinces stay neutral and prospectable.",
+   "why_it_matters": "Gates a sprint 70 item: the work waits on this call."
+  },
+  {
+   "id": "NR-1284",
+   "title": "Signal delay: keep, cut or retire?",
+   "raised": "2026-12-02",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1801 (space playtest, 2026-12-02)",
+   "what": "BL-1801 (signal delay call). SPACE_ASSETS.md § Signal delay: an order to an asset outside comms coverage (home orbits, a Comms satellite's body, a relay's node and neighbours) waits one month, and research, observation and survey data earned out of coverage wait for a signal. Ben, 2026-12-02: 'I don't think we should have distant assets lag.' Options: (A) retire it whole, Comms satellites and the relay keep another job (B) keep only the data half: orders are instant, data waits for coverage (C) keep it.",
+   "why_it_matters": "Gates a sprint 70 item: the work waits on this call."
   }
  ]
 }
