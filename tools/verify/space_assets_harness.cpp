@@ -45,8 +45,10 @@
 //   A12 GOODS: a launch draws the shelf and debits the treasury the same priced lot.
 //   A13 SEAM + SIGNAL DELAY: apply_space_command applies in coverage, queues
 //       outside it; the queued order waits exactly one quarter, lands, and a
-//       no-longer-legal one is dropped and reported; a move frees and takes
-//       slots and buys only propellant; every malformed field refuses whole.
+//       no-longer-legal one is dropped and reported; a satellite move is
+//       refused at once (fixed orbit, BL-1787), never queued, and an old
+//       save's queued move is dropped as it lands; every malformed field
+//       refuses whole.
 //   A14 SAVE v83: node, role and pending orders round-trip; tampered tails
 //       refuse; the v81 prefix reads with derived nodes and no queue.
 //
@@ -919,9 +921,13 @@ int main()
                   && kw.space_orders.empty() && kw.space_assets.at(lm.asset).role == space_satellite_role::survey,
               "A13", "an order whose satellite was lost before its signal is dropped, reported (rejected_state), and leaves the queue");
 
-        // Move: the home satellite, in coverage, to home high orbit — at once.
+        // BL-1787 (Ben, 2026-12-02): a satellite holds the orbit it is launched to.
+        // A move is refused at once with its reason, nothing touched, never queued.
         kw.current_econ_tick = 10;
         const snap before = take(k);
+        const std::size_t q_before = kw.space_orders.size();
+        const orbital_node home_node = kw.space_assets.at(lh.asset).node;
+        const space_asset_state home_state = kw.space_assets.at(lh.asset).state;
         const int lo_held = orbital_slots_held(kw, LO(k.home)), hi_held = orbital_slots_held(kw, HO(k.home));
         space_launch_quote mq;
         const satellite_order mv_quote = quote_move_satellite(kw, reg.space_assets(), k.a, lh.asset, HO(k.home), &mq);
@@ -933,14 +939,32 @@ int main()
         move.node_kind = static_cast<uint8_t>(orbital_node_kind::high_orbit);
         const space_command_outcome mo = apply_space_command(kw, reg, move);
         const snap after = take(k);
-        check(mv_quote.result == satellite_order_result::ok && mo.result == space_command_result::applied
-                  && kw.space_assets.at(lh.asset).node == HO(k.home)
-                  && kw.space_assets.at(lh.asset).state == space_asset_state::in_transit
-                  && orbital_slots_held(kw, LO(k.home)) == lo_held - 1 && orbital_slots_held(kw, HO(k.home)) == hi_held + 1,
-              "A13", "a move in coverage lands at once: in transit to the new node, the old slot freed, the new one held");
-        check(mq.boost == 0.0f && after.comp == before.comp && after.prop == before.prop - mq.propellant
-                  && mq.propellant > 0.0f && after.ta == before.ta - mq.cost,
-              "A13", fmt("a move buys only the path's propellant (%.1f) and pays its thrust (%.0f total)", mq.propellant, mq.cost));
+        check(mv_quote.result == satellite_order_result::rejected_fixed_orbit
+                  && mo.result == space_command_result::rejected_refused
+                  && mo.satellite == satellite_order_result::rejected_fixed_orbit
+                  && same(before, after) && kw.space_orders.size() == q_before
+                  && kw.space_assets.at(lh.asset).node == home_node
+                  && kw.space_assets.at(lh.asset).state == home_state
+                  && orbital_slots_held(kw, LO(k.home)) == lo_held && orbital_slots_held(kw, HO(k.home)) == hi_held,
+              "A13", fmt("a satellite move is refused (fixed orbit, result %d): nothing debited, drawn, moved or queued",
+                         static_cast<int>(mo.result)));
+        // A move queued in an old save (the verb is still a delayed one) is dropped as it lands.
+        {
+            space_order old_move;
+            old_move.id       = kw.next_space_order_id++;
+            old_move.due_tick = kw.current_econ_tick;
+            old_move.cmd      = move;
+            kw.space_orders.push_back(old_move);
+            const snap q0 = take(k);
+            space_orders_report rr;
+            run_space_orders(kw, reg, kw.current_econ_tick, &rr);
+            check(rr.applied == 0 && rr.dropped == 1 && rr.dropped_orders.size() == 1
+                      && rr.dropped_orders[0].first == old_move.id
+                      && rr.dropped_orders[0].second.satellite == satellite_order_result::rejected_fixed_orbit
+                      && kw.space_orders.size() == q_before && kw.space_assets.at(lh.asset).node == home_node
+                      && q0.ta == take(k).ta && q0.prop == take(k).prop,
+                  "A13", "an old save's queued satellite move is dropped as it lands (rejected_fixed_orbit), nothing moved");
+        }
 
         // Validation: each malformed field refuses the whole command, mutating nothing.
         auto refused_whole = [&](space_command c, space_command_result want, const char* what) {
@@ -1181,11 +1205,31 @@ int main()
                   && arrived.depart_tick == 0,
               "A15e", "arrival clears the origin: only a travelling asset carries one");
         x.w.current_econ_tick = arrived.arrival_tick + 1;
+        // BL-1787: no move is made, so none records an origin.
         const satellite_order mv = move_satellite(x.w, p, x.a, sid, HO(x.moon));
-        const space_asset& moved = x.w.space_assets.at(sid);
-        check(mv.result == satellite_order_result::ok && moved.transit_from == LO(x.moon)
-                  && moved.depart_tick == x.w.current_econ_tick,
-              "A15f", fmt("a move records the node it left and the order's tick (result %d)", static_cast<int>(mv.result)));
+        {
+            const space_asset& held = x.w.space_assets.at(sid);
+            check(mv.result == satellite_order_result::rejected_fixed_orbit && held.node == LO(x.moon)
+                      && held.state == space_asset_state::active && !space_asset_has_transit_origin(held),
+                  "A15f", fmt("a satellite move is refused (result %d): it holds its orbit, no transit origin",
+                              static_cast<int>(mv.result)));
+        }
+        // An old save's satellite still in transit from a move it made still arrives.
+        {
+            space_asset& old = x.w.space_assets.at(sid);
+            old.transit_from = LO(x.moon);
+            old.node         = HO(x.moon);
+            old.dest         = {x.moon, space_slot_of(orbital_node_kind::high_orbit)};
+            old.state        = space_asset_state::in_transit;
+            old.depart_tick  = x.w.current_econ_tick;
+            old.arrival_tick = x.w.current_econ_tick + 2;
+            for (int t = x.w.current_econ_tick; t <= old.arrival_tick; ++t)
+                run_space_asset_step(x.w, p, t);
+            const space_asset& landed = x.w.space_assets.at(sid);
+            check(landed.state == space_asset_state::active && landed.node == HO(x.moon)
+                      && !space_asset_has_transit_origin(landed),
+                  "A15f", fmt("a saved satellite in transit from a move still arrives (state %s)", state_name(landed.state)));
+        }
     }
 
     // ---- A9 determinism ----------------------------------------------------

@@ -158,12 +158,9 @@ the shelf as any trade's is; only the climb is boost. **A descent burns the tank
 2026-11-14): only the climb up spends boost, and a Hauler setting cargo down burns the propellant
 it carries, buying nothing at the far end.
 
-**A satellite that changes orbit climbs through no pad**, so it spends no boost: it buys the
-propellant for the move off its nation's home shelf, as a launch once did.
-
 **Boost is the space programme's launch buyer.** No lump of launch goods is bought at a launch;
 the pad's intake bought them as it banked them. What a unit carries into space — its kit, its
-tank, a refuel, a satellite's move — is bought off the shelf when it is wanted. The pad draws for
+tank, a refuel — is bought off the shelf when it is wanted. The pad draws for
 every nation alike, the player's included: it is a
 building's input, not a decision.
 
@@ -172,6 +169,10 @@ the technology, cannot pay its launch cost, the pad holds too little boost for t
 may not go to that node, or the node has no free slot.
 
 ## Satellites (Ben, 2026-11-10)
+
+**A satellite holds the orbit it is launched to** (Ben, 2026-12-02). It stays at its node until
+it is lost; a satellite is never moved. Where it serves is chosen once, at launch, and a nation
+that wants a satellite elsewhere launches another.
 
 **A satellite has one role**, chosen at launch:
 
@@ -265,7 +266,7 @@ nodes:
 - A **Comms relay** module covers its station's node and every node one link from it.
 
 **An order to an asset outside coverage waits one month** before it takes effect: fitting a
-module, applying a template, moving a satellite or retasking it. The order is shown as *pending —
+module, applying a template or retasking a satellite. The order is shown as *pending —
 no signal* until then. An order inside coverage takes effect at once.
 
 **Data comes home only through coverage.** A Research module's points, an Observation satellite's

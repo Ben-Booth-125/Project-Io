@@ -427,6 +427,8 @@ enum class satellite_order_result : uint8_t
     rejected_state,         ///< Lost; already that role / node; a move while not in place.
     rejected_tech_locked,   ///< The role's key is not held.
     rejected_launch,        ///< move: the move's quote refused it (see `launch`).
+    // BL-1787, appended: a satellite holds the orbit it is launched to (Ben, 2026-12-02).
+    rejected_fixed_orbit,   ///< move: every move. A satellite is never moved.
 };
 
 struct satellite_order
@@ -440,15 +442,12 @@ struct satellite_order
 /// held. Free; takes effect at once. Rejected whole otherwise.
 satellite_order retask_satellite(world& w, entity_id nation, entity_id asset, space_satellite_role role);
 
-/// PURE: what `move_satellite` would do. A move is a path from where the
-/// satellite SITS (SPACE_ASSETS.md § The orbital graph): it buys the path's
-/// propellant off the home shelf and pays its thrust credits (no base credits,
-/// no components — nothing new is built), needs a free slot at @p to and
-/// Rocketry (no Launchpad: nothing leaves the ground), and puts the satellite
-/// in transit to @p to for the path's quarters (no reach floor: a move is not a
-/// launch). Its old slot frees at once. BL-1637: a move climbs through no pad, so
-/// it spends no boost; its propellant stays a home-shelf buy (refused
-/// `rejected_shelf` when that shelf cannot fill it).
+/// PURE: what `move_satellite` would do. A satellite holds the orbit it is
+/// launched to until it is lost (SPACE_ASSETS.md § Satellites; Ben, 2026-12-02),
+/// so every move of a known, owned satellite is refused `rejected_fixed_orbit`
+/// and nothing is charged or moved. The verb stays in the enum (append-only, saved):
+/// a move queued in an old save is dropped as it lands; a satellite already in
+/// transit from an old save's move still arrives (`run_space_asset_step`).
 satellite_order quote_move_satellite(const world& w, const space_asset_params& p, entity_id nation,
                                      entity_id asset, orbital_node to, space_launch_quote* detail = nullptr);
 satellite_order move_satellite(world& w, const space_asset_params& p, entity_id nation,

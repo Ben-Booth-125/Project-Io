@@ -1090,6 +1090,8 @@ std::string space_outcome_text(const space_command& c, const space_command_outco
     const space_verb v = static_cast<space_verb>(c.verb);
     if (v == space_verb::launch)
         return std::string(what) + ": refused - " + launch_refusal(o.launch);
+    if (v == space_verb::move_satellite && o.satellite == satellite_order_result::rejected_fixed_orbit) // BL-1787
+        return std::string(what) + ": refused - a satellite holds the orbit it was launched to.";
     if (v == space_verb::retask_satellite || v == space_verb::move_satellite)
         return std::string(what) + ": refused.";
     if (v == space_verb::found_base || v == space_verb::embark_colonists) // BL-1610
