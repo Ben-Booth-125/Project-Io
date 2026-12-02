@@ -155,7 +155,11 @@ hover card. It carries, top to bottom:
 - the **branch glyph** in an amber-outlined square, beside the name (panel title) and the
   tree and branch (label);
 - the **RP cost** as a figure in amber;
-- the **advantage**, one row per effect: the figure in cyan, the subject in body type;
+- the **advantage**, one row per effect: the figure in cyan, the subject in body type. A
+  multiplier within ±50% reads as a percentage (×1.25 → +25%), a larger one as a factor
+  (×1.5); one modifier over a list of goods is one row naming them; a mechanic effect has
+  no figure, only its sentence; an effect whose system does not exist yet draws faint;
+  a node with no effect rows shows its advantage sentence split at each ';';
 - what the node **unlocks** — the nodes whose requirements it completes.
 
 How the card appears, sticks and leaves is the shared card's (TOOLTIP.md); this section
