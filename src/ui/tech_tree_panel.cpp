@@ -907,12 +907,12 @@ void draw_card_head(const card_head& h)
     // --- the ID plate and the tier marks
     {
         ImGui::PushFont(face(font_figure()));
-        const float  pad = px(3.0f);
+        const float  pad_x = px(7.0f), pad_y = px(4.0f);
         const ImVec2 ts  = ImGui::CalcTextSize(h.id);
         const ImVec2 p0  = ImGui::GetCursorScreenPos();
-        const ImVec2 p1  = {p0.x + ts.x + 2.0f * pad, p0.y + ts.y + 2.0f * pad};
+        const ImVec2 p1  = {p0.x + ts.x + 2.0f * pad_x, p0.y + ts.y + 2.0f * pad_y};
         dl->AddRect(p0, p1, style::amber, 0.0f, 0, 1.0f);
-        dl->AddText({p0.x + pad, p0.y + pad}, style::amber, h.id);
+        dl->AddText({p0.x + pad_x, p0.y + pad_y}, style::amber, h.id);
         ImGui::Dummy({p1.x - p0.x, p1.y - p0.y});
         ImGui::PopFont();
 
