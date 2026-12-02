@@ -332,7 +332,7 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
 
     // ---- Prospecting (6). ---------------------------------------------------
     // BL-1600 (DISCOVERY.md § Mapping, then prospecting): each ACTIVE rover, then
-    // each LANDED Lander, prospects `prospect_regions_per_quarter` mapped regions
+    // each LANDED Lander, prospects `prospect_provinces_per_quarter` wholly mapped provinces
     // of its body for its owner. Rovers ascending asset id, then Landers ascending
     // unit id. Never ahead of mapping.
     {
@@ -353,11 +353,11 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
                 ground.push_back({u.owner, u.node.body});
         }
         for (const prospector& g : ground)
-            for (int k = 0; k < quarter_count_this_tick(p.prospect_regions_per_quarter, econ_tick); ++k)
+            for (int k = 0; k < quarter_count_this_tick(p.prospect_provinces_per_quarter, econ_tick); ++k)
             {
-                const survey_prospect_result pr = survey_prospect_region(w, g.owner, g.body);
+                const survey_prospect_result pr = survey_prospect_province(w, g.owner, g.body);
                 if (pr == survey_prospect_result::prospected)
-                    ++rep.prospected_regions;
+                    ++rep.prospected_provinces;
                 else
                 {
                     if (pr == survey_prospect_result::not_mapped)

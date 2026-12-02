@@ -194,7 +194,8 @@ void advance_surveys(world& w, int days)
 }
 
 // ---------------------------------------------------------------------------
-// Mapping, then prospecting (BL-1600) — see survey_system.hpp
+// Mapping, then prospecting (BL-1600; BL-1798 (prospecting rework): the province
+// is prospecting's unit) — see survey_system.hpp
 // ---------------------------------------------------------------------------
 
 namespace {
@@ -203,6 +204,47 @@ int region_count_of(const world& w, entity_id body)
 {
     const auto it = w.bodies.find(body);
     return it == w.bodies.end() ? 0 : survey_region_count(it->second.grid_width, it->second.grid_height);
+}
+
+/// Is @p pid in @p k's prospected set (a binary search: the set is ascending)?
+bool in_set(const body_survey_knowledge& k, uint32_t pid)
+{
+    return pid != 0 && std::binary_search(k.provinces.begin(), k.provinces.end(), pid);
+}
+
+/// Has @p k mapped every tile of @p pr? The mapped regions are a raster prefix, so
+/// a province is mapped when its highest region lies below the prefix's end.
+bool province_mapped_in(const world& w, const body_survey_knowledge& k, const province& pr)
+{
+    const auto bit = w.bodies.find(pr.body);
+    if (bit == w.bodies.end() || pr.tiles.empty())
+        return false;
+    const int gw = bit->second.grid_width, gh = bit->second.grid_height;
+    for (const entity_id t : pr.tiles)
+    {
+        const auto tit = w.tiles.find(t);
+        if (tit == w.tiles.end())
+            return false;
+        const int r = survey_region_of(gw, gh, tit->second.grid_x, tit->second.grid_y);
+        if (r < 0 || r >= k.regions_mapped)
+            return false;
+    }
+    return true;
+}
+
+/// Is every province of @p body in @p k's set (and is there at least one)?
+bool every_province_prospected(const world& w, const body_survey_knowledge& k, entity_id body)
+{
+    bool any = false;
+    for (const province& pr : w.provinces.provinces)
+    {
+        if (pr.body != body)
+            continue;
+        any = true;
+        if (!in_set(k, pr.id))
+            return false;
+    }
+    return any;
 }
 
 /// The player's mirror into the one per-body store (see the header). Writes only
@@ -216,9 +258,7 @@ void mirror_player_view(world& w, entity_id nation, entity_id body, const body_s
         || (s.phase == survey_phase::scanning && s.ticks_remaining == k_survey_ticks_orbit_mapped);
     if (!orbit_owned)
         return;
-    bool all = k.regions_mapped >= k.regions_total;
-    for (std::size_t i = 0; all && i < k.prospected.size(); ++i)
-        all = k.prospected[i] != 0;
+    const bool all = k.regions_mapped >= k.regions_total && every_province_prospected(w, k, body);
     s.regions_total = k.regions_total;
     s.regions_done  = k.regions_mapped;
     if (all)
@@ -231,6 +271,30 @@ void mirror_player_view(world& w, entity_id nation, entity_id body, const body_s
         s.phase           = survey_phase::scanning;
         s.ticks_remaining = k_survey_ticks_orbit_mapped;
     }
+}
+
+/// The tile at (col, row) of @p body: the raster index when it is warm, else a
+/// walk of the tiles (an answer for a handful of tiles; a per-tile loop holds the
+/// tile id and asks `survey_tile_id_prospected`).
+entity_id tile_at(const world& w, entity_id body, int col, int row)
+{
+    const auto bit = w.bodies.find(body);
+    if (bit == w.bodies.end())
+        return null_entity;
+    const int gw = bit->second.grid_width, gh = bit->second.grid_height;
+    if (col < 0 || row < 0 || col >= gw || row >= gh)
+        return null_entity;
+    if (const auto it = w.body_tile_index.find(body); it != w.body_tile_index.end())
+    {
+        const std::size_t i = static_cast<std::size_t>(row) * static_cast<std::size_t>(gw)
+                            + static_cast<std::size_t>(col);
+        if (i < it->second.size())
+            return it->second[i];
+    }
+    for (const auto& [tid, tc] : w.tiles)
+        if (tc.body == body && tc.grid_x == col && tc.grid_y == row)
+            return tid;
+    return null_entity;
 }
 
 } // namespace
@@ -259,15 +323,6 @@ bool survey_region_mapped(const world& w, entity_id nation, entity_id body, int 
     return k != nullptr && region >= 0 && region < k->regions_mapped;
 }
 
-bool survey_region_prospected(const world& w, entity_id nation, entity_id body, int region)
-{
-    if (body != null_entity && body == w.home_body)
-        return true;
-    const body_survey_knowledge* k = survey_knowledge_of(w, nation, body);
-    return k != nullptr && region >= 0 && region < k->regions_mapped
-        && static_cast<std::size_t>(region) < k->prospected.size() && k->prospected[region] != 0;
-}
-
 namespace {
 int tile_region(const world& w, entity_id body, int col, int row)
 {
@@ -287,10 +342,89 @@ bool survey_tile_mapped(const world& w, entity_id nation, entity_id body, int co
     return r >= 0 && survey_region_mapped(w, nation, body, r);
 }
 
+bool survey_province_mapped(const world& w, entity_id nation, const province& pr)
+{
+    if (pr.body != null_entity && pr.body == w.home_body)
+        return true;
+    const body_survey_knowledge* k = survey_knowledge_of(w, nation, pr.body);
+    return k != nullptr && province_mapped_in(w, *k, pr);
+}
+
+bool survey_province_prospected(const world& w, entity_id nation, entity_id body, uint32_t pid)
+{
+    if (body != null_entity && body == w.home_body)
+        return true;
+    const body_survey_knowledge* k = survey_knowledge_of(w, nation, body);
+    return k != nullptr && in_set(*k, pid);
+}
+
+bool survey_tile_id_prospected(const world& w, entity_id nation, entity_id tile)
+{
+    const auto tit = w.tiles.find(tile);
+    if (tit == w.tiles.end())
+        return false;
+    const entity_id body = tit->second.body;
+    if (body != null_entity && body == w.home_body)
+        return true;
+    const body_survey_knowledge* k = survey_knowledge_of(w, nation, body);
+    return k != nullptr && in_set(*k, w.provinces.province_of(tile));
+}
+
 bool survey_tile_prospected(const world& w, entity_id nation, entity_id body, int col, int row)
 {
-    const int r = tile_region(w, body, col, row);
-    return r >= 0 && survey_region_prospected(w, nation, body, r);
+    if (body != null_entity && body == w.home_body)
+        return tile_region(w, body, col, row) >= 0;
+    const body_survey_knowledge* k = survey_knowledge_of(w, nation, body);
+    if (k == nullptr || k->provinces.empty())
+        return false;
+    const entity_id t = tile_at(w, body, col, row);
+    return t != null_entity && in_set(*k, w.provinces.province_of(t));
+}
+
+bool survey_region_prospected(const world& w, entity_id nation, entity_id body, int region)
+{
+    if (body != null_entity && body == w.home_body)
+        return true;
+    const body_survey_knowledge* k = survey_knowledge_of(w, nation, body);
+    if (k == nullptr || region < 0 || region >= k->regions_mapped || k->provinces.empty())
+        return false;
+    const body_component& b = w.bodies.at(body);
+    bool any = false;
+    for (const auto& [tid, tc] : w.tiles)
+    {
+        if (tc.body != body || survey_region_of(b.grid_width, b.grid_height, tc.grid_x, tc.grid_y) != region)
+            continue;
+        any = true;
+        if (!in_set(*k, w.provinces.province_of(tid)))
+            return false;
+    }
+    return any;
+}
+
+survey_province_tally survey_province_counts(const world& w, entity_id nation, entity_id body)
+{
+    survey_province_tally t;
+    const body_survey_knowledge* k = survey_knowledge_of(w, nation, body);
+    const bool home = body != null_entity && body == w.home_body;
+    for (const province& pr : w.provinces.provinces)
+    {
+        if (pr.body != body)
+            continue;
+        ++t.total;
+        if (home)
+        {
+            ++t.mapped;
+            ++t.prospected;
+            continue;
+        }
+        if (k == nullptr)
+            continue;
+        if (province_mapped_in(w, *k, pr))
+            ++t.mapped;
+        if (in_set(*k, pr.id))
+            ++t.prospected;
+    }
+    return t;
 }
 
 bool survey_body_surveyed_for(const world& w, entity_id nation, entity_id body)
@@ -300,10 +434,7 @@ bool survey_body_surveyed_for(const world& w, entity_id nation, entity_id body)
     const body_survey_knowledge* k = survey_knowledge_of(w, nation, body);
     if (k == nullptr || k->regions_total <= 0 || k->regions_mapped < k->regions_total)
         return false;
-    for (const uint8_t b : k->prospected)
-        if (b == 0)
-            return false;
-    return true;
+    return every_province_prospected(w, *k, body);
 }
 
 int survey_map_regions(world& w, entity_id nation, entity_id body, int k)
@@ -316,7 +447,6 @@ int survey_map_regions(world& w, entity_id nation, entity_id body, int k)
     {
         body_survey_knowledge fresh;
         fresh.regions_total = total;
-        fresh.prospected.assign(static_cast<std::size_t>(total), 0);
         it = w.survey_knowledge.emplace(std::make_pair(nation, body), std::move(fresh)).first;
     }
     body_survey_knowledge& kn = it->second;
@@ -326,42 +456,67 @@ int survey_map_regions(world& w, entity_id nation, entity_id body, int k)
     return kn.regions_mapped - before;
 }
 
-survey_prospect_result survey_prospect_region(world& w, entity_id nation, entity_id body, int* region_out)
+survey_prospect_result survey_prospect_province(world& w, entity_id nation, entity_id body, uint32_t* province_out)
 {
-    if (region_out)
-        *region_out = -1;
+    if (province_out)
+        *province_out = 0;
     if (nation == null_entity || w.nations.count(nation) == 0 || !survey_knowledge_applies(w, body))
         return survey_prospect_result::invalid;
-    const auto it = w.survey_knowledge.find({nation, body});
-    if (it == w.survey_knowledge.end())
+    if (w.survey_knowledge.find({nation, body}) == w.survey_knowledge.end())
         return survey_prospect_result::not_mapped;
-    body_survey_knowledge& kn = it->second;
+
+    // Prospecting reads the body's provinces, so a body with none is partitioned
+    // here, by the generation rule (province.hpp `partition_body_if_unpartitioned`:
+    // the same partition a founding would draw). A generated world partitioned
+    // every gridded body already; this finds them drawn and does nothing.
+    partition_body_if_unpartitioned(w, body);
+
+    body_survey_knowledge& kn = w.survey_knowledge.at({nation, body});
     if (survey_body_surveyed_for(w, nation, body))
         return survey_prospect_result::complete;
 
-    // The landing stands at region 0 (no landing tile is modelled): the nearest
-    // unprospected mapped region by squared region-cell distance, ties low index.
-    const body_component& b = w.bodies.at(body);
-    const int rc = survey_region_cols(b.grid_width);
-    int best = -1;
+    // The landing stands at tile (0, 0) — the first ground mapping reaches (no
+    // landing tile is modelled): the unprospected, wholly mapped province with the
+    // least squared tile distance from it, ties to the lower province id.
+    const province* best = nullptr;
     long long best_d = 0;
-    for (int r = 0; r < kn.regions_mapped; ++r)
+    for (const province& pr : w.provinces.provinces) // ascending id
     {
-        if (kn.prospected[static_cast<std::size_t>(r)] != 0)
+        if (pr.body != body || in_set(kn, pr.id) || !province_mapped_in(w, kn, pr))
             continue;
-        const long long cx = r % rc, cy = r / rc;
-        const long long d = cx * cx + cy * cy;
-        if (best < 0 || d < best_d)
+        long long d = -1;
+        for (const entity_id t : pr.tiles)
         {
-            best = r;
+            const tile_component& tc = w.tiles.at(t);
+            const long long dt = static_cast<long long>(tc.grid_x) * tc.grid_x
+                               + static_cast<long long>(tc.grid_y) * tc.grid_y;
+            if (d < 0 || dt < d)
+                d = dt;
+        }
+        if (best == nullptr || d < best_d)
+        {
+            best = &pr;
             best_d = d;
         }
     }
-    if (best < 0)
+    if (best == nullptr)
         return survey_prospect_result::not_mapped;
-    kn.prospected[static_cast<std::size_t>(best)] = 1;
-    if (region_out)
-        *region_out = best;
+    const uint32_t pid = best->id;
+    kn.provinces.insert(std::lower_bound(kn.provinces.begin(), kn.provinces.end(), pid), pid);
+    if (province_out)
+        *province_out = pid;
     mirror_player_view(w, nation, body, kn);
     return survey_prospect_result::prospected;
+}
+
+int survey_prospect_provinces(world& w, entity_id nation, entity_id body, int k)
+{
+    int done = 0;
+    for (int i = 0; i < k; ++i)
+    {
+        if (survey_prospect_province(w, nation, body) != survey_prospect_result::prospected)
+            break;
+        ++done;
+    }
+    return done;
 }

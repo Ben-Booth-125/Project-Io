@@ -97,8 +97,9 @@ surveyed, as before.
   regions a month** on each body in its owner's coverage; how long a rover or a landed Lander
   takes over a province is open as a design question. Mapping comes first in the month, so ground
   mapped this month can be prospected in it.
-- **Prospecting never runs ahead of mapping.** A prospector with no mapped ground left to prospect
-  does nothing that month. Prospecting needs no comms coverage: § Comms coverage
+- **Prospecting never runs ahead of mapping.** A province is prospectable once every tile in it is
+  mapped; a body with no provinces is partitioned at its first prospect. A prospector with no
+  wholly mapped province left to prospect does nothing that month. Prospecting needs no comms coverage: § Comms coverage
   (`../economy/SPACE_ASSETS.md`) gates only what an Observatory maps.
 - **Nearest the landing first.** The next province prospected is the unprospected one nearest the
   landing, ties to the earlier in raster order.

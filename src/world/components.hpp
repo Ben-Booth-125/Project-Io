@@ -1013,16 +1013,21 @@ struct survey_state
 /// BL-1600 — ONE NATION'S KNOWLEDGE OF ONE BODY off the home world
 /// (DISCOVERY.md § Mapping, then prospecting). Keyed (nation, body) in
 /// `world::survey_knowledge`; a record exists once the nation has mapped at least
-/// one region. Regions are the survey partition (survey_system.hpp): mapping
-/// runs in raster order, so the mapped regions are always the prefix
-/// [0, regions_mapped); prospecting runs only inside it, nearest the landing
-/// first, so the prospected regions are a set, one byte each.
-/// SERIALISED (world_save.cpp, the BL-1600 section) and hashed when non-empty.
+/// one region. MAPPING keeps the survey region as its unit (survey_system.hpp):
+/// it runs in raster order, so the mapped regions are always the prefix
+/// [0, regions_mapped). PROSPECTING's unit is the PROVINCE (Ben, 2026-12-02;
+/// BL-1798 (prospecting rework)): a province is prospected whole once every tile
+/// of it is mapped, nearest the landing first, so the prospected provinces are a
+/// set of province ids. A province id is one of its tiles' entity ids
+/// (province.hpp), so an id stays a tile of the body even after an in-play merge
+/// retires it as a province; such an id simply matches no province.
+/// SERIALISED (world_save.cpp: the BL-1600 section, and the BL-1798 section
+/// holding the province ids) and hashed when non-empty.
 struct body_survey_knowledge
 {
-    int32_t              regions_total  = 0; ///< survey_region_count of the body's grid.
-    int32_t              regions_mapped = 0; ///< Mapped regions: the raster prefix [0, n).
-    std::vector<uint8_t> prospected;          ///< regions_total entries, 0 or 1; 1 only below regions_mapped.
+    int32_t               regions_total  = 0; ///< survey_region_count of the body's grid.
+    int32_t               regions_mapped = 0; ///< Mapped regions: the raster prefix [0, n).
+    std::vector<uint32_t> provinces;          ///< Prospected province ids, strictly ascending.
 };
 
 /// A celestial body — the primary unit of territorial control and the location

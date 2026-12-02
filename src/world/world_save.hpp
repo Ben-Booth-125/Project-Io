@@ -932,7 +932,26 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// escrow finite and non-negative. Refused whole otherwise. v104 is a STRICT PREFIX of v105
 /// and is read too (`k_world_save_version_pre_build_queue`), as a world with no order
 /// queued (v103 and older as well).
-inline constexpr uint32_t world_save_version = 105;
+/// **106 (Ben, 2026-12-02; BL-1798 (prospecting rework); DISCOVERY.md § Mapping, then
+/// prospecting) - PROSPECTED PROVINCES.** Prospecting's unit is the province. Appended last,
+/// after v105's build queue, after a u32 count equal to the v86 section's: for each survey
+/// knowledge record, in the v86 section's order, (nation, body, u32 n, n x u32 province id) -
+/// the province ids that nation has prospected on that body, strictly ascending, each a
+/// TILE of that body (a province id is one of its tiles; an id an in-play merge retired stays
+/// a tile). Untrusted: refused whole on a count or a key that differs from the v86 section's,
+/// an id out of order, or an id that is no tile of the body. The v86 section keeps its
+/// shape: its region bytes are written DERIVED (a region reads prospected when every tile
+/// of it lies in a prospected province) and read only from an older stream. v105 is a
+/// STRICT PREFIX of v106 and is read too (`k_world_save_version_pre_province_prospects`):
+/// its region bytes convert - a province reads prospected when every tile of it lay in a
+/// prospected region (v104 and older as well).
+inline constexpr uint32_t world_save_version = 106;
+
+/// BL-1798: the first version carrying the prospected provinces section (see above).
+inline constexpr uint32_t k_world_save_version_province_prospects = 106;
+
+/// BL-1798: v105, a strict prefix of v106 - prospecting was by region.
+inline constexpr uint32_t k_world_save_version_pre_province_prospects = k_world_save_version_province_prospects - 1;
 
 /// BL-1772: the first version in which an occupier owns the ground it took (see above).
 inline constexpr uint32_t k_world_save_version_occupier_owns = 104;
@@ -1352,6 +1371,8 @@ inline constexpr bool world_stream_has_class_sized(uint32_t v) { return v >= k_w
 inline constexpr bool world_stream_has_sub_units(uint32_t v) { return v >= k_world_save_version_sub_units && !world_stream_is_space_line(v); }
 /// The build queue (Ben, 2026-11-25): from v105 the stream ends with the build queue section.
 inline constexpr bool world_stream_has_build_queue(uint32_t v) { return v >= k_world_save_version_build_queue && !world_stream_is_space_line(v); }
+/// BL-1798: from v106 the stream ends with the prospected provinces section.
+inline constexpr bool world_stream_has_province_prospects(uint32_t v) { return v >= k_world_save_version_province_prospects && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1714,6 +1735,12 @@ void write_world_snapshot_pre_build_queue(const world& w, std::ostream& out);
 
 /// The build queue: the v102 section's bytes (4 + 16 per order).
 std::size_t world_save_build_queue_section_bytes(const world& w);
+
+/// BL-1798, VERIFICATION ONLY: the v105 stream shape - no prospected provinces section.
+void write_world_snapshot_pre_province_prospects(const world& w, std::ostream& out);
+
+/// BL-1798: the v106 section's bytes (4 + per survey knowledge record 12 + 4 per province).
+std::size_t world_save_province_prospects_section_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit

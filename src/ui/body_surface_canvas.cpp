@@ -1119,15 +1119,14 @@ void draw_resource_key(const world& w, ui_state& state)
     // the body changes: deposits are generation data and never move in play.
     // Keyed on the world and its tile count too: a new game can reuse a body id.
     // BL-1610: only PROSPECTED ground offers its goods (prospect_view.hpp), so the
-    // key is keyed on how much of the body is prospected too: one more region
-    // prospected re-derives it.
+    // key is keyed on how much of the body is prospected too: one more province
+    // prospected re-derives it (BL-1798).
     const prospect_view pv = prospect_view_of(w, state.active_body, state.spectating && state.god_view);
     long long prospect_stamp = pv.all ? -1 : 0;
     if (!pv.all)
     {
         if (pv.k != nullptr)
-            for (const uint8_t b : pv.k->prospected)
-                prospect_stamp += b;
+            prospect_stamp += static_cast<long long>(pv.k->provinces.size());
         if (pv.probe && pv.s != nullptr)
             prospect_stamp += 1000000LL * (1 + pv.s->regions_done);
     }
@@ -3149,11 +3148,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // reads both steps' progress (DISCOVERY.md § Mapping, then prospecting).
         if (!prospect.all && prospect.k != nullptr && !prospect.probe)
         {
-            int done = 0;
-            for (const uint8_t b : prospect.k->prospected)
-                done += b != 0 ? 1 : 0;
-            std::snprintf(survey_note, sizeof survey_note, "  -  Mapped %d/%d  -  Prospected %d/%d",
-                prospect.k->regions_mapped, prospect.k->regions_total, done, prospect.k->regions_total);
+            // BL-1798: prospecting counts provinces; mapping counts regions.
+            const survey_province_tally pt = survey_province_counts(w, player_nation(w), state.active_body);
+            std::snprintf(survey_note, sizeof survey_note, "  -  Mapped %d/%d  -  Prospected %d/%d provinces",
+                prospect.k->regions_mapped, prospect.k->regions_total, pt.prospected, pt.total);
         }
         char title[176];
         std::snprintf(title, sizeof(title), "%s  -  %s  (%dx%d)%s",

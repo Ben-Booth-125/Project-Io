@@ -44,7 +44,7 @@ struct station_params;
 //      `observatory_regions_per_quarter` regions of every body in its owner's
 //      comms coverage that its owner has not yet fully mapped.
 //   6. Prospecting. Each ACTIVE rover and each LANDED Lander prospects
-//      `prospect_regions_per_quarter` of its owner's mapped, unprospected regions
+//      `prospect_provinces_per_quarter` of its owner's wholly mapped, unprospected provinces
 //      of its body, nearest the landing first; nothing when nothing is mapped.
 //
 // Mapping and prospecting write the per-nation store `world::survey_knowledge`
@@ -52,7 +52,7 @@ struct station_params;
 // nation's alone. For the PLAYER'S nation it is mirrored into the per-body view
 // the canvases draw (`body_component::survey`) where no dispatched probe owns
 // it. The home world and the star are never touched. Prospecting needs no comms
-// coverage (SPACE_ASSETS.md § Signal delay names no ground prospector).
+// coverage (SPACE_ASSETS.md § Comms coverage names no ground prospector).
 //
 // Defence, Dock, Fuel depot, Shipyard, Cargo hold and Market do nothing here
 // (their effects belong to space fleets and space convoys, SPACE_FLEETS.md).
@@ -87,9 +87,9 @@ struct space_effects_params
     /// Observatory: regions mapped per quarter on each body in coverage.
     int observatory_regions_per_quarter = 2; // per QUARTER, spread (BL-1642)
 
-    /// Rover / landed Lander: regions prospected per quarter (BL-1600; "one at a
+    /// Rover / landed Lander: provinces prospected per quarter (BL-1600, BL-1798; "one at a
     /// time", DISCOVERY.md § Mapping, then prospecting).
-    int prospect_regions_per_quarter = 1; // per QUARTER, spread (BL-1642)
+    int prospect_provinces_per_quarter = 1; // per QUARTER, spread (BL-1642)
 };
 
 /// What one quarterly effects step did — reported, never stored.
@@ -106,7 +106,7 @@ struct space_effects_report
     float        factory_earned    = 0.0f; ///< Credits for output lots.
     int          survey_regions    = 0;    ///< Regions mapped by Survey satellites.
     int          observatory_regions = 0;  ///< Regions mapped by Observatories.
-    int          prospected_regions  = 0;  ///< Regions prospected by rovers and Landers.
+    int          prospected_provinces  = 0;  ///< Provinces prospected by rovers and Landers.
     int          prospect_unmapped   = 0;  ///< Ground prospectors refused: nothing mapped left to prospect.
 };
 

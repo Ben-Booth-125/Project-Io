@@ -4,12 +4,14 @@
 #include "foldout_column.hpp"
 #include "format.hpp"
 #include "presentation.hpp"
+#include "view_nav.hpp"             // BL-1798: a Prospecting row opens its body's surface
 
 #include "world/nation_tech.hpp"    // nation_has_mechanic — the module, role and upgrade keys
 #include "world/orbital_graph.hpp"
 #include "world/space_coverage.hpp"
 #include "world/space_tech_keys.hpp"
 #include "world/stations.hpp"
+#include "world/survey_system.hpp"  // BL-1798: survey_province_counts, the Prospecting view
 
 #include <imgui.h>
 
@@ -181,6 +183,7 @@ const char* base_refusal(offworld_base_result r)
         case offworld_base_result::rejected_no_pad:         return "no staffed Launchpad of yours on your home body.";
         case offworld_base_result::rejected_no_berths:      return "not enough free berths.";
         case offworld_base_result::rejected_no_people:      return "no home centre of yours can spare them.";
+        case offworld_base_result::rejected_unprospected:   return "that province is not fully prospected."; // BL-1798
     }
     return "refused.";
 }
@@ -1185,6 +1188,98 @@ void draw_crew(const world& w, const recipe_registry& reg, entity_id nation, spa
     ImGui::TextWrapped("In space: %d aboard, %d needed; %d on the ground", aboard, needed, m.crew.pool);
 }
 
+/// BL-1798 (prospecting rework; ledgers/space.md, the Prospecting view; DISCOVERY.md
+/// § Mapping, then prospecting): "What have I prospected, and where can I found a
+/// base?" One row per body the player's nation has mapped ground on, ascending body
+/// id: the provinces prospected of the body's total and the regions mapped, the
+/// goods its prospected provinces hold, what prospects there now, and how many
+/// candidate sites a base could take (offworld_base_candidates). A row press is a
+/// door, not a toggle: it opens that body's surface canvas, where the deposits read.
+void draw_prospecting(const world& w, entity_id nation, ui_state& s)
+{
+    space_ledger_state& m = s.space;
+    for (const auto& [key, k] : w.survey_knowledge) // ascending (nation, body)
+    {
+        if (key.first != nation)
+            continue;
+        const entity_id body = key.second;
+        const auto bit = w.bodies.find(body);
+        if (bit == w.bodies.end())
+            continue;
+        const survey_province_tally pt = survey_province_counts(w, nation, body);
+
+        // The goods the prospected provinces hold, in resource order.
+        std::vector<bool> found(resource_count, false);
+        for (const uint32_t pid : k.provinces)
+            if (const province* pr = w.provinces.find(pid); pr != nullptr && pr->body == body)
+                for (const entity_id t : pr->tiles)
+                    if (const auto tit = w.tiles.find(t); tit != w.tiles.end())
+                        for (std::size_t r = 0; r < resource_count; ++r)
+                            if (tit->second.resource_deposit[r] > 0.0f)
+                                found[r] = true;
+        std::string goods;
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (found[r])
+                goods += std::string(goods.empty() ? "" : ", ") + presentation_of(static_cast<resource_type>(r)).name;
+
+        // What prospects there now: the nation's landed Landers and active rovers.
+        int ground = 0;
+        for (const auto& [uid, u] : w.space_units)
+            if (u.owner == nation && u.hull == space_hull::lander && u.state == space_unit_state::landed
+                && u.node.kind == orbital_node_kind::surface && u.node.body == body)
+                ++ground;
+        for (const auto& [aid, a] : w.space_assets)
+            if (a.owner == nation && a.cls == space_asset_class::rover && a.state == space_asset_state::active
+                && a.node.kind == orbital_node_kind::surface && a.node.body == body)
+                ++ground;
+        const int sites = static_cast<int>(offworld_base_candidates(w, nation, body).size());
+
+        space_ledger_state::drawn_prospect row;
+        row.body       = body;
+        row.body_name  = bit->second.name;
+        row.prospected = pt.prospected;
+        row.provinces  = pt.total;
+        row.mapped     = k.regions_mapped;
+        row.regions    = k.regions_total;
+        row.goods      = goods;
+        row.sites      = sites;
+
+        char label[160];
+        if (pt.total > 0)
+            std::snprintf(label, sizeof label, "%s - provinces prospected %d / %d##prospect_%u",
+                          bit->second.name.c_str(), pt.prospected, pt.total, static_cast<unsigned>(body));
+        else
+            std::snprintf(label, sizeof label, "%s - nothing prospected yet##prospect_%u",
+                          bit->second.name.c_str(), static_cast<unsigned>(body));
+        if (ImGui::Selectable(label, false))
+            focus_on_surface(w, s, body);
+        centre_of_last_item(row.x, row.y);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Open %s's surface.", bit->second.name.c_str());
+        ImGui::Indent();
+        ImGui::TextDisabled("Mapped %d / %d regions from orbit", k.regions_mapped, k.regions_total);
+        ImGui::TextWrapped("Found: %s", goods.empty() ? (pt.prospected > 0 ? "no deposits" : "-") : goods.c_str());
+        if (pt.total > 0 && pt.prospected >= pt.total)
+            ImGui::TextDisabled("Every province prospected.");
+        else if (pt.total > 0 && pt.prospected >= pt.mapped)
+            ImGui::TextDisabled("Prospecting waits for mapping.");
+        else if (ground > 0)
+            ImGui::TextDisabled("Prospecting: %d on the ground, a province every three months each.", ground);
+        else
+            ImGui::TextDisabled("Land a Lander or a rover here to prospect.");
+        if (sites > 0)
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::positive),
+                               "%d province%s open to a base", sites, sites == 1 ? "" : "s");
+        else
+            ImGui::TextDisabled("No fully prospected, unclaimed province yet.");
+        ImGui::Unindent();
+        ImGui::Spacing();
+        m.prospect_rows.push_back(std::move(row));
+    }
+    if (m.prospect_rows.empty())
+        ImGui::TextDisabled("Nothing mapped off the home world yet. A Survey satellite or an Observatory maps it.");
+}
+
 } // namespace
 
 std::string space_outcome_text(const space_command& c, const space_command_outcome& o)
@@ -1227,8 +1322,9 @@ std::string space_outcome_text(const space_command& c, const space_command_outco
 void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, bool& open)
 {
     space_ledger_state& m = s.space;
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < space_ledger_state::k_tab_count; ++i)
         m.tab_x[i] = m.tab_y[i] = -1.0f;
+    m.prospect_rows.clear(); // BL-1798
     m.class_presses.clear();
     m.role_presses.clear();
     m.node_rows.clear();
@@ -1263,15 +1359,20 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
 
     // The tab strip; `nav_button` carries the toggle rule — re-clicking the active
     // tab closes the ledger, another tab is an ordinary view change.
-    static const char* const k_tabs[4] = {"Launch", "Assets", "Stations", "Crew"};
-    for (int i = 0; i < 4; ++i)
+    // BL-1798: Prospecting is drawn between Stations and Crew (ledgers/space.md) and
+    // numbered 4, so no older view index moves.
+    static const char* const k_tabs[space_ledger_state::k_tab_count] = {"Launch", "Assets", "Stations", "Crew",
+                                                                         "Prospecting"};
+    static const int k_tab_order[space_ledger_state::k_tab_count] = {0, 1, 2, 4, 3};
+    for (int o = 0; o < space_ledger_state::k_tab_count; ++o)
     {
-        if (i > 0)
+        const int i = k_tab_order[o];
+        if (o > 0)
             ImGui::SameLine();
         ui::nav_button(k_tabs[i], i, m.view, &open);
         centre_of_last_item(m.tab_x[i], m.tab_y[i]);
     }
-    if (m.view < 0 || m.view > 3)
+    if (m.view < 0 || m.view >= space_ledger_state::k_tab_count)
         m.view = 0;
 
     const entity_id nation = player_nation(w);
@@ -1288,6 +1389,7 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
         else if (m.view == 0) draw_launch(w, reg, nation, m);
         else if (m.view == 1) draw_assets(w, nation, m);
         else if (m.view == 2) draw_stations(w, reg, nation, m);
+        else if (m.view == 4) draw_prospecting(w, nation, s); // BL-1798
         else                  draw_crew(w, reg, nation, m);
     }
     ui::foldout_end();

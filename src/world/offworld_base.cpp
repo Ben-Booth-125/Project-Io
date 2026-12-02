@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -179,6 +180,12 @@ offworld_base_op found_offworld_base(world& w, const recipe_registry& reg, const
         op.result = offworld_base_result::rejected_unmapped;
         return op;
     }
+    // BL-1798 (prospecting rework): a base stands only on a fully prospected province.
+    if (!survey_tile_id_prospected(w, nation, tile))
+    {
+        op.result = offworld_base_result::rejected_unprospected;
+        return op;
+    }
     const uint32_t pid_before = w.provinces.province_of(tile);
     if (owner_of(w, tile) != null_entity || tile_occupied(w, tile)
         || (pid_before != 0 && province_holder_for(w, pid_before) != null_entity))
@@ -315,6 +322,49 @@ offworld_base_op found_offworld_base(world& w, const recipe_registry& reg, const
     w.offworld_bases[centre] = rec;
     op.result = offworld_base_result::ok;
     return op;
+}
+
+std::vector<offworld_base_site> offworld_base_candidates(const world& w, entity_id nation, entity_id body)
+{
+    std::vector<offworld_base_site> out;
+    if (nation == null_entity || !survey_knowledge_applies(w, body) || body == space_home_body_of(w, nation))
+        return out;
+    const body_survey_knowledge* k = survey_knowledge_of(w, nation, body);
+    if (k == nullptr || k->provinces.empty())
+        return out;
+    std::set<entity_id> occupied;
+    for (const auto& [cid, t] : w.population_centre_tile)
+        occupied.insert(t);
+    for (const auto& [bid, b] : w.buildings)
+        occupied.insert(b.tile);
+    for (const uint32_t pid : k->provinces) // ascending
+    {
+        const province* pr = w.provinces.find(pid);
+        if (pr == nullptr || pr->body != body || province_holder_for(w, pid) != null_entity)
+            continue;
+        offworld_base_site best;
+        for (const entity_id t : pr->tiles)
+        {
+            const auto tit = w.tiles.find(t);
+            if (tit == w.tiles.end() || is_water(tit->second.substrate) || owner_of(w, t) != null_entity
+                || occupied.count(t) != 0)
+                continue;
+            const tile_component& tc = tit->second;
+            if (best.tile == null_entity || tc.habitability > best.hab
+                || (tc.habitability == best.hab
+                    && (tc.grid_y < best.row || (tc.grid_y == best.row && tc.grid_x < best.col))))
+            {
+                best.province = pid;
+                best.tile     = t;
+                best.col      = tc.grid_x;
+                best.row      = tc.grid_y;
+                best.hab      = tc.habitability;
+            }
+        }
+        if (best.tile != null_entity)
+            out.push_back(best);
+    }
+    return out;
 }
 
 entity_id offworld_base_tile(const world& w, entity_id centre)

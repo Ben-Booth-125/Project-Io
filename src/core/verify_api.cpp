@@ -3238,13 +3238,29 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["view_top"]       = m.view_top;
         out["view_bottom"]    = m.view_bottom;
         sol::table tabs = st.create_table();
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < space_ledger_state::k_tab_count; ++i) // by view index; BL-1798: tabs[5] is Prospecting
         {
             sol::table e = st.create_table();
             e["x"] = m.tab_x[i]; e["y"] = m.tab_y[i];
             tabs[i + 1] = e;
         }
         out["tabs"] = tabs;
+        // BL-1798 (prospecting rework): the Prospecting view as drawn - one row per body
+        // the player has mapped ground on (provinces revealed / total, goods found,
+        // candidate sites). Counts and names only: what the rows print.
+        {
+            sol::table rows = st.create_table();
+            int r = 0;
+            for (const auto& p : m.prospect_rows)
+            {
+                sol::table e = st.create_table();
+                e["body"] = p.body_name; e["prospected"] = p.prospected; e["provinces"] = p.provinces;
+                e["mapped"] = p.mapped; e["regions"] = p.regions; e["goods"] = p.goods; e["sites"] = p.sites;
+                e["x"] = p.x; e["y"] = p.y;
+                rows[++r] = e;
+            }
+            out["prospect_rows"] = rows;
+        }
         out["launch_class"]  = m.launch_class;
         out["launch_role"]   = m.launch_role;
         out["class_presses"] = presses_t(m.class_presses);
@@ -4851,13 +4867,18 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             sites[i++] = row;
         }
         out["sites"] = sites;
+        // BL-1797: the candidate sites the Planetary canvas drew for the armed Found
+        // base - provinces (-1 where it drew none) and washed hexes. Counts only.
+        out["canvas_candidates"] = f.candidate_provinces_drawn;
+        out["canvas_candidate_tiles"] = f.candidate_tiles_drawn;
         return out;
     });
     // BL-1610: the two-step survey mask as the Planetary canvas LAST DREW it on the
     // active body - tiles under the mapped-not-prospected wash, goods the Resource
-    // lens's key offered (-1 before it drew), and the mapped / prospected / total
-    // region counts its title reads for the player (all = true where no mask
-    // applies: the home world, the star, a surveyed body). Only what is drawn.
+    // lens's key offered (-1 before it drew), the mapped / total REGION counts and
+    // (BL-1798: prospecting's unit is the province) the prospected / total PROVINCE
+    // counts its title reads for the player (all = true where no mask applies: the
+    // home world, the star, a surveyed body). Only what is drawn.
     v.set_function("prospect_mask", [this](sol::this_state ts) -> sol::table {
         sol::state_view lua(ts);
         sol::table out = lua.create_table();
@@ -4865,15 +4886,16 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["key_rows"] = m_ui.prospect_drawn.key_rows;
         const ui::prospect_view pv = ui::prospect_view_of(m_world, m_ui.active_body);
         out["all"] = pv.all;
-        int mapped = 0, prospected = 0, total = 0;
+        int mapped = 0, total = 0;
         if (pv.k != nullptr)
         {
             mapped = pv.k->regions_mapped;
             total  = pv.k->regions_total;
-            for (const uint8_t b : pv.k->prospected)
-                prospected += b != 0 ? 1 : 0;
         }
-        out["mapped"] = mapped; out["prospected"] = prospected; out["total"] = total;
+        const survey_province_tally pt = survey_province_counts(m_world, player_nation(m_world), m_ui.active_body);
+        out["mapped"] = mapped; out["total"] = total;
+        out["prospected"] = pv.k != nullptr ? pt.prospected : 0;
+        out["provinces"]  = pt.total;
         return out;
     });
     // BL-1610: a verify-only STAGING fixture for the base and prospecting UI. It
@@ -4984,18 +5006,11 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         }
         return static_cast<int>(es.count());
     });
-    // BL-1610: a verify-only STAGING call - prospect up to @p n regions of the active
-    // body for the player nation, by the prospecting rule itself (nearest the
-    // landing first, never ahead of mapping). Returns how many it prospected.
+    // BL-1610: a verify-only STAGING call - prospect up to @p n PROVINCES (BL-1798) of
+    // the active body for the player nation, by the prospecting rule itself (nearest
+    // the landing first, never ahead of mapping). Returns how many it prospected.
     v.set_function("stage_prospect", [this](int n) -> int {
-        int done = 0;
-        for (int i = 0; i < n; ++i)
-            if (survey_prospect_region(m_world, player_nation(m_world), m_ui.active_body)
-                == survey_prospect_result::prospected)
-                ++done;
-            else
-                break;
-        return done;
+        return survey_prospect_provinces(m_world, player_nation(m_world), m_ui.active_body, n);
     });
     // BL-1609: the Design tab's Space theatre as drawn - each hull row (name, centre,
     // whether a live design stands), the open hull (-1 none) and its Save press.
