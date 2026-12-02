@@ -2436,20 +2436,20 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Read the lens's colour code by name — which nation is which tint, which market is which catchment, which bodies your lanes reach. The collapsed header already reports how many rows are hiding, so open it when the count itself is not the answer you wanted.
 
-### `lens.market` — Minimap lens bar, Planetary rung slot 4, Circumplanetary rung slot 1 (the three-ascending-vertical-bars glyph)
+### `lens.market` — Minimap lens strip — Planetary rung slot 2, Circumplanetary rung slot 1, Solar rung slot 1 — the three-ascending-vertical-bars glyph (icons::market).
 
 **Press.** Single left-click on the Market glyph in the lens bar.
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `good` | `resource name (optional)` | The good highlighted in the Circumplanetary price strip; set via the shared good selector (lens.good_selector). The Planetary catchment tint itself is per-market, not per-good. |
+| `good` | `resource name (optional)` | The good the space rungs' price tags and the Circumplanetary price strip show; set via the shared good selector (lens.good_selector). The Planetary catchment tint itself is per-market, not per-good. |
 
 **Valid when:**
-- Always pressable. Surfaces exist on Planetary and Circumplanetary rungs; Solar shows nothing (prices are per-body-market).
+- Always pressable. Surfaces on all three rungs.
 - Prices must have resolved (the economy has ticked) for the strip to show meaningful numbers.
 - Re-clicking while active clears the lens (see lens.clear).
 
-**Expected output.** Planetary: a catchment tint — one colour per market, so market boundaries read as colour boundaries — with a city-name swatch key and the shared good selector in the legend. Circumplanetary: a compact per-body price strip (good → price list, the selected good highlighted). Terrain shows through the tint. A press on a catchment selects its MARKET and opens the Market ledger aimed at it (BL-664, one tier under a lens; markers take no part) - this is how a market is selected from the map, since the plain canvas carries no market-centre glyph or hit zone (Ben, 2026-10-10: 'We should remove the HQ glyph and market center glyphs'). Ground in no catchment answers nothing. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
+**Expected output.** Planetary: a catchment tint — one colour per market, so market boundaries read as colour boundaries — with a city-name swatch key and the shared good selector in the legend. Circumplanetary and Solar: a price tag beside every body with a market trading the selected good (its abbreviation and price, or the low-high spread across the body's markets), the body ringed green where the price is under 90% of base, red over 110%, neutral between; Circumplanetary also keeps the anchor's compact price strip (good → price list, the selected good highlighted). On the Circumplanetary and Solar rungs every space lens also names what it shows in a caption at the canvas's left edge, saying so honestly when there is nothing (LENSES.md § The space rungs' answers). Terrain shows through the tint. A press on a catchment selects its MARKET and opens the Market ledger aimed at it (BL-664, one tier under a lens; markers take no part) - this is how a market is selected from the map, since the plain canvas carries no market-centre glyph or hit zone (Ben, 2026-10-10: 'We should remove the HQ glyph and market center glyphs'). Ground in no catchment answers nothing. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
 
 **Reason to select.** Which market does a tile clear against, and where do market boundaries fall? Decide which catchment to build in (your output sells to the nearest centre) and read per-body prices on the Circumplanetary rung to pick where a good is dear enough to sell.
 
@@ -2465,18 +2465,18 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Where does labour run at full efficiency? Site buildings where the marks read green (habitability >= 0.6 = full workforce), because the same wages buy less output on the red end. The siting complement to Resource's material read.
 
-### `lens.reach` — Minimap lens strip, Solar rung, slot 2 — the broadcast glyph (icons::reach): a source dot with two arcs widening up and right.
+### `lens.reach` — Minimap lens strip — Circumplanetary rung slot 4 and Solar rung slot 4 — the broadcast glyph (icons::reach): a source dot with two arcs widening up and right. Its strip tooltip on a space rung reads 'Reach (comms coverage)'.
 
 **Press.** Single left-click on the Reach glyph in the lens strip, or cycle with L / Shift+L.
 
 **Valid when:**
-- Planetary key today; the specified Solar connected-body glow is owed. Its glyph is on the Solar strip.
-- Shows the player's own trade routes only (competitor-visibility rule — rival lanes stay private).
+- On the space rungs it shows the player's comms coverage (SPACE_ASSETS.md § Comms coverage): the home body's low and high orbit always, plus what Comms satellites and Comms relays add. On the Planetary rung (keyboard cycle only) it is the trade-network key.
+- Shows the player's own coverage and trade routes only (competitor-visibility rule).
 - Re-clicking while active clears the lens (see lens.clear); the keyboard cycle (L / Shift+L) also reaches it from any rung.
 
-**Expected output.** No tile re-skin. A connection-list key headed 'Reach (your trade network)' opens upward out of the minimap's header at top right (the lens chrome region), collapsed by default: one row per body the active body is routed to, name plus a recency dot — fresh routes green, gone-cold routes grey (the activity-fog colour convention). An unrouted body honestly reads 'no routes from this body'. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
+**Expected output.** Circumplanetary: every orbital node in the player's comms coverage lit - a ring thickened and glowing green, a diamond haloed - and every node outside it muted red, with a caption counting the covered nodes. Solar: every body the coverage touches ringed and glowing green, tagged with its count of covered nodes, with a caption counting bodies and nodes. Planetary (keyboard only): no tile re-skin; a connection-list key headed 'Reach (your trade network)' opens upward out of the minimap's header at top right (the lens chrome region), collapsed by default: one row per body the active body is routed to, name plus a recency dot - fresh routes green, gone-cold routes grey. An unrouted body honestly reads 'no routes from this body'. National borders are NOT drawn while any lens is active (2026-08-28).
 
-**Reason to select.** Which bodies does my commercial network actually touch from here, and which links have gone cold? The health check on your persistent trade network — a greying link is a market going stale in your activity fog.
+**Reason to select.** Where do my orders and data reach in space? Read which nodes and bodies sit inside your comms coverage before placing an Observatory's target or a Comms satellite; on the surface, which bodies your trade network touches.
 
 ### `lens.resource` — Minimap lens bar, slot 3 (the three-stacked-strata glyph)
 
@@ -2512,7 +2512,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Compare or overlay deposits: see where two inputs to one recipe sit together, or narrow the map back to one good, without leaving the lens.
 
-### `lens.scarcity` — Minimap lens strip — Planetary rung slot 3 and Circumplanetary rung slot 2 — the hollow downward-triangle glyph (icons::scarcity).
+### `lens.scarcity` — Minimap lens strip — Planetary rung slot 3, Circumplanetary rung slot 2, Solar rung slot 2 — the hollow downward-triangle glyph (icons::scarcity).
 
 **Press.** Single left-click on the Scarcity glyph in the lens strip, or cycle with L / Shift+L (those hotkeys are catalogued in the controls family).
 
@@ -2521,36 +2521,36 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 | `resource` | `resource name (optional)` | The good whose shortfall is shown — scarcity of what? Set via the shared good selector (lens.good_selector), which appears in the on-canvas legend once the lens is active. |
 
 **Valid when:**
-- Planetary per-market shortfall blocks; Circumplanetary per-body shortfall badge. The economy must have ticked so market supply/demand arrays are populated.
+- Planetary per-market shortfall blocks; Circumplanetary and Solar per-body shortfall halo. The economy must have ticked so market supply/demand arrays are populated.
 - Re-clicking while active clears the lens (see lens.clear); the keyboard cycle (L / Shift+L) also reaches it from any rung.
 
-**Expected output.** A market-level field, not per-tile: every tile in a market's catchment reads as one solid block, composited toward a hot red hue at opacity proportional to that market's supply shortfall of the selected good (max(0, demand - supply), normalised to the body's worst market). A met market keeps plain terrain; a short one reads hot. With one market per body the whole body is a single block — honest to the market structure. Abundant-to-scarce key plus the selected resource's swatch and the shared selector. A press on a catchment selects its MARKET and opens the Market ledger aimed at it (BL-664, one tier under a lens; markers take no part) - this is how a market is selected from the map, since the plain canvas carries no market-centre glyph or hit zone (Ben, 2026-10-10: 'We should remove the HQ glyph and market center glyphs'). Ground in no catchment answers nothing. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. BEING RE-MADE (BL-662, Ben 2026-08-28): the lens keeps the name Scarcity, is re-cut to tint MARKETS, takes the retired Opportunity lens's glyph, and will route to a new Market-ledger sub-view. Until that re-cut, the lens is the per-market shortfall field described above. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
+**Expected output.** A market-level field, not per-tile: every tile in a market's catchment reads as one solid block, composited toward a hot red hue at opacity proportional to that market's supply shortfall of the selected good (max(0, demand - supply), normalised to the body's worst market). A met market keeps plain terrain; a short one reads hot. With one market per body the whole body is a single block — honest to the market structure. On the Circumplanetary and Solar rungs: a hot red halo round every body whose markets fell short of the selected good, sized and strengthened by its shortfall against the worst body shown, with a 'short' tag and the figure; a calm ring and a 'met' tag on a body whose markets were met. On the Circumplanetary and Solar rungs every space lens also names what it shows in a caption at the canvas's left edge, saying so honestly when there is nothing (LENSES.md § The space rungs' answers). Planetary: an abundant-to-scarce key plus the selected resource's swatch and the shared selector. A press on a catchment selects its MARKET and opens the Market ledger aimed at it (BL-664, one tier under a lens; markers take no part) - this is how a market is selected from the map, since the plain canvas carries no market-centre glyph or hit zone (Ben, 2026-10-10: 'We should remove the HQ glyph and market center glyphs'). Ground in no catchment answers nothing. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. BEING RE-MADE (BL-662, Ben 2026-08-28): the lens keeps the name Scarcity, is re-cut to tint MARKETS, takes the retired Opportunity lens's glyph, and will route to a new Market-ledger sub-view. Until that re-cut, the lens is the per-market shortfall field described above. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
 
 **Reason to select.** Where did demand outrun supply for a chosen good last tick? The inverse of the Resource lens — gaps, not concentrations. Pick a good you can produce and find the hot markets: that is where to sell into or build supply for.
 
-### `lens.supply` — Minimap lens strip — Solar rung slot 1 and Circumplanetary rung slot 3 — the two-parallel-lines glyph (icons::supply).
+### `lens.supply` — Minimap lens strip — Circumplanetary rung slot 3 and Solar rung slot 3 — the two-parallel-lines glyph (icons::supply).
 
 **Press.** Single left-click on the Supply glyph in the lens strip, or cycle with L / Shift+L.
 
 **Valid when:**
 - The one genuinely multi-rung lens: surfaces on all three canvases (its glyph sits on the Solar and Circumplanetary strips).
-- Shows player convoys only; nothing renders if no player convoy is in transit.
+- Shows the player's convoys only; with none in flight the space rungs' caption says so.
 - Re-clicking while active clears the lens (see lens.clear); the keyboard cycle (L / Shift+L) also reaches it from any rung.
 
-**Expected output.** Solar: a route line per player convoy currently in transit between bodies. Circumplanetary: a convoy-count badge beside each body's label. Planetary: a convoy glyph on the active body's tiles while a player convoy touches them. Lines and badges use a single neutral logistics hue — flow, not ownership. Tiles are not re-tinted; supply annotates, it does not re-skin terrain. The throughput scale-key is still owed. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
+**Expected output.** Solar: a route line per player convoy in transit between bodies, with a dot at its share of the way. Circumplanetary: a convoy-count badge beside each body's label. On both space rungs, every player space convoy (a Hauler carrying a trade): the lane it flies between its home low orbit and its destination's, a chevron toward where it goes (fainter flying home empty), and its fleet mark ringed with a cargo tag. On the Circumplanetary and Solar rungs every space lens also names what it shows in a caption at the canvas's left edge, saying so honestly when there is nothing (LENSES.md § The space rungs' answers). Planetary: a convoy glyph on the active body's tiles while a player convoy touches them. Lines and badges use a single neutral logistics hue — flow, not ownership. Tiles are not re-tinted; supply annotates, it does not re-skin terrain. The throughput scale-key is still owed. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
 
 **Reason to select.** Where are my goods moving right now? Verify dispatched convoys are actually in flight and see the live shape of your logistics — the in-motion read; the standing lanes they carve belong to the Supply-routes lens.
 
-### `lens.supply_routes` — Minimap lens strip, Solar rung, slot 3 — the lane-graph glyph (icons::supply_routes): three nodes joined by edges of unequal weight.
+### `lens.supply_routes` — Minimap lens strip, Solar rung, slot 5 — the lane-graph glyph (icons::supply_routes): three nodes joined by edges of unequal weight.
 
 **Press.** Single left-click on the Supply-routes glyph in the lens strip, or cycle with L / Shift+L.
 
 **Valid when:**
 - In-game on a canvas.
-- Planetary key only (the specified Solar aggregated-graph render is owed); player routes only. Its glyph is on the Solar strip.
+- Solar lane graph and the Planetary key (keyboard cycle only); player routes only. Not on the Circumplanetary strip.
 - Re-clicking while active clears the lens (see lens.clear); the keyboard cycle (L / Shift+L) also reaches it from any rung.
 
-**Expected output.** No tile re-skin. A lane-list key: one row per standing trade lane touching the active body (one entry per body pair), with a log-scaled thickness bar from that lane's cumulative convoy count (a single completion reads as a thin sliver; heavy repeat traffic saturates rather than growing linearly) and the same recency-tier colouring as Reach. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
+**Expected output.** Solar: every standing lane of the player's as a line weighted by its convoys (log-scaled, capped), fresh lanes blue, cold ones grey, the convoy count tagged at the midpoint, over the always-on corridors; a caption counts the lanes or says there are none yet. No tile re-skin. A lane-list key: one row per standing trade lane touching the active body (one entry per body pair), with a log-scaled thickness bar from that lane's cumulative convoy count (a single completion reads as a thin sliver; heavy repeat traffic saturates rather than growing linearly) and the same recency-tier colouring as Reach. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
 
 **Reason to select.** Which standing lanes carry my economy, and how heavily? The aggregate counterpart to Supply's in-flight convoys: the carved trade lanes and their traffic weight, for judging which routes are load-bearing and which are vestigial.
 

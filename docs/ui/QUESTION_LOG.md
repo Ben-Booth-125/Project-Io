@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**102 surfaces** — 6 settled, 96 awaiting Ben's wording.
+**103 surfaces** — 6 settled, 97 awaiting Ben's wording.
 
 ---
 
@@ -593,6 +593,14 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 **Because:** Near space became a system with launches, slots, roles, stations, crew and signal delay, and every one of its verbs lived only on the command seam: a player could not launch, see what was up there, or fit a station. It is a broad ledger - every asset, every station, the whole pool - which is MENU.md's test for a rail slot, and Space is a curated system, so it is inserted after Diplomacy rather than appended below the developer tail. Launch is the act the ledger exists for, so it opens there: the class and role picked first, the destination list showing only nodes with a slot free and the path's thrust cost, and the quote with the seam's own refusal, so a refused launch says why before the press. Assets is the inventory - class, role, node, state, upkeep, coverage - because coverage decides whether an order lands now or waits a month. The designer draws the grid as it is, core at the centre and the edge marked, because edge-only modules and the budgets are spatial facts a list cannot carry; the budgets sit above it as supply against demand so a shortfall is read before a module is fitted. Crew is its own view because the pool gates every crewed launch and its cap is set on the ground. The pending line sits under the tabs on every view because an order waiting on a signal is invisible otherwise. Boost heads the Launch view and stands beside every launch the ledger quotes, with the wait when short (BL-1788): in the 2026-12-02 playtest every launch read 'not enough boost' and nothing said the pad banks it a little each day, so a wait read as a wall. The canvas draws the nodes; the ledger is the list and the designer, not a second card (docs/ui/ledgers/space.md).
 
 *Demanded by BL-1591, BL-1788 · `src/ui/space_ledger.cpp`, `src/ui/nav_pane.cpp`, `src/ui/icons.cpp` · id `space_ledger`*
+
+### The space rungs' lens answers (Circumplanetary and Solar canvases): Market price tags per body, Scarcity halos per short body, Supply's space-convoy lanes and ringed Haulers, Reach's comms coverage lit per node or body, Supply-routes' weighted standing lanes on Solar - each named by a caption at the canvas's left edge
+
+**Answers:** Above the surface, where is my good cheap or dear, which bodies are short of it, where are my space convoys flying, which places do my orders reach, and which standing lanes carry my trade?
+
+**Because:** Ben, 2026-12-02: 'Map lenses need a rework, I can't see any noticeable change clicking on them.' The space strips carried lenses whose drawing was a badge, a strip at one edge, or nothing at all (Reach and Supply-routes drew nothing on Solar), so a press looked dead and the strip taught the player that lenses do not work in space. Each lens is re-asked its question at this grain and drawn where the answer lives - on the bodies and nodes themselves - so pressing it changes the canvas at a glance, and a caption names what is drawn or says honestly that there is nothing yet, so a press is never silent. Reach becomes comms coverage in space because coverage is the reach question there (SPACE_ASSETS.md § Comms coverage), and the always-on corridors already show the trade network there. A lens with no answer on a rung leaves that rung's strip, so the strip only offers presses that do something (LENSES.md § The space rungs' answers).
+
+*Demanded by BL-1796 (space lenses rework) · `src/ui/space_lenses.hpp`, `src/ui/space_lenses.cpp`, `src/ui/circumplanetary_canvas.cpp`, `src/ui/solar_system_canvas.cpp`, `src/ui/overlay.cpp` · id `space_lenses`*
 
 ### A Lander's base orders on the space-unit Selection element: Embark colonists (a toggle: the count in thousands, a berth each, and Confirm embark; greyed with its reason away from the home body, without a staffed Launchpad, or with no free berth) and Found base (a toggle on a Lander landed on another body: the colonists and base kit landed there against what a founding needs, a site list of one row per province with mapped, unclaimed land - its most habitable tile, its habitability, whether its deposits are prospected - and Confirm found base, greyed with the shortfall). The summary reads the colonists aboard against the berths.
 

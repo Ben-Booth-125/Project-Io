@@ -8,6 +8,7 @@
 #include "highlight.hpp"
 #include "nav_pane.hpp"
 #include "presentation.hpp"
+#include "space_lenses.hpp" // BL-1796: the space rungs' lens answers
 
 #include <algorithm>
 #include <cmath>
@@ -339,6 +340,17 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
     draw_circum_debris(dl, debris_marks);
     // Satellites and stations at their nodes: over the node marks.
     draw_circum_assets(dl, asset_marks, hovered_asset_id, state.selected_entity);
+    // BL-1796 (space lenses rework): the active lens's answer on this rung, over
+    // the bodies and node marks, under the fleets. Primary view only.
+    if (apply_view)
+    {
+        std::vector<space_lens_body> lens_bodies;
+        lens_bodies.reserve(draw_list.size());
+        for (const auto& [id, is_anchor] : draw_list)
+            lens_bodies.push_back({ id, to_screen(local_pos(id, is_anchor)), body_radius(id, is_anchor) });
+        state.space_lens_marks = draw_space_lens(dl, w, state, canvas_level::circumplanetary, lens_bodies,
+                                                 node_marks, fleet_marks, origin, size);
+    }
     // BL-1609: fleets and their transit segments, over everything at a node.
     draw_circum_fleets(dl, fleet_marks, hovered_fleet_id, state.selected_entity);
 

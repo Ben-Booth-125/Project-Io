@@ -118,11 +118,15 @@ void draw_overlay_controls(ui_state& ui, float x, float top_y, float w)
         overlay_mode::throughput,  overlay_mode::trade_flow,
         overlay_mode::nations };
 
+    // BL-1796 (space lenses rework; LENSES.md § The space rungs' answers): each
+    // space-rung row is the lenses that draw a visible answer there
+    // (`space_lens_on_rung`, space_lenses.cpp); a lens with none leaves the row.
     static constexpr overlay_mode circumplanetary_modes[] = {
-        overlay_mode::market, overlay_mode::scarcity, overlay_mode::supply };
+        overlay_mode::market, overlay_mode::scarcity, overlay_mode::supply, overlay_mode::reach };
 
     static constexpr overlay_mode solar_modes[] = {
-        overlay_mode::supply, overlay_mode::reach, overlay_mode::supply_routes };
+        overlay_mode::market, overlay_mode::scarcity, overlay_mode::supply,
+        overlay_mode::reach,  overlay_mode::supply_routes };
 
     const overlay_mode* modes_begin = planetary_modes;
     std::size_t         modes_count = std::size(planetary_modes);
@@ -186,7 +190,13 @@ void draw_overlay_controls(ui_state& ui, float x, float top_y, float w)
         draw_lens_icon(dl, m, rmin, rmax, active ? palette::selection : palette::neutral);
 
         if (hovered)
-            ImGui::SetTooltip("%s", overlay_mode_name(m));
+        {
+            // BL-1796: on a space rung Reach answers comms coverage, not the
+            // Planetary trade-network key its name describes.
+            const bool space = ui.primary_level != canvas_level::planetary;
+            ImGui::SetTooltip("%s", space && m == overlay_mode::reach ? "Reach (comms coverage)"
+                                                                      : overlay_mode_name(m));
+        }
         if (clicked)
             toggle_overlay(ui, m);
         ImGui::PopID();

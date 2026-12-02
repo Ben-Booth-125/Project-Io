@@ -6052,6 +6052,15 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("overlay_name", [this]() {
         return std::string{overlay_script_name(m_ui.overlay)};
     });
+    // BL-1796 (space lenses rework): the armed lens and how many marks it drew on
+    // the space rung's last primary frame (0 where it has no answer). Counts only.
+    v.set_function("space_lens", [this](sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        sol::table out = lua.create_table();
+        out["lens"]  = std::string{overlay_script_name(m_ui.overlay)};
+        out["marks"] = m_ui.space_lens_marks;
+        return out;
+    });
 
     // BL-1222: what the Trade-flow lens drew on the last Planetary frame — arrows,
     // refusal markers, and the held corporation's passes it read — so a script

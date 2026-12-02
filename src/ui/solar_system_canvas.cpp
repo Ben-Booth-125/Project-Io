@@ -4,6 +4,7 @@
 #include "highlight.hpp"
 #include "icons.hpp"
 #include "presentation.hpp"
+#include "space_lenses.hpp" // BL-1796: the space rungs' lens answers
 
 #include <algorithm>
 #include <cmath>
@@ -384,6 +385,23 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         }
     }
 
+    // BL-1796 (space lenses rework): the active lens's answer on this rung, over
+    // the bodies and lanes, under the fleets. Primary view only.
+    if (apply_view)
+    {
+        std::vector<space_lens_body> lens_bodies;
+        lens_bodies.reserve(body_ids.size());
+        for (entity_id id : body_ids)
+        {
+            const body_component& body = w.bodies.at(id);
+            if (body.type == body_type::star)
+                continue;
+            lens_bodies.push_back({ id, to_screen(body_world(id, body_world)),
+                                    std::max(2.0f, style_for(body.type).base_radius * element_scale) });
+        }
+        state.space_lens_marks = draw_space_lens(dl, w, state, canvas_level::solar, lens_bodies, {},
+                                                 fleet_marks, origin, size);
+    }
     // BL-1609: the fleets, over the bodies and lanes.
     draw_circum_fleets(dl, fleet_marks, hovered_fleet_id, state.selected_entity);
 
