@@ -107,40 +107,23 @@ std::vector<circum_asset_mark> layout_circum_assets(const world& w,
         if (here.empty())
             continue;
 
-        if (nm.ring_r > 0.0f)
+        // BL-1795 (space assets orbit): every mark rides its node's orbit - the
+        // ring, or a diamond's halo - and advances along it with the date
+        // (`circum_node_mark::phase`), as a moon does. The marks keep their order
+        // and spacing along the orbit: from the low orbit's right equator walking
+        // down, the high orbit's left, a diamond's foot; the whole run turns.
+        constexpr float k_pi = 3.14159265f;
+        const bool  low  = nm.node.kind == orbital_node_kind::low_orbit;
+        const bool  ring = nm.ring_r > 0.0f;
+        const float th0  = ring ? (low ? 0.0f : k_pi) : 0.5f * k_pi;
+        const float sgn  = ring && !low ? -1.0f : 1.0f;
+        const float r    = std::max(1.0f, nm.orbit_r);
+        float       arc  = 0.0f; // px walked along the orbit
+        for (std::size_t i = 0; i < here.size(); ++i)
         {
-            // Down the ring's side from its equator: the low orbit's right, the
-            // high orbit's left (the pip rows ride the top, the labels the foot).
-            const bool  low  = nm.node.kind == orbital_node_kind::low_orbit;
-            const float sgn  = low ? 1.0f : -1.0f;
-            float       arc  = 0.0f; // px walked along the ring
-            for (std::size_t i = 0; i < here.size(); ++i)
-            {
-                const float hw = mark_half_width(here[i]);
-                if (i > 0)
-                    arc += mark_half_width(here[i - 1]) + k_gap + hw;
-                const float th = arc / nm.ring_r;
-                here[i].pos = { nm.pos.x + sgn * std::cos(th) * nm.ring_r,
-                                nm.pos.y + std::sin(th) * nm.ring_r };
-            }
-        }
-        else
-        {
-            // A row centred below the diamond.
-            float total = 0.0f, tallest = 0.0f;
-            for (std::size_t i = 0; i < here.size(); ++i)
-            {
-                total  += 2.0f * mark_half_width(here[i]) + (i > 0 ? k_gap : 0.0f);
-                tallest = std::max(tallest, here[i].r);
-            }
-            float x = nm.pos.x - total * 0.5f;
-            const float y = nm.pos.y + 5.0f + 3.0f + tallest;
-            for (circum_asset_mark& m : here)
-            {
-                const float hw = mark_half_width(m);
-                m.pos = { x + hw, y };
-                x += 2.0f * hw + k_gap;
-            }
+            if (i > 0)
+                arc += mark_half_width(here[i - 1]) + k_gap + mark_half_width(here[i]);
+            here[i].pos = circum_orbit_point(nm, th0 + sgn * arc / r);
         }
         out.insert(out.end(), here.begin(), here.end());
     }
@@ -333,7 +316,9 @@ void draw_space_asset_summary(const world& w, entity_id id)
         }
         const int room = std::max(0, st->width() * st->height() - 1);
         ImGui::Text("Modules: %d of %d (%dx%d grid)", modules, room, st->width(), st->height());
-        ImGui::Text("Crew: %d", crew);
+        // BL-1793 (rival station incognito): a rival's crew is not shown.
+        if (a->owner == player_nation(w))
+            ImGui::Text("Crew: %d", crew);
     }
     else
     {

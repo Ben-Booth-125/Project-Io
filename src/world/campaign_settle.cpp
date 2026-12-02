@@ -200,6 +200,7 @@ settle_tick_result run_settle_tick(world& w, const recipe_registry& live_reg, in
             // balance they moved, so they go with it (recorded on the grant line above).
             nc.research_unbooked = 0.0;
             nc.upkeep_unbooked   = 0.0;
+            nc.space_unbooked    = 0.0; // BL-1802: the space part goes with it
             nc.refund_unbooked   = 0.0f;
             nc.refund_opening    = 0.0f;
         }

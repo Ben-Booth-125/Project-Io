@@ -12,6 +12,7 @@
 #include "charts.hpp"
 #include "circum_assets.hpp"   // BL-1590: the satellite/station card
 #include "circum_units.hpp"    // BL-1609: the space-unit card
+#include "space_ledger.hpp"     // BL-1792: the station element
 #include "construction_panel.hpp" // building_group_name - the aim of the open-in-ledger button
 #include "diplomacy_ledger.hpp"   // open_declaration - the front card's Answer door
 #include "world/war.hpp"          // war_between - the front card's unanswered war; at_war, truce_between
@@ -5986,7 +5987,11 @@ void draw_selection_content(world& w, const recipe_registry& reg,
     // BL-1534: so does a SHIP (ship_card.hpp).
     if (kind == selection_kind::ship && draw_ship_selection(w, reg, ui))
         return;
-    // BL-1590: a satellite or station draws the shared space-asset summary.
+    // BL-1792: a station draws the station element, where it is managed; BL-1793: a
+    // rival's station or satellite, its incognito frame.
+    if (kind == selection_kind::space_asset && draw_station_selection(w, reg, ui))
+        return;
+    // BL-1590: the player's own satellite draws the shared space-asset summary.
     if (kind == selection_kind::space_asset && draw_space_asset_selection(w, ui))
         return;
     // BL-1609: a space unit draws the shared space-unit summary and its orders.

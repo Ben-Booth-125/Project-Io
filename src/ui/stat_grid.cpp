@@ -7,6 +7,8 @@
 #include "world/unit_roster.hpp" // BL-1748: element nouns, personnel
 #include "world/air_combat.hpp" // wing_stats, wing_class
 #include "world/logistics.hpp" // road_edge_neighbour: a sighting is one hex
+#include "world/offworld_base.hpp" // space_unit_colonists: a Lander's colonists aboard
+#include "world/space_units.hpp" // BL-1794: the space fleet's bands
 
 #include <algorithm>
 #include <cfloat>
@@ -27,6 +29,7 @@ enum class fmt_kind
     whole,   ///< An integer as is.
     permille, ///< Per-mille, printed as a whole percentage.
     days,    ///< Days, one decimal where it has one.
+    tenths,  ///< One decimal always (a delta-v budget).
 };
 
 /// What a stat is: its glyph, its tooltip, how it prints, its bar colour (0 = none).
@@ -78,6 +81,17 @@ const spec k_sea_speed  {stat_glyph::speed, "Speed", "Days to sail one tile.", f
 const spec k_sea_range  {stat_glyph::range, "Range", "Tiles over water from an own port to the farthest zone it can be given.", fmt_kind::whole, 0};
 const spec k_sea_cap    {stat_glyph::capacity, "Capacity", "Land units it carries.", fmt_kind::whole, 0};
 
+// The space-unit stats (SPACE_FLEETS.md § Thrust - the delta-v budget; SELECTION.md
+// § The space-unit element). No glyph of their own: each borrows the nearest land or
+// sea glyph - delta-v the reach rings, propellant the supply pair, the hold the deck boxes.
+const spec k_sp_hull  {stat_glyph::hp, "Hull", "Hull points. At none the unit is lost.", fmt_kind::whole, palette::unit_hp};
+const spec k_sp_dv    {stat_glyph::range, "\xE2\x88\x86v budget", "The delta-v the propellant aboard still buys. Every move spends it; a station or a pad restores it.", fmt_kind::tenths, palette::unit_readiness};
+const spec k_sp_prop  {stat_glyph::supply, "Propellant", "Propellant aboard, against the tank.", fmt_kind::whole, palette::unit_supply};
+const spec k_sp_fire  {stat_glyph::soft_attack, "Firepower", "Damage the unit lands in a space battle.", fmt_kind::whole, 0};
+const spec k_sp_armour{stat_glyph::defence, "Armour", "Damage the unit turns aside in a space battle.", fmt_kind::whole, 0};
+const spec k_sp_cargo {stat_glyph::capacity, "Cargo", "Cargo aboard, against the hold.", fmt_kind::whole, 0};
+const spec k_sp_berths{stat_glyph::capacity, "Colonists", "Colonists aboard, in thousands, a berth each.", fmt_kind::whole, 0};
+
 std::string fmt_value(fmt_kind f, double v)
 {
     char buf[32];
@@ -85,6 +99,7 @@ std::string fmt_value(fmt_kind f, double v)
     {
         case fmt_kind::permille: std::snprintf(buf, sizeof buf, "%d%%", static_cast<int>(std::lround(v / 10.0))); break;
         case fmt_kind::days:     std::snprintf(buf, sizeof buf, "%.3g d", v); break;
+        case fmt_kind::tenths:   std::snprintf(buf, sizeof buf, "%.1f", v); break;
         case fmt_kind::whole:
         default:                 std::snprintf(buf, sizeof buf, "%d", static_cast<int>(std::lround(v))); break;
     }
@@ -164,6 +179,7 @@ stat_cell group_cell(const spec& s, const acc& a, const char* why_none)
         char b[24];
         if (s.fmt == fmt_kind::permille) std::snprintf(b, sizeof b, "%d", static_cast<int>(std::lround(v / 10.0)));
         else if (s.fmt == fmt_kind::days) std::snprintf(b, sizeof b, "%.3g", v);
+        else if (s.fmt == fmt_kind::tenths) std::snprintf(b, sizeof b, "%.1f", v);
         else std::snprintf(b, sizeof b, "%d", static_cast<int>(std::lround(v)));
         return std::string(b);
     };
@@ -607,6 +623,48 @@ stat_bands air_design_stat_bands(const air_combat_stats& shown, const air_combat
                               design_cell(k_air_strat, shown.strategic, live.strategic)}});
     out.push_back({"Field", {design_cell(k_air_recon, shown.recon, live.recon),
                              design_cell(k_air_range, shown.range, live.range)}});
+    return out;
+}
+
+stat_bands space_fleet_stat_bands(const world& w, const std::vector<entity_id>& fleet)
+{
+    // A space unit's numbers are shown for every owner, as its hover card shows them
+    // (SELECTION.md § The space-unit element: the shared space-unit summary).
+    acc hull, dv, prop, fire, armour, cargo, berths;
+    for (const entity_id id : fleet)
+    {
+        const auto it = w.space_units.find(id);
+        if (it == w.space_units.end())
+            continue;
+        const space_unit& u = it->second;
+        const space_design_stats st = evaluate_space_design(u.hull, u.design);
+        const float max_hp = space_unit_max_hull_points(u);
+        hull.add(u.hull_points, max_hp > 0.0f ? u.hull_points / max_hp : 0.0);
+        const float left = space_unit_dv_remaining(u);
+        dv.add(left, st.dv_capacity > 0.0f ? left / st.dv_capacity : 0.0);
+        prop.add(u.propellant, st.tank > 0.0f ? u.propellant / st.tank : 0.0);
+        if (st.firepower > 0.0f || st.armour > 0.0f)
+        {
+            fire.add(st.firepower);
+            armour.add(st.armour);
+        }
+        if (st.cargo > 0.0f)
+            cargo.add(u.cargo);
+        if (st.passengers > 0)
+            berths.add(static_cast<double>(space_unit_colonists(w, id)));
+    }
+    stat_bands out;
+    out.push_back({"Condition", {group_cell(k_sp_hull, hull, k_dash), group_cell(k_sp_dv, dv, k_dash),
+                                 group_cell(k_sp_prop, prop, k_dash)}});
+    if (fire.n > 0)
+        out.push_back({"Combat", {group_cell(k_sp_fire, fire, k_dash), group_cell(k_sp_armour, armour, k_dash)}});
+    std::vector<stat_cell> hold;
+    if (cargo.n > 0)
+        hold.push_back(group_cell(k_sp_cargo, cargo, k_dash));
+    if (berths.n > 0)
+        hold.push_back(group_cell(k_sp_berths, berths, k_dash));
+    if (!hold.empty())
+        out.push_back({"Hold", std::move(hold)});
     return out;
 }
 

@@ -34,6 +34,7 @@
 #include "world/space_command.hpp" // apply_space_command — the Space ledger's presses
 #include "ui/unit_art.hpp"        // the unit designer's class art, loaded once
 #include "ui/unit_designer.hpp"   // the full-canvas unit designer
+#include "ui/space_design_canvas.hpp" // BL-1799: the full-canvas space design canvas
 #include "ui/wing_card.hpp"       // BL-1450: reset_wing_ui beside reset_unit_designer
 #include "ui/ship_card.hpp"       // BL-1534: reset_ship_ui, ship_order_answer
 #include "ui/missile_panel.hpp"   // BL-1431: missile_order_answer
@@ -3247,6 +3248,10 @@ void app::render()
     // air class (BL-1450: the same designer on airframe / armament / avionics), as
     // `set_air_design`.
     ui::draw_unit_designer(m_world, m_registry, m_ui);
+    // The space design canvas (BL-1799; military.md § The space design canvas): the
+    // same full-canvas rung, opened by the Space rows of Recruit and Design. Its Save
+    // queues `set_unit_design` on m_ui.space.pending, sent below with the space presses.
+    ui::draw_space_design_canvas(m_world, m_registry, m_ui);
     {
         // Budget ledger (BL-171): profit chart reads the income/expenditure series;
         // the rank table's change column reads the ranking from a year (12 monthly ticks) back.
@@ -4265,7 +4270,7 @@ void app::render()
 
     // Space presses (ledgers/space.md): every launch, station, template and
     // satellite order through the near-space seam an agent's command takes —
-    // validated whole, queued as a pending order outside comms coverage. A
+    // validated whole and applied at once (signal delay is retired, NR-1284). A
     // spectator issues nothing. The answer is the ledger's message line.
     for (const space_command& cmd : m_ui.space.pending)
     {

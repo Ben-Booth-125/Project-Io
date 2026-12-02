@@ -610,11 +610,6 @@ struct economy_report
     /// completed, and the modules working or stopped by a budget shortfall.
     station_step_report stations;
 
-    /// BL-1587 / BL-1588 (space_command.hpp): the pending near-space orders this
-    /// quarter's signal reached — applied, or dropped as no longer legal (each
-    /// dropped order's id and why).
-    space_orders_report space_orders;
-
     /// What the space-effects step did this quarter (BL-1584 / BL-1586;
     /// space_effects.hpp): rations bought or a station starved, RP earned in
     /// coverage, factory lots, regions mapped from orbit.

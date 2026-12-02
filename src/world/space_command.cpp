@@ -2,7 +2,6 @@
 
 #include "recipe_registry.hpp"
 #include "space_bombard.hpp" // BL-1609: order_space_bombard
-#include "space_coverage.hpp"
 #include "space_units.hpp"   // BL-1609: the space-unit verbs
 #include "world.hpp"
 
@@ -104,16 +103,7 @@ space_command_outcome from_unit_op(const space_unit_op& op, entity_id unit)
     return o;
 }
 
-/// The node an order acts at, for coverage: the station's, or the satellite's.
-orbital_node target_node(const world& w, const space_command& c)
-{
-    const space_verb v = static_cast<space_verb>(c.verb);
-    if (v == space_verb::retask_satellite || v == space_verb::move_satellite)
-        return w.space_assets.at(c.subject).node;
-    return w.stations.at(c.subject).node;
-}
-
-/// Apply a VALIDATED command now (no coverage check).
+/// Apply a VALIDATED command now.
 space_command_outcome execute(world& w, const recipe_registry& reg, const space_command& c)
 {
     const space_asset_params sp  = launch_params(reg);
@@ -400,58 +390,6 @@ space_command_outcome apply_space_command(world& w, const recipe_registry& reg, 
     o.result = validate_space_command(w, c);
     if (o.result != space_command_result::applied)
         return o;
-    const space_verb v = static_cast<space_verb>(c.verb);
-    // BL-1787: a satellite holds its orbit, so a move is refused now, never queued
-    // to be refused later. (A move queued in an old save is dropped as it lands.)
-    if (v == space_verb::move_satellite)
-        return execute(w, reg, c);
-    if (space_verb_delayed(v) && !space_node_covered(w, c.nation, target_node(w, c)))
-    {
-        if (w.space_orders.size() >= k_space_orders_max || w.next_space_order_id == UINT32_MAX)
-        {
-            o.result = space_command_result::rejected_queue_full;
-            return o;
-        }
-        space_order ord;
-        ord.id       = w.next_space_order_id++;
-        ord.due_tick = w.current_econ_tick + 1;
-        ord.cmd      = c;
-        o.order_id   = ord.id;
-        w.space_orders.push_back(std::move(ord));
-        o.result = space_command_result::queued;
-        return o;
-    }
+    // NR-1284: signal delay is retired — every order applies at once.
     return execute(w, reg, c);
-}
-
-void run_space_orders(world& w, const recipe_registry& reg, int econ_tick, space_orders_report* out)
-{
-    space_orders_report r;
-    if (!w.space_orders.empty())
-    {
-        std::vector<space_order> pending = std::move(w.space_orders);
-        w.space_orders.clear();
-        for (space_order& ord : pending) // stored order: ids ascend
-        {
-            if (ord.due_tick > econ_tick)
-            {
-                w.space_orders.push_back(std::move(ord));
-                continue;
-            }
-            // Re-validated as it lands: the station may be gone, the slot filled.
-            space_command_outcome o;
-            o.result = validate_space_command(w, ord.cmd);
-            if (o.result == space_command_result::applied)
-                o = execute(w, reg, ord.cmd);
-            if (o.result == space_command_result::applied)
-                ++r.applied;
-            else
-            {
-                ++r.dropped;
-                r.dropped_orders.emplace_back(ord.id, o);
-            }
-        }
-    }
-    if (out != nullptr)
-        *out = std::move(r);
 }

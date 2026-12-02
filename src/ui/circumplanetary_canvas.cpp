@@ -8,6 +8,7 @@
 #include "highlight.hpp"
 #include "nav_pane.hpp"
 #include "presentation.hpp"
+#include "space_lenses.hpp" // BL-1796: the space rungs' lens answers
 
 #include <algorithm>
 #include <cmath>
@@ -219,6 +220,14 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         // for a row of assets under them.
         circum_frame f{view_origin, zoom, scale};
         f.safe_bottom = origin.y + size.y - selection_band_height(size.x, size.y) - 28.0f;
+        // BL-1795 (space assets orbit): satellites, stations and idle fleets ride
+        // their node's orbit at a phase that is a pure function of the sim date:
+        // the world's day tick, plus the fraction of today the continuous sim clock
+        // has run (the app mirrors both each frame; a harness that steps days moves
+        // the tick alone, and its clock reads no fraction). No frame-time state.
+        const double day  = static_cast<double>(w.current_day_tick);
+        const double frac = state.sim_now_days - day;
+        f.days = day + ((frac >= 0.0 && frac <= 1.0) ? frac : 0.0);
         node_marks  = layout_circum_nodes(w, anchor, moons, radii, f);
         asset_marks = layout_circum_assets(w, node_marks);
         state.circum_nodes_drawn.clear();
@@ -331,6 +340,17 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
     draw_circum_debris(dl, debris_marks);
     // Satellites and stations at their nodes: over the node marks.
     draw_circum_assets(dl, asset_marks, hovered_asset_id, state.selected_entity);
+    // BL-1796 (space lenses rework): the active lens's answer on this rung, over
+    // the bodies and node marks, under the fleets. Primary view only.
+    if (apply_view)
+    {
+        std::vector<space_lens_body> lens_bodies;
+        lens_bodies.reserve(draw_list.size());
+        for (const auto& [id, is_anchor] : draw_list)
+            lens_bodies.push_back({ id, to_screen(local_pos(id, is_anchor)), body_radius(id, is_anchor) });
+        state.space_lens_marks = draw_space_lens(dl, w, state, canvas_level::circumplanetary, lens_bodies,
+                                                 node_marks, fleet_marks, origin, size);
+    }
     // BL-1609: fleets and their transit segments, over everything at a node.
     draw_circum_fleets(dl, fleet_marks, hovered_fleet_id, state.selected_entity);
 

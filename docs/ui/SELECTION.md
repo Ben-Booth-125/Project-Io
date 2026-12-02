@@ -744,7 +744,8 @@ than one — a row per unit, a press on which selects that unit instead.
 NR-1282; BL-1794 (fleet selection element)). § The army group element is its model:
 
 1. **Header** — the lead unit's hull and the fleet's owner, `N ships`, the node or the transit, then
-   Merge, Split off and 'go to'.
+   'go to'. A space fleet is one owner's units at one node, not a stored group, so it has no Merge
+   or Split off: ships at a node are one fleet, and moving the ticked ships splits them off.
 2. **The counter column and the fleet's stat grid** — the fleet mark drawn large, then each stat as
    the fleet's mean with its range beneath.
 3. **One row per ship**, each with a tick box, its hull, its Δv budget as a bar against a full tank,
@@ -760,8 +761,8 @@ the band's height rather than what the summary leaves below it.
 
 - **Move** is a toggle. Lit, it lists every node the unit can be sent to with the path's Δv and
   days, cheapest burn first, greyed where the budget cannot pay. Picking a row (a toggle again) shows **"Move costs Δv
-  x of y"** against the budget before **Confirm move** sends it. **Whole fleet** sends every unit of
-  the fleet, held to the weakest budget.
+  x of y"** against the budget before **Confirm move** sends it. With no ship ticked it sends every
+  unit of the fleet, held to the weakest budget; ticked ships are held to the weakest of theirs.
 - **Dock** berths it at the player's station at its node; **Undock** releases it.
 - **Refuel** fills the tanks where SPACE_FLEETS.md § Thrust allows.
 - **Bombard** is a toggle, open only to a unit with an orbital-missile armament in a low orbit. Lit,

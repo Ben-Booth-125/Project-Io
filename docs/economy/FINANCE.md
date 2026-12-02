@@ -299,7 +299,7 @@ profitability, updated each month with company balance sheets."*
 |---|---|
 | `income` / `expenditure` | the budget breakdown — the market cash flows from `clear_markets` |
 | `maintenance` / `wages` | the budget breakdown — summed `compute_building_opex` |
-| `upkeep` | the standing costs: the garrison's pay and each space asset's monthly upkeep since the last return, booked on the next one (Ben, 2026-11-07). A debit paid in the nation step after the return is written, booked as `research` is |
+| `upkeep` | the standing costs: the garrison's pay and every space charge since the last return - each space asset's and space unit's monthly upkeep, a station's life-support rations and a Fuel depot's fill (BL-1802, space upkeep booked) - booked on the next one (Ben, 2026-11-07). A debit paid in the nation step after the return is written, booked as `research` is |
 | `taxes` | the tier's share of the month's wages, returned to the treasury (`NATIONS.md` § Taxes and Discontent) |
 | `research` | Credits spent buying research since the last return. Research is free (Ben, 2026-11-13; `RESEARCH.md` § Research points), so the field is zero; it keeps its slot in the saved record |
 | `refunds` | Credits refunded to the nation since its last return, booked on the next one — a cancelled construction. A credit: `net` = the flows **+ refunds**, and the return's opening is taken from before the refund so it still telescopes |
@@ -343,7 +343,7 @@ writes it, so the record is a pure downstream observation of the loop and cannot
 
 The money loop is not the only thing that moves a treasury in a month. A return records
 `apply_budget`, and books the three figures above that land elsewhere: its `net` is the treasury's
-movement **across that call**, plus the refund, less the research, garrison pay and space upkeep paid
+movement **across that call**, plus the refund, less the research, garrison pay and space charges paid
 since the last return. Every other debit or credit lands elsewhere in the tick and appears in **no** return:
 
 - **Construction** — the build press's charge: the site's whole flat credit cost, paid once at
@@ -403,11 +403,11 @@ an idle producer leaving the shelf is what clears a glut.
 - **Budget ledger** — the itemised flow breakdown, the player's nation only
   (`src/ui/balance_ledger.cpp`, `economy_panel.cpp`).
 - **Nation overview** — the Balance card's two bars, earnings against expenses, one segment per
-  flow of the return. **Space** is its own expense line (BL-1790, space upkeep line): the monthly
-  upkeep of the nation's satellites, rovers and crewed missions, and of its stations' cores and
-  modules, which the return books inside `upkeep`. The bar draws it apart and takes it out of
-  Upkeep, which then reads as the garrison's pay, so the column still totals. Its hover card lists
-  each class's monthly sum, and names what the nation's space units pay.
+  flow of the return. **Space** is its own expense line (BL-1790, space upkeep line): every space
+  charge the return books inside `upkeep` - the monthly upkeep of the nation's satellites, rovers,
+  crewed missions, stations' cores and modules and space units, and the rations and depot
+  propellant its stations buy. The bar draws it apart and takes it out of Upkeep, which then reads
+  as the garrison's pay, so the column still totals. Its hover card lists each class's monthly sum.
 - **Header** — the RUNWAY read ("how long until the treasury runs dry", BL-177 runway) shows only
   while the net is negative — a growing treasury has no runway to run out. See `docs/ui/HEADER.md`.
 - **Per-building profitability** — unit economics per building via

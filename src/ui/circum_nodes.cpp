@@ -65,6 +65,41 @@ std::vector<entity_id> slot_holders(const world& w, orbital_node n)
 
 } // namespace
 
+float circum_orbit_phase(orbital_node n, double days)
+{
+    constexpr double two_pi = 6.283185307179586;
+    double period = 0.0;
+    switch (n.kind)
+    {
+        case orbital_node_kind::surface:    return 0.0f;
+        case orbital_node_kind::low_orbit:  period = k_circum_low_period_days;  break;
+        case orbital_node_kind::high_orbit: period = k_circum_high_period_days; break;
+        case orbital_node_kind::l1:
+        case orbital_node_kind::l2:
+        case orbital_node_kind::l4:
+        case orbital_node_kind::l5:         period = k_circum_halo_period_days; break;
+    }
+    if (period <= 0.0)
+        return 0.0f;
+    // The start angle: the body id walked by the golden angle, plus a step per
+    // kind, so a body's two rings and its neighbours' rings never turn in step.
+    const double start = static_cast<double>(n.body) * 2.399963229728653
+                       + static_cast<double>(static_cast<int>(n.kind)) * 1.1;
+    const double d     = std::isfinite(days) ? std::max(0.0, days) : 0.0;
+    double a = std::fmod(start + two_pi * (std::fmod(d, period) / period), two_pi);
+    if (a < 0.0)
+        a += two_pi;
+    return static_cast<float>(a);
+}
+
+ImVec2 circum_orbit_point(const circum_node_mark& m, float th)
+{
+    // Screen y runs down, so SUBTRACTING the phase turns the point
+    // counter-clockwise on screen - the way the moons' orbits run.
+    const float a = th - m.phase;
+    return { m.pos.x + std::cos(a) * m.orbit_r, m.pos.y + std::sin(a) * m.orbit_r };
+}
+
 std::string orbital_node_display_name(const world& w, orbital_node n)
 {
     const auto it = w.bodies.find(n.body);
@@ -115,6 +150,8 @@ std::vector<circum_node_mark> layout_circum_nodes(const world& w, entity_id anch
             // orbit's left, so the two rows never share a run of the canvas.
             m.pip_dir   = i == 0 ? 1.0f : -1.0f;
             m.pip_start = { pos.x + m.pip_dir * (k_pip_gap + k_pip_r), pos.y - radii[i] };
+            m.orbit_r   = radii[i];                       // BL-1795: occupants ride the ring
+            m.phase     = circum_orbit_phase(m.node, f.days);
             out.push_back(m);
         }
     };
@@ -165,6 +202,8 @@ std::vector<circum_node_mark> layout_circum_nodes(const world& w, entity_id anch
             m.holders   = slot_holders(w, m.node);
             m.pip_dir   = 1.0f;
             m.pip_start = { m.pos.x + k_diamond_r + k_pip_gap + k_pip_r, m.pos.y };
+            m.orbit_r   = k_circum_halo_r;                // BL-1795: occupants ride a halo
+            m.phase     = circum_orbit_phase(m.node, f.days);
             out.push_back(m);
         }
     }

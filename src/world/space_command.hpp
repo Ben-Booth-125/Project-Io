@@ -16,10 +16,10 @@ struct world;
 class recipe_registry;
 
 // ---------------------------------------------------------------------------
-// The near-space command seam (BL-1588) and the signal-delay order queue (BL-1587)
+// The near-space command seam (BL-1588)
 // ---------------------------------------------------------------------------
 // docs/economy/SPACE_ASSETS.md § Launching, § Satellites, § Space stations,
-// § Signal delay. Every near-space verb a NATION issues, as one record:
+// § Comms coverage. Every near-space verb a NATION issues, as one record:
 // launch, found a station, fit / remove / refit a module, apply / save / delete
 // a template, upgrade a station, retask or move a satellite.
 //
@@ -37,21 +37,12 @@ class recipe_registry;
 // a layout against its level's grid. A violation rejects the WHOLE command and
 // mutates nothing. Which nation a session may act as is the transport's call.
 //
-// SIGNAL DELAY. An order to a station or a satellite whose node is NOT in the
-// nation's comms coverage (`space_node_covered`, space_coverage.hpp) is stored
-// as a PENDING ORDER — validated now, `queued` returned, the world otherwise
-// untouched — and applied at the next econ tick's nation step
-// (`run_space_orders`), where it is RE-VALIDATED and dropped, reported, if no
-// longer legal. Inside coverage it applies at once. The delayed verbs are fit,
-// remove, refit, apply template, upgrade, retask and move. A launch or a station
-// founded from the home surface is never delayed (the ground stations see the
-// pad), and templates are the nation's own records on the ground.
-//
-// THE QUEUE IS SAVED (world_save.cpp, v82) in issue order, each order with its
-// due tick. DETERMINISM: a std::vector walked in stored order; ids ascend.
+// ORDERS TAKE EFFECT AT ONCE (Ben, 2026-12-02, NR-1284; SPACE_ASSETS.md
+// § Comms coverage): signal delay is retired whole. No verb waits for a signal,
+// so there is no order queue; coverage gates only reach (space_coverage.hpp).
 // ---------------------------------------------------------------------------
 
-/// The verbs. Append-only: the value is written to the save (a pending order).
+/// The verbs. Append-only: the value travels on the wire.
 enum class space_verb : uint8_t
 {
     launch           = 0,  ///< cls (satellite / rover / crewed_mission), role (satellites), node.
@@ -69,9 +60,7 @@ enum class space_verb : uint8_t
     found_base       = 11, ///< subject = the TILE the base is founded on (offworld_base.hpp).
     embark_colonists = 12, ///< subject = the nation's Lander, slot = colonists (thousands) to board.
     // ---- BL-1609 (fleet UI): the space-unit verbs (space_units.hpp, space_bombard.hpp),
-    // appended. NONE is delayed: a unit order is not a near-space asset order
-    // (SPACE_ASSETS.md § Signal delay names stations and satellites), so none is ever
-    // queued — and the save reader refuses a queued verb that is not delayed.
+    // appended.
     set_unit_design  = 13, ///< cls = space_hull, design.
     raise_unit       = 14, ///< cls = space_hull; at a pad: node_body = the body; at a shipyard: subject = station.
     move_unit        = 15, ///< subject = unit, node = destination.
@@ -87,24 +76,6 @@ inline constexpr uint8_t space_verb_count = static_cast<uint8_t>(space_verb::bom
 inline bool space_verb_is_unit(space_verb v)
 {
     return static_cast<uint8_t>(v) >= static_cast<uint8_t>(space_verb::set_unit_design);
-}
-
-/// Does @p v wait for a signal outside coverage?
-inline bool space_verb_delayed(space_verb v)
-{
-    switch (v)
-    {
-        case space_verb::fit_module:
-        case space_verb::remove_module:
-        case space_verb::refit_module:
-        case space_verb::apply_template:
-        case space_verb::upgrade_station:
-        case space_verb::retask_satellite:
-        case space_verb::move_satellite:
-            return true;
-        default:
-            return false;
-    }
 }
 
 /// One command. Unused fields stay at their defaults. Enums are RAW bytes
@@ -123,34 +94,21 @@ struct space_command
     uint8_t   module    = k_no_station_module;   ///< fit: a station_module_kind.
     std::string      name;                       ///< apply / save / delete template.
     station_template layout;                     ///< save_template.
-    // ---- BL-1609: the space-unit verbs' fields. Never saved: no unit verb is queued.
+    // ---- BL-1609: the space-unit verbs' fields.
     std::array<uint8_t, 6> design{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}; ///< set_unit_design: an item id per slot kind, 0xFF none.
     uint32_t  target      = 0;                   ///< dock: a station; bombard: a building or province id.
     uint8_t   target_kind = 0;                   ///< bombard: a space_bombard_target.
     bool      clear       = false;               ///< bombard: lift the unit's standing order.
 };
 
-/// A command waiting for a signal. SERIALISED (v82).
-struct space_order
-{
-    uint32_t      id       = 0;  ///< Ascending from `world::next_space_order_id`.
-    int32_t       due_tick = 0;  ///< The econ tick whose nation step applies it.
-    space_command cmd;
-};
-
-/// The ceiling on the whole queue (a runaway issuer cannot grow the save).
-inline constexpr std::size_t k_space_orders_max = 4096;
-
 /// What a command did.
 enum class space_command_result : uint8_t
 {
     applied = 0,
-    queued,                  ///< Outside coverage: stored as a pending order (`order_id`).
     rejected_invalid,        ///< A field out of its domain (see the file comment).
     rejected_unknown_nation,
     rejected_not_owner,      ///< The station or satellite is another nation's.
     rejected_refused,        ///< The verb itself refused (see `launch` / `station` / `satellite`).
-    rejected_queue_full,     ///< The pending-order queue is at `k_space_orders_max`.
 };
 
 struct space_command_outcome
@@ -161,7 +119,6 @@ struct space_command_outcome
     satellite_order_result satellite = satellite_order_result::rejected_invalid; ///< retask / move.
     entity_id              asset     = null_entity; ///< The asset launched / moved / retasked.
     entity_id              station_id = null_entity; ///< The station acted on or founded.
-    uint32_t               order_id  = 0;           ///< When queued.
     int                    fitted    = 0;           ///< apply_template: slots launched into.
     int                    skipped   = 0;           ///< apply_template: slots skipped.
     offworld_base_result   base      = offworld_base_result::rejected_invalid; ///< BL-1601: found_base / embark_colonists.
@@ -179,21 +136,5 @@ struct space_command_outcome
 /// the verb itself would succeed.
 space_command_result validate_space_command(const world& w, const space_command& c);
 
-/// THE SEAM. Validate @p c, then apply it now, or queue it when it is a delayed
-/// verb to a node outside the nation's coverage. Rejected whole otherwise.
+/// THE SEAM. Validate @p c, then apply it now. Rejected whole otherwise.
 space_command_outcome apply_space_command(world& w, const recipe_registry& reg, const space_command& c);
-
-/// What one quarter's queue did — reported, never stored.
-struct space_orders_report
-{
-    int applied = 0;
-    int dropped = 0;
-    std::vector<std::pair<uint32_t, space_command_outcome>> dropped_orders; ///< (order id, why), stored order.
-};
-
-/// The queue's quarter, inside the nation step BEFORE the space-asset step: every
-/// pending order due at or before @p econ_tick is re-validated and applied, or
-/// dropped and reported; both leave the queue. Stored order. An empty queue does
-/// nothing at all.
-void run_space_orders(world& w, const recipe_registry& reg, int econ_tick,
-                      space_orders_report* out = nullptr);

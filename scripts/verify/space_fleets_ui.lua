@@ -81,6 +81,45 @@ verify.expect(press.move ~= nil and press.dock ~= nil and press.refuel ~= nil an
     "the card carries Move, Dock, Refuel and Bombard")
 if press.dock ~= nil then verify.expect(not press.dock.enabled, "Dock is off with no station of the player's here") end
 
+-- ── BL-1794 (fleet selection element): the army group element's frame ──
+print(string.format("space_fleets_ui: fleet card %s, %d ship rows, orders on %d",
+    tostring(card.fleet_view), #card.ships, card.subjects or 0))
+verify.expect(card.fleet_view and #card.ships == 2, "a fleet of two opens the fleet card, one row per ship")
+verify.expect(card.subjects == 2, "with none ticked the orders apply to the whole fleet")
+local grid = verify.stat_grids()["space_fleet"]
+verify.expect(grid ~= nil and #grid > 0, "the fleet card draws the fleet's stat grid")
+local row2 = card.ships[2]
+if row2 ~= nil and row2.tick_x > 0 then
+    verify.click(row2.tick_x, row2.tick_y)
+    verify.frames(2)
+    card = verify.fleet_card()
+    verify.expect(card.subjects == 1 and card.ships[2].ticked, "a ticked ship takes the orders alone")
+    verify.capture("space_fleets_ticked")
+    verify.click(row2.tick_x, row2.tick_y)
+    verify.frames(2)
+    card = verify.fleet_card()
+    verify.expect(card.subjects == 2, "unticking returns the orders to the whole fleet")
+end
+if row2 ~= nil then
+    -- A row's name is the door to that ship's card; its header leads back.
+    verify.click(row2.x, row2.y)
+    verify.frames(2)
+    card = verify.fleet_card()
+    verify.expect(not card.fleet_view and card.ship_card == row2.unit and verify.circum_selected() == row2.unit,
+        "a row's name opens that ship's card")
+    verify.capture("space_fleets_ship_card")
+    for _, p in ipairs(card.presses) do press[p.name] = p end
+    verify.expect(press.fleet_back ~= nil, "a ship's card carries the way back to its fleet")
+    if press.fleet_back ~= nil then
+        verify.click(press.fleet_back.x, press.fleet_back.y)
+        verify.frames(2)
+        card = verify.fleet_card()
+        verify.expect(card.fleet_view and verify.circum_selected() == mine.lead, "back returns to the fleet card")
+    end
+    press = {}
+    for _, p in ipairs(card.presses) do press[p.name] = p end
+end
+
 -- ── Move: armed, a destination picked, the preview, confirmed ──
 verify.click(press.move.x, press.move.y)
 verify.frames(2)
@@ -172,14 +211,71 @@ if led.open and led.tab_design_x > 0 then
             verify.click(frig.x, frig.y)
             verify.frames(2)
             d = verify.space_designs()
-            verify.expect(d.open_hull == 3 and #d.design_presses >= 1, "a hull row expands its slots in place with a Save press")
+            -- BL-1799: the row opens the space design canvas on the Frigate.
+            verify.expect(d.open_hull == 3 and d.drawn_hull == 3 and #d.design_presses >= 1,
+                          "a hull row opens the space design canvas with a Save press")
+            verify.expect(#d.hull_tabs == 5, "the canvas's hull picker lists the five hulls")
+            verify.expect(#d.slot_boxes == 4, "the Frigate draws four slots on its hull (drive, tanks, armour, armament)")
+            verify.expect(d.valid and d.dv_empty > 0 and math.abs(d.dv_laden - d.dv_empty) < 0.01,
+                          "the staged design reads live: a Frigate has no hold, so laden equals empty")
+            local drive = nil
+            for _, b in ipairs(d.slot_boxes) do if b.id == 0 then drive = b end end
+            if drive ~= nil then
+                verify.click(drive.x, drive.y)
+                verify.frames(2)
+                d = verify.space_designs()
+                verify.expect(d.slot_open == 0 and #d.module_rows >= 1, "a slot box opens its module list")
+                print(string.format("space_fleets_ui: drive list %d rows; dv empty %.1f, dry %.0f, wet %.0f, upkeep %.1f",
+                                    #d.module_rows, d.dv_empty, d.dry_mass, d.wet_mass, d.upkeep))
+            end
             verify.capture("space_fleets_designer")
+            if drive ~= nil then
+                verify.click(drive.x, drive.y)
+                verify.frames(2)
+                d = verify.space_designs()
+                verify.expect(d.slot_open == -1, "re-pressing the lit slot box folds its list (the toggle rule)")
+            end
             verify.click(frig.x, frig.y)
             verify.frames(2)
             d = verify.space_designs()
-            verify.expect(d.open_hull == -1, "re-pressing the open hull row folds it (the toggle rule)")
+            verify.expect(d.open_hull == -1, "re-pressing the open hull row closes the canvas (the toggle rule)")
         end
     end
 else
     print("space_fleets_ui: the Military ledger did not open; the designer leg is skipped")
+end
+
+-- ── BL-1800: the Military ledger's Recruit tab, Space theatre ──
+led = verify.military_ledger()
+if led.open and led.tab_recruit_x > 0 then
+    verify.click(led.tab_recruit_x, led.tab_recruit_y)
+    verify.frames(2)
+    led = verify.military_ledger()
+    local rspace = nil
+    for _, t in ipairs(led.theatre_tabs) do if t.tab == 0 and t.theatre == "space" then rspace = t end end
+    verify.expect(rspace ~= nil, "Recruit offers a Space theatre")
+    if rspace ~= nil then
+        verify.click(rspace.x, rspace.y)
+        verify.frames(2)
+        led = verify.military_ledger()
+        verify.expect(led.recruit_theatre == "space", "the Space tab switches Recruit to the space sites")
+        print(string.format("space_fleets_ui: Recruit Space lists %d sites, %d rows", led.space_sites, #led.space_raises))
+        for _, r in ipairs(led.space_raises) do
+            print(string.format("  site %-6d %s hull %d raise %s %s", r.site, r.at_station and "station" or "pad",
+                r.hull, r.enabled and "live" or "off", r.reason))
+            verify.expect(r.enabled or r.reason ~= "", "a greyed Raise names its reason")
+        end
+        if #led.space_raises > 0 then
+            local r = led.space_raises[1]
+            verify.click(r.design_x, r.design_y)
+            verify.frames(2)
+            local d = verify.space_designs()
+            verify.expect(d.open_hull == r.hull, "a row's Design press opens the space design canvas on its hull")
+            verify.click(r.design_x, r.design_y)
+            verify.frames(2)
+            d = verify.space_designs()
+            verify.expect(d.open_hull == -1, "re-pressing it closes the canvas (the toggle rule)")
+        end
+        verify.capture("space_fleets_recruit")
+    end
 end

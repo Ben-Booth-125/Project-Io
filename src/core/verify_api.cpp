@@ -80,6 +80,7 @@
 #include "ui/rail_tool.hpp"          // BL-1255: rail_player_nation
 #include "world/orbital_graph.hpp"   // BL-1590: orbital_slot_capacity - the near-space fixture
 #include "ui/circum_units.hpp"      // BL-1609: space_hull_label, the fleet reads
+#include "ui/space_design_canvas.hpp" // BL-1799: space_designer_open_hull, the canvas read
 #include "world/space_units.hpp"     // BL-1609: the space fleet fixture
 #include "world/market_clearing.hpp" // BL-1241: stage_one mirrors place_building's market emergence
 #include "world/trade.hpp"           // BL-1516: market_trade_points, corp_trade_markets - the gate check
@@ -3212,9 +3213,13 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // frame and nothing else — the open view, every tab's press, the launch class
     // and role presses, the destination rows (node, free slots, press), the Launch
     // press with its refusal and quote, the asset rows, the station rows, the
-    // designer's grid (each slot's module kind, edge mark and state), the module
-    // list's presses, the budgets as drawn, the template presses, Upgrade, the
-    // crew read and the pending line's count. Verify-only, behind --verify.
+    // crew read. Then THE STATION ELEMENT as the
+    // Selection band drew it (BL-1792; SELECTION.md § The station element): the
+    // station or satellite it shows (`element`, 0 = not drawn), whether it is a
+    // rival's incognito frame (BL-1793), each column's visible span, the grid (each
+    // slot's module kind - -1 where unread - edge mark, held mark and state), the
+    // module list's presses, the budgets as drawn, the template presses and
+    // Upgrade. Verify-only, behind --verify.
     v.set_function("space_ledger", [this]() {
         sol::state& st = m_lua.state();
         const auto& m = m_ui.space;
@@ -3234,7 +3239,6 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["open"]    = m_ui.show_space_ledger;
         out["view"]    = m.view;
         out["message"] = m.message;
-        out["pending_orders"] = m.pending_orders;
         out["view_top"]       = m.view_top;
         out["view_bottom"]    = m.view_bottom;
         sol::table tabs = st.create_table();
@@ -3283,13 +3287,23 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         {
             sol::table e = st.create_table();
             e["id"] = static_cast<unsigned>(a.id); e["cls"] = a.cls; e["role"] = a.role; e["state"] = a.state;
-            e["covered"] = a.covered; e["pending"] = a.pending; e["x"] = a.x; e["y"] = a.y;
+            e["covered"] = a.covered; e["x"] = a.x; e["y"] = a.y;
             assets[++k] = e;
         }
         out["asset_rows"]     = assets;
         out["retask_presses"] = presses_t(m.retask_presses);
         out["station_rows"]   = presses_t(m.station_rows);
         out["station"]        = static_cast<unsigned>(m.station);
+        out["element"]        = static_cast<unsigned>(m.element);
+        out["incognito"]      = m.incognito;
+        sol::table cols = st.create_table();
+        for (int i = 0; i < 3; ++i)
+        {
+            sol::table e = st.create_table();
+            e["top"] = m.col_top[i]; e["bottom"] = m.col_bottom[i];
+            cols[i + 1] = e;
+        }
+        out["columns"]        = cols;
         out["slot"]           = m.slot;
         out["moving"]         = m.moving;
         out["grid_w"]         = m.grid_w;
@@ -3300,7 +3314,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         {
             sol::table e = st.create_table();
             e["idx"] = s.idx; e["kind"] = s.kind; e["core"] = s.core; e["edge"] = s.edge;
-            e["state"] = s.state; e["x"] = s.x; e["y"] = s.y;
+            e["held"] = s.held; e["state"] = s.state; e["x"] = s.x; e["y"] = s.y;
             slots[++k] = e;
         }
         out["slots"]            = slots;
@@ -3484,7 +3498,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             ttabs[++k] = e;
         }
         out["theatre_tabs"]   = ttabs;
-        out["recruit_theatre"] = std::string(k_theatres[std::clamp(m.theatre[0], 0, 2)]);
+        out["recruit_theatre"] = std::string(k_theatres[std::clamp(m.theatre[0], 0, 3)]); // BL-1800: Recruit adds Space
         out["design_theatre"]  = std::string(k_theatres[std::clamp(m.theatre[1], 0, 3)]);
         sol::table ports = st.create_table();
         k = 0;
@@ -3572,6 +3586,22 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             sclasses[++k] = e;
         }
         out["sea_classes"] = sclasses;
+        // BL-1800: the Recruit Space tab as drawn - each (site, hull) row's Raise press and
+        // its door onto the space design canvas, whether Raise is live, the cost and boost
+        // the row prints and why it is greyed. On screen already.
+        sol::table sp = st.create_table();
+        k = 0;
+        for (const auto& r : m.space_raises)
+        {
+            sol::table e = st.create_table();
+            e["site"] = static_cast<unsigned>(r.site); e["at_station"] = r.at_station; e["hull"] = r.hull;
+            e["x"] = r.x; e["y"] = r.y; e["design_x"] = r.design_x; e["design_y"] = r.design_y;
+            e["enabled"] = r.enabled; e["price"] = r.price; e["boost"] = r.boost; e["reason"] = r.reason;
+            sp[++k] = e;
+        }
+        out["space_raises"] = sp;
+        out["space_sites"]  = m.space_sites;
+        out["space_message"] = m.space_raise_hull >= 0 ? m_ui.space.message : std::string();
         return out;
     });
 
@@ -4835,6 +4865,25 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             dests[i++] = row;
         }
         out["dest_rows"] = dests;
+        // BL-1794 (SELECTION.md § The space-unit element): the fleet card - whether it
+        // drew (not a ship's own card), how many ships the orders apply to, and one row
+        // per ship: its unit, its name's centre (the door to its card), its tick box's
+        // centre (-1 when the card draws none) and whether it is ticked.
+        out["fleet_view"] = f.fleet_view;
+        out["ship_card"]  = static_cast<unsigned>(f.ship_card);
+        out["subjects"]   = f.subjects;
+        sol::table ships = lua.create_table();
+        int k = 1;
+        for (const auto& r : f.ship_rows)
+        {
+            sol::table row = lua.create_table();
+            row["unit"] = static_cast<unsigned>(r.unit);
+            row["x"] = r.x; row["y"] = r.y;
+            row["tick_x"] = r.tick_x; row["tick_y"] = r.tick_y;
+            row["ticked"] = r.ticked;
+            ships[k++] = row;
+        }
+        out["ships"] = ships;
         return out;
     });
     // BL-1610: the space-unit card's base orders as the Selection band LAST DREW
@@ -5019,7 +5068,37 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         sol::table out = lua.create_table();
         out["hull_rows"]      = press_rows(lua, m_ui.fleet.hull_rows);
         out["design_presses"] = press_rows(lua, m_ui.fleet.design_presses);
-        out["open_hull"]      = m_ui.fleet.design_hull;
+        // BL-1799: the space design canvas as drawn - the hull it is open on (-1 none),
+        // its hull picker, the slot boxes on the hull, the open slot's module rows, the
+        // return control and the stats strip's figures. On screen already.
+        const space_designer_state& d = m_ui.space_designer;
+        out["open_hull"]  = ui::space_designer_open_hull(m_ui);
+        out["drawn_hull"] = d.drawn_hull;
+        auto canvas_rows = [&lua](const std::vector<space_designer_state::press>& ps) {
+            sol::table t = lua.create_table();
+            int i = 1;
+            for (const auto& p : ps)
+            {
+                sol::table row = lua.create_table();
+                row["id"] = p.id; row["name"] = p.name; row["x"] = p.x; row["y"] = p.y;
+                row["enabled"] = p.enabled; row["active"] = p.active; row["reason"] = p.reason;
+                t[i++] = row;
+            }
+            return t;
+        };
+        out["hull_tabs"]   = canvas_rows(d.hull_tabs);
+        out["slot_boxes"]  = canvas_rows(d.slot_boxes);
+        out["module_rows"] = canvas_rows(d.module_rows);
+        out["slot_open"]   = d.slot_open;
+        out["back_x"]      = d.back_x;
+        out["back_y"]      = d.back_y;
+        out["valid"]       = d.valid;
+        out["changed"]     = d.changed;
+        out["dv_empty"]    = d.dv_empty;
+        out["dv_laden"]    = d.dv_laden;
+        out["dry_mass"]    = d.dry_mass;
+        out["wet_mass"]    = d.wet_mass;
+        out["upkeep"]      = d.upkeep;
         return out;
     });
     // BL-1609: a verify-only STAGING fixture for the fleet draw. It writes straight
@@ -5115,8 +5194,11 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // research module, a rival nation's navigation satellite in high orbit, and
     // a player survey satellite in transit to the first moon's L4 (BL-1614: left
     // the home low orbit a quarter ago, a quarter to go, its origin recorded).
+    // BL-1793: with @p rival_station true it also stages, last, a rival nation's
+    // station core with one module at the first home node with a slot free (high
+    // orbit, then low), so a check can open the incognito frame on it.
     // Returns the counts it staged and nothing else.
-    v.set_function("near_space_fixture", [this](sol::this_state ts) -> sol::table {
+    v.set_function("near_space_fixture", [this](sol::this_state ts, sol::optional<bool> rival_station) -> sol::table {
         sol::state_view lua(ts);
         sol::table out = lua.create_table();
         out["satellites"] = 0;
@@ -5166,27 +5248,32 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         const orbital_node high {home, orbital_node_kind::high_orbit};
         if (stage(pn, space_asset_class::satellite, low, space_satellite_role::observation, false)) ++sats;
         if (stage(pn, space_asset_class::satellite, low, space_satellite_role::comms, false)) ++sats;
-        if (const entity_id core = stage(pn, space_asset_class::station_core, high,
-                                         space_satellite_role::none, false))
-        {
+        // A station core with one research module in slot 0.
+        auto stage_station = [&](entity_id owner, const orbital_node& node) -> bool {
+            const entity_id core = stage(owner, space_asset_class::station_core, node,
+                                         space_satellite_role::none, false);
+            if (core == null_entity)
+                return false;
             space_station st;
-            st.id = core; st.owner = pn; st.core = core; st.node = high; st.level = 0;
+            st.id = core; st.owner = owner; st.core = core; st.node = node; st.level = 0;
             st.slots.assign(static_cast<std::size_t>(st.width() * st.height()), null_entity);
             st.slots[static_cast<std::size_t>(st.centre())] = core;
             space_asset& c = m_world.space_assets.at(core);
             c.station = core; c.station_slot = static_cast<int16_t>(st.centre()); c.crew = 2;
             space_asset mod;
-            mod.id = m_world.create_entity(); mod.owner = pn;
-            mod.cls = space_asset_class::station_module; mod.node = high;
-            mod.dest = {home, space_slot::orbit}; mod.state = space_asset_state::active;
+            mod.id = m_world.create_entity(); mod.owner = owner;
+            mod.cls = space_asset_class::station_module; mod.node = node;
+            mod.dest = {node.body, space_slot::orbit}; mod.state = space_asset_state::active;
             mod.launch_tick = mod.arrival_tick = m_world.current_econ_tick;
             mod.station = core; mod.station_slot = 0;
             mod.module = static_cast<uint8_t>(station_module_kind::research); mod.crew = 1;
             st.slots[0] = mod.id;
             m_world.space_assets.emplace(mod.id, mod);
             m_world.stations.emplace(core, std::move(st));
+            return true;
+        };
+        if (stage_station(pn, high))
             ++stations;
-        }
         if (stage(rival, space_asset_class::satellite, high, space_satellite_role::navigation, false)) ++sats;
         if (moon != null_entity
             && stage(pn, space_asset_class::satellite, {moon, orbital_node_kind::l4},
@@ -5194,6 +5281,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             ++sats;
         out["satellites"] = sats;
         out["stations"]   = stations;
+        int rival_stations = 0;
+        if (rival_station.value_or(false) && (stage_station(rival, high) || stage_station(rival, low)))
+            ++rival_stations;
+        out["rival_stations"] = rival_stations;
         return out;
     });
     // The selected entity's id (0 = none), so a check can prove a press on a
@@ -5434,6 +5525,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         else if (n == "unit_designer")    s = detail_surface::unit_designer; // key = land class
         else if (n == "air_designer")     s = detail_surface::air_designer;  // BL-1450: key = air class
         else if (n == "ship_designer")    s = detail_surface::ship_designer; // BL-1534: key = ship class
+        else if (n == "space_designer")   s = detail_surface::space_designer; // BL-1799: key = space hull
         if (s == detail_surface::none) ui::fold(m_ui);
         else                           ui::expand(m_ui, s, key.value_or(0));
     });
@@ -6066,6 +6158,15 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // pressed (convoys.md § 3).
     v.set_function("overlay_name", [this]() {
         return std::string{overlay_script_name(m_ui.overlay)};
+    });
+    // BL-1796 (space lenses rework): the armed lens and how many marks it drew on
+    // the space rung's last primary frame (0 where it has no answer). Counts only.
+    v.set_function("space_lens", [this](sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        sol::table out = lua.create_table();
+        out["lens"]  = std::string{overlay_script_name(m_ui.overlay)};
+        out["marks"] = m_ui.space_lens_marks;
+        return out;
     });
 
     // BL-1222: what the Trade-flow lens drew on the last Planetary frame — arrows,

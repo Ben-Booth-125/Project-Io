@@ -109,14 +109,18 @@ void draw_space_unit_summary(const world& w, entity_id unit);
 void draw_circum_fleet_card(const world& w, entity_id unit, ImVec2 mouse);
 
 /// The Selection band's card for a selected space unit, with the player's
-/// orders (move with its Δv preview, dock, undock, refuel, bombard) queued to
-/// `ui.space.pending`. Returns false (and draws nothing) when
-/// `ui.selected_entity` is not a space unit.
+/// orders (move with its Δv preview, dock, undock, refuel, bombard, a Lander's
+/// embark and found base) queued to `ui.space.pending`. A fleet of more than one
+/// draws the FLEET CARD (BL-1794; SELECTION.md § The space-unit element): the army
+/// group element's frame - header, the fleet mark large, the fleet's stat grid, a
+/// row per ship with a tick box - and an orders column applied to the ticked ships
+/// or the whole fleet. A row's name opens that ship's own card (`ui.fleet.ship_card`),
+/// the summary beside its orders, with '< Fleet' back. Returns false (and draws
+/// nothing) when `ui.selected_entity` is not a space unit.
 bool draw_space_unit_selection(const world& w, ui_state& ui);
 
-/// The Military ledger's Design tab, Space theatre: one row per hull, each
-/// expanding in place to its slots (a picker per slot) and a Save press that
-/// queues `set_unit_design`.
+/// The Military ledger's Design tab, Space theatre: one row per hull, each the
+/// door onto the space design canvas (BL-1799, space_design_canvas.hpp), a toggle.
 void draw_space_hull_designs(const world& w, ui_state& ui);
 
 } // namespace ui

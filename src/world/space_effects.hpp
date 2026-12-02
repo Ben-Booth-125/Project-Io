@@ -12,7 +12,7 @@ struct station_params;
 // Space effects (BL-1586 satellite roles, BL-1584 station modules)
 // ---------------------------------------------------------------------------
 // docs/economy/SPACE_ASSETS.md § Satellites, § Space stations (the module
-// roster), § Signal delay. What an ACTIVE satellite and a WORKING module DO.
+// roster), § Comms coverage. What an ACTIVE satellite and a WORKING module DO.
 //
 // NOTHING HERE IS SAVED OF ITS OWN. The effects either read state live (the
 // reads below: a Navigation satellite's logistics discount, an Observation
@@ -32,13 +32,13 @@ struct station_params;
 //      module that needs crew. No memory carries it to the next quarter — the
 //      next quarter's purchase decides that quarter afresh.
 //   2. Research. Each working (and not starved) Research module adds
-//      `research_rp_per_module` RP to its owner's research pool — only while the
-//      station's node is in the owner's comms coverage.
+//      `research_rp_per_module` RP to its owner's research pool, wherever the
+//      station is (the data comes home at once, NR-1284).
 //   3. Microgravity factory. Each working, not starved factory buys an input
 //      lot of silicon off the home shelf and sells an output lot of electronics
 //      onto it, both at the posted price. The resource roster has no orbit-only
 //      good; electronics from silicon is the stand-in (see the report).
-//   4. Survey satellites. Each ACTIVE Survey satellite whose node is covered maps
+//   4. Survey satellites. Each ACTIVE Survey satellite, wherever it is, maps
 //      `survey_regions_per_quarter` regions of the body it serves, for its owner.
 //   5. Observatory. Each working, not starved Observatory maps
 //      `observatory_regions_per_quarter` regions of every body in its owner's
@@ -51,8 +51,8 @@ struct station_params;
 // (survey_system.hpp § Mapping, then prospecting): what one nation maps is that
 // nation's alone. For the PLAYER'S nation it is mirrored into the per-body view
 // the canvases draw (`body_component::survey`) where no dispatched probe owns
-// it. The home world and the star are never touched. Prospecting needs no comms
-// coverage (SPACE_ASSETS.md § Comms coverage names no ground prospector).
+// it. The home world and the star are never touched. Nothing but the Observatory
+// reads comms coverage (SPACE_ASSETS.md § Comms coverage).
 //
 // Defence, Dock, Fuel depot, Shipyard, Cargo hold and Market do nothing here
 // (their effects belong to space fleets and space convoys, SPACE_FLEETS.md).
@@ -70,10 +70,10 @@ struct space_effects_params
     /// satellites on one body do not stack.
     float navigation_logistics_factor = 0.9f;
 
-    /// Survey satellite: regions mapped per quarter while its node is covered.
+    /// Survey satellite: regions mapped per quarter.
     int survey_regions_per_quarter = 4; // per QUARTER: spread over its three monthly ticks (quarter_count_this_tick, BL-1642)
 
-    /// Research module: RP per quarter while its station's node is covered
+    /// Research module: RP per quarter
     /// (half a research institute's 50 — RESEARCH.md § Research points).
     float research_rp_per_module = 50.0f / 3.0f; // per tick, a month: a third of the quarter's 50 (BL-1642)
 
@@ -100,7 +100,6 @@ struct space_effects_report
     float        rations_bought    = 0.0f;
     float        rations_spent     = 0.0f; ///< Credits.
     std::int64_t research_milli    = 0;    ///< Milli-RP credited to pools.
-    int          research_unsignalled = 0; ///< Research modules working out of coverage.
     int          factory_runs      = 0;
     float        factory_spent     = 0.0f; ///< Credits for input lots.
     float        factory_earned    = 0.0f; ///< Credits for output lots.
@@ -125,7 +124,7 @@ float space_navigation_factor(const world& w, entity_id nation, entity_id body,
                               const space_effects_params& p = {});
 
 /// Observation (READ, live): does @p nation have an ACTIVE Observation
-/// satellite serving @p body whose node is in its comms coverage? The vision
+/// satellite serving @p body (wherever it is: NR-1284)? The vision
 /// fog over that body lifts for it.
 bool space_observation_lifts_vision(const world& w, entity_id nation, entity_id body);
 

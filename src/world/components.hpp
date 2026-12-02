@@ -2952,6 +2952,15 @@ struct nation_component
     double research_unbooked = 0.0;
     double upkeep_unbooked   = 0.0;
 
+    /// BL-1802 (FINANCE.md § The monthly return): the SPACE part of `upkeep_unbooked` -
+    /// every space charge the nation step took since the last return: each space asset's
+    /// upkeep, each space unit's upkeep, a station's life-support rations and a Fuel
+    /// depot's fill. Each is ALSO in `upkeep_unbooked` (`book_space_charge`), so the
+    /// return books them as `upkeep`; this split only lets the nation overview draw its
+    /// Space segment exactly. Never more than `upkeep_unbooked`; zeroed with it when a
+    /// return is written. SERIALISED in the v107 section (world_save.cpp).
+    double space_unbooked    = 0.0;
+
     /// BL-1309 — how this nation's Logistic Points were shared among its state,
     /// its champion and other firms. RETIRED (BL-1405; LOGISTICS.md § Logistic
     /// Points, "One pool"; Ben, 2026-10-23): after the fold a nation's pool
@@ -3040,6 +3049,20 @@ struct nation_component
     /// (world_save_version 81) and hashed only when non-zero.
     int32_t astronauts    = 0;
 };
+
+/// BL-1802 (FINANCE.md § The monthly return): book a space charge the nation step just
+/// took from @p nc's treasury, whose value before the debit was @p before. The EXACT
+/// difference, in double, goes to `upkeep_unbooked` (so the next return books it as
+/// `upkeep`, inside its net, and the nets still telescope) and to `space_unbooked` (its
+/// space part, for the overview's Space segment). A credit (treasury risen) books nothing.
+inline void book_space_charge(nation_component& nc, float before)
+{
+    const double d = static_cast<double>(before) - static_cast<double>(nc.treasury);
+    if (!(d > 0.0))
+        return;
+    nc.upkeep_unbooked += d;
+    nc.space_unbooked  += d;
+}
 
 /// BL-1460 fix round: the capital a nation's generated identity reads —
 /// `generation_capital_tile`, or `capital_tile` when it was never stamped.

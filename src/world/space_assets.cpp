@@ -478,7 +478,7 @@ void run_space_asset_step(world& w, const space_asset_params& p, int econ_tick,
             // net (Ben, 2026-11-07). The exact difference, so the nets still telescope.
             const float before = nit->second.treasury;
             nit->second.treasury -= a.upkeep;
-            nit->second.upkeep_unbooked += static_cast<double>(before) - static_cast<double>(nit->second.treasury);
+            book_space_charge(nit->second, before); // BL-1802: upkeep, and its space part
             r.upkeep_paid += a.upkeep;
             a.unpaid_quarters = 0;
             a.state = space_asset_state::active;

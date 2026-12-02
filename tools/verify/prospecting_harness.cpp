@@ -31,9 +31,9 @@
 //   S2  tampered section reads are refused whole: a prospected byte above the
 //       mapped prefix, a byte of 2, a mapped count of 0, a wrong region total,
 //       the home world as a body, keys out of order, an unknown nation.
-//   S3  BL-1798 (v106) tampers on the prospected provinces section: a wrong record
+//   S3  BL-1798 (v108) tampers on the prospected provinces section: a wrong record
 //       count, an id that is no tile of the body, ids out of order, a wrong key.
-//   S4  the v105 prefix reads, its region bytes converting to a subset of provinces.
+//   S4  the v107 prefix reads, its region bytes converting to a subset of provinces.
 //
 // Build: node tools/verify/build_harness.js prospecting_harness --run
 // ---------------------------------------------------------------------------
@@ -444,7 +444,7 @@ void rows_determinism_and_save()
     const std::size_t sec = world_save_prospecting_section_bytes(x.w);
     std::ostringstream o84(std::ios::binary);
     write_world_snapshot_pre_prospecting(x.w, o84);
-    check(o84.str().size() + world_save_space_line_gap_bytes(x.w) /* the space merge: main's naval..missile sections */ + sec + (world_save_space_convoy_section_bytes(x.w) + (world_save_debris_section_bytes(x.w) + (world_save_space_bombard_section_bytes(x.w) + (world_save_offworld_base_section_bytes(x.w) + (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + world_save_build_queue_section_bytes(x.w) /* the build queue (v105) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v106) */))))) == b.size() && sec == 4 + 2 * (16 + 8), "S1b",
+    check(o84.str().size() + world_save_space_line_gap_bytes(x.w) /* the space merge: main's naval..missile sections */ + sec + (world_save_space_convoy_section_bytes(x.w) + (world_save_debris_section_bytes(x.w) + (world_save_space_bombard_section_bytes(x.w) + (world_save_offworld_base_section_bytes(x.w) + (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */) /* the build queue (v105) */))))) == b.size() && sec == 4 + 2 * (16 + 8), "S1b",
           fmt("the section is the tail: v84 prefix %zu + %zu == %zu", o84.str().size(), sec, b.size()));
     {
         fixture e; build(e);
@@ -458,7 +458,7 @@ void rows_determinism_and_save()
 
     // Tampers. The section: u32 count, then per record (nation, body, total,
     // mapped, total bytes). Records are (Alpha, moon), (Beta, moon).
-    const std::size_t s0  = b.size() - sec - (world_save_space_convoy_section_bytes(x.w) + (world_save_debris_section_bytes(x.w) + (world_save_space_bombard_section_bytes(x.w) + (world_save_offworld_base_section_bytes(x.w) + (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + world_save_build_queue_section_bytes(x.w) /* the build queue (v105) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v106) */))))); // v87 follows
+    const std::size_t s0  = b.size() - sec - (world_save_space_convoy_section_bytes(x.w) + (world_save_debris_section_bytes(x.w) + (world_save_space_bombard_section_bytes(x.w) + (world_save_offworld_base_section_bytes(x.w) + (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */) /* the build queue (v105) */))))); // v87 follows
     const std::size_t r0  = s0 + 4;           // Alpha's record
     const std::size_t r1  = r0 + 16 + 8;      // Beta's record
     const auto refused = [&](std::string bad) {
@@ -511,7 +511,7 @@ void rows_determinism_and_save()
         check(refused(bad), "S2h", "a count past the stream's end: refused");
     }
 
-    // BL-1798 (v106): the prospected provinces, the last section - u32 count, then per
+    // BL-1798 (v108): the prospected provinces, the last section - u32 count, then per
     // record (nation, body, u32 n, n ids). Alpha's record leads.
     const std::size_t p0 = b.size() - world_save_province_prospects_section_bytes(x.w);
     const std::size_t pa = p0 + 4; // Alpha's record
@@ -541,7 +541,7 @@ void rows_determinism_and_save()
         check(refused(bad), "S3d", "a record key unlike the survey record's: refused");
     }
     {
-        // The v105 prefix reads, its region bytes converting: every province it reads
+        // The v107 prefix reads, its region bytes converting: every province it reads
         // prospected was prospected, and a province wholly inside prospected regions is
         // read back.
         std::ostringstream o105(std::ios::binary);
@@ -554,7 +554,7 @@ void rows_determinism_and_save()
             for (const uint32_t p : ka->provinces)
                 subset = subset && std::binary_search(xa->provinces.begin(), xa->provinces.end(), p);
         check(ok5 && subset && o105.str().size() + world_save_province_prospects_section_bytes(x.w) == b.size(), "S4",
-              fmt("the v105 prefix reads; its region bytes convert to %zu of Alpha's %zu provinces, none new",
+              fmt("the v107 prefix reads; its region bytes convert to %zu of Alpha's %zu provinces, none new",
                   ka ? ka->provinces.size() : std::size_t{0}, xa ? xa->provinces.size() : std::size_t{0}));
     }
 }
