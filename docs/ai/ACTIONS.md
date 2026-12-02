@@ -3563,7 +3563,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** Move between the four questions the ledger answers.
 
-### `ledger.space_launch` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press.
+### `ledger.space_launch` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the boost header ('Boost b / cap  (+r a day)': what the home pad has banked, its cap and its daily intake; 'Boost - no staffed Launchpad on your home body.' without one), the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press.
 
 **Press.** Pick a class (and a role for a satellite), press a destination row, then press Launch.
 
@@ -3571,11 +3571,11 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 |---|---|---|
 | `class` | `Satellite | Station core | Crewed mission | Rover` | The class picker - a selector: re-pressing the active class does nothing. Changing class clears the destination. |
 | `role` | `Comms | Navigation | Observation | Survey` | A satellite's role; a role not researched says so on hover. |
-| `node` | `orbital node` | A destination row: every node the class may go to (space_launch_legal_node), each with its free slots of capacity (a slot-holding class - satellite, station core - lists only nodes with a slot free), and the path's thrust cost and days from the home surface. Pressing the chosen row again un-chooses it. |
+| `node` | `orbital node` | A destination row: every node the class may go to (space_launch_legal_node), each with its free slots of capacity (a slot-holding class - satellite, station core - lists only nodes with a slot free), the boost a launch there needs (plain when the home pad holds it; greyed with '~n d' when short, its hover 'Needs N boost; the pad holds B - ready in ~n days at full intake'), and the path's thrust cost and days from the home surface. Pressing the chosen row again un-chooses it. |
 
 **Valid when:**
 - A destination is chosen (Launch is disabled with 'Choose a destination first.' otherwise).
-- The quote (quote_space_launch; for a station core also quote_found_station) is clear. A refused quote disables Launch and prints the refusal beside it, in the seam's own reasons: not researched (Rocketry or the payload's key), no staffed Launchpad on the home body, every slot at the node held, no path, the home shelf cannot fill the goods, the treasury cannot pay, or for a core not enough astronauts.
+- The quote (quote_space_launch; for a station core also quote_found_station) is clear. A refused quote disables Launch and prints the refusal beside it, in the seam's own reasons: not researched (Rocketry or the payload's key), no staffed Launchpad on the home body, every slot at the node held, no path, the home shelf cannot fill the goods, the treasury cannot pay, or for a core not enough astronauts. A pad short of boost refuses with what it holds, what the launch needs and the wait: 'The launchpad holds B of the N boost this launch needs: ready in ~n days at full intake.' (the wait assumes the pad's full daily intake; a short shelf or treasury slows it).
 
 **Expected output.** The quote above the press: the whole cost; the boost the launch spends against what the home pad has banked; launch and thrust credits; travel in months and days; for a station core the crew drawn. Launch issues gameplay.space_launch (satellite, crewed mission, rover) or gameplay.space_found_station (station core). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
 
@@ -3620,7 +3620,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 | `module` | `station_module_kind` | The row pressed; only researched kinds are listed. |
 
 **Valid when:**
-- Disabled with its reason on hover: 'Needs an edge slot.' (Dock, Shipyard on an inner slot), 'Not enough astronauts to crew it.', or the module launch's refusal.
+- Disabled with its reason on hover: 'Needs an edge slot.' (Dock, Shipyard on an inner slot), 'Not enough astronauts to crew it.', or the module launch's refusal - a pad short of boost says what it holds, what the launch needs and 'ready in ~n days at full intake'. The list heads with the module launch's boost: 'Needs N boost; B banked', greyed with the wait when short.
 
 **Expected output.** Issues gameplay.space_fit_module. The module launches to the station's node and takes the slot; it counts in the budgets once it arrives. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
 
@@ -3679,7 +3679,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Press.** Click Upgrade.
 
 **Valid when:**
-- The grid is not at its largest; the upgrade's key is held ('Not researched yet.'); the truss launch's quote is clear (its refusal on hover).
+- The grid is not at its largest; the upgrade's key is held ('Not researched yet.'); the truss launch's quote is clear (its refusal on hover; a pad short of boost says what it holds, what the launch needs and 'ready in ~n days at full intake'). Under the press: 'Needs N boost; B banked', greyed with the wait when short.
 
 **Expected output.** Issues gameplay.space_upgrade_station: the grid grows one ring, the core still central and every module keeping its place; an edge module no longer on the edge goes idle. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
 

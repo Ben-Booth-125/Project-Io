@@ -15,6 +15,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 namespace ui {
@@ -24,6 +25,18 @@ namespace {
 /// The card's title. One card since BL-691 — see the header for why the other
 /// three went, and where their questions are answered instead.
 constexpr const char* k_balance_title = "Balance";
+
+/// BL-1790: the Space segment's hover lines — each class's monthly sum. Space units
+/// are named with what they paid, which the return does not book (corp_rollups).
+void space_detail_lines(const corp_rollups& r, char* out, std::size_t n)
+{
+    int at = std::snprintf(out, n, "Satellites, rovers, crewed missions: %.1f a month\nStations: %.1f a month",
+                           static_cast<double>(r.space_assets), static_cast<double>(r.space_stations));
+    if (r.space_units > 0.0f && at > 0 && static_cast<std::size_t>(at) < n)
+        std::snprintf(out + at, n - static_cast<std::size_t>(at),
+                      "\nSpace units: %.1f a month, paid off the treasury, not in this bar",
+                      static_cast<double>(r.space_units));
+}
 
 /// The Balance card's body: the two bars, the quarter's net, and the force line. ONE builder with TWO hosts — the resting ledger column and the
 /// full-canvas takeover — which is the shared-body pattern BL-265 established
@@ -38,7 +51,11 @@ void balance_body(const corp_rollups& r)
         return;
     }
 
-    const balance_columns c = build_balance_columns(r.budget, r.refunds, r.tax_income, r.research);
+    // BL-1790: the Space segment's hover card, one line per class.
+    char space_detail[256];
+    space_detail_lines(r, space_detail, sizeof space_detail);
+    const balance_columns c = build_balance_columns(r.budget, r.refunds, r.tax_income, r.research,
+                                                    r.space_booked(), space_detail);
 
     const ImVec2 p  = ImGui::GetCursorScreenPos();
     const float  cw = ImGui::GetContentRegionAvail().x;
@@ -200,7 +217,8 @@ std::size_t corp_card_count()
     return 1;
 }
 
-balance_columns build_balance_columns(const corp_budget& b, float refunds, float tax_income, float research)
+balance_columns build_balance_columns(const corp_budget& b, float refunds, float tax_income, float research,
+                                      float space, const char* space_detail)
 {
     balance_columns c;
 
@@ -235,15 +253,20 @@ balance_columns build_balance_columns(const corp_budget& b, float refunds, float
     // `expense_count` mean "segments drawn". Interest is the live case: charged
     // only while the balance is negative, so a solvent corp's stack is one
     // segment shorter than an indebted corp's.
-    const charts::stack_segment all[8] = {
+    // BL-1790: space upkeep is booked inside `upkeep` with the garrison's pay; it is
+    // drawn as its own segment and taken out of Upkeep, so the column still totals.
+    const float space_part = std::clamp(std::isfinite(space) ? space : 0.0f, 0.0f, std::max(0.0f, b.upkeep));
+    const charts::stack_segment all[9] = {
         {b.expenditure, IM_COL32(205, 120, 95, 255),  "Inputs",      nullptr},
         {b.maintenance, IM_COL32(200, 170, 95, 255),  "Maintenance", nullptr},
         {b.wages,       IM_COL32(160, 115, 200, 255), "Wages",       nullptr},
         {b.interest,    IM_COL32(200, 110, 160, 255), "Interest",    nullptr},
         {b.levies,      IM_COL32(210, 175, 90, 255),  "Levies",      nullptr},
         // The garrison's pay and the space assets' upkeep, one booked figure (Ben, 2026-11-07).
-        {b.upkeep,      IM_COL32(200, 130, 110, 255), "Upkeep",
-         "Your garrison's pay and your space assets' upkeep this month"},
+        {b.upkeep - space_part, IM_COL32(200, 130, 110, 255), "Upkeep",
+         "Your garrison's pay this month"},
+        {space_part,    IM_COL32(150, 150, 215, 255), "Space",
+         space_detail != nullptr ? space_detail : "Your satellites' and stations' upkeep this month"},
         // BL-1335: the home nation's tax on the quarter's operating profit.
         {b.taxes,       IM_COL32(185, 150, 120, 255), "Taxes",
          "Your home nation's tax tier: its share of this month's operating profit"},
@@ -283,6 +306,27 @@ bool fill_nation_rollups(const world& w, entity_id nation, corp_rollups& r)
         r.research           = static_cast<float>(nit->second.research_unbooked);
         r.budget_measured    = true;
     }
+    // BL-1790: space upkeep, derived per asset. An ACTIVE asset paid its upkeep this
+    // month (a decaying one did not; one in transit owes none), and that payment sits
+    // in `upkeep_unbooked` beside the garrison's pay — so the booked part is capped by it.
+    for (const auto& [aid, a] : w.space_assets) // std::map: ascending
+    {
+        if (a.owner != nation || a.state != space_asset_state::active || !std::isfinite(a.upkeep) || !(a.upkeep > 0.0f))
+            continue;
+        const bool station = a.cls == space_asset_class::station_core || a.cls == space_asset_class::station_module;
+        (station ? r.space_stations : r.space_assets) += a.upkeep;
+    }
+    const float upkeep_room = std::max(0.0f, r.budget.upkeep);
+    if (r.space_booked() > upkeep_room && r.space_booked() > 0.0f)
+    {
+        const float k = upkeep_room / r.space_booked();
+        r.space_assets   *= k;
+        r.space_stations *= k;
+    }
+    // Space units pay off the treasury each month too; a unit owing nothing is paid up.
+    for (const auto& [uid, u] : w.space_units)
+        if (u.owner == nation && u.unpaid_quarters == 0 && std::isfinite(u.upkeep) && u.upkeep > 0.0f)
+            r.space_units += u.upkeep;
     // The force line (BL-1509): the units themselves, since the nation's row holds no
     // force flow of its own. A unit below full supply is the "weakening" the line names.
     for (const auto& [uid, u] : w.units)

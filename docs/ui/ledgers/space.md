@@ -14,7 +14,7 @@
 
 | View | Question it answers |
 |---|---|
-| **Launch** (default) | What can I launch, to where, and what will it cost? A class picker (satellite with its role, station core, crewed mission, rover), a destination picker listing orbital nodes with their free slots and the path's thrust cost, and the quote: the boost the launch spends against what the home pad has banked, credits, travel days, crew drawn. Refused launches say why. |
+| **Launch** (default) | What can I launch, to where, and what will it cost? The view heads with the home pad's boost — *Boost b / cap (+r a day)*, banked against the cap and the daily intake. A class picker (satellite with its role, station core, crewed mission, rover), a destination picker listing orbital nodes with their free slots, the boost a launch there needs and the path's thrust cost, and the quote: the boost the launch spends against what the home pad has banked, credits, travel days, crew drawn. Refused launches say why. |
 | **Assets** | What do I have up there? One row per satellite, station and mission: class, role, node, state (in transit / active / decaying), upkeep, and whether its node is in comms coverage. Orders waiting on a signal show as *pending — no signal*. |
 | **Stations** | Which stations do I hold? An inventory: a row selects that station, and the Selection element manages it. |
 | **Prospecting** | What have I prospected, and where can I found a base? (Ben, 2026-12-02; BL-1798 (prospecting rework)) |
@@ -27,6 +27,20 @@ element)). The grid, the module list, the budgets and the templates are the Sele
 **A Prospecting tab joins the strip** (Ben, 2026-12-02). Prospecting comes before founding, and the
 province is its unit (`../DISCOVERY.md` § Mapping, then prospecting). What its rows carry is open
 as a design question.
+
+**Boost is read where it is spent.** A module fit and an upgrade are launches, so each shows the
+boost it needs against what the home pad holds, greyed with its wait when short.
+
+## Reading the boost
+
+A Launchpad banks boost a little each day (`../../economy/SPACE_ASSETS.md` § Boost), so a launch the
+pad cannot yet afford is a wait, not a wall. Every place the ledger quotes a launch — a destination
+row, the Launch press, a module fit, an upgrade — shows the boost it needs; a short one is greyed
+and says when it will be ready, *ready in ~n days at full intake*. The refusal says the same:
+what the pad holds, what the launch needs, and the wait. The wait is stated **at the full intake**:
+the pad's draw is booked with the nation's other buys and not kept apart, so a shelf or treasury
+that slows the intake is not read back as a figure; the header's hover says a short shelf or
+treasury slows it.
 
 ## The five axes
 
