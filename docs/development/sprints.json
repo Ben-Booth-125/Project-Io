@@ -149,6 +149,27 @@
     "BL-1611 (FAR_SPACE_SPECTATOR_CHECK)"
    ],
    "notes": []
+  },
+  {
+   "id": 69,
+   "theme": "UI restyle: the chrome",
+   "state": "open",
+   "status_line": "open: style standard (BL-1779) first; frame, shell, hover card, tech card and basin follow",
+   "opened_date": "2026-12-02",
+   "closed_date": null,
+   "author": "Claude (Ben, 2026-12-02: sprint 69 chrome restyle)",
+   "goal": "Every shell panel wears one chrome frame (wide5's chamfered, notched, worn bezel) in one settled palette and type pair, the tech tree gets a full tech card on hover and a terraced basin, and STYLE.md is the standard later surfaces read from. Rendering improvements follow in the next sprint.",
+   "planned": [
+    "BL-1779 (STYLE_STANDARD)",
+    "BL-1780 (CHROME_FRAME)",
+    "BL-1781 (SHELL_FRAMED)",
+    "BL-1782 (HOVER_CARD_FRAMED)",
+    "BL-1783 (TECH_CARD)",
+    "BL-1784 (TECH_TERRACED_BASIN)"
+   ],
+   "notes": [
+    "Style picked 2026-12-02 on the Io Chrome Board artifact https://claude.ai/artifact/1NBvsidzBqumgE9WHnadJ2: palette A, Chakra Petch, Plex Sans, chamfer 8, bezel 4, wear 50, scanlines 80, notches on."
+   ]
   }
  ],
  "next_up": "SPRINT 61 CLOSED 2026-11-05 (no version cut). v0.3.0 needs the naval system and a playtest with a few wars. BL-1470 (sentiment contributors) passed its live click 2026-11-05; BL-1490 (province resource clip) waits on BL-1495 (UI scale down); BL-1494 (new-library tick-50 stall) leads the economy work. SPRINT 63 (UI, QOL and the opening) OPEN 2026-11-05: Ben's playtest list is filed; the payback census has read: research is the missing money and the door quotes mirages on scarce goods.",

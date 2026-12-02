@@ -135,6 +135,7 @@ owning doc(s) for a source file, ranked by how often work on it cited each — t
 | `docs/ui/DRILL_THROUGH.md` | The disclosure idiom every dense surface obeys — folded, expanded in place, full canvas. |
 | `docs/ui/CANVASES.md` → `SOLAR.md`, `CIRCUMPLANETARY.md`, `PLANETARY.md`, `MINIMAP.md` | The zoom-ladder canvases and the minimap chrome. |
 | `docs/ui/RENDERING.md` | Canvas ground rendering: the baked-chunk mechanism, C-F direction, grid rule, installations-as-geometry, animation, LOD. |
+| `docs/ui/STYLE.md` | The chrome standard — the one panel frame, palette tokens, type faces and scale, control states, the tech card and basin. `src/ui/style.hpp` mirrors it. |
 | `docs/ui/design/GLOBAL_STYLE_SHEET.md` | The visual-language exploration (owner: Joe) — style verdicts, palette, render iterations in `design/renders/`. Settled values promote into the authority docs. |
 | `docs/ui/SELECTION.md` | The Selection element; the Active/Focus/Selection click model. |
 | `docs/ui/TOOLTIP.md` | The shared hover-card primitive. |

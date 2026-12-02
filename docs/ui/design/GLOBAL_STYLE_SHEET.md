@@ -194,6 +194,33 @@ Engine authority for the mechanism these verdicts feed: `docs/ui/RENDERING.md`
 (baked terrain chunks). Round 2 panel set 2 (`it4`) and round 3 (survey-overlay toggle,
 multi-select treatment, icon→geometry resolve) remain open per the prompts file.
 
+### Shell chrome sub-track (2026-12-02, Ben)
+
+Ben reopened the chrome from the tech tree renders rather than the shell rounds: **wide5's
+border is the chrome**, applied across the shell. The shell-round renders (`menu-shell/`)
+are not the target. Rulings, all Ben, 2026-12-02:
+
+- **The frame is wide5's bezel** — chamfered corners, a thick bezel, edge notches, worn
+  metal and scanlines. The inner hairline inset and the title/status strips were not
+  picked. This overturns the "no grain, no glow, no chrome" line of the 2026-08-26 genre
+  definition and the "no grain" of shell round 4, for the chrome only.
+- **Every shell panel takes it** — Selection element, fold-out ledgers, header, nav rail,
+  time panel, minimap, comms dock and hover cards. One frame, one look.
+- **Drawn procedurally, flat.** No texture atlas: wear and scanlines are drawn in code from
+  a fixed seed per panel, so the look is deterministic and scales with the UI.
+- **`refs/ON-STYLE/mono` is not the target** — a reference from another product.
+- **The tech tree keeps wide8's background idea** — a terraced basin, redesigned for the
+  current ring rather than ported from `Ui-Development`'s `fdd35ea40`, which targets the
+  retired 150-tech constellation.
+- **A full tech card on hover** — branch glyph, tier marks, RP cost, advantage, and what
+  the tech unlocks.
+- **Settle a game-wide style standard now** — palette roles, type scale, button states,
+  frame metrics — in a UI authority doc, so later surfaces read from tokens.
+
+Candidates are judged on the Io Chrome Board artifact (palettes A gunmetal, B concrete,
+C blued steel; three title faces, two body faces; chamfer, bezel, wear and scanline
+dials). The pick promotes into the new authority doc, not into this file.
+
 ## Colour guide
 
 | Role | Colour | Hex (approx) | Notes |
