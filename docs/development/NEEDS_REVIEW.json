@@ -2623,6 +2623,66 @@
    "what": "Shipped: home low orbit to moon low orbit costs 8.37-9.88; the ring-2 Frigate holds 5.71, so 0/16 seeds (ring-2 Hauler also 0/16). Ring-3 kit (nuclear thermal) reaches 16/16. (A) drive.chemical exhaust 10 -> 18: Frigate 16/16, smallest blast radius, but the nuclear drive lead falls from 2x to 1.1x and its ring-3 node is nearly worthless (raise nuclear to 36 to keep 2x). (B) orbital_graph low_high_fraction 0.40 -> 0.20 and high_lagrange_fraction 0.25 -> 0.15: Frigate 16/16 and the ring-4 Lander gets home empty 16/16; brings the moon transfer to ~0.40 of a climb (real-world ~0.43, shipped 0.71); every non-climb path gets cheaper (satellite launches to high orbit, convoys, rival AI), digests likely move. Census lane leans B. Also: no laden Lander and no laden ring-2 Hauler gets home without a refuel - intended?",
    "why_it_matters": "Until this is ruled, a Frigate is an Earth-orbit ship only for a whole ring of the tree.",
    "resolution": "Ben, 2026-12-02: A - drive.chemical exhaust 10 -> 18. The nuclear drive stays at its figure."
+  },
+  {
+   "id": "NR-1287",
+   "title": "Partition C runs at a body's first prospect, not at its first base",
+   "raised": "2026-12-02",
+   "kind": "decision",
+   "status": "open",
+   "source": "sprint 70 lanes, 2026-12-02",
+   "what": "BL-1798 (prospecting rework) made the province the prospecting unit, so a body must have provinces before anyone can prospect it. The lane partitions a body at its first prospect, and NATIONS.md § Off-world bases now says so. The first base still claims only its own province; the rest stay neutral.",
+   "why_it_matters": "Your ruling said 'the first base claims its province'. The claim rule is unchanged; only when the partition is drawn moved earlier. Overturn if you wanted no provinces drawn before a base lands."
+  },
+  {
+   "id": "NR-1288",
+   "title": "Space assets orbit at 8 / 20 / 40 days a turn",
+   "raised": "2026-12-02",
+   "kind": "decision",
+   "status": "open",
+   "source": "sprint 70 lanes, 2026-12-02",
+   "what": "BL-1795 (space assets orbit): a low orbit turns once in 8 days, a high orbit in 20, an L-point halo (26 px round the diamond) in 40; each node starts at its own fixed angle. At 1x speed a low orbit turns in about 48 s.",
+   "why_it_matters": "Picked by the lane, not ruled. Easy to retune in circum_nodes.cpp if it reads too fast or too slow in the click-through."
+  },
+  {
+   "id": "NR-1289",
+   "title": "Every space lens draws an on-canvas caption counting what it drew",
+   "raised": "2026-12-02",
+   "kind": "novel-work",
+   "status": "open",
+   "source": "sprint 70 lanes, 2026-12-02",
+   "what": "BL-1796 (space lenses rework) added a caption at the canvas's left edge for every space lens: what it drew, or that there is nothing. A press always changes the canvas, even with no data. Written into LENSES.md § The space rungs' answers.",
+   "why_it_matters": "A new on-canvas element that no doc owned before. It answers your 'I can't see any change' directly, but it is chrome the Planetary lenses do not have."
+  },
+  {
+   "id": "NR-1290",
+   "title": "Space upkeep booking added a saved field and a save section (space_unbooked, v107)",
+   "raised": "2026-12-02",
+   "kind": "novel-work",
+   "status": "open",
+   "source": "sprint 70 lanes, 2026-12-02",
+   "what": "BL-1802 (space upkeep booked) books four space charges into upkeep_unbooked and also into a new nation field space_unbooked, saved as a v107 section, so the overview's Space segment is exact. The hover's split by class is derived from live state, so a ship lost mid-month shows its paid upkeep under 'Rations and depot propellant' (the total stays exact).",
+   "why_it_matters": "Scope grew from 'book three charges' to a persistent field. Keep it, or drop the field and show the Space segment as asset upkeep only."
+  },
+  {
+   "id": "NR-1291",
+   "title": "A space fleet has no Merge or Split off",
+   "raised": "2026-12-02",
+   "kind": "decision",
+   "status": "open",
+   "source": "sprint 70 lanes, 2026-12-02",
+   "what": "BL-1794 (fleet selection element): a space fleet is one owner's units at one node, never stored, so there is nothing to merge or split. Moving the ticked ships splits them off. SELECTION.md § The space-unit element now says so; the ruled layout had listed Merge and Split off in the header.",
+   "why_it_matters": "Departs from the army frame you picked. Raise it if you want stored space fleets."
+  },
+  {
+   "id": "NR-1292",
+   "title": "The rival AI founds an off-world base only on a fully prospected province",
+   "raised": "2026-12-02",
+   "kind": "decision",
+   "status": "open",
+   "source": "sprint 70 lanes, 2026-12-02",
+   "what": "BL-1798 (prospecting rework) applied 'bases only on surveyed ground' to rival nations too (nation_ai.cpp's site filter). Rival bases therefore land later than before.",
+   "why_it_matters": "The same rule for everyone is the default, but it slows the rivals' space expansion; overturn to let rivals skip it."
   }
  ]
 }

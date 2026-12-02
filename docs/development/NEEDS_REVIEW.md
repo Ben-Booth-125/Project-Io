@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*148 entries — 78 open, 70 resolved.*
+*154 entries — 84 open, 70 resolved.*
 
 ---
 
@@ -883,6 +883,48 @@ Over 16 seeds x 20 quarters the pass found a short army 31 times and laid 2 chai
 > **Recommendation:** Accept; read the urban shape in a 16-seed sweep before tuning the prices.
 
 *Files: `scripts/economy.lua`, `src/world/construction.cpp`, `src/world/corp_ai.cpp`, `src/world/city_names.cpp`*
+
+### NR-1287 — Partition C runs at a body's first prospect, not at its first base
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1798 (prospecting rework) made the province the prospecting unit, so a body must have provinces before anyone can prospect it. The lane partitions a body at its first prospect, and NATIONS.md § Off-world bases now says so. The first base still claims only its own province; the rest stay neutral.
+
+**Why it matters.** Your ruling said 'the first base claims its province'. The claim rule is unchanged; only when the partition is drawn moved earlier. Overturn if you wanted no provinces drawn before a base lands.
+
+### NR-1288 — Space assets orbit at 8 / 20 / 40 days a turn
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1795 (space assets orbit): a low orbit turns once in 8 days, a high orbit in 20, an L-point halo (26 px round the diamond) in 40; each node starts at its own fixed angle. At 1x speed a low orbit turns in about 48 s.
+
+**Why it matters.** Picked by the lane, not ruled. Easy to retune in circum_nodes.cpp if it reads too fast or too slow in the click-through.
+
+### NR-1289 — Every space lens draws an on-canvas caption counting what it drew
+*novel-work · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1796 (space lenses rework) added a caption at the canvas's left edge for every space lens: what it drew, or that there is nothing. A press always changes the canvas, even with no data. Written into LENSES.md § The space rungs' answers.
+
+**Why it matters.** A new on-canvas element that no doc owned before. It answers your 'I can't see any change' directly, but it is chrome the Planetary lenses do not have.
+
+### NR-1290 — Space upkeep booking added a saved field and a save section (space_unbooked, v107)
+*novel-work · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1802 (space upkeep booked) books four space charges into upkeep_unbooked and also into a new nation field space_unbooked, saved as a v107 section, so the overview's Space segment is exact. The hover's split by class is derived from live state, so a ship lost mid-month shows its paid upkeep under 'Rations and depot propellant' (the total stays exact).
+
+**Why it matters.** Scope grew from 'book three charges' to a persistent field. Keep it, or drop the field and show the Space segment as asset upkeep only.
+
+### NR-1291 — A space fleet has no Merge or Split off
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1794 (fleet selection element): a space fleet is one owner's units at one node, never stored, so there is nothing to merge or split. Moving the ticked ships splits them off. SELECTION.md § The space-unit element now says so; the ruled layout had listed Merge and Split off in the header.
+
+**Why it matters.** Departs from the army frame you picked. Raise it if you want stored space fleets.
+
+### NR-1292 — The rival AI founds an off-world base only on a fully prospected province
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1798 (prospecting rework) applied 'bases only on surveyed ground' to rival nations too (nation_ai.cpp's site filter). Rival bases therefore land later than before.
+
+**Why it matters.** The same rule for everyone is the default, but it slows the rivals' space expansion; overturn to let rivals skip it.
 
 ---
 
