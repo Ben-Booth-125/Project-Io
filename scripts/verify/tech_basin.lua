@@ -7,6 +7,7 @@
 --                        the core lightest, each node ring on its own plate.
 --   tech_basin_es        the Early Space tree, past the gate: horizontal plates, ring 1 at
 --                        the top, each ring's rows on their own plate.
+--   tech_basin_es_card   the tech card (BL-1783) on an Early Space node, over the basin.
 --
 -- The verify API has no wheel input, so the zoomed-in view is not captured here; the
 -- zoom path is the same transform the nodes use (centre + r * k).
@@ -34,3 +35,10 @@ x, y = verify.tech_tree_node("ES-PR-IP-T1")
 verify.expect(x ~= nil and x >= 0, "the Early Space tree drew its nodes over the basin")
 away()
 verify.capture("tech_basin_es")
+
+-- The tech card on an Early Space node (BL-1783, STYLE.md § 7): the same head as the
+-- Digitisation card - ID plate and tier marks, tree glyph, RP cost, advantage rows,
+-- unlocks - read off the Early Space tables.
+x, y = verify.tech_tree_node("ES-PR-IP-T1")
+verify.hover(x, y, 40)
+verify.capture("tech_basin_es_card")

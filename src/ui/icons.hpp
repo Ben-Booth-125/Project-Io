@@ -832,4 +832,20 @@ void debris(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
 /// outlined dark. Drawn at a dark satellite's or a stormed station's upper right.
 void storm_bolt(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
 
+/// **The tech card's tree glyphs (BL-1783; ICONS.md § 2, STYLE.md § 7).** One per tree of an
+/// age's tech tree, drawn in the tech card's amber-outlined square beside the node's name. Straight
+/// lines and hard angles only (the chrome's L3 rule), stroke-only at 1.5 px.
+///
+/// Production: a hex nut - a flat-sided hexagon around a square bore.
+/// Network: three square nodes at a triangle's corners, joined edge to edge.
+/// State: a pediment over three columns standing on a stepped base.
+///
+/// @param dl     Draw list to render into.
+/// @param centre Glyph centre, screen pixels.
+/// @param r      Half-extent of the glyph, screen pixels.
+/// @param colour Stroke colour.
+void tree_production(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
+void tree_network(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
+void tree_state(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
+
 } // namespace ui::icons

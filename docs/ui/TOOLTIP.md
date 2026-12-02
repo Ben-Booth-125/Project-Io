@@ -173,9 +173,10 @@ else the frame's time capped at `kHoverMaxFrameSeconds`.
 ## The frame — `draw_hover_card`
 
 `draw_hover_card(ImVec2 anchor, content, ImVec2* out_min, ImVec2* out_max)`
-(`hover_card.hpp`) is an **anchor + content frame, nothing more**: a
-semi-opaque, chrome-free ImGui window (no title bar, 4 px rounding, max width
-200 px — `kMaxWidth`) drawn just above `anchor`, invoking the caller-supplied
+(`hover_card.hpp`) is an **anchor + content frame, nothing more**: an ImGui
+window with no title bar, 200 px wide (`kHoverCardWidthPx`; a wider card such as the
+tech card passes its own width), drawn in the card form of the chrome frame
+(`docs/ui/STYLE.md` § 2.6) just above `anchor`, invoking the caller-supplied
 `content` closure for its body and reporting the rect it occupied so the caller
 can hit-test dismissal next frame. The caller passes the live cursor as `anchor`
 while glancing and the frozen position once stuck.

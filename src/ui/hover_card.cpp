@@ -3,6 +3,7 @@
 
 #include <imgui_internal.h>
 
+#include "chrome_frame.hpp"
 #include "icons.hpp"
 #include "world/resource_names.hpp"
 
@@ -17,11 +18,11 @@ namespace ui {
 void draw_hover_card(ImVec2 anchor,
                      const std::function<void()>& content,
                      ImVec2* out_min,
-                     ImVec2* out_max)
+                     ImVec2* out_max,
+                     float width_px)
 {
-    const float kMaxWidth  = ui::px(200.0f);
-    const float kPad       = ui::px(6.0f);
-    const float kRounding  = ui::px(4.0f);
+    const float kWidth     = ui::px(width_px > 0.0f ? width_px : kHoverCardWidthPx);
+    const float kPad       = ui::px(6.0f); // the card form's content inset (STYLE.md § 2.6)
     const float kYOffset   = ui::px(18.0f); // above the anchor point
 
     // Pinned to the anchor the card was summoned at, NOT the live cursor
@@ -30,9 +31,11 @@ void draw_hover_card(ImVec2 anchor,
     const ImVec2 pos = { anchor.x + ui::px(4.0f), anchor.y - kYOffset };
 
     ImGui::SetNextWindowPos(pos, ImGuiCond_Always, {0.0f, 1.0f});
-    ImGui::SetNextWindowSize({ kMaxWidth, 0.0f }); // 0 height = auto
-    ImGui::SetNextWindowBgAlpha(0.82f);
+    ImGui::SetNextWindowSize({ kWidth, 0.0f }); // 0 height = auto
 
+    // The card form of the chrome frame (BL-1782; STYLE.md § 2.6): ImGui draws no
+    // background or border; draw_card_frame paints the chamfered well, scanlines and
+    // amber hairline over the window's own rect, so what is drawn IS the reported rect.
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar
                            | ImGuiWindowFlags_NoResize
                            | ImGuiWindowFlags_NoScrollbar
@@ -41,19 +44,31 @@ void draw_hover_card(ImVec2 anchor,
                            | ImGuiWindowFlags_NoSavedSettings
                            | ImGuiWindowFlags_NoFocusOnAppearing
                            | ImGuiWindowFlags_NoNav
+                           | ImGuiWindowFlags_NoBackground
                            | ImGuiWindowFlags_AlwaysAutoResize
                            | ImGuiWindowFlags_Tooltip; // keeps it above other windows
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, kRounding);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,  { kPad, kPad });
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,   0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,    { kPad, kPad });
 
     if (ImGui::Begin("##hover_card", nullptr, flags))
+    {
+        // Into the window's own draw list before any widget, so the frame sits under the
+        // content; clipped to the whole window rect, which the inner clip rect would cut.
+        ImGuiWindow* win = ImGui::GetCurrentWindow();
+        ImDrawList*  dl  = ImGui::GetWindowDrawList();
+        const ImRect r   = win->Rect();
+        dl->PushClipRect(r.Min, r.Max, false);
+        ui::draw_card_frame(dl, r);
+        dl->PopClipRect();
         content();
+    }
 
     // Report the rect the card actually occupied so the caller can hit-test the
     // pointer against it next frame and dismiss on exit. Read while the window is
     // still current — the auto-resized height is only known here, after the
-    // content has been laid out.
+    // content has been laid out. The frame above is drawn over this same rect.
     const ImVec2 wmin = ImGui::GetWindowPos();
     const ImVec2 wsz  = ImGui::GetWindowSize();
     if (out_min) *out_min = wmin;
@@ -61,7 +76,7 @@ void draw_hover_card(ImVec2 anchor,
 
     ImGui::End();
 
-    ImGui::PopStyleVar(2);
+    ImGui::PopStyleVar(3);
 }
 
 // ---------------------------------------------------------------------------

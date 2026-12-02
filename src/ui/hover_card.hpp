@@ -50,11 +50,15 @@ inline constexpr float kHoverThresholdEpsilon = kVerifyFrameSeconds * 0.5f;
 /// Only applies once the card is stuck — see kHoverStickDelaySec.
 inline constexpr px_const kHoverCardExitPadPx {26.0f};
 
+/// The shared hover card's width in UI px, unscaled.
+inline constexpr float kHoverCardWidthPx = 200.0f;
+
 /// Render the floating hover card at `anchor` and report the rect it occupied.
 ///
-/// The card is a semi-opaque ImGui window (no title bar, 4 px rounding, max
-/// width 200 px) positioned just above `anchor`. `content` is called inside the
-/// window to render the body.
+/// The card takes the card form of the chrome frame (STYLE.md § 2.6, drawn by
+/// `draw_card_frame` over the window's own rect): no title bar, `kHoverCardWidthPx`
+/// wide unless @p width_px says otherwise, positioned just above `anchor`.
+/// `content` is called inside the window to render the body.
 ///
 /// **Two phases (BL-230).** Between `kHoverAppearDelaySec` and `kHoverStickDelaySec`
 /// the card is a GLANCE: the caller re-passes the live cursor position each
@@ -78,10 +82,13 @@ inline constexpr px_const kHoverCardExitPadPx {26.0f};
 /// @param content  Caller-supplied content renderer (ImGui calls only).
 /// @param out_min  Receives the card's top-left in screen pixels, if non-null.
 /// @param out_max  Receives the card's bottom-right in screen pixels, if non-null.
+/// @param width_px Card width in UI px (scaled by the UI scale); 0 = kHoverCardWidthPx.
+///                 Wider cards (the tech card, STYLE.md § 7) pass their own.
 void draw_hover_card(ImVec2 anchor,
                      const std::function<void()>& content,
                      ImVec2* out_min = nullptr,
-                     ImVec2* out_max = nullptr);
+                     ImVec2* out_max = nullptr,
+                     float width_px = 0.0f);
 
 /// Seconds an item is hovered before its freezable tooltip freezes (TOOLTIP.md § The
 /// freezable tooltip). The tooltip shows at once; the freeze is 2 s after it appears, as
