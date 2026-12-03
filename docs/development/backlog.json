@@ -5145,7 +5145,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round four, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/CIRCUMPLANETARY.md",
    "id": "BL-1823",
@@ -5155,7 +5155,8 @@
    "files": [
     "docs/ui/CIRCUMPLANETARY.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round four): 'We should allow a closer max zoom in' and, on the 3D canvases, 'Looks good, needs a higher max zoom in.' Raise the space rungs' zoom ceiling; the tilt curve (BL-1809, space views depth) and body growth carry on to the new end."
+   "design": "Ben, 2026-12-03 (space playtest round four): 'We should allow a closer max zoom in' and, on the 3D canvases, 'Looks good, needs a higher max zoom in.' Raise the space rungs' zoom ceiling; the tilt curve (BL-1809, space views depth) and body growth carry on to the new end.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -5167,7 +5168,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round four, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/SOUND.md",
    "id": "BL-1824",
@@ -5177,7 +5178,8 @@
    "files": [
     "docs/ui/SOUND.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round four): 'we should play sounds for the ships in motion only when closer to ships.' Tighten BL-1814 (space engine sound)'s audible range (full at 0.6, silent at 1.6 canvas short edges today) so the hum is a close-in sound; pairs with SPACE_ZOOM_CLOSER."
+   "design": "Ben, 2026-12-03 (space playtest round four): 'we should play sounds for the ships in motion only when closer to ships.' Tighten BL-1814 (space engine sound)'s audible range (full at 0.6, silent at 1.6 canvas short edges today) so the hum is a close-in sound; pairs with SPACE_ZOOM_CLOSER.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -5189,7 +5191,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round four, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/RENDERING.md",
    "id": "BL-1825",
@@ -5199,7 +5201,8 @@
    "files": [
     "docs/ui/RENDERING.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round four): 'we should also render ships in 3D when very close, or when selected in the bottom left panel.' Per-hull models in the station model's idiom (BL-1810, station 3D render): on the space canvases past a close-zoom threshold the fleet mark gives way to its ships' models; a selected ship or fleet draws its model in the locator."
+   "design": "Ben, 2026-12-03 (space playtest round four): 'we should also render ships in 3D when very close, or when selected in the bottom left panel.' Per-hull models in the station model's idiom (BL-1810, station 3D render): on the space canvases past a close-zoom threshold the fleet mark gives way to its ships' models; a selected ship or fleet draws its model in the locator.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -5211,7 +5214,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round four, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/SELECTION.md",
    "id": "BL-1826",
@@ -5221,7 +5224,8 @@
    "files": [
     "docs/ui/SELECTION.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round four): 'We also need to improve the art on the 3D space station, with specific models for each module.' Each module type gets its own shape in the station model (BL-1810, station 3D render) in place of uniform blocks."
+   "design": "Ben, 2026-12-03 (space playtest round four): 'We also need to improve the art on the 3D space station, with specific models for each module.' Each module type gets its own shape in the station model (BL-1810, station 3D render) in place of uniform blocks.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",

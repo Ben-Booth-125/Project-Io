@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*171 entries — 79 open, 92 resolved.*
+*173 entries — 81 open, 92 resolved.*
 
 ---
 
@@ -890,6 +890,20 @@ Over 16 seeds x 20 quarters the pass found a short army 31 times and laid 2 chai
 The claim now applies to every builder (place_road's player-only gate removed). Measured over 6 library seeds, 1-2 years live: 0 rival road lays onto neutral ground, 0 claims, world byte-identical. Cause: the rival road block aims only at extraction sites from rank_extraction_sites, which lists the nation's OWN ground, so a rival crossing never lands on a neutral tile. Generation lays roads by lay_road_edge, not place_road, so no claim fires there either.
 
 **Why it matters.** Your grant is in force but inert. Making it bite means admitting neutral extraction sites next to a rival's roaded ground into its road block (not its build candidates). The lane judged that a new reason to go somewhere - close to 'a crossing laid for the claim alone' - and did not build it. Yours to rule: leave inert, or widen; widening is a world-mover with its own measurement.
+
+### NR-1310 — Closer zoom, ship-model threshold and engine range: the values chosen
+*decision · raised 2026-12-03 · from BL-1823..1826 lane (closer zoom, ship and module models), 2026-12-03*
+
+Circumplanetary ceiling 16 (was 2.0 on the home planet), close zoom 4, body growth sqrt(zoom) capped 4x (was 2.5x). Solar ceiling a 0.1 AU framing (zoom 73 on the verify world, was 20), close zoom a 1 AU framing; Solar bodies now grow past close, up to 3x (new). Tilt holds 50 deg past zoom 2.8. Ship models replace the fleet mark past each rung's close zoom (26-52 px Circumplanetary, 12-24 px Solar; up to three ships in formation with a count badge). Engine bed measured against the close zoom: full at 0.7, silent at 1.0 (was 0.6/1.6), so it is silent until you pass close.
+
+**Why it matters.** Feel calls to judge in the live app.
+
+### NR-1311 — Verify reads added for ship and module models: inside the thirteenth grant?
+*question · raised 2026-12-03 · from BL-1823..1826 lane (closer zoom, ship and module models), 2026-12-03*
+
+verify.space_view gains zoom_max and close_zoom; fleet rows gain models; verify.station_model gains kinds; new reads verify.station_module_models(), verify.ship_model(), verify.ship_hull_models() (what is drawn, or per-model signatures); new STAGING call verify.centre_space(rung, x, y[, zoom]) writes pan and zoom only. All report only what is drawn.
+
+**Why it matters.** Same family as the thirteenth grant you gave today; a verify read is still a widening, so it is yours to confirm. On yes, I add them to the grant's text.
 
 ---
 
