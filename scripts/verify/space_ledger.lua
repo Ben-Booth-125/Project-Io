@@ -6,18 +6,21 @@
 --    the home low orbit, then a Comms satellite to the home high orbit, each
 --    through the real press and the near-space seam.
 -- 3. Assets: one row per launched asset, with coverage.
--- 4. Stations: the designer grid is 5x3 with the core at the centre and the edge
---    marked; after a quarter the core is in place and the budgets read its supply.
---    A slot press opens the module list; picking Power fills the slot (the grid
---    read changes), and a quarter later the power budget carries it.
--- 5. Templates: Save layout lists the template.
+-- 4. Stations: the inventory - a row selects the station, and the Selection
+--    band's station element (BL-1792) manages it: three columns, the grid 5x3
+--    with the core at the centre and the edge marked; after a quarter the core is
+--    in place and the budgets read its supply. A slot press makes the module list
+--    live; picking Power fills the slot (the grid read changes), and a quarter
+--    later the power budget carries it.
+-- 5. Templates: Save layout (the element's template row) lists the template.
 -- 6. Crew: the pool and the training centres.
 -- 7. Toggle rule: re-pressing the active tab closes the ledger; the rail re-opens
 --    it and re-pressing the rail closes it.
 --
 -- Staging: verify.space_ledger_fixture gives the player nation the technology, a
 -- staffed Launchpad and training centre, astronauts, money and a stocked home
--- shelf - and nothing in space. Every launch and fit is a press on the ledger.
+-- shelf - and nothing in space. Every launch is a press on the ledger, every fit
+-- a press on the station element.
 
 verify.goto_surface("home")
 verify.clear_selection()
@@ -38,18 +41,6 @@ local function press(x, y)
 end
 local function led() return verify.space_ledger() end
 
--- Scroll the column until the press @p pick finds lies inside its visible span,
--- as a player would scroll to it. Returns the press (re-read at that scroll), or nil.
-local function reach(pick)
-    for step = 0, 10 do
-        verify.scroll_panel("space", step / 10)
-        verify.frames(3)
-        local l = led()
-        local p = pick(l)
-        if p and p.y > l.view_top + 30 and p.y < l.view_bottom - 15 then return p end
-    end
-    return nil
-end
 local function module_press(id)
     return function(l)
         for _, m in ipairs(l.module_presses) do if m.id == id then return m end end
@@ -116,15 +107,35 @@ for _, a in ipairs(l.asset_rows) do covered = covered and a.covered end
 check(covered, "both home-orbit assets read in coverage")
 verify.capture("space_ledger_assets")
 
--- 4. Stations: the designer.
+-- 4. Stations: the inventory; a row selects the station, and the Selection band's
+-- station element manages it (SELECTION.md § The station element).
 press(l.tabs[3].x, l.tabs[3].y)
 l = led()
 check(l.view == 2, "Stations view")
+check(#l.station_rows == 1, "one station row: " .. #l.station_rows)
+check(l.element == 0, "no station element before a row is pressed")
+if #l.station_rows == 0 then
+    print("space_ledger: " .. (fails + 1) .. " FAIL")
+    return
+end
+local station_id = l.station_rows[1].id
+press(l.station_rows[1].x, l.station_rows[1].y)
+l = led()
+check(l.element == station_id, "the row selects the station: the element shows " .. l.element)
+check(not l.incognito, "your own station opens with its levers")
+check(l.columns[1].top >= 0 and l.columns[2].top >= 0 and l.columns[3].top >= 0, "the element draws three columns")
 check(l.grid_w == 5 and l.grid_h == 3, "the grid is 5x3 (" .. l.grid_w .. "x" .. l.grid_h .. ")")
 check(#l.slots == 15 and l.slots[8].core, "fifteen slots, the core at the centre (slot 7)")
 local edges = 0
 for _, s in ipairs(l.slots) do if s.edge then edges = edges + 1 end end
 check(edges == 12, "twelve edge slots marked on a 5x3 grid: " .. edges)
+local in_left = true
+for _, s in ipairs(l.slots) do
+    in_left = in_left and s.y >= l.columns[1].top and s.y <= l.columns[1].bottom
+end
+check(in_left, "the whole grid fits the left column")
+check(#l.module_presses > 0 and not l.module_presses[1].enabled,
+    "the module list shows, greyed until an empty slot is picked: " .. tostring(l.module_presses[1] and l.module_presses[1].reason))
 
 verify.econ_step(1) -- the core arrives
 verify.frames(3)
@@ -144,15 +155,14 @@ if slot == nil then
 end
 press(slot.x, slot.y)
 check(led().slot == 1, "slot 1 picked")
--- The module list sits under the grid: scroll the column until Power is on screen.
-local power = reach(module_press(2))
 l = led()
-check(power ~= nil and power.enabled, "the module list offers Power, on screen: " .. tostring(power and power.reason))
+local power = module_press(2)(l)
+local on_screen = power ~= nil and power.y > l.columns[3].top and power.y < l.columns[3].bottom
+check(power ~= nil and power.enabled and on_screen,
+    "the module list offers Power, on screen: " .. tostring(power and power.reason))
 check(#l.module_presses > 1, "the list holds the researched modules: " .. #l.module_presses)
 verify.capture("space_ledger_module_list")
 if power then press(power.x, power.y) end
-verify.scroll_panel("space", 0.0)
-verify.frames(3)
 l = led()
 check(l.message == "Fit module: done.", "Fit module: " .. l.message)
 check(l.slots[2].kind == 2, "the grid read changed: slot 1 holds Power (kind " .. l.slots[2].kind .. ")")
@@ -164,18 +174,18 @@ print(string.format("space_ledger: budget after fit power %.1f/%.1f, slot 1 '%s'
 check(l.budget.power_supply > b0.power_supply, string.format("the power budget carries the module: %.1f -> %.1f",
     b0.power_supply, l.budget.power_supply))
 check(l.slots[2].state == "working", "the Power module is working: " .. l.slots[2].state)
+check(l.remove.x >= 0 and l.move.x >= 0, "the filled slot offers Remove and Move")
 
--- 5. Save the layout as a template.
+-- 5. Save the layout as a template (the template row, top left).
 verify.capture("space_ledger_designer_fitted")
 verify.space_template_name("Starter")
-local save = reach(function(x) return x.save.x >= 0 and x.save or nil end)
-check(save ~= nil and save.enabled, "Save layout is live with a name, on screen")
-if save then press(save.x, save.y) end
+verify.frames(2)
+local save = led().save
+check(save.x >= 0 and save.enabled, "Save layout is live with a name")
+if save.x >= 0 then press(save.x, save.y) end
 l = led()
 check(#l.template_presses == 1 and l.template_presses[1].reason == "Starter", "the template is listed")
 verify.capture("space_ledger_designer_foot")
-verify.scroll_panel("space", 0.0)
-verify.frames(3)
 
 -- Un-pick: pressing the picked slot again.
 l = led()
@@ -183,6 +193,7 @@ press(l.slots[2].x, l.slots[2].y)
 check(led().slot == -1, "re-pressing the picked slot un-picks it")
 
 -- 6. Crew.
+l = led()
 press(l.tabs[4].x, l.tabs[4].y)
 l = led()
 check(l.view == 3 and l.crew.drawn, "Crew view")
@@ -200,5 +211,102 @@ press(sx, sy)
 check(led().open, "the rail re-opens it")
 press(sx, sy)
 check(not led().open, "re-pressing the rail closes it")
+
+-- 8. BL-1807 (pad selector; ledgers/space.md § Choosing the pad): a second working
+-- pad, staged on the moon, puts a selector at the Launch view's head. The rows name
+-- each pad's body and boost; the chosen pad is what the quote spends and the paths
+-- start from, and the press launches from it.
+l = led()
+check(#l.pad_rows == 0, "one working pad draws no selector (" .. #l.pad_rows .. " rows)")
+verify.goto_surface("moon")
+local pad2 = verify.stage_building(2, 2, "launchpad")
+verify.goto_surface("home")
+verify.bank_pads()
+check(pad2 ~= 0, "a second pad staged on the moon")
+sx, sy = verify.nav_slot(9)
+press(sx, sy)
+l = led()
+if l.view ~= 0 then press(l.tabs[1].x, l.tabs[1].y) end
+l = led()
+check(l.view == 0, "back on Launch")
+check(#l.pad_rows == 2, "two working pads draw the selector: " .. #l.pad_rows .. " rows")
+if #l.pad_rows == 2 then
+    local home_row, moon_row = l.pad_rows[1], l.pad_rows[2]
+    print(string.format("space_ledger: pads %s %.0f/%.0f%s, %s %.0f/%.0f%s", home_row.name, home_row.held,
+        home_row.cap, home_row.chosen and " (chosen)" or "", moon_row.name, moon_row.held, moon_row.cap,
+        moon_row.chosen and " (chosen)" or ""))
+    check(home_row.body == fx.home_body and home_row.chosen, "the home pad heads the list and is the default")
+    check(l.pad_body == fx.home_body, "the view quotes from the home pad")
+    verify.capture("space_ledger_pad_selector")
+    -- Choose the moon pad: the origin switches, and re-pressing it does nothing.
+    press(moon_row.x, moon_row.y)
+    l = led()
+    check(l.pad_body == moon_row.body and l.pad_rows[2].chosen, "the moon pad is chosen: the view quotes from it")
+    press(l.pad_rows[2].x, l.pad_rows[2].y)
+    check(led().pad_body == moon_row.body, "re-pressing the chosen pad keeps it (a selector)")
+    -- A rover from the moon pad: the moon's own surface is no destination, the home surface is.
+    l = led()
+    press(l.class_presses[4].x, l.class_presses[4].y)
+    local moon_surface, home_surface = false, false
+    for _, n in ipairs(led().node_rows) do
+        if n.kind == 0 and n.body == moon_row.body then moon_surface = true end
+        if n.kind == 0 and n.body == fx.home_body then home_surface = true end
+    end
+    check(not moon_surface, "from the moon pad the moon's surface is not a destination")
+    check(home_surface, "from the moon pad the home surface is a destination")
+    -- A Survey satellite to the moon's low orbit, launched from the moon pad (it maps
+    -- the moon for § 9 below).
+    l = led()
+    press(l.class_presses[1].x, l.class_presses[1].y)
+    l = led()
+    press(l.role_presses[4].x, l.role_presses[4].y)
+    local target = nil
+    for _, n in ipairs(led().node_rows) do
+        if n.kind == 1 and n.body == moon_row.body then target = n end
+    end
+    check(target ~= nil, "the moon's low orbit is a destination row")
+    if target then press(target.x, target.y) end
+    l = led()
+    check(l.launch.enabled, "the moon-pad quote is clear: " .. tostring(l.launch.reason))
+    local before_home, before_moon = l.pad_rows[1].held, l.pad_rows[2].held
+    verify.capture("space_ledger_pad_moon_quote")
+    press(l.launch.x, l.launch.y)
+    l = led()
+    check(l.message == "Launch: done.", "Launch from the moon pad: " .. l.message)
+    check(l.pad_rows[2].held < before_moon, string.format("the moon pad's boost was spent: %.0f -> %.0f",
+        before_moon, l.pad_rows[2].held))
+    check(l.pad_rows[1].held == before_home, string.format("the home pad's boost is untouched: %.0f -> %.0f",
+        before_home, l.pad_rows[1].held))
+    -- Back to the home pad for whatever follows.
+    press(l.pad_rows[1].x, l.pad_rows[1].y)
+    check(led().pad_body == fx.home_body, "the home pad chosen again")
+
+    -- 9. BL-1815 (prospecting tab actions; ledgers/space.md § Prospecting: how, and
+    -- who): the Survey satellite maps the moon; nothing of the nation's is on its
+    -- surface, so the moon's Prospecting row says nothing prospects there and what to
+    -- send, and where it comes from.
+    verify.econ_step(1)
+    verify.frames(3)
+    l = led()
+    press(l.tabs[5].x, l.tabs[5].y)
+    l = led()
+    check(l.view == 4, "Prospecting view")
+    local mrow = nil
+    for _, r in ipairs(l.prospect_rows) do
+        print(string.format("space_ledger: prospecting %s - regions %d/%d, provinces %d/%d, rovers %d, landers %d, rate %d | %s | %s | %s",
+            r.body, r.mapped, r.regions, r.prospected, r.provinces, r.rovers, r.landers, r.rate,
+            r.state_text, r.action_text, r.wait_text))
+        if r.body == moon_row.name then mrow = r end
+    end
+    check(mrow ~= nil, "the mapped moon has a Prospecting row")
+    if mrow then
+        check(mrow.rovers == 0 and mrow.landers == 0 and mrow.state_text == "Nothing prospects here.",
+            "no prospector on the moon: " .. mrow.state_text)
+        check(mrow.action_text:find("rover") ~= nil and mrow.action_text:find("Lander") ~= nil
+              and mrow.action_text:find("Launch") ~= nil and mrow.action_text:find("Launchpad") ~= nil,
+            "the row says what to send and where it comes from: " .. mrow.action_text)
+    end
+    verify.capture("space_ledger_prospecting_none")
+end
 
 print("space_ledger: " .. (fails == 0 and "ALL PASS" or (fails .. " FAIL")))

@@ -49,7 +49,7 @@ const std::array<space_hull_spec, space_hull_count> k_hulls{{
 /// (the bays: no research node names a bay).
 const std::vector<space_item> k_items{
     //  id                       name                          slot                      hulls        key                               mass  ve    tank  cargo pax fp     arm   hp
-    {"drive.chemical",        "Restartable chemical drive", space_unit_slot::drive,      k_all_hulls, space_keys::drive_chemical,        4.0f, 10.0f, 0.0f,  0.0f, 0, 0.0f,  0.0f,  0.0f,
+    {"drive.chemical",        "Restartable chemical drive", space_unit_slot::drive,      k_all_hulls, space_keys::drive_chemical,        4.0f, 18.0f, 0.0f,  0.0f, 0, 0.0f,  0.0f,  0.0f,
      {g(rt::spacecraft_components, 4.0f), g(rt::machinery, 2.0f), none()}},
     {"drive.nuclear_thermal", "Nuclear thermal drive",      space_unit_slot::drive,      k_all_hulls, space_keys::drive_nuclear_thermal, 8.0f, 20.0f, 0.0f,  0.0f, 0, 0.0f,  0.0f,  0.0f,
      {g(rt::spacecraft_components, 8.0f), g(rt::electronics, 3.0f), g(rt::machinery, 2.0f)}},
@@ -80,7 +80,8 @@ bool node_ok(const world& w, orbital_node n)
     if (static_cast<std::size_t>(n.kind) >= static_cast<std::size_t>(orbital_node_kind_count))
         return false;
     const auto bit = w.bodies.find(n.body);
-    return bit != w.bodies.end() && bit->second.type != body_type::star;
+    return bit != w.bodies.end() && bit->second.type != body_type::star
+        && orbital_node_valid(w, n); // BL-1822: a giant has no surface node
 }
 
 bool in_transit(const space_unit& u) { return u.state == space_unit_state::in_transit; }
@@ -474,6 +475,65 @@ space_unit_result set_space_unit_design(world& w, entity_id nation, space_hull h
     return space_unit_result::ok;
 }
 
+bool space_design_name_ok(std::string_view name)
+{
+    if (name.size() > k_space_design_name_max)
+        return false;
+    for (const char ch : name)
+    {
+        const unsigned char c = static_cast<unsigned char>(ch);
+        if (c < 0x20 || c == 0x7F)
+            return false;
+    }
+    return true;
+}
+
+const space_design_label* space_design_label_of(const world& w, entity_id nation, space_hull h)
+{
+    const auto nit = w.space_design_labels.find(nation);
+    if (nit == w.space_design_labels.end())
+        return nullptr;
+    const auto lit = nit->second.find(static_cast<uint8_t>(h));
+    return lit == nit->second.end() ? nullptr : &lit->second;
+}
+
+namespace {
+
+/// BL-1819: the shared gate, then the edit, then the prune (a label back at its
+/// default is erased, and a nation left with none loses its map).
+template <class Edit>
+space_unit_result edit_space_design_label(world& w, entity_id nation, space_hull h, Edit edit)
+{
+    if (!hull_ok(h))
+        return space_unit_result::rejected_invalid;
+    if (w.nations.find(nation) == w.nations.end())
+        return space_unit_result::rejected_unknown_nation;
+    if (space_unit_design_of(w, nation, h) == nullptr)
+        return space_unit_result::rejected_no_design;
+    auto& mine = w.space_design_labels[nation];
+    space_design_label& l = mine[static_cast<uint8_t>(h)];
+    edit(l);
+    if (l == space_design_label{})
+        mine.erase(static_cast<uint8_t>(h));
+    if (mine.empty())
+        w.space_design_labels.erase(nation);
+    return space_unit_result::ok;
+}
+
+} // namespace
+
+space_unit_result set_space_design_name(world& w, entity_id nation, space_hull h, std::string_view name)
+{
+    if (!space_design_name_ok(name))
+        return space_unit_result::rejected_invalid;
+    return edit_space_design_label(w, nation, h, [name](space_design_label& l) { l.name = std::string(name); });
+}
+
+space_unit_result set_space_design_obsolete(world& w, entity_id nation, space_hull h, bool obsolete)
+{
+    return edit_space_design_label(w, nation, h, [obsolete](space_design_label& l) { l.obsolete = obsolete; });
+}
+
 const space_design* space_unit_design_of(const world& w, entity_id nation, space_hull h)
 {
     const auto nit = w.space_unit_designs.find(nation);
@@ -731,11 +791,16 @@ space_unit_op refuel_space_unit(world& w, const space_unit_params& p, const stat
 
     if (u.state == space_unit_state::docked)
     {
+        // BL-1812: a full tank is its own answer, not an empty depot.
+        if (!(need > 0.0f))
+        {
+            op.result = space_unit_result::rejected_tank_full;
+            return op;
+        }
         // From the depot's stock: as much as it holds, free (the stock is paid for).
         const auto dit = w.station_depot_stock.find(u.station);
         const float stock = dit == w.station_depot_stock.end() ? 0.0f : dit->second;
-        if (working_modules(w, stp, u.station, station_module_kind::fuel_depot) == 0 || !(stock > 0.0f)
-            || !(need > 0.0f))
+        if (working_modules(w, stp, u.station, station_module_kind::fuel_depot) == 0 || !(stock > 0.0f))
         {
             op.result = space_unit_result::rejected_no_fuel;
             return op;
@@ -774,7 +839,7 @@ space_unit_op refuel_space_unit(world& w, const space_unit_params& p, const stat
     }
     if (!(need > 0.0f))
     {
-        op.result = space_unit_result::rejected_no_fuel;
+        op.result = space_unit_result::rejected_tank_full; // BL-1812
         return op;
     }
     const entity_id market = market_on_body(w, w.buildings.at(pad).tile, u.node.body);
@@ -908,7 +973,12 @@ void run_space_unit_quarter(world& w, const space_unit_params& p, const station_
         const auto nit = w.nations.find(u.owner);
         if (nit != w.nations.end() && nit->second.treasury >= u.upkeep)
         {
+            // BL-1802: a standing cost paid after the return is written, booked on the
+            // next one as its `upkeep` (FINANCE.md § The monthly return), as a space
+            // asset's upkeep is.
+            const float before = nit->second.treasury;
             nit->second.treasury -= u.upkeep;
+            book_space_charge(nit->second, before);
             u.unpaid_quarters = 0;
             r.upkeep_paid += u.upkeep;
             ++r.paid;
@@ -965,7 +1035,11 @@ void run_space_unit_quarter(world& w, const space_unit_params& p, const station_
             continue;
         const float credits = want * price;
         m.inventory[pr] = std::max(0.0f, m.inventory[pr] - want);
+        // BL-1802: the fill is the depot's running supply, bought after the return is
+        // written - booked on the next one inside `upkeep`, with its space part.
+        const float before = nit->second.treasury;
         nit->second.treasury -= credits;
+        book_space_charge(nit->second, before);
         w.station_depot_stock[sid] = have + want;
         r.depot_bought += want;
         r.depot_spent  += credits;

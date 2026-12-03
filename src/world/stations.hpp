@@ -55,8 +55,8 @@ struct world;
 // upgrade `space_grid_7x5`, the second `space_grid_9x7` (far space: closed).
 //
 // WHAT IS NOT HERE: module EFFECTS (research points, rations, the factory, the
-// observatory, the relay — BL-1584), signal delay (space_command.hpp queues an
-// order outside coverage), any UI, any AI. The verbs are in-process; an agent seam over them must
+// observatory, the relay — BL-1584), any UI, any AI. Every order applies at once
+// (signal delay is retired, NR-1284). The verbs are in-process; an agent seam over them must
 // validate wire input as that seam's rule requires.
 //
 // DETERMINISM. Every store is a std::map / std::vector walked in key or index
@@ -182,16 +182,17 @@ struct station_op
 };
 
 /// The pure crew/launch check a station launch makes — what `found_station` or
-/// `fit_station_module` would return without touching the world.
+/// `fit_station_module` would return without touching the world. BL-1807: @p from_body
+/// is the body whose pad the core rises from (`quote_space_launch`); null = home.
 station_op quote_found_station(const world& w, const space_asset_params& sp, const station_params& stp,
-                               entity_id nation, orbital_node node);
+                               entity_id nation, orbital_node node, entity_id from_body = null_entity);
 
 /// THE VERBS. Each is rejected WHOLE — nothing written, not even the allocator —
 /// on any result but `ok`.
 
 /// Launch a core to @p node: one slot's asset, crew from the pool, a 5x3 grid.
 station_op found_station(world& w, const space_asset_params& sp, const station_params& stp,
-                         entity_id nation, orbital_node node);
+                         entity_id nation, orbital_node node, entity_id from_body = null_entity);
 
 /// Launch a module of @p kind into empty slot @p slot of @p station.
 station_op fit_station_module(world& w, const space_asset_params& sp, const station_params& stp,

@@ -88,6 +88,42 @@ instantaneous width.
 metal fractions and the system reads as a bag of unrelated rocks rather than one nebula's children.
 It also gives the report a campaign header — *"an iron-poor system; you will be importing steel."*
 
+#### The system's size — three presets, the composition from the seed
+
+**The player picks the system's size at New Game; the seed picks what is in it (Ben, 2026-12-03).**
+Three presets, chosen for performance, longevity and realism together:
+
+| Preset | Bodies | Landable | What it adds over the one before |
+|---|---|---|---|
+| **Compact** | 5 | 4 | The reference system: star, an inner rock, the homeworld, its moon, the belt's notable asteroids. |
+| **Standard** *(default)* | 12 | 10 | A cold outer rock and its small moon; the belt carries three notable asteroids; one **gas giant** with two landable moons. |
+| **Expansive** | 20 | 16 | A second gas giant with three moons, an ice giant with one moon, two more notable asteroids. |
+
+- **Composition comes from the seed.** The preset fixes the count of each body class; the seed
+  rolls each body's orbit, size, archetype and chemistry through the chain (S1–S8) like any other
+  body. There is no second selector.
+- **Gas giants are orbit-only.** A giant has orbits, slots and moons, and no tile grid; its moons
+  are the landable ground. This is what makes Standard and Expansive affordable.
+- **Every new grid is smaller than the homeworld's.** A rock beyond the homeworld is at most about
+  half its tiles, a giant's moon at most about a third, an asteroid the size the belt's are now.
+  Standard adds about 31k tiles to the reference system's ~51k, Expansive about 64k; the homeworld stays the one living world
+  (§ S8) and the largest ground.
+- **Order follows S0.** Rocks sit inside the ice line, giants beyond it, the belt between; moons
+  orbit their parent. Bodies are placed in orbit order and named from the seeded banks.
+- **Adding bodies never moves the homeworld.** Each added body draws from its own sub-seed, so
+  Compact at a seed is the reference world at that seed, and the homeworld, its moon and the belt
+  are the same in every preset.
+- **One roster, read as a prefix.** The added bodies are one fixed roster, each slot with its own
+  sub-seed; Standard takes its slots and Expansive takes them all, so an Expansive world holds
+  Standard's bodies unchanged. A new slot is appended, never inserted.
+- **A giant runs no chain.** The chain (S1–S8) is a rocky body's; a giant rolls only its orbit and
+  its mass (a gas giant 60–320 M⊕, an ice giant 12–18 M⊕) and is all atmosphere. Its moons run the
+  chain against it as their primary, which is where tidal heating comes from.
+- **The sizes follow the rolled radius.** Each landable body's grid width spans its cap's range by
+  where its radius falls in its kind's band (§ The prototype body set), keeping the homeworld's
+  aspect: an outer rock 140–184 tiles wide, a rock's moon 60–90, a giant's moon 96–150; an asteroid
+  is the belt's 30 × 14.
+
 ### S1 — Accretion
 
 Equilibrium condensation, not chance. A cooling solar-composition gas drops solids in strict
@@ -851,7 +887,7 @@ and each register wears a different **shape**:
 
 | Body | Register | Shape | Why |
 |---|---|---|---|
-| Star, planets | Mythological | One bare coined word | Named first, from a distance, by people who could only see lights |
+| Star, planets, giants | Mythological | One bare coined word | Named first, from a distance, by people who could only see lights |
 | Moons | Descriptive | Coined qualifier + the parent's name (`Zair Huhaidar`) | Named later, close up, by whoever surveyed them — so a moon reads as belonging to its planet |
 | The home body | Descriptive-of-the-ground | Coined root + the tongue's own "place" morpheme | The one world named by people standing *on* it |
 | Asteroids | Catalogue | Coined word + catalogue index (`Tatar 1`) | Neither a light in the sky nor ground underfoot — a line in a list |

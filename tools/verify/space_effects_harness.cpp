@@ -2,7 +2,7 @@
 // space_effects_harness — BL-1587 (coverage), BL-1586 (satellite roles),
 // BL-1584 (station module effects)
 // ---------------------------------------------------------------------------
-// docs/economy/SPACE_ASSETS.md § Satellites, § Space stations, § Signal delay.
+// docs/economy/SPACE_ASSETS.md § Satellites, § Space stations, § Comms coverage.
 // A hand-built fixture: a star, a home planet at 1.0 AU, its moon (a 32x16 grid,
 // eight survey regions, hidden), a far planet, and two nations on the home
 // planet with one home market. Assets are STAGED by writing node, role and state
@@ -15,23 +15,23 @@
 //   C4  a WORKING Comms relay at moon L4 covers its node and every node one link
 //       away (checked against orbital_links independently) and nothing else; an
 //       unarrived relay covers nothing.
-//   R1  a Research module earns RP into its owner's pool only while its station
-//       node is covered; out of coverage it earns none and is counted unsignalled.
+//   R1  a Research module earns RP into its owner's pool wherever its station is
+//       (NR-1284: the data comes home at once).
 //   L1  Life support buys rations x crew off the home shelf at the posted price;
 //       an empty shelf (or treasury) starves the station: its crewed modules stop
 //       for the step (no RP), its crewless relay still covers.
 //   F1  a Microgravity factory buys a silicon lot and sells an electronics lot;
 //       an empty silicon shelf idles it with nothing moved.
-//   S1  a Survey satellite maps its body only while covered: hidden -> scanning,
-//       four regions a quarter, mapped whole in two quarters (not surveyed: that
-//       needs prospecting, BL-1600); uncovered maps none.
+//   S1  a Survey satellite maps its body, covered or not: hidden -> scanning,
+//       four regions a quarter until mapped whole (not surveyed: that
+//       needs prospecting, BL-1600).
 //   O1  an Observatory maps every unsurveyed body in its owner's coverage.
 //   N1  a Navigation satellite's factor: 0.9 for its owner on its body, 1 for
 //       another nation, another body, or an asset not active.
 //   N2  ...wired: on a GENERATED world, an intra-body trade leg priced for a
 //       nation costs less once it has an active Navigation satellite at home,
 //       by no more than the 10% of its haul; another nation's leg is unchanged.
-//   V1  an Observation satellite lifts the vision fog only while covered, only
+//   V1  an Observation satellite lifts the vision fog covered or not, only
 //       for its owner.
 //   A1  the activity fog: a cold route reads known_stale; with an ACTIVE Comms
 //       satellite AND Communication Satellites held it reads visible; either
@@ -251,6 +251,16 @@ std::int64_t pool(const world& w, entity_id n)
     return it == w.nation_tech.end() ? 0 : it->second.pool_milli;
 }
 
+// BL-1642 (the monthly tick): a module's figures are per MONTH, a third of the quarter's.
+// The rows read them off the params the step runs on, not a quarter's hand-typed number.
+const space_effects_params k_p{};
+
+std::int64_t rp_per_step()
+{
+    return static_cast<std::int64_t>(
+        std::llround(static_cast<double>(k_p.research_rp_per_module) * static_cast<double>(k_milli_per_rp)));
+}
+
 void rows_coverage()
 {
     std::printf("\nC coverage\n");
@@ -316,25 +326,26 @@ void rows_coverage()
 void rows_research()
 {
     std::printf("\nR research\n");
-    const std::int64_t want = 50 * k_milli_per_rp;
+    const std::int64_t want = rp_per_step();
+    std::int64_t covered_earned = 0;
     {
         fixture f; build(f);
         // Moon L4, relay + research: covered by the relay itself. Crew 2 covers both.
         stage_station(f.w, f.a, {f.moon, orbital_node_kind::l4}, 2,
                       {station_module_kind::comms_relay, station_module_kind::research});
         const auto r = step(f.w);
+        covered_earned = pool(f.w, f.a);
         check(pool(f.w, f.a) == want && r.research_milli == want, "R1",
               fmt("a covered Research module earns %lld milli-RP", static_cast<long long>(pool(f.w, f.a))));
     }
     {
+        // BL-1801 (NR-1284): the data comes home at once - coverage gates no RP.
         fixture f; build(f);
         stage_station(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, 2, {station_module_kind::research});
         const auto r = step(f.w);
-        check(pool(f.w, f.a) == 0 && r.research_unsignalled == 1, "R1b",
-              "out of coverage: no RP, counted unsignalled");
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
-        step(f.w, 2);
-        check(pool(f.w, f.a) == want, "R1c", "a Comms satellite at the moon brings it into coverage: RP earned");
+        check(pool(f.w, f.a) > 0 && pool(f.w, f.a) == covered_earned && r.research_milli == pool(f.w, f.a), "R1b",
+              fmt("out of coverage it earns as a covered one does: %lld milli-RP",
+                  static_cast<long long>(pool(f.w, f.a))));
     }
     {
         fixture f; build(f);
@@ -355,9 +366,12 @@ void rows_life_support()
     const auto r = step(f.w);
     const float drawn = 100.0f - f.w.markets.at(f.market).inventory[k_rations];
     const float paid  = t0 - f.w.nations.at(f.a).treasury;
-    check(r.stations_fed == 1 && drawn == 2.0f, "L1", fmt("rations drawn = crew aboard x 1: %.2f", drawn));
-    check(std::fabs(paid - 2.0f * 13.6f) < 0.01f && std::fabs(r.rations_spent - 27.2f) < 0.001f, "L1b", fmt("paid at the posted price: %.2f", paid));
-    check(pool(f.w, f.a) == 50 * k_milli_per_rp, "L1c", "fed: the Research module works and earns");
+    const float want_drawn = 2.0f * k_p.rations_per_crew;
+    check(r.stations_fed == 1 && std::fabs(drawn - want_drawn) < 1e-4f && std::fabs(r.rations_bought - want_drawn) < 1e-6f,
+          "L1", fmt("rations drawn = crew aboard x rations_per_crew: %.4f (want %.4f)", drawn, want_drawn));
+    check(std::fabs(paid - want_drawn * 13.6f) < 0.01f && std::fabs(r.rations_spent - want_drawn * 13.6f) < 0.001f, "L1b",
+          fmt("paid at the posted price: %.2f (want %.2f)", paid, want_drawn * 13.6f));
+    check(pool(f.w, f.a) == rp_per_step(), "L1c", "fed: the Research module works and earns");
 
     f.w.markets.at(f.market).inventory[k_rations] = 0.0f;
     const std::int64_t p0 = pool(f.w, f.a);
@@ -395,16 +409,19 @@ void rows_factory()
     const float t0 = f.w.nations.at(f.a).treasury;
     const auto r = step(f.w);
     const market_component& m = f.w.markets.at(f.market);
-    const float want = -3.0f * 13.6f - 20.0f * 9.6f + 10.0f * 41.6f;
-    check(r.factory_runs == 1 && m.inventory[k_silicon] == 80.0f && m.inventory[k_elec] == 10.0f, "F1",
-          fmt("a lot of 20 silicon bought, 10 electronics sold (shelf %.0f / %.0f)",
-              m.inventory[k_silicon], m.inventory[k_elec]));
+    const float in_lot = k_p.factory_input_lot, out_lot = k_p.factory_output_lot;
+    const float want = -3.0f * k_p.rations_per_crew * 13.6f - in_lot * 9.6f + out_lot * 41.6f;
+    check(r.factory_runs == 1 && std::fabs(m.inventory[k_silicon] - (100.0f - in_lot)) < 1e-4f
+              && std::fabs(m.inventory[k_elec] - out_lot) < 1e-4f, "F1",
+          fmt("a lot of %.2f silicon bought, %.2f electronics sold (shelf %.2f / %.2f)",
+              in_lot, out_lot, m.inventory[k_silicon], m.inventory[k_elec]));
     check(std::fabs((f.w.nations.at(f.a).treasury - t0) - want) < 0.01f, "F1b",
           fmt("treasury moves by rations + input - output at posted prices: %.2f", f.w.nations.at(f.a).treasury - t0));
 
     f.w.markets.at(f.market).inventory[k_silicon] = 0.0f;
+    const float elec_before = f.w.markets.at(f.market).inventory[k_elec];
     const auto r2 = step(f.w, 2);
-    check(r2.factory_runs == 0 && f.w.markets.at(f.market).inventory[k_elec] == 10.0f, "F1c",
+    check(r2.factory_runs == 0 && elec_before > 0.0f && f.w.markets.at(f.market).inventory[k_elec] == elec_before, "F1c",
           "no silicon on the shelf: the factory idles, nothing sold");
 }
 
@@ -414,23 +431,25 @@ void rows_survey()
     {
         fixture f; build(f);
         stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
+        // BL-1801 (NR-1284): no comms satellite at the moon - it maps anyway.
         const auto r = step(f.w);
-        check(r.survey_regions == 0 && f.w.bodies.at(f.moon).survey.phase == survey_phase::hidden, "S1",
-              "uncovered: nothing mapped, the moon stays hidden");
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
-        const auto r2 = step(f.w, 2);
         const survey_state& s = f.w.bodies.at(f.moon).survey;
-        check(r2.survey_regions == 4 && s.phase == survey_phase::scanning && s.regions_done == 4
-                  && s.regions_total == 8, "S1b",
-              fmt("covered: hidden -> scanning, %d of %d regions", s.regions_done, s.regions_total));
-        step(f.w, 3);
+        check(r.survey_regions == quarter_count_this_tick(space_effects_params{}.survey_regions_per_quarter, 1)
+                  && r.survey_regions > 0 && s.phase == survey_phase::scanning && s.regions_total == 8, "S1",
+              fmt("out of coverage it maps anyway: hidden -> scanning, %d of %d regions", s.regions_done,
+                  s.regions_total));
+        int mapped = r.survey_regions;
+        int t = 2;
+        for (; t < 3 + 3 * 8 && mapped < 8; ++t)
+            mapped += step(f.w, t).survey_regions;
+        check(mapped == 8, "S1b", fmt("its quarters map the moon's 8 regions (%d)", mapped));
         // BL-1600: mapping alone never surveys a body - prospecting must follow.
         const survey_state& s3 = f.w.bodies.at(f.moon).survey;
         check(s3.phase == survey_phase::scanning && s3.regions_done == 8
                   && s3.ticks_remaining == k_survey_ticks_orbit_mapped
                   && !survey_body_surveyed_for(f.w, f.a, f.moon), "S1c",
               "the last region maps it whole; not surveyed until prospected");
-        const auto r4 = step(f.w, 4);
+        const auto r4 = step(f.w, t);
         check(r4.survey_regions == 0, "S1d", "a fully mapped body maps nothing more");
     }
     {
@@ -440,8 +459,11 @@ void rows_survey()
         check(r.observatory_regions == 0, "O1", "only the home world in coverage: nothing to map");
         stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::comms);
         r = step(f.w, 2);
-        check(r.observatory_regions == 2 && f.w.bodies.at(f.moon).survey.regions_done == 2, "O1b",
-              "the moon in coverage: the Observatory maps 2 regions");
+        // BL-1642: 2 regions a QUARTER, spread over its months - tick 2's share.
+        const int share = quarter_count_this_tick(k_p.observatory_regions_per_quarter, 2);
+        check(share > 0 && r.observatory_regions == share && f.w.bodies.at(f.moon).survey.regions_done == share, "O1b",
+              fmt("the moon in coverage: the Observatory maps its month's share, %d region(s) (%d)", share,
+                  r.observatory_regions));
         check(f.w.bodies.at(f.far).survey.phase == survey_phase::hidden, "O1c", "a body out of coverage is untouched");
     }
 }
@@ -466,9 +488,10 @@ void rows_reads()
     {
         fixture f; build(f);
         stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::observation);
-        check(!space_observation_lifts_vision(f.w, f.a, f.moon), "V1", "uncovered: the fog stays");
+        // BL-1801 (NR-1284): no coverage gate - the fog lifts wherever the satellite is.
+        check(space_observation_lifts_vision(f.w, f.a, f.moon), "V1", "out of coverage: the fog lifts over the moon");
         stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
-        check(space_observation_lifts_vision(f.w, f.a, f.moon), "V1b", "covered: the fog lifts over the moon");
+        check(space_observation_lifts_vision(f.w, f.a, f.moon), "V1b", "in coverage too");
         check(!space_observation_lifts_vision(f.w, f.b, f.moon) && !space_observation_lifts_vision(f.w, f.a, f.home),
               "V1c", "for its owner only, over its body only");
     }

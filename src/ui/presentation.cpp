@@ -347,6 +347,8 @@ const char* body_type_name(body_type t)
         case body_type::asteroid: return "Asteroid";
         case body_type::station:  return "Station";
         case body_type::star:     return "Star";
+        case body_type::gas_giant: return "Gas giant";
+        case body_type::ice_giant: return "Ice giant";
     }
     return "?";
 }

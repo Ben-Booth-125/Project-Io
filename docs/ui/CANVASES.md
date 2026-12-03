@@ -89,10 +89,10 @@ the Selection info element but changes neither the Active anchor nor the framing
 
 Pan and zoom belong to the **primary** slot. On the two upper rungs the middle
 mouse button pans and the scroll wheel zooms, anchored at the cursor so the point
-under it stays fixed, and a bottom-centre **scale bar + zoom slider**
-(`ui::draw_scale_zoom_overlay`, `src/ui/canvas_scale.hpp`) sets the same factor —
-dragging **right zooms in**, left zooms out. Framing scales; element sizes (body
-radii, labels, selection outlines) hold their pixel size.
+under it stays fixed. Neither rung draws a scale bar or a zoom slider: the wheel
+is the whole zoom control, and the bottom of the canvas stays clear of the
+Selection element (Ben, 2026-12-02, space playtest). Framing scales; element sizes
+(body radii, labels, selection outlines) hold their pixel size.
 
 **A canvas in the minimap slot always renders its default framing.** Pan and zoom
 apply only while a canvas is primary, so the inset stays a stable piece of context

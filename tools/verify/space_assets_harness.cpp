@@ -43,12 +43,14 @@
 //       off-body pad, an empty or short shelf, no home market, a short treasury
 //       — each refused with nothing touched (hash, treasuries, shelf, store).
 //   A12 GOODS: a launch draws the shelf and debits the treasury the same priced lot.
-//   A13 SEAM + SIGNAL DELAY: apply_space_command applies in coverage, queues
-//       outside it; the queued order waits exactly one quarter, lands, and a
-//       no-longer-legal one is dropped and reported; a move frees and takes
-//       slots and buys only propellant; every malformed field refuses whole.
-//   A14 SAVE v83: node, role and pending orders round-trip; tampered tails
-//       refuse; the v81 prefix reads with derived nodes and no queue.
+//   A13 SEAM: apply_space_command applies at once, in coverage or out of it
+//       (signal delay is retired, BL-1801 / NR-1284); an order to a lost
+//       satellite is refused at once; a satellite move is refused at once
+//       (fixed orbit, BL-1787); every malformed field refuses whole.
+//   A14 SAVE v83/v106: node and role round-trip; the retired queue's words are
+//       written zero and a non-zero one refuses; a v105 stream's pending order
+//       is validated and dropped; tampered tails refuse; the v81 prefix reads
+//       with derived nodes.
 //
 // Build: node tools/verify/build_harness.js space_assets_harness
 // Run:   build_gen/verify/space_assets_harness.exe
@@ -575,7 +577,7 @@ int main()
                                + world_save_ships_section_bytes(w) + world_save_growth_carry_section_bytes(w) // the space merge: main's v81..v83
                                + world_save_ended_section_bytes(w) + world_save_missile_section_bytes(w)     // and v89, before the space sections
                                + world_save_station_section_bytes(w) + world_save_early_space_section_bytes(w) // BL-1583 (v81), BL-1612 (v82)
-                               + (world_save_space_node_section_bytes(w) + (world_save_space_unit_section_bytes(w) + (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + world_save_build_queue_section_bytes(w) /* the build queue (v105) */))))))))); // BL-1581 (v83); BL-1637 (v96) last
+                               + (world_save_space_node_section_bytes(w) + (world_save_space_unit_section_bytes(w) + (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w) + world_save_space_books_section_bytes(w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w) /* BL-1819 (v109) */) /* the build queue (v105) */))))))))); // BL-1581 (v83); BL-1637 (v96) last
         // BL-1582: the launch-gate staging (a gridless tile, its pad, the shelf) predates
         // v53 tiles; the v50 rows read the world without it.
         const auto unstaged = [](world x) {
@@ -807,8 +809,8 @@ int main()
         }
     }
 
-    // ---- A13 the command seam and signal delay (BL-1588 / BL-1587) ----------
-    std::printf("--- A13 command seam, signal delay ---\n");
+    // ---- A13 the command seam (BL-1588; signal delay retired, BL-1801) -------
+    std::printf("--- A13 command seam ---\n");
     {
         fixture k;
         build(k);
@@ -826,8 +828,7 @@ int main()
         const space_command_outcome lh = apply_space_command(kw, reg, launch);
         launch.node_body = k.moon;
         const space_command_outcome lm = apply_space_command(kw, reg, launch);
-        check(lh.result == space_command_result::applied && lm.result == space_command_result::applied
-                  && kw.space_orders.empty(),
+        check(lh.result == space_command_result::applied && lm.result == space_command_result::applied,
               "A13", "a launch through the seam applies at once, to any node (the ground sees the pad)");
 
         space_command retask;
@@ -837,44 +838,95 @@ int main()
         retask.role = static_cast<uint8_t>(space_satellite_role::navigation);
         const space_command_outcome rh = apply_space_command(kw, reg, retask);
         check(rh.result == space_command_result::applied
-                  && kw.space_assets.at(lh.asset).role == space_satellite_role::navigation && kw.space_orders.empty(),
+                  && kw.space_assets.at(lh.asset).role == space_satellite_role::navigation,
               "A13", "retasking a satellite in coverage (home low orbit) lands at once");
 
+        // BL-1801 (NR-1284): signal delay is retired - outside coverage lands at once too.
         retask.subject = lm.asset;
         retask.role = static_cast<uint8_t>(space_satellite_role::survey);
         const space_command_outcome rm = apply_space_command(kw, reg, retask);
-        check(rm.result == space_command_result::queued && kw.space_orders.size() == 1
-                  && kw.space_orders[0].due_tick == 8
-                  && kw.space_assets.at(lm.asset).role == space_satellite_role::comms,
-              "A13", "retasking a satellite outside coverage (moon low orbit) is queued: role unchanged, due next quarter");
+        check(rm.result == space_command_result::applied
+                  && kw.space_assets.at(lm.asset).role == space_satellite_role::survey,
+              "A13", "retasking a satellite outside coverage (moon low orbit) lands at once (no signal delay)");
 
-        // Save carries the pending order.
+        // The save: v83's order-queue words are written zero (v106).
         {
             const std::string b = to_bytes(kw);
             world back;
             const bool ok = from_bytes(b, back);
-            check(ok && back.space_orders.size() == 1 && back.space_orders[0].id == kw.space_orders[0].id
-                      && back.space_orders[0].due_tick == 8 && back.space_orders[0].cmd.subject == lm.asset
-                      && back.space_orders[0].cmd.role == retask.role && back.next_space_order_id == kw.next_space_order_id
-                      && back.state_hash(0) == kw.state_hash(0) && to_bytes(back) == b,
-                  "A14", "a pending order round-trips (fields, equal state_hash, byte-identical re-serialise)");
-            const std::size_t sec = b.size() - (world_save_space_node_section_bytes(kw) + (world_save_space_unit_section_bytes(kw) + (world_save_space_battle_section_bytes(kw) + (world_save_prospecting_section_bytes(kw) + (world_save_space_convoy_section_bytes(kw) + (world_save_debris_section_bytes(kw) + (world_save_space_bombard_section_bytes(kw) + (world_save_offworld_base_section_bytes(kw) + (world_save_space_firsts_section_bytes(kw) + world_save_transit_origin_section_bytes(kw) + world_save_launch_boost_section_bytes(kw) + world_save_province_names_section_bytes(kw) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(kw) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(kw) + (world_save_class_sized_section_bytes(kw) + world_save_sub_unit_section_bytes(kw) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + world_save_build_queue_section_bytes(kw) /* the build queue (v105) */)))))))));
-            const std::size_t ord = sec + 4 + kw.space_assets.size() * 10 + 4 + 4; // the first order
-            auto refused = [&](std::size_t off, const void* v, std::size_t n) {
-                std::string t = b;
-                std::memcpy(&t[off], v, n);
+            check(ok && back.state_hash(0) == kw.state_hash(0) && to_bytes(back) == b,
+                  "A14", "the space nodes round-trip (equal state_hash, byte-identical re-serialise)");
+            const std::size_t sec = b.size() - (world_save_space_node_section_bytes(kw) + (world_save_space_unit_section_bytes(kw) + (world_save_space_battle_section_bytes(kw) + (world_save_prospecting_section_bytes(kw) + (world_save_space_convoy_section_bytes(kw) + (world_save_debris_section_bytes(kw) + (world_save_space_bombard_section_bytes(kw) + (world_save_offworld_base_section_bytes(kw) + (world_save_space_firsts_section_bytes(kw) + world_save_transit_origin_section_bytes(kw) + world_save_launch_boost_section_bytes(kw) + world_save_province_names_section_bytes(kw) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(kw) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(kw) + (world_save_class_sized_section_bytes(kw) + world_save_sub_unit_section_bytes(kw) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(kw) + world_save_space_books_section_bytes(kw) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(kw) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(kw) /* BL-1819 (v109) */) /* the build queue (v105) */)))))))));
+            const std::size_t words = sec + 4 + kw.space_assets.size() * 10; // the retired queue's two words
+            std::uint32_t w0 = 1, w1 = 1;
+            std::memcpy(&w0, &b[words], 4);
+            std::memcpy(&w1, &b[words + 4], 4);
+            check(w0 == 0 && w1 == 0 && words + 8 == sec + world_save_space_node_section_bytes(kw), "A14",
+                  "v83's order-queue words are written zero (BL-1801, v106)");
+            auto refused_bytes = [](const std::string& t) {
                 world vv;
                 return !from_bytes(t, vv) && vv.nations.empty();
             };
+            auto refused = [&](std::size_t off, const void* v, std::size_t n) {
+                std::string t = b;
+                std::memcpy(&t[off], v, n);
+                return refused_bytes(t);
+            };
             const std::uint8_t launch_verb = 0, bad_kind = 9, bad_role = 9;
-            const entity_id junk = 0x7FFFFFF0u;
-            const std::int32_t negative = -1;
-            const std::uint32_t far_id = 999999u;
-            check(refused(ord + 12, &launch_verb, 1), "A14", "a pending order with a verb the signal never delays refuses the stream whole");
-            check(refused(ord + 8, &junk, 4), "A14", "a pending order naming no nation refuses the stream whole");
-            check(refused(ord + 19, &bad_kind, 1), "A14", "a pending order with an out-of-range node kind refuses the stream whole");
-            check(refused(ord + 4, &negative, 4), "A14", "a pending order due at a negative tick refuses the stream whole");
-            check(refused(ord + 0, &far_id, 4), "A14", "a pending order id at or past next_space_order_id refuses the stream whole");
+            const std::uint32_t one = 1;
+            check(refused(words, &one, 4) && refused(words + 4, &one, 4), "A14",
+                  "a v106 stream with a non-zero order-queue word refuses the stream whole");
+
+            // A v105 stream may still carry a pending order: validated as before, then
+            // DROPPED (BL-1801). Spliced by hand: version 105, next id 2, one order.
+            {
+                const auto u32 = [](std::string& s, std::uint32_t v) { s.append(reinterpret_cast<const char*>(&v), 4); };
+                const auto u8  = [](std::string& s, std::uint8_t v) { s.push_back(static_cast<char>(v)); };
+                const auto order = [&](std::uint8_t verb, std::uint32_t id, std::int32_t due) {
+                    std::string o;
+                    u32(o, id);
+                    u32(o, static_cast<std::uint32_t>(due));
+                    u32(o, k.a);
+                    u8(o, verb);
+                    u8(o, 0);                                                    // cls
+                    u8(o, static_cast<std::uint8_t>(space_satellite_role::observation)); // role
+                    u32(o, 0);                                                   // node body
+                    u8(o, 0);                                                    // node kind
+                    u32(o, lm.asset);                                            // subject
+                    u32(o, static_cast<std::uint32_t>(-1));                      // slot
+                    u32(o, static_cast<std::uint32_t>(-1));                      // slot_to
+                    u8(o, k_no_station_module);                                  // module
+                    u32(o, 0);                                                   // name (empty)
+                    u8(o, 0);                                                    // layout level
+                    u32(o, 0);                                                   // layout kinds (none)
+                    return o;
+                };
+                const auto legacy = [&](std::uint32_t version, std::uint8_t verb, std::uint32_t id, std::int32_t due) {
+                    std::string t = b.substr(0, words);
+                    std::memcpy(&t[4], &version, 4); // magic, then the version
+                    u32(t, 2);                       // next_space_order_id
+                    u32(t, 1);                       // one order
+                    t += order(verb, id, due);
+                    // A v105/v106 stream ends before the v107 space books (BL-1802) and the v108 provinces (BL-1798).
+                    t += b.substr(words + 8, b.size() - (words + 8) - world_save_space_books_section_bytes(kw) - world_save_province_prospects_section_bytes(kw) - world_save_design_labels_section_bytes(kw) /* BL-1819 (v109) */);
+                    return t;
+                };
+                const std::uint8_t retask_verb = static_cast<std::uint8_t>(space_verb::retask_satellite);
+                world old105;
+                const std::string t105 = legacy(k_world_save_version_pre_signal_retired, retask_verb, 1, 8);
+                const bool ok105 = from_bytes(t105, old105);
+                check(ok105 && old105.space_assets.at(lm.asset).role == space_satellite_role::survey
+                          && old105.state_hash(0) == kw.state_hash(0) && to_bytes(old105) == b,
+                      "A14", "a v105 stream's pending order is read and dropped: nothing applied, re-saved with zero words");
+                check(refused_bytes(legacy(k_world_save_version_pre_signal_retired, launch_verb, 1, 8)), "A14",
+                      "a v105 pending order with a verb the retired rule never delayed refuses the stream whole");
+                check(refused_bytes(legacy(k_world_save_version_pre_signal_retired, retask_verb, 2, 8)), "A14",
+                      "a v105 pending order id at or past next_space_order_id refuses the stream whole");
+                check(refused_bytes(legacy(k_world_save_version_pre_signal_retired, retask_verb, 1, -1)), "A14",
+                      "a v105 pending order due at a negative tick refuses the stream whole");
+                check(refused_bytes(legacy(k_world_save_version_signal_retired, retask_verb, 1, 8)), "A14",
+                      "the same order in a v106 stream refuses the stream whole");
+            }
             // The node rows: the first asset (the home satellite) at index 0.
             check(refused(sec + 4 + 4, &k.moon, 4), "A14", "an asset node naming another body than its own refuses the stream whole");
             check(refused(sec + 4 + 8, &bad_kind, 1), "A14", "an out-of-range node kind refuses the stream whole");
@@ -887,41 +939,28 @@ int main()
             world old;
             const bool ok81 = from_bytes(o81.str(), old);
             check(ok81 && o81.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, kw) /* the space merge: a v89 stream carries no space section */ == b.size()
-                      && old.space_orders.empty() && old.space_assets.at(lm.asset).node == LO(k.moon)
+                      && old.space_assets.at(lm.asset).node == LO(k.moon)
                       && old.space_assets.at(lm.asset).role == space_satellite_role::none,
-                  "A14", "a v89 stream (no space section) reads: nodes derived (moon low orbit), roles none, no pending orders");
+                  "A14", "a v89 stream (no space section) reads: nodes derived (moon low orbit), roles none");
         }
 
-        economy_report r7;
-        run_nation_step(kw, reg, r7, 7);
-        check(kw.space_orders.size() == 1 && kw.space_assets.at(lm.asset).role == space_satellite_role::comms
-                  && r7.space_orders.applied == 0,
-              "A13", "the launch quarter's nation step (tick 7) leaves it waiting");
-        kw.current_econ_tick = 8;
-        economy_report r8;
-        run_nation_step(kw, reg, r8, 8);
-        check(kw.space_orders.empty() && kw.space_assets.at(lm.asset).role == space_satellite_role::survey
-                  && r8.space_orders.applied == 1 && r8.space_orders.dropped == 0,
-              "A13", "exactly one quarter later (tick 8) the order lands and leaves the queue");
-
-        // A pending order no longer legal when it lands is dropped and reported.
+        // An order to a satellite already lost is refused at once, nothing touched.
         retask.role = static_cast<uint8_t>(space_satellite_role::observation);
-        const space_command_outcome rq = apply_space_command(kw, reg, retask);
-        kw.space_assets.at(lm.asset).state = space_asset_state::lost; // lost before the signal arrives
+        kw.space_assets.at(lm.asset).state = space_asset_state::lost;
         kw.space_assets.at(lm.asset).unpaid_quarters = 4;
         kw.current_econ_tick = 9;
-        economy_report r9;
-        run_nation_step(kw, reg, r9, 9);
-        check(rq.result == space_command_result::queued && r9.space_orders.dropped == 1
-                  && r9.space_orders.dropped_orders.size() == 1
-                  && r9.space_orders.dropped_orders[0].first == rq.order_id
-                  && r9.space_orders.dropped_orders[0].second.satellite == satellite_order_result::rejected_state
-                  && kw.space_orders.empty() && kw.space_assets.at(lm.asset).role == space_satellite_role::survey,
-              "A13", "an order whose satellite was lost before its signal is dropped, reported (rejected_state), and leaves the queue");
+        const space_command_outcome rq = apply_space_command(kw, reg, retask);
+        check(rq.result == space_command_result::rejected_refused
+                  && rq.satellite == satellite_order_result::rejected_state
+                  && kw.space_assets.at(lm.asset).role == space_satellite_role::survey,
+              "A13", "a retask to a lost satellite is refused at once (rejected_state), its role unchanged");
 
-        // Move: the home satellite, in coverage, to home high orbit — at once.
+        // BL-1787 (Ben, 2026-12-02): a satellite holds the orbit it is launched to.
+        // A move is refused at once with its reason, nothing touched, never queued.
         kw.current_econ_tick = 10;
         const snap before = take(k);
+        const orbital_node home_node = kw.space_assets.at(lh.asset).node;
+        const space_asset_state home_state = kw.space_assets.at(lh.asset).state;
         const int lo_held = orbital_slots_held(kw, LO(k.home)), hi_held = orbital_slots_held(kw, HO(k.home));
         space_launch_quote mq;
         const satellite_order mv_quote = quote_move_satellite(kw, reg.space_assets(), k.a, lh.asset, HO(k.home), &mq);
@@ -933,21 +972,20 @@ int main()
         move.node_kind = static_cast<uint8_t>(orbital_node_kind::high_orbit);
         const space_command_outcome mo = apply_space_command(kw, reg, move);
         const snap after = take(k);
-        check(mv_quote.result == satellite_order_result::ok && mo.result == space_command_result::applied
-                  && kw.space_assets.at(lh.asset).node == HO(k.home)
-                  && kw.space_assets.at(lh.asset).state == space_asset_state::in_transit
-                  && orbital_slots_held(kw, LO(k.home)) == lo_held - 1 && orbital_slots_held(kw, HO(k.home)) == hi_held + 1,
-              "A13", "a move in coverage lands at once: in transit to the new node, the old slot freed, the new one held");
-        check(mq.boost == 0.0f && after.comp == before.comp && after.prop == before.prop - mq.propellant
-                  && mq.propellant > 0.0f && after.ta == before.ta - mq.cost,
-              "A13", fmt("a move buys only the path's propellant (%.1f) and pays its thrust (%.0f total)", mq.propellant, mq.cost));
-
+        check(mv_quote.result == satellite_order_result::rejected_fixed_orbit
+                  && mo.result == space_command_result::rejected_refused
+                  && mo.satellite == satellite_order_result::rejected_fixed_orbit
+                  && same(before, after)
+                  && kw.space_assets.at(lh.asset).node == home_node
+                  && kw.space_assets.at(lh.asset).state == home_state
+                  && orbital_slots_held(kw, LO(k.home)) == lo_held && orbital_slots_held(kw, HO(k.home)) == hi_held,
+              "A13", fmt("a satellite move is refused (fixed orbit, result %d): nothing debited, drawn, moved or queued",
+                         static_cast<int>(mo.result)));
         // Validation: each malformed field refuses the whole command, mutating nothing.
         auto refused_whole = [&](space_command c, space_command_result want, const char* what) {
             const snap s0 = take(k);
-            const std::size_t q0 = kw.space_orders.size();
             const space_command_outcome o = apply_space_command(kw, reg, c);
-            check(o.result == want && same(s0, take(k)) && kw.space_orders.size() == q0, "A13",
+            check(o.result == want && same(s0, take(k)), "A13",
                   fmt("%s: refused whole (code %d)", what, static_cast<int>(o.result)));
         };
         space_command c = retask;
@@ -1063,7 +1101,7 @@ int main()
         const std::size_t lb  = world_save_launch_boost_section_bytes(x.w); // BL-1637 (v96), after it
         const std::size_t pn  = world_save_province_names_section_bytes(x.w); // BL-1708 (v98), after that
         const std::size_t us  = world_save_unit_stocks_section_bytes(x.w) + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */)
-                              + world_save_build_queue_section_bytes(x.w); // BL-1678 (v100), BL-1737 (v101), BL-1748/1749 (v102, v103), then the build queue (v105) last
+                              + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */); // BL-1678 (v100), BL-1737 (v101), BL-1748/1749 (v102, v103), then the build queue (v105) last
         std::ostringstream o89(std::ios::binary);
         write_world_snapshot_pre_transit_origin(x.w, o89);
         world old;
@@ -1181,11 +1219,31 @@ int main()
                   && arrived.depart_tick == 0,
               "A15e", "arrival clears the origin: only a travelling asset carries one");
         x.w.current_econ_tick = arrived.arrival_tick + 1;
+        // BL-1787: no move is made, so none records an origin.
         const satellite_order mv = move_satellite(x.w, p, x.a, sid, HO(x.moon));
-        const space_asset& moved = x.w.space_assets.at(sid);
-        check(mv.result == satellite_order_result::ok && moved.transit_from == LO(x.moon)
-                  && moved.depart_tick == x.w.current_econ_tick,
-              "A15f", fmt("a move records the node it left and the order's tick (result %d)", static_cast<int>(mv.result)));
+        {
+            const space_asset& held = x.w.space_assets.at(sid);
+            check(mv.result == satellite_order_result::rejected_fixed_orbit && held.node == LO(x.moon)
+                      && held.state == space_asset_state::active && !space_asset_has_transit_origin(held),
+                  "A15f", fmt("a satellite move is refused (result %d): it holds its orbit, no transit origin",
+                              static_cast<int>(mv.result)));
+        }
+        // An old save's satellite still in transit from a move it made still arrives.
+        {
+            space_asset& old = x.w.space_assets.at(sid);
+            old.transit_from = LO(x.moon);
+            old.node         = HO(x.moon);
+            old.dest         = {x.moon, space_slot_of(orbital_node_kind::high_orbit)};
+            old.state        = space_asset_state::in_transit;
+            old.depart_tick  = x.w.current_econ_tick;
+            old.arrival_tick = x.w.current_econ_tick + 2;
+            for (int t = x.w.current_econ_tick; t <= old.arrival_tick; ++t)
+                run_space_asset_step(x.w, p, t);
+            const space_asset& landed = x.w.space_assets.at(sid);
+            check(landed.state == space_asset_state::active && landed.node == HO(x.moon)
+                      && !space_asset_has_transit_origin(landed),
+                  "A15f", fmt("a saved satellite in transit from a move still arrives (state %s)", state_name(landed.state)));
+        }
     }
 
     // ---- A9 determinism ----------------------------------------------------

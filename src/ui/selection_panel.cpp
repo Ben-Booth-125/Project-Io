@@ -12,6 +12,7 @@
 #include "charts.hpp"
 #include "circum_assets.hpp"   // BL-1590: the satellite/station card
 #include "circum_units.hpp"    // BL-1609: the space-unit card
+#include "space_ledger.hpp"     // BL-1792: the station element
 #include "construction_panel.hpp" // building_group_name - the aim of the open-in-ledger button
 #include "diplomacy_ledger.hpp"   // open_declaration - the front card's Answer door
 #include "world/war.hpp"          // war_between - the front card's unanswered war; at_war, truce_between
@@ -240,18 +241,19 @@ void draw_survey_section(const world& w, ui_state& ui, entity_id body_id)
             {
                 // BL-1610 (DISCOVERY.md § Mapping, then prospecting): mapped from
                 // orbit, prospected on the ground — both steps' progress, and what
-                // is prospecting now (one region a quarter each).
+                // is prospecting now (one province a quarter each; BL-1798: mapping
+                // counts regions, prospecting provinces).
                 const body_survey_knowledge* k = survey_knowledge_of(w, player_nation(w), body_id);
-                int mapped = 0, total = s.regions_total, prospected = 0;
+                int mapped = 0, total = s.regions_total;
                 if (k != nullptr)
                 {
                     mapped = k->regions_mapped;
                     total  = k->regions_total;
-                    for (const uint8_t b : k->prospected)
-                        prospected += b != 0 ? 1 : 0;
                 }
+                const survey_province_tally pt = survey_province_counts(w, player_nation(w), body_id);
+                const int prospected = pt.prospected;
                 ImGui::Text("Mapped %d/%d from orbit", mapped, total);
-                ImGui::Text("Prospected %d/%d on the ground", prospected, total);
+                ImGui::Text("Prospected %d/%d on the ground (provinces)", prospected, pt.total);
                 // The prospectors space_effects.cpp steps: active rovers and landed
                 // Landers at this body's surface.
                 const entity_id me = player_nation(w);
@@ -264,11 +266,15 @@ void draw_survey_section(const world& w, ui_state& ui, entity_id body_id)
                     if (a.owner == me && a.cls == space_asset_class::rover && a.state == space_asset_state::active
                         && a.node.kind == orbital_node_kind::surface && a.node.body == body_id)
                         ++ground;
-                if (prospected >= mapped)
-                    ImGui::TextDisabled("%s", mapped < total ? "Prospecting waits for mapping."
-                                                             : "Every region prospected.");
+                // A body not yet partitioned (pt.total 0) has nothing prospected and
+                // partitions at its first prospect; mapped ground waits on a prospector.
+                if (pt.total > 0 && prospected >= pt.mapped)
+                    ImGui::TextDisabled("%s", prospected < pt.total ? "Prospecting waits for mapping."
+                                                                    : "Every province prospected.");
+                else if (mapped == 0)
+                    ImGui::TextDisabled("Prospecting waits for mapping.");
                 else if (ground > 0)
-                    ImGui::TextDisabled("Prospecting: %d on the ground, a region every three months each.", ground);
+                    ImGui::TextDisabled("Prospecting: %d on the ground, a province every three months each.", ground);
                 else
                     ImGui::TextDisabled("Land a Lander or a rover here to prospect.");
                 break;
@@ -6001,7 +6007,11 @@ void draw_selection_content(world& w, const recipe_registry& reg,
     // BL-1534: so does a SHIP (ship_card.hpp).
     if (kind == selection_kind::ship && draw_ship_selection(w, reg, ui))
         return;
-    // BL-1590: a satellite or station draws the shared space-asset summary.
+    // BL-1792: a station draws the station element, where it is managed; BL-1793: a
+    // rival's station or satellite, its incognito frame.
+    if (kind == selection_kind::space_asset && draw_station_selection(w, reg, ui))
+        return;
+    // BL-1590: the player's own satellite draws the shared space-asset summary.
     if (kind == selection_kind::space_asset && draw_space_asset_selection(w, ui))
         return;
     // BL-1609: a space unit draws the shared space-unit summary and its orders.

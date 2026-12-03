@@ -23,9 +23,9 @@
 //   U5  REFUSED WHOLE: no pad on the body, an unstaffed pad, a short shelf, a short
 //       treasury, no crew, a Cruiser at a pad, no design — hash, allocator, stores,
 //       shelves and treasury untouched.
-//   U6  LADEN: an empty hauler reaches the moon's low orbit; a laden one (cargo staged
-//       — loading is a convoy's, owed) cannot, and the fleet order with both is
-//       refused whole.
+//   U6  LADEN: an empty hauler can pay the path to the far planet's low orbit; a laden
+//       one (a full hold staged — loading is a convoy's, owed) cannot, and the fleet
+//       order with both is refused whole. Emptied, the fleet goes to the moon.
 //   U7  TRANSIT: the move takes ceil(path days) day steps; then idle at the
 //       destination; an in-transit unit cannot be ordered.
 //   U8  REFUEL OVER A PAD: in the moon's low orbit, off the moon's shelf, to full;
@@ -564,19 +564,26 @@ int main()
     const orbital_node moon_low{f.moon, orbital_node_kind::low_orbit};
     const orbital_path_result path = orbital_path(w, orbital_graph_params{}, home_low, moon_low);
     entity_id h2 = null_entity;
+    // NR-1286 / BL-1789 (chemical exhaust 10 -> 18): a full hold now pays home low -> moon
+    // low (7.6 dv against 10.1 laden), so the LADEN refusal is aimed at the far planet's low
+    // orbit (16.6 dv): the empty hauler (21.2) still pays it, the laden one still cannot.
+    const orbital_node far_low{f.far, orbital_node_kind::low_orbit};
+    const orbital_path_result laden_path = orbital_path(w, orbital_graph_params{}, home_low, far_low);
     {
         h2 = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home).unit;
         w.space_units.at(h2).cargo = 40.0f; // STAGED: loading is a convoy's (owed)
         const float dv_empty = space_unit_dv_remaining(w.space_units.at(h1));
         const float dv_laden = space_unit_dv_remaining(w.space_units.at(h2));
-        std::printf("  path home low -> moon low: dv %.3f days %.2f (%zu nodes); empty dv %.3f laden dv %.3f\n",
-                    path.dv, path.days, path.nodes.size(), dv_empty, dv_laden);
+        std::printf("  path home low -> moon low: dv %.3f days %.2f (%zu nodes); home low -> far low: dv %.3f;"
+                    " empty dv %.3f laden dv %.3f\n",
+                    path.dv, path.days, path.nodes.size(), laden_path.dv, dv_empty, dv_laden);
         const snap s0 = take(f);
-        const space_unit_op fleet = order_space_fleet(w, p, f.a, home_low, moon_low);
+        const space_unit_op fleet = order_space_fleet(w, p, f.a, home_low, far_low);
         const bool fleet_same = same(s0, take(f));
-        const space_unit_op laden = order_space_unit(w, p, f.a, h2, moon_low);
+        const space_unit_op laden = order_space_unit(w, p, f.a, h2, far_low);
         const bool laden_same = same(s0, take(f));
-        check(path.ok && dv_empty >= path.dv && dv_laden < path.dv
+        check(laden_path.ok && dv_empty >= laden_path.dv && dv_laden < laden_path.dv
+                  && w.space_units.at(h2).cargo <= evaluate_space_design(space_hull::hauler, k_hauler).cargo // a hold, not an overload
                   && fleet.result == space_unit_result::rejected_insufficient_dv && fleet_same
                   && laden.result == space_unit_result::rejected_insufficient_dv && laden_same,
               "U6a", "the laden hauler cannot pay the path; it alone and the fleet with it are refused whole");
@@ -622,6 +629,13 @@ int main()
                   && std::fabs(drew - need) < 1e-3f && op.market == f.moon_mkt
                   && std::fabs((t0 - w.nations.at(f.a).treasury) - need * 64.0f) < 0.5f,
               "U8a", fmt("moon low orbit: bought %.3f off the moon shelf for %.1f; tank full", drew, op.credits));
+        // BL-1812: a full tank is its own refusal, and writes nothing.
+        {
+            const snap s0 = take(f);
+            const space_unit_result full = refuel_space_unit(w, p, stp, f.a, h1).result;
+            check(full == space_unit_result::rejected_tank_full && same(s0, take(f)),
+                  "U8c", fmt("a second refuel on the full tank refused tank-full (%d); nothing written", (int)full));
+        }
         // Away from a low orbit, and over a body with no pad of the nation.
         order_space_unit(w, p, f.a, h2, {f.moon, orbital_node_kind::high_orbit});
         days(w, p, 30);
@@ -662,6 +676,10 @@ int main()
                   && w.space_units.at(h3).propellant == tank
                   && std::fabs((stock - after_stock) - (tank - before)) < 1e-3f && w.nations.at(f.a).treasury == t0,
               "U9b", fmt("docked: drew %.3f from the depot (stock %.1f -> %.1f), no treasury debit", tank - before, stock, after_stock));
+        // BL-1812: docked with a full tank - tank full, not an empty depot.
+        const space_unit_result full = refuel_space_unit(w, p, stp, f.a, h3).result;
+        check(full == space_unit_result::rejected_tank_full, "U9c",
+              fmt("docked on a full tank: refused tank-full (%d)", (int)full));
     }
 
     // ---- U10 berths ---------------------------------------------------------
@@ -819,7 +837,7 @@ int main()
                           w2.space_units.size(), w2.space_unit_designs.size(), w2.station_depot_stock.size()));
 
         const std::size_t sec = world_save_space_unit_section_bytes(w);
-        const std::size_t tail = (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + world_save_build_queue_section_bytes(w) /* the build queue (v105) */))))))); // BL-1597 (v85) follows
+        const std::size_t tail = (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w) + world_save_space_books_section_bytes(w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w) /* BL-1819 (v109) */) /* the build queue (v105) */))))))); // BL-1597 (v85) follows
         std::ostringstream os82(std::ios::binary);
         write_world_snapshot_pre_space_units(w, os82);
         const std::string b82 = os82.str();

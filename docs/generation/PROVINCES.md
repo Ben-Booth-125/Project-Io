@@ -159,8 +159,8 @@ provinces rather than of thousands of villages founded on empty ground.
    fill itself is still unclamped — **boundaries win ties**, and on settled land nothing stops it
    before the land is covered (a province is grown as its centre's ground). Once nations are final,
    one pass splits the provinces that grew too large and merges the ones too small to stand alone.
-   *Superseded wording (2026-08-21): "nothing is merged away to satisfy a floor".* The band below still draws the water domains and
-   an unsettled body's hinterland.
+   *Superseded wording (2026-08-21): "nothing is merged away to satisfy a floor".* The band below still draws the homeworld's coastal water; an off-world
+   body's hinterland draws the off-world band (§ Off-world provinces).
 5. **A national border is a hard edge.** Seeds are placed per nation and the terrain cost function
    operates only *within* a nation's territory, so a region's frontier is the border wherever it
    reaches one (Ben, 2026-08-22; BL-563, province respects nation). Regions grown to fit the border
@@ -224,7 +224,7 @@ the land is covered, so the band below no longer binds; kept for the record of w
 |---|---|---|
 | `k_province_min_tiles` | **7** | Soft floor. Past it, a region annexes only ground **no harder to reach than the ground it already holds** — the mean of its own step costs. |
 | `k_province_max_tiles` | **12** | *Preferred* ceiling; the clamp **growth** obeys. Not what a finished province is guaranteed to satisfy, because singleton absorption can push past it. |
-| `k_province_hard_cap_tiles` | **20** | The bound that really is absolute where the band still draws (water, an unsettled body's hinterland); the harness asserts it there only. |
+| `k_province_hard_cap_tiles` | **20** | The bound that really is absolute where the band still draws (the homeworld's coastal water); the harness asserts it there only. |
 
 A fourth constant, `k_province_hard_min_tiles` = **3**, is the hard-target floor: a region takes
 its first three tiles whatever they cost. It can still be missed — an island of two tiles ships at
@@ -316,9 +316,38 @@ highest summed centre scale as always. A province with no such neighbour stays a
 rather than hidden.
 
 **What the pass never does.** It never crosses a national border, never mixes domains, and never
-touches the water domains, an uncentred island or an unsettled body's hinterland, whose band stays
-7–12. It is deterministic: provinces are walked in ascending id, splits before merges, with the
+touches the water domains, an uncentred island or an off-world body's hinterland, which keep their
+own bands. It is deterministic: provinces are walked in ascending id, splits before merges, with the
 tie-breaks above. Province ids are derived after it, as always (§ Two contracts).
+
+### Off-world provinces (Ben, 2026-12-03)
+
+**A province off the homeworld is about the size of one on it.** Ben: *"we need to make provinces
+bigger on other bodies to match the large provinces we have on the starting planet."* Every body
+but the homeworld — the moon, the asteroids, the inner rock and every body a larger system adds
+(`PLANETOLOGY.md` § The system's size) — draws its **land and coastal-water** provinces on the
+**off-world band** rather than the 7–12 band, which stays the homeworld's coastal water's alone.
+The open ocean keeps its own band, already that size.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `k_offworld_province_seed_spacing` | **5** | Hinterland seed spacing off the homeworld |
+| `k_offworld_province_soft_target` | **22** | The soft budget: the ideal lattice cell at that spacing ((√3/2)·5² = 21.7) |
+| `k_offworld_province_max_tiles` | **44** | The growth cap: twice the soft budget, the sea band's ratio, so it guards rather than clamps |
+
+The band follows from **one number, the homeworld's mean province** (about 28 tiles: its tiles over
+its provinces, every domain), by the sea band's lattice argument, with the spacing pinned by
+measurement as the sea's is. Off the homeworld the fill runs past its ideal cell — on even ground
+the soft brake lets a region keep spreading, and absorption adds the singletons — so a spacing of 6
+(a 31-tile cell) measured a 34-tile mean, and 5 (a 22-tile cell) measures about 26 against the
+homeworld's 28. The test is **the off-world mean within a quarter of the homeworld's**, measured,
+never pinned — a re-cut of either partition re-reads it. A hand-built world with no homeworld has
+no off-world, and partitions every body on the bands it always did.
+
+The partition is world generation, so the re-cut follows § Two contracts: a save carries the
+partition it was built with, and its prospected provinces (`../economy/SPACE_ASSETS.md`) are ids in
+*that* partition. A prospected id the loaded partition does not hold is dropped on load, not
+refused: the province's deposits read unprospected and can be prospected again.
 
 ### Three domains, never mixed
 

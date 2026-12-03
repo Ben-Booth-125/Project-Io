@@ -35,6 +35,7 @@
 #include "world/space_command.hpp" // apply_space_command — the Space ledger's presses
 #include "ui/unit_art.hpp"        // the unit designer's class art, loaded once
 #include "ui/unit_designer.hpp"   // the full-canvas unit designer
+#include "ui/space_design_canvas.hpp" // BL-1799: the full-canvas space design canvas
 #include "ui/wing_card.hpp"       // BL-1450: reset_wing_ui beside reset_unit_designer
 #include "ui/ship_card.hpp"       // BL-1534: reset_ship_ui, ship_order_answer
 #include "ui/missile_panel.hpp"   // BL-1431: missile_order_answer
@@ -864,7 +865,7 @@ bool app::same_world_params(const world_params& a, const world_params& b)
         && a.treasury_endowment_floor_q == b.treasury_endowment_floor_q // BL-1386
         && a.tribute_on_earn == b.tribute_on_earn // BL-1386
         && a.industry_points_per_1000_treasury_units == b.industry_points_per_1000_treasury_units
-        && a.body_count == b.body_count
+        && a.system_size == b.system_size // BL-1822: another preset is another world
         // BL-1279: the setup round's nation targets steer the history's lean
         // and its reconciliation, so a world built under others is another world.
         && a.nation_total_target == b.nation_total_target
@@ -3309,6 +3310,10 @@ void app::render()
     // air class (BL-1450: the same designer on airframe / armament / avionics), as
     // `set_air_design`.
     ui::draw_unit_designer(m_world, m_registry, m_ui);
+    // The space design canvas (BL-1799; military.md § The space design canvas): the
+    // same full-canvas rung, opened by the Space rows of Recruit and Design. Its Save
+    // queues `set_unit_design` on m_ui.space.pending, sent below with the space presses.
+    ui::draw_space_design_canvas(m_world, m_registry, m_ui);
     {
         // Budget ledger (BL-171): profit chart reads the income/expenditure series;
         // the rank table's change column reads the ranking from a year (12 monthly ticks) back.
@@ -4327,16 +4332,24 @@ void app::render()
 
     // Space presses (ledgers/space.md): every launch, station, template and
     // satellite order through the near-space seam an agent's command takes —
-    // validated whole, queued as a pending order outside comms coverage. A
+    // validated whole and applied at once (signal delay is retired, NR-1284). A
     // spectator issues nothing. The answer is the ledger's message line.
+    // BL-1812 (refuel fleet message): a Refuel press on several ships, or one that
+    // skipped full tanks, answers with ONE line for the fleet, not the last ship's.
+    std::vector<std::pair<space_command, space_command_outcome>> refuels;
     for (const space_command& cmd : m_ui.space.pending)
     {
         if (m_ui.spectating || cmd.nation == null_entity)
             break;
         const space_command_outcome o = apply_space_command(m_world, m_registry, cmd);
         m_ui.space.message = ui::space_outcome_text(cmd, o);
+        if (static_cast<space_verb>(cmd.verb) == space_verb::refuel_unit)
+            refuels.emplace_back(cmd, o);
     }
+    if (refuels.size() > 1 || m_ui.space.refuel_full > 0)
+        m_ui.space.message = ui::space_refuel_fleet_text(refuels, m_ui.space.refuel_full);
     m_ui.space.pending.clear(); // consume the requests
+    m_ui.space.refuel_full = 0;
 
     // Diplomacy presses (ledgers/diplomacy.md) — declare_war, answer_war, the peace
     // verbs, offer/accept friendship and return_to_neutral, each through the same

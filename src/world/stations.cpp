@@ -70,10 +70,11 @@ std::string_view upgrade_key(int level)
 /// The pure half of THE ONE STATION LAUNCH: the quote (slot, gate, goods,
 /// treasury — space_assets.cpp), then the crew check.
 station_op quote_station_launch(const world& w, const space_asset_params& sp, entity_id nation,
-                                space_asset_class cls, orbital_node node, int crew)
+                                space_asset_class cls, orbital_node node, int crew,
+                                entity_id from_body = null_entity)
 {
     station_op op;
-    const space_launch_quote q = quote_space_launch(w, sp, nation, cls, node);
+    const space_launch_quote q = quote_space_launch(w, sp, nation, cls, node, space_satellite_role::none, from_body);
     op.launch = q.result;
     if (q.result == space_launch_result::rejected_unknown_nation)
     {
@@ -97,12 +98,13 @@ station_op quote_station_launch(const world& w, const space_asset_params& sp, en
 /// THE ONE STATION LAUNCH. Every check first; then the launch (which re-quotes
 /// the same pure inputs and so cannot refuse), then the crew leave the pool.
 station_op station_launch(world& w, const space_asset_params& sp, entity_id nation,
-                          space_asset_class cls, orbital_node node, int crew)
+                          space_asset_class cls, orbital_node node, int crew,
+                          entity_id from_body = null_entity)
 {
-    station_op op = quote_station_launch(w, sp, nation, cls, node, crew);
+    station_op op = quote_station_launch(w, sp, nation, cls, node, crew, from_body);
     if (op.result != station_result::ok)
         return op;
-    const space_launch_quote q = launch_space_asset(w, sp, nation, cls, node);
+    const space_launch_quote q = launch_space_asset(w, sp, nation, cls, node, space_satellite_role::none, from_body);
     op.launch = q.result;
     if (q.result != space_launch_result::launched) // unreachable: the quote above passed
     {
@@ -157,7 +159,7 @@ void lose_asset(space_asset& a)
 void lose_station_asset(space_asset& a) { lose_asset(a); }
 
 station_op quote_found_station(const world& w, const space_asset_params& sp, const station_params& stp,
-                               entity_id nation, orbital_node node)
+                               entity_id nation, orbital_node node, entity_id from_body)
 {
     station_op op;
     if (w.nations.count(nation) == 0)
@@ -171,16 +173,17 @@ station_op quote_found_station(const world& w, const space_asset_params& sp, con
         return op;
     }
     return quote_station_launch(w, sp, nation, space_asset_class::station_core, node,
-                                std::max(0, stp.core_crew_needed));
+                                std::max(0, stp.core_crew_needed), from_body);
 }
 
 station_op found_station(world& w, const space_asset_params& sp, const station_params& stp,
-                         entity_id nation, orbital_node node)
+                         entity_id nation, orbital_node node, entity_id from_body)
 {
-    station_op op = quote_found_station(w, sp, stp, nation, node);
+    station_op op = quote_found_station(w, sp, stp, nation, node, from_body);
     if (op.result != station_result::ok)
         return op;
-    op = station_launch(w, sp, nation, space_asset_class::station_core, node, std::max(0, stp.core_crew_needed));
+    op = station_launch(w, sp, nation, space_asset_class::station_core, node, std::max(0, stp.core_crew_needed),
+                        from_body);
     if (op.result != station_result::ok)
         return op;
     space_station st;

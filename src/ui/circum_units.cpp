@@ -1,9 +1,15 @@
 #include "circum_units.hpp"
 
+#include "space_design_canvas.hpp" // BL-1799: the Design tab's Space rows open it
+
 #include "highlight.hpp"
 #include "hover_card.hpp"
 #include "icons.hpp"
 #include "presentation.hpp"
+#include "stat_grid.hpp"  // BL-1794: the fleet card's stat grid
+#include "text_fit.hpp"   // fit_width: the header's back press
+#include "ui_scale.hpp"   // px
+#include "view_nav.hpp"   // focus_on_body: the card's 'go to'
 
 #include "world/debris.hpp"
 #include "world/offworld_base.hpp"  // BL-1610: the base orders (embark, found) and their dials
@@ -32,7 +38,10 @@ namespace ui {
 
 namespace {
 
-constexpr float k_fleet_r   = 6.5f;  ///< A fleet mark's radius, px (constant at any zoom).
+constexpr float k_fleet_r   = 6.5f;  ///< A Solar fleet mark's radius, px (constant at any zoom).
+/// A Circumplanetary fleet mark's radius, px: the rung's mark floor (Ben, 2026-12-02,
+/// space playtest), about twice the Solar mark so its hull glyph reads.
+constexpr float k_circum_fleet_r = 13.0f;
 constexpr float k_gap       = 4.0f;
 constexpr float k_hit_pad   = 2.0f;
 #define IO_DV "\xE2\x88\x86v" // U+2206, the glyph the space ledger prints for delta-v
@@ -55,14 +64,18 @@ const char* state_label(space_unit_state s)
     return "?";
 }
 
-/// The point on a ring node where fleets ride: the low orbit's upper left, the
-/// high orbit's upper right, walked along the ring by @p arc px.
-ImVec2 ring_fleet_point(const circum_node_mark& m, float arc)
+/// The point on a node's orbit where fleets ride (BL-1795, space assets orbit):
+/// the low orbit's upper left, the high orbit's upper right, a diamond halo's
+/// top, walked along the orbit by @p arc px - and the whole run advanced by the
+/// node's date phase, so an idle fleet circles its node as a moon does.
+ImVec2 orbit_fleet_point(const circum_node_mark& m, float arc)
 {
-    const bool  low = m.node.kind == orbital_node_kind::low_orbit;
-    const float th0 = low ? 3.14159265f * 1.25f : 3.14159265f * 1.75f; // screen angles: up is negative y
-    const float th  = th0 + (low ? -1.0f : 1.0f) * arc / std::max(1.0f, m.ring_r);
-    return { m.pos.x + std::cos(th) * m.ring_r, m.pos.y + std::sin(th) * m.ring_r };
+    constexpr float k_pi = 3.14159265f;
+    const bool  ring = m.ring_r > 0.0f;
+    const bool  low  = m.node.kind == orbital_node_kind::low_orbit;
+    const float th0  = !ring ? k_pi * 1.5f : low ? k_pi * 1.25f : k_pi * 1.75f; // screen angles: up is negative y
+    const float dir  = ring && low ? -1.0f : 1.0f;
+    return circum_orbit_point(m, th0 + dir * arc / std::max(1.0f, m.orbit_r));
 }
 
 const circum_node_mark* mark_of(const std::vector<circum_node_mark>& nodes, orbital_node n)
@@ -155,14 +168,14 @@ std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::v
     for (auto& [key, m] : at)
     {
         const orbital_node n = key.first;
-        m.r = k_fleet_r;
+        m.r = k_circum_fleet_r;
         ImVec2 p{};
         if (n.kind == orbital_node_kind::surface)
         {
             if (!circum_node_endpoint(nodes, n, {0.0f, 0.0f}, &p))
                 continue;
             float& arc = walked[n];
-            m.pos = { p.x - 14.0f - arc, p.y - 10.0f };
+            m.pos = { p.x - 7.5f - m.r - arc, p.y - 10.0f };
             arc += 2.0f * m.r + k_gap;
         }
         else
@@ -171,10 +184,7 @@ std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::v
             if (nm == nullptr)
                 continue;
             float& arc = walked[n];
-            if (nm->ring_r > 0.0f)
-                m.pos = ring_fleet_point(*nm, arc);
-            else
-                m.pos = { nm->pos.x - arc, nm->pos.y - 5.0f - 4.0f - m.r - 10.0f };
+            m.pos = orbit_fleet_point(*nm, arc);
             arc += 2.0f * m.r + k_gap;
         }
         out.push_back(m);
@@ -192,7 +202,7 @@ std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::v
         (void)circum_node_endpoint(nodes, to, a, &b);
         m.from = a;
         m.to   = b;
-        m.r    = k_fleet_r;
+        m.r    = k_circum_fleet_r;
         m.pos  = { a.x + (b.x - a.x) * m.share, a.y + (b.y - a.y) * m.share };
         out.push_back(m);
     }
@@ -380,81 +390,85 @@ void draw_circum_fleet_card(const world& w, entity_id unit, ImVec2 mouse)
     draw_hover_card(mouse, [&]() { draw_space_unit_summary(w, unit); });
 }
 
-bool draw_space_unit_selection(const world& w, ui_state& ui)
+namespace {
+
+/// The fleet @p u belongs to, ascending (its lowest id leads): idle, docked or landed,
+/// its owner's units at its node not in transit - the set `order_space_fleet` moves;
+/// in transit, the group travelling with it, as the rung draws one mark.
+std::vector<entity_id> fleet_of(const world& w, entity_id id, const space_unit& u)
 {
-    const entity_id id = ui.selected_entity;
-    const space_unit* u = find_unit(w, id);
-    if (u == nullptr)
-        return false;
+    std::vector<entity_id> out;
+    const bool moving = u.state == space_unit_state::in_transit;
+    for (const auto& [oid, o] : w.space_units) // std::map: ascending
+    {
+        if (o.owner != u.owner)
+            continue;
+        const bool o_moving = o.state == space_unit_state::in_transit;
+        if (moving ? (o_moving && o.node == u.node && o.dest == u.dest && o.days_remaining == u.days_remaining)
+                   : (!o_moving && o.node == u.node))
+            out.push_back(oid);
+    }
+    if (out.empty())
+        out.push_back(id);
+    return out;
+}
+
+const char* nation_name_of(const world& w, entity_id owner)
+{
+    const auto nit = w.nations.find(owner);
+    return nit != w.nations.end() ? nit->second.name.c_str() : "?";
+}
+
+/// The centre of the last item drawn.
+void last_centre(float& x, float& y)
+{
+    const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+    x = (a.x + b.x) * 0.5f;
+    y = (a.y + b.y) * 0.5f;
+}
+
+/// Publish the last item as a press of the card (`verify.fleet_card().presses`).
+void publish_press(space_fleet_ui_state& f, const char* name, bool enabled, const char* reason)
+{
+    space_fleet_ui_state::press p;
+    p.name    = name;
+    last_centre(p.x, p.y);
+    p.enabled = enabled;
+    p.reason  = reason != nullptr ? reason : "";
+    f.presses.push_back(p);
+}
+
+/// A ship row's Δv cell: a bar against a full tank with the budget printed over it.
+void dv_cell_bar(float left, float capacity)
+{
+    ImDrawList*  dl = ImGui::GetWindowDrawList();
+    const ImVec2 p  = ImGui::GetCursorScreenPos();
+    const float  wd = std::max(ui::px(24.0f), ImGui::GetContentRegionAvail().x);
+    const float  lh = ImGui::GetTextLineHeight();
+    dl->AddRectFilled({p.x, p.y + 1.0f}, {p.x + wd, p.y + lh - 1.0f}, IM_COL32(60, 64, 74, 255), 2.0f);
+    const float s = capacity > 0.0f ? std::clamp(left / capacity, 0.0f, 1.0f) : 0.0f;
+    if (s > 0.0f)
+        dl->AddRectFilled({p.x, p.y + 1.0f}, {p.x + wd * s, p.y + lh - 1.0f}, palette::unit_readiness, 2.0f);
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.1f", static_cast<double>(left));
+    dl->AddText({p.x + ui::px(3.0f), p.y}, IM_COL32(235, 235, 240, 255), buf);
+    ImGui::Dummy({wd, lh});
+}
+
+/// The orders column (SELECTION.md § The space-unit element, item 4): Move, Dock or
+/// Undock, Refuel, Bombard, and on a Lander Embark colonists and Found base, each
+/// applied to @p subjects - the ticked ships, the whole fleet, or a ship's own card's
+/// ship. @p whole_fleet: @p subjects is the whole of a fleet of more than one, so a
+/// move goes as one fleet move held to the weakest budget. @p card is the selected unit.
+void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::vector<entity_id>& subjects,
+                       bool whole_fleet)
+{
     space_fleet_ui_state& f = ui.fleet;
-    if (f.unit != id)
-    {
-        // A new selection drops what was armed for the last one.
-        f = space_fleet_ui_state{};
-        f.unit = id;
-    }
-    f.presses.clear();
-    f.dest_rows.clear();
-    f.target_rows.clear();
-    f.site_rows.clear();
-    f.preview_dv = f.preview_budget = -1.0f;
-    f.colonists_aboard = f.free_berths = f.colonists_here = f.colonists_need = -1;
-    f.kit_here = f.kit_need = -1.0f;
-
-    // Two columns: the summary (and the fleet here) on the left, the orders on the
-    // right, so an armed list has the band's height rather than what the summary
-    // leaves below it. A table, because a wrapped line, a separator or a selectable
-    // spans its whole container: a group would grow to the band's width and push the
-    // orders off it.
-    struct table_guard
-    {
-        bool on = false;
-        ~table_guard() { if (on) ImGui::EndTable(); }
-    } table;
-    table.on = ImGui::BeginTable("##space_unit_card", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings);
-    if (table.on)
-    {
-        ImGui::TableSetupColumn("summary", ImGuiTableColumnFlags_WidthStretch, 0.42f);
-        ImGui::TableSetupColumn("orders", ImGuiTableColumnFlags_WidthStretch, 0.58f);
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-    }
-    ImGui::PushTextWrapPos(0.0f); // the summary's lines wrap at its column, never clip
-    draw_space_unit_summary(w, id);
-    ImGui::PopTextWrapPos();
-
-    // The fleet: the owner's units at this node, not in transit. A row selects its unit.
-    std::vector<entity_id> fleet;
-    if (u->state != space_unit_state::in_transit)
-        for (const auto& [uid, o] : w.space_units)
-            if (o.owner == u->owner && o.node == u->node && o.state != space_unit_state::in_transit)
-                fleet.push_back(uid);
-    if (fleet.size() > 1)
-    {
-        ImGui::Separator();
-        ImGui::Text("Fleet here: %d units", static_cast<int>(fleet.size()));
-        for (const entity_id fid : fleet)
-        {
-            const space_unit& o = w.space_units.at(fid);
-            ImGui::PushID(static_cast<int>(fid));
-            char label[96];
-            std::snprintf(label, sizeof label, "%s  " IO_DV " %.1f", space_hull_label(static_cast<int>(o.hull)),
-                          static_cast<double>(space_unit_dv_remaining(o)));
-            if (ImGui::Selectable(label, fid == id))
-                ui.selected_entity = fid; // a selector: the Selection element is exempt from the toggle rule
-            ImGui::PopID();
-        }
-    }
-
+    const space_unit& u = w.space_units.at(card);
     const entity_id me = player_nation(w);
-    if (me == null_entity || u->owner != me || ui.spectating)
-        return true;
+    f.subjects = static_cast<int>(subjects.size());
 
-    if (table.on)
-        ImGui::TableSetColumnIndex(1);
-    else
-        ImGui::Separator();
-    // The room an armed list may take: what the band has left under it, less a
+    // The room an armed list may take: what the column has left under it, less a
     // preview line and its press.
     const auto list_height = [](int reserve_rows) {
         const float room = ImGui::GetContentRegionAvail().y
@@ -463,28 +477,24 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
     };
     const auto list_width = []() { return std::max(120.0f, ImGui::GetContentRegionAvail().x); };
     const auto publish = [&](const char* name, bool enabled, const char* reason) {
-        space_fleet_ui_state::press p;
-        p.name    = name;
-        p.x       = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
-        p.y       = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
-        p.enabled = enabled;
-        p.reason  = reason != nullptr ? reason : "";
-        f.presses.push_back(p);
+        publish_press(f, name, enabled, reason);
     };
-    const auto queue = [&](space_verb v, auto&& fill) {
+    const auto queue = [&](entity_id subject, space_verb v, auto&& fill) {
         space_command c;
         c.nation  = me;
         c.verb    = static_cast<uint8_t>(v);
-        c.subject = id;
+        c.subject = subject;
         fill(c);
         ui.space.pending.push_back(c);
     };
-    const bool moving = u->state == space_unit_state::in_transit;
-    if (moving)
+    if (u.state == space_unit_state::in_transit)
     {
         ImGui::TextDisabled("In transit: it cannot be ordered until it arrives.");
-        return true;
+        return;
     }
+    if (subjects.size() > 1)
+        ImGui::TextDisabled(whole_fleet ? "Orders: the whole fleet, %d ships" : "Orders: %d ticked ships",
+                            static_cast<int>(subjects.size()));
 
     // ── Move: a toggle that arms the destination list. ──
     {
@@ -499,24 +509,29 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
         }
         if (lit) ImGui::PopStyleColor();
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Choose a destination.\nIts " IO_DV " cost shows before you confirm.");
+            ImGui::SetTooltip("Choose a destination.\nIts " IO_DV " cost shows before you confirm.\n"
+                              "Or right-click a node on the canvas to send them there.");
         publish("move", true, nullptr);
     }
 
-    // ── Dock / Undock: a station of its own at this node with a Dock. ──
-    const station_params stp{};
-    if (u->state == space_unit_state::docked)
+    // ── Dock / Undock: a station of its own at this node with a Dock. Undock when
+    // every subject is docked; else Dock berths those that are not. ──
+    bool all_docked = true;
+    for (const entity_id s : subjects)
+        all_docked = all_docked && w.space_units.at(s).state == space_unit_state::docked;
+    if (all_docked)
     {
         ImGui::SameLine();
         if (ImGui::Button("Undock"))
-            queue(space_verb::undock_unit, [](space_command&) {});
+            for (const entity_id s : subjects)
+                queue(s, space_verb::undock_unit, [](space_command&) {});
         publish("undock", true, nullptr);
     }
     else
     {
         entity_id dock_at = null_entity;
         for (const auto& [sid, s] : w.stations)
-            if (s.owner == me && s.node == u->node)
+            if (s.owner == me && s.node == u.node)
             {
                 dock_at = sid;
                 break;
@@ -524,7 +539,9 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
         ImGui::SameLine();
         ImGui::BeginDisabled(dock_at == null_entity);
         if (ImGui::Button("Dock"))
-            queue(space_verb::dock_unit, [&](space_command& c) { c.target = dock_at; });
+            for (const entity_id s : subjects)
+                if (w.space_units.at(s).state != space_unit_state::docked)
+                    queue(s, space_verb::dock_unit, [&](space_command& c) { c.target = dock_at; });
         ImGui::EndDisabled();
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
             ImGui::SetTooltip(dock_at == null_entity ? "No station of yours at this node."
@@ -536,15 +553,36 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
     {
         ImGui::SameLine();
         if (ImGui::Button("Refuel"))
-            queue(space_verb::refuel_unit, [](space_command&) {});
+        {
+            // BL-1812: a ship already at a full tank is skipped, and counted, so the
+            // press answers with one line for the fleet (app writes it).
+            for (const entity_id s : subjects)
+            {
+                const space_unit& o = w.space_units.at(s);
+                if (!(evaluate_space_design(o.hull, o.design).tank - o.propellant > 0.0f))
+                    ++ui.space.refuel_full;
+                else
+                    queue(s, space_verb::refuel_unit, [](space_command&) {});
+            }
+        }
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Fill the tanks.\nNeeds: a Fuel depot, or your Launchpad below.");
         publish("refuel", true, nullptr);
     }
 
-    // ── Bombard: a toggle that arms the target list (an orbital-missile armament, low orbit). ──
-    const bool can_bombard = space_unit_can_bombard(*u) && u->node.kind == orbital_node_kind::low_orbit;
-    const bool has_order   = w.space_bombard_orders.count(id) != 0;
+    // ── Bombard: a toggle that arms the target list (an orbital-missile armament, low
+    // orbit). Every subject so armed takes the order; a standing order on any lights it,
+    // and the press lifts them. ──
+    std::vector<entity_id> bombarders, standing;
+    for (const entity_id s : subjects)
+    {
+        if (space_unit_can_bombard(w.space_units.at(s)))
+            bombarders.push_back(s);
+        if (w.space_bombard_orders.count(s) != 0)
+            standing.push_back(s);
+    }
+    const bool can_bombard = !bombarders.empty() && u.node.kind == orbital_node_kind::low_orbit;
+    const bool has_order   = !standing.empty();
     {
         ImGui::SameLine();
         const bool lit = f.bombard_armed || has_order;
@@ -553,7 +591,8 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
         if (ImGui::Button("Bombard"))
         {
             if (has_order)
-                queue(space_verb::bombard, [](space_command& c) { c.clear = true; }); // the toggle: lifts the order
+                for (const entity_id s : standing) // the toggle: lifts the order
+                    queue(s, space_verb::bombard, [](space_command& c) { c.clear = true; });
             else
                 f.bombard_armed = !f.bombard_armed;
             f.move_armed = false;
@@ -570,29 +609,43 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
     }
 
     // ── BL-1610 (NATIONS.md § Off-world bases; SELECTION.md § The space-unit element):
-    // a Lander's base orders, each a toggle that arms its own list. EMBARK COLONISTS
-    // boards people from the nation's home centres into a passenger bay's berths, a
-    // thousand to a berth, at its home body (idle in the low orbit, or landed). FOUND
-    // BASE, landed on another body's surface, lists the ground a founding could take
-    // there - a Lander lands at the body's surface node, not on a tile, so the player
-    // picks the site - and confirms it through the seam, refused with its reason.
-    if (u->hull == space_hull::lander)
+    // a Lander's base orders, each a toggle that arms its own list, over the Landers
+    // among the subjects. EMBARK COLONISTS boards people from the nation's home centres
+    // into passenger berths, a thousand to a berth, at its home body (idle in the low
+    // orbit, or landed). FOUND BASE, landed on another body's surface, lists the ground
+    // a founding could take there - a Lander lands at the body's surface node, not on a
+    // tile, so the player picks the site - and confirms it through the seam, refused
+    // with its reason.
+    std::vector<entity_id> landers;
+    for (const entity_id s : subjects)
+        if (w.space_units.at(s).hull == space_hull::lander)
+            landers.push_back(s);
+    if (!landers.empty())
     {
+        const space_unit&  L  = w.space_units.at(landers.front());
         const offworld_base_params bp{};
-        const space_design_stats ust = evaluate_space_design(u->hull, u->design);
-        const int       berths = ust.passengers;
-        const int       aboard = static_cast<int>(space_unit_colonists(w, id));
+        int berths = 0, aboard = 0, free = 0;
+        std::vector<std::pair<entity_id, int>> free_of; // each Lander's free berths
+        for (const entity_id l : landers)
+        {
+            const space_unit& o = w.space_units.at(l);
+            const int b = evaluate_space_design(o.hull, o.design).passengers;
+            const int a = static_cast<int>(space_unit_colonists(w, l));
+            berths += b;
+            aboard += a;
+            free   += std::max(0, b - a);
+            free_of.emplace_back(l, std::max(0, b - a));
+        }
         const entity_id home   = space_home_body_of(w, me);
-        const entity_id body   = u->node.body;
-        const bool      landed = u->state == space_unit_state::landed && u->node.kind == orbital_node_kind::surface;
+        const entity_id body   = L.node.body;
+        const bool      landed = L.state == space_unit_state::landed && L.node.kind == orbital_node_kind::surface;
 
         if (berths > 0)
         {
-            const int free = std::max(0, berths - aboard);
             f.colonists_aboard = aboard;
             f.free_berths      = free;
             const bool at_home = home != null_entity && body == home
-                && ((u->state == space_unit_state::idle && u->node.kind == orbital_node_kind::low_orbit) || landed);
+                && ((L.state == space_unit_state::idle && L.node.kind == orbital_node_kind::low_orbit) || landed);
             const bool pad = at_home && space_staffed_pad_on(w, me, home) != null_entity;
             const char* why = !at_home  ? "board at your home body: idle in its low orbit, or landed"
                             : !pad      ? "no staffed Launchpad of yours on your home body"
@@ -625,7 +678,16 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
                 std::snprintf(lbl, sizeof lbl, "Confirm embark %d thousand", f.embark_count);
                 if (ImGui::Button(lbl))
                 {
-                    queue(space_verb::embark_colonists, [&](space_command& c) { c.slot = f.embark_count; });
+                    // Fill the Landers in ascending id, each to its free berths.
+                    int left = f.embark_count;
+                    for (const auto& [l, room] : free_of)
+                    {
+                        const int take = std::min(left, room);
+                        if (take <= 0)
+                            continue;
+                        queue(l, space_verb::embark_colonists, [&](space_command& c) { c.slot = take; });
+                        left -= take;
+                    }
                     f.embark_armed = false;
                 }
                 publish("confirm_embark", true, nullptr);
@@ -667,11 +729,16 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
                 f.found_armed = !f.found_armed;
                 f.found_tile  = null_entity;
                 f.embark_armed = f.move_armed = f.bombard_armed = false;
+                // BL-1797 (moon base siting): lit, it opens the body's surface canvas,
+                // where the candidate sites draw with their deposits readable. The
+                // selection stays on this Lander, so the card stays up beside it.
+                if (f.found_armed)
+                    focus_on_surface(w, ui, body);
             }
             if (lit) ImGui::PopStyleColor();
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("%s", tech ? "Choose mapped ground for a base.\nIt claims its province."
+                ImGui::SetTooltip("%s", tech ? "Choose a fully prospected province for a base.\nIt claims that province."
                                              : "Needs: Off-World Bases researched.");
             publish("found_base", tech, tech ? nullptr : "needs Off-World Bases researched");
 
@@ -685,73 +752,73 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
                                    "Base kit landed here: %.0f of %.0f %s", static_cast<double>(kit),
                                    static_cast<double>(bp.kit_qty), presentation_of(bp.kit_res).name);
 
-                // The ground a founding could take: land this nation has MAPPED here,
-                // nobody's, with no centre or building on it, in a province no nation
-                // holds. One row per province - the founding claims the whole of it -
-                // at its most habitable such tile (ties to the lower row, then column).
-                std::set<entity_id> occupied;
-                for (const auto& [cid, t] : w.population_centre_tile)
-                    occupied.insert(t);
-                for (const auto& [bid, b] : w.buildings)
-                    occupied.insert(b.tile);
-                struct site { uint32_t pid; entity_id tile; int col, row; float hab; bool prospected; };
-                std::map<uint32_t, site> best;
-                for (const auto& [tid, t] : w.tiles)
-                {
-                    if (t.body != body || is_water(t.substrate)
-                        || !survey_tile_mapped(w, me, body, t.grid_x, t.grid_y)
-                        || w.tile_to_nation.count(tid) != 0 || occupied.count(tid) != 0)
-                        continue;
-                    const uint32_t pid = w.provinces.province_of(tid);
-                    if (pid != 0 && province_holder_for(w, pid) != null_entity)
-                        continue;
-                    const site s{pid, tid, t.grid_x, t.grid_y, t.habitability,
-                                 survey_tile_prospected(w, me, body, t.grid_x, t.grid_y)};
-                    const auto it = best.find(pid);
-                    if (it == best.end() || s.hab > it->second.hab
-                        || (s.hab == it->second.hab
-                            && std::tie(s.row, s.col) < std::tie(it->second.row, it->second.col)))
-                        best[pid] = s;
-                }
-                std::vector<site> sites;
-                for (const auto& [pid, s] : best)
-                    sites.push_back(s);
+                // The CANDIDATES (BL-1797 (moon base siting); NATIONS.md § Off-world
+                // bases: "only fully prospected provinces are candidates"): one row per
+                // province this nation has fully prospected that no nation holds - the
+                // founding claims the whole of it - at its most habitable free tile.
+                // The same list the surface canvas draws (offworld_base_candidates).
+                std::vector<offworld_base_site> sites = offworld_base_candidates(w, me, body);
                 std::stable_sort(sites.begin(), sites.end(),
-                                 [](const site& a, const site& b) { return a.hab > b.hab; });
+                                 [](const offworld_base_site& a, const offworld_base_site& b) { return a.hab > b.hab; });
                 bool chosen_listed = false;
-                for (const site& s : sites)
+                for (const offworld_base_site& s : sites)
                     chosen_listed = chosen_listed || s.tile == f.found_tile;
                 if (!chosen_listed)
                     f.found_tile = null_entity; // the ground was taken, or the list moved
 
-                ImGui::TextDisabled("Mapped ground to found on:");
+                ImGui::TextDisabled("Prospected provinces to found on:");
                 ImGui::BeginChild("##fleet_found", ImVec2(list_width(), list_height(f.found_tile != null_entity ? 2 : 0)),
                                   ImGuiChildFlags_Borders);
-                for (const site& s : sites)
+                for (const offworld_base_site& s : sites)
                 {
-                    // The tile names the row (a province id means nothing to the
-                    // player); the state that decides the pick follows it.
-                    char label[160];
-                    std::snprintf(label, sizeof label, "(%d, %d)  habitability %.2f  %s%s", s.col, s.row,
-                                  static_cast<double>(s.hab), s.prospected ? "prospected" : "deposits unknown",
-                                  s.pid == 0 ? "  unpartitioned" : "");
+                    // The province names the row, then the site tile and what decides
+                    // the pick: its habitability and the goods the province holds (its
+                    // deposits are read: it is prospected).
+                    std::string goods;
+                    int n_goods = 0;
+                    if (const province* pr = w.provinces.find(s.province))
+                        for (std::size_t r = 0; r < resource_count; ++r)
+                        {
+                            bool any = false;
+                            for (const entity_id t : pr->tiles)
+                                if (const auto tit = w.tiles.find(t);
+                                    tit != w.tiles.end() && tit->second.resource_deposit[r] > 0.0f)
+                                {
+                                    any = true;
+                                    break;
+                                }
+                            if (!any)
+                                continue;
+                            if (n_goods < 3)
+                                goods += std::string(n_goods > 0 ? ", " : "") + presentation_of(static_cast<resource_type>(r)).name;
+                            ++n_goods;
+                        }
+                    if (n_goods > 3)
+                        goods += " +" + std::to_string(n_goods - 3);
+                    char label[200];
+                    std::snprintf(label, sizeof label, "%s (%d, %d)  habitability %.2f  %s",
+                                  province_display_name(w, s.province).c_str(), s.col, s.row,
+                                  static_cast<double>(s.hab), goods.empty() ? "no deposits" : goods.c_str());
                     const bool chosen = s.tile == f.found_tile;
                     ImGui::PushID(static_cast<int>(s.tile));
                     if (ImGui::Selectable(label, chosen))
+                    {
                         f.found_tile = chosen ? null_entity : s.tile; // the toggle: a chosen row un-picks
+                        if (!chosen)
+                            focus_on_tile(w, ui, s.tile); // frame the pick on the surface canvas
+                    }
                     ImGui::PopID();
                     space_fleet_ui_state::site_row r;
                     r.name = label;
-                    r.x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
-                    r.y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+                    last_centre(r.x, r.y);
                     r.col = s.col;
                     r.row = s.row;
                     r.chosen = chosen;
-                    r.prospected = s.prospected;
+                    r.prospected = true; // a candidate is fully prospected (BL-1798)
                     f.site_rows.push_back(r);
                 }
                 if (sites.empty())
-                    ImGui::TextDisabled("No mapped, unclaimed ground here.");
+                    ImGui::TextDisabled("No fully prospected, unclaimed province here yet.");
                 ImGui::EndChild();
 
                 if (f.found_tile != null_entity)
@@ -763,7 +830,7 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
                     if (ImGui::Button("Confirm found base"))
                     {
                         const entity_id tile = f.found_tile;
-                        queue(space_verb::found_base, [&](space_command& c) { c.subject = tile; });
+                        queue(tile, space_verb::found_base, [](space_command&) {}); // subject = the TILE
                         f.found_armed = false;
                         f.found_tile  = null_entity;
                     }
@@ -780,17 +847,22 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
 
     if (f.move_armed)
     {
-        ImGui::Checkbox("Whole fleet", &f.move_fleet);
-        const float budget = space_unit_dv_remaining(*u);
+        // The subjects are held to their weakest budget.
+        float budget = std::numeric_limits<float>::max();
+        for (const entity_id s : subjects)
+            budget = std::min(budget, space_unit_dv_remaining(w.space_units.at(s)));
         ImGui::TextDisabled("Destination (" IO_DV " cost against the budget %.1f):", static_cast<double>(budget));
         // Every node but its own (a surface is a Lander's only) that a route reaches,
         // cheapest burn first: the top of the list is what the budget reaches.
+        bool all_landers = true;
+        for (const entity_id s : subjects)
+            all_landers = all_landers && w.space_units.at(s).hull == space_hull::lander;
         std::vector<std::pair<orbital_node, orbital_path_result>> reach;
         for (const orbital_node n : orbital_nodes(w))
         {
-            if (n == u->node || (n.kind == orbital_node_kind::surface && u->hull != space_hull::lander))
+            if (n == u.node || (n.kind == orbital_node_kind::surface && !all_landers))
                 continue;
-            orbital_path_result p = orbital_path(w, orbital_graph_params{}, u->node, n);
+            orbital_path_result p = orbital_path(w, orbital_graph_params{}, u.node, n);
             if (p.ok)
                 reach.emplace_back(n, std::move(p));
         }
@@ -799,15 +871,12 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
         ImGui::BeginChild("##fleet_dest", ImVec2(list_width(), list_height(f.dest_set ? 3 : 1)), ImGuiChildFlags_Borders);
         for (const auto& [n, p] : reach)
         {
-            // The whole fleet is held to its weakest budget.
-            bool  afford = true;
-            float worst  = budget;
-            for (const entity_id fid : (f.move_fleet ? fleet : std::vector<entity_id>{id}))
+            bool afford = true;
+            for (const entity_id s : subjects)
             {
-                const space_unit& o = w.space_units.at(fid);
+                const space_unit& o = w.space_units.at(s);
                 const float burn = space_unit_burn_for(o, static_cast<float>(p.dv));
                 afford = afford && std::isfinite(burn) && burn <= o.propellant;
-                worst  = std::min(worst, space_unit_dv_remaining(o));
             }
             const bool chosen = f.dest_set && f.dest_body == n.body && f.dest_kind == static_cast<int>(n.kind);
             char label[160];
@@ -830,17 +899,16 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
             ImGui::PopID();
             space_fleet_ui_state::dest_row r;
             r.node = orbital_node_display_name(w, n);
-            r.x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
-            r.y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+            last_centre(r.x, r.y);
             r.dv = static_cast<float>(p.dv);
-            r.budget = worst;
+            r.budget = budget;
             r.affordable = afford;
             r.chosen = chosen;
             f.dest_rows.push_back(r);
             if (chosen)
             {
                 f.preview_dv = r.dv;
-                f.preview_budget = worst;
+                f.preview_budget = budget;
                 f.preview_ok = afford;
             }
         }
@@ -853,10 +921,15 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
             if (ImGui::Button("Confirm move"))
             {
                 const orbital_node to{f.dest_body, static_cast<orbital_node_kind>(f.dest_kind)};
-                queue(f.move_fleet ? space_verb::move_fleet : space_verb::move_unit, [&](space_command& c) {
+                const auto aim = [&](space_command& c) {
                     c.node_body = to.body;
                     c.node_kind = static_cast<uint8_t>(to.kind);
-                });
+                };
+                if (whole_fleet)
+                    queue(card, space_verb::move_fleet, aim); // one fleet move: every unit at the node
+                else
+                    for (const entity_id s : subjects)
+                        queue(s, space_verb::move_unit, aim);
                 f.move_armed = false;
                 f.dest_set   = false;
             }
@@ -872,7 +945,7 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
         int shown = 0;
         for (const province& pr : w.provinces.provinces)
         {
-            if (pr.body != u->node.body)
+            if (pr.body != u.node.body)
                 continue;
             const space_bombard_order o{space_bombard_target::province, pr.id};
             const entity_id hit = space_bombard_pick(w, me, o);
@@ -887,17 +960,17 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
             ImGui::PushID(static_cast<int>(pr.id));
             if (ImGui::Selectable(label, false))
             {
-                queue(space_verb::bombard, [&](space_command& c) {
-                    c.target_kind = static_cast<uint8_t>(space_bombard_target::province);
-                    c.target      = pr.id;
-                });
+                for (const entity_id s : bombarders)
+                    queue(s, space_verb::bombard, [&](space_command& c) {
+                        c.target_kind = static_cast<uint8_t>(space_bombard_target::province);
+                        c.target      = pr.id;
+                    });
                 f.bombard_armed = false;
             }
             ImGui::PopID();
             space_fleet_ui_state::press p;
             p.name = label;
-            p.x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
-            p.y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+            last_centre(p.x, p.y);
             p.enabled = true;
             f.target_rows.push_back(p);
             if (++shown >= 12)
@@ -909,133 +982,511 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
     }
     if (!ui.space.message.empty())
         ImGui::TextWrapped("%s", ui.space.message.c_str()); // wraps at the orders column
+}
+
+/// A ship's own card (BL-1811, BL-1818): the modules it is fitted with, one line a
+/// slot, each with the kit a raise buys for it - so an armament names its ordnance -
+/// and a standing bombard order.
+void draw_space_unit_fit(const world& w, entity_id id)
+{
+    static const char* const k_slot[space_unit_slot_count] = {"Drive", "Tanks", "Armament", "Armour", "Bay",
+                                                               "Debris arm"};
+    const space_unit& u = w.space_units.at(id);
+    const auto& cat = space_item_catalogue();
+    ImGui::TextDisabled("Fitted (the kit each is raised from):");
+    for (std::size_t s = 0; s < space_unit_slot_count; ++s)
+    {
+        if (u.design[s] == k_no_space_item || u.design[s] >= cat.size())
+            continue;
+        const space_item& it = cat[u.design[s]];
+        std::string kit;
+        char buf[96];
+        for (const space_good& gd : it.goods)
+            if (gd.qty > 0.0f)
+            {
+                std::snprintf(buf, sizeof buf, "%s%.0f %s", kit.empty() ? "" : ", ", static_cast<double>(gd.qty),
+                              resource_name(gd.res));
+                kit += buf;
+            }
+        ImGui::TextWrapped("%s: %s (%s)", k_slot[s], it.name, kit.empty() ? "no kit" : kit.c_str());
+    }
+    if (w.space_bombard_orders.count(id) != 0)
+        ImGui::TextUnformatted("Bombarding: a standing order");
+}
+
+} // namespace
+
+/// Which ships the card's orders take for selected unit @p id (BL-1794, BL-1813):
+/// a ship's own card (or a fleet of one) its one ship; the fleet card the ticked
+/// ships, else the whole fleet. `whole`: every ship of a fleet of more than one, so
+/// a move goes as one fleet move.
+space_order_subjects space_order_subjects_of(const world& w, const ui_state& ui, entity_id id)
+{
+    space_order_subjects out;
+    const space_unit* u = find_unit(w, id);
+    if (u == nullptr)
+        return out;
+    const std::vector<entity_id> fleet = fleet_of(w, id, *u);
+    const space_fleet_ui_state& f = ui.fleet;
+    if (fleet.size() <= 1 || f.ship_card == id)
+    {
+        out.subjects = {id};
+        return out;
+    }
+    if (f.unit == id && f.fleet_lead == fleet.front()) // the ticks are this fleet's
+        for (const entity_id s : fleet) // ascending, whatever the press order
+            if (std::find(f.ticks.begin(), f.ticks.end(), s) != f.ticks.end())
+                out.subjects.push_back(s);
+    out.whole = out.subjects.empty() || out.subjects.size() == fleet.size();
+    if (out.subjects.empty())
+        out.subjects = fleet;
+    return out;
+}
+
+bool space_right_click_move(const world& w, ui_state& ui, orbital_node target, ImVec2 mouse)
+{
+    const entity_id id = ui.selected_entity;
+    const space_unit* u = find_unit(w, id);
+    const entity_id me = player_nation(w);
+    if (u == nullptr || me == null_entity || u->owner != me || ui.spectating)
+        return false; // no own ship selected: a right-click is no order
+    space_fleet_ui_state& f = ui.fleet;
+    f.rc_refusal.clear();
+    f.rc_x = mouse.x;
+    f.rc_y = mouse.y;
+    const auto refuse = [&](const char* why) {
+        f.rc_refusal = why;
+        return true;
+    };
+    if (u->state == space_unit_state::in_transit)
+        return refuse("In transit: it cannot be ordered until it arrives.");
+    const space_order_subjects os = space_order_subjects_of(w, ui, id);
+    if (target == u->node)
+        return refuse("Already there.");
+    bool all_landers = true;
+    for (const entity_id s : os.subjects)
+        all_landers = all_landers && w.space_units.at(s).hull == space_hull::lander;
+    if (target.kind == orbital_node_kind::surface && !all_landers)
+        return refuse("Only a Lander goes to a surface.");
+    const orbital_path_result p = orbital_path(w, orbital_graph_params{}, u->node, target);
+    if (!p.ok)
+        return refuse("No route there.");
+    // The destination list's test: every ship can pay the burn, held to the weakest budget.
+    bool  afford = true;
+    float budget = std::numeric_limits<float>::max();
+    for (const entity_id s : os.subjects)
+    {
+        const space_unit& o = w.space_units.at(s);
+        const float burn = space_unit_burn_for(o, static_cast<float>(p.dv));
+        afford = afford && std::isfinite(burn) && burn <= o.propellant;
+        budget = std::min(budget, space_unit_dv_remaining(o));
+    }
+    if (!afford)
+    {
+        char why[160];
+        std::snprintf(why, sizeof why, "Over budget: the move costs " IO_DV " %.1f of %.1f.", p.dv,
+                      static_cast<double>(budget));
+        f.rc_refusal = why;
+        return true;
+    }
+    const auto queue = [&](entity_id subject, space_verb v) {
+        space_command c;
+        c.nation    = me;
+        c.verb      = static_cast<uint8_t>(v);
+        c.subject   = subject;
+        c.node_body = target.body;
+        c.node_kind = static_cast<uint8_t>(target.kind);
+        ui.space.pending.push_back(c);
+    };
+    if (os.whole && os.subjects.size() > 1)
+        queue(id, space_verb::move_fleet); // one fleet move: every unit at the node
+    else
+        for (const entity_id s : os.subjects)
+            queue(s, space_verb::move_unit);
+    f.move_armed = false; // the card's armed list has been answered
+    f.dest_set   = false;
+    ++f.rc_moves;
     return true;
+}
+
+orbital_node space_right_click_body_node(const world& w, const ui_state& ui, entity_id body)
+{
+    bool all_landers = false;
+    if (find_unit(w, ui.selected_entity) != nullptr)
+    {
+        all_landers = true;
+        for (const entity_id s : space_order_subjects_of(w, ui, ui.selected_entity).subjects)
+            all_landers = all_landers && w.space_units.at(s).hull == space_hull::lander;
+    }
+    return {body, all_landers ? orbital_node_kind::surface : orbital_node_kind::low_orbit};
+}
+
+void draw_space_right_click_refusal(ui_state& ui, ImVec2 mouse)
+{
+    space_fleet_ui_state& f = ui.fleet;
+    if (f.rc_refusal.empty())
+        return;
+    const float dx = mouse.x - f.rc_x, dy = mouse.y - f.rc_y;
+    if (dx * dx + dy * dy > ui::px(24.0f) * ui::px(24.0f))
+    {
+        f.rc_refusal.clear(); // the pointer moved on: the answer has been read
+        return;
+    }
+    ImGui::SetTooltip("Move refused: %s", f.rc_refusal.c_str());
+}
+
+bool draw_space_unit_selection(const world& w, ui_state& ui)
+{
+    const entity_id id = ui.selected_entity;
+    const space_unit* u = find_unit(w, id);
+    if (u == nullptr)
+        return false;
+    const std::vector<entity_id> fleet = fleet_of(w, id, *u);
+    const entity_id lead = fleet.front();
+    space_fleet_ui_state& f = ui.fleet;
+    if (f.unit != id)
+    {
+        // A new selection drops what was armed for the last one. A ship's own card
+        // opened from its fleet row stays one, and the fleet's ticks survive a visit
+        // to one of its ships and back.
+        const entity_id keep_card = f.ship_card == id ? id : null_entity;
+        std::vector<entity_id> keep_ticks;
+        if (f.fleet_lead == lead)
+            keep_ticks = std::move(f.ticks);
+        f = space_fleet_ui_state{};
+        f.unit      = id;
+        f.ship_card = keep_card;
+        f.ticks     = std::move(keep_ticks);
+    }
+    if (f.fleet_lead != lead)
+    {
+        f.fleet_lead = lead;
+        f.ticks.clear();
+    }
+    // A ship that left the fleet leaves the ticks.
+    f.ticks.erase(std::remove_if(f.ticks.begin(), f.ticks.end(),
+                                 [&](entity_id t) { return std::find(fleet.begin(), fleet.end(), t) == fleet.end(); }),
+                  f.ticks.end());
+    f.presses.clear();
+    f.dest_rows.clear();
+    f.target_rows.clear();
+    f.site_rows.clear();
+    f.ship_rows.clear();
+    f.subjects = 0;
+    f.preview_dv = f.preview_budget = -1.0f;
+    f.colonists_aboard = f.free_berths = f.colonists_here = f.colonists_need = -1;
+    f.kit_here = f.kit_need = -1.0f;
+
+    const entity_id me      = player_nation(w);
+    const bool      orders  = me != null_entity && u->owner == me && !ui.spectating;
+    const bool      moving  = u->state == space_unit_state::in_transit;
+    const bool      fleet_v = fleet.size() > 1 && f.ship_card != id;
+    f.fleet_view = fleet_v;
+    const float bar_w   = ImGui::GetContentRegionAvail().x;
+    const float frame_h = ImGui::GetFrameHeight();
+    const float gap     = ImGui::GetStyle().ItemSpacing.x;
+    const float pad     = ImGui::GetStyle().FramePadding.x * 2.0f;
+
+    // ── Header: Hull · Owner · N ships · node .......... [< Fleet] [>] ──
+    // (SELECTION.md § The space-unit element, item 1.) Merge and Split off are not
+    // drawn: a fleet is its owner's units at one node, derived and never stored, so
+    // the space seam has no verb that merges or splits one.
+    {
+        const space_unit& head = fleet_v ? w.space_units.at(lead) : *u;
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s",
+                           space_hull_label(static_cast<int>(head.hull)));
+        ImGui::SameLine();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::nation_colour(u->owner)), "%s",
+                           nation_name_of(w, u->owner));
+        ImGui::SameLine();
+        char where[160];
+        if (moving)
+            std::snprintf(where, sizeof where, "bound for %s, %d day%s", orbital_node_display_name(w, u->dest).c_str(),
+                          u->days_remaining, u->days_remaining == 1 ? "" : "s");
+        else if (!fleet_v) // BL-1811: a ship's own card names its state beside its node
+            std::snprintf(where, sizeof where, "%s \xc2\xb7 %s", orbital_node_display_name(w, u->node).c_str(),
+                          state_label(u->state));
+        else
+            std::snprintf(where, sizeof where, "%s", orbital_node_display_name(w, u->node).c_str());
+        if (fleet_v)
+            ImGui::TextDisabled("%d ships \xc2\xb7 %s", static_cast<int>(fleet.size()), where);
+        else
+            ImGui::TextDisabled("%s", where);
+
+        float right = bar_w - frame_h;
+        if (!fleet_v && fleet.size() > 1)
+        {
+            // A ship's own card: the way back to its fleet, left of 'go to'.
+            const char* blb = "< Fleet";
+            const float bw  = ui::fit_width(blb) + pad;
+            ImGui::SameLine(right - gap - bw);
+            if (ImGui::Button("< Fleet##space_fleet_back", {bw, frame_h}))
+            {
+                f.ship_card = null_entity;
+                ui.selected_entity = lead;
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Back to its fleet");
+            publish_press(f, "fleet_back", true, nullptr);
+        }
+        ImGui::SameLine(right);
+        if (ImGui::Button(">##space_unit_goto", {frame_h, frame_h}))
+            focus_on_body(w, ui, moving ? u->dest.body : u->node.body);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Go to");
+        publish_press(f, "goto", true, nullptr);
+    }
+    ImGui::Separator();
+
+    // ── The card: the army group element's frame with an orders column (BL-1794). A
+    // ship's own card, or a fleet of one, takes the same frame over its one ship
+    // (BL-1811; SELECTION.md § The space-unit element): its mark, its stat grid, its
+    // row and what it is fitted with, and the orders beside them. ──
+    const std::vector<entity_id> shown = fleet_v ? fleet : std::vector<entity_id>{id};
+    const float avail    = ImGui::GetContentRegionAvail().x;
+    const float total_h  = ImGui::GetContentRegionAvail().y;
+    const float left_w   = avail * 0.12f;
+    const float orders_w = orders ? std::max(ui::px(220.0f), avail * 0.30f) : 0.0f;
+    const float grid_w   = std::max(ui::px(150.0f), (avail - left_w - orders_w) * 0.40f);
+    const float rows_w   = std::max(ui::px(120.0f), avail - left_w - grid_w - orders_w - gap * (orders ? 3.0f : 2.0f));
+
+    // ── Item 2a: the counter column - the fleet mark drawn large. ──
+    {
+        ImDrawList*  dl = ImGui::GetWindowDrawList();
+        const ImVec2 p  = ImGui::GetCursorScreenPos();
+        const ImVec2 mx = {p.x + left_w, p.y + total_h};
+        dl->AddRectFilled(p, mx, IM_COL32(16, 18, 24, 255), 3.0f);
+        const float r = std::max(ui::px(6.0f), std::min(left_w / 2.6f, total_h / 2.4f));
+        icons::space_fleet_marker(dl, {(p.x + mx.x) * 0.5f, (p.y + mx.y) * 0.5f}, r,
+                                  static_cast<int>(w.space_units.at(shown.front()).hull),
+                                  palette::nation_colour(u->owner), static_cast<int>(shown.size()), moving);
+        dl->AddRect(p, mx, IM_COL32(90, 90, 100, 255), 3.0f);
+        ImGui::Dummy({left_w, total_h});
+    }
+    ImGui::SameLine();
+
+    // ── Item 2b: the stat grid - each stat the fleet's mean, its range beneath (on a
+    // ship's own card, its own figures). ──
+    {
+        ImGui::BeginChild("##space_fleet_grid", {grid_w, total_h}, false, ImGuiWindowFlags_NoSavedSettings);
+        stat_bands bands = space_fleet_stat_bands(w, shown);
+        if (!fleet_v) // one ship: no range to read beneath its own figure
+            for (stat_band& band : bands)
+                for (stat_cell& c : band.cells)
+                    c.range.clear();
+        draw_stat_grid(fleet_v ? "space_fleet" : "space_ship", bands, ImGui::GetContentRegionAvail().x);
+        ImGui::EndChild();
+    }
+    ImGui::SameLine();
+
+    // ── Item 3: one row per ship, each with a tick box. A row's name is the door to
+    // that ship's card. Ticks only where an order could take them, and only on the
+    // fleet card: a ship's own card orders its one ship. ──
+    const bool ticks = fleet_v && orders && !moving;
+    entity_id open = null_entity;
+    const auto draw_rows = [&](ImGuiTableFlags extra, ImVec2 size) {
+        const ImGuiTableFlags tf = ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp
+                                 | ImGuiTableFlags_BordersInnerV | extra;
+        if (!ImGui::BeginTable("##space_fleet_rows", ticks ? 6 : 5, tf, size))
+            return;
+        ImGui::TableSetupScrollFreeze(0, 1);
+        if (ticks)
+            ImGui::TableSetupColumn("##tick", ImGuiTableColumnFlags_WidthFixed, frame_h);
+        ImGui::TableSetupColumn("Ship",       ImGuiTableColumnFlags_None, 1.6f);
+        ImGui::TableSetupColumn(IO_DV,        ImGuiTableColumnFlags_None, 1.4f);
+        ImGui::TableSetupColumn("Propellant", ImGuiTableColumnFlags_None, 1.2f);
+        ImGui::TableSetupColumn("Hull",       ImGuiTableColumnFlags_None, 1.0f);
+        ImGui::TableSetupColumn("Cargo",      ImGuiTableColumnFlags_None, 1.0f);
+        ImGui::TableHeadersRow();
+        for (const entity_id sid : shown)
+        {
+            const space_unit& o = w.space_units.at(sid);
+            const space_design_stats st = evaluate_space_design(o.hull, o.design);
+            space_fleet_ui_state::ship_row row;
+            row.unit = sid;
+            ImGui::PushID(static_cast<int>(sid));
+            ImGui::TableNextRow();
+            const int c0 = ticks ? 1 : 0;
+            if (ticks)
+            {
+                ImGui::TableSetColumnIndex(0);
+                bool on = std::find(f.ticks.begin(), f.ticks.end(), sid) != f.ticks.end();
+                if (ImGui::Checkbox("##tick", &on))
+                {
+                    if (on)
+                        f.ticks.push_back(sid);
+                    else
+                        f.ticks.erase(std::find(f.ticks.begin(), f.ticks.end(), sid));
+                }
+                last_centre(row.tick_x, row.tick_y);
+                row.ticked = on;
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Tick to order this ship; none ticked orders the whole fleet");
+            }
+            ImGui::TableSetColumnIndex(c0 + 0);
+            if (ImGui::Selectable(space_hull_label(static_cast<int>(o.hull)), sid == id,
+                                  ticks ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_SpanAllColumns)
+                && fleet_v)
+                open = sid;
+            last_centre(row.x, row.y);
+            if (fleet_v && ImGui::IsItemHovered())
+                ImGui::SetTooltip("Open this ship's card");
+            ImGui::TableSetColumnIndex(c0 + 1);
+            dv_cell_bar(space_unit_dv_remaining(o), st.dv_capacity);
+            ImGui::TableSetColumnIndex(c0 + 2);
+            ImGui::Text("%.0f / %.0f", static_cast<double>(o.propellant), static_cast<double>(st.tank));
+            ImGui::TableSetColumnIndex(c0 + 3);
+            ImGui::Text("%.0f / %.0f", static_cast<double>(o.hull_points),
+                        static_cast<double>(space_unit_max_hull_points(o)));
+            ImGui::TableSetColumnIndex(c0 + 4);
+            if (st.cargo > 0.0f)
+                ImGui::Text("%.0f / %.0f", static_cast<double>(o.cargo), static_cast<double>(st.cargo));
+            else
+                ImGui::TextDisabled("\xe2\x80\x94");
+            ImGui::PopID();
+            f.ship_rows.push_back(row);
+        }
+        ImGui::EndTable();
+    };
+    if (fleet_v)
+        draw_rows(ImGuiTableFlags_ScrollY, {rows_w, total_h});
+    else
+    {
+        // A ship's own card: its row, then where it is and what it is fitted with.
+        ImGui::BeginChild("##space_ship_rows", {rows_w, total_h}, false, ImGuiWindowFlags_NoSavedSettings);
+        draw_rows(ImGuiTableFlags_None, {0.0f, 0.0f});
+        ImGui::Spacing();
+        ImGui::PushTextWrapPos(0.0f);
+        draw_space_unit_fit(w, id);
+        ImGui::PopTextWrapPos();
+        ImGui::EndChild();
+    }
+    if (open != null_entity)
+    {
+        // A row opens that ship's card; its header carries the way back.
+        f.ship_card        = open;
+        ui.selected_entity = open;
+    }
+    if (!orders)
+        return true;
+
+    // ── Item 4: the orders column, on the ticked ships, the whole fleet, or a ship's
+    // own card's one ship. ──
+    ImGui::SameLine();
+    ImGui::BeginChild("##space_fleet_orders", {0.0f, total_h}, false, ImGuiWindowFlags_NoSavedSettings);
+    const space_order_subjects os = space_order_subjects_of(w, ui, id);
+    draw_space_orders(w, ui, id, os.subjects, os.whole);
+    ImGui::EndChild();
+    return true;
+}
+
+std::string space_design_title(const world& w, entity_id nation, int hull)
+{
+    const auto& hulls = space_hull_table();
+    if (hull < 0 || hull >= static_cast<int>(space_hull_count))
+        return {};
+    std::string t = hulls[static_cast<std::size_t>(hull)].name;
+    if (nation != null_entity)
+        if (const space_design_label* l = space_design_label_of(w, nation, static_cast<space_hull>(hull));
+            l != nullptr && !l->name.empty())
+            t += ": " + l->name;
+    return t;
 }
 
 void draw_space_hull_designs(const world& w, ui_state& ui)
 {
     space_fleet_ui_state& f = ui.fleet;
     f.hull_rows.clear();
-    f.design_presses.clear();
+    f.obsolete_rows.clear();
     const entity_id me = player_nation(w);
     const auto& hulls = space_hull_table();
-    const auto& cat   = space_item_catalogue();
+    int with_design = 0;
     for (std::size_t hi = 0; hi < space_hull_count; ++hi)
     {
         const space_hull h = static_cast<space_hull>(hi);
         const space_design* live = me != null_entity ? space_unit_design_of(w, me, h) : nullptr;
-        const bool open = f.design_hull == static_cast<int>(hi);
+        with_design += live != nullptr ? 1 : 0;
+        const std::string title = space_design_title(w, me, static_cast<int>(hi));
         ImGui::PushID(static_cast<int>(hi) + 0x70000);
-        // The row is the door: a toggle that expands the hull's slots in place.
-        if (ImGui::Selectable(hulls[hi].name, open))
-        {
-            if (open)
-                f.design_hull = -1;
-            else
-            {
-                f.design_hull = static_cast<int>(hi);
-                f.draft.fill(k_no_space_item);
-                if (live != nullptr)
-                    for (std::size_t s = 0; s < space_unit_slot_count; ++s)
-                        f.draft[s] = (*live)[s];
-            }
-        }
+        // BL-1799: the row is the door onto the space design canvas, a toggle - the
+        // press that opened the canvas on this hull closes it. BL-1819: one line - the
+        // hull and its design's name; its figures are the hover, and a hull with no
+        // saved design is dimmed with why on the hover.
+        if (live == nullptr)
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        if (ImGui::Selectable(title.c_str(), space_designer_open_on(ui, static_cast<int>(hi))))
+            toggle_space_designer(ui, static_cast<int>(hi));
+        if (live == nullptr)
+            ImGui::PopStyleColor();
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Design the %s: one item per slot.\nItems open with far-space research.",
-                              hulls[hi].name);
+        {
+            ImGui::BeginTooltip();
+            ImGui::Text("Open the %s on the space design canvas: its slots on the hull, a module per slot.",
+                        hulls[hi].name);
+            if (live != nullptr)
+            {
+                const space_design_stats st = evaluate_space_design(h, *live);
+                ImGui::TextDisabled(IO_DV " %.1f, cargo %.0f, firepower %.0f, armour %.0f, hull %.0f",
+                                    static_cast<double>(st.dv_capacity), static_cast<double>(st.cargo),
+                                    static_cast<double>(st.firepower), static_cast<double>(st.armour),
+                                    static_cast<double>(st.hull_points));
+            }
+            else
+                ImGui::TextDisabled("No saved design%s", hulls[hi].surface_launch ? "" : " - built at a Shipyard only");
+            ImGui::EndTooltip();
+        }
         space_fleet_ui_state::press row;
         row.name = hulls[hi].name;
+        row.reason = title;
         row.x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
         row.y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
         row.enabled = live != nullptr; // "has a live design"
         f.hull_rows.push_back(row);
-        if (live != nullptr)
-        {
-            const space_design_stats st = evaluate_space_design(h, *live);
-            ImGui::TextDisabled(IO_DV " %.1f, cargo %.0f, firepower %.0f, armour %.0f, hull %.0f",
-                                static_cast<double>(st.dv_capacity), static_cast<double>(st.cargo),
-                                static_cast<double>(st.firepower), static_cast<double>(st.armour),
-                                static_cast<double>(st.hull_points));
-        }
-        else
-        {
-            ImGui::TextDisabled("No live design%s", hulls[hi].surface_launch ? "" : " - built at a Shipyard only");
-        }
-        if (open)
-        {
-            ImGui::Indent();
-            static const char* const k_slot_names[space_unit_slot_count] = {"Drive", "Tanks", "Armament",
-                                                                             "Armour", "Bay", "Debris arm"};
-            for (std::size_t s = 0; s < space_unit_slot_count; ++s)
-            {
-                if (!space_hull_has_slot(h, static_cast<space_unit_slot>(s)))
-                    continue;
-                const uint8_t cur = f.draft[s];
-                const char* cur_name = cur < cat.size() ? cat[cur].name : "(empty)";
-                ImGui::PushID(static_cast<int>(s));
-                // Leave the slot's label room at the right of a narrow ledger.
-                ImGui::SetNextItemWidth(std::max(80.0f, ImGui::GetContentRegionAvail().x
-                                                        - ImGui::CalcTextSize("Debris arm").x
-                                                        - ImGui::GetStyle().ItemInnerSpacing.x));
-                if (ImGui::BeginCombo(k_slot_names[s], cur_name)) // a selector: switches what fills the slot
-                {
-                    for (std::size_t i = 0; i < cat.size(); ++i)
-                    {
-                        const space_item& it = cat[i];
-                        if (static_cast<std::size_t>(it.slot) != s || (it.hull_mask & (1u << hi)) == 0)
-                            continue;
-                        const bool held = me != null_entity && (it.key.empty() || nation_has_mechanic(w, me, it.key));
-                        ImGui::BeginDisabled(!held);
-                        if (ImGui::Selectable(it.name, cur == i))
-                            f.draft[s] = static_cast<uint8_t>(i);
-                        ImGui::EndDisabled();
-                        if (!held && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                            ImGui::SetTooltip("Not yet researched.");
-                    }
-                    ImGui::EndCombo();
-                }
-                ImGui::PopID();
-            }
-            space_design d{};
-            for (std::size_t s = 0; s < space_unit_slot_count; ++s)
-                d[s] = f.draft[s];
-            const space_design_stats st = evaluate_space_design(h, d);
-            if (st.valid)
-                ImGui::TextDisabled("This design: " IO_DV " %.1f, cargo %.0f, firepower %.0f, armour %.0f",
-                                    static_cast<double>(st.dv_capacity), static_cast<double>(st.cargo),
-                                    static_cast<double>(st.firepower), static_cast<double>(st.armour));
-            else
-                ImGui::TextDisabled("Fill every slot to save.");
-            const bool hull_held = me != null_entity && (hulls[hi].key.empty() || nation_has_mechanic(w, me, hulls[hi].key));
-            const bool can_save = st.valid && hull_held && !ui.spectating;
-            ImGui::BeginDisabled(!can_save);
-            if (ImGui::Button("Save design"))
-            {
-                space_command c;
-                c.nation = me;
-                c.verb   = static_cast<uint8_t>(space_verb::set_unit_design);
-                c.cls    = static_cast<uint8_t>(hi);
-                for (std::size_t s = 0; s < space_unit_slot_count; ++s)
-                    c.design[s] = f.draft[s];
-                ui.space.pending.push_back(c);
-            }
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip(!hull_held ? "This hull is not yet researched."
-                                  : !st.valid ? "Every slot must hold an item." : "Make this the hull's live design.");
-            space_fleet_ui_state::press save;
-            save.name = "save";
-            save.x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
-            save.y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
-            save.enabled = can_save;
-            save.reason = !hull_held ? "hull not researched" : !st.valid ? "a slot is empty" : "";
-            f.design_presses.push_back(save);
-            if (!ui.space.message.empty())
-                ImGui::TextWrapped("%s", ui.space.message.c_str());
-            ImGui::Unindent();
-        }
         ImGui::PopID();
-        ImGui::Spacing();
+    }
+
+    // BL-1819: OBSOLETE DESIGNS, the land idiom (military.md § The designer's Unit
+    // types): a checkbox per hull with a saved design; a ticked one is obsolete and
+    // Recruit's Space tab hides it. The press queues set_design_obsolete.
+    if (me == null_entity || with_design == 0)
+        return;
+    ImGui::Separator();
+    static const char* const k_obsolete_why =
+        "Tick a design to mark it obsolete: Recruit hides it. It can still be raised when shown.";
+    ImGui::TextUnformatted("Obsolete designs");
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", k_obsolete_why);
+    for (std::size_t hi = 0; hi < space_hull_count; ++hi)
+    {
+        const space_hull h = static_cast<space_hull>(hi);
+        if (space_unit_design_of(w, me, h) == nullptr)
+            continue;
+        const space_design_label* l = space_design_label_of(w, me, h);
+        bool obsolete = l != nullptr && l->obsolete;
+        const bool was = obsolete;
+        const std::string title = space_design_title(w, me, static_cast<int>(hi));
+        ImGui::PushID(static_cast<int>(hi) + 0x71000);
+        ImGui::BeginDisabled(ui.spectating);
+        if (ImGui::Checkbox(title.c_str(), &obsolete) && !ui.spectating)
+        {
+            space_command c;
+            c.nation = me;
+            c.verb   = static_cast<uint8_t>(space_verb::set_design_obsolete);
+            c.cls    = static_cast<uint8_t>(hi);
+            c.target = obsolete ? 1u : 0u;
+            ui.space.pending.push_back(c);
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("%s", ui.spectating ? "A spectator issues nothing." : k_obsolete_why);
+        space_fleet_ui_state::press p;
+        p.name    = hulls[hi].name;
+        p.reason  = title;
+        p.x       = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
+        p.y       = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+        p.enabled = was;
+        f.obsolete_rows.push_back(p);
+        ImGui::PopID();
     }
 }
 

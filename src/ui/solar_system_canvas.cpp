@@ -1,10 +1,10 @@
 #include "solar_system_canvas.hpp"
 
-#include "canvas_scale.hpp"
 #include "circum_units.hpp" // BL-1609: the fleet marks
 #include "highlight.hpp"
 #include "icons.hpp"
 #include "presentation.hpp"
+#include "space_lenses.hpp" // BL-1796: the space rungs' lens answers
 
 #include <algorithm>
 #include <cmath>
@@ -34,6 +34,9 @@ body_style style_for(body_type t)
         case body_type::asteroid: return { 4.0f, IM_COL32(140, 110,  80, 255) };
         case body_type::station:  return { 4.0f, IM_COL32( 80, 180, 160, 255) };
         case body_type::star:     return { 18.0f, IM_COL32(255, 220,  80, 255) }; // 1.5x the planet reference
+        // BL-1822: the giants draw larger than a planet; orbit-only, no ground.
+        case body_type::gas_giant: return { 11.0f, IM_COL32(196, 160, 112, 255) };
+        case body_type::ice_giant: return { 10.0f, IM_COL32(120, 176, 200, 255) };
         default:                  return { 4.0f, IM_COL32(200, 200, 200, 255) };
     }
 }
@@ -385,18 +388,25 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         }
     }
 
+    // BL-1796 (space lenses rework): the active lens's answer on this rung, over
+    // the bodies and lanes, under the fleets. Primary view only.
+    if (apply_view)
+    {
+        std::vector<space_lens_body> lens_bodies;
+        lens_bodies.reserve(body_ids.size());
+        for (entity_id id : body_ids)
+        {
+            const body_component& body = w.bodies.at(id);
+            if (body.type == body_type::star)
+                continue;
+            lens_bodies.push_back({ id, to_screen(body_world(id, body_world)),
+                                    std::max(2.0f, style_for(body.type).base_radius * element_scale) });
+        }
+        state.space_lens_marks = draw_space_lens(dl, w, state, canvas_level::solar, lens_bodies, {},
+                                                 fleet_marks, origin, size);
+    }
     // BL-1609: the fleets, over the bodies and lanes.
     draw_circum_fleets(dl, fleet_marks, hovered_fleet_id, state.selected_entity);
-
-    // Scale bar + zoom slider — primary view only, pinned to the bottom centre.
-    // Shared with the Circumplanetary canvas via draw_scale_zoom_overlay. Drawn
-    // before the input_enabled early-out so it stays put while an ImGui panel
-    // (including this slider itself) captures the mouse; the slider is a real
-    // ImGui widget and handles its own input regardless. `scale * zoom` is the
-    // live pixels-per-AU; the slider writes back to state.solar_zoom.
-    if (apply_view)
-        draw_scale_zoom_overlay("solar", origin, size, scale * zoom,
-                                state.solar_zoom, zoom_min, zoom_max);
 
     if (!input_enabled)
         return;
@@ -461,6 +471,13 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
             state.active_body   = hovered_body;
             state.primary_level = canvas_level::circumplanetary;
         }
+
+        // BL-1813: a right-click on a body sends the selected own ships to its low
+        // orbit (a Lander's: its surface), as the card's destination list does.
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && hovered_body != null_entity
+            && w.bodies.at(hovered_body).type != body_type::star)
+            space_right_click_move(w, state, space_right_click_body_node(w, state, hovered_body), mouse);
+        draw_space_right_click_refusal(state, mouse);
     }
 
     // Pan and zoom — primary view only. Pan with the middle mouse button; zoom

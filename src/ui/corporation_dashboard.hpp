@@ -75,6 +75,21 @@ struct corp_rollups
     /// read off `nation_component::research_unbooked` between ticks.
     float research = 0.0f;
 
+    /// BL-1790 / BL-1802 (FINANCE.md § The monthly return): the space part of
+    /// `budget.upkeep` — `space_total`, read off `nation_component::space_unbooked`:
+    /// every space charge since the last return, booked inside `upkeep`. It never
+    /// exceeds `budget.upkeep`; the Balance card draws it as its own Space segment and
+    /// the rest as Upkeep. The hover card splits it per class, derived at draw time:
+    /// what each ACTIVE satellite, rover or crewed mission (`space_assets`), each active
+    /// station part (`space_stations`) and each paid-up space unit (`space_units`) paid,
+    /// and the rest (`space_supply`) the life-support rations and depot propellant.
+    float space_total    = 0.0f;
+    float space_assets   = 0.0f;
+    float space_stations = 0.0f;
+    float space_units    = 0.0f;
+    float space_supply   = 0.0f;
+    float space_booked() const { return space_total; }
+
     /// The quarter's net: the budget's, plus a nation's tax income, less its research.
     float net() const { return budget.net() + tax_income - research; }
 };
@@ -98,7 +113,7 @@ struct balance_columns
     std::size_t           earning_count = 0;
 
     /// Every outflow `corp_budget::net()` subtracts, each its own segment.
-    charts::stack_segment expenses[8]{}; // BL-1335: + Taxes; BL-1539: + Research
+    charts::stack_segment expenses[9]{}; // BL-1335: + Taxes; BL-1539: + Research; BL-1790: + Space
     std::size_t           expense_count = 0;
 
     /// Sum of the drawn expense segments — the quarter's real expenditure.
@@ -114,8 +129,11 @@ struct balance_columns
 /// Build the Balance card's columns from a measured quarter. Pure. @p refunds is
 /// the quarter's return's `refunds` (BL-1215), drawn as its own earnings segment
 /// when positive and absent otherwise. @p research (BL-1539) likewise, on the expense side.
+/// @p space (BL-1790) is the space part of `b.upkeep`: drawn as its own Space segment, with
+/// @p space_detail as its hover lines, and taken out of Upkeep so the column still totals.
 balance_columns build_balance_columns(const corp_budget& b, float refunds = 0.0f,
-                                      float tax_income = 0.0f, float research = 0.0f);
+                                      float tax_income = 0.0f, float research = 0.0f,
+                                      float space = 0.0f, const char* space_detail = nullptr);
 
 /// How many cards the ledger draws. One; exposed so a check can assert that
 /// rather than trusting a comment.

@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 struct world;
 class recipe_registry;
@@ -35,13 +36,18 @@ class recipe_registry;
 // FOUNDING (`found_offworld_base`) — refused WHOLE, nothing written, unless:
 // the nation holds `base_founding` (space_tech_keys.hpp); the tile is LAND on a
 // gridded body other than the star and the nation's home body; the nation has
-// MAPPED it (`survey_tile_mapped`); nobody owns it, no centre or building stands
-// on it, and no nation holds its province; and the nation's landed Landers there
-// carry at least `min_colonists` colonists and `kit_qty` of the kit. Then:
+// MAPPED it (`survey_tile_mapped`); its province is FULLY PROSPECTED by the nation
+// (BL-1798 (prospecting rework): "founding a permanent base happens after the
+// prospecting stage"; `survey_tile_id_prospected`); nobody owns it, no centre or
+// building stands on it, and no nation holds its province; and the nation's landed
+// Landers there carry at least `min_colonists` colonists and `kit_qty` of the kit.
+// The CANDIDATES (`offworld_base_candidates`) are one site per province that
+// passes the ground checks. Then:
 //   1. A body with no provinces is PARTITIONED by the generation rule for a body
-//      with no centres (`partition_body_if_unpartitioned`, province.hpp). Every
-//      gridded body of a generated world was partitioned at generation, so on a
-//      shipped world this finds provinces already drawn and does nothing.
+//      with no centres (`partition_body_if_unpartitioned`, province.hpp). Prospecting
+//      partitions such a body first (survey_system.hpp), and every gridded body of a
+//      generated world was partitioned at generation, so this finds provinces
+//      already drawn and does nothing; it stays as the guard.
 //   2. The base CLAIMS ITS PROVINCE: every unowned tile of it becomes the nation's
 //      (`world::set_tile_nation`, the nation's tile list and deposit profile as
 //      `cede_provinces` moves them), and the nation holds the province.
@@ -128,6 +134,8 @@ enum class offworld_base_result : uint8_t
     rejected_no_pad,         ///< No staffed Launchpad of the nation on its home body.
     rejected_no_berths,      ///< The count does not fit the free berths.
     rejected_no_people,      ///< No centre of the nation there could spare them.
+    // found_offworld_base (BL-1798), appended so no earlier value moves:
+    rejected_unprospected,   ///< The tile's province is not fully prospected by the nation.
 };
 
 /// What a founding did.
@@ -143,6 +151,23 @@ struct offworld_base_op
     int32_t   tiles_claimed = 0;
     bool      road_laid   = false;       ///< A Track was laid on the base tile.
 };
+
+/// BL-1797 (moon base siting): one CANDIDATE SITE per province of @p body a founding
+/// by @p nation could take (NATIONS.md § Off-world bases: "only fully prospected
+/// provinces are candidates") - the province fully prospected by @p nation and held
+/// by no nation, with at least one free land tile (nobody's, no centre or building
+/// on it). Its site is the most habitable such tile, ties to the lower row, then
+/// column. Ascending province id. Empty on the home body, the star, or a body the
+/// nation has prospected nothing of. A pure read: the Found base list, the Planetary
+/// canvas's candidate draw and the Space ledger's Prospecting view all ask it.
+struct offworld_base_site
+{
+    uint32_t  province = 0;
+    entity_id tile     = null_entity;
+    int       col = 0, row = 0;
+    float     hab = 0.0f;
+};
+std::vector<offworld_base_site> offworld_base_candidates(const world& w, entity_id nation, entity_id body);
 
 /// The colonists aboard @p unit (0 when none).
 int32_t space_unit_colonists(const world& w, entity_id unit);

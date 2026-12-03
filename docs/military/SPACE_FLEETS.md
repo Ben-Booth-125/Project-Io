@@ -20,6 +20,11 @@ they carry cargo, crew and colonists between bodies, and they fight.
 class** fixes the role, and each of its **slots** takes an item research has made available. One
 live design per class; a unit keeps the design it was raised to.
 
+**A design may carry a name, and may be marked obsolete** (Ben, 2026-12-03; BL-1819 (space designer
+tidy)), as a land unit type may (`MILITARY.md` § Land — the classes). The name is the nation's label
+for it; obsolete hides the design from the player's Recruit list and refuses nothing. Both are the
+nation's own and saved with its designs.
+
 | Hull class | Role | Launch from a surface |
 |---|---|---|
 | **Hauler** | Carries cargo — the space convoy. | Yes |
@@ -34,7 +39,10 @@ on the tug. A design's stats are its class's plus its items': mass, Δv capacity
 firepower, armour, hull points.
 
 **Kit is goods.** Raising a space unit buys its hull's and items' goods off the shelf, as a land hire
-does; a crewed hull also draws astronauts (`../economy/SPACE_ASSETS.md` § Astronauts).
+does; a crewed hull also draws astronauts (`../economy/SPACE_ASSETS.md` § Astronauts). **A warship's
+armament is raised with ordnance**, so a shelf without ordnance raises no Frigate or Cruiser; the
+ship's card lists each module it is fitted with and that module's kit (`../ui/SELECTION.md` § The
+space-unit element).
 
 ## Thrust — the Δv budget (Ben, 2026-11-10)
 
@@ -51,6 +59,10 @@ ordering it.
   off the market of the owner's off-world base on the station's body, else off the home shelf
   (`../economy/ERAS.md` § The propellant loop);
 - **in a body's low orbit** where its owner holds a Launchpad on that body, off that body's shelf.
+
+A unit whose tank is already full draws nothing, and the refusal says **tank full**: it is not an
+empty depot or shelf. A refuel ordered on several ships at once skips the full tanks and answers
+with one line for them all (Ben, 2026-12-03).
 
 A unit with an empty budget can still sit where it is; it cannot leave.
 
@@ -73,7 +85,11 @@ A space unit is in one of four states:
 **Launchpad** on a body the nation holds, and launched to that body's low orbit; the climb spends
 the pad's boost (`../economy/SPACE_ASSETS.md` § Boost), and the hull's kit and tank are bought off
 that body's shelf. Any hull may be raised at a station's **Shipyard**, and
-appears docked there.
+appears docked there. The Shipyard is a mid-game module that takes its material from space.
+
+**Raising is pressed from Military > Recruit > Space** (Ben, 2026-12-02; BL-1800 (space recruit
+tab)). The tab lists the nation's Launchpads and its stations with a Shipyard as the places to
+raise at (`../ui/ledgers/military.md` § Grouped by theatre).
 
 **The climb is what makes a body cheap or dear.** A launch's boost scales with the
 surface-to-low-orbit link's Δv, which grows with the body's mass and its atmosphere. **A launch from

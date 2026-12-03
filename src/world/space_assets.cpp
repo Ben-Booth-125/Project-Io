@@ -182,44 +182,6 @@ bool role_in_range(space_satellite_role r)
     return static_cast<std::size_t>(r) < space_satellite_role_count;
 }
 
-/// A satellite move's goods (BL-1637: the one space order that climbs through no
-/// pad, so buys its propellant): price @p propellant off the home shelf. False
-/// (and `q.result = rejected_shelf`) when the shelf cannot fill it, the ceiling
-/// refuses it, or the price is not positive.
-bool price_move_propellant(const world& w, const space_asset_params& p, entity_id nation,
-                           float propellant, space_launch_quote& q)
-{
-    q.propellant = propellant;
-    q.goods_value = 0.0f;
-    q.market = space_home_market(w, nation);
-    const auto mit = w.markets.find(q.market);
-    if (mit == w.markets.end())
-    {
-        q.result = space_launch_result::rejected_shelf;
-        return false;
-    }
-    if (!(propellant > 0.0f))
-        return true;
-    const market_component& mc = mit->second;
-    const std::size_t ri = static_cast<std::size_t>(resource_type::propellant);
-    const float unit = posted_price(mc, ri);
-    if (!std::isfinite(propellant) || !shelf_admits(mc, ri, p.reservation_mult, /*off_buys=*/true)
-        || !(unit > 0.0f) || !std::isfinite(unit) || !(mc.inventory[ri] >= propellant))
-    {
-        q.result = space_launch_result::rejected_shelf;
-        return false;
-    }
-    q.goods_value = propellant * unit;
-    return true;
-}
-
-/// Draw a move's quoted propellant off its shelf (the quote proved it is there).
-void draw_move_propellant(world& w, const space_launch_quote& q)
-{
-    if (q.propellant > 0.0f)
-        w.markets.at(q.market).inventory[static_cast<std::size_t>(resource_type::propellant)] -= q.propellant;
-}
-
 /// The path's quarters, days over `days_per_quarter` rounded down, clamped in
 /// float before the cast.
 int32_t path_quarters(const space_asset_params& p, double days, int32_t cap)
@@ -241,7 +203,8 @@ float space_heliocentric_au(const world& w, entity_id body)
 
 space_launch_quote quote_space_launch(const world& w, const space_asset_params& p,
                                       entity_id nation, space_asset_class cls,
-                                      orbital_node node, space_satellite_role role)
+                                      orbital_node node, space_satellite_role role,
+                                      entity_id from_body)
 {
     space_launch_quote q;
     // Untrusted-input discipline: the enum values are range-checked as values,
@@ -259,15 +222,19 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
         q.result = space_launch_result::rejected_unknown_nation;
         return q;
     }
-    const entity_id home = space_home_body_of(w, nation);
+    // BL-1807: the launch rises from @p from_body's pad, the home body's when none is named.
+    const entity_id home = from_body != null_entity ? from_body : space_home_body_of(w, nation);
     const auto bit = w.bodies.find(node.body);
-    if (home == null_entity || node.body == null_entity || bit == w.bodies.end())
+    const auto hit = w.bodies.find(home);
+    if (home == null_entity || node.body == null_entity || bit == w.bodies.end() || hit == w.bodies.end()
+        || hit->second.type == body_type::star)
     {
         q.result = space_launch_result::rejected_unknown_body;
         return q;
     }
     const bool at_home = node.body == home;
-    if (bit->second.type == body_type::star || !space_launch_legal_node(cls, node.kind, at_home))
+    if (bit->second.type == body_type::star || !space_launch_legal_node(cls, node.kind, at_home)
+        || !orbital_node_valid(w, node)) // BL-1822: a giant has no surface node
     {
         q.result = space_launch_result::rejected_illegal_destination;
         return q;
@@ -278,7 +245,8 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
     float au = 0.0f;
     if (at_home)
         q.reach = space_reach::home_orbit;
-    else if (bit->second.parent == home)
+    else if (bit->second.parent == home || (from_body != null_entity && hit->second.parent == node.body))
+        // A moon of the launch body, or (BL-1807, from an off-world pad) the body it circles.
         q.reach = surface ? space_reach::moon_surface : space_reach::moon_orbit;
     else
     {
@@ -363,10 +331,11 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
 
 space_launch_quote launch_space_asset(world& w, const space_asset_params& p,
                                       entity_id nation, space_asset_class cls,
-                                      orbital_node node, space_satellite_role role)
+                                      orbital_node node, space_satellite_role role,
+                                      entity_id from_body)
 {
     const int econ_tick = w.current_econ_tick; // the tick about to run (header)
-    space_launch_quote q = quote_space_launch(w, p, nation, cls, node, role);
+    space_launch_quote q = quote_space_launch(w, p, nation, cls, node, role, from_body);
     if (q.result != space_launch_result::launched)
         return q; // rejected whole: nothing above wrote to `w`
 
@@ -386,7 +355,8 @@ space_launch_quote launch_space_asset(world& w, const space_asset_params& p,
     a.launch_cost     = q.cost;
     // BL-1614: the transit leaves the home surface at the launch tick. A travel-0
     // launch arrives in this same quarter's step, which clears it again.
-    a.transit_from = {space_home_body_of(w, nation), orbital_node_kind::surface};
+    a.transit_from = {from_body != null_entity ? from_body : space_home_body_of(w, nation),
+                      orbital_node_kind::surface}; // BL-1807: the launch body's surface
     a.depart_tick  = econ_tick;
 
     space_spend_boost(w, q.pad, q.boost); // the quote proved the pad holds it
@@ -438,6 +408,7 @@ satellite_order retask_satellite(world& w, entity_id nation, entity_id asset, sp
 satellite_order quote_move_satellite(const world& w, const space_asset_params& p, entity_id nation,
                                      entity_id asset, orbital_node to, space_launch_quote* detail)
 {
+    (void)p; // BL-1787: no move is priced
     satellite_order r;
     space_launch_quote q;
     const auto finish = [&]() {
@@ -467,89 +438,16 @@ satellite_order quote_move_satellite(const world& w, const space_asset_params& p
     }
     if (a.cls != space_asset_class::satellite)
         return finish(); // rejected_invalid
-    if (a.state != space_asset_state::active || a.node == to) // in place and paid up: a decaying one waits
-    {
-        r.result = satellite_order_result::rejected_state;
-        return finish();
-    }
-    r.result = satellite_order_result::rejected_launch;
-    const auto bit = w.bodies.find(to.body);
-    if (bit == w.bodies.end())
-    {
-        q.result = r.launch = space_launch_result::rejected_unknown_body;
-        return finish();
-    }
-    if (bit->second.type == body_type::star || !orbital_node_is_orbital(to.kind))
-    {
-        q.result = r.launch = space_launch_result::rejected_illegal_destination;
-        return finish();
-    }
-    if (!nation_has_mechanic(w, nation, space_keys::dispatch))
-    {
-        q.result = r.launch = space_launch_result::rejected_tech_locked;
-        return finish();
-    }
-    if (orbital_slots_held(w, to) >= orbital_slot_capacity(w, to))
-    {
-        q.result = r.launch = space_launch_result::rejected_no_slot;
-        return finish();
-    }
-    const orbital_path_result path = orbital_path(w, orbital_graph_params{}, a.node, to);
-    if (!path.ok || !std::isfinite(path.dv) || path.dv < 0.0 || !std::isfinite(path.days) || path.days < 0.0)
-    {
-        q.result = r.launch = space_launch_result::rejected_no_route;
-        return finish();
-    }
-    q.dv = path.dv;
-    q.days = path.days;
-    const std::size_t ci = static_cast<std::size_t>(space_asset_class::satellite);
-    q.travel_quarters = path_quarters(p, path.days, p.max_extra_quarters > 0 ? p.max_extra_quarters : 0);
-    q.credits = p.credits_per_dv * static_cast<float>(path.dv);
-    const float propellant = p.propellant_per_dv[ci] * static_cast<float>(path.dv);
-    if (!std::isfinite(q.credits) || q.credits < 0.0f || !std::isfinite(propellant) || propellant < 0.0f)
-    {
-        q.result = r.launch = space_launch_result::rejected_invalid;
-        return finish();
-    }
-    if (!price_move_propellant(w, p, nation, propellant, q))
-    {
-        r.launch = q.result;
-        return finish();
-    }
-    q.cost = q.credits + q.goods_value;
-    if (!std::isfinite(q.cost) || !(nit->second.treasury >= q.cost))
-    {
-        q.result = r.launch = space_launch_result::rejected_insufficient_treasury;
-        return finish();
-    }
-    q.result = r.launch = space_launch_result::launched;
-    r.result = satellite_order_result::ok;
-    r.cost   = q.cost;
+    // BL-1787: a satellite holds the orbit it is launched to (Ben, 2026-12-02).
+    r.result = satellite_order_result::rejected_fixed_orbit;
     return finish();
 }
 
 satellite_order move_satellite(world& w, const space_asset_params& p, entity_id nation,
                                entity_id asset, orbital_node to)
 {
-    space_launch_quote q;
-    const satellite_order r = quote_move_satellite(w, p, nation, asset, to, &q);
-    if (r.result != satellite_order_result::ok)
-        return r;
-    draw_move_propellant(w, q);
-    w.nations.at(nation).treasury -= q.cost;
-    space_asset& a = w.space_assets.at(asset);
-    // BL-1614: the transit leaves the node it sat at, now.
-    a.transit_from = a.node;
-    a.depart_tick  = std::max(w.current_econ_tick, a.launch_tick);
-    a.node  = to;
-    a.dest  = {to.body, space_slot_of(to.kind)};
-    a.state = space_asset_state::in_transit; // its old slot frees now; the new one is held
-    a.arrival_tick = w.current_econ_tick + q.travel_quarters;
-    // launch_tick stays the original launch's: the step's launch report reads it,
-    // and a move is not a launch (its debit is reported by the command seam).
-    if (a.arrival_tick < a.launch_tick)
-        a.arrival_tick = a.launch_tick;
-    return r;
+    // BL-1787: the quote refuses every move; nothing is drawn, debited or moved.
+    return quote_move_satellite(w, p, nation, asset, to, nullptr);
 }
 
 void run_space_asset_step(world& w, const space_asset_params& p, int econ_tick,
@@ -588,7 +486,7 @@ void run_space_asset_step(world& w, const space_asset_params& p, int econ_tick,
             // net (Ben, 2026-11-07). The exact difference, so the nets still telescope.
             const float before = nit->second.treasury;
             nit->second.treasury -= a.upkeep;
-            nit->second.upkeep_unbooked += static_cast<double>(before) - static_cast<double>(nit->second.treasury);
+            book_space_charge(nit->second, before); // BL-1802: upkeep, and its space part
             r.upkeep_paid += a.upkeep;
             a.unpaid_quarters = 0;
             a.state = space_asset_state::active;

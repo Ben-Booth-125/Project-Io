@@ -131,7 +131,7 @@
   ],
   [
    "canvas.space_asset_select",
-   "The Circumplanetary canvas (primary view only): a satellite mark (a small round plate in its owner nation's colour, a solar wing out of each side, its role's mark on the plate) or a station mark (a larger square core on a truss between two solar panels, in its owner's colour, larger for a larger grid), drawn at the orbital node it occupies - down the side of a ring, or in a row under a diamond. One in transit draws at its destination at half strength, with a dashed segment back to the node it left and a solid marker at its share of the way when that node is on the rung (CIRCUMPLANETARY.md § Orbital nodes and what sits at them)."
+   "The Circumplanetary canvas (primary view only): a satellite mark (a small round plate in its owner nation's colour, a solar wing out of each side, its role's mark on the plate) or a station mark (a larger square core on a truss between two solar panels, in its owner's colour, larger for a larger grid), drawn on the orbit of the node it occupies - its ring, or a small halo round an L-point's diamond - and advancing along it with the sim date, as a moon does (a pure function of the date: paused, it holds still). The hover and press target is wherever the mark is drawn this frame. One in transit draws at its destination at half strength, with a dashed segment back to the node it left and a solid marker at its share of the way when that node is on the rung (CIRCUMPLANETARY.md § Orbital nodes and what sits at them)."
   ],
   [
    "canvas.construction_site_card",
@@ -198,10 +198,6 @@
    "Keyboard."
   ],
   [
-   "canvas.zoom_slider",
-   "The scale-bar + zoom-slider overlay pinned to the bottom-centre of the primary canvas — present on the Solar and Circumplanetary rungs only (primary view only, never on the minimap copy; the Planetary surface has no slider)."
-  ],
-  [
    "canvas.zoom_wheel",
    "The primary canvas (all three rungs)."
   ],
@@ -227,7 +223,7 @@
   ],
   [
    "lens.market",
-   "Minimap lens bar, Planetary rung slot 4, Circumplanetary rung slot 1 (the three-ascending-vertical-bars glyph)"
+   "Minimap lens strip — Planetary rung slot 2, Circumplanetary rung slot 1, Solar rung slot 1 — the three-ascending-vertical-bars glyph (icons::market)."
   ],
   [
    "lens.population",
@@ -235,7 +231,7 @@
   ],
   [
    "lens.reach",
-   "Minimap lens strip, Solar rung, slot 2 — the broadcast glyph (icons::reach): a source dot with two arcs widening up and right."
+   "Minimap lens strip — Circumplanetary rung slot 4 and Solar rung slot 4 — the broadcast glyph (icons::reach): a source dot with two arcs widening up and right. Its strip tooltip on a space rung reads 'Reach (comms coverage)'."
   ],
   [
    "lens.resource",
@@ -247,15 +243,15 @@
   ],
   [
    "lens.scarcity",
-   "Minimap lens strip — Planetary rung slot 3 and Circumplanetary rung slot 2 — the hollow downward-triangle glyph (icons::scarcity)."
+   "Minimap lens strip — Planetary rung slot 3, Circumplanetary rung slot 2, Solar rung slot 2 — the hollow downward-triangle glyph (icons::scarcity)."
   ],
   [
    "lens.supply",
-   "Minimap lens strip — Solar rung slot 1 and Circumplanetary rung slot 3 — the two-parallel-lines glyph (icons::supply)."
+   "Minimap lens strip — Circumplanetary rung slot 3 and Solar rung slot 3 — the two-parallel-lines glyph (icons::supply)."
   ],
   [
    "lens.supply_routes",
-   "Minimap lens strip, Solar rung, slot 3 — the lane-graph glyph (icons::supply_routes): three nodes joined by edges of unequal weight."
+   "Minimap lens strip, Solar rung, slot 5 — the lane-graph glyph (icons::supply_routes): three nodes joined by edges of unequal weight."
   ],
   [
    "lens.throughput",
@@ -500,6 +496,10 @@
   [
    "chrome.menu_quick_start",
    "Main menu, primary button column, above Load"
+  ],
+  [
+   "chrome.menu_system_size",
+   "Main menu, New World section, the System size row above New Game"
   ],
   [
    "chrome.menu_load",
@@ -879,7 +879,7 @@
   ],
   [
    "ledger.military_theatre_tab",
-   "Military ledger (nav rail slot 7), Recruit and Design tabs: the row of theatre tabs under them, 'Land N', 'Air N' and 'Sea N', and under Design a fourth, 'Space N' - each names its theatre and counts its rows (Recruit Land: the land types shown; Recruit Air and Design Air: the six air classes; Design Land: the seven land classes; Sea: 0; Design Space: the five hulls). The active one is lit."
+   "Military ledger (nav rail slot 7), Recruit and Design tabs: the row of theatre tabs under them, 'Land N', 'Air N', 'Sea N' and 'Space N' - each names its theatre and counts its rows (Recruit Land: the land types shown; Recruit Air and Design Air: the six air classes; Design Land: the seven land classes; Sea: the four ship classes; Space: the five hulls). The active one is lit."
   ],
   [
    "chrome.header_recruit_hover",
@@ -939,43 +939,43 @@
   ],
   [
    "ledger.space_tab",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), the Launch / Assets / Stations / Crew tab strip."
+   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), the Launch / Assets / Stations / Prospecting / Crew tab strip."
   ],
   [
    "ledger.space_launch",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press."
+   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the pad selector (BL-1807; drawn when the nation holds two or more working pads), the boost header ('Boost b / cap  (+r a day)': what the chosen pad has banked, its cap and its daily intake; 'Boost - no staffed Launchpad on this body.' without one), the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press."
   ],
   [
    "ledger.space_retask",
    "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Assets view: a satellite row, expanded in place, and its Retask role presses."
   ],
   [
-   "ledger.space_designer_slot",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view: the station picker and the designer grid - 5x3, 7x5 or 9x7 slots drawn as they are, the core ('Core') at the centre, each fitted module by its short tag, edge slots outlined, a module stopped by a shortfall outlined red, an edge-only module off the edge outlined amber; the budgets above it (Power, Crew room, Life support, Crew, each supply / demand, red when short)."
+   "ledger.selection_station_slot",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The grid: 5x3, 7x5 or 9x7 slots drawn as they are, each sized to fit the column, the core ('Core') at the centre, each fitted module by its short tag (where the cell is wide enough), edge slots outlined, a module stopped by a shortfall outlined red, an edge-only module off the edge outlined amber. The budgets in the centre column: Power, Crew room, Life support, Crew, each supply / demand, red when short."
   ],
   [
-   "ledger.space_fit_module",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, an empty slot picked: the module list."
+   "ledger.selection_station_fit_module",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The right column's module list: every module research has unlocked, one row each with its power, crew, life support and room, and its boost and credit quote; the list heads with the module launch's boost need."
   ],
   [
-   "ledger.space_remove_module",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, a filled slot picked: Remove."
+   "ledger.selection_station_remove_module",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). A filled slot picked: Remove, beside the module's name at the head of the right column."
   ],
   [
-   "ledger.space_move_module",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, a filled slot picked: Move, then an empty slot."
+   "ledger.selection_station_move_module",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). A filled slot picked: Move, beside Remove at the head of the right column, then an empty grid slot."
   ],
   [
-   "ledger.space_save_template",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, Templates: the name field and 'Save layout'."
+   "ledger.selection_station_save_template",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The template row, top left: the name field and 'Save layout'."
   ],
   [
-   "ledger.space_apply_template",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, Templates: a saved template's Apply and Delete presses."
+   "ledger.selection_station_apply_template",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The template row, top left: each saved template's 'Apply <name>' and its 'x' (delete); hovering Apply gives the template's grid size and module count."
   ],
   [
-   "ledger.space_upgrade",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view: 'Upgrade to 7x5' / 'Upgrade to 9x7' with the truss launch's cost."
+   "ledger.selection_station_upgrade",
+   "Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The centre column, under the budgets, node and upkeep: 'Upgrade to 7x5' / 'Upgrade to 9x7' with the truss launch's cost."
   ],
   [
    "ledger.diplomacy_tab",
@@ -1071,39 +1071,35 @@
   ],
   [
    "gameplay.space_fit_module",
-   "The Space ledger (nav rail slot 9): ledger.space_fit_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_fit_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_remove_module",
-   "The Space ledger (nav rail slot 9): ledger.space_remove_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_remove_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_refit_module",
-   "The Space ledger (nav rail slot 9): ledger.space_move_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_move_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_apply_template",
-   "The Space ledger (nav rail slot 9): ledger.space_apply_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_apply_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_save_template",
-   "The Space ledger (nav rail slot 9): ledger.space_save_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_save_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_delete_template",
-   "The Space ledger (nav rail slot 9): ledger.space_apply_template (Delete). In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_apply_template (Delete). In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_upgrade_station",
-   "The Space ledger (nav rail slot 9): ledger.space_upgrade. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "The Space ledger (nav rail slot 9): ledger.selection_station_upgrade. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_retask_satellite",
    "The Space ledger (nav rail slot 9): ledger.space_retask. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
-  ],
-  [
-   "gameplay.space_move_satellite",
-   "No UI surface yet: the Space ledger offers no satellite Move. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.space_load_cargo",
@@ -1139,11 +1135,11 @@
   ],
   [
    "canvas.space_fleet_select",
-   "The Circumplanetary canvas (primary view only): a fleet mark - a pointed hull in its owner nation's colour carrying the lead unit's hull mark, the fleet's size as a badge - one per nation per node, on a ring's upper side or above a diamond; a unit in transit on a dashed segment from the node it left to its destination, at its share of the way. The Solar canvas (primary view only): one mark per nation per body at the body's upper left, and an inter-body move on a segment between the two bodies (CIRCUMPLANETARY.md, SOLAR.md § Space fleets)."
+   "The Circumplanetary canvas (primary view only): a fleet mark - a pointed hull in its owner nation's colour carrying the lead unit's hull mark, the fleet's size as a badge - one per nation per node, riding the node's orbit (its ring, or the halo round an L-point's diamond) and advancing along it with the sim date, the target following the mark; a unit in transit on a dashed segment from the node it left to its destination, at its share of the way. The Solar canvas (primary view only): one mark per nation per body at the body's upper left, and an inter-body move on a segment between the two bodies (CIRCUMPLANETARY.md, SOLAR.md § Space fleets)."
   ],
   [
    "gameplay.space_unit_move",
-   "The Selection band's space-unit card (SELECTION.md § The space-unit element): the Move press, the 'Whole fleet' tick, the destination list, the 'Move costs delta-v x of y' line and Confirm move."
+   "The Selection band's space-unit card (SELECTION.md § The space-unit element): the Move press, the fleet card's ship tick boxes, the destination list, the 'Move costs delta-v x of y' line and Confirm move; and a right-click on a node or body of the Circumplanetary or Solar canvas (CIRCUMPLANETARY.md § Right-click to move)."
   ],
   [
    "gameplay.space_unit_dock",
@@ -1159,7 +1155,19 @@
   ],
   [
    "ledger.military_space_design",
-   "Military ledger (nav rail slot 7), Design tab, Space theatre: one row per hull class - Hauler, Lander, Tug, Frigate, Cruiser - with its live design's delta-v, cargo, firepower, armour and hull points, or 'No live design' (the Cruiser 'built at a Shipyard only')."
+   "Military ledger (nav rail slot 7), Design tab, Space theatre: one LINE per hull class - Hauler, Lander, Tug, Frigate, Cruiser - reading the hull and its saved design's name when it has one ('Frigate: Lancer'); a hull with no saved design is dimmed. The design's delta-v, cargo, firepower, armour and hull points (or 'No saved design', the Cruiser 'built at a Shipyard only') are the row's HOVER, not a second line (BL-1819). Under the rows, 'Obsolete designs': a checkbox per hull with a saved design, labelled with its title."
+  ],
+  [
+   "gameplay.space_set_design_obsolete",
+   "The Military ledger's Design tab, Space theatre, 'Obsolete designs' checkboxes (ledger.military_space_design). In-process: apply_space_command (src/world/space_command.hpp)."
+  ],
+  [
+   "ledger.space_design_canvas",
+   "The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row or a Recruit Space row's Design press. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node."
+  ],
+  [
+   "ledger.military_space_raise",
+   "Military ledger (nav rail slot 7), Recruit tab, Space theatre: a heading per place a space unit is raised - 'Launchpad - <place>, <body>' with 'Boost banked N', then 'Station - <node>' with 'Shipyard: N of M working' - and under each a row per hull it can raise (a pad: Hauler, Lander, Tug, Frigate; a Shipyard: all five), each with a Design press, a Raise press, the cost and the boost against the pad's bank (a pad) or the propellant off the home shelf (a Shipyard), and the reason when Raise is greyed. 'No Launchpad or Shipyard' when there is none. BL-1819: a row reads its design's title ('Frigate: Lancer'); a 'Show obsolete (n)' checkbox heads the tab, n = hulls whose design is marked obsolete; unticked (the default), an obsolete design's rows are hidden; ticked, they show dimmed as '<title> (obsolete)' and can still be raised."
   ],
   [
    "gameplay.hire_ship",

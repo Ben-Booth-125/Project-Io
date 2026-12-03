@@ -437,6 +437,10 @@ target_compile_options(io_ground_bake PRIVATE ${IO_WARNING_FLAGS})
 # Scoped to the ONE file that needs it rather than the target, so a future TU
 # that quietly grows past the limit still reports it here instead of being
 # absorbed silently.
+# src/world/world_save.cpp joined them (BL-1822, 2026-12-03): a fresh Debug
+# build reached C1128 on it. The main checkout's last Debug object for it
+# predated the v107/v108 save sections, so the save seam crossed the limit as
+# it grew rather than on one change, and this is where it reports.
 if(MSVC)
     # world_save.cpp joined 2026-12-02: a cold build stopped on it with C1128.
     set_source_files_properties(src/core/verify_api.cpp src/ui/startup_screens.cpp

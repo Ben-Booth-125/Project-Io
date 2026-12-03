@@ -229,6 +229,29 @@ inline constexpr int k_sea_province_seed_spacing = 7;
 inline constexpr std::size_t k_sea_province_soft_target = 42;
 
 // ---------------------------------------------------------------------------
+// The off-world band (BL-1821; PROVINCES.md § Off-world provinces)
+// ---------------------------------------------------------------------------
+// Every body but the homeworld draws its land and coastal-water provinces at
+// about the homeworld's mean province size (~27 tiles), not on the 7-12 band an
+// unsettled body used to share with the homeworld's water. Ben, 2026-12-03:
+// "we need to make provinces bigger on other bodies to match the large
+// provinces we have on the starting planet."
+//
+// Derived by the sea band's lattice argument, from the one target: seeds at
+// spacing d tile cells of (sqrt(3)/2) d^2; the soft budget is that cell and
+// the growth cap twice it (the sea's ratio, so the cap guards rather than
+// clamps). Off the homeworld the fill runs PAST its ideal cell -- the soft
+// brake lets a region on even ground keep spreading, and absorption adds the
+// singletons -- so the spacing is pinned by measurement against the target,
+// as the sea's is: at seed 0, d = 6 (cell 31.2) measured a 34.3-tile mean
+// against the homeworld's 27.9; d = 5 (cell 21.7) is the spacing below
+// (tools/verify/system_size_harness.cpp, row Z8, reads it). The open ocean
+// keeps its own band (already ~41 tiles).
+inline constexpr int         k_offworld_province_seed_spacing = 5;
+inline constexpr std::size_t k_offworld_province_soft_target  = 22;
+inline constexpr std::size_t k_offworld_province_max_tiles    = 44;
+
+// ---------------------------------------------------------------------------
 // The cost model — what makes an edge a border (BL-515)
 // ---------------------------------------------------------------------------
 // Growth is a cost-weighted flood fill. The cost of stepping from one tile to

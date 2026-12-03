@@ -68,8 +68,9 @@ settings hub. **It offers Load (Ben, 2026-11-05)**, because Exit to Menu must no
 - **Resources** — abundance radio: Sparse / Lean / Standard (Standard is the
   Earth-like ceiling, GENERATION_STRATEGY.md § The resource ceiling). **Moved to the setup round
   with the seed (Ben, 2026-10-11).**
-- **Bodies** — a disabled slider, fixed at 5; the count knob is phased to a
-  later update. The nation targets are set on the setup round, not here (§ Rounds).
+- **System size** — Compact / Standard / Expansive, Standard selected (Ben, 2026-12-03); the
+  composition comes from the seed (`PLANETOLOGY.md` § The system's size). The hover names each
+  preset's body count. The nation targets are set on the setup round, not here (§ Rounds).
 - **New Game**; **Load**; **Options** (the Options window, `MENU.md`, so the volume is set before play); **Quit**. **Quick Start is the only way into a new world, and its press
   is labelled New Game (Ben, 2026-11-18)**: the menu carries no press into the round-by-round
   wizard, so no player walks the wizard's rounds.

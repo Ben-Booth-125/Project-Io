@@ -93,8 +93,8 @@ unit card's, because a player choosing what to raise compares by the numbers it 
 
 ### Grouped by theatre (Ben, 2026-10-28; tabs, Ben, 2026-11-02)
 
-**Recruit and Design group their rows by theatre** — **Land**, **Air** and **Sea** (and Space as it
-arrives) — as a row of **theatre tabs** under the Recruit / Design tabs, one theatre shown at a time,
+**Recruit and Design group their rows by theatre** — **Land**, **Air**, **Sea** and **Space** — as a
+row of **theatre tabs** under the Recruit / Design tabs, one theatre shown at a time,
 each tab carrying the theatre's name and its count. A theatre tab switches what the view lists, so it
 is a selector, not a toggle: re-pressing the active one does nothing (the Recruit / Design tabs keep
 the toggle rule). The **Sea** tab lists the four ship classes, the sea pool showing in the header as the
@@ -104,11 +104,41 @@ beside the land ones; each opens the same full-canvas designer with its own slot
 avionics; hull, armament, sensors).
 
 **Design has a Space tab** (`../../military/SPACE_FLEETS.md` § A space unit is raised to a design): a
-row per space hull, each a toggle that expands in place to the hull's slots, one module list per slot
-(a module whose research is missing is greyed with the node that opens it), and a **Save design**
-press. It expands in place rather than taking the canvas because a hull has at most six slots and no
-art yet. Space units are raised and ordered elsewhere — at a pad or a shipyard, and from the
-space-unit card (`../SELECTION.md` § The space-unit element) — so Recruit has no Space tab.
+row per space hull, each the door to the space design canvas below.
+
+- **A row is one line** (Ben, 2026-12-03; BL-1819 (space designer tidy)): the hull, and the saved
+  design's name when it has one — *Frigate: Lancer*. Its figures (Δv, cargo, firepower, armour,
+  hull points) are the row's hover, as a land row's numbers are its card; a hull with no saved
+  design is dimmed, and why is the hover.
+- **Obsolete follows the land idiom.** Under the rows, **Obsolete designs** lists each hull with a
+  saved design as a checkbox, its label the design's name; ticking one marks it obsolete. Recruit's
+  Space tab hides an obsolete design's rows behind its own **Show obsolete (n)** checkbox, and a
+  shown one reads "(obsolete)", dimmed. Obsolete hides; it does not refuse a raise.
+
+**Recruit has a Space tab** (Ben, 2026-12-02; BL-1800 (space recruit tab)). It raises a space unit
+at a **Launchpad**, or at a station with a **Shipyard**. The Shipyard is a mid-game module that
+takes its material from space (`../../economy/SPACE_ASSETS.md` § Space stations). A raised unit is
+ordered from the space-unit card (`../SELECTION.md` § The space-unit element).
+
+- **The candidates, one heading each**: every completed Launchpad the nation holds (its place and
+  body, and the boost it has banked), then every station of the nation's with a Shipyard (its node,
+  and how many of its Shipyards are working). The tab's count is the hulls.
+- **Under each candidate, the hulls it can raise.** A pad lists the hulls a surface may launch; a
+  Shipyard lists every hull. A row is the hull's name, a **Design** press — the door onto the space
+  design canvas on that hull, lit while the canvas is open there and a toggle — and a **Raise**
+  press. Under it, the raise's cost in credits and what else it takes: at a pad, the climb's boost
+  against what the pad has banked; at a Shipyard, the propellant for a full tank, the kit coming
+  off the home shelf.
+- **A greyed Raise carries its reason**, in the verb's own order: no saved design, the hull or a
+  module not researched (naming the node), the pad not the body's working pad, the body
+  blockaded, a good the shelf cannot sell, too little boost banked, the treasury short, too few
+  astronauts. Hovering Raise lists what the raise buys off the shelf and the crew it draws. A
+  refusal from the seam is the pressed row's tooltip; a raise taken is the tab's result line.
+- **No candidate** → the tab says **"No Launchpad or Shipyard"**, why as its tooltip.
+
+**Space units are designed on a dedicated design canvas** (Ben, 2026-12-02; BL-1799 (space design
+canvas)). It opens from the Recruit Space tab, from the Design Space tab, and from wherever a unit
+can be raised: a pad, or a station with a Shipyard. § The space design canvas below is its design.
 
 **A wing is ordered from the canvas.** With a wing selected, right-clicking a province assigns the
 wing there on its current mission; a province out of range is refused with its distance and the
@@ -201,6 +231,43 @@ this kind of unit carrying, and what can it carry instead?"
   its rail icon, the active tab's re-press, another ledger opening — an open designer closes with
   it, through the same close catch: an unsaved draft asks Save or Discard first. A designer opened
   from a unit card while the ledger is shut is not the ledger's, and stays.
+
+### The space design canvas (Ben, 2026-12-02; BL-1799 (space design canvas))
+
+A **full-canvas takeover** (`../DRILL_THROUGH.md`, the full-canvas rung), the rung the designer
+above takes, keyed by space hull. It answers "what is this hull carrying, how far will it go, and
+what can it carry instead?" It opens from a Design Space row, a Recruit Space row's Design press,
+and the space surfaces where a unit is raised (a pad, a station with a Shipyard). The press that
+opened it closes it; so do its return control, Escape and the ledger's close.
+
+- **No hull picker** (Ben, 2026-12-03; BL-1819 (space designer tidy)): the Design Space rows
+  already list the hulls, so the canvas carries one header — its title, naming the hull — and the
+  hull is switched from the ledger. A hull not researched still opens, its node named under the
+  drawing.
+- **The hull, drawn, with its slots on it.** The hull is a schematic across the left of the canvas
+  — engine bell at the stern, body, nose. Its slots sit on it stern to bow: drive, tanks, then the
+  payload — a bay on a hauler or lander; armour and armament on a frigate or cruiser; a debris arm
+  on a tug. Each slot is a box naming the module fitted, or "(empty)"; a box whose draft differs
+  from the saved design is marked changed. The hull's own mass, hull points and crew, and whether
+  it launches from a surface, sit under it.
+- **A box press opens its module list** at the right, a toggle: the lit box folds it. Each module
+  fitting that slot and hull is a row: its figures (mass, and the exhaust, tank, cargo, berths,
+  firepower, armour or hull points it adds), its Δv change against the fitted module, and its kit
+  goods. **A module research has not opened is listed, greyed, with the node that opens it.** The
+  slot is a one-of-n selector: the fitted row is lit and re-pressing it does nothing.
+- **The stats, live**, in a strip under the hull: **Δv empty** (a full tank, an empty hold) and
+  **Δv laden** (a full tank and a full hold), **mass** dry and with a full tank, **upkeep** a
+  month; then tank, cargo, berths, crew, firepower, armour, hull points, and the kit goods one
+  unit is raised with. Hovering a module row previews the design with it fitted.
+- **A pick drafts; Save commits.** A pick changes that hull's draft only. **Save** makes the draft
+  the hull's one saved design (`set_unit_design`); **Revert** drops the draft. Save is disabled,
+  with its reason, until every slot holds a module and every module is researched. One draft is
+  kept per hull for the session, so leaving the canvas loses nothing and asks nothing; units
+  already raised keep the design they were raised to.
+- **A design has a name, given at Save** (BL-1819). A name field sits beside Save, holding the
+  saved name; editing it is a change Save commits with the slots, and Revert drops it. A blank
+  name leaves the design reading as its hull. At most 32 characters. The name is the nation's,
+  saved with its designs.
 
 ### The stat grid (Ben, 2026-10-29)
 

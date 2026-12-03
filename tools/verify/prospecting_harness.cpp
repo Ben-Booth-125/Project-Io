@@ -15,8 +15,9 @@
 //       no probe schedule (advance_surveys leaves it alone over 400 days).
 //   P1  prospecting is refused before mapping: a landed Lander on an unmapped
 //       moon prospects nothing and is counted refused; no record is made.
-//   P2  a landed Lander prospects one region a quarter, nearest the landing
-//       (region 0) first, only inside the mapped prefix.
+//   P2  BL-1798 (prospecting rework): the first prospect partitions the moon (its
+//       regolith tiles have no province); a landed Lander prospects one PROVINCE a
+//       quarter, nearest the landing (tile 0,0) first, only wholly mapped ones.
 //   P3  deposits are revealed only to the prospecting nation: Beta, which mapped
 //       the moon too, has no tile prospected.
 //   P4  an active rover prospects as a Lander does; an in-transit one does not.
@@ -30,10 +31,14 @@
 //   S2  tampered section reads are refused whole: a prospected byte above the
 //       mapped prefix, a byte of 2, a mapped count of 0, a wrong region total,
 //       the home world as a body, keys out of order, an unknown nation.
+//   S3  BL-1798 (v108) tampers on the prospected provinces section: a wrong record
+//       count, an id that is no tile of the body, ids out of order, a wrong key.
+//   S4  the v107 prefix reads, its region bytes converting to a subset of provinces.
 //
 // Build: node tools/verify/build_harness.js prospecting_harness --run
 // ---------------------------------------------------------------------------
 
+#include "world/province.hpp"
 #include "world/space_assets.hpp"
 #include "world/space_effects.hpp"
 #include "world/space_units.hpp"
@@ -42,12 +47,14 @@
 #include "world/world.hpp"
 #include "world/world_save.hpp"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -125,6 +132,54 @@ void build(fixture& f)
         w.nations.emplace(*n, nc);
     }
     w.player_entity = f.a;
+    // BL-1798: the moon's ground - regolith, no province yet - so prospecting (whose
+    // unit is the province) partitions it on its first prospect.
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 32; ++x)
+        {
+            const entity_id t = w.create_entity();
+            tile_component tc{};
+            tc.body = f.moon;
+            tc.grid_x = x;
+            tc.grid_y = y;
+            tc.substrate = terrain_substrate::regolith;
+            tc.landform = terrain_landform::plains;
+            w.tiles.emplace(t, tc);
+        }
+}
+
+/// The moon's provinces (0 before its first prospect partitions it).
+int moon_provinces(const fixture& f)
+{
+    int n = 0;
+    for (const province& pr : f.w.provinces.provinces)
+        n += pr.body == f.moon ? 1 : 0;
+    return n;
+}
+
+/// The highest row of @p pid's tiles.
+int max_row(const fixture& f, uint32_t pid)
+{
+    int r = -1;
+    if (const province* pr = f.w.provinces.find(pid))
+        for (const entity_id t : pr->tiles)
+            r = std::max(r, f.w.tiles.at(t).grid_y);
+    return r;
+}
+
+/// The least squared tile distance of @p pid from the landing, tile (0, 0).
+long long landing_d(const fixture& f, uint32_t pid)
+{
+    long long d = -1;
+    if (const province* pr = f.w.provinces.find(pid))
+        for (const entity_id t : pr->tiles)
+        {
+            const tile_component& tc = f.w.tiles.at(t);
+            const long long dt = static_cast<long long>(tc.grid_x) * tc.grid_x + static_cast<long long>(tc.grid_y) * tc.grid_y;
+            if (d < 0 || dt < d)
+                d = dt;
+        }
+    return d;
 }
 
 entity_id stage_sat(world& w, entity_id owner, orbital_node node, space_satellite_role role)
@@ -204,7 +259,7 @@ space_effects_report step(world& w, int q)
         run_space_effects(w, space_effects_params{}, station_params{}, 1.5f, tick, &r);
         sum.survey_regions      += r.survey_regions;
         sum.observatory_regions += r.observatory_regions;
-        sum.prospected_regions  += r.prospected_regions;
+        sum.prospected_provinces  += r.prospected_provinces;
         sum.prospect_unmapped   += r.prospect_unmapped;
         sum.stations_fed        += r.stations_fed;
         sum.stations_starved    += r.stations_starved;
@@ -215,11 +270,7 @@ space_effects_report step(world& w, int q)
 int prospected_count(const world& w, entity_id n, entity_id body)
 {
     const body_survey_knowledge* k = survey_knowledge_of(w, n, body);
-    int c = 0;
-    if (k)
-        for (const uint8_t b : k->prospected)
-            c += b;
-    return c;
+    return k ? static_cast<int>(k->provinces.size()) : 0;
 }
 
 /// Alpha maps the moon with a covered Survey satellite (a Comms satellite gives
@@ -279,36 +330,47 @@ void rows_prospecting()
         fixture f; build(f);
         stage_lander(f.w, f.a, f.moon);
         const auto r = step(f.w, 1);
-        check(r.prospected_regions == 0 && r.prospect_unmapped == 1 && survey_knowledge_of(f.w, f.a, f.moon) == nullptr
-                  && survey_prospect_region(f.w, f.a, f.moon) == survey_prospect_result::not_mapped, "P1",
-              "a landed Lander on an unmapped moon: refused, nothing recorded");
+        check(r.prospected_provinces == 0 && r.prospect_unmapped == 1 && survey_knowledge_of(f.w, f.a, f.moon) == nullptr
+                  && survey_prospect_province(f.w, f.a, f.moon) == survey_prospect_result::not_mapped
+                  && moon_provinces(f) == 0, "P1",
+              "a landed Lander on an unmapped moon: refused, nothing recorded, the moon not partitioned");
     }
     {
+        // BL-1798 (prospecting rework): the PROVINCE is prospecting's unit.
         fixture f; build(f);
         stage_lander(f.w, f.a, f.moon);
-        survey_map_regions(f.w, f.a, f.moon, 4); // the top row of regions, 0..3
+        survey_map_regions(f.w, f.a, f.moon, 4); // the top row of regions: tile rows 0..7
         survey_map_regions(f.w, f.b, f.moon, 8); // Beta has mapped it all
-        int order[5] = {-1, -1, -1, -1, -1};
-        int r = -1;
-        for (int i = 0; i < 4; ++i)
+        std::vector<uint32_t> order;
+        uint32_t pid = 0;
+        while (order.size() < 1000 && survey_prospect_province(f.w, f.a, f.moon, &pid) == survey_prospect_result::prospected)
+            order.push_back(pid);
+        const survey_prospect_result last = survey_prospect_province(f.w, f.a, f.moon, &pid);
+        bool mapped_only = true, nearest_first = true;
+        for (std::size_t i = 0; i < order.size(); ++i)
         {
-            const survey_prospect_result pr = survey_prospect_region(f.w, f.a, f.moon, &r);
-            order[i] = pr == survey_prospect_result::prospected ? r : -9;
+            mapped_only = mapped_only && max_row(f, order[i]) < 8;
+            nearest_first = nearest_first && (i == 0 || landing_d(f, order[i - 1]) <= landing_d(f, order[i]));
         }
-        const survey_prospect_result fifth = survey_prospect_region(f.w, f.a, f.moon, &r);
-        check(order[0] == 0 && order[1] == 1 && order[2] == 2 && order[3] == 3
-                  && fifth == survey_prospect_result::not_mapped, "P2",
-              fmt("nearest the landing first: %d %d %d %d; the fifth refused (nothing mapped left)",
-                  order[0], order[1], order[2], order[3]));
+        int whole_top = 0; // the provinces lying wholly in rows 0..7
+        for (const province& pr : f.w.provinces.provinces)
+            whole_top += pr.body == f.moon && max_row(f, pr.id) < 8 ? 1 : 0;
+        check(moon_provinces(f) > 1 && !order.empty() && mapped_only && nearest_first
+                  && static_cast<int>(order.size()) == whole_top && last == survey_prospect_result::not_mapped, "P2",
+              fmt("the first prospect partitions the moon (%d provinces); one province at a time, nearest the landing "
+                  "first, only wholly mapped ones (%zu of %d); then refused (nothing mapped left)",
+                  moon_provinces(f), order.size(), whole_top));
 
         survey_map_regions(f.w, f.a, f.moon, 4);
-        survey_prospect_region(f.w, f.a, f.moon, &r);
-        // Regions 4..7 are the second row: 4 is (0,1), distance 1, nearest.
-        check(r == 4, "P2b", fmt("after more mapping, the next is region %d (0,1): squared distance 1", r));
+        const survey_prospect_result next = survey_prospect_province(f.w, f.a, f.moon, &pid);
+        check(next == survey_prospect_result::prospected && max_row(f, pid) >= 8, "P2b",
+              fmt("after more mapping, the next province (%u) is one that waited for it (reaches row %d)",
+                  pid, max_row(f, pid)));
 
+        const int before = prospected_count(f.w, f.a, f.moon);
         const auto q = step(f.w, 1);
-        check(q.prospected_regions == 1 && prospected_count(f.w, f.a, f.moon) == 6, "P2c",
-              fmt("the quarterly step: a landed Lander prospects one region (%d prospected)",
+        check(q.prospected_provinces == 1 && prospected_count(f.w, f.a, f.moon) == before + 1, "P2c",
+              fmt("the quarterly step: a landed Lander prospects one province (%d prospected)",
                   prospected_count(f.w, f.a, f.moon)));
 
         check(survey_tile_prospected(f.w, f.a, f.moon, 0, 0) && !survey_tile_prospected(f.w, f.b, f.moon, 0, 0)
@@ -323,19 +385,22 @@ void rows_prospecting()
         const int before = prospected_count(f.w, f.b, f.moon);
         stage_rover(f.w, f.b, f.moon, space_asset_state::active);
         r = step(f.w, 2);
-        check(before == 0 && r.prospected_regions == 1 && prospected_count(f.w, f.b, f.moon) == 1, "P4",
-              "an in-transit rover prospects nothing; an active one prospects a region");
+        check(before == 0 && r.prospected_provinces == 1 && prospected_count(f.w, f.b, f.moon) == 1, "P4",
+              "an in-transit rover prospects nothing; an active one prospects a province");
     }
     {
         fixture f; build(f);
         programme(f);
-        for (int t = 7; t <= 12; ++t)
+        int t = 7;
+        for (; t <= 400 && !survey_body_surveyed_for(f.w, f.a, f.moon); ++t)
             step(f.w, t);
         check(survey_body_surveyed_for(f.w, f.a, f.moon) && !survey_body_surveyed_for(f.w, f.b, f.moon)
-                  && f.w.bodies.at(f.moon).survey.phase == survey_phase::surveyed, "P5",
-              "every region mapped and prospected: surveyed for Alpha (and the player's view), not Beta");
-        const auto r = step(f.w, 13);
-        check(r.prospected_regions == 0 && r.prospect_unmapped == 0, "P5b", "a surveyed body prospects nothing more");
+                  && f.w.bodies.at(f.moon).survey.phase == survey_phase::surveyed
+                  && prospected_count(f.w, f.a, f.moon) == moon_provinces(f), "P5",
+              fmt("every region mapped and every province (%d) prospected by quarter %d: surveyed for Alpha "
+                  "(and the player's view), not Beta", moon_provinces(f), t - 1));
+        const auto r = step(f.w, t);
+        check(r.prospected_provinces == 0 && r.prospect_unmapped == 0, "P5b", "a surveyed body prospects nothing more");
     }
     {
         fixture f; build(f);
@@ -371,7 +436,7 @@ void rows_determinism_and_save()
         {
             const auto it = w2.survey_knowledge.find(key);
             same = same && it != w2.survey_knowledge.end() && it->second.regions_total == k.regions_total
-                && it->second.regions_mapped == k.regions_mapped && it->second.prospected == k.prospected;
+                && it->second.regions_mapped == k.regions_mapped && it->second.provinces == k.provinces;
         }
     check(same && w2.state_hash(0) == x.w.state_hash(0) && to_bytes(w2) == b, "S1",
           fmt("round-trip: %zu records; equal hash; byte-identical", x.w.survey_knowledge.size()));
@@ -379,7 +444,7 @@ void rows_determinism_and_save()
     const std::size_t sec = world_save_prospecting_section_bytes(x.w);
     std::ostringstream o84(std::ios::binary);
     write_world_snapshot_pre_prospecting(x.w, o84);
-    check(o84.str().size() + world_save_space_line_gap_bytes(x.w) /* the space merge: main's naval..missile sections */ + sec + (world_save_space_convoy_section_bytes(x.w) + (world_save_debris_section_bytes(x.w) + (world_save_space_bombard_section_bytes(x.w) + (world_save_offworld_base_section_bytes(x.w) + (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + world_save_build_queue_section_bytes(x.w) /* the build queue (v105) */))))) == b.size() && sec == 4 + 2 * (16 + 8), "S1b",
+    check(o84.str().size() + world_save_space_line_gap_bytes(x.w) /* the space merge: main's naval..missile sections */ + sec + (world_save_space_convoy_section_bytes(x.w) + (world_save_debris_section_bytes(x.w) + (world_save_space_bombard_section_bytes(x.w) + (world_save_offworld_base_section_bytes(x.w) + (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */) /* the build queue (v105) */))))) == b.size() && sec == 4 + 2 * (16 + 8), "S1b",
           fmt("the section is the tail: v84 prefix %zu + %zu == %zu", o84.str().size(), sec, b.size()));
     {
         fixture e; build(e);
@@ -393,7 +458,7 @@ void rows_determinism_and_save()
 
     // Tampers. The section: u32 count, then per record (nation, body, total,
     // mapped, total bytes). Records are (Alpha, moon), (Beta, moon).
-    const std::size_t s0  = b.size() - sec - (world_save_space_convoy_section_bytes(x.w) + (world_save_debris_section_bytes(x.w) + (world_save_space_bombard_section_bytes(x.w) + (world_save_offworld_base_section_bytes(x.w) + (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + world_save_build_queue_section_bytes(x.w) /* the build queue (v105) */))))); // v87 follows
+    const std::size_t s0  = b.size() - sec - (world_save_space_convoy_section_bytes(x.w) + (world_save_debris_section_bytes(x.w) + (world_save_space_bombard_section_bytes(x.w) + (world_save_offworld_base_section_bytes(x.w) + (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */) /* the build queue (v105) */))))); // v87 follows
     const std::size_t r0  = s0 + 4;           // Alpha's record
     const std::size_t r1  = r0 + 16 + 8;      // Beta's record
     const auto refused = [&](std::string bad) {
@@ -444,6 +509,53 @@ void rows_determinism_and_save()
         std::string bad = b;
         put_u32(bad, s0, 3);
         check(refused(bad), "S2h", "a count past the stream's end: refused");
+    }
+
+    // BL-1798 (v108): the prospected provinces, the last section - u32 count, then per
+    // record (nation, body, u32 n, n ids). Alpha's record leads.
+    const std::size_t p0 = b.size() - world_save_province_prospects_section_bytes(x.w) - world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */;
+    const std::size_t pa = p0 + 4; // Alpha's record
+    const body_survey_knowledge* xa = survey_knowledge_of(x.w, x.a, x.moon);
+    check(xa != nullptr && xa->provinces.size() >= 2, "S3",
+          fmt("the programme prospected %zu provinces for Alpha (the tamper rows need two)",
+              xa ? xa->provinces.size() : std::size_t{0}));
+    {
+        std::string bad = b;
+        put_u32(bad, p0, 1);
+        check(refused(bad), "S3a", "a record count unlike the survey records': refused");
+    }
+    {
+        std::string bad = b;
+        put_u32(bad, pa + 12, 99999);
+        check(refused(bad), "S3b", "a province id that is no tile of the body: refused");
+    }
+    if (xa != nullptr && xa->provinces.size() >= 2)
+    {
+        std::string bad = b;
+        put_u32(bad, pa + 16, xa->provinces.front());
+        check(refused(bad), "S3c", "province ids not strictly ascending: refused");
+    }
+    {
+        std::string bad = b;
+        put_u32(bad, pa, x.b);
+        check(refused(bad), "S3d", "a record key unlike the survey record's: refused");
+    }
+    {
+        // The v107 prefix reads, its region bytes converting: every province it reads
+        // prospected was prospected, and a province wholly inside prospected regions is
+        // read back.
+        std::ostringstream o105(std::ios::binary);
+        write_world_snapshot_pre_province_prospects(x.w, o105);
+        world w5;
+        const bool ok5 = from_bytes(o105.str(), w5);
+        const body_survey_knowledge* ka = ok5 ? survey_knowledge_of(w5, x.a, x.moon) : nullptr;
+        bool subset = ka != nullptr;
+        if (subset)
+            for (const uint32_t p : ka->provinces)
+                subset = subset && std::binary_search(xa->provinces.begin(), xa->provinces.end(), p);
+        check(ok5 && subset && o105.str().size() + world_save_province_prospects_section_bytes(x.w) + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */ == b.size(), "S4",
+              fmt("the v107 prefix reads; its region bytes convert to %zu of Alpha's %zu provinces, none new",
+                  ka ? ka->provinces.size() : std::size_t{0}, xa ? xa->provinces.size() : std::size_t{0}));
     }
 }
 

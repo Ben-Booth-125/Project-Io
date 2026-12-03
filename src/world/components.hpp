@@ -666,7 +666,15 @@ enum class body_type : uint8_t
     asteroid = 2,
     station  = 3,
     star     = 4, ///< The system's central star. Sits at the centre, stationary; has no surface.
+    gas_giant = 5, ///< BL-1822: orbit-only — orbits, slots and moons, no tile grid (PLANETOLOGY.md § The system's size).
+    ice_giant = 6, ///< BL-1822: orbit-only, as a gas giant.
 };
+
+/// A giant is orbit-only: it has orbits, slots and moons, and no ground.
+inline bool body_type_is_giant(body_type t)
+{
+    return t == body_type::gas_giant || t == body_type::ice_giant;
+}
 
 /// Type of surface installation.
 enum class building_type : uint8_t
@@ -1013,16 +1021,21 @@ struct survey_state
 /// BL-1600 — ONE NATION'S KNOWLEDGE OF ONE BODY off the home world
 /// (DISCOVERY.md § Mapping, then prospecting). Keyed (nation, body) in
 /// `world::survey_knowledge`; a record exists once the nation has mapped at least
-/// one region. Regions are the survey partition (survey_system.hpp): mapping
-/// runs in raster order, so the mapped regions are always the prefix
-/// [0, regions_mapped); prospecting runs only inside it, nearest the landing
-/// first, so the prospected regions are a set, one byte each.
-/// SERIALISED (world_save.cpp, the BL-1600 section) and hashed when non-empty.
+/// one region. MAPPING keeps the survey region as its unit (survey_system.hpp):
+/// it runs in raster order, so the mapped regions are always the prefix
+/// [0, regions_mapped). PROSPECTING's unit is the PROVINCE (Ben, 2026-12-02;
+/// BL-1798 (prospecting rework)): a province is prospected whole once every tile
+/// of it is mapped, nearest the landing first, so the prospected provinces are a
+/// set of province ids. A province id is one of its tiles' entity ids
+/// (province.hpp), so an id stays a tile of the body even after an in-play merge
+/// retires it as a province; such an id simply matches no province.
+/// SERIALISED (world_save.cpp: the BL-1600 section, and the BL-1798 section
+/// holding the province ids) and hashed when non-empty.
 struct body_survey_knowledge
 {
-    int32_t              regions_total  = 0; ///< survey_region_count of the body's grid.
-    int32_t              regions_mapped = 0; ///< Mapped regions: the raster prefix [0, n).
-    std::vector<uint8_t> prospected;          ///< regions_total entries, 0 or 1; 1 only below regions_mapped.
+    int32_t               regions_total  = 0; ///< survey_region_count of the body's grid.
+    int32_t               regions_mapped = 0; ///< Mapped regions: the raster prefix [0, n).
+    std::vector<uint32_t> provinces;          ///< Prospected province ids, strictly ascending.
 };
 
 /// A celestial body — the primary unit of territorial control and the location
@@ -2947,6 +2960,15 @@ struct nation_component
     double research_unbooked = 0.0;
     double upkeep_unbooked   = 0.0;
 
+    /// BL-1802 (FINANCE.md § The monthly return): the SPACE part of `upkeep_unbooked` -
+    /// every space charge the nation step took since the last return: each space asset's
+    /// upkeep, each space unit's upkeep, a station's life-support rations and a Fuel
+    /// depot's fill. Each is ALSO in `upkeep_unbooked` (`book_space_charge`), so the
+    /// return books them as `upkeep`; this split only lets the nation overview draw its
+    /// Space segment exactly. Never more than `upkeep_unbooked`; zeroed with it when a
+    /// return is written. SERIALISED in the v107 section (world_save.cpp).
+    double space_unbooked    = 0.0;
+
     /// BL-1309 — how this nation's Logistic Points were shared among its state,
     /// its champion and other firms. RETIRED (BL-1405; LOGISTICS.md § Logistic
     /// Points, "One pool"; Ben, 2026-10-23): after the fold a nation's pool
@@ -3035,6 +3057,20 @@ struct nation_component
     /// (world_save_version 81) and hashed only when non-zero.
     int32_t astronauts    = 0;
 };
+
+/// BL-1802 (FINANCE.md § The monthly return): book a space charge the nation step just
+/// took from @p nc's treasury, whose value before the debit was @p before. The EXACT
+/// difference, in double, goes to `upkeep_unbooked` (so the next return books it as
+/// `upkeep`, inside its net, and the nets still telescope) and to `space_unbooked` (its
+/// space part, for the overview's Space segment). A credit (treasury risen) books nothing.
+inline void book_space_charge(nation_component& nc, float before)
+{
+    const double d = static_cast<double>(before) - static_cast<double>(nc.treasury);
+    if (!(d > 0.0))
+        return;
+    nc.upkeep_unbooked += d;
+    nc.space_unbooked  += d;
+}
 
 /// BL-1460 fix round: the capital a nation's generated identity reads —
 /// `generation_capital_tile`, or `capital_tile` when it was never stamped.

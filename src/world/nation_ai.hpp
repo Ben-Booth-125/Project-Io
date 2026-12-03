@@ -493,7 +493,7 @@ int run_nation_research_repick(world& w, const recipe_registry& reg, bool specta
 // the reserve rule (`space_reserve_*`). CREW is the pool: a crewed launch the
 // pool cannot cover is not issued; the scorer issues no training (an Astronaut
 // Training Centre is a building, not a near-space verb) and reports `crew_short`.
-// A nation with a pending near-space order (signal delay) waits for it.
+// Every order lands at once (signal delay is retired, NR-1284), so none waits.
 //
 // NEVER the player's nation — not under spectate either (the grant: "Not
 // admitted: any space verb for the player's nation"). Not in the settle
@@ -515,7 +515,6 @@ enum class space_ai_block : uint8_t
     none = 0,         ///< It acted.
     no_rocketry,      ///< `space_dispatch` not held.
     no_launchpad,     ///< No staffed Launchpad on its home body.
-    pending_order,    ///< A near-space order of its own is still in the queue.
     crew_short,       ///< The only wanted launch needs crew the pool lacks.
     reserve,          ///< The wanted launch would breach the treasury reserve.
     refused,          ///< The wanted launch's quote refused it (shelf, slot, treasury...).

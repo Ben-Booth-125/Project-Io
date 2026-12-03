@@ -650,6 +650,7 @@ int unit_designer_changed_slots(const world& w, const ui_state& s, entity_id nat
 void reset_unit_designer(ui_state& s)
 {
     unit_designer_state& d = s.designer;
+    s.space_designer = space_designer_state{}; // BL-1799: the space canvas's drafts belong to the world too
     clear_draft(d);
     d.draft_surface    = detail_surface::unit_designer;
     d.confirm_close    = false;

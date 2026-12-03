@@ -4,6 +4,9 @@
 #include "world/recipe_registry.hpp"
 #include "world/world.hpp"
 
+#include <utility>
+#include <vector>
+
 namespace ui {
 
 /// Draws the Space ledger — nav rail slot 9. Design: docs/ui/ledgers/space.md.
@@ -18,13 +21,10 @@ namespace ui {
 ///   crew drawn. A refused launch says why, in the seam's own refusal.
 /// - **Assets**: one row per satellite, station and mission — class, role, node,
 ///   state, upkeep, comms coverage; a satellite row expands in place to Retask it.
-/// - **Stations**: the station picker and the designer — the grid drawn as it is,
-///   core at the centre, edge slots marked; the budgets above it; the module list
-///   of a pressed empty slot; Remove / Move for a filled one; templates; Upgrade.
+/// - **Stations**: the inventory — one row per station; a row SELECTS it, and the
+///   Selection element manages it (draw_station_selection below).
 /// - **Crew**: the astronaut pool, its cap, the training centres and their rate,
 ///   and crew needed against crew aboard.
-///
-/// Under the tabs, on every view, the pending line: orders waiting on a signal.
 ///
 /// NOT A SECOND WRITE PATH. Every press queues a `space_command` on
 /// `s.space.pending`; `app::render` sends it through `apply_space_command`
@@ -36,7 +36,27 @@ namespace ui {
 /// @param open Open/closed flag; toggled by the nav rail.
 void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, bool& open);
 
+/// THE STATION ELEMENT (SELECTION.md § The station element): the Selection band's
+/// card for a selected station, the band's height in three columns — the template
+/// row over the grid drawn as it is (core at the centre, edge slots marked, each
+/// slot sized to the column) / the budgets, node, upkeep and Upgrade / the module
+/// list research has unlocked. A slot press picks it (a toggle); an empty slot
+/// takes a module from the list, a filled one offers Remove or Move. Every press
+/// queues a `space_command` on `ui.space.pending`, the ledger's own seam.
+///
+/// A RIVAL's station or satellite opens the same frame incognito (BL-1793): owner,
+/// class, node and the module outlines only, no levers, no crew, stock or output.
+/// The player's own satellite is not drawn here: returns false and the band falls
+/// through to the shared space-asset summary. Returns false for any other kind.
+bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state& ui);
+
 /// The seam's answer to a press, in the ledger's words (app writes it to `message`).
 std::string space_outcome_text(const space_command& c, const space_command_outcome& o);
+
+/// BL-1812 (refuel fleet message): ONE line for a Refuel press on several ships -
+/// @p outcomes the seam's answers to its refuel_unit commands, @p full the ships the
+/// press skipped for a tank already full. "Refuel: 2 ships filled; 1 tank already full."
+std::string space_refuel_fleet_text(const std::vector<std::pair<space_command, space_command_outcome>>& outcomes,
+                                    int full);
 
 } // namespace ui

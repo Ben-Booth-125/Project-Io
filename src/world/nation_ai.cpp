@@ -1554,13 +1554,6 @@ space_ai_pick choose_space_action(const world& w, const recipe_registry& reg, en
         pick.block = space_ai_block::no_launchpad;
         return pick;
     }
-    for (const space_order& o : w.space_orders)
-        if (o.cmd.nation == nation)
-        {
-            pick.block = space_ai_block::pending_order;
-            return pick;
-        }
-
     // What it already holds, ascending id.
     bool      has_comms = false;
     entity_id station   = null_entity;
@@ -1777,7 +1770,7 @@ int run_nation_space_ai(world& w, const recipe_registry& reg, std::vector<space_
                     break;
             }
             pick.result = apply_space_command(w, reg, c).result;
-            if (pick.result == space_command_result::applied || pick.result == space_command_result::queued)
+            if (pick.result == space_command_result::applied)
                 ++issued;
             else
                 pick.block = space_ai_block::refused;
@@ -2246,7 +2239,7 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
             for (const auto& [tid, tc] : w.tiles) // order-free: max deposit, ties lowest id
             {
                 if (tc.body != target || is_water(tc.substrate)
-                    || !survey_tile_prospected(w, nation, target, tc.grid_x, tc.grid_y)
+                    || !survey_tile_id_prospected(w, nation, tid)
                     || w.tile_to_nation.count(tid) != 0 || occupied.count(tid) != 0)
                     continue;
                 const uint32_t pid = w.provinces.province_of(tid);

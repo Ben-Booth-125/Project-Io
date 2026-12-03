@@ -66,19 +66,27 @@ whether the deposit profile justifies building.
 
 ### Mapping, then prospecting (Ben, 2026-11-10)
 
-**Off the home world, a survey reveals in two steps, in this order.** Each region is first **mapped**
+**Off the home world, a survey reveals in two steps, in this order.** Ground is first **mapped**
 — its tiles and terrain become readable — and only then **prospected** — its deposit bands become
 readable.
 
 - **Mapping is done from orbit**: by a Survey satellite at one of the body's nodes, or by a station
   Observatory with the body in its owner's comms coverage (`../economy/SPACE_ASSETS.md` § Satellites,
-  § Signal delay). It runs region by region, in the same raster order as a scan.
+  § Comms coverage). It runs region by region, in the same raster order as a scan.
 - **Prospecting is done on the ground**: by a **rover** or a **Lander** at the body's surface
-  (`../military/SPACE_FLEETS.md`). It prospects mapped regions only, one at a time, nearest the
-  landing first.
+  (`../military/SPACE_FLEETS.md`). It prospects mapped ground only, nearest the landing first.
 
-A body is **surveyed** when every region is both mapped and prospected. A region that is mapped but
-not prospected draws its terrain with its deposits hidden. The home world begins surveyed, as before.
+**The unit of prospecting is the province** (Ben, 2026-12-02; BL-1798 (prospecting rework)).
+Provinces are revealed one at a time, each with its resources. Mapping keeps the region as its unit.
+
+**Prospecting comes before founding** (Ben, 2026-12-02: *"founding a permanent base happens after
+the prospecting stage"*). A base may be founded only on a fully prospected province
+(`../politics/NATIONS.md` § Off-world bases). The Space ledger carries a Prospecting tab
+(`ledgers/space.md`).
+
+A body is **surveyed** when it is wholly mapped and every province on it is prospected. Ground that
+is mapped but not prospected draws its terrain with its deposits hidden. The home world begins
+surveyed, as before.
 
 **The rules of the two steps:**
 
@@ -86,15 +94,15 @@ not prospected draws its terrain with its deposits hidden. The home world begins
   what one nation's satellite maps, or its Lander prospects, reveals nothing to another. The home
   world is surveyed for every nation; the star is never surveyed.
 - **Rates.** A Survey satellite maps **four regions every three months**; a working Observatory maps **two
-  regions a month** on each body in its owner's coverage; a rover or a landed Lander prospects
-  **one region a month**. Mapping comes first in the month, so a region mapped this month can
-  be prospected in it.
-- **Prospecting never runs ahead of mapping.** A prospector on ground with no mapped region left to
-  prospect does nothing that month. Prospecting needs no comms coverage: § Signal delay
-  (`../economy/SPACE_ASSETS.md`) gates only what orbital assets send home.
-- **Nearest the landing first.** The landing stands at the body's first region, the one mapping
-  reaches first; the next region prospected is the unprospected mapped one nearest it, in region
-  cells, ties to the earlier in raster order.
+  regions a month** on each body in its owner's coverage; how long a rover or a landed Lander
+  takes over a province is open as a design question. Mapping comes first in the month, so ground
+  mapped this month can be prospected in it.
+- **Prospecting never runs ahead of mapping.** A province is prospectable once every tile in it is
+  mapped; a body with no provinces is partitioned at its first prospect. A prospector with no
+  wholly mapped province left to prospect does nothing that month. Prospecting needs no comms coverage: § Comms coverage
+  (`../economy/SPACE_ASSETS.md`) gates only what an Observatory maps.
+- **Nearest the landing first.** The next province prospected is the unprospected one nearest the
+  landing, ties to the earlier in raster order.
 - **The player's map.** The player's mapping and prospecting are what its Planetary canvas draws.
   A body a dispatched probe (above) is already surveying is left to its probe.
 

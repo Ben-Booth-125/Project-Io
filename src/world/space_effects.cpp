@@ -18,7 +18,7 @@
 #include <vector>
 
 // See space_effects.hpp for the rule and the step order (SPACE_ASSETS.md
-// § Satellites, § Space stations, § Signal delay).
+// § Satellites, § Space stations, § Comms coverage).
 
 namespace {
 
@@ -141,25 +141,12 @@ bool space_observation_lifts_vision(const world& w, entity_id nation, entity_id 
 {
     if (w.space_assets.empty() || nation == null_entity || body == null_entity)
         return false;
-    bool any = false;
+    // NR-1284: the data comes home at once — no coverage gate.
     for (const auto& [id, a] : w.space_assets)
     {
         (void)id;
         if (is_active_sat(w, a, nation, space_satellite_role::observation)
             && space_served_body(a.node) == body)
-        {
-            any = true;
-            break;
-        }
-    }
-    if (!any)
-        return false;
-    const std::set<orbital_node> cov = space_coverage(w, nation);
-    for (const auto& [id, a] : w.space_assets)
-    {
-        (void)id;
-        if (is_active_sat(w, a, nation, space_satellite_role::observation)
-            && space_served_body(a.node) == body && cov.count(a.node) != 0)
             return true;
     }
     return false;
@@ -226,10 +213,16 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
         if (has_life_support)
         {
             const float qty = std::max(0.0f, p.rations_per_crew) * static_cast<float>(b.crew_aboard);
+            const auto own = w.nations.find(st.owner);
+            const float before = own != w.nations.end() ? own->second.treasury : 0.0f;
             const float paid = buy_off_shelf(w, st.owner, space_home_market_of(w, st.owner),
                                              resource_type::food_rations, qty, reservation_mult);
             if (paid >= 0.0f)
             {
+                // BL-1802: the rations are the station's running cost, bought after the
+                // return is written - booked on the next one inside `upkeep`.
+                if (paid > 0.0f && own != w.nations.end())
+                    book_space_charge(own->second, before);
                 ++rep.stations_fed;
                 rep.rations_bought += qty;
                 rep.rations_spent  += paid;
@@ -256,18 +249,13 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
         std::llround(std::max(0.0f, p.research_rp_per_module) * static_cast<double>(k_milli_per_rp)));
     for (const station_work& sw : works)
     {
-        const bool covered = coverage(sw.owner).count(sw.node) != 0;
         for (const entity_id aid : sw.working)
         {
             const uint8_t kind = w.space_assets.at(aid).module;
             switch (static_cast<station_module_kind>(kind))
             {
             case station_module_kind::research:
-                if (!covered)
-                {
-                    ++rep.research_unsignalled; // the data waits for a signal
-                    break;
-                }
+                // NR-1284: the data comes home at once, covered or not.
                 if (rp_milli > 0 && w.nations.find(sw.owner) != w.nations.end())
                 {
                     w.nation_tech[sw.owner].pool_milli += rp_milli;
@@ -316,10 +304,9 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
                 && !solar_storm_satellite_dark(w, a, econ_tick)) // BL-1605: dark in a storm
                 sats.push_back({a.owner, a.node});
         }
-        for (const sat_map& s : sats)
-            if (coverage(s.owner).count(s.node) != 0)
-                rep.survey_regions += survey_map_regions(w, s.owner, space_served_body(s.node),
-                                                         quarter_count_this_tick(p.survey_regions_per_quarter, econ_tick));
+        for (const sat_map& s : sats) // NR-1284: no coverage gate
+            rep.survey_regions += survey_map_regions(w, s.owner, space_served_body(s.node),
+                                                     quarter_count_this_tick(p.survey_regions_per_quarter, econ_tick));
     }
 
     // ---- Observatories (5). -------------------------------------------------
@@ -332,7 +319,7 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
 
     // ---- Prospecting (6). ---------------------------------------------------
     // BL-1600 (DISCOVERY.md § Mapping, then prospecting): each ACTIVE rover, then
-    // each LANDED Lander, prospects `prospect_regions_per_quarter` mapped regions
+    // each LANDED Lander, prospects `prospect_provinces_per_quarter` wholly mapped provinces
     // of its body for its owner. Rovers ascending asset id, then Landers ascending
     // unit id. Never ahead of mapping.
     {
@@ -353,11 +340,11 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
                 ground.push_back({u.owner, u.node.body});
         }
         for (const prospector& g : ground)
-            for (int k = 0; k < quarter_count_this_tick(p.prospect_regions_per_quarter, econ_tick); ++k)
+            for (int k = 0; k < quarter_count_this_tick(p.prospect_provinces_per_quarter, econ_tick); ++k)
             {
-                const survey_prospect_result pr = survey_prospect_region(w, g.owner, g.body);
+                const survey_prospect_result pr = survey_prospect_province(w, g.owner, g.body);
                 if (pr == survey_prospect_result::prospected)
-                    ++rep.prospected_regions;
+                    ++rep.prospected_provinces;
                 else
                 {
                     if (pr == survey_prospect_result::not_mapped)

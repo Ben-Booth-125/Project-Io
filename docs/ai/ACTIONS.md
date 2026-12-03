@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*315 entries — 90 gameplay · 47 canvas · 16 lens · 115 ledger · 47 chrome.*
+*317 entries — 90 gameplay · 46 canvas · 16 lens · 117 ledger · 48 chrome.*
 
 ---
 
@@ -1130,7 +1130,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_launch` — The Space ledger (nav rail slot 9): ledger.space_launch. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
-**Press.** In-process: apply_space_command({nation, verb=0 launch, cls, role, node_body, node_kind}).
+**Press.** In-process: apply_space_command({nation, verb=0 launch, cls, role, node_body, node_kind, from_body}).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1138,14 +1138,14 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 | `role` | `uint8 space_satellite_role` | A satellite's role: 1 comms, 2 navigation, 3 observation, 4 survey (its key must be held). 0 for a rover or crewed mission. |
 | `node_body` | `entity_id (body)` | The body whose orbital node is named. Never the star. |
 | `node_kind` | `uint8 orbital_node_kind` | 0 surface, 1 low orbit, 2 high orbit, 3 L1, 4 L2, 5 L4, 6 L5 (an L-point keyed on the pair's smaller body). |
+| `from_body` | `entity_id (body)` | BL-1807 (pad selector): the body whose working pad the launch rises from - its boost is spent, the path and reach run from its surface, its blockade refuses, and its own surface is no destination. Optional: null (0) = the home body. A body not in the world, or the star, is rejected_invalid; a body with no staffed pad of the nation's is refused rejected_no_launchpad. |
 
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
-- The class may go to the node: a satellite any orbital node; a rover a surface node off the home body; a crewed mission that or any orbital node (rejected_illegal_destination).
+- The class may go to the node: a satellite any orbital node; a rover a surface node off the launch body; a crewed mission that or any orbital node (rejected_illegal_destination).
 - A satellite's role key is held (space_role_comms / _navigation / _observation / _survey).
 - A satellite needs a free slot at the node (orbital_slot_capacity; rejected_no_slot).
-- The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on its home body, and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
-- Never delayed: the ground stations see the pad.
+- The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on the launch body (from_body, else its home body), and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
 
 **Expected output.** applied: a space asset in transit to the node (arrival after the path's months, never sooner than the old per-reach floor), the goods gone from the home shelf, the cost gone from the treasury. A satellite holds one slot of its node while in transit or in place.
 
@@ -1153,25 +1153,25 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_found_station` — The Space ledger (nav rail slot 9): ledger.space_launch (class Station core). In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
-**Press.** In-process: apply_space_command({nation, verb=1 found_station, node_body, node_kind}).
+**Press.** In-process: apply_space_command({nation, verb=1 found_station, node_body, node_kind, from_body}).
 
 | Arg | Type | Meaning |
 |---|---|---|
 | `node_body` | `entity_id (body)` | The body whose orbital node is named. Never the star. |
 | `node_kind` | `uint8 orbital_node_kind` | 0 surface, 1 low orbit, 2 high orbit, 3 L1, 4 L2, 5 L4, 6 L5 (an L-point keyed on the pair's smaller body). |
+| `from_body` | `entity_id (body)` | BL-1807 (pad selector): the body whose working pad the launch rises from - its boost is spent, the path and reach run from its surface, its blockade refuses, and its own surface is no destination. Optional: null (0) = the home body. A body not in the world, or the star, is rejected_invalid; a body with no staffed pad of the nation's is refused rejected_no_launchpad. |
 
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - The node is an orbital node (not a surface) with a free slot (the core holds one).
 - The nation holds space_station_core (Rocketry) and its astronaut pool can crew the core (rejected_no_crew).
-- The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on its home body, and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
-- Never delayed.
+- The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on the launch body (from_body, else its home body), and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
 
 **Expected output.** applied: a station core in transit to the node, opening a 5x3 grid with the core central; its crew leave the pool.
 
 **Reason to select.** Open a crewed platform: the frame every module is fitted into.
 
-### `gameplay.space_fit_module` — The Space ledger (nav rail slot 9): ledger.space_fit_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_fit_module` — The Space ledger (nav rail slot 9): ledger.selection_station_fit_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=2 fit_module, subject=station, slot, module}).
 
@@ -1187,13 +1187,13 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The module kind's key is held (space_module_*; the Shipyard's is far space's and closed in Era 1) — rejected_tech_locked.
 - The astronaut pool crews the module.
 - The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on its home body, and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: a module launched into the slot (it rides inside the core's orbital slot); or queued outside coverage.
+**Expected output.** applied: a module launched into the slot (it rides inside the core's orbital slot).
 
 **Reason to select.** Give a station power, crew room, research, a dock — whatever its role needs.
 
-### `gameplay.space_remove_module` — The Space ledger (nav rail slot 9): ledger.space_remove_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_remove_module` — The Space ledger (nav rail slot 9): ledger.selection_station_remove_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=3 remove_module, subject=station, slot}).
 
@@ -1205,13 +1205,13 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - The slot holds a module (rejected_slot_empty otherwise).
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: the module asset is removed and its slot freed; nothing is refunded; an arrived module's crew stay aboard on the core. Or queued outside coverage.
+**Expected output.** applied: the module asset is removed and its slot freed; nothing is refunded; an arrived module's crew stay aboard on the core.
 
 **Reason to select.** Free a slot for a better module, or shed a module's upkeep.
 
-### `gameplay.space_refit_module` — The Space ledger (nav rail slot 9): ledger.space_move_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_refit_module` — The Space ledger (nav rail slot 9): ledger.selection_station_move_module. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=4 refit_module, subject=station, slot=from, slot_to=to}).
 
@@ -1224,13 +1224,13 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - from != to, both in range; the module has arrived; the destination is empty.
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: launch-free — the module moves and works again three months later. Or queued outside coverage.
+**Expected output.** applied: launch-free — the module moves and works again three months later.
 
 **Reason to select.** Bring an enclosed Dock back to the edge after an upgrade, or rearrange a layout.
 
-### `gameplay.space_apply_template` — The Space ledger (nav rail slot 9): ledger.space_apply_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_apply_template` — The Space ledger (nav rail slot 9): ledger.selection_station_apply_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=5 apply_template, subject=station, name}).
 
@@ -1242,13 +1242,13 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - The template exists (rejected_unknown_template).
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: one fit per slot the station has not filled to match the template, each its own launch, ascending slot; slots that differ or cannot be filled are skipped and counted. Or queued outside coverage.
+**Expected output.** applied: one fit per slot the station has not filled to match the template, each its own launch, ascending slot; slots that differ or cannot be filled are skipped and counted.
 
 **Reason to select.** Build a station out to a saved plan in one order.
 
-### `gameplay.space_save_template` — The Space ledger (nav rail slot 9): ledger.space_save_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_save_template` — The Space ledger (nav rail slot 9): ledger.selection_station_save_template. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=6 save_template, name, layout}).
 
@@ -1260,13 +1260,12 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - At most 64 templates per nation (rejected_template_full).
-- Never delayed: a template is the nation's own record on the ground.
 
 **Expected output.** applied: the template is stored under its name.
 
 **Reason to select.** Keep a station layout to apply again.
 
-### `gameplay.space_delete_template` — The Space ledger (nav rail slot 9): ledger.space_apply_template (Delete). In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_delete_template` — The Space ledger (nav rail slot 9): ledger.selection_station_apply_template (Delete). In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=7 delete_template, name}).
 
@@ -1277,13 +1276,12 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - The template exists (rejected_unknown_template).
-- Never delayed.
 
 **Expected output.** applied: the template is forgotten.
 
 **Reason to select.** Tidy away a layout no longer wanted.
 
-### `gameplay.space_upgrade_station` — The Space ledger (nav rail slot 9): ledger.space_upgrade. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_upgrade_station` — The Space ledger (nav rail slot 9): ledger.selection_station_upgrade. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
 **Press.** In-process: apply_space_command({nation, verb=8 upgrade_station, subject=station}).
 
@@ -1296,9 +1294,9 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - Below the last level (rejected_max_level).
 - The upgrade's key is held: 5x3 -> 7x5 needs space_grid_7x5; 7x5 -> 9x7 needs space_grid_9x7, far space's (closed in Era 1).
 - The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on its home body, and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: a truss segment launches and the grid grows one ring, the core central and every module keeping its place. Or queued outside coverage.
+**Expected output.** applied: a truss segment launches and the grid grows one ring, the core central and every module keeping its place.
 
 **Reason to select.** Make room for more modules.
 
@@ -1314,31 +1312,11 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - The role's key is held (rejected_tech_locked).
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
+- Applies at once wherever the target is: signal delay is retired (SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284).
 
-**Expected output.** applied: the satellite's role changes, free. Or queued outside coverage.
+**Expected output.** applied: the satellite's role changes, free.
 
 **Reason to select.** Repurpose a satellite already in a scarce slot.
-
-### `gameplay.space_move_satellite` — No UI surface yet: the Space ledger offers no satellite Move. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
-
-**Press.** In-process: apply_space_command({nation, verb=10 move_satellite, subject=satellite, node_body, node_kind}).
-
-| Arg | Type | Meaning |
-|---|---|---|
-| `subject` | `entity_id (space asset)` | The nation's own active satellite. |
-| `node_body` | `entity_id (body)` | The body whose orbital node is named. Never the star. |
-| `node_kind` | `uint8 orbital_node_kind` | 0 surface, 1 low orbit, 2 high orbit, 3 L1, 4 L2, 5 L4, 6 L5 (an L-point keyed on the pair's smaller body). |
-
-**Valid when:**
-- The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
-- The satellite is active (in place and paid); the node is an orbital node other than its own, with a free slot.
-- Rocketry is held; the home shelf holds the path's propellant (from where the satellite sits) and the treasury pays it plus the thrust credits — no Launchpad, no components, no base credits.
-- SIGNAL DELAY (SPACE_ASSETS.md § Signal delay): when the target's orbital node is outside the nation's comms coverage (space_node_covered), the command is stored as a pending order and answers `queued` with an order id; the world is otherwise untouched. It is applied at the next econ tick's nation step, re-validated as it lands, and dropped (reported on economy_report::space_orders) if no longer legal. Inside coverage it applies at once.
-
-**Expected output.** applied: the satellite is in transit to the new node for the path's months; its old slot frees at once and the new one is held. Or queued outside coverage.
-
-**Reason to select.** Shift a satellite to a node where its role serves better, or out of a crowded orbit.
 
 ### `gameplay.space_load_cargo` — No UI surface yet (the circumplanetary canvas's fleet controls are the UI lane's). In-process: src/world/space_convoy.hpp, the space-unit seam beside order_space_unit / refuel_space_unit. Not on apply_space_command or the --serve / MCP transport yet (a SPACE line beside COMMAND is owed).
 
@@ -1441,7 +1419,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_embark_colonists` — The Selection band's space-unit card for the player's own Lander with passenger berths (SELECTION.md § The space-unit element): the Embark colonists press, the count slider and Confirm embark. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam; the verb is offworld_base.hpp's. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
-**Press.** Press Embark colonists: a TOGGLE - lit, it shows the count (thousands, a berth each; every free berth by default) and Confirm embark <n> thousand; pressing it again while lit disarms it. Greyed with its reason where boarding cannot happen: not at the home body (idle in its low orbit, or landed), no staffed Launchpad there, or every berth taken. The summary reads 'Colonists: n thousand of b berths'. In-process: apply_space_command({nation, verb=12 embark_colonists, subject=lander, slot=colonists}). A refusal answers on the card's message line with the verb's reason.
+**Press.** Press Embark colonists: a TOGGLE - lit, it shows the count (thousands, a berth each; every free berth by default) and Confirm embark <n> thousand; pressing it again while lit disarms it. Greyed with its reason where boarding cannot happen: not at the home body (idle in its low orbit, or landed), no staffed Launchpad there, or every berth taken. The summary reads 'Colonists: n thousand of b berths'. On the fleet card it takes the Landers among the ticked ships, or among the whole fleet when none is ticked: the count runs to their free berths together, and Confirm fills them in ascending id, one command per Lander. In-process: apply_space_command({nation, verb=12 embark_colonists, subject=lander, slot=colonists}). A refusal answers on the card's message line with the verb's reason.
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1452,7 +1430,6 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands - each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own - and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing. A refusal by the verb itself is rejected_refused, with `base` naming the reason; it too mutates nothing.
 - The unit is a Lander with passenger berths (rejected_not_lander), idle in its nation's home body's low orbit or landed on its surface (rejected_wrong_node), and the nation holds a completed, staffed Launchpad on that body (rejected_no_pad).
 - The colonists fit the berths left free (rejected_no_berths), and one of the nation's centres on its home body can spare them and keep a thousand (rejected_no_people); the most populous is drawn from, ties to the lower id.
-- Never delayed.
 
 **Expected output.** applied: the heads leave that home population centre and ride aboard the Lander (world::space_colonists, saved at world_save_version 88). A unit lost with colonists aboard loses them.
 
@@ -1460,7 +1437,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_found_base` — The Selection band's space-unit card for the player's own Lander landed on another body's surface (SELECTION.md § The space-unit element): the Found base press, the colonists and base-kit lines, the site list and Confirm found base. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam; the verb is offworld_base.hpp's. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
-**Press.** Press Found base (open once Off-World Bases is held): a TOGGLE - lit, it reads 'Colonists landed here: n of 2 thousand' and 'Base kit landed here: k of 20 Machinery' (green when enough, red when short; every Lander of the nation landed on that body counts), then lists the ground a founding could take there: one row per province with mapped, unclaimed land - '(col, row)  habitability h  prospected | deposits unknown' - at its most habitable such tile, most habitable first. A Lander lands at the body's surface, not a tile, so the row IS the site pick. Press a row (a toggle: the chosen row un-picks), then Confirm found base, greyed with 'too few colonists landed here' or 'too little base kit landed here' while either falls short. In-process: apply_space_command({nation, verb=11 found_base, subject=tile}). A refusal answers on the card's message line with the verb's reason.
+**Press.** Press Found base (open once Off-World Bases is held): a TOGGLE - lit, it reads 'Colonists landed here: n of 2 thousand' and 'Base kit landed here: k of 20 Machinery' (green when enough, red when short; every Lander of the nation landed on that body counts), opens the body's Planetary canvas with every candidate province washed and its site tile outlined (PLANETARY.md, the Base candidate sites row), and lists the candidates on the card: one row per FULLY PROSPECTED province no nation holds - '<province> (col, row)  habitability h  <up to three goods>' - at its most habitable free land tile, most habitable first. Pressing a row picks it and centres the canvas on it; a press inside a candidate province on the canvas picks the same site. A Lander lands at the body's surface, not a tile, so the row IS the site pick. Press a row (a toggle: the chosen row un-picks), then Confirm found base, greyed with 'too few colonists landed here' or 'too little base kit landed here' while either falls short. In-process: apply_space_command({nation, verb=11 found_base, subject=tile}). A refusal answers on the card's message line with the verb's reason.
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1469,18 +1446,17 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands - each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own - and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing. A refusal by the verb itself is rejected_refused, with `base` naming the reason; it too mutates nothing.
 - The nation holds base_founding (the Early Space tree's Off-World Bases) - rejected_tech_locked.
-- The tile is land on a gridded body other than the star and the nation's home body (rejected_invalid), and the nation has MAPPED it (rejected_unmapped; DISCOVERY.md § Mapping, then prospecting).
+- The tile is land on a gridded body other than the star and the nation's home body (rejected_invalid), and the nation has MAPPED it (rejected_unmapped), and has PROSPECTED the province the tile lies in (rejected_unprospected; DISCOVERY.md § Mapping, then prospecting).
 - Nobody owns the tile, no centre or building stands on it, and no nation holds its province (rejected_claimed).
 - The nation's Landers landed on that body's surface carry, between them, at least 2 colonists (thousands; rejected_no_colonists) and 20 machinery held as cargo, the base kit (rejected_no_kit). Both are first-cut stand-ins, not yet authored by a doc.
-- Never delayed.
 
-**Expected output.** applied: a body with no provinces is partitioned; the base's province becomes the nation's (every unowned tile, and the holder); a population centre with every landed colonist stands on the tile; the body's market is founded there if it had none; a Track is laid from the tile; the colonists and the kit are spent. From then on the base buys its life support (water and food rations per thousand, by the habitability its tile lacks) off its own market each month, or shrinks. Saved (world_save_version 88).
+**Expected output.** applied: a body with no provinces is partitioned (prospecting has already partitioned any body it touched); the base's province becomes the nation's (every unowned tile, and the holder); a population centre with every landed colonist stands on the tile; the body's market is founded there if it had none; a Track is laid from the tile; the colonists and the kit are spent. From then on the base buys its life support (water and food rations per thousand, by the habitability its tile lacks) off its own market each month, or shrinks. Saved (world_save_version 88).
 
 **Reason to select.** Open ground on another body: build, extract and trade there as at home.
 
-### `gameplay.space_unit_move` — The Selection band's space-unit card (SELECTION.md § The space-unit element): the Move press, the 'Whole fleet' tick, the destination list, the 'Move costs delta-v x of y' line and Confirm move.
+### `gameplay.space_unit_move` — The Selection band's space-unit card (SELECTION.md § The space-unit element): the Move press, the fleet card's ship tick boxes, the destination list, the 'Move costs delta-v x of y' line and Confirm move; and a right-click on a node or body of the Circumplanetary or Solar canvas (CIRCUMPLANETARY.md § Right-click to move).
 
-**Press.** Press Move: a TOGGLE - lit, it lists every node the unit can be sent to with the path's delta-v and days (greyed '(over budget)' where the budget cannot pay); pressing it again while lit disarms it. Press a destination row (a toggle: the chosen row un-picks) to see the move's delta-v against the budget, then Confirm move. Tick 'Whole fleet' to send every unit of the fleet, held to the weakest budget. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb move_unit (13) or move_fleet (14), subject = the unit, node = the destination.
+**Press.** Press Move: a TOGGLE - lit, it lists every node the unit can be sent to with the path's delta-v and days (greyed '(over budget)' where the budget cannot pay); pressing it again while lit disarms it. Press a destination row (a toggle: the chosen row un-picks) to see the move's delta-v against the budget, then Confirm move. On the fleet card the move takes the ticked ships, or the whole fleet when none is ticked: the whole fleet goes as one move_fleet; ticked ships go as one move_unit each; either way the list and the preview are held to the weakest budget among them. OR, with the player's own ships selected, RIGHT-CLICK a node on the Circumplanetary canvas (a ring, a diamond or its slot row; a body there means its low orbit, or its surface when every ship ordered is a Lander) or a body on the Solar canvas (its low orbit, a Lander's surface): the same move on the same ships, sent at once with no preview step. A refusal (already there, no route, a surface for a hull other than a Lander, over budget with its delta-v x of y, in transit) shows as a tooltip at the pointer and sends nothing; with no own ship selected a right-click is no order. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb move_unit (13) or move_fleet (14), subject = the unit, node = the destination.
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1497,7 +1473,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_unit_dock` — The Selection band's space-unit card: the Dock press (Undock while docked).
 
-**Press.** Press Dock to berth the unit at the player's station at its node; press Undock to release a docked unit. One-shot verbs, not toggles: the card's state line says which it is. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb dock_unit (15), target = the station; undock_unit (16).
+**Press.** Press Dock to berth the unit at the player's station at its node; press Undock to release a docked unit. One-shot verbs, not toggles: the card's state line says which it is. On the fleet card they take the ticked ships, or the whole fleet when none is ticked, one command per ship: Undock shows when every one of them is docked, else Dock berths those that are not. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb dock_unit (15), target = the station; undock_unit (16).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1514,7 +1490,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_unit_refuel` — The Selection band's space-unit card: the Refuel press.
 
-**Press.** Press Refuel. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb refuel_unit (17).
+**Press.** Press Refuel. On the fleet card it takes the ticked ships, or the whole fleet when none is ticked, one command per ship; a ship whose tank is already full is skipped (no command sent). Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb refuel_unit (17).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1524,13 +1500,13 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The unit is the player nation's own and not in transit (a unit in transit cannot be ordered until it arrives).
 - Docked at a station with a working Fuel depot holding stock, or idle in a body's low orbit over a staffed Launchpad of the player's there (bought off that body's shelf; refused whole when the shelf or treasury is short, or the body is blockaded).
 
-**Expected output.** The tanks fill (to full where the stock and money allow); the card's delta-v budget rises.
+**Expected output.** The tanks fill (to full where the stock and money allow); the card's delta-v budget rises. The card's message line answers with ONE line for the press: 'Refuel: done.' for one ship; for several, 'Refuel: N ships filled', then '; M ships refused - <the first reason>' and '; K tanks already full' where they apply; 'Refuel: tank full.' (one ship) or 'Refuel: every tank is full.' when nothing needed filling. A full tank refused at the seam answers rejected_tank_full ('tank full'), never 'no propellant to draw'.
 
 **Reason to select.** Restore a ship's reach before a long move.
 
 ### `gameplay.space_unit_bombard` — The Selection band's space-unit card: the Bombard press and its list of hostile ground below.
 
-**Press.** Press Bombard: a TOGGLE - lit, it lists the hostile ground on the body below ('<Nation> ground: <building>'); press a row to set the standing order. While an order stands the button stays lit, and pressing it lifts the order. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; a unit verb is never delayed or queued. Not yet on the --serve wire. Verb bombard (18), target_kind 1 (province), target = the province; clear = lift.
+**Press.** Press Bombard: a TOGGLE - lit, it lists the hostile ground on the body below ('<Nation> ground: <building>'); press a row to set the standing order. While an order stands the button stays lit, and pressing it lifts the order. On the fleet card it takes the ticked ships, or the whole fleet when none is ticked: a row sets the order on each of them armed with orbital missiles, and the lit press lifts every standing order among them. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb bombard (18), target_kind 1 (province), target = the province; clear = lift.
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1544,6 +1520,23 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Expected output.** A standing order: once a day the unit strikes the hostile building in best condition in the province, lowering its condition; the struck owner's Alarm rises. The order lapses when the unit leaves, the target or the hostility is gone.
 
 **Reason to select.** Wear an enemy's ground from orbit while your fleet holds it.
+
+### `gameplay.space_set_design_obsolete` — The Military ledger's Design tab, Space theatre, 'Obsolete designs' checkboxes (ledger.military_space_design). In-process: apply_space_command (src/world/space_command.hpp).
+
+**Press.** In-process: apply_space_command({nation, verb=21 set_design_obsolete, cls, target}).
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `cls` | `uint8 space_hull` | 0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser. |
+| `target` | `uint32` | 1 = mark the design obsolete, 0 = live again. Any other value is rejected_invalid. |
+
+**Valid when:**
+- The actor is a nation (rejected_unknown_nation otherwise); cls is a hull and target 0 or 1 (rejected_invalid otherwise, the whole command, nothing mutated).
+- The nation holds a saved design for the hull (rejected_refused with the unit result rejected_no_design otherwise).
+
+**Expected output.** applied: the hull's design reads obsolete (or live) in world::space_design_labels, saved with the nation's designs (save v109). The player's Recruit Space tab hides an obsolete design behind 'Show obsolete (n)'. Nothing is refused because a design is obsolete: a raise to it still lands. The answer reads 'Mark obsolete: done.'
+
+**Reason to select.** Retire a superseded hull design from the Recruit list without deleting it.
 
 ### `gameplay.hire_ship` — The Military ledger's Sea tab (ledger.military_sea_raise). Also a corp_verb (corp_verb::hire_ship, 55) on the command seam.
 
@@ -1835,7 +1828,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Compare where around a planet there is room to place an orbital asset, and what reaching each place costs from home, before committing to one.
 
-### `canvas.space_asset_select` — The Circumplanetary canvas (primary view only): a satellite mark (a small round plate in its owner nation's colour, a solar wing out of each side, its role's mark on the plate) or a station mark (a larger square core on a truss between two solar panels, in its owner's colour, larger for a larger grid), drawn at the orbital node it occupies - down the side of a ring, or in a row under a diamond. One in transit draws at its destination at half strength, with a dashed segment back to the node it left and a solid marker at its share of the way when that node is on the rung (CIRCUMPLANETARY.md § Orbital nodes and what sits at them).
+### `canvas.space_asset_select` — The Circumplanetary canvas (primary view only): a satellite mark (a small round plate in its owner nation's colour, a solar wing out of each side, its role's mark on the plate) or a station mark (a larger square core on a truss between two solar panels, in its owner's colour, larger for a larger grid), drawn on the orbit of the node it occupies - its ring, or a small halo round an L-point's diamond - and advancing along it with the sim date, as a moon does (a pure function of the date: paused, it holds still). The hover and press target is wherever the mark is drawn this frame. One in transit draws at its destination at half strength, with a dashed segment back to the node it left and a solid marker at its share of the way when that node is on the rung (CIRCUMPLANETARY.md § Orbital nodes and what sits at them).
 
 **Press.** Hover a mark for its card; left-click it to select it.
 
@@ -1847,7 +1840,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The app is in-game with the Circumplanetary rung primary.
 - Every nation's satellites and stations at the rung's nodes draw, the player's and rivals' alike.
 
-**Expected output.** Hover: the shared hover card - the title ("Observation satellite", "Station"), the owner nation in its colour, the role (a satellite) or modules of the grid's slots and crew (a station), the node, and the state (in place; decaying with the unpaid months; in transit with the node it left and the months to arrival). Press: the asset becomes the selection, its mark is ringed, and the Selection band shows the same summary. No world change.
+**Expected output.** Hover: the shared hover card - the title ("Observation satellite", "Station"), the owner nation in its colour, the role (a satellite) or modules of the grid's slots and crew (a station), the node, and the state (in place; decaying with the unpaid months; in transit with the node it left and the months to arrival). Press: the asset becomes the selection and its mark is ringed. Your own station opens the Selection band's station element, where it is managed (ledger.selection_station_slot); your own satellite shows the same summary as the hover card. A rival's station or satellite opens the station element's incognito frame: the owner, the class, the node and - for a station - the grid with each held slot as an outline only; no levers, and no crew, stock or output. No world change.
 
 **Reason to select.** See who holds which place around a planet and what each satellite there does, before choosing where to launch or move your own.
 
@@ -2067,22 +2060,6 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Expected output.** The view zooms about the canvas centre. On the Planetary rung a press lands on the next rung of the fixed x2 ladder (same ladder as the wheel; the baked ground reads the next level of the body's one master at once — detail does not change with zoom, only scale; the land is a 3D surface under a camera whose tilt follows the zoom; the drawn zoom glides to it over 0.18 s about the canvas centre, and under --verify lands at once, BL-1653); on the other rungs it is a continuous x1.1 change. No selection or lens state changes.
 
 **Reason to select.** Zoom without the mouse — the keyboard leg of the pan/zoom pair for keyboard-only driving.
-
-### `canvas.zoom_slider` — The scale-bar + zoom-slider overlay pinned to the bottom-centre of the primary canvas — present on the Solar and Circumplanetary rungs only (primary view only, never on the minimap copy; the Planetary surface has no slider).
-
-**Press.** Click and drag the slider handle.
-
-| Arg | Type | Meaning |
-|---|---|---|
-| `zoom` | `float` | The target zoom factor. The track is logarithmic: left end = most zoomed out (zoom_min), right end = most zoomed in (zoom_max). The slider carries no value text; the scale bar beside it gives the distance reading. |
-
-**Valid when:**
-- The app is in-game.
-- The primary rung is Solar or Circumplanetary.
-
-**Expected output.** The current rung's zoom factor is set directly to the dragged position, clamped to the same bounds the scroll wheel uses. This is an absolute selector, not a toggle — its position always reflects the current zoom, and wheel zooming moves it. No selection, pan, rung, lens, or speed change.
-
-**Reason to select.** Jump to a known framing in one gesture — e.g. all the way out to see the whole system — instead of scrolling notch by notch.
 
 ### `canvas.zoom_wheel` — The primary canvas (all three rungs).
 
@@ -2353,7 +2330,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Read the next age: what reaching space opens, what keys each branch, and whether the gate is met.
 
-### `canvas.space_fleet_select` — The Circumplanetary canvas (primary view only): a fleet mark - a pointed hull in its owner nation's colour carrying the lead unit's hull mark, the fleet's size as a badge - one per nation per node, on a ring's upper side or above a diamond; a unit in transit on a dashed segment from the node it left to its destination, at its share of the way. The Solar canvas (primary view only): one mark per nation per body at the body's upper left, and an inter-body move on a segment between the two bodies (CIRCUMPLANETARY.md, SOLAR.md § Space fleets).
+### `canvas.space_fleet_select` — The Circumplanetary canvas (primary view only): a fleet mark - a pointed hull in its owner nation's colour carrying the lead unit's hull mark, the fleet's size as a badge - one per nation per node, riding the node's orbit (its ring, or the halo round an L-point's diamond) and advancing along it with the sim date, the target following the mark; a unit in transit on a dashed segment from the node it left to its destination, at its share of the way. The Solar canvas (primary view only): one mark per nation per body at the body's upper left, and an inter-body move on a segment between the two bodies (CIRCUMPLANETARY.md, SOLAR.md § Space fleets).
 
 **Press.** Hover a fleet mark for its card; left-click it to select its lead unit (the lowest id). A fleet mark wins the pointer over a satellite or station, which wins over a body.
 
@@ -2365,7 +2342,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - In-game with the Circumplanetary or Solar rung primary.
 - Every nation's space units draw, the player's and rivals' alike.
 
-**Expected output.** Hover: the shared hover card - the hull ('Frigate'), the owner nation in its colour, the node (or the node it left and the one it is bound for, with the days to go), the delta-v budget against its capacity, propellant, hull points, cargo, firepower and armour, and a standing bombard order. Press: the lead unit becomes the selection, its mark is ringed, and the Selection band shows the same summary, the fleet's units as rows (a row selects that unit), and - for the player's own unit - its orders. No world change.
+**Expected output.** Hover: the shared hover card - the hull ('Frigate'), the owner nation in its colour, the node (or the node it left and the one it is bound for, with the days to go), the delta-v budget against its capacity, propellant, hull points, cargo, firepower and armour, and a standing bombard order. Press: the lead unit becomes the selection and its mark is ringed. A fleet of more than one opens the FLEET CARD (SELECTION.md § The space-unit element): a header (the lead's hull, the owner, 'N ships', the node or the transit, and '>' go to the body's Circumplanetary rung); the fleet mark drawn large; the fleet's stat grid, each stat its mean with its range beneath; one row per ship with a tick box, its hull, its delta-v as a bar against a full tank, propellant, hull points and cargo - a row's name opens that ship's own card, whose '< Fleet' press leads back; and, for the player's own fleet, the orders column, which applies to the ticked ships or to the whole fleet when none is ticked. A single ship's own card (or a fleet of one) takes the same frame over its one ship: the header with its state (and '< Fleet' when opened from a fleet), its mark drawn large, its own stat grid, its row with no tick box, the modules it is fitted with and the kit each is raised from, and its orders column. No world change.
 
 **Reason to select.** See whose ships are where, how far each can still go, and pick one up to order it.
 
@@ -2472,20 +2449,20 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Read the lens's colour code by name — which nation is which tint, which market is which catchment, which bodies your lanes reach. The collapsed header already reports how many rows are hiding, so open it when the count itself is not the answer you wanted.
 
-### `lens.market` — Minimap lens bar, Planetary rung slot 4, Circumplanetary rung slot 1 (the three-ascending-vertical-bars glyph)
+### `lens.market` — Minimap lens strip — Planetary rung slot 2, Circumplanetary rung slot 1, Solar rung slot 1 — the three-ascending-vertical-bars glyph (icons::market).
 
 **Press.** Single left-click on the Market glyph in the lens bar.
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `good` | `resource name (optional)` | The good highlighted in the Circumplanetary price strip; set via the shared good selector (lens.good_selector). The Planetary catchment tint itself is per-market, not per-good. |
+| `good` | `resource name (optional)` | The good the space rungs' price tags and the Circumplanetary price strip show; set via the shared good selector (lens.good_selector). The Planetary catchment tint itself is per-market, not per-good. |
 
 **Valid when:**
-- Always pressable. Surfaces exist on Planetary and Circumplanetary rungs; Solar shows nothing (prices are per-body-market).
+- Always pressable. Surfaces on all three rungs.
 - Prices must have resolved (the economy has ticked) for the strip to show meaningful numbers.
 - Re-clicking while active clears the lens (see lens.clear).
 
-**Expected output.** Planetary: a catchment tint — one colour per market, so market boundaries read as colour boundaries — with a city-name swatch key and the shared good selector in the legend. Circumplanetary: a compact per-body price strip (good → price list, the selected good highlighted). Terrain shows through the tint. A press on a catchment selects its MARKET and opens the Market ledger aimed at it (BL-664, one tier under a lens; markers take no part) - this is how a market is selected from the map, since the plain canvas carries no market-centre glyph or hit zone (Ben, 2026-10-10: 'We should remove the HQ glyph and market center glyphs'). Ground in no catchment answers nothing. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
+**Expected output.** Planetary: a catchment tint — one colour per market, so market boundaries read as colour boundaries — with a city-name swatch key and the shared good selector in the legend. Circumplanetary and Solar: a price tag beside every body with a market trading the selected good (its abbreviation and price, or the low-high spread across the body's markets), the body ringed green where the price is under 90% of base, red over 110%, neutral between; Circumplanetary also keeps the anchor's compact price strip (good → price list, the selected good highlighted). On the Circumplanetary and Solar rungs every space lens also names what it shows in a caption at the canvas's left edge, saying so honestly when there is nothing (LENSES.md § The space rungs' answers). Terrain shows through the tint. A press on a catchment selects its MARKET and opens the Market ledger aimed at it (BL-664, one tier under a lens; markers take no part) - this is how a market is selected from the map, since the plain canvas carries no market-centre glyph or hit zone (Ben, 2026-10-10: 'We should remove the HQ glyph and market center glyphs'). Ground in no catchment answers nothing. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
 
 **Reason to select.** Which market does a tile clear against, and where do market boundaries fall? Decide which catchment to build in (your output sells to the nearest centre) and read per-body prices on the Circumplanetary rung to pick where a good is dear enough to sell.
 
@@ -2501,18 +2478,18 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Where does labour run at full efficiency? Site buildings where the marks read green (habitability >= 0.6 = full workforce), because the same wages buy less output on the red end. The siting complement to Resource's material read.
 
-### `lens.reach` — Minimap lens strip, Solar rung, slot 2 — the broadcast glyph (icons::reach): a source dot with two arcs widening up and right.
+### `lens.reach` — Minimap lens strip — Circumplanetary rung slot 4 and Solar rung slot 4 — the broadcast glyph (icons::reach): a source dot with two arcs widening up and right. Its strip tooltip on a space rung reads 'Reach (comms coverage)'.
 
 **Press.** Single left-click on the Reach glyph in the lens strip, or cycle with L / Shift+L.
 
 **Valid when:**
-- Planetary key today; the specified Solar connected-body glow is owed. Its glyph is on the Solar strip.
-- Shows the player's own trade routes only (competitor-visibility rule — rival lanes stay private).
+- On the space rungs it shows the player's comms coverage (SPACE_ASSETS.md § Comms coverage): the home body's low and high orbit always, plus what Comms satellites and Comms relays add. On the Planetary rung (keyboard cycle only) it is the trade-network key.
+- Shows the player's own coverage and trade routes only (competitor-visibility rule).
 - Re-clicking while active clears the lens (see lens.clear); the keyboard cycle (L / Shift+L) also reaches it from any rung.
 
-**Expected output.** No tile re-skin. A connection-list key headed 'Reach (your trade network)' opens upward out of the minimap's header at top right (the lens chrome region), collapsed by default: one row per body the active body is routed to, name plus a recency dot — fresh routes green, gone-cold routes grey (the activity-fog colour convention). An unrouted body honestly reads 'no routes from this body'. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
+**Expected output.** Circumplanetary: every orbital node in the player's comms coverage lit - a ring thickened and glowing green, a diamond haloed - and every node outside it muted red, with a caption counting the covered nodes. Solar: every body the coverage touches ringed and glowing green, tagged with its count of covered nodes, with a caption counting bodies and nodes. Planetary (keyboard only): no tile re-skin; a connection-list key headed 'Reach (your trade network)' opens upward out of the minimap's header at top right (the lens chrome region), collapsed by default: one row per body the active body is routed to, name plus a recency dot - fresh routes green, gone-cold routes grey. An unrouted body honestly reads 'no routes from this body'. National borders are NOT drawn while any lens is active (2026-08-28).
 
-**Reason to select.** Which bodies does my commercial network actually touch from here, and which links have gone cold? The health check on your persistent trade network — a greying link is a market going stale in your activity fog.
+**Reason to select.** Where do my orders and data reach in space? Read which nodes and bodies sit inside your comms coverage before placing an Observatory's target or a Comms satellite; on the surface, which bodies your trade network touches.
 
 ### `lens.resource` — Minimap lens bar, slot 3 (the three-stacked-strata glyph)
 
@@ -2548,7 +2525,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Compare or overlay deposits: see where two inputs to one recipe sit together, or narrow the map back to one good, without leaving the lens.
 
-### `lens.scarcity` — Minimap lens strip — Planetary rung slot 3 and Circumplanetary rung slot 2 — the hollow downward-triangle glyph (icons::scarcity).
+### `lens.scarcity` — Minimap lens strip — Planetary rung slot 3, Circumplanetary rung slot 2, Solar rung slot 2 — the hollow downward-triangle glyph (icons::scarcity).
 
 **Press.** Single left-click on the Scarcity glyph in the lens strip, or cycle with L / Shift+L (those hotkeys are catalogued in the controls family).
 
@@ -2557,36 +2534,36 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 | `resource` | `resource name (optional)` | The good whose shortfall is shown — scarcity of what? Set via the shared good selector (lens.good_selector), which appears in the on-canvas legend once the lens is active. |
 
 **Valid when:**
-- Planetary per-market shortfall blocks; Circumplanetary per-body shortfall badge. The economy must have ticked so market supply/demand arrays are populated.
+- Planetary per-market shortfall blocks; Circumplanetary and Solar per-body shortfall halo. The economy must have ticked so market supply/demand arrays are populated.
 - Re-clicking while active clears the lens (see lens.clear); the keyboard cycle (L / Shift+L) also reaches it from any rung.
 
-**Expected output.** A market-level field, not per-tile: every tile in a market's catchment reads as one solid block, composited toward a hot red hue at opacity proportional to that market's supply shortfall of the selected good (max(0, demand - supply), normalised to the body's worst market). A met market keeps plain terrain; a short one reads hot. With one market per body the whole body is a single block — honest to the market structure. Abundant-to-scarce key plus the selected resource's swatch and the shared selector. A press on a catchment selects its MARKET and opens the Market ledger aimed at it (BL-664, one tier under a lens; markers take no part) - this is how a market is selected from the map, since the plain canvas carries no market-centre glyph or hit zone (Ben, 2026-10-10: 'We should remove the HQ glyph and market center glyphs'). Ground in no catchment answers nothing. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. BEING RE-MADE (BL-662, Ben 2026-08-28): the lens keeps the name Scarcity, is re-cut to tint MARKETS, takes the retired Opportunity lens's glyph, and will route to a new Market-ledger sub-view. Until that re-cut, the lens is the per-market shortfall field described above. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
+**Expected output.** A market-level field, not per-tile: every tile in a market's catchment reads as one solid block, composited toward a hot red hue at opacity proportional to that market's supply shortfall of the selected good (max(0, demand - supply), normalised to the body's worst market). A met market keeps plain terrain; a short one reads hot. With one market per body the whole body is a single block — honest to the market structure. On the Circumplanetary and Solar rungs: a hot red halo round every body whose markets fell short of the selected good, sized and strengthened by its shortfall against the worst body shown, with a 'short' tag and the figure; a calm ring and a 'met' tag on a body whose markets were met. On the Circumplanetary and Solar rungs every space lens also names what it shows in a caption at the canvas's left edge, saying so honestly when there is nothing (LENSES.md § The space rungs' answers). Planetary: an abundant-to-scarce key plus the selected resource's swatch and the shared selector. A press on a catchment selects its MARKET and opens the Market ledger aimed at it (BL-664, one tier under a lens; markers take no part) - this is how a market is selected from the map, since the plain canvas carries no market-centre glyph or hit zone (Ben, 2026-10-10: 'We should remove the HQ glyph and market center glyphs'). Ground in no catchment answers nothing. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. BEING RE-MADE (BL-662, Ben 2026-08-28): the lens keeps the name Scarcity, is re-cut to tint MARKETS, takes the retired Opportunity lens's glyph, and will route to a new Market-ledger sub-view. Until that re-cut, the lens is the per-market shortfall field described above. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
 
 **Reason to select.** Where did demand outrun supply for a chosen good last tick? The inverse of the Resource lens — gaps, not concentrations. Pick a good you can produce and find the hot markets: that is where to sell into or build supply for.
 
-### `lens.supply` — Minimap lens strip — Solar rung slot 1 and Circumplanetary rung slot 3 — the two-parallel-lines glyph (icons::supply).
+### `lens.supply` — Minimap lens strip — Circumplanetary rung slot 3 and Solar rung slot 3 — the two-parallel-lines glyph (icons::supply).
 
 **Press.** Single left-click on the Supply glyph in the lens strip, or cycle with L / Shift+L.
 
 **Valid when:**
 - The one genuinely multi-rung lens: surfaces on all three canvases (its glyph sits on the Solar and Circumplanetary strips).
-- Shows player convoys only; nothing renders if no player convoy is in transit.
+- Shows the player's convoys only; with none in flight the space rungs' caption says so.
 - Re-clicking while active clears the lens (see lens.clear); the keyboard cycle (L / Shift+L) also reaches it from any rung.
 
-**Expected output.** Solar: a route line per player convoy currently in transit between bodies. Circumplanetary: a convoy-count badge beside each body's label. Planetary: a convoy glyph on the active body's tiles while a player convoy touches them. Lines and badges use a single neutral logistics hue — flow, not ownership. Tiles are not re-tinted; supply annotates, it does not re-skin terrain. The throughput scale-key is still owed. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
+**Expected output.** Solar: a route line per player convoy in transit between bodies, with a dot at its share of the way. Circumplanetary: a convoy-count badge beside each body's label. On both space rungs, every player space convoy (a Hauler carrying a trade): the lane it flies between its home low orbit and its destination's, a chevron toward where it goes (fainter flying home empty), and its fleet mark ringed with a cargo tag. On the Circumplanetary and Solar rungs every space lens also names what it shows in a caption at the canvas's left edge, saying so honestly when there is nothing (LENSES.md § The space rungs' answers). Planetary: a convoy glyph on the active body's tiles while a player convoy touches them. Lines and badges use a single neutral logistics hue — flow, not ownership. Tiles are not re-tinted; supply annotates, it does not re-skin terrain. The throughput scale-key is still owed. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
 
 **Reason to select.** Where are my goods moving right now? Verify dispatched convoys are actually in flight and see the live shape of your logistics — the in-motion read; the standing lanes they carve belong to the Supply-routes lens.
 
-### `lens.supply_routes` — Minimap lens strip, Solar rung, slot 3 — the lane-graph glyph (icons::supply_routes): three nodes joined by edges of unequal weight.
+### `lens.supply_routes` — Minimap lens strip, Solar rung, slot 5 — the lane-graph glyph (icons::supply_routes): three nodes joined by edges of unequal weight.
 
 **Press.** Single left-click on the Supply-routes glyph in the lens strip, or cycle with L / Shift+L.
 
 **Valid when:**
 - In-game on a canvas.
-- Planetary key only (the specified Solar aggregated-graph render is owed); player routes only. Its glyph is on the Solar strip.
+- Solar lane graph and the Planetary key (keyboard cycle only); player routes only. Not on the Circumplanetary strip.
 - Re-clicking while active clears the lens (see lens.clear); the keyboard cycle (L / Shift+L) also reaches it from any rung.
 
-**Expected output.** No tile re-skin. A lane-list key: one row per standing trade lane touching the active body (one entry per body pair), with a log-scaled thickness bar from that lane's cumulative convoy count (a single completion reads as a thin sliver; heavy repeat traffic saturates rather than growing linearly) and the same recency-tier colouring as Reach. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
+**Expected output.** Solar: every standing lane of the player's as a line weighted by its convoys (log-scaled, capped), fresh lanes blue, cold ones grey, the convoy count tagged at the midpoint, over the always-on corridors; a caption counts the lanes or says there are none yet. No tile re-skin. A lane-list key: one row per standing trade lane touching the active body (one entry per body pair), with a log-scaled thickness bar from that lane's cumulative convoy count (a single completion reads as a thin sliver; heavy repeat traffic saturates rather than growing linearly) and the same recency-tier colouring as Reach. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.
 
 **Reason to select.** Which standing lanes carry my economy, and how heavily? The aggregate counterpart to Supply's in-flight convoys: the carved trade lanes and their traffic weight, for judging which routes are load-bearing and which are vestigial.
 
@@ -3461,19 +3438,19 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** Detach part of an army to hold other ground.
 
-### `ledger.military_theatre_tab` — Military ledger (nav rail slot 7), Recruit and Design tabs: the row of theatre tabs under them, 'Land N', 'Air N' and 'Sea N', and under Design a fourth, 'Space N' - each names its theatre and counts its rows (Recruit Land: the land types shown; Recruit Air and Design Air: the six air classes; Design Land: the seven land classes; Sea: 0; Design Space: the five hulls). The active one is lit.
+### `ledger.military_theatre_tab` — Military ledger (nav rail slot 7), Recruit and Design tabs: the row of theatre tabs under them, 'Land N', 'Air N', 'Sea N' and 'Space N' - each names its theatre and counts its rows (Recruit Land: the land types shown; Recruit Air and Design Air: the six air classes; Design Land: the seven land classes; Sea: the four ship classes; Space: the five hulls). The active one is lit.
 
 **Press.** Click a theatre tab. A SELECTOR, not a toggle (ledgers/military.md § Grouped by theatre, Ben 2026-11-02): re-pressing the active tab does nothing. Each of Recruit and Design keeps its own theatre; Land by default.
 
 | Arg | Type | Meaning |
 |---|---|---|
 | `tab` | `0 Recruit, 1 Design` | The tab the theatre row sits under. |
-| `theatre` | `0 Land, 1 Air, 2 Sea, 3 Space (Design only)` | The theatre tab pressed. |
+| `theatre` | `0 Land, 1 Air, 2 Sea, 3 Space` | The theatre tab pressed. |
 
 **Valid when:**
 - The Military ledger is open (nav rail slot 7).
 
-**Expected output.** The view lists that theatre alone. Recruit's Land holds the military-base picker, the land roster and the muster queue; Recruit's Air holds the airbase picker, the six air rows and the player's wings; Recruit's Sea holds one row per completed port of your nation under a picker (the first chosen; choosing one is a target selection with no other effect), or 'No port', the four ship rows and your ships. Design's Land holds the land classes and the obsolete toggles; Design's Air the six air classes; Design's Sea reads 'Ships are not designed yet.'; Design's Space lists the five space hulls (ledger.military_space_design). No world change.
+**Expected output.** The view lists that theatre alone. Recruit's Land holds the military-base picker, the land roster and the muster queue; Recruit's Air holds the airbase picker, the six air rows and the player's wings; Recruit's Sea holds one row per completed port of your nation under a picker (the first chosen; choosing one is a target selection with no other effect), or 'No port', the four ship rows and your ships; Recruit's Space lists each Launchpad and each station with a Shipyard and the hulls each can raise (ledger.military_space_raise), or 'No Launchpad or Shipyard'. Design's Land holds the land classes and the obsolete toggles; Design's Air the six air classes; Design's Sea the four ship classes; Design's Space lists the five space hulls (ledger.military_space_design). No world change.
 
 **Reason to select.** Work one theatre at a time: the ledger column is narrow, and land and air together are long.
 
@@ -3584,36 +3561,37 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - In-game
 
-**Expected output.** Toggles the Space ledger open in the fold-out column; re-click closes; opening closes any other ledger. No lens on open. Four tabs - Launch (default), Assets, Stations, Crew; re-clicking the ACTIVE tab closes the ledger (toggle rule), another tab is a view change (ledger.space_tab). Under the tabs on every view, the pending line: 'No orders waiting on a signal.' or 'N orders pending - no signal', its tooltip listing each order and the month it is due.
+**Expected output.** Toggles the Space ledger open in the fold-out column; re-click closes; opening closes any other ledger. No lens on open. Five tabs - Launch (default), Assets, Stations, Prospecting, Crew; re-clicking the ACTIVE tab closes the ledger (toggle rule), another tab is a view change (ledger.space_tab).
 
 **Reason to select.** Answers 'what does my nation have in space, and what can it launch next?'.
 
-### `ledger.space_tab` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), the Launch / Assets / Stations / Crew tab strip.
+### `ledger.space_tab` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), the Launch / Assets / Stations / Prospecting / Crew tab strip.
 
 **Press.** Click a tab.
 
 **Valid when:**
 - The Space ledger is open.
 
-**Expected output.** Shows that view. Re-clicking the active tab closes the ledger. LAUNCH: the class picker, the destination picker and the quote (ledger.space_launch). ASSETS: one row per satellite, station core, crewed mission and rover of yours that is not lost - class (and a satellite's role), node, state (in transit with its arrival month / active / decaying), upkeep per month, 'in coverage' or 'no signal', and 'pending - no signal (N)' when an order to it waits. A station row opens the Stations view on that station; a satellite row expands in place (ledger.space_retask). STATIONS: the station picker and the designer (ledger.space_designer_slot). CREW: the astronaut pool, its cap (per running Astronaut Training Centre), the centres built and running, astronauts trained per month (0 at the cap), then each station's crew aboard against crew needed and each crewed mission's crew.
+**Expected output.** Shows that view. Re-clicking the active tab closes the ledger. LAUNCH: the class picker, the destination picker and the quote (ledger.space_launch). ASSETS: one row per satellite, station core, crewed mission and rover of yours that is not lost - class (and a satellite's role), node, state (in transit with its arrival month / active / decaying), upkeep per month, 'in coverage' or 'out of coverage' (coverage is reach only: every order lands at once). A station row selects that station (the Selection band's station element, ledger.selection_station_slot); a satellite row expands in place (ledger.space_retask). STATIONS: the inventory - one row per station you hold, 'Station - <node> (WxH, N modules)'; a row press selects that station and the Selection band manages it (ledger.selection_station_slot). A selector: re-pressing the selected row keeps it selected. PROSPECTING: one row per body the nation has mapped ground on - '<body> - provinces prospected p / n' (or 'nothing prospected yet'), then 'Mapped m / r regions from orbit', 'Found: <goods>' (the goods its prospected provinces hold), then (BL-1815, ledgers/space.md § Prospecting: how, and who) who prospects there and how to start: 'Prospecting: <n rover(s)>, <n Lander(s)> - p provinces every three months' naming the nation's active rovers and landed Landers on the body's surface and their combined rate (read from the prospecting rule, space_effects_params::prospect_provinces_per_quarter per prospector); with none, 'Nothing prospects here.' and what to send - 'Send a rover: Launch view, class Rover, to this body's surface.' and 'Or land a Lander: raise one at a Launchpad (Military ledger, Recruit, Space), then move it to this surface.'; when every mapped province is prospected, 'Prospecting waits for mapping: a Survey satellite at this body, or an Observatory with it in coverage, maps more.'; 'Every province prospected.' when the body is done. Then 'N provinces open to a base' (fully prospected, held by no nation). A row press opens that body's Planetary canvas (a door, not a toggle). CREW: the astronaut pool, its cap (per running Astronaut Training Centre), the centres built and running, astronauts trained per month (0 at the cap), then each station's crew aboard against crew needed and each crewed mission's crew.
 
-**Reason to select.** Move between the four questions the ledger answers.
+**Reason to select.** Move between the five questions the ledger answers.
 
-### `ledger.space_launch` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press.
+### `ledger.space_launch` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the pad selector (BL-1807; drawn when the nation holds two or more working pads), the boost header ('Boost b / cap  (+r a day)': what the chosen pad has banked, its cap and its daily intake; 'Boost - no staffed Launchpad on this body.' without one), the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press.
 
-**Press.** Pick a class (and a role for a satellite), press a destination row, then press Launch.
+**Press.** Pick a pad when the selector shows, pick a class (and a role for a satellite), press a destination row, then press Launch.
 
 | Arg | Type | Meaning |
 |---|---|---|
+| `pad` | `a working Launchpad of the nation's, by its body` | BL-1807 (pad selector; ledgers/space.md § Choosing the pad): with two or more working pads (completed, staffed, not idle), the view heads with one row per pad - '<body> pad - boost b / cap', the home pad first, then ascending body id - and the lit row is the pad the launch rises from. A SELECTOR: re-pressing the lit row does nothing; pressing another switches the origin and clears the chosen destination. Default: the home pad; a chosen pad that stops working falls back to it. One working pad draws no selector. The boost header, the destination rows (their boost, delta-v and days, measured from the chosen pad's surface; that surface is no destination), the quote and the press all follow the chosen pad. |
 | `class` | `Satellite | Station core | Crewed mission | Rover` | The class picker - a selector: re-pressing the active class does nothing. Changing class clears the destination. |
 | `role` | `Comms | Navigation | Observation | Survey` | A satellite's role; a role not researched says so on hover. |
-| `node` | `orbital node` | A destination row: every node the class may go to (space_launch_legal_node), each with its free slots of capacity (a slot-holding class - satellite, station core - lists only nodes with a slot free), and the path's thrust cost and days from the home surface. Pressing the chosen row again un-chooses it. |
+| `node` | `orbital node` | A destination row: every node the class may go to (space_launch_legal_node), each with its free slots of capacity (a slot-holding class - satellite, station core - lists only nodes with a slot free), the boost a launch there needs (plain when the chosen pad holds it; greyed with '~n d' when short, its hover 'Needs N boost; the pad holds B - ready in ~n days at full intake'), and the path's thrust cost and days from the chosen pad's surface. Pressing the chosen row again un-chooses it. |
 
 **Valid when:**
 - A destination is chosen (Launch is disabled with 'Choose a destination first.' otherwise).
-- The quote (quote_space_launch; for a station core also quote_found_station) is clear. A refused quote disables Launch and prints the refusal beside it, in the seam's own reasons: not researched (Rocketry or the payload's key), no staffed Launchpad on the home body, every slot at the node held, no path, the home shelf cannot fill the goods, the treasury cannot pay, or for a core not enough astronauts.
+- The quote (quote_space_launch; for a station core also quote_found_station) is clear. A refused quote disables Launch and prints the refusal beside it, in the seam's own reasons: not researched (Rocketry or the payload's key), no staffed Launchpad on the body it launches from, every slot at the node held, no path, the home shelf cannot fill the goods, the treasury cannot pay, or for a core not enough astronauts. A pad short of boost refuses with what it holds, what the launch needs and the wait: 'The launchpad holds B of the N boost this launch needs: ready in ~n days at full intake.' (the wait assumes the pad's full daily intake; a short shelf or treasury slows it).
 
-**Expected output.** The quote above the press: the whole cost; the boost the launch spends against what the home pad has banked; launch and thrust credits; travel in months and days; for a station core the crew drawn. Launch issues gameplay.space_launch (satellite, crewed mission, rover) or gameplay.space_found_station (station core). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** The quote above the press: the whole cost; the boost the launch spends against what the chosen pad has banked; launch and thrust credits; travel in months and days; for a station core the crew drawn. Launch issues, with from_body = the chosen pad's body, gameplay.space_launch (satellite, crewed mission, rover) or gameplay.space_found_station (station core). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Put a satellite, a station core, a crew or a rover into space, knowing its price first.
 
@@ -3628,63 +3606,64 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - The role is not the satellite's own (disabled: 'It already holds this role.') and its key is held (disabled: 'Not researched yet.').
 
-**Expected output.** Issues gameplay.space_retask_satellite. Outside comms coverage it waits a month as a pending order and the row shows 'pending - no signal'. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_retask_satellite. It lands at once, in coverage or out (signal delay is retired, NR-1284). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Give a satellite the job its node needs now.
 
-### `ledger.space_designer_slot` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view: the station picker and the designer grid - 5x3, 7x5 or 9x7 slots drawn as they are, the core ('Core') at the centre, each fitted module by its short tag, edge slots outlined, a module stopped by a shortfall outlined red, an edge-only module off the edge outlined amber; the budgets above it (Power, Crew room, Life support, Crew, each supply / demand, red when short).
+### `ledger.selection_station_slot` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The grid: 5x3, 7x5 or 9x7 slots drawn as they are, each sized to fit the column, the core ('Core') at the centre, each fitted module by its short tag (where the cell is wide enough), edge slots outlined, a module stopped by a shortfall outlined red, an edge-only module off the edge outlined amber. The budgets in the centre column: Power, Crew room, Life support, Crew, each supply / demand, red when short.
 
-**Press.** Pick a station row (a selector), then click a grid slot. Click the picked slot again to un-pick it.
+**Press.** Click a grid slot. Click the picked slot again to un-pick it.
 
 | Arg | Type | Meaning |
 |---|---|---|
 | `slot` | `grid slot` | row * width + col; the core's centre slot does nothing. |
 
 **Valid when:**
-- You hold a station (the view says to launch a core otherwise).
+- The selected station is yours (a rival's opens incognito: no levers).
+- Not spectating (a spectator sees the station without levers).
 
-**Expected output.** An EMPTY slot lists the module kinds research has unlocked, each with its power, crew, life support, room, launch cost and whether it is edge-only (ledger.space_fit_module). A FILLED slot offers Remove and Move (ledger.space_remove_module, ledger.space_move_module). Hovering a slot names its module and state (working, stopped - a budget falls short, idle - needs an edge slot, refitting, in transit) and whether it is an edge slot.
+**Expected output.** An EMPTY slot reads 'Slot N: choose a module' over the module list, whose rows are now live (ledger.selection_station_fit_module). A FILLED slot reads its module's name with Remove and Move (ledger.selection_station_remove_module, ledger.selection_station_move_module). With nothing picked the list reads 'Press a slot to fit, remove or move.' and its rows are greyed. Hovering a slot names its module and state (working, stopped - a budget falls short, idle - needs an edge slot, refitting, in transit) and whether it is an edge slot.
 
 **Reason to select.** See the station as it is and choose what goes where.
 
-### `ledger.space_fit_module` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, an empty slot picked: the module list.
+### `ledger.selection_station_fit_module` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The right column's module list: every module research has unlocked, one row each with its power, crew, life support and room, and its boost and credit quote; the list heads with the module launch's boost need.
 
-**Press.** Click a module's name.
+**Press.** Pick an empty slot (ledger.selection_station_slot), then click a module's name.
 
 | Arg | Type | Meaning |
 |---|---|---|
 | `module` | `station_module_kind` | The row pressed; only researched kinds are listed. |
 
 **Valid when:**
-- Disabled with its reason on hover: 'Needs an edge slot.' (Dock, Shipyard on an inner slot), 'Not enough astronauts to crew it.', or the module launch's refusal.
+- Disabled with its reason on hover: 'Press an empty slot first.', 'Needs an edge slot.' (Dock, Shipyard on an inner slot), 'Not enough astronauts to crew it.', or the module launch's refusal - a pad short of boost says what it holds, what the launch needs and 'ready in ~n days at full intake'. The list heads with 'Needs N boost; B banked', greyed with the wait when short.
 
-**Expected output.** Issues gameplay.space_fit_module. The module launches to the station's node and takes the slot; it counts in the budgets once it arrives. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_fit_module. The module launches to the station's node and takes the slot; it counts in the budgets once it arrives. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Give a station power, crew room, research, a dock - whatever its role needs.
 
-### `ledger.space_remove_module` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, a filled slot picked: Remove.
+### `ledger.selection_station_remove_module` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). A filled slot picked: Remove, beside the module's name at the head of the right column.
 
 **Press.** Click Remove.
 
 **Valid when:**
 - A module (not the core) is in the picked slot.
 
-**Expected output.** Issues gameplay.space_remove_module: the slot frees, nothing is refunded. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_remove_module: the slot frees, nothing is refunded. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Free a slot for a module the station needs more.
 
-### `ledger.space_move_module` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, a filled slot picked: Move, then an empty slot.
+### `ledger.selection_station_move_module` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). A filled slot picked: Move, beside Remove at the head of the right column, then an empty grid slot.
 
 **Press.** Click Move (it reads 'Moving - press an empty slot'; click it again to disarm), then click an empty grid slot.
 
 **Valid when:**
 - The module has arrived.
 
-**Expected output.** Issues gameplay.space_refit_module from the picked slot to the pressed one: a launch-free refit, working again three months later. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_refit_module from the picked slot to the pressed one: a launch-free refit, working again three months later. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Put an edge module back on the edge after an upgrade, or rearrange a station.
 
-### `ledger.space_save_template` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, Templates: the name field and 'Save layout'.
+### `ledger.selection_station_save_template` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The template row, top left: the name field and 'Save layout'.
 
 **Press.** Type a name, then click Save layout.
 
@@ -3695,29 +3674,29 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - A name is typed (Save is disabled with 'Name the template first.' otherwise).
 
-**Expected output.** Issues gameplay.space_save_template with the station's current layout (each slot's module kind, the centre empty) at its grid size. The template appears in the list below. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_save_template with the station's current layout (each slot's module kind, the centre empty) at its grid size. The template appears on the template row as 'Apply <name>' with its 'x' (delete). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Keep a working layout to repeat on the next station.
 
-### `ledger.space_apply_template` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view, Templates: a saved template's Apply and Delete presses.
+### `ledger.selection_station_apply_template` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The template row, top left: each saved template's 'Apply <name>' and its 'x' (delete); hovering Apply gives the template's grid size and module count.
 
-**Press.** Click Apply (or Delete) beside a template.
+**Press.** Click 'Apply <name>' (or its 'x' to delete it).
 
 **Valid when:**
 - The template is yours.
 
-**Expected output.** Apply issues gameplay.space_apply_template on the shown station: a launch per slot not yet filled to match; the message says how many launched and how many were skipped. Delete issues gameplay.space_delete_template. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Apply issues gameplay.space_apply_template on the selected station: a launch per slot not yet filled to match; the message says how many launched and how many were skipped. Delete issues gameplay.space_delete_template. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Fit a station to a known layout in one press.
 
-### `ledger.space_upgrade` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Stations view: 'Upgrade to 7x5' / 'Upgrade to 9x7' with the truss launch's cost.
+### `ledger.selection_station_upgrade` — Selection band, the station element (SELECTION.md § The station element): select your station - press its mark on the Circumplanetary canvas, or its row in the Space ledger's Stations view - and the band shows it in three columns: the template row over the grid (left), the budgets, node, upkeep and Upgrade (centre), the module list (right). The centre column, under the budgets, node and upkeep: 'Upgrade to 7x5' / 'Upgrade to 9x7' with the truss launch's cost.
 
 **Press.** Click Upgrade.
 
 **Valid when:**
-- The grid is not at its largest; the upgrade's key is held ('Not researched yet.'); the truss launch's quote is clear (its refusal on hover).
+- The grid is not at its largest; the upgrade's key is held ('Not researched yet.'); the truss launch's quote is clear (its refusal on hover; a pad short of boost says what it holds, what the launch needs and 'ready in ~n days at full intake'). Under the press: 'Needs N boost; B banked', greyed with the wait when short.
 
-**Expected output.** Issues gameplay.space_upgrade_station: the grid grows one ring, the core still central and every module keeping its place; an edge module no longer on the edge goes idle. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.', '<verb>: pending - no signal. It waits a month.', or '<verb>: refused - <why>').
+**Expected output.** Issues gameplay.space_upgrade_station: the grid grows one ring, the core still central and every module keeping its place; an edge module no longer on the edge goes idle. The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the message line at the foot of the element's centre column, and the Space ledger's under its tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Room for more modules.
 
@@ -4037,22 +4016,61 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** See how each goal stands and go to it.
 
-### `ledger.military_space_design` — Military ledger (nav rail slot 7), Design tab, Space theatre: one row per hull class - Hauler, Lander, Tug, Frigate, Cruiser - with its live design's delta-v, cargo, firepower, armour and hull points, or 'No live design' (the Cruiser 'built at a Shipyard only').
+### `ledger.military_space_design` — Military ledger (nav rail slot 7), Design tab, Space theatre: one LINE per hull class - Hauler, Lander, Tug, Frigate, Cruiser - reading the hull and its saved design's name when it has one ('Frigate: Lancer'); a hull with no saved design is dimmed. The design's delta-v, cargo, firepower, armour and hull points (or 'No saved design', the Cruiser 'built at a Shipyard only') are the row's HOVER, not a second line (BL-1819). Under the rows, 'Obsolete designs': a checkbox per hull with a saved design, labelled with its title.
 
-**Press.** Press a hull row: a TOGGLE that expands it in place to a picker per slot (Drive, Tanks, and the hull's payload: Armament, Armour, Bay or Debris arm; items not yet researched are greyed) and a Save design press; pressing the open row folds it. Save design queues set_unit_design through apply_space_command (verb 11, cls = the hull, design = an item per slot).
+**Press.** Press a hull row: a TOGGLE that opens the space design canvas on that hull (ledger.space_design_canvas); pressing the row of the hull the canvas is open on closes it. Tick or untick an Obsolete designs checkbox: queues gameplay.space_set_design_obsolete for that hull (a spectator's checkboxes are disabled).
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull designed. |
-| `design` | `an item id per slot kind` | Every slot the hull has must hold an item that fits it. |
+| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull the canvas opens on. |
+| `obsolete` | `bool, per hull with a saved design` | BL-1819: the checkbox's new state - ticked marks the design obsolete (Recruit's Space tab hides it behind 'Show obsolete (n)'), unticked makes it live again. It refuses nothing: an obsolete design can still be raised when shown. |
 
 **Valid when:**
 - The Military ledger is open on Design, Space theatre.
-- Save: every slot filled, and the nation holds the hull's key and every item's key (refused whole otherwise: rejected_tech_locked).
 
-**Expected output.** The hull's live design is the drafted one: units raised from now on take it (a unit keeps the design it was raised to). The row's figures update.
+**Expected output.** A row press: the canvas region shows the space design canvas on that hull; the ledger stays open beside it; no world change. A checkbox press: the design's obsolete mark flips through the space seam, and the Recruit Space tab hides or shows its rows.
 
-**Reason to select.** Trade reach against payload and armour before raising a ship.
+**Reason to select.** Open a hull's design to trade reach against payload and armour before raising a ship.
+
+### `ledger.space_design_canvas` — The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row or a Recruit Space row's Design press. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node.
+
+**Press.** Press a slot box: a TOGGLE that opens that slot's module list (the lit box folds it). Press a module row: fits it in the hull's draft (a one-of-n selector; the fitted row does nothing; a module not researched is disabled and names the node that opens it). Hover a module row: the stats strip previews the design with it fitted. Type in the name field: the design's name (at most 32 characters; blank = no name, the design reads as its hull). Save design queues set_unit_design through apply_space_command (verb 13, cls = the hull, design = an item per slot, name = the field's text; a name over 32 bytes or with a control byte is rejected_invalid). Revert drops the hull's draft and the edited name. The return control, Escape, the opening press again, or closing the Military ledger closes the canvas.
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `name` | `text, at most 32 bytes` | BL-1819: the design's name, given at Save. Editing it is a change Save commits (Save enables on a name change alone); Revert restores the saved name. |
+| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull the canvas shows. |
+| `slot` | `0 Drive, 1 Tanks, 2 Armament, 3 Armour, 4 Bay, 5 Debris arm` | The slot box pressed; only the hull's own slots are drawn. |
+| `module` | `a catalogue item id that fits the slot and the hull` | The module row pressed. |
+
+**Valid when:**
+- The canvas is open (a Design Space row, or a Recruit Space row's Design press).
+- A module row: the nation holds the module's research key; a spectator picks nothing.
+- Save design: every slot holds a module, the nation holds the hull's key and every module's key, and the draft or the name differs from the saved design (refused whole otherwise: rejected_tech_locked / rejected_invalid). Disabled with its reason as the tooltip.
+
+**Expected output.** A pick changes the hull's draft only: the slot box names the new module and is marked changed, and the stats strip reads the draft. Save makes the draft the hull's one saved design, under the field's name (the Design Space row and the Recruit Space row then read 'Hull: Name'): units raised from now take it; a unit keeps the design it was raised to. The seam's answer shows under Save. Leaving the canvas keeps the draft for the session.
+
+**Reason to select.** Trade reach against payload and armour before raising a ship: read the delta-v empty and laden as the parts change.
+
+### `ledger.military_space_raise` — Military ledger (nav rail slot 7), Recruit tab, Space theatre: a heading per place a space unit is raised - 'Launchpad - <place>, <body>' with 'Boost banked N', then 'Station - <node>' with 'Shipyard: N of M working' - and under each a row per hull it can raise (a pad: Hauler, Lander, Tug, Frigate; a Shipyard: all five), each with a Design press, a Raise press, the cost and the boost against the pad's bank (a pad) or the propellant off the home shelf (a Shipyard), and the reason when Raise is greyed. 'No Launchpad or Shipyard' when there is none. BL-1819: a row reads its design's title ('Frigate: Lancer'); a 'Show obsolete (n)' checkbox heads the tab, n = hulls whose design is marked obsolete; unticked (the default), an obsolete design's rows are hidden; ticked, they show dimmed as '<title> (obsolete)' and can still be raised.
+
+**Press.** Press Raise on a row: queues raise_unit through apply_space_command (verb 14, cls = the hull; at a pad node_body = the pad's body; at a Shipyard subject = the station). Hover Raise: what the raise buys off the shelf (kit goods, a full tank of propellant) and the crew it draws, or why it is off. Press Design: a TOGGLE opening the space design canvas on that hull (ledger.space_design_canvas).
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `site` | `a Launchpad building id or a station id` | The heading the row sits under. |
+| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull raised. |
+
+**Valid when:**
+- The Military ledger is open on Recruit, Space theatre.
+- The hull has a saved design and the nation holds its research and every module's (else 'No saved design' / 'Not researched: <node>').
+- A pad: the hull launches from a surface; the pad is the body's working (staffed, not idled) pad; the body is not blockaded; the pad has banked the climb's boost.
+- A Shipyard: at least one of the station's Shipyards is working.
+- The shelf sells the kit and a full tank (a pad: the pad's market; a Shipyard: the home shelf), the treasury pays, and the astronaut pool holds the crew. Each failing check greys Raise with its reason.
+
+**Expected output.** The unit is raised to the hull's saved design: at a pad, idle in the body's low orbit with a full tank, the climb's boost spent off the pad; at a Shipyard, docked at the station. The kit and the tank are bought off the shelf, the crew drawn from the pool. The tab's result line reads 'Raise: done.'; a refusal is the pressed row's Raise tooltip.
+
+**Reason to select.** Put a hauler, lander, tug or warship into space where it is cheapest to raise: a moon's pad climbs for a fraction of the home world's boost.
 
 ### `ledger.military_sea_raise` — Military ledger, Recruit, Sea tab: one row per ship type with its price and a Raise press, under the port picker.
 
@@ -4433,6 +4451,17 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Expected output.** Opens the New World wizard on its setup round alone (STARTUP.md section Rounds, Ben 2026-10-13): the nation targets and the abundance, which the main menu no longer carries. The seed is drawn hidden (no entry, Roll or Copy; Ben, 2026-10-15). The setup round's Begin then builds the world straight through with no other wizard round drawn: the loading bar (app_screen::building) while the cold build runs (make_hard_coded_world, then finish_campaign_world, the same calls the wizard's Begin makes), then the nation selection screen (app_screen::choosing_seat), where the player picks a major nation. The same settings give the same world the wizard would have built. Back on that round returns to the menu.
 
 **Reason to select.** To start play on chosen settings without walking the wizard's rounds; the seat is still chosen.
+
+### `chrome.menu_system_size` — Main menu, New World section, the System size row above New Game
+
+**Press.** Click Compact, Standard or Expansive.
+
+**Valid when:**
+- App is on the main menu screen.
+
+**Expected output.** Selects the system size the next New Game builds (Standard is selected when the menu opens; PLANETOLOGY.md section The system's size). Compact is the reference system (5 bodies, 4 with ground); Standard adds a cold outer rock and its moon, two more notable asteroids and a gas giant with two landable moons (12 bodies, 10 with ground); Expansive adds two more asteroids, a second gas giant with three moons and an ice giant with one (20 bodies, 16 with ground). The hover names each preset's body count. The preset fixes how many bodies of each class there are; the seed rolls what they are. Gas and ice giants are orbit-only: they carry orbits, slots and moons, and no ground.
+
+**Reason to select.** A larger system gives more ground and more of space to reach for a longer campaign, at the cost of generation time; Compact is the quickest world.
 
 ### `chrome.menu_load` — Main menu, primary button column, between New Game and Quit
 

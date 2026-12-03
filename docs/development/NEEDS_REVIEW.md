@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*142 entries — 78 open, 64 resolved.*
+*161 entries — 91 open, 70 resolved.*
 
 ---
 
@@ -883,6 +883,97 @@ Over 16 seeds x 20 quarters the pass found a short army 31 times and laid 2 chai
 > **Recommendation:** Accept; read the urban shape in a 16-seed sweep before tuning the prices.
 
 *Files: `scripts/economy.lua`, `src/world/construction.cpp`, `src/world/corp_ai.cpp`, `src/world/city_names.cpp`*
+
+### NR-1287 — Partition C runs at a body's first prospect, not at its first base
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1798 (prospecting rework) made the province the prospecting unit, so a body must have provinces before anyone can prospect it. The lane partitions a body at its first prospect, and NATIONS.md § Off-world bases now says so. The first base still claims only its own province; the rest stay neutral.
+
+**Why it matters.** Your ruling said 'the first base claims its province'. The claim rule is unchanged; only when the partition is drawn moved earlier. Overturn if you wanted no provinces drawn before a base lands.
+
+### NR-1288 — Space assets orbit at 8 / 20 / 40 days a turn
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1795 (space assets orbit): a low orbit turns once in 8 days, a high orbit in 20, an L-point halo (26 px round the diamond) in 40; each node starts at its own fixed angle. At 1x speed a low orbit turns in about 48 s.
+
+**Why it matters.** Picked by the lane, not ruled. Easy to retune in circum_nodes.cpp if it reads too fast or too slow in the click-through.
+
+### NR-1289 — Every space lens draws an on-canvas caption counting what it drew
+*novel-work · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1796 (space lenses rework) added a caption at the canvas's left edge for every space lens: what it drew, or that there is nothing. A press always changes the canvas, even with no data. Written into LENSES.md § The space rungs' answers.
+
+**Why it matters.** A new on-canvas element that no doc owned before. It answers your 'I can't see any change' directly, but it is chrome the Planetary lenses do not have.
+
+### NR-1290 — Space upkeep booking added a saved field and a save section (space_unbooked, v107)
+*novel-work · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1802 (space upkeep booked) books four space charges into upkeep_unbooked and also into a new nation field space_unbooked, saved as a v107 section, so the overview's Space segment is exact. The hover's split by class is derived from live state, so a ship lost mid-month shows its paid upkeep under 'Rations and depot propellant' (the total stays exact).
+
+**Why it matters.** Scope grew from 'book three charges' to a persistent field. Keep it, or drop the field and show the Space segment as asset upkeep only.
+
+### NR-1291 — A space fleet has no Merge or Split off
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1794 (fleet selection element): a space fleet is one owner's units at one node, never stored, so there is nothing to merge or split. Moving the ticked ships splits them off. SELECTION.md § The space-unit element now says so; the ruled layout had listed Merge and Split off in the header.
+
+**Why it matters.** Departs from the army frame you picked. Raise it if you want stored space fleets.
+
+### NR-1292 — The rival AI founds an off-world base only on a fully prospected province
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1798 (prospecting rework) applied 'bases only on surveyed ground' to rival nations too (nation_ai.cpp's site filter). Rival bases therefore land later than before.
+
+**Why it matters.** The same rule for everyone is the default, but it slows the rivals' space expansion; overturn to let rivals skip it.
+
+### NR-1293 — Expansive is 20 bodies and +64k tiles, not the estimated ~18 and +110k
+*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+The size caps (outer rock <= half home, giant moon <= a third) give Standard 12 bodies / +31k tiles and Expansive 20 / 16 landable / +64k. PLANETOLOGY.md's table now states the measured figures. Gen time at seed 0 (machine loaded): Compact ~14.6 s, Standard ~15.4 s, Expansive ~16.0 s.
+
+**Why it matters.** If you want Expansive to feel bigger, the lever is the caps (larger moons) rather than more bodies; costs bake and generation time.
+
+### NR-1294 — Code-built worlds default to Compact; only the New Game menu defaults to Standard
+*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+world_params::body_count became system_size (same save slot, 0/1/2; other values refused). Harnesses and goldens build Compact; scripts that press New Game build Standard.
+
+**Why it matters.** Keeps every digest and golden stable; overturn if harnesses should exercise Standard by default.
+
+### NR-1295 — Off-world provinces: seed spacing 5, target 22, cap 44 on every non-home body
+*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+BL-1821 (off-world province size): measured off-world mean 26.5 vs home 27.0 (6 seeds 26.4 vs 25.6). The moon goes from 443 to 148 provinces. province_partition_harness rows P5a, P5a2, D1, D1a rewritten from the old small-province band. Old saves keep their own partition; prospected ids not in a loaded partition are dropped, not remapped.
+
+**Why it matters.** A contract change on a harness: rows asserted the old band.
+
+### NR-1296 — Gas and ice giants: two body types with no grid, and a system_composition module
+*novel-work · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+Giants run no planetology chain, roll only orbit and mass (gas 60-320, ice 12-18 Earth masses), carry 24 low-orbit and 4 high-orbit slots, have no surface node (launch, move and descend refuse: 'has no surface: a giant is orbit-only'). No doc owned a gridless body before; PLANETOLOGY.md § The system's size and SPACE_ASSETS.md now do.
+
+**Why it matters.** New scope: giants are orbit-only places; anything later that wants giant mining (atmospheric skimming) is new design.
+
+### NR-1297 — Any working pad can launch: the launch path takes a launch body
+*novel-work · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
+
+BL-1807 (pad boost selector) reached past the UI: launch, station launch and station founding take from_body; a moon pad's launch to its parent counts as the moon tier. Station module and upgrade launches stay on the home pad. The selector draws only with 2+ working pads.
+
+**Why it matters.** Moon-pad launch rules were not designed before; a Lander's greyed Embark still says 'no staffed Launchpad of yours on your home body' - should it name the pad's body?
+
+### NR-1298 — Space designs carry a name and an Obsolete mark (save v109)
+*novel-work · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
+
+BL-1819 (space designer tidy): names up to 32 bytes; Obsolete only hides the design from the player's Recruit list (land idiom), no AI change. New verb gameplay.space_set_design_obsolete; trailing save section space_design_labels at v109, v108 loads. 'Second header' read as the hull picker, 'second row' as the figures line (now in the row's hover).
+
+**Why it matters.** Overturn if you meant a different header or row.
+
+### NR-1299 — Right-clicking a body sends ships to its low orbit, or its surface when all are Landers
+*decision · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
+
+BL-1813 (right-click move): same budget check as Confirm move, sent with no preview; right-clicking a fleet or asset mark issues nothing; a refusal shows as a tooltip.
+
+**Why it matters.** A preview or a confirm step would be safer; this is the faster read.
 
 ---
 
@@ -1856,4 +1947,58 @@ A unit in the surf of a contested landing takes no march, so it cannot break off
 > **RESOLVED.** Ben, 2026-11-25: "Yes, re-pin". The 5% share stands; seeds 2, 17 and 31 re-pinned, 16/16 pass.
 
 *Files: `src/world/economy_system.hpp`, `tools/verify/player_seed_sweep.cpp`*
+
+### NR-1281 — Station selection element: which layout?
+*question · raised 2026-12-02 · from BL-1792 (space playtest, 2026-12-02)*
+
+BL-1792 (station selection element). Proposals A/B/C are in the closing message of the 2026-12-02 session and the sprint 70 notes. Templates top left, grid below and the module list right are Ben's; the open choices are the element's height, whether the grid draws to scale, and where crew, power and life support read.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+> **RESOLVED.** Ben, 2026-12-02: A - band height, three columns (templates over grid / budgets / module list). Written into SELECTION.md § The station element.
+
+### NR-1282 — Fleet selection element: which proposal?
+*question · raised 2026-12-02 · from BL-1794 (space playtest, 2026-12-02)*
+
+BL-1794 (fleet selection element), modelled on the land army element. Proposals A/B/C are in the closing message of the 2026-12-02 session.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+> **RESOLVED.** Ben, 2026-12-02: B - the army group frame with an orders column. Written into SELECTION.md § The space-unit element.
+
+### NR-1283 — How is a moon partitioned as bases appear?
+*question · raised 2026-12-02 · from BL-1797 (space playtest, 2026-12-02)*
+
+BL-1797 (moon base siting). Options: (A) the moon is pre-partitioned into provinces at generation like any body, and a base claims the province it stands in; (B) a base claims a radius of tiles that grows with the base, provinces drawn only around bases; (C) the first base claims the province, later bases of other nations claim others, unclaimed provinces stay neutral and prospectable.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+> **RESOLVED.** Ben, 2026-12-02: C - the first base claims its province, the rest stay neutral and prospectable. Written into NATIONS.md § Off-world bases.
+
+### NR-1284 — Signal delay: keep, cut or retire?
+*question · raised 2026-12-02 · from BL-1801 (space playtest, 2026-12-02)*
+
+BL-1801 (signal delay call). SPACE_ASSETS.md § Signal delay: an order to an asset outside comms coverage (home orbits, a Comms satellite's body, a relay's node and neighbours) waits one month, and research, observation and survey data earned out of coverage wait for a signal. Ben, 2026-12-02: 'I don't think we should have distant assets lag.' Options: (A) retire it whole, Comms satellites and the relay keep another job (B) keep only the data half: orders are instant, data waits for coverage (C) keep it.
+
+**Why it matters.** Gates a sprint 70 item: the work waits on this call.
+
+> **RESOLVED.** Ben, 2026-12-02: retire it whole. SPACE_ASSETS.md § Comms coverage keeps coverage as reach only (Observatory mapping, the Comms fog lift); no order or data waits.
+
+### NR-1285 — The station element puts levers on the Selection centre
+*question · raised 2026-12-02 · from BL-1792 (station selection element), space playtest 2026-12-02*
+
+SELECTION.md § The centre presents; it does not operate (Ben, 2026-08-29) keeps levers off the Selection centre. Ben 2026-12-02 moved station management (templates, grid, module list) into the Selection element, which is all levers. The docs now say the older ruling gives way for the station element, newest-dated winning. Confirm, or say where the levers should sit (e.g. a fold-out from the element).
+
+**Why it matters.** Sets whether the 08-29 rule is narrowed for stations only or retired; BL-1794 (fleet selection element) will ask the same question.
+
+> **RESOLVED.** Ben, 2026-12-02: retire the rule. SELECTION.md § The centre may operate.
+
+### NR-1286 — The ring-2 Frigate cannot reach the home moon: inflate the chemical drive, or cheapen the orbital paths?
+*question · raised 2026-12-02 · from BL-1789 (space reach budget), census tools/verify/space_reach_census.cpp over the 16 library seeds*
+
+Shipped: home low orbit to moon low orbit costs 8.37-9.88; the ring-2 Frigate holds 5.71, so 0/16 seeds (ring-2 Hauler also 0/16). Ring-3 kit (nuclear thermal) reaches 16/16. (A) drive.chemical exhaust 10 -> 18: Frigate 16/16, smallest blast radius, but the nuclear drive lead falls from 2x to 1.1x and its ring-3 node is nearly worthless (raise nuclear to 36 to keep 2x). (B) orbital_graph low_high_fraction 0.40 -> 0.20 and high_lagrange_fraction 0.25 -> 0.15: Frigate 16/16 and the ring-4 Lander gets home empty 16/16; brings the moon transfer to ~0.40 of a climb (real-world ~0.43, shipped 0.71); every non-climb path gets cheaper (satellite launches to high orbit, convoys, rival AI), digests likely move. Census lane leans B. Also: no laden Lander and no laden ring-2 Hauler gets home without a refuel - intended?
+
+**Why it matters.** Until this is ruled, a Frigate is an Earth-orbit ship only for a whole ring of the tree.
+
+> **RESOLVED.** Ben, 2026-12-02: A - drive.chemical exhaust 10 -> 18. The nuclear drive stays at its figure.
 

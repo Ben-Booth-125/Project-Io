@@ -932,7 +932,70 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// escrow finite and non-negative. Refused whole otherwise. v104 is a STRICT PREFIX of v105
 /// and is read too (`k_world_save_version_pre_build_queue`), as a world with no order
 /// queued (v103 and older as well).
-inline constexpr uint32_t world_save_version = 105;
+/// **106 (BL-1801; SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284) - SIGNAL
+/// DELAY IS RETIRED.** No section is added or removed: v83's pending-order words (u32
+/// `next_space_order_id`, u32 count) stay in place and are written ZERO, the queue being
+/// gone. Untrusted: a v106 stream with either word non-zero is refused whole. v105 and every
+/// older stream carrying v83's section is read too (`k_world_save_version_pre_signal_retired`):
+/// its pending orders are validated exactly as before and then DROPPED - an order that was
+/// waiting for a signal is not applied on load; the nation reissues it, and it lands at once.
+/// **107 (BL-1802; FINANCE.md § The monthly return) - THE SPACE BOOKS.** Appended last, after
+/// v105's build queue (v106 adds no section), after a u32 count: every nation whose unbooked
+/// upkeep holds a space part (`nation_component::space_unbooked`), ascending id, as (id, f64
+/// space_unbooked) - 12 bytes. Untrusted: ids strictly ascending, each a nation of the stream;
+/// each value finite, positive and never more than that nation's `upkeep_unbooked` (it is a
+/// part of it). Refused whole otherwise. v106 is a STRICT PREFIX of v107 and is read too
+/// (`k_world_save_version_pre_space_books`), as a world whose unbooked upkeep splits out no
+/// space part (v105 and older as well): the return books the same, the overview's Space
+/// segment reads zero until the next month.
+/// **108 (Ben, 2026-12-02; BL-1798 (prospecting rework); DISCOVERY.md § Mapping, then
+/// prospecting) - PROSPECTED PROVINCES.** Prospecting's unit is the province. Appended last,
+/// after v107's space books, after a u32 count equal to the v86 section's: for each survey
+/// knowledge record, in the v86 section's order, (nation, body, u32 n, n x u32 province id) -
+/// the province ids that nation has prospected on that body, strictly ascending, each a
+/// TILE of that body (a province id is one of its tiles; an id an in-play merge retired stays
+/// a tile). Untrusted: refused whole on a count or a key that differs from the v86 section's,
+/// an id out of order, or an id that is no tile of the body. The v86 section keeps its
+/// shape: its region bytes are written DERIVED (a region reads prospected when every tile
+/// of it lies in a prospected province) and read only from an older stream. v107 is a
+/// STRICT PREFIX of v108 and is read too (`k_world_save_version_pre_province_prospects`):
+/// its region bytes convert - a province reads prospected when every tile of it lay in a
+/// prospected region (v106 and older as well).
+/// **109 (Ben, 2026-12-03; BL-1819 (space designer tidy); SPACE_FLEETS.md § A space unit
+/// is raised to a design) - SPACE DESIGN LABELS.** Appended last, after v108's prospected
+/// provinces, after a u32 count: every nation holding a label on a space design
+/// (`world::space_design_labels`), ascending id, as (id, u32 m, m x (u8 hull, u8 obsolete,
+/// u32 len, len bytes name)). Untrusted: ids strictly ascending, each a nation of the stream;
+/// m 1..space_hull_count; hulls strictly ascending, each holding a saved design of that
+/// nation in the stream; obsolete 0 or 1; the name legal (`space_design_name_ok`); no label
+/// at its default (no name and not obsolete). Refused whole otherwise. v108 is a STRICT
+/// PREFIX of v109 and is read too (`k_world_save_version_pre_design_labels`), as a world in
+/// which no design is named or obsolete (v107 and older as well).
+inline constexpr uint32_t world_save_version = 109;
+
+/// BL-1819: the first version carrying the space design labels section (see above).
+inline constexpr uint32_t k_world_save_version_design_labels = 109;
+
+/// BL-1819: v108, a strict prefix of v109.
+inline constexpr uint32_t k_world_save_version_pre_design_labels = k_world_save_version_design_labels - 1;
+
+/// BL-1802: the first version carrying the space-books section (see above).
+inline constexpr uint32_t k_world_save_version_space_books = 107;
+
+/// BL-1802: v106, a strict prefix of v107.
+inline constexpr uint32_t k_world_save_version_pre_space_books = k_world_save_version_space_books - 1;
+
+/// BL-1801: the first version whose v83 order-queue words are always zero (see above).
+inline constexpr uint32_t k_world_save_version_signal_retired = 106;
+
+/// BL-1801: v105, whose v83 section may still carry pending orders.
+inline constexpr uint32_t k_world_save_version_pre_signal_retired = k_world_save_version_signal_retired - 1;
+
+/// BL-1798: the first version carrying the prospected provinces section (see above).
+inline constexpr uint32_t k_world_save_version_province_prospects = 108;
+
+/// BL-1798: v107, a strict prefix of v108 - prospecting was by region.
+inline constexpr uint32_t k_world_save_version_pre_province_prospects = k_world_save_version_province_prospects - 1;
 
 /// BL-1772: the first version in which an occupier owns the ground it took (see above).
 inline constexpr uint32_t k_world_save_version_occupier_owns = 104;
@@ -1082,7 +1145,8 @@ inline constexpr uint32_t k_world_save_version_pre_ended = k_world_save_version_
 /// station's node; a role is in range and `none` for every non-satellite; an order's ids
 /// strictly ascend below `next_space_order_id`, its nation is a nation, its verb one the
 /// signal delays, every enum in range, its name at most 64 bytes, its layout at most a
-/// 9x7 grid, its due tick non-negative, at most `k_space_orders_max` orders. Refused whole
+/// 9x7 grid, its due tick non-negative, at most 4096 orders (v106 retires the queue: its
+/// words are then always zero, and an older stream's orders are dropped on read). Refused whole
 /// otherwise. v82 is a STRICT PREFIX of v83 and is read too, as is v81
 /// (`k_world_save_version_pre_space_nodes`), its nodes DERIVED (a station part at its
 /// station's node, a surface asset at its body's surface, any other at its body's low
@@ -1352,6 +1416,14 @@ inline constexpr bool world_stream_has_class_sized(uint32_t v) { return v >= k_w
 inline constexpr bool world_stream_has_sub_units(uint32_t v) { return v >= k_world_save_version_sub_units && !world_stream_is_space_line(v); }
 /// The build queue (Ben, 2026-11-25): from v105 the stream ends with the build queue section.
 inline constexpr bool world_stream_has_build_queue(uint32_t v) { return v >= k_world_save_version_build_queue && !world_stream_is_space_line(v); }
+/// BL-1801: from v106 the v83 section's order-queue words are always zero (signal delay retired).
+inline constexpr bool world_stream_signal_retired(uint32_t v) { return v >= k_world_save_version_signal_retired && !world_stream_is_space_line(v); }
+/// BL-1802: from v107 the stream ends with the space-books section.
+inline constexpr bool world_stream_has_space_books(uint32_t v) { return v >= k_world_save_version_space_books && !world_stream_is_space_line(v); }
+/// BL-1798: from v108 the stream ends with the prospected provinces section.
+inline constexpr bool world_stream_has_province_prospects(uint32_t v) { return v >= k_world_save_version_province_prospects && !world_stream_is_space_line(v); }
+/// BL-1819: the space design labels section.
+inline constexpr bool world_stream_has_design_labels(uint32_t v) { return v >= k_world_save_version_design_labels && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1714,6 +1786,23 @@ void write_world_snapshot_pre_build_queue(const world& w, std::ostream& out);
 
 /// The build queue: the v102 section's bytes (4 + 16 per order).
 std::size_t world_save_build_queue_section_bytes(const world& w);
+
+/// BL-1802, VERIFICATION ONLY: the v106 stream shape - no space-books section.
+void write_world_snapshot_pre_space_books(const world& w, std::ostream& out);
+
+/// BL-1802: the v107 section's bytes (4 + 12 per nation with a space part).
+std::size_t world_save_space_books_section_bytes(const world& w);
+/// BL-1798, VERIFICATION ONLY: the v107 stream shape - no prospected provinces section.
+void write_world_snapshot_pre_province_prospects(const world& w, std::ostream& out);
+
+/// BL-1798: the v108 section's bytes (4 + per survey knowledge record 12 + 4 per province).
+std::size_t world_save_province_prospects_section_bytes(const world& w);
+
+/// BL-1819, VERIFICATION ONLY: the v108 stream shape - no space design labels section.
+void write_world_snapshot_pre_design_labels(const world& w, std::ostream& out);
+
+/// BL-1819: the v109 section's bytes (4 + per nation 8 + per label 6 + its name).
+std::size_t world_save_design_labels_section_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit

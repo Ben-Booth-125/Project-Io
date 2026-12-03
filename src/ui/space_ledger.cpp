@@ -1,22 +1,31 @@
 #include "space_ledger.hpp"
 
+#include "space_design_canvas.hpp" // space_unit_refusal_text
 #include "circum_nodes.hpp"   // orbital_node_display_name
 #include "foldout_column.hpp"
 #include "format.hpp"
+#include "circum_assets.hpp" // space_asset_title: the incognito satellite's title
+#include "icons.hpp"         // satellite_marker: the incognito satellite
+#include "ui_scale.hpp"
 #include "presentation.hpp"
 #include "chrome_type.hpp" // BL-1781: labels, table headers, figure cells (STYLE.md § 4)
+#include "view_nav.hpp"             // BL-1798: a Prospecting row opens its body's surface
 
 #include "world/nation_tech.hpp"    // nation_has_mechanic — the module, role and upgrade keys
 #include "world/orbital_graph.hpp"
 #include "world/space_coverage.hpp"
+#include "world/space_effects.hpp"  // BL-1815: the prospecting rate, read from the rule's dials
 #include "world/space_tech_keys.hpp"
 #include "world/stations.hpp"
+#include "world/survey_system.hpp"  // BL-1798: survey_province_counts, the Prospecting view
 
 #include <imgui.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -127,12 +136,12 @@ const char* launch_refusal(space_launch_result r)
         case space_launch_result::rejected_illegal_destination:   return "This class cannot go to that node.";
         case space_launch_result::rejected_insufficient_treasury: return "The treasury cannot pay for it.";
         case space_launch_result::rejected_tech_locked:           return "Not researched yet - Rocketry, or this payload's own technology.";
-        case space_launch_result::rejected_no_launchpad:          return "No staffed Launchpad on your home body.";
+        case space_launch_result::rejected_no_launchpad:          return "No staffed Launchpad of yours on the body it launches from.";
         case space_launch_result::rejected_no_slot:               return "Every slot at that node is held.";
         case space_launch_result::rejected_no_route:              return "No path reaches that node from your home surface.";
         case space_launch_result::rejected_shelf:                 return "The home market's shelf cannot fill the propellant.";
         case space_launch_result::rejected_blockaded:             return "Your home body is blockaded: no launch reaches orbit.";
-        case space_launch_result::rejected_boost:                 return "Your launchpad has not banked enough boost for this launch yet.";
+        case space_launch_result::rejected_boost:                 return "Your launchpad has not banked enough boost for this launch yet; it banks some each day.";
     }
     return "Refused.";
 }
@@ -180,6 +189,7 @@ const char* base_refusal(offworld_base_result r)
         case offworld_base_result::rejected_no_pad:         return "no staffed Launchpad of yours on your home body.";
         case offworld_base_result::rejected_no_berths:      return "not enough free berths.";
         case offworld_base_result::rejected_no_people:      return "no home centre of yours can spare them.";
+        case offworld_base_result::rejected_unprospected:   return "that province is not fully prospected."; // BL-1798
     }
     return "refused.";
 }
@@ -201,6 +211,16 @@ const char* verb_name(uint8_t v)
         case space_verb::move_satellite:   return "Move satellite";
         case space_verb::found_base:       return "Found base";       // BL-1601
         case space_verb::embark_colonists: return "Embark colonists"; // BL-1601
+        // BL-1609 / BL-1799 / BL-1800: the space-unit verbs.
+        case space_verb::set_unit_design:  return "Save design";
+        case space_verb::set_design_obsolete: return "Mark obsolete"; // BL-1819
+        case space_verb::raise_unit:       return "Raise";
+        case space_verb::move_unit:        return "Move";
+        case space_verb::move_fleet:       return "Move fleet";
+        case space_verb::dock_unit:        return "Dock";
+        case space_verb::undock_unit:      return "Undock";
+        case space_verb::refuel_unit:      return "Refuel";
+        case space_verb::bombard:          return "Bombard";
     }
     return "Order";
 }
@@ -213,6 +233,125 @@ space_asset_params seam_params(const recipe_registry& reg)
     space_asset_params sp = reg.space_assets();
     sp.reservation_mult = reg.price_band().reservation_mult;
     return sp;
+}
+
+// ── Boost (BL-1788; SPACE_ASSETS.md § Boost) ────────────────────────────────
+
+/// The home pad's boost as the readout states it. `run_pad_intake` keeps no record
+/// of what a pad actually drew in a tick (its draw is booked into the nation's
+/// purchases with every other buy), so a wait is stated at the FULL intake.
+struct pad_boost
+{
+    entity_id pad     = null_entity;
+    float     held    = 0.0f;
+    float     cap     = 0.0f;
+    float     per_day = 0.0f;
+};
+
+/// BL-1807: the boost of @p nation's working pad on @p body (no pad: `pad` null).
+pad_boost pad_boost_on(const world& w, const space_asset_params& sp, entity_id nation, entity_id body)
+{
+    pad_boost b;
+    b.pad     = space_launch_pad_of(w, nation, body);
+    b.held    = b.pad != null_entity ? space_pad_boost(w, b.pad) : 0.0f;
+    b.cap     = std::isfinite(sp.boost_cap) ? std::max(0.0f, sp.boost_cap) : 0.0f;
+    b.per_day = std::isfinite(sp.boost_per_day) ? std::max(0.0f, sp.boost_per_day) : 0.0f;
+    return b;
+}
+
+pad_boost home_pad_boost(const world& w, const space_asset_params& sp, entity_id nation)
+{
+    return pad_boost_on(w, sp, nation, space_home_body_of(w, nation));
+}
+
+/// BL-1807 (pad selector): every body holding a WORKING pad of @p nation's
+/// (`space_launch_pad_of`), the home body first, then ascending body id.
+std::vector<entity_id> working_pad_bodies(const world& w, entity_id nation)
+{
+    std::vector<entity_id> out;
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end())
+        return out;
+    for (const entity_id bid : nit->second.state_assets)
+    {
+        const auto bit = w.buildings.find(bid);
+        if (bit == w.buildings.end() || bit->second.type != building_type::launchpad)
+            continue;
+        const auto tit = w.tiles.find(bit->second.tile);
+        if (tit == w.tiles.end())
+            continue;
+        const entity_id body = tit->second.body;
+        if (std::find(out.begin(), out.end(), body) == out.end() && space_launch_pad_of(w, nation, body) != null_entity)
+            out.push_back(body);
+    }
+    std::sort(out.begin(), out.end());
+    const entity_id home = space_home_body_of(w, nation);
+    std::stable_partition(out.begin(), out.end(), [home](entity_id b) { return b == home; });
+    return out;
+}
+
+/// Days until the pad holds @p need at the full intake; -1 when it never will
+/// (more than the cap, or no intake). 0 when it holds it now.
+int boost_days(const pad_boost& b, float need)
+{
+    if (!std::isfinite(need) || b.held >= need)
+        return 0;
+    if (need > b.cap || !(b.per_day > 0.0f))
+        return -1;
+    return static_cast<int>(std::ceil((need - b.held) / b.per_day));
+}
+
+/// The wait for @p need, in words: empty when the pad holds it.
+std::string boost_wait(const pad_boost& b, float need)
+{
+    const int d = boost_days(b, need);
+    if (d == 0)
+        return {};
+    if (d < 0)
+        return need > b.cap ? "more than a pad can bank" : "the pad banks none";
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "ready in ~%d day%s at full intake", d, d == 1 ? "" : "s");
+    return buf;
+}
+
+/// The refusal a short pad gives: what it holds, what is needed, and when.
+std::string boost_refusal(const pad_boost& b, float need)
+{
+    char buf[200];
+    std::snprintf(buf, sizeof(buf), "The launchpad holds %.0f of the %.0f boost this launch needs: %s.",
+                  static_cast<double>(b.held), static_cast<double>(need), boost_wait(b, need).c_str());
+    return buf;
+}
+
+/// The header line: banked, cap and the daily intake, with what it means on hover.
+void draw_boost_header(const pad_boost& b)
+{
+    if (b.pad == null_entity)
+    {
+        ImGui::TextDisabled("Boost - no staffed Launchpad on this body.");
+        return;
+    }
+    ImGui::Text("Boost %.0f / %.0f  (+%.1f a day)", static_cast<double>(b.held), static_cast<double>(b.cap),
+                static_cast<double>(b.per_day));
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Your Launchpad banks boost each day - spacecraft components and propellant\n"
+                          "bought off its market's shelf - up to its cap. Every launch spends it.\n"
+                          "A short shelf or treasury slows the intake below the full rate.");
+}
+
+/// A station launch's boost line under its press: what it needs against what the
+/// pad holds, greyed with the wait when short. Silent when the quote never reached
+/// the boost (an earlier refusal: no pad, no route, no slot).
+void draw_boost_need(const pad_boost& b, const space_launch_quote& q)
+{
+    if (b.pad == null_entity || !(q.boost > 0.0f) || !std::isfinite(q.boost))
+        return;
+    const std::string wait = boost_wait(b, q.boost);
+    if (wait.empty())
+        ImGui::Text("Needs %.0f boost; %.0f banked", static_cast<double>(q.boost), static_cast<double>(b.held));
+    else
+        ImGui::TextDisabled("Needs %.0f boost; %.0f banked - %s", static_cast<double>(q.boost),
+                            static_cast<double>(b.held), wait.c_str());
 }
 
 void centre_of_last_item(float& x, float& y)
@@ -253,15 +392,6 @@ void same_line_if_fits(const char* label)
         ImGui::SameLine();
 }
 
-int pending_for(const world& w, entity_id nation, entity_id subject)
-{
-    int n = 0;
-    for (const space_order& o : w.space_orders)
-        if (o.cmd.nation == nation && (subject == null_entity || o.cmd.subject == subject))
-            ++n;
-    return n;
-}
-
 std::vector<entity_id> player_stations(const world& w, entity_id nation)
 {
     std::vector<entity_id> out;
@@ -271,35 +401,52 @@ std::vector<entity_id> player_stations(const world& w, entity_id nation)
     return out;
 }
 
-// ── The pending line ────────────────────────────────────────────────────────
-
-void draw_pending_line(const world& w, entity_id nation, space_ledger_state& m)
-{
-    m.pending_orders = pending_for(w, nation, null_entity);
-    if (m.pending_orders == 0)
-    {
-        ImGui::TextDisabled("No orders waiting on a signal.");
-        return;
-    }
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::station_idle),
-                       "%d order%s pending - no signal", m.pending_orders, m.pending_orders == 1 ? "" : "s");
-    if (ImGui::IsItemHovered())
-    {
-        ImGui::BeginTooltip();
-        ImGui::TextUnformatted("Outside comms coverage: each waits a month.");
-        for (const space_order& o : w.space_orders)
-            if (o.cmd.nation == nation)
-                ImGui::Text("%s - due month %d", verb_name(o.cmd.verb), o.due_tick);
-        ImGui::EndTooltip();
-    }
-}
-
 // ── Launch ──────────────────────────────────────────────────────────────────
 
 void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, space_ledger_state& m)
 {
     const space_asset_params sp = seam_params(reg);
-    const entity_id home = space_home_body_of(w, nation);
+    // BL-1807 (pad selector): the launch rises from the chosen pad's body - the home
+    // body's unless another working pad is picked. Its boost line, the destinations,
+    // their paths and the quote all follow it, and the press names it.
+    const std::vector<entity_id> pads = working_pad_bodies(w, nation);
+    if (m.launch_pad_body != null_entity && std::find(pads.begin(), pads.end(), m.launch_pad_body) == pads.end())
+        m.launch_pad_body = null_entity; // that pad stopped working: back to the home pad
+    // `home` below is the LAUNCH body: the legality table's "home" (its surface is no
+    // destination), the nodes listed first, and every path's start.
+    const entity_id home = m.launch_pad_body != null_entity ? m.launch_pad_body : space_home_body_of(w, nation);
+    m.pad_body = home;
+    if (pads.size() >= 2)
+    {
+        // The selector: a row per working pad, its body and its boost banked / cap. A
+        // SELECTOR (it switches the launch's origin): re-pressing the lit row does nothing.
+        for (const entity_id body : pads)
+        {
+            const pad_boost pb = pad_boost_on(w, sp, nation, body);
+            const auto bit = w.bodies.find(body);
+            space_ledger_state::drawn_pad row;
+            row.body      = body;
+            row.body_name = bit != w.bodies.end() ? bit->second.name : std::string("?");
+            row.held      = pb.held;
+            row.cap       = pb.cap;
+            row.chosen    = body == home;
+            char label[160];
+            std::snprintf(label, sizeof label, "%s pad - boost %.0f / %.0f##pad%u", row.body_name.c_str(),
+                          static_cast<double>(pb.held), static_cast<double>(pb.cap), static_cast<unsigned>(body));
+            if (ImGui::Selectable(label, row.chosen) && !row.chosen)
+            {
+                m.launch_pad_body = body == space_home_body_of(w, nation) ? null_entity : body;
+                m.launch_node_set = false; // a new origin: the destination is chosen afresh
+            }
+            centre_of_last_item(row.x, row.y);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Launch from the Launchpad on %s: its boost is spent, and paths run from its surface.",
+                                  row.body_name.c_str());
+            m.pad_rows.push_back(std::move(row));
+        }
+    }
+    const pad_boost boost = pad_boost_on(w, sp, nation, home);
+    draw_boost_header(boost); // BL-1788: what the pad holds and how fast it fills
 
     // The class picker: a SELECTOR — re-pressing the active class does nothing.
     // The buttons wrap to a second line rather than run off the column.
@@ -372,12 +519,13 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, s
     int crew = 0;
     if (m.launch_node_set)
     {
-        q = quote_space_launch(w, sp, nation, cls, chosen, role);
-        reason = launch_refusal(q.result);
+        q = quote_space_launch(w, sp, nation, cls, chosen, role, home);
+        reason = q.result == space_launch_result::rejected_boost ? boost_refusal(boost, q.boost)
+                                                                 : std::string(launch_refusal(q.result));
         if (cls == space_asset_class::station_core)
         {
             crew = reg.stations().core_crew_needed;
-            const station_op op = quote_found_station(w, sp, reg.stations(), nation, chosen);
+            const station_op op = quote_found_station(w, sp, reg.stations(), nation, chosen, home);
             if (op.result != station_result::ok && op.result != station_result::rejected_launch)
                 reason = station_refusal(op.result);
         }
@@ -389,6 +537,7 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, s
         c.nation    = nation;
         c.node_body = chosen.body;
         c.node_kind = static_cast<uint8_t>(chosen.kind);
+        c.from_body = home; // BL-1807: the chosen pad's body
         if (cls == space_asset_class::station_core)
             c.verb = static_cast<uint8_t>(space_verb::found_station);
         else
@@ -442,10 +591,11 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, s
         return;
     }
     if (ImGui::BeginChild("##space_nodes", {0.0f, row_h * 6.5f}, ImGuiChildFlags_Borders)
-        && ImGui::BeginTable("##space_node_table", 3, ImGuiTableFlags_SizingFixedFit))
+        && ImGui::BeginTable("##space_node_table", 4, ImGuiTableFlags_SizingFixedFit))
     {
         ImGui::TableSetupColumn("node", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("slots");
+        ImGui::TableSetupColumn("boost");
         ImGui::TableSetupColumn("path");
         ImGuiListClipper clip;
         clip.Begin(static_cast<int>(legal.size()));
@@ -489,8 +639,30 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, s
                 }
                 else
                     ImGui::TextDisabled("-");
+                // BL-1788: the boost this launch needs, greyed with its wait when short.
                 ImGui::TableNextColumn();
                 const orbital_path_result path = orbital_path(w, orbital_graph_params{}, home_surface, n);
+                const float need = path.ok ? space_launch_boost(sp, cls, path.dv)
+                                           : std::numeric_limits<float>::infinity();
+                if (!std::isfinite(need))
+                    ImGui::TextDisabled("-");
+                else
+                {
+                    const int days = boost_days(boost, need);
+                    if (days == 0)
+                        ImGui::Text("%.0f", static_cast<double>(need));
+                    else if (days > 0)
+                        ImGui::TextDisabled("%.0f ~%dd", static_cast<double>(need), days);
+                    else
+                        ImGui::TextDisabled("%.0f", static_cast<double>(need));
+                    if (ImGui::IsItemHovered())
+                    {
+                        const std::string wait = boost_wait(boost, need);
+                        ImGui::SetTooltip("Needs %.0f boost; the pad holds %.0f%s%s.", static_cast<double>(need),
+                                          static_cast<double>(boost.held), wait.empty() ? "" : " - ", wait.c_str());
+                    }
+                }
+                ImGui::TableNextColumn();
                 if (path.ok)
                     ImGui::TextDisabled("\xE2\x88\x86v %.1f, %.0f d", path.dv, path.days);
                 else
@@ -503,8 +675,9 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, s
 
 // ── Assets ──────────────────────────────────────────────────────────────────
 
-void draw_assets(const world& w, entity_id nation, space_ledger_state& m)
+void draw_assets(const world& w, entity_id nation, ui_state& s)
 {
+    space_ledger_state& m = s.space;
     int rows = 0;
     for (const auto& [id, a] : w.space_assets) // std::map: ascending
     {
@@ -513,7 +686,6 @@ void draw_assets(const world& w, entity_id nation, space_ledger_state& m)
             continue;
         ++rows;
         const bool covered = space_node_covered(w, nation, a.node);
-        const int  waiting = pending_for(w, nation, id);
         char label[200];
         const std::string node = orbital_node_display_name(w, a.node);
         if (a.cls == space_asset_class::satellite)
@@ -527,10 +699,11 @@ void draw_assets(const world& w, entity_id nation, space_ledger_state& m)
         {
             if (a.cls == space_asset_class::station_core)
             {
-                m.station = id; // the designer for this station
-                m.slot    = -1;
-                m.moving  = false;
-                m.view    = 2;
+                // A station row selects it: the Selection element manages it.
+                s.clear_battle_selection();
+                s.clear_front_selection();
+                s.clear_lens_region_selection();
+                s.selected_entity = id;
             }
             else
                 m.expanded = expanded ? null_entity : id; // expand in place, a toggle
@@ -542,10 +715,9 @@ void draw_assets(const world& w, entity_id nation, space_ledger_state& m)
         d.role = static_cast<int>(a.role);
         d.state = static_cast<int>(a.state);
         d.covered = covered;
-        d.pending = waiting > 0;
         m.asset_rows.push_back(d);
 
-        // The row's second line: state, upkeep, coverage, a pending order.
+        // The row's second line: state, upkeep, coverage (reach: NR-1284).
         const char* state = a.state == space_asset_state::in_transit ? "in transit"
                           : a.state == space_asset_state::decaying   ? "decaying"
                                                                      : "active";
@@ -568,10 +740,7 @@ void draw_assets(const world& w, entity_id nation, space_ledger_state& m)
         if (covered)
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::positive), "in coverage");
         else
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::station_idle), "no signal");
-        if (waiting > 0)
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::station_idle),
-                               "pending - no signal (%d)", waiting);
+            ImGui::TextDisabled("out of coverage");
 
         if (expanded && a.cls == space_asset_class::satellite)
         {
@@ -607,7 +776,11 @@ void draw_assets(const world& w, entity_id nation, space_ledger_state& m)
         ImGui::TextDisabled("Nothing in space yet. Launch from the Launch view.");
 }
 
-// ── Stations: the designer ──────────────────────────────────────────────────
+// ── The station element (SELECTION.md § The station element) ───────────────
+// A station is managed from the Selection element, not from this ledger: the
+// band's height in three columns — templates over the grid / the budgets / the
+// module list. A rival's station opens the same frame with no levers: owner,
+// class, node and the module outlines only (BL-1793).
 
 const char* slot_state_of(const station_budget& b, entity_id a)
 {
@@ -636,49 +809,121 @@ void draw_budget_cell(const char* what, double supply, double demand, bool integ
         ImGui::SetTooltip("%s", tip);
 }
 
-void draw_designer(const world& w, const recipe_registry& reg, entity_id nation, const space_station& st,
-                   space_ledger_state& m)
+/// A column of the element: a child the band's height, scrolling on its own.
+/// Publishes its visible span so a script can tell a clipped press from a shown one.
+struct element_column
 {
-    const station_params&    stp = reg.stations();
-    const space_asset_params sp  = seam_params(reg);
-    const station_budget b = evaluate_station_budget(w, stp, st.id, w.current_econ_tick);
+    bool open = false;
+    element_column(const char* id, float& top, float& bottom)
+    {
+        open = ImGui::BeginChild(id, {0.0f, std::max(ImGui::GetContentRegionAvail().y, ui::px(40.0f))},
+                                 ImGuiChildFlags_None, ImGuiWindowFlags_NoSavedSettings);
+        top    = ImGui::GetWindowPos().y;
+        bottom = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
+    }
+    ~element_column() { ImGui::EndChild(); }
+};
 
-    // The budgets, supply against demand, above the grid.
-    m.budget.drawn        = true;
-    m.budget.power_supply = b.power_supply;
-    m.budget.power_draw   = b.power_draw;
-    m.budget.crew_room    = b.crew_room;
-    m.budget.life_support = b.life_support;
-    m.budget.crew_aboard  = b.crew_aboard;
-    m.budget.crew_needed  = b.crew_needed;
-    m.budget.working      = static_cast<int>(b.working.size());
-    m.budget.stopped      = static_cast<int>(b.stopped.size());
-    m.budget.idle_edge    = static_cast<int>(b.idle_edge.size());
-    char power_tip[96];
-    std::snprintf(power_tip, sizeof(power_tip), "Power supplied / drawn. Solar power here is %.0f%% of the home world's.",
-                  100.0 * static_cast<double>(b.solar_factor));
-    draw_budget_cell("Power", b.power_supply, b.power_draw, false, false, power_tip);
-    draw_budget_cell("Crew room", b.crew_room, b.crew_aboard, true, true, "Crew room / crew aboard.");
-    draw_budget_cell("Life support", b.life_support, b.crew_aboard, true, false, "Life support / crew aboard.");
-    draw_budget_cell("Crew", b.crew_aboard, b.crew_needed, true, true, "Crew aboard / crew the working modules need.");
-    if (!b.core_in_place)
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::station_idle),
-                           "The core is in transit: nothing works until it arrives.");
+/// The owner, in its identity colour.
+void draw_owner_line(const world& w, entity_id owner)
+{
+    const auto nit = w.nations.find(owner);
+    ImGui::TextUnformatted("Owner:");
+    ImGui::SameLine();
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::nation_colour(owner)), "%s",
+                       nit != w.nations.end() ? nit->second.name.c_str() : "?");
+}
 
-    // The grid, drawn as it is.
+/// Left column, the template row: the name field, Save layout, each saved
+/// template's Apply and Delete. Levers only.
+void draw_template_row(const world& w, entity_id nation, const space_station& st, space_ledger_state& m)
+{
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.5f);
+    ImGui::InputTextWithHint("##tplname", "Template name", m.template_name, sizeof(m.template_name));
+    ImGui::SameLine();
+    const std::size_t name_len = std::strlen(m.template_name);
+    if (press("Save layout", name_len > 0, name_len > 0 ? "" : "Name the template first.", m.save_press))
+    {
+        space_command c;
+        c.nation       = nation;
+        c.verb         = static_cast<uint8_t>(space_verb::save_template);
+        c.name         = m.template_name;
+        c.layout.level = st.level;
+        c.layout.kinds.assign(st.slots.size(), k_no_station_module);
+        for (std::size_t i = 0; i < st.slots.size(); ++i)
+        {
+            if (static_cast<int>(i) == st.centre() || st.slots[i] == null_entity)
+                continue;
+            if (const auto ait = w.space_assets.find(st.slots[i]); ait != w.space_assets.end())
+                c.layout.kinds[i] = ait->second.module;
+        }
+        m.pending.push_back(c);
+    }
+    const auto tit = w.station_templates.find(nation);
+    if (tit == w.station_templates.end() || tit->second.empty())
+    {
+        ImGui::TextDisabled("No saved templates.");
+        return;
+    }
+    bool first = true;
+    for (const auto& [name, t] : tit->second) // std::map: by name
+    {
+        int filled = 0;
+        for (const uint8_t k : t.kinds)
+            if (k != k_no_station_module)
+                ++filled;
+        char label[96];
+        std::snprintf(label, sizeof(label), "Apply %s##tpl_%s", name.c_str(), name.c_str());
+        if (!first)
+            same_line_if_fits(label);
+        first = false;
+        char tip[160];
+        std::snprintf(tip, sizeof(tip), "%dx%d, %d modules. Launches a module into every slot not yet filled to match.",
+                      station_grid_width(t.level), station_grid_height(t.level), filled);
+        space_ledger_state::drawn_press p;
+        if (press(label, true, tip, p))
+        {
+            space_command c;
+            c.nation  = nation;
+            c.verb    = static_cast<uint8_t>(space_verb::apply_template);
+            c.subject = st.id;
+            c.name    = name;
+            m.pending.push_back(c);
+        }
+        p.reason = name;
+        m.template_presses.push_back(p);
+        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+        char dl_label[96];
+        std::snprintf(dl_label, sizeof(dl_label), "x##tpldel_%s", name.c_str());
+        if (ImGui::SmallButton(dl_label))
+        {
+            space_command c;
+            c.nation = nation;
+            c.verb   = static_cast<uint8_t>(space_verb::delete_template);
+            c.name   = name;
+            m.pending.push_back(c);
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Delete the template \"%s\".", name.c_str());
+    }
+}
+
+/// Left column, the grid drawn as it is: each slot sized to fit what the column
+/// has left, not to scale. @p b is null for a rival's station (incognito: a held
+/// slot is an outline, its kind and state unread). @p levers: a press picks a
+/// slot (a toggle), or with Move armed refits into an empty one.
+void draw_station_grid(const world& w, entity_id nation, const space_station& st, const station_budget* b,
+                       bool levers, space_ledger_state& m)
+{
     const int gw = st.width(), gh = st.height();
     m.grid_w = gw;
     m.grid_h = gh;
-    if (m.slot >= static_cast<int>(st.slots.size()))
-    {
-        m.slot   = -1;
-        m.moving = false;
-    }
-    const float gap  = 4.0f;
-    const float cell = std::clamp((ImGui::GetContentRegionAvail().x - gap * static_cast<float>(gw - 1))
-                                      / static_cast<float>(gw), 24.0f, 44.0f);
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    ImGui::Spacing();
+    const float  gap   = ui::px(3.0f);
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    const float  fit_w = (avail.x - gap * static_cast<float>(gw - 1)) / static_cast<float>(gw);
+    const float  fit_h = (avail.y - gap * static_cast<float>(gh - 1)) / static_cast<float>(gh);
+    const float  cell  = std::clamp(std::min(fit_w, fit_h), ui::px(10.0f), ui::px(64.0f));
+    ImDrawList*  dl    = ImGui::GetWindowDrawList();
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     for (int row = 0; row < gh; ++row)
         for (int col = 0; col < gw; ++col)
@@ -699,38 +944,52 @@ void draw_designer(const world& w, const recipe_registry& reg, entity_id nation,
             d.idx  = idx;
             d.core = core;
             d.edge = edge;
+            d.held = !core && a != null_entity;
             d.x    = (p0.x + p1.x) * 0.5f;
             d.y    = (p0.y + p1.y) * 0.5f;
             int kind = -1;
-            if (!core && a != null_entity)
+            if (b != nullptr && d.held)
                 if (const auto ait = w.space_assets.find(a); ait != w.space_assets.end())
                     kind = ait->second.module == k_no_station_module ? -1 : ait->second.module;
             d.kind  = kind;
-            d.state = (core || a == null_entity) ? "" : slot_state_of(b, a);
+            d.state = (b == nullptr || !d.held) ? "" : slot_state_of(*b, a);
             m.slots.push_back(d);
 
-            // Fill: empty, module, core. A stopped or idle module is outlined in its state's colour.
-            const ImU32 fill = core ? palette::station_core : kind >= 0 ? palette::station_module : palette::station_slot;
-            dl->AddRectFilled(p0, p1, fill, 3.0f);
+            // Fill: empty, module, core. A stopped or idle module is outlined in its
+            // state's colour. Incognito, a held slot is its outline only.
+            if (core)
+                dl->AddRectFilled(p0, p1, palette::station_core, 3.0f);
+            else if (kind >= 0)
+                dl->AddRectFilled(p0, p1, palette::station_module, 3.0f);
+            else
+            {
+                dl->AddRectFilled(p0, p1, palette::station_slot, 3.0f);
+                if (d.held) // a rival's module, or one whose kind is unread: the outline
+                    dl->AddRect({p0.x + 3.0f, p0.y + 3.0f}, {p1.x - 3.0f, p1.y - 3.0f}, palette::station_module,
+                                2.0f, 0, 2.0f);
+            }
             if (edge)
                 dl->AddRect(p0, p1, palette::station_edge, 3.0f, 0, 1.0f);
             if (d.state == "stopped")
                 dl->AddRect(p0, p1, palette::station_stopped, 3.0f, 0, 2.5f);
             else if (d.state == "idle_edge")
                 dl->AddRect(p0, p1, palette::station_idle, 3.0f, 0, 2.5f);
-            if (idx == m.slot)
+            if (levers && idx == m.slot)
                 dl->AddRect({p0.x - 2.0f, p0.y - 2.0f}, {p1.x + 2.0f, p1.y + 2.0f}, palette::selection, 3.0f, 0, 2.0f);
-            else if (ImGui::IsItemHovered())
+            else if (levers && !core && ImGui::IsItemHovered())
                 dl->AddRect(p0, p1, palette::hover, 3.0f, 0, 1.5f);
             const char* tag = core ? "Core" : kind >= 0 ? module_tag(kind) : "";
             if (tag[0] != '\0')
             {
                 const ImVec2 ts = ImGui::CalcTextSize(tag);
-                const bool dim = d.state == "not_ready" || d.state == "refitting";
-                dl->AddText({d.x - ts.x * 0.5f, d.y - ts.y * 0.5f},
-                            core ? IM_COL32(20, 24, 32, 255) : dim ? IM_COL32(140, 146, 160, 255)
-                                                                   : IM_COL32(235, 238, 245, 255),
-                            tag);
+                if (ts.x <= cell - 2.0f && ts.y <= cell)
+                {
+                    const bool dim = d.state == "not_ready" || d.state == "refitting";
+                    dl->AddText({d.x - ts.x * 0.5f, d.y - ts.y * 0.5f},
+                                core ? IM_COL32(20, 24, 32, 255) : dim ? IM_COL32(140, 146, 160, 255)
+                                                                       : IM_COL32(235, 238, 245, 255),
+                                tag);
+                }
             }
             if (ImGui::IsItemHovered())
             {
@@ -746,6 +1005,8 @@ void draw_designer(const world& w, const recipe_registry& reg, entity_id nation,
                     else if (d.state == "not_ready") ImGui::TextUnformatted("In transit.");
                     else if (d.state == "working")   ImGui::TextUnformatted("Working.");
                 }
+                else if (d.held)
+                    ImGui::TextUnformatted("A module");
                 else
                     ImGui::TextUnformatted("Empty slot");
                 if (edge)
@@ -753,7 +1014,7 @@ void draw_designer(const world& w, const recipe_registry& reg, entity_id nation,
                 ImGui::EndTooltip();
             }
 
-            if (hit && !core)
+            if (levers && hit && !core)
             {
                 if (m.moving && m.slot >= 0 && a == null_entity)
                 {
@@ -781,176 +1042,65 @@ void draw_designer(const world& w, const recipe_registry& reg, entity_id nation,
         }
     ImGui::SetCursorScreenPos({origin.x, origin.y + static_cast<float>(gh) * (cell + gap)});
     ImGui::Dummy({0.0f, 0.0f});
-    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    ImGui::TextWrapped("Outlined slots are the edge. Press a slot to fit, remove or move.");
-    ImGui::PopStyleColor();
+}
 
-    // The pressed slot: the module list for an empty one, Remove / Move for a filled one.
-    if (m.slot >= 0)
-    {
-        const entity_id a = st.slots[static_cast<std::size_t>(m.slot)];
-        const bool edge = station_slot_on_edge(st.level, m.slot);
-        ImGui::Separator();
-        if (a == null_entity)
-        {
-            // One launch price for every module kind (the payload class is the same),
-            // so it heads the list once; the table carries what differs.
-            const int pool = w.nations.count(nation) ? w.nations.at(nation).astronauts : 0;
-            const space_launch_quote q = quote_space_launch(w, sp, nation, space_asset_class::station_module, st.node);
-            ImGui::TextDisabled("Fit a module - each launch %s", fmt::credits(q.cost).c_str());
-            if (ImGui::BeginTable("##space_modules", 5, ImGuiTableFlags_SizingFixedFit))
-            {
-                ImGui::TableSetupColumn("Module", ImGuiTableColumnFlags_WidthStretch);
-                ImGui::TableSetupColumn("Pwr");
-                ImGui::TableSetupColumn("Crew");
-                ImGui::TableSetupColumn("LS");
-                ImGui::TableSetupColumn("Room");
-                chrome::headers_row();
-                for (int k = 0; k < static_cast<int>(station_fittable_kind_count); ++k)
-                {
-                    if (!nation_has_mechanic(w, nation, module_key(k)))
-                        continue; // the list is what research has unlocked
-                    const station_module_spec& spec = stp.modules[static_cast<std::size_t>(k)];
-                    std::string why;
-                    if (spec.edge_only && !edge)
-                        why = "Needs an edge slot.";
-                    else if (spec.crew_needed > pool)
-                        why = station_refusal(station_result::rejected_no_crew);
-                    else if (q.result != space_launch_result::launched)
-                        why = launch_refusal(q.result);
-                    ImGui::TableNextRow();
-                    ImGui::TableNextColumn();
-                    char label[64];
-                    std::snprintf(label, sizeof(label), "%s%s##fit%d", module_name(k), spec.edge_only ? " (edge)" : "", k);
-                    space_ledger_state::drawn_press p;
-                    p.id = k;
-                    if (press(label, why.empty(), why, p))
-                    {
-                        space_command c;
-                        c.nation  = nation;
-                        c.verb    = static_cast<uint8_t>(space_verb::fit_module);
-                        c.subject = st.id;
-                        c.slot    = m.slot;
-                        c.module  = static_cast<uint8_t>(k);
-                        m.pending.push_back(c);
-                    }
-                    m.module_presses.push_back(p);
-                    ImGui::TableNextColumn();
-                    const float pw = spec.power_supply > 0.0f ? spec.power_supply : -spec.power_draw;
-                    const chrome::figure_font fig; // BL-1781: the four figure columns
-                    ImGui::TextDisabled("%+.0f", static_cast<double>(pw));
-                    ImGui::TableNextColumn();
-                    ImGui::TextDisabled("%d", spec.crew_needed);
-                    ImGui::TableNextColumn();
-                    ImGui::TextDisabled("%d", spec.life_support);
-                    ImGui::TableNextColumn();
-                    ImGui::TextDisabled("%d", spec.crew_room);
-                }
-                ImGui::EndTable();
-            }
-            if (m.module_presses.empty())
-                ImGui::TextDisabled("No module is researched yet.");
-        }
-        else if (m.slot != st.centre())
-        {
-            int kind = -1;
-            if (const auto ait = w.space_assets.find(a); ait != w.space_assets.end())
-                kind = ait->second.module;
-            ImGui::Text("%s", module_name(kind));
-            if (press("Remove##slot", true, "Frees the slot; nothing is refunded.", m.remove_press))
-            {
-                space_command c;
-                c.nation  = nation;
-                c.verb    = static_cast<uint8_t>(space_verb::remove_module);
-                c.subject = st.id;
-                c.slot    = m.slot;
-                m.pending.push_back(c);
-                m.moving = false;
-            }
-            ImGui::SameLine();
-            // Move is a toggle: armed, the next empty slot pressed takes the module.
-            const char* mv = m.moving ? "Moving - press an empty slot##mv" : "Move##mv";
-            if (press(mv, true, "A launch-free refit: it works again three months later.", m.move_press))
-                m.moving = !m.moving;
-        }
-    }
+/// Centre column: the budgets, the node, the upkeep, Upgrade with its quote.
+void draw_station_budgets(const world& w, const recipe_registry& reg, entity_id nation, const space_station& st,
+                          const station_budget& b, bool levers, space_ledger_state& m)
+{
+    const space_asset_params sp = seam_params(reg);
+    m.budget.drawn        = true;
+    m.budget.power_supply = b.power_supply;
+    m.budget.power_draw   = b.power_draw;
+    m.budget.crew_room    = b.crew_room;
+    m.budget.life_support = b.life_support;
+    m.budget.crew_aboard  = b.crew_aboard;
+    m.budget.crew_needed  = b.crew_needed;
+    m.budget.working      = static_cast<int>(b.working.size());
+    m.budget.stopped      = static_cast<int>(b.stopped.size());
+    m.budget.idle_edge    = static_cast<int>(b.idle_edge.size());
 
-    // Templates: save the current layout, or apply a saved one.
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Station  %dx%d", st.width(), st.height());
+    draw_owner_line(w, st.owner);
+    ImGui::Text("Node: %s", orbital_node_display_name(w, st.node).c_str());
     ImGui::Separator();
-    chrome::label("Templates"); // BL-1781: a field label
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
-    ImGui::InputTextWithHint("##tplname", "Template name", m.template_name, sizeof(m.template_name));
-    ImGui::SameLine();
-    const std::size_t name_len = std::strlen(m.template_name);
-    if (press("Save layout", name_len > 0, name_len > 0 ? "" : "Name the template first.", m.save_press))
-    {
-        space_command c;
-        c.nation       = nation;
-        c.verb         = static_cast<uint8_t>(space_verb::save_template);
-        c.name         = m.template_name;
-        c.layout.level = st.level;
-        c.layout.kinds.assign(st.slots.size(), k_no_station_module);
-        for (std::size_t i = 0; i < st.slots.size(); ++i)
-        {
-            if (static_cast<int>(i) == st.centre() || st.slots[i] == null_entity)
-                continue;
-            if (const auto ait = w.space_assets.find(st.slots[i]); ait != w.space_assets.end())
-                c.layout.kinds[i] = ait->second.module;
-        }
-        m.pending.push_back(c);
-    }
-    if (const auto tit = w.station_templates.find(nation); tit != w.station_templates.end() && !tit->second.empty())
-    {
-        for (const auto& [name, t] : tit->second) // std::map: by name
-        {
-            char label[96];
-            std::snprintf(label, sizeof(label), "Apply##tpl_%s", name.c_str());
-            space_ledger_state::drawn_press p;
-            if (press(label, true, "Launches a module into every slot not yet filled to match.", p))
-            {
-                space_command c;
-                c.nation  = nation;
-                c.verb    = static_cast<uint8_t>(space_verb::apply_template);
-                c.subject = st.id;
-                c.name    = name;
-                m.pending.push_back(c);
-            }
-            p.reason = name;
-            m.template_presses.push_back(p);
-            ImGui::SameLine();
-            int filled = 0;
-            for (const uint8_t k : t.kinds)
-                if (k != k_no_station_module)
-                    ++filled;
-            ImGui::Text("%s  (%dx%d, %d modules)", name.c_str(), station_grid_width(t.level),
-                        station_grid_height(t.level), filled);
-            ImGui::SameLine();
-            char dl_label[96];
-            std::snprintf(dl_label, sizeof(dl_label), "Delete##tpl_%s", name.c_str());
-            if (ImGui::SmallButton(dl_label))
-            {
-                space_command c;
-                c.nation = nation;
-                c.verb   = static_cast<uint8_t>(space_verb::delete_template);
-                c.name   = name;
-                m.pending.push_back(c);
-            }
-        }
-    }
-    else
-        ImGui::TextDisabled("No saved templates.");
+    char power_tip[96];
+    std::snprintf(power_tip, sizeof(power_tip), "Power supplied / drawn. Solar power here is %.0f%% of the home world's.",
+                  100.0 * static_cast<double>(b.solar_factor));
+    draw_budget_cell("Power", b.power_supply, b.power_draw, false, false, power_tip);
+    draw_budget_cell("Crew room", b.crew_room, b.crew_aboard, true, true, "Crew room / crew aboard.");
+    draw_budget_cell("Life support", b.life_support, b.crew_aboard, true, false, "Life support / crew aboard.");
+    draw_budget_cell("Crew", b.crew_aboard, b.crew_needed, true, true, "Crew aboard / crew the working modules need.");
+    if (!b.stopped.empty())
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::station_stopped), "%d module%s stopped by a shortfall",
+                           static_cast<int>(b.stopped.size()), b.stopped.size() == 1 ? "" : "s");
+    if (!b.core_in_place)
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::station_idle),
+                           "The core is in transit: nothing works until it arrives.");
+
+    // The upkeep: the sum of its parts, each an asset paying its own.
+    double upkeep = 0.0;
+    for (const auto& [aid, a] : w.space_assets)
+        if (a.station == st.id && a.state != space_asset_state::lost)
+            upkeep += static_cast<double>(a.upkeep);
+    ImGui::Text("Upkeep: %s/mo", fmt::credits(upkeep).c_str());
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("The core and every module, paid monthly from the treasury.");
 
     // Upgrade: grows the grid one ring, quoted like any launch.
     ImGui::Separator();
     if (st.level >= k_station_max_level)
-        ImGui::TextDisabled("The grid is at its largest (%dx%d).", gw, gh);
-    else
+        ImGui::TextDisabled("The grid is at its largest (%dx%d).", st.width(), st.height());
+    else if (levers)
     {
         const std::string_view key = st.level == 0 ? space_keys::grid_7x5 : space_keys::grid_9x7;
         const space_launch_quote q = quote_space_launch(w, sp, nation, space_asset_class::station_module, st.node);
+        const pad_boost boost = home_pad_boost(w, sp, nation);
         std::string why;
         if (!nation_has_mechanic(w, nation, key))
             why = "Not researched yet.";
+        else if (q.result == space_launch_result::rejected_boost)
+            why = boost_refusal(boost, q.boost); // BL-1788
         else if (q.result != space_launch_result::launched)
             why = launch_refusal(q.result);
         char label[48];
@@ -966,37 +1116,183 @@ void draw_designer(const world& w, const recipe_registry& reg, entity_id nation,
         }
         ImGui::SameLine();
         ImGui::TextDisabled("a truss launch, %s", fmt::credits(q.cost).c_str());
+        draw_boost_need(boost, q); // BL-1788
     }
+    if (levers && !m.message.empty())
+        ImGui::TextWrapped("%s", m.message.c_str());
 }
 
-void draw_stations(const world& w, const recipe_registry& reg, entity_id nation, space_ledger_state& m)
+/// Right column: what the picked slot offers, then every module research has
+/// unlocked, one row each with its power, crew, life support and room, and its
+/// boost and credit quote. A module press fits it into the picked empty slot.
+void draw_station_modules(const world& w, const recipe_registry& reg, entity_id nation, const space_station& st,
+                          space_ledger_state& m)
 {
+    const station_params&    stp = reg.stations();
+    const space_asset_params sp  = seam_params(reg);
+    const entity_id picked = m.slot >= 0 ? st.slots[static_cast<std::size_t>(m.slot)] : null_entity;
+    const bool pick_empty  = m.slot >= 0 && picked == null_entity;
+    const bool edge        = m.slot >= 0 && station_slot_on_edge(st.level, m.slot);
+
+    // The picked slot: an empty one takes a module below; a filled one offers Remove or Move.
+    if (m.slot < 0)
+        ImGui::TextDisabled("Press a slot to fit, remove or move.");
+    else if (pick_empty)
+        ImGui::Text("Slot %d%s: choose a module", m.slot, edge ? " (edge)" : "");
+    else if (m.slot != st.centre())
+    {
+        int kind = -1;
+        if (const auto ait = w.space_assets.find(picked); ait != w.space_assets.end())
+            kind = ait->second.module;
+        ImGui::Text("%s", module_name(kind));
+        ImGui::SameLine();
+        if (press("Remove##slot", true, "Frees the slot; nothing is refunded.", m.remove_press))
+        {
+            space_command c;
+            c.nation  = nation;
+            c.verb    = static_cast<uint8_t>(space_verb::remove_module);
+            c.subject = st.id;
+            c.slot    = m.slot;
+            m.pending.push_back(c);
+            m.moving = false;
+        }
+        ImGui::SameLine();
+        // Move is a toggle: armed, the next empty slot pressed takes the module.
+        const char* mv = m.moving ? "Moving - press an empty slot##mv" : "Move##mv";
+        if (press(mv, true, "A launch-free refit: it works again three months later.", m.move_press))
+            m.moving = !m.moving;
+    }
+
+    // One launch price for every module kind (the payload class is the same).
+    const int pool = w.nations.count(nation) ? w.nations.at(nation).astronauts : 0;
+    const space_launch_quote q = quote_space_launch(w, sp, nation, space_asset_class::station_module, st.node);
+    const pad_boost boost = home_pad_boost(w, sp, nation);
+    draw_boost_need(boost, q); // BL-1788
+    if (ImGui::BeginTable("##space_modules", 7, ImGuiTableFlags_SizingFixedFit))
+    {
+        ImGui::TableSetupColumn("Module", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("Pwr");
+        ImGui::TableSetupColumn("Crew");
+        ImGui::TableSetupColumn("LS");
+        ImGui::TableSetupColumn("Room");
+        ImGui::TableSetupColumn("Boost");
+        ImGui::TableSetupColumn("Cost");
+        chrome::headers_row(); // BL-1781: the framed header row
+        for (int k = 0; k < static_cast<int>(station_fittable_kind_count); ++k)
+        {
+            if (!nation_has_mechanic(w, nation, module_key(k)))
+                continue; // the list is what research has unlocked
+            const station_module_spec& spec = stp.modules[static_cast<std::size_t>(k)];
+            std::string why;
+            if (!pick_empty)
+                why = "Press an empty slot first.";
+            else if (spec.edge_only && !edge)
+                why = "Needs an edge slot.";
+            else if (spec.crew_needed > pool)
+                why = station_refusal(station_result::rejected_no_crew);
+            else if (q.result == space_launch_result::rejected_boost)
+                why = boost_refusal(boost, q.boost);
+            else if (q.result != space_launch_result::launched)
+                why = launch_refusal(q.result);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            char label[64];
+            std::snprintf(label, sizeof(label), "%s%s##fit%d", module_name(k), spec.edge_only ? " (edge)" : "", k);
+            space_ledger_state::drawn_press p;
+            p.id = k;
+            if (press(label, why.empty(), why, p))
+            {
+                space_command c;
+                c.nation  = nation;
+                c.verb    = static_cast<uint8_t>(space_verb::fit_module);
+                c.subject = st.id;
+                c.slot    = m.slot;
+                c.module  = static_cast<uint8_t>(k);
+                m.pending.push_back(c);
+            }
+            m.module_presses.push_back(p);
+            ImGui::TableNextColumn();
+            const float pw = spec.power_supply > 0.0f ? spec.power_supply : -spec.power_draw;
+            ImGui::TextDisabled("%+.0f", static_cast<double>(pw));
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("%d", spec.crew_needed);
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("%d", spec.life_support);
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("%d", spec.crew_room);
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("%.0f", static_cast<double>(q.boost));
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("%s", fmt::credits(q.cost).c_str());
+        }
+        ImGui::EndTable();
+    }
+    if (m.module_presses.empty())
+        ImGui::TextDisabled("No module is researched yet.");
+}
+
+/// The three columns as one table, each column a child the band's height.
+template <typename Left, typename Centre, typename Right>
+void draw_element_columns(space_ledger_state& m, Left&& left, Centre&& centre, Right&& right)
+{
+    if (!ImGui::BeginTable("##station_element", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings
+                                                   | ImGuiTableFlags_BordersInnerV))
+        return;
+    ImGui::TableSetupColumn("grid", ImGuiTableColumnFlags_WidthStretch, 0.32f);
+    ImGui::TableSetupColumn("budgets", ImGuiTableColumnFlags_WidthStretch, 0.28f);
+    ImGui::TableSetupColumn("modules", ImGuiTableColumnFlags_WidthStretch, 0.40f);
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
+    {
+        element_column c("##stn_left", m.col_top[0], m.col_bottom[0]);
+        if (c.open) left();
+    }
+    ImGui::TableSetColumnIndex(1);
+    {
+        element_column c("##stn_centre", m.col_top[1], m.col_bottom[1]);
+        if (c.open) centre();
+    }
+    ImGui::TableSetColumnIndex(2);
+    {
+        element_column c("##stn_right", m.col_top[2], m.col_bottom[2]);
+        if (c.open) right();
+    }
+    ImGui::EndTable();
+}
+
+// ── Stations: the inventory ─────────────────────────────────────────────────
+
+/// One row per station the player holds; a row SELECTS the station, and the
+/// Selection element manages it (ledgers/space.md § The Stations view selects).
+void draw_stations(const world& w, entity_id nation, ui_state& s)
+{
+    space_ledger_state& m = s.space;
     const std::vector<entity_id> mine = player_stations(w, nation);
     if (mine.empty())
     {
         ImGui::TextDisabled("No stations. Launch a station core from the Launch view.");
-        m.station = null_entity;
         return;
     }
-    if (std::find(mine.begin(), mine.end(), m.station) == mine.end())
-    {
-        m.station = mine.front();
-        m.slot    = -1;
-        m.moving  = false;
-    }
-    // The station picker: a target selector (exempt from the toggle rule).
+    ImGui::TextDisabled("Press a station to manage it in the Selection band.");
     for (const entity_id id : mine)
     {
         const space_station& st = w.stations.at(id);
-        char label[160];
-        std::snprintf(label, sizeof(label), "Station - %s (%dx%d)##stn%u",
-                      orbital_node_display_name(w, st.node).c_str(), st.width(), st.height(),
-                      static_cast<unsigned>(id));
-        if (ImGui::Selectable(label, m.station == id) && m.station != id)
+        int modules = 0;
+        for (std::size_t i = 0; i < st.slots.size(); ++i)
+            if (static_cast<int>(i) != st.centre() && st.slots[i] != null_entity)
+                ++modules;
+        char label[192];
+        std::snprintf(label, sizeof(label), "Station - %s (%dx%d, %d module%s)##stn%u",
+                      orbital_node_display_name(w, st.node).c_str(), st.width(), st.height(), modules,
+                      modules == 1 ? "" : "s", static_cast<unsigned>(id));
+        // A selector, like every row that selects (the Selection element is exempt
+        // from the toggle rule): re-pressing the selected row keeps it selected.
+        if (ImGui::Selectable(label, s.selected_entity == id))
         {
-            m.station = id;
-            m.slot    = -1;
-            m.moving  = false;
+            s.clear_battle_selection();
+            s.clear_front_selection();
+            s.clear_lens_region_selection();
+            s.selected_entity = id;
         }
         space_ledger_state::drawn_press p;
         centre_of_last_item(p.x, p.y);
@@ -1004,8 +1300,6 @@ void draw_stations(const world& w, const recipe_registry& reg, entity_id nation,
         p.id = static_cast<int>(id);
         m.station_rows.push_back(p);
     }
-    ImGui::Separator();
-    draw_designer(w, reg, nation, w.stations.at(m.station), m);
 }
 
 // ── Crew ────────────────────────────────────────────────────────────────────
@@ -1064,6 +1358,153 @@ void draw_crew(const world& w, const recipe_registry& reg, entity_id nation, spa
     ImGui::TextWrapped("In space: %d aboard, %d needed; %d on the ground", aboard, needed, m.crew.pool);
 }
 
+/// BL-1798 (prospecting rework; ledgers/space.md, the Prospecting view; DISCOVERY.md
+/// § Mapping, then prospecting): "What have I prospected, and where can I found a
+/// base?" One row per body the player's nation has mapped ground on, ascending body
+/// id: the provinces prospected of the body's total and the regions mapped, the
+/// goods its prospected provinces hold, what prospects there now, and how many
+/// candidate sites a base could take (offworld_base_candidates). A row press is a
+/// door, not a toggle: it opens that body's surface canvas, where the deposits read.
+void draw_prospecting(const world& w, entity_id nation, ui_state& s)
+{
+    space_ledger_state& m = s.space;
+    for (const auto& [key, k] : w.survey_knowledge) // ascending (nation, body)
+    {
+        if (key.first != nation)
+            continue;
+        const entity_id body = key.second;
+        const auto bit = w.bodies.find(body);
+        if (bit == w.bodies.end())
+            continue;
+        const survey_province_tally pt = survey_province_counts(w, nation, body);
+
+        // The goods the prospected provinces hold, in resource order.
+        std::vector<bool> found(resource_count, false);
+        for (const uint32_t pid : k.provinces)
+            if (const province* pr = w.provinces.find(pid); pr != nullptr && pr->body == body)
+                for (const entity_id t : pr->tiles)
+                    if (const auto tit = w.tiles.find(t); tit != w.tiles.end())
+                        for (std::size_t r = 0; r < resource_count; ++r)
+                            if (tit->second.resource_deposit[r] > 0.0f)
+                                found[r] = true;
+        std::string goods;
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (found[r])
+                goods += std::string(goods.empty() ? "" : ", ") + presentation_of(static_cast<resource_type>(r)).name;
+
+        // What prospects there now: the nation's landed Landers and active rovers - the
+        // prospectors run_space_effects walks (space_effects.cpp, step 6).
+        int landers = 0, rovers = 0;
+        for (const auto& [uid, u] : w.space_units)
+            if (u.owner == nation && u.hull == space_hull::lander && u.state == space_unit_state::landed
+                && u.node.kind == orbital_node_kind::surface && u.node.body == body)
+                ++landers;
+        for (const auto& [aid, a] : w.space_assets)
+            if (a.owner == nation && a.cls == space_asset_class::rover && a.state == space_asset_state::active
+                && a.node.kind == orbital_node_kind::surface && a.node.body == body)
+                ++rovers;
+        const int ground = landers + rovers;
+        // BL-1815: the rate is the rule's own dial (the params the nation step runs the
+        // effects with), never a number written into the row.
+        const int per_prospector = std::max(0, space_effects_params{}.prospect_provinces_per_quarter);
+        const int rate = ground * per_prospector;
+        const int sites = static_cast<int>(offworld_base_candidates(w, nation, body).size());
+
+        space_ledger_state::drawn_prospect row;
+        row.body       = body;
+        row.body_name  = bit->second.name;
+        row.prospected = pt.prospected;
+        row.provinces  = pt.total;
+        row.mapped     = k.regions_mapped;
+        row.regions    = k.regions_total;
+        row.goods      = goods;
+        row.sites      = sites;
+        row.rovers     = rovers;
+        row.landers    = landers;
+        row.rate       = rate;
+
+        char label[160];
+        if (pt.total > 0)
+            std::snprintf(label, sizeof label, "%s - provinces prospected %d / %d##prospect_%u",
+                          bit->second.name.c_str(), pt.prospected, pt.total, static_cast<unsigned>(body));
+        else
+            std::snprintf(label, sizeof label, "%s - nothing prospected yet##prospect_%u",
+                          bit->second.name.c_str(), static_cast<unsigned>(body));
+        if (ImGui::Selectable(label, false))
+            focus_on_surface(w, s, body);
+        centre_of_last_item(row.x, row.y);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Open %s's surface.", bit->second.name.c_str());
+        ImGui::Indent();
+        ImGui::TextDisabled("Mapped %d / %d regions from orbit", k.regions_mapped, k.regions_total);
+        ImGui::TextWrapped("Found: %s", goods.empty() ? (pt.prospected > 0 ? "no deposits" : "-") : goods.c_str());
+        // BL-1815 (ledgers/space.md § Prospecting: how, and who): who prospects here and
+        // at what rate; with none, what to send and where it comes from.
+        const bool done = pt.total > 0 && pt.prospected >= pt.total;
+        if (done)
+            row.state_text = "Every province prospected.";
+        else
+        {
+            if (ground > 0)
+            {
+                char who[160];
+                std::snprintf(who, sizeof who, "Prospecting: %s%s%s - %d province%s every three months",
+                              rovers > 0 ? (std::to_string(rovers) + (rovers == 1 ? " rover" : " rovers")).c_str() : "",
+                              rovers > 0 && landers > 0 ? ", " : "",
+                              landers > 0 ? (std::to_string(landers) + (landers == 1 ? " Lander" : " Landers")).c_str() : "",
+                              rate, rate == 1 ? "" : "s");
+                row.state_text = who;
+            }
+            else
+            {
+                row.state_text = "Nothing prospects here.";
+                row.action_text = "Send a rover: Launch view, class Rover, to this body's surface. "
+                                  "Or land a Lander: raise one at a Launchpad (Military ledger, Recruit, Space), "
+                                  "then move it to this surface.";
+            }
+            if (pt.total > 0 && pt.prospected >= pt.mapped)
+                row.wait_text = "Prospecting waits for mapping: a Survey satellite at this body, "
+                                "or an Observatory with it in coverage, maps more.";
+        }
+        // Wrapped: the ledger is narrow, and the rate is the half of the line that matters.
+        ImGui::PushStyleColor(ImGuiCol_Text, (done || ground > 0)
+            ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)
+            : ImGui::ColorConvertU32ToFloat4(palette::station_idle));
+        ImGui::TextWrapped("%s", row.state_text.c_str());
+        ImGui::PopStyleColor();
+        if (ground > 0 && ImGui::IsItemHovered())
+            ImGui::SetTooltip("Each active rover and each landed Lander prospects %d province%s every three months,\n"
+                              "nearest its landing first, on mapped ground only.",
+                              per_prospector, per_prospector == 1 ? "" : "s");
+        if (!row.action_text.empty())
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+            ImGui::TextWrapped("%s", row.action_text.c_str());
+            ImGui::PopStyleColor();
+        }
+        if (!row.wait_text.empty())
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+            ImGui::TextWrapped("%s", row.wait_text.c_str());
+            ImGui::PopStyleColor();
+        }
+        if (sites > 0)
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::positive),
+                               "%d province%s open to a base", sites, sites == 1 ? "" : "s");
+        else
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+            ImGui::TextWrapped("No fully prospected, unclaimed province yet.");
+            ImGui::PopStyleColor();
+        }
+        ImGui::Unindent();
+        ImGui::Spacing();
+        m.prospect_rows.push_back(std::move(row));
+    }
+    if (m.prospect_rows.empty())
+        ImGui::TextDisabled("Nothing mapped off the home world yet. A Survey satellite or an Observatory maps it.");
+}
+
 } // namespace
 
 std::string space_outcome_text(const space_command& c, const space_command_outcome& o)
@@ -1076,10 +1517,6 @@ std::string space_outcome_text(const space_command& c, const space_command_outco
                 return std::string(what) + ": " + std::to_string(o.fitted) + " launched, "
                      + std::to_string(o.skipped) + " skipped.";
             return std::string(what) + ": done.";
-        case space_command_result::queued:
-            return std::string(what) + ": pending - no signal. It waits a month.";
-        case space_command_result::rejected_queue_full:
-            return std::string(what) + ": refused - too many orders are waiting.";
         case space_command_result::rejected_not_owner:
             return std::string(what) + ": refused - not yours.";
         case space_command_result::rejected_unknown_nation:
@@ -1092,8 +1529,12 @@ std::string space_outcome_text(const space_command& c, const space_command_outco
     const space_verb v = static_cast<space_verb>(c.verb);
     if (v == space_verb::launch)
         return std::string(what) + ": refused - " + launch_refusal(o.launch);
+    if (v == space_verb::move_satellite && o.satellite == satellite_order_result::rejected_fixed_orbit) // BL-1787
+        return std::string(what) + ": refused - a satellite holds the orbit it was launched to.";
     if (v == space_verb::retask_satellite || v == space_verb::move_satellite)
         return std::string(what) + ": refused.";
+    if (space_verb_is_unit(v) && o.unit != 0xFF) // BL-1800: a space-unit verb's own refusal
+        return std::string(what) + ": refused - " + space_unit_refusal_text(o.unit);
     if (v == space_verb::found_base || v == space_verb::embark_colonists) // BL-1610
         return std::string(what) + ": refused - " + base_refusal(o.base);
     if (o.station == station_result::rejected_launch)
@@ -1101,14 +1542,155 @@ std::string space_outcome_text(const space_command& c, const space_command_outco
     return std::string(what) + ": refused - " + station_refusal(o.station);
 }
 
+std::string space_refuel_fleet_text(const std::vector<std::pair<space_command, space_command_outcome>>& outcomes,
+                                    int full)
+{
+    int filled = 0, refused = 0;
+    std::string why; // the first refusal's reason, as space_outcome_text words it
+    for (const auto& [c, o] : outcomes)
+    {
+        if (o.result == space_command_result::applied)
+        {
+            ++filled;
+            continue;
+        }
+        ++refused;
+        if (why.empty())
+        {
+            const std::string line = space_outcome_text(c, o);
+            const std::string::size_type at = line.find("refused - ");
+            why = at == std::string::npos ? std::string("refused.") : line.substr(at + 10);
+        }
+    }
+    if (filled == 0 && refused == 0)
+        return full == 1 ? "Refuel: tank full." : "Refuel: every tank is full.";
+    std::string s = "Refuel: ";
+    const auto plural = [](int n, const char* one, const char* many) {
+        return std::to_string(n) + " " + (n == 1 ? one : many);
+    };
+    if (filled > 0)
+        s += plural(filled, "ship", "ships") + " filled";
+    if (refused > 0)
+        s += std::string(filled > 0 ? "; " : "") + plural(refused, "ship", "ships") + " refused - "
+           + (why.empty() || why.back() != '.' ? why : why.substr(0, why.size() - 1));
+    if (full > 0)
+        s += "; " + plural(full, "tank", "tanks") + " already full";
+    return s + ".";
+}
+
+bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state& ui)
+{
+    const entity_id   id = ui.selected_entity;
+    const entity_id   me = player_nation(w);
+    space_ledger_state& m = ui.space;
+    const char* const k_hidden = "Not yours: its crew, stock and output are not shown.";
+
+    if (const auto sit = w.stations.find(id); sit != w.stations.end())
+    {
+        const space_station& st = sit->second;
+        if (m.station != id)
+        {
+            // A new station drops what was picked on the last one.
+            m.station = id;
+            m.slot    = -1;
+            m.moving  = false;
+        }
+        if (m.slot >= static_cast<int>(st.slots.size()))
+        {
+            m.slot   = -1;
+            m.moving = false;
+        }
+        m.element = id;
+        const bool own = me != null_entity && st.owner == me;
+        m.incognito = !own;
+        if (!own)
+        {
+            // BL-1793 (rival station incognito): the same frame, the levers gone.
+            m.slot   = -1;
+            m.moving = false;
+            draw_element_columns(
+                m, [&] { draw_station_grid(w, me, st, nullptr, false, m); },
+                [&] {
+                    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Station  %dx%d", st.width(),
+                                       st.height());
+                    draw_owner_line(w, st.owner);
+                    ImGui::Text("Node: %s", orbital_node_display_name(w, st.node).c_str());
+                },
+                [&] { ImGui::TextDisabled("%s", k_hidden); });
+            return true;
+        }
+        const bool levers = !ui.spectating;
+        if (!levers)
+        {
+            m.slot   = -1;
+            m.moving = false;
+        }
+        const station_budget b = evaluate_station_budget(w, reg.stations(), st.id, w.current_econ_tick);
+        draw_element_columns(
+            m,
+            [&] {
+                if (levers)
+                {
+                    draw_template_row(w, me, st, m);
+                    ImGui::Spacing();
+                }
+                draw_station_grid(w, me, st, &b, levers, m);
+            },
+            [&] { draw_station_budgets(w, reg, me, st, b, levers, m); },
+            [&] {
+                if (levers)
+                    draw_station_modules(w, reg, me, st, m);
+                else
+                    ImGui::TextDisabled("Spectating: no orders.");
+            });
+        return true;
+    }
+
+    // A rival's satellite: the same frame, incognito. The player's own satellite
+    // takes the shared space-asset summary (SELECTION.md's table).
+    const auto ait = w.space_assets.find(id);
+    if (ait == w.space_assets.end() || ait->second.cls != space_asset_class::satellite)
+        return false;
+    const space_asset& a = ait->second;
+    if (me != null_entity && a.owner == me)
+        return false;
+    m.element   = id;
+    m.incognito = true;
+    draw_element_columns(
+        m,
+        [&] {
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            const float  r     = std::clamp(std::min(avail.x, avail.y) * 0.3f, ui::px(12.0f), ui::px(40.0f));
+            const ImVec2 p     = ImGui::GetCursorScreenPos();
+            icons::satellite_marker(ImGui::GetWindowDrawList(), {p.x + avail.x * 0.5f, p.y + r * 1.4f}, r, a.role,
+                                    palette::nation_colour(a.owner), a.state == space_asset_state::in_transit);
+            ImGui::Dummy({avail.x, r * 2.8f});
+        },
+        [&] {
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s",
+                               space_asset_title(w, id).c_str());
+            draw_owner_line(w, a.owner);
+            const std::string node = orbital_node_display_name(w, a.node);
+            if (a.state == space_asset_state::in_transit)
+                ImGui::Text("Bound for: %s", node.c_str());
+            else
+                ImGui::Text("Node: %s", node.c_str());
+        },
+        [&] { ImGui::TextDisabled("%s", k_hidden); });
+    return true;
+}
+
 void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, bool& open)
 {
     space_ledger_state& m = s.space;
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < space_ledger_state::k_tab_count; ++i)
         m.tab_x[i] = m.tab_y[i] = -1.0f;
+    m.prospect_rows.clear(); // BL-1798
     m.class_presses.clear();
     m.role_presses.clear();
     m.node_rows.clear();
+    m.pad_rows.clear(); // BL-1807
+    m.pad_body = null_entity;
     m.launch_press = {};
     m.launch_cost  = 0.0f;
     m.asset_rows.clear();
@@ -1121,15 +1703,21 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
     m.template_presses.clear();
     m.budget = {};
     m.crew   = {};
-    m.pending_orders = 0;
-    m.view_top = m.view_bottom = -1.0f;
-
-    if (!open)
+    // The station element (drawn by the Selection band, after this) republishes
+    // these. Not drawn last frame: the selection moved off it, so a pick lapses.
+    if (m.element == null_entity)
     {
         m.slot   = -1;
         m.moving = false;
-        return;
     }
+    m.element   = null_entity;
+    m.incognito = false;
+    for (int i = 0; i < 3; ++i)
+        m.col_top[i] = m.col_bottom[i] = -1.0f;
+    m.view_top = m.view_bottom = -1.0f;
+
+    if (!open)
+        return;
     if (!ui::foldout_begin("Space"))
     {
         ui::foldout_end();
@@ -1140,19 +1728,31 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
 
     // The tab strip; `nav_button` carries the toggle rule — re-clicking the active
     // tab closes the ledger, another tab is an ordinary view change.
-    static const char* const k_tabs[4] = {"Launch", "Assets", "Stations", "Crew"};
-    for (int i = 0; i < 4; ++i)
+    // BL-1798: Prospecting is drawn between Stations and Crew (ledgers/space.md) and
+    // numbered 4, so no older view index moves.
+    static const char* const k_tabs[space_ledger_state::k_tab_count] = {"Launch", "Assets", "Stations", "Crew",
+                                                                         "Prospecting"};
+    static const int k_tab_order[space_ledger_state::k_tab_count] = {0, 1, 2, 4, 3};
+    for (int o = 0; o < space_ledger_state::k_tab_count; ++o)
     {
-        if (i > 0)
-            ImGui::SameLine();
+        const int i = k_tab_order[o];
+        // Five tabs overflow the ledger's width: a tab that would cross the edge
+        // starts a new row rather than being clipped.
+        if (o > 0)
+        {
+            const ImGuiStyle& sty = ImGui::GetStyle();
+            const float tab_w = ImGui::CalcTextSize(k_tabs[i]).x + sty.FramePadding.x * 2.0f;
+            const float right = ImGui::GetItemRectMax().x + sty.ItemSpacing.x + tab_w;
+            if (right <= ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x)
+                ImGui::SameLine();
+        }
         ui::nav_button(k_tabs[i], i, m.view, &open);
         centre_of_last_item(m.tab_x[i], m.tab_y[i]);
     }
-    if (m.view < 0 || m.view > 3)
+    if (m.view < 0 || m.view >= space_ledger_state::k_tab_count)
         m.view = 0;
 
     const entity_id nation = player_nation(w);
-    draw_pending_line(w, nation, m);
     if (!m.message.empty())
         ImGui::TextWrapped("%s", m.message.c_str());
     ImGui::Separator();
@@ -1163,8 +1763,9 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
         if (nation == null_entity)
             ImGui::TextDisabled("You hold no nation.");
         else if (m.view == 0) draw_launch(w, reg, nation, m);
-        else if (m.view == 1) draw_assets(w, nation, m);
-        else if (m.view == 2) draw_stations(w, reg, nation, m);
+        else if (m.view == 1) draw_assets(w, nation, s);
+        else if (m.view == 2) draw_stations(w, nation, s);
+        else if (m.view == 4) draw_prospecting(w, nation, s); // BL-1798
         else                  draw_crew(w, reg, nation, m);
     }
     ui::foldout_end();

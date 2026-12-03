@@ -8,7 +8,7 @@
 
 #include <algorithm>
 
-// BL-1587: the whole rule (space_coverage.hpp; SPACE_ASSETS.md § Signal delay).
+// BL-1587: the whole rule (space_coverage.hpp; SPACE_ASSETS.md § Comms coverage).
 //
 //   * the home body's low and high orbit, always;
 //   * every node of the body an ACTIVE Comms satellite of the nation serves —

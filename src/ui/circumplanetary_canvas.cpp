@@ -1,6 +1,5 @@
 #include "circumplanetary_canvas.hpp"
 
-#include "canvas_scale.hpp"
 #include "circum_assets.hpp"
 #include "circum_nodes.hpp"
 #include "circum_units.hpp" // BL-1609: fleets, debris
@@ -9,6 +8,7 @@
 #include "highlight.hpp"
 #include "nav_pane.hpp"
 #include "presentation.hpp"
+#include "space_lenses.hpp" // BL-1796: the space rungs' lens answers
 
 #include <algorithm>
 #include <cmath>
@@ -37,6 +37,9 @@ body_style style_for(body_type t)
         case body_type::asteroid: return { 4.0f, IM_COL32(140, 110,  80, 255) };
         case body_type::station:  return { 4.0f, IM_COL32( 80, 180, 160, 255) };
         case body_type::star:     return { 18.0f, IM_COL32(255, 220,  80, 255) };
+        // BL-1822: the giants draw larger than a planet; orbit-only, no ground.
+        case body_type::gas_giant: return { 11.0f, IM_COL32(196, 160, 112, 255) };
+        case body_type::ice_giant: return { 10.0f, IM_COL32(120, 176, 200, 255) };
         default:                  return { 4.0f, IM_COL32(200, 200, 200, 255) };
     }
 }
@@ -220,6 +223,14 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         // for a row of assets under them.
         circum_frame f{view_origin, zoom, scale};
         f.safe_bottom = origin.y + size.y - selection_band_height(size.x, size.y) - 28.0f;
+        // BL-1795 (space assets orbit): satellites, stations and idle fleets ride
+        // their node's orbit at a phase that is a pure function of the sim date:
+        // the world's day tick, plus the fraction of today the continuous sim clock
+        // has run (the app mirrors both each frame; a harness that steps days moves
+        // the tick alone, and its clock reads no fraction). No frame-time state.
+        const double day  = static_cast<double>(w.current_day_tick);
+        const double frac = state.sim_now_days - day;
+        f.days = day + ((frac >= 0.0 && frac <= 1.0) ? frac : 0.0);
         node_marks  = layout_circum_nodes(w, anchor, moons, radii, f);
         asset_marks = layout_circum_assets(w, node_marks);
         state.circum_nodes_drawn.clear();
@@ -332,6 +343,17 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
     draw_circum_debris(dl, debris_marks);
     // Satellites and stations at their nodes: over the node marks.
     draw_circum_assets(dl, asset_marks, hovered_asset_id, state.selected_entity);
+    // BL-1796 (space lenses rework): the active lens's answer on this rung, over
+    // the bodies and node marks, under the fleets. Primary view only.
+    if (apply_view)
+    {
+        std::vector<space_lens_body> lens_bodies;
+        lens_bodies.reserve(draw_list.size());
+        for (const auto& [id, is_anchor] : draw_list)
+            lens_bodies.push_back({ id, to_screen(local_pos(id, is_anchor)), body_radius(id, is_anchor) });
+        state.space_lens_marks = draw_space_lens(dl, w, state, canvas_level::circumplanetary, lens_bodies,
+                                                 node_marks, fleet_marks, origin, size);
+    }
     // BL-1609: fleets and their transit segments, over everything at a node.
     draw_circum_fleets(dl, fleet_marks, hovered_fleet_id, state.selected_entity);
 
@@ -390,14 +412,6 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
             dl->AddText(bp, badge_col, buf); // fit-exempt: on-canvas label; panel/box sized from measured entries
         }
     }
-
-    // Scale bar + zoom slider — primary view only, pinned to the bottom centre.
-    // Shared with the Solar canvas via draw_scale_zoom_overlay. Drawn before the
-    // input_enabled early-out so it stays put while an ImGui panel captures the
-    // mouse. `scale * zoom` is the live pixels-per-AU.
-    if (apply_view)
-        draw_scale_zoom_overlay("circum", origin, size, scale * zoom,
-                                state.circum_zoom, zoom_min, zoom_max);
 
     if (!input_enabled)
         return;
@@ -458,12 +472,24 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         }
 
         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
-            hovered_body != null_entity)
+            hovered_body != null_entity &&
+            !body_type_is_giant(w.bodies.at(hovered_body).type)) // BL-1822: no ground to open
         {
             // Descend: open the clicked body's surface.
             state.active_body   = hovered_body;
             state.primary_level = canvas_level::planetary;
         }
+
+        // BL-1813: a right-click on a node (or a body: its low orbit, a Lander's
+        // surface) sends the selected own ships there, as the card's list does.
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+        {
+            if (hovered_node >= 0)
+                space_right_click_move(w, state, node_marks[static_cast<std::size_t>(hovered_node)].node, mouse);
+            else if (hovered_body != null_entity)
+                space_right_click_move(w, state, space_right_click_body_node(w, state, hovered_body), mouse);
+        }
+        draw_space_right_click_refusal(state, mouse);
     }
 
     // Pan and zoom — primary view only.

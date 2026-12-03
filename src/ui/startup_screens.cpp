@@ -17,6 +17,7 @@
 #include "ui/history_lapse.hpp"      // BL-829/BL-830: round 4's map and its board
 #include "ui/presentation.hpp"       // ui::palette — the per-world nation/realm colour tables (BL-1089)
 #include "world/colonisation.hpp"   // colonisation_start_year -- the Culture round's own first year (BL-919)
+#include "world/system_composition.hpp" // BL-1822: the System size presets and their body counts
 #include "world/era_timelapse.hpp"   // owner_slice_at — the whole replay substrate
 #include "world/generation_cursor.hpp" // BL-1084: the rounds run generation's stages over one cursor
 #include "world/logistics.hpp"       // body_tile_grid — the load path's water mask (BL-1089)
@@ -243,6 +244,8 @@ void app::open_quick_start()
     m_wiz_dirty       = true;
     m_screen          = app_screen::generating;
     m_pending_world_params.prehistory_years = 400;
+    // BL-1822: the menu's System size travels with New Game.
+    m_pending_world_params.system_size = m_menu_system_size;
 }
 
 bool app::draw_wizard_setup_controls()
@@ -1731,15 +1734,25 @@ void app::draw_main_menu()
         // and New Game and Quick Start both pass through it. The seed's
         // once-only roll moved with it (`prime_wizard_setup`).
 
-        // Bodies — the count knob is phased to a later update; shown disabled so the
-        // intent reads without implying it works yet.
-        ImGui::BeginDisabled();
-        int bodies_stub = 5;
-        ImGui::SetNextItemWidth(ui::px(280.0f));
-        ImGui::SliderInt("##bodies", &bodies_stub, 5, 5, "Bodies: %d (fixed)");
-        ImGui::EndDisabled();
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("A variable body count is coming in a later update.");
+        // SYSTEM SIZE (BL-1822; STARTUP.md § Main menu, PLANETOLOGY.md § The
+        // system's size): three presets, Standard selected. The preset fixes the
+        // count of each body class; the seed rolls what they are. The hover
+        // names each preset's body count, counted off the roster itself.
+        ImGui::TextUnformatted("System size");
+        for (int s = 0; s < system_size_count; ++s)
+        {
+            if (s > 0)
+                ImGui::SameLine();
+            const system_size sz = system_size_from_int(s);
+            ImGui::PushID(s);
+            if (ImGui::RadioButton(system_size_name(sz), m_menu_system_size == s))
+                m_menu_system_size = s;
+            ImGui::PopID();
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s: %d bodies, %d with ground to land on.",
+                                  system_size_name(sz), system_size_body_count(sz),
+                                  system_size_landable_count(sz));
+        }
 
         ImGui::Dummy(ui::px(0.0f, 12.0f));
 

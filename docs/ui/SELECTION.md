@@ -94,29 +94,17 @@ render through the same two-column split:
   `draw_selection_facts`. Everything encyclopedic (orbit, composition,
   deposits, prices) lives in the ledgers.
 
-### The centre presents; it does not operate
+### The centre may operate (Ben, 2026-12-02)
 
-**The Selection element's centre presents DATA and never holds levers** (Ben, 2026-08-29). A
-dial that changes the world belongs to a ledger; the centre says what the selected thing *is*
-and what it is *doing*. The element is a **reading** surface with one designated place to act.
+**The Selection element may hold levers** (Ben, 2026-12-02, NR-1285: the rule that its centre
+presents data and never operates is retired). A control that acts on the selected thing may sit on
+its card, beside what the card reports. The 2026-08-29 rule had moved such controls to the ledgers;
+a ledger still holds what acts on many things at once, and a control that already lives in a ledger
+may stay there.
 
-**This REVERSES NR-245** — *"There is no Manage link — every control it would route to lives on
-this card"* — for the centre specifically, and the reversal is recorded rather than quietly
-applied, newest-dated winning. What NR-245 was avoiding remains avoided: there is still no
-Manage link and no round trip through a second surface, because the ledger that now holds the
-levers is reachable from the card's own action grid.
-
-The boundary runs **around the centre, not around the element**. The right-hand **action grid**
-is the designated action area and keeps its buttons; the centre's paged accordion keeps only
-pages that report. Where a page's whole content is a control — a recipe switcher, a workforce
-slider — that page moves to the ledger for its kind.
-
-
-The rule composes with the **menus-are-broad-ledgers** test in `MENU.md` rather than fighting it.
-That test asks whether a *surface* earns a rail slot; this one asks where a *control* lives once
-the surface exists. A ledger may be entered by a targeted press without becoming a targeted
-surface: the Buildings ledger is a broad roster of the whole estate, and selecting one building
-is how you aim it.
+The **menus-are-broad-ledgers** test in `MENU.md` still asks whether a *surface* earns a rail slot.
+Where a control lives once the surface exists is now a choice of fit: on the card when it acts on the
+one thing selected, in a ledger when it acts across the estate.
 
 Each kind routes its 'go to' to the right place:
 
@@ -129,8 +117,8 @@ Each kind routes its 'go to' to the right place:
 | **Front** (non-entity) | Its own card — § The front element. | | None: a front is selected from its line on the canvas. |
 | **Market** | § The market element. | | Canvas: `focus_on_tile` on the market's **capital** — the population centre it is named for (Ben, 2026-11-20), not its clearing `centre_tile`, which is a trade site near the city. A market no centre names lands on its centre tile; an unanchored one frames its body's surface. |
 | **Nation** | § The nation element. | | Canvas: `focus_on_tile` on the nation's **capital** (`nation_component::capital_tile`; Ben, 2026-11-20). |
-| **Space asset** (a satellite or a station) | None. | The shared space-asset summary, the same the hover card draws: owner, role (a satellite) or modules and crew (a station), node, state. | None: it is pressed on the Circumplanetary rung it is drawn on. A station is selected by its core's id; its modules are not selectable on their own. |
-| **Space unit** (a ship; its fleet) | The player's own: **Move**, **Dock** / **Undock**, **Refuel**, **Bombard**; a Lander's **Embark colonists** and **Found base** — § The space-unit element. A rival's: none. | The shared space-unit summary, the same the hover card draws: hull, owner, node or transit, Δv budget, propellant, hull points, cargo, firepower. | None: it is pressed on the Circumplanetary or Solar rung it is drawn on. |
+| **Space asset** (a satellite or a station) | The player's own station: § The station element, where it is managed. A rival's station or satellite: that element's incognito version. | The player's own satellite: the shared space-asset summary, the same the hover card draws: owner, role, node, state. | None: it is pressed on the Circumplanetary rung it is drawn on. A station is selected by its core's id; its modules are not selectable on their own. |
+| **Space unit** (a ship; its fleet) | The player's own: **Move**, **Dock** / **Undock**, **Refuel**, **Bombard**; a Lander's **Embark colonists** and **Found base** — § The space-unit element. A rival's: none. | The fleet card's frame, for a fleet or for one ship: hull, owner, node or transit, the stat grid (hull points, Δv budget, propellant, firepower, armour, cargo), the ship rows, and on a ship's own card its fitted modules. The hover card draws the shared space-unit summary. | None: it is pressed on the Circumplanetary or Solar rung it is drawn on. |
 
 So 'go to' is itself polymorphic over the canvas rung: most kinds land on a tile, a body
 frames its surface.
@@ -518,7 +506,7 @@ The preview and the province card do not move; two columns change.
    it must not show.
 
    The card holds ONE lever, the method (Ben, 2026-11-11; `../economy/PRODUCTION.md` § One
-   building per product): the one exception to § The centre presents. Beneath the method line, the
+   building per product). Beneath the method line, the
    player's own processing building shows one press per legal step from its stack's method — its
    upgrade, its variants — each saying what it is and what it costs the whole stack
    ("Upgrade to Bessemer Converter - 100 cr for the 2 buildings here, one way"). A building with
@@ -713,23 +701,84 @@ along its lane, the lowest id on a tie. When the anchor changes, or a convoy joi
 or leaves, the marker slides to its new point over a few frames rather than snapping, and a
 convoy leaving a shared marker sets out from where the marker was drawn.
 
+### The station element (Ben, 2026-12-02)
+
+**A station is managed from the Selection element, not from the Space ledger** (Ben, 2026-12-02:
+*"move satellite management to the selection element"*). BL-1792 (station selection element) owns
+it. The Space ledger's Stations view is an inventory whose rows select a station here
+(`ledgers/space.md`).
+
+**The element takes the band's height in three columns** (Ben, 2026-12-02, NR-1281):
+
+1. **Left — templates over the grid.** The template row (name field, Save layout, each saved
+   template's Apply and Delete) sits top left; the station's grid fills the column below it, each
+   slot sized to fit the column, not drawn to scale.
+2. **Centre — the budgets.** Power, crew room, life support and crew as supply against demand, the
+   node, the upkeep, and Upgrade with its quote.
+3. **Right — the module list.** Every module research has unlocked, one row each with its power, crew
+   and life support, and its boost and credit quote.
+
+- **The grid is drawn as it is**: 5 × 3 at first, the core in the centre slot, every other slot
+  empty or holding a module. **Edge slots are marked**; a Dock or Shipyard offered for an inner slot
+  is greyed with the reason. An enclosed edge module shows *idle — needs an edge slot*.
+- **The module list** holds every module research has unlocked, each with its power, crew and life
+  support. Choosing one for an empty slot quotes and launches it; a filled slot offers remove or
+  move.
+- **The budgets** — power, crew room, life support, crew — read as supply against demand; a module
+  stopped by a shortfall is marked so.
+- **Templates** save the current layout under a name, or apply a saved one, queuing a launch per
+  unfilled slot with its total quoted first. **Upgrade** grows the grid when research allows,
+  quoted like any launch.
+
+**A rival's station or satellite opens an incognito version** (Ben, 2026-12-02; BL-1793 (rival
+station incognito)). It is the same frame with the levers gone: owner, class, node and the visible
+module outlines only. Crew, stock and output are never shown.
+
 ### The space-unit element
 
 A press on a fleet mark (`../military/SPACE_FLEETS.md`: one nation's units at one node) selects its
-**lead unit**, the lowest id. The card is the shared space-unit summary, then — for a fleet of more
-than one — a row per unit, a press on which selects that unit instead.
+**lead unit**, the lowest id. A fleet of more than one opens the fleet card, below; a press on one of
+its rows selects that unit instead and opens **that ship's own card**. The hover card stays the shared
+space-unit summary.
+
+**The fleet card is the army group element's frame with an orders column** (Ben, 2026-12-02,
+NR-1282; BL-1794 (fleet selection element)). § The army group element is its model:
+
+1. **Header** — the lead unit's hull and the fleet's owner, `N ships`, the node or the transit, then
+   'go to'. A space fleet is one owner's units at one node, not a stored group, so it has no Merge
+   or Split off: ships at a node are one fleet, and moving the ticked ships splits them off.
+2. **The counter column and the fleet's stat grid** — the fleet mark drawn large, then each stat as
+   the fleet's mean with its range beneath.
+3. **One row per ship**, each with a tick box, its hull, its Δv budget as a bar against a full tank,
+   its propellant, hull points and cargo. A row's name is the door to that ship's card.
+4. **The orders column** on the right — Move, Dock or Undock, Refuel, Bombard, and on a Lander
+   Embark colonists and Found base. An order applies to the ticked ships, or to the whole fleet when
+   none is ticked.
+
+**A single ship's card takes the same frame** (Ben, 2026-12-03, BL-1811 (ship card like fleet)), so
+a ship reads like the fleet it came from. A ship opened from its fleet's row, or a fleet of one:
+
+1. **Header** — its hull, its owner, the node and its state (idle in orbit, docked, landed) or the
+   transit, then 'go to'; a ship opened from a fleet carries **'< Fleet'** back to it.
+2. **The counter column and its stat grid** — its mark drawn large, then its own figures.
+3. **Its row** — the fleet card's columns for its one ship, with no tick box: it is the only ship
+   the orders take. Beneath it, **what it is fitted with**: one line a slot, the module and the kit a
+   raise buys for it, so an armament names its ordnance; and a standing bombard order.
+4. **The orders column** on the right, on that ship alone.
 
 For the player's own unit, not in transit, the card carries its **orders**, the way a land unit's
 right-click carries its march: a ship is ordered from where it is drawn, and the Space ledger is the
-inventory, not the helm. The orders stand in a column beside the summary, so an armed list takes
-the band's height rather than what the summary leaves below it.
+inventory, not the helm. The orders stand in a column beside the rows, so an armed list takes the
+band's height rather than what the rows leave below it.
 
 - **Move** is a toggle. Lit, it lists every node the unit can be sent to with the path's Δv and
   days, cheapest burn first, greyed where the budget cannot pay. Picking a row (a toggle again) shows **"Move costs Δv
-  x of y"** against the budget before **Confirm move** sends it. **Whole fleet** sends every unit of
-  the fleet, held to the weakest budget.
+  x of y"** against the budget before **Confirm move** sends it. With no ship ticked it sends every
+  unit of the fleet, held to the weakest budget; ticked ships are held to the weakest of theirs.
 - **Dock** berths it at the player's station at its node; **Undock** releases it.
-- **Refuel** fills the tanks where SPACE_FLEETS.md § Thrust allows.
+- **Refuel** fills the tanks where SPACE_FLEETS.md § Thrust allows. It skips a ship whose tank is
+  already full, and answers with one line for every ship it took: how many filled, refused and
+  already full (Ben, 2026-12-03).
 - **Bombard** is a toggle, open only to a unit with an orbital-missile armament in a low orbit. Lit,
   it lists the hostile ground below; a row sets the standing order. While an order stands the
   button stays lit, and pressing it lifts the order.
@@ -742,10 +791,10 @@ the band's height rather than what the summary leaves below it.
 - **Found base** is a toggle on a Lander landed on another body's surface, open once the nation
   holds Off-World Bases. A Lander lands at a body's surface, not on a tile, so the player picks the
   site. Lit, it reads the colonists and the base kit aboard every Lander of the nation landed there
-  against what a founding needs, then lists the ground a founding could take: one row per province
-  with mapped, unclaimed land, at its most habitable such tile, most habitable first, each saying
-  whether its deposits are prospected. Picking a row (a toggle) shows **Confirm found base**, greyed
-  with the reason while the colonists or the kit fall short.
+  against what a founding needs, and opens the body's surface canvas with the candidate sites drawn
+  on it (`../politics/NATIONS.md` § Off-world bases; Ben, 2026-12-02). Only fully prospected
+  provinces are candidates. Picking a site (a toggle) shows **Confirm found base**, greyed with the
+  reason while the colonists or the kit fall short.
 
 A refused order answers on the card's message line with the seam's reason.
 
@@ -1060,8 +1109,8 @@ See [DISCOVERY.md](DISCOVERY.md) for the model authority (the geographic fog thi
 - **`in_transit`** — `En route — ETA <days> d`.
 - **`scanning`** — `Surveying <k>/<N> — ETA <days> d` under a dispatched probe. A body the player
   maps from orbit instead (DISCOVERY.md § Mapping, then prospecting) reads the two steps:
-  `Mapped <k>/<N> from orbit`, `Prospected <p>/<N> on the ground`, then what prospects it — the
-  player's landed Landers and active rovers there, a region a month each — or that prospecting
+  `Mapped <k>/<N> from orbit`, `Prospected <p>/<N> on the ground` (provinces), then what prospects
+  it — the player's landed Landers and active rovers there — or that prospecting
   waits for mapping, or that nothing on the ground is prospecting yet.
 - **`surveyed`** — the hero action switches to **"Go to surface"**, which descends via
   `focus_on_entity` — surveying is done, the move now is to look.

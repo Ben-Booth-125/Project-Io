@@ -3,7 +3,7 @@
 > **Settles:** what makes an asset a space asset rather than a building · the near-space classes ·
 > who launches them · the orbital graph, its nodes, links and thrust cost · orbital slots · how an
 > asset is launched, placed and kept · satellite roles and what each does · astronauts · what a
-> station is, how its modules are fitted and what each module does · signal delay and comms
+> station is, how its modules are fitted and what each module does · comms
 > coverage.
 > **Not here:** fixed surface installations and their recipes (PRODUCTION) · when each class and
 > module unlocks (RESEARCH, the Digitisation tree) · which resources space makes reachable
@@ -52,7 +52,7 @@ is never saved — only which node an asset occupies is.
 
 | Node | What it is |
 |---|---|
-| **Surface** | The body's ground. Not a node an orbital asset may occupy. |
+| **Surface** | The body's ground. Not a node an orbital asset may occupy. A gas or ice giant has none: it is orbit-only (`../generation/PLANETOLOGY.md` § The system's size), so nothing lands there. |
 | **Low orbit** | Close and cheap to reach from the surface; the most room. |
 | **High orbit** | The far, stable orbit — on a home world, where the comms and observation satellites want to be. Scarce. |
 
@@ -96,8 +96,8 @@ station's modules ride inside its core's slot. When a node is full, a launch to 
 
 | Node | Slots |
 |---|---|
-| Low orbit | 8, plus 4 per Earth mass of the body, rounded down |
-| High orbit | 4 on a planet, 2 on a moon or an asteroid |
+| Low orbit | 8, plus 4 per Earth mass of the body, rounded down; a giant counts at most 4 Earth masses (24 slots), so slots stay scarce around a hundred-Earth-mass world |
+| High orbit | 4 on a planet or a giant, 2 on a moon or an asteroid |
 | L4, L5 | 3 each |
 | L1, L2 | 2 each |
 
@@ -107,8 +107,14 @@ place two nations compete for room in space — a Trade question before it is a 
 
 ## Launching (Ben, 2026-11-10)
 
-**A launch needs a staffed Launchpad on the nation's home body**, and the nation must hold the
-**Rocketry** technology (`RESEARCH.md`; the Digitisation tree's `DG-NE-SO-B`).
+**A launch needs a staffed Launchpad of the nation's** (the home body's, unless another is named),
+and the nation must hold the **Rocketry** technology (`RESEARCH.md`; the Digitisation tree's `DG-NE-SO-B`).
+
+**A launch may rise from any working pad of the nation's** (Ben, 2026-12-03; BL-1807 (pad
+selector)). The home pad is the default; a launch named to another body's pad spends that pad's
+boost, pays the path from that body's surface, is refused while that body is blockaded, and may
+not go to that body's own surface. The player chooses the pad on the Space ledger's Launch view
+(`../ui/ledgers/space.md` § Choosing the pad).
 
 **One Launchpad per nation per body.** Every nation may stand its own pad on a body, and none a
 second there; another nation's pad does not stand in its way. The refusal reads *"Your nation
@@ -158,12 +164,9 @@ the shelf as any trade's is; only the climb is boost. **A descent burns the tank
 2026-11-14): only the climb up spends boost, and a Hauler setting cargo down burns the propellant
 it carries, buying nothing at the far end.
 
-**A satellite that changes orbit climbs through no pad**, so it spends no boost: it buys the
-propellant for the move off its nation's home shelf, as a launch once did.
-
 **Boost is the space programme's launch buyer.** No lump of launch goods is bought at a launch;
 the pad's intake bought them as it banked them. What a unit carries into space — its kit, its
-tank, a refuel, a satellite's move — is bought off the shelf when it is wanted. The pad draws for
+tank, a refuel — is bought off the shelf when it is wanted. The pad draws for
 every nation alike, the player's included: it is a
 building's input, not a decision.
 
@@ -173,11 +176,15 @@ may not go to that node, or the node has no free slot.
 
 ## Satellites (Ben, 2026-11-10)
 
+**A satellite holds the orbit it is launched to** (Ben, 2026-12-02). It stays at its node until
+it is lost; a satellite is never moved. Where it serves is chosen once, at launch, and a nation
+that wants a satellite elsewhere launches another.
+
 **A satellite has one role**, chosen at launch:
 
 | Role | What it does while active |
 |---|---|
-| **Comms** | Puts its body's nodes inside its owner's comms coverage (§ Signal delay). With the *Communication Satellites* technology, it also lifts the activity fog on every market its owner trades with. |
+| **Comms** | Puts its body's nodes inside its owner's comms coverage (§ Comms coverage). With the *Communication Satellites* technology, it also lifts the activity fog on every market its owner trades with. |
 | **Navigation** | Cuts its owner's logistics cost on the body it orbits. |
 | **Observation** | Lifts the vision fog over the body it orbits, for its owner. |
 | **Survey** | **Maps** the body it orbits, for its owner: four regions every three months, in raster order (`../ui/DISCOVERY.md` § Mapping, then prospecting). |
@@ -246,34 +253,25 @@ yields less further out.
 | **Habitation** | Adds crew room. |
 | **Life support** | Adds life support; buys food rations off the home shelf each month. |
 | **Fuel depot** | Holds propellant, for refuelling docked space units. Stocked off the market of its owner's base on the body below, else off the home shelf (`ERAS.md` § The propellant loop). |
-| **Shipyard** | Builds space units too large to launch from a surface. Edge only. |
+| **Shipyard** | Builds space units too large to launch from a surface. A mid-game module that takes its material from space (Ben, 2026-12-02). Edge only. |
 | **Microgravity factory** | Turns goods bought off the home shelf into goods only orbit can make, sold onto the home market. |
 | **Observatory** | **Maps** every body in its owner's comms coverage that its owner has not mapped whole: two regions every three months on each (`../ui/DISCOVERY.md` § Mapping, then prospecting). |
-| **Comms relay** | Puts the nodes around its station inside its owner's comms coverage (§ Signal delay). |
+| **Comms relay** | Puts the nodes around its station inside its owner's comms coverage (§ Comms coverage). |
 | **Cargo hold** | A stockpile in orbit, for space convoys (`../military/SPACE_FLEETS.md`). |
 | **Market** | Makes the station a market centre, trading with its owner's home market by convoy. |
 
 **A station's upkeep is the sum of its parts**: the core's and each fitted module's.
 
-## Signal delay (Ben, 2026-11-10)
+## Comms coverage (Ben, 2026-12-02)
 
-**A nation's orders reach space only through its comms coverage.** Coverage is a set of orbital
-nodes:
+**Orders and data reach space at once** (Ben, 2026-12-02, NR-1284: signal delay is retired whole).
+No order waits for a signal, and a Research module, an Observation satellite or a Survey satellite
+earns what it earns wherever it is.
 
-- A nation's **home body's** low and high orbit are always covered — the ground stations see them.
-- A **Comms satellite** covers every node of the body it orbits.
-- A **Comms relay** module covers its station's node and every node one link from it.
-
-**An order to an asset outside coverage waits one month** before it takes effect: fitting a
-module, applying a template, moving a satellite or retasking it. The order is shown as *pending —
-no signal* until then. An order inside coverage takes effect at once.
-
-**Data comes home only through coverage.** A Research module's points, an Observation satellite's
-fog lift and a Survey satellite's progress are earned only while their node is covered. Out of
-coverage the asset still works, and its upkeep is still paid, but what it learns waits for a signal.
-
-**Why.** Coverage is what makes the Comms satellite and the relay worth their slots, and it makes
-the first relay at a moon the step that turns a flag-planting into a working presence.
+**Coverage remains as reach.** A nation's coverage is its home body's low and high orbit, every node
+of a body one of its **Comms satellites** orbits, and a **Comms relay**'s node and every node one
+link from it. An Observatory maps the bodies in its owner's coverage, and a Comms satellite lifts the
+activity fog as § Satellites says. That is all coverage gates.
 
 ## Debris (Ben, 2026-11-10)
 

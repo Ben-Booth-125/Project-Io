@@ -102,6 +102,22 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_f32(h, q.research);
         }
     }
+    // BL-1802: the space part of the unbooked upkeep - folded only where non-zero, so a
+    // world whose nations paid no space charge since their last return keeps its hash.
+    {
+        std::vector<entity_id> ids;
+        for (const auto& [nid, nc] : nations)
+            if (nc.space_unbooked != 0.0)
+                ids.push_back(nid);
+        std::sort(ids.begin(), ids.end());
+        for (const entity_id id : ids)
+        {
+            const nation_component& nc = nations.at(id);
+            fnv1a_u32(h, 0x5BACEu);
+            fnv1a_u32(h, id);
+            fnv1a_bytes(h, &nc.space_unbooked, sizeof nc.space_unbooked);
+        }
+    }
 
     // Buildings: every field the AI / economy tick may mutate.
     {
@@ -1124,37 +1140,6 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_u32(h, static_cast<uint32_t>(a.role));
             }
         }
-        // BL-1587 / BL-1588: the pending near-space orders — folded only when any
-        // is held or was ever issued, so a world without them hashes as before.
-        if (!space_orders.empty() || next_space_order_id != 0)
-        {
-            fnv1a_u32(h, 0x0D3Au); // tag: cannot alias the asset run above
-            fnv1a_u32(h, next_space_order_id);
-            fnv1a_u32(h, static_cast<uint32_t>(space_orders.size()));
-            for (const space_order& o : space_orders)
-            {
-                const space_command& c = o.cmd;
-                fnv1a_u32(h, o.id);
-                fnv1a_i32(h, o.due_tick);
-                fnv1a_u32(h, c.nation);
-                fnv1a_u32(h, c.verb);
-                fnv1a_u32(h, c.cls);
-                fnv1a_u32(h, c.role);
-                fnv1a_u32(h, c.node_body);
-                fnv1a_u32(h, c.node_kind);
-                fnv1a_u32(h, c.subject);
-                fnv1a_i32(h, c.slot);
-                fnv1a_i32(h, c.slot_to);
-                fnv1a_u32(h, c.module);
-                fnv1a_u32(h, static_cast<uint32_t>(c.name.size()));
-                for (const char ch : c.name)
-                    fnv1a_u32(h, static_cast<uint8_t>(ch));
-                fnv1a_u32(h, c.layout.level);
-                fnv1a_u32(h, static_cast<uint32_t>(c.layout.kinds.size()));
-                for (const uint8_t k : c.layout.kinds)
-                    fnv1a_u32(h, k);
-            }
-        }
         // BL-1583 / BL-1585: the stations, their templates, the station fields on
         // the assets and the astronaut pools — folded only when any is non-empty
         // or non-default, so a world without them hashes as it did before.
@@ -1263,6 +1248,26 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_f32(h, stock);
             }
         }
+        // BL-1819: the design labels - folded only when non-empty, so a world in
+        // which no design was ever named or marked obsolete hashes as before.
+        if (!space_design_labels.empty())
+        {
+            fnv1a_u32(h, 0xDE51u); // tag
+            fnv1a_u32(h, static_cast<uint32_t>(space_design_labels.size()));
+            for (const auto& [nid, ls] : space_design_labels)
+            {
+                fnv1a_u32(h, nid);
+                fnv1a_u32(h, static_cast<uint32_t>(ls.size()));
+                for (const auto& [hull, l] : ls)
+                {
+                    fnv1a_u32(h, hull);
+                    fnv1a_u32(h, l.obsolete ? 1u : 0u);
+                    fnv1a_u32(h, static_cast<uint32_t>(l.name.size()));
+                    for (const char c : l.name)
+                        fnv1a_u32(h, static_cast<uint8_t>(c));
+                }
+            }
+        }
         // BL-1597: the space battles and their id counter — folded only when either
         // is non-empty, so a world that never fought in space hashes as before.
         if (!space_battles.empty() || next_space_battle_id != 0)
@@ -1304,8 +1309,9 @@ uint64_t world::state_hash(int tick) const
                 }
             }
         }
-        // BL-1600: each nation's mapped and prospected regions off the home world —
-        // folded only when non-empty, so a world nobody mapped hashes as before.
+        // BL-1600: each nation's mapped regions and (BL-1798) prospected provinces
+        // off the home world — folded only when non-empty, so a world nobody mapped
+        // hashes as before.
         if (!survey_knowledge.empty())
         {
             fnv1a_u32(h, 0x1600u); // tag
@@ -1316,8 +1322,9 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_u32(h, key.second);
                 fnv1a_i32(h, k.regions_total);
                 fnv1a_i32(h, k.regions_mapped);
-                if (!k.prospected.empty())
-                    fnv1a_bytes(h, k.prospected.data(), k.prospected.size());
+                fnv1a_u32(h, static_cast<uint32_t>(k.provinces.size()));
+                for (const uint32_t pid : k.provinces)
+                    fnv1a_u32(h, pid);
             }
         }
         // BL-1596: the cargo aboard and the trade Haulers' trips — folded only when

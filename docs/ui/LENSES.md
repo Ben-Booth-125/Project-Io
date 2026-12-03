@@ -38,13 +38,13 @@ by the cycle without a literal being kept in step by hand.
 | `overlay_mode` | Surface (one line) |
 |---|---|
 | `resource` | Planetary contiguous-deposit flat fill; good selector in the legend |
-| `market` | Planetary **catchment tint** — one colour per market + city-name key; Circumplanetary price strip |
+| `market` | Planetary **catchment tint** — one colour per market + city-name key · Circumplanetary and Solar price tag per body (+ the anchor's price strip) |
 | `population` | Per-tile red→green **value mark** (workforce efficiency) + gradient key |
 | `continent` | Planetary plate tint + boundary lift + plate-count key |
-| `scarcity` | Per-market shortfall blocks + key |
-| `supply` | Solar per-convoy lines · Circumplanetary convoy-count badge · Planetary per-tile convoy glyph |
-| `reach` | Planetary key listing the active body's trade-route endpoints by recency |
-| `supply_routes` | Planetary key of aggregated lanes, log-scaled thickness |
+| `scarcity` | Planetary per-market shortfall blocks + key · Circumplanetary and Solar hot halo per short body |
+| `supply` | Solar and Circumplanetary space-convoy lanes and ringed Haulers · Solar per-convoy lines with progress dots · Circumplanetary convoy-count badge · Planetary per-tile convoy glyph |
+| `reach` | Circumplanetary and Solar **comms coverage** — covered nodes lit, bodies in reach ringed · Planetary key listing the active body's trade-route endpoints by recency |
+| `supply_routes` | Solar standing lanes, weighted by convoys · Planetary key of aggregated lanes, log-scaled thickness |
 | `throughput` — the **Logistics** lens | Planetary: every link of the player nation's chain — roads, rail legs, sea legs — coloured red → yellow → green by supplied over requested where traffic crosses it, steel where it is connected but idle, umber where a road is not tied to the capital + a ring on every source + numbers on every link (supplied over requested; one figure on an idle link) + key. No ground tint; the highlight is stroked along the painted roads' own path. |
 | `culture` | Planetary province fill in the primary culture's lineage hue; a checker of the second culture where it is close + culture key |
 | `trade_flow` | Planetary paths of the player's shipments along the routes they ride (roads, sea lanes, rail), with direction chevrons and a head at the destination + a marker on each short market coloured by why the player's surplus did not go there + class key |
@@ -103,27 +103,26 @@ ladder while the rest do not, and a copy drifts from the original silently.
 
 | Lens | Solar | Circumplanetary | Planetary |
 |---|---|---|---|
-| **Supply** | per-convoy route lines | per-body convoy-count badge | per-tile convoy glyph |
+| **Supply** | space-convoy lanes + ringed Haulers; per-convoy route lines with progress dots | space-convoy lanes + ringed Haulers; per-body convoy-count badge | per-tile convoy glyph |
 | **Resource** | — | — | contiguous-deposit flat fill + key |
-| **Market** | — | per-body price strip | catchment tint + city-name key |
+| **Market** | per-body price tag | per-body price tag + the anchor's price strip | catchment tint + city-name key |
 | **Population** | — | — | per-tile workforce-efficiency **heatmap** |
-| **Scarcity** | — | per-body shortfall badge | per-market shortfall blocks + key |
+| **Scarcity** | per-body shortfall halo | per-body shortfall halo | per-market shortfall blocks + key |
 | **Continent** | — | — | plate tint + boundary lift + key |
 | **Nations** | — | — | each nation's whole territory in its identity colour + nation key |
-| **Reach** | connected-body glow | — | connection-list key |
-| **Supply-routes** | aggregated graph edges | — | lane-list key, log-scaled thickness |
+| **Reach** | bodies in comms coverage, ringed | covered nodes lit, uncovered muted | connection-list key |
+| **Supply-routes** | standing lanes, weighted by convoys | — | lane-list key, log-scaled thickness |
 | **Logistics** | — | — | every chain link (road, rail, sea) coloured by traffic or reach + source ring + numbers on links + key |
 
 **Per-lens rung notes.** Resource, Population and Continent
 are **Planetary-only** — their unit of meaning (a tile, a deposit, a
 plate) is sub-body and has no coherent inter-body
-surface. Market and Supply are the genuinely multi-rung lenses (prices per
-body-market; logistics span the ladder). Reach and Supply-routes are body-level
-reads whose natural home is the Solar rung — the connected-body glow and the
-aggregated graph — with the Planetary keys as their per-body read. Scarcity is
-documented as carrying a **Circumplanetary per-body badge** (the anchor body's
-aggregate shortfall) — an additive pass guarded behind the same
-`overlay_mode`, not changing the Planetary behaviour.
+surface. Market, Scarcity and Supply span the ladder: a body's markets have a price and a
+shortfall at every rung, and logistics cross every rung. Reach changes its question in space: on
+the space rungs it is the player's **comms coverage** (`../economy/SPACE_ASSETS.md` § Comms
+coverage), the one reach question space asks; on the Planetary rung it is the
+trade-network key. Supply-routes is a body-to-body read whose home is the Solar rung, with the
+Planetary key as its per-body read. § The space rungs' answers holds what each draws in space.
 
 A retired lens takes its coarser rungs with it. Production's Circumplanetary
 per-body output badge was a *different read* from its Planetary intensity tint — a
@@ -341,8 +340,10 @@ band's political read.
 **Rung applicability.** Supply is the one lens with a meaningful representation on
 *every* rung, because logistics span the zoom ladder. `supply_system.cpp`
 dispatches convoys into `w.convoys` each tick, and the lens draws them:
-- **Solar** — a line per player convoy in transit (`solar_system_canvas.cpp`).
-- **Circumplanetary** — a convoy-count badge beside each body's label.
+- **Solar** — a line per player convoy in transit with a dot at its share of the way, and the
+  player's space convoys (§ The space rungs' answers).
+- **Circumplanetary** — a convoy-count badge beside each body's label, and the player's space
+  convoys' lanes and ringed Haulers (§ The space rungs' answers).
 - **Planetary** — a convoy glyph on the active body's tiles while a player convoy
   touches it (`supply_active` in `body_surface_canvas.cpp`).
 
@@ -370,9 +371,10 @@ against, and where the boundaries between markets fall. The complement to
 Supply — Supply shows flow, Market shows the markets that drive it.
 
 **Rung applicability.**
-- **Solar** — none; prices are per-body-market and have no inter-body surface.
-- **Circumplanetary** — a **per-body price strip** for the anchor body's market (a
-  compact good→price list, the selected good highlighted), drawn in
+- **Solar** — a **price tag** beside every body with a market, for the selected good, its ring
+  coloured cheap or dear against the base price (§ The space rungs' answers).
+- **Circumplanetary** — the same per-body tags, plus a **per-body price strip** for the anchor
+  body's market (a compact good→price list, the selected good highlighted), drawn in
   `circumplanetary_canvas.cpp`.
 - **Planetary** — a **catchment tint** (BL-015, market boundary lens): one colour
   per market, composited over terrain, so market boundaries read as colour
@@ -478,8 +480,8 @@ not a fixed set. Owned by BL-670 (rung-keyed lens strip).
 | Rung | On the strip |
 |---|---|
 | **Planetary** | Resource, Market, Scarcity, Population, Continent, Logistics, Trade flow, Nations |
-| **Circumplanetary** | Market, Scarcity, Supply |
-| **Solar** | Supply, Reach, Supply-routes |
+| **Circumplanetary** | Market, Scarcity, Supply, Reach |
+| **Solar** | Market, Scarcity, Supply, Reach, Supply-routes |
 
 Each row is this document's own per-rung representation table read straight off: a lens appears
 where it draws something. Before this the strip was one hand-kept array of six, and the six were
@@ -487,6 +489,33 @@ chosen by **what fit the 240 px bar** — a layout accident deciding a discovery
 six of the twelve built lenses reachable only by the `L` / `Shift+L` cycle that nothing on screen
 mentions. The keyboard cycle still reaches every lens from every rung; the strip is the discovery
 surface, not the only door.
+
+**On a space rung, a lens must change the canvas visibly** (Ben, 2026-12-02: *"I can't see any
+noticeable change clicking on them"*; BL-1796 (space lenses rework)). Each Circumplanetary and Solar
+lens is re-asked its question and drawn so that pressing it changes the canvas at a glance.
+
+**A lens with no answer on a rung leaves that rung's strip** (Ben, 2026-12-02). Supply-routes has no
+answer on the Circumplanetary rung — standing lanes run between bodies, and a planet and its moons
+rarely carry one — so it is on the Solar strip only.
+
+### The space rungs' answers
+
+Each space-rung lens draws over the bodies and node marks, under the fleets, and names what it
+shows in a **caption** at the canvas's left edge, clear of the nav rail: a title, and one line that
+counts what is drawn or says honestly that there is nothing. A lens with nothing to draw still
+changes the canvas by its caption, so a press never looks dead. The good is the shared
+`lens_resource`, as on the Planetary rung.
+
+| Lens | Circumplanetary | Solar |
+|---|---|---|
+| **Market** | A **price tag** beside every body with a market trading the good — its abbreviation and price, or the low–high spread where the body holds several markets — and a ring round the body coloured **green** where the price sits under 90 % of base, **red** over 110 %, neutral between. The anchor's price strip stays at the left edge and stands in for the caption. | The same tag and ring on every body, with the caption. |
+| **Scarcity** | A **hot halo** round every body whose markets fell short of the good (the sum of `max(0, demand − supply)` over them), its size and strength scaled to the worst body shown, with a "short" tag; a calm ring and a "met" tag on a body whose markets were met. | The same. |
+| **Supply** | Every player **space convoy** (a Hauler carrying a trade, `../military/SPACE_FLEETS.md` § Space convoys): the **lane** it flies between its home low orbit and its destination's, with a chevron toward where it is going (fainter while it flies home empty), and its fleet mark **ringed** with a cargo tag. The per-body convoy-count badge stays. | The same lanes between bodies and ringed marks, and every convoy between bodies as a line with a **dot** at its share of the way. |
+| **Reach** | Every node in the player's **comms coverage** lit — a ring thickened and glowing, a diamond haloed — and every node outside it muted. | Every body the coverage touches ringed and glowing, tagged with its count of covered nodes. |
+| **Supply-routes** | — (off the strip) | Every standing lane of the player's (`w.trade_routes`) as a line **weighted by convoys** (log-scaled, capped), fresh lanes blue, cold ones grey, its convoy count tagged at the midpoint. |
+
+Every read is the player's own view: their convoys, their coverage, their lanes, and each market's
+public price.
 
 **Every lens has a glyph on the strip (Ben, 2026-10-07).** Each built lens sits in at least one
 rung row, and each carries its **own** glyph: no lens borrows another lens's mark, and no lens is
@@ -653,7 +682,7 @@ lens; nation borders are not what this lens asks.
 
 ## Scarcity lens
 
-**Glyph / access.** On the Planetary and Circumplanetary strips (§ The strip rotates with the
+**Glyph / access.** On the Planetary, Circumplanetary and Solar strips (§ The strip rotates with the
 rung), and in the keyboard lens-cycle.
 
 **Intent.** The inverse of the Resource lens: read the map as an *absence surface* — where a chosen
@@ -667,8 +696,8 @@ the good is the shared `ui_state.lens_resource` (same combo as Market). Reads th
 existing `market_component` arrays — no new data; needs the economy to have ticked so supply/demand
 are populated.
 
-**Rung.** Planetary, plus a Circumplanetary per-body shortfall badge (rung table). Guarded behind
-`overlay_mode::scarcity` in `body_surface_canvas.cpp`.
+**Rung.** Planetary, plus a per-body shortfall halo on the Circumplanetary and Solar rungs (§ The
+space rungs' answers). Guarded behind `overlay_mode::scarcity` in `body_surface_canvas.cpp`.
 
 **Colour — chunky per-market blocks.** The lens is a **market-level field**, not a per-tile one:
 every tile in a market's catchment (via `market_for_tile`) reads as **one solid block** tinted by
@@ -766,11 +795,16 @@ the *active* body's grid — so the "highlight the connected bodies" read lands 
 as a **connection-list key**: one row per endpoint the active body is routed to,
 name + recency dot (`draw_reach_key`, `body_surface_canvas.cpp`). Fresh routes
 read `palette::activity_known` green; gone-cold routes grey
-(`activity_stale`) — the activity-fog convention. No tile re-skin. The
-body-marker glow belongs on the **Solar** canvas (rung table).
+(`activity_stale`) — the activity-fog convention. No tile re-skin.
 
-**Glyph / access.** On the Solar strip with its own glyph, distinct from the convoy
-chevron (§ The strip rotates with the rung).
+**In space, Reach is comms coverage** (Ben, 2026-12-02; BL-1796 (space lenses rework)). On the
+Circumplanetary and Solar rungs the lens answers *which places do my orders and data reach* — the
+player's coverage (`../economy/SPACE_ASSETS.md` § Comms coverage) — and its strip tooltip there reads
+"Reach (comms coverage)". The always-on corridors already draw the trade network on the Solar canvas,
+so a trade-route glow would change nothing at a glance. § The space rungs' answers holds the drawing.
+
+**Glyph / access.** On the Circumplanetary and Solar strips with its own glyph, distinct from the
+convoy chevron (§ The strip rotates with the rung).
 
 **Key.** The shared `draw_scroll_list_key` chrome, headed "Reach (your trade
 network)"; an unrouted body honestly says "no routes from this body".
@@ -787,7 +821,8 @@ as a **lane-list key** (`draw_supply_routes_key`, `body_surface_canvas.cpp`): on
 row per lane touching the active body, a **log-scaled thickness bar** from
 `convoy_count` (a bare completion reads as a thin sliver; heavy repeat traffic
 saturates rather than dominating linearly), recency-tier colour shared with
-Reach. The Solar-canvas graph is the lens's inter-body representation (rung table).
+Reach. On the Solar canvas the lens draws each lane weighted by its convoys over the always-on
+corridors (§ The space rungs' answers).
 
 **Glyph / access.** On the Solar strip with its own glyph, distinct from Supply's
 two lines, its strip neighbour (§ The strip rotates with the rung).

@@ -355,6 +355,7 @@ void ready(fixture& f, int i)
     u.state = space_unit_state::landed;
     u.node = u.dest = {f.moon, orbital_node_kind::surface};
     survey_map_regions(f.w, n, f.moon, 99);
+    survey_prospect_provinces(f.w, n, f.moon, 1 << 20); // BL-1798: a base stands on a prospected province
 }
 
 /// Both bases founded: Alpha's at (4, 3), Beta's on the lowest-id free moon tile

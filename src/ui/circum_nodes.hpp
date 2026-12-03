@@ -42,6 +42,9 @@ struct circum_frame
     /// less a margin. A diamond whose place falls below it is held at it (and
     /// marked `clamped`), so an L-point never hides under the Selection band.
     float  safe_bottom = 1.0e9f;
+    /// The sim date, in continuous days, the orbits are drawn at (BL-1795). Every
+    /// asset on a node rides its orbit at a phase that is a pure function of this.
+    double days = 0.0;
 };
 
 /// One orbital node as laid out this frame.
@@ -58,7 +61,33 @@ struct circum_node_mark
     /// colour of each filled pip (CIRCUMPLANETARY.md § Slot occupancy).
     std::vector<entity_id> holders;
     bool         clamped  = false; ///< A diamond held up at `circum_frame::safe_bottom`.
+    /// BL-1795 (space assets orbit): the radius, px, of the orbit what sits at the
+    /// node rides - the ring's own radius, or a diamond's halo (k_circum_halo_r).
+    float        orbit_r  = 0.0f;
+    /// ...and how far round it has advanced at the frame's date, radians
+    /// counter-clockwise on screen (`circum_orbit_phase`).
+    float        phase    = 0.0f;
 };
+
+/// BL-1795: the radius, px, of the halo an L-point's assets and fleets ride
+/// around its diamond. Constant at any zoom.
+inline constexpr float k_circum_halo_r = 26.0f;
+
+/// BL-1795 (space assets orbit; CIRCUMPLANETARY.md § Orbital nodes and what sits
+/// at them): how far round its orbit a node's occupants have advanced on sim day
+/// @p days, radians in [0, 2pi), counter-clockwise as the moons go. A pure
+/// function of the node and the date: a low orbit turns once in
+/// k_circum_low_period_days, a high orbit in k_circum_high_period_days, an
+/// L-point's halo in k_circum_halo_period_days, each from a start angle fixed by
+/// the node so neighbouring orbits do not turn in step. A surface reads 0.
+float circum_orbit_phase(orbital_node n, double days);
+inline constexpr double k_circum_low_period_days  = 8.0;
+inline constexpr double k_circum_high_period_days = 20.0;
+inline constexpr double k_circum_halo_period_days = 40.0;
+
+/// The screen point on @p m's orbit at screen angle @p th (radians, y down, 0 to
+/// the right), advanced by the node's phase.
+ImVec2 circum_orbit_point(const circum_node_mark& m, float th);
 
 // Slots of a node held by an asset: the world's `orbital_slots_held`
 // (space_assets.hpp, BL-1581), which every pip and the hover card's free count
