@@ -99,6 +99,9 @@ inline constexpr float type_figure        = 0.96f; ///< IBM Plex Mono, tabular.
 /// The Plex faces draw a smaller letter than the DejaVu the UI was laid out against, so
 /// both load at this multiple of their step (Ben, 2026-12-03). Not applied to a fallback.
 inline constexpr float plex_optical = 1.06f;
+/// Every face loads at this multiple of its step, so text reads larger against the panels
+/// without the panels growing - the UI scale and px() are unchanged (Ben, 2026-12-03).
+inline constexpr float type_optical = 1.12f;
 inline constexpr float track_title = 0.16f; ///< Letter-spacing, em, titles.
 inline constexpr float track_label = 0.14f; ///< Letter-spacing, em, labels.
 

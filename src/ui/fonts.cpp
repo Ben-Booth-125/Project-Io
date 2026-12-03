@@ -165,7 +165,7 @@ ImFont* load_ui_font(float size_px, float density)
 
     // The body face first: the first font added is the atlas default.
     const float body_k = body_path == k_body_face ? style::plex_optical : 1.0f;
-    g_font_body = add_face(body_path, symbols, size_px * style::type_body * body_k, density);
+    g_font_body = add_face(body_path, symbols, size_px * style::type_body * body_k * style::type_optical, density);
     if (!g_font_body)
     {
         // Fallback: the built-in font, still oversampled so it benefits as far as a
@@ -185,19 +185,19 @@ ImFont* load_ui_font(float size_px, float density)
 
     // A missing title or figure face falls back to the body font, at its own size.
     g_font_title  = add_face(pick(k_title_face, body_path, "title", log), symbols,
-                             panel_title_px(), density);
+                             panel_title_px() * style::type_optical, density);
     const char* figure_path = pick(k_figure_face, body_path, "figure", log);
     const float figure_k = (figure_path == k_figure_face || figure_path == k_body_face)
                                ? style::plex_optical : 1.0f;
-    g_font_figure = add_face(figure_path, symbols, size_px * style::type_figure * figure_k, density);
+    g_font_figure = add_face(figure_path, symbols, size_px * style::type_figure * figure_k * style::type_optical, density);
     if (!g_font_title)  g_font_title  = g_font_body;
     if (!g_font_figure) g_font_figure = g_font_body;
     // ImGui 1.91 cannot resize a face at draw time, so each title-face step of the
     // § 4 scale is its own atlas entry. A missing title face was logged above.
     g_font_section = add_face(pick(k_title_face, body_path, "section", false), symbols,
-                              size_px * style::type_section_title, density);
+                              size_px * style::type_section_title * style::type_optical, density);
     g_font_label   = add_face(pick(k_title_face, body_path, "label", false), symbols,
-                              size_px * style::type_label, density);
+                              size_px * style::type_label * style::type_optical, density);
     if (!g_font_section) g_font_section = g_font_body;
     if (!g_font_label)   g_font_label   = g_font_body;
 

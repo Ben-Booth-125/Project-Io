@@ -125,9 +125,11 @@ the restyle never shrinks text below what the player chose:
 | Body | 1.0 B | Plex Sans, `ink` |
 | Figure | 0.96 B | Plex Mono, tabular |
 
-The two Plex faces draw a smaller letter than the size says, so body and figures load at
-1.06 × their step, which matches the letter size the UI was laid out against (Ben,
-2026-12-03). A fallback face takes its step as written.
+Every face loads at **1.12 ×** its step, so text reads large against the panels without
+the panels growing: the UI scale, and every chrome length that follows it, stay at `B`. The
+two Plex faces draw a smaller letter than the size says, so body and figures take a further
+1.06 ×. At `B` = 16 px: body 19.0, figures 18.2, labels 16.1, section titles 17.9, panel
+titles 22.0 px (Ben, 2026-12-03). A fallback face takes its step × 1.12 only.
 
 ## 5. Controls
 
