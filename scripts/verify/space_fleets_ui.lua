@@ -139,6 +139,61 @@ if row2 ~= nil then
     for _, p in ipairs(card.presses) do press[p.name] = p end
 end
 
+-- ── BL-1813 (space right-click move): with the fleet selected, a right-click on a node
+-- sends the ordered ships there - refused at the node it already holds, and sent when
+-- one ship is ticked and the node is another. A ring's foot is a point on the ring
+-- clear of the body disc (which would mean its low orbit) and of the marks. ──
+do
+    local nodes = verify.circum_nodes()
+    local high_name = (string.gsub(mine.node, "low orbit", "high orbit"))
+    local own, high = nil, nil
+    for _, n in ipairs(nodes) do
+        if n.name == mine.node then own = n end
+        if n.name == high_name then high = n end
+    end
+    verify.expect(own ~= nil and high ~= nil and own.ring_r > 0 and high.ring_r > 0,
+        "the fleet's low orbit and its body's high orbit are drawn as rings")
+    if own ~= nil and high ~= nil then
+        verify.hover(own.x, own.y + own.ring_r, 2)
+        print("space_fleets_ui: hovering " .. verify.circum_node_hovered() .. " for a right-click")
+        verify.click(own.x, own.y + own.ring_r, "right")
+        verify.frames(2)
+        card = verify.fleet_card()
+        print("space_fleets_ui: right-click on its own node: '" .. (card.right_click_refusal or "") .. "'")
+        verify.expect(card.right_click_refusal == "Already there." and card.right_click_moves == 0,
+            "a right-click on the node the fleet holds is refused, with its reason")
+        verify.capture("space_fleets_right_click_refused")
+
+        -- Tick the second ship: the right-click takes it alone, as the card's Move would.
+        local r2 = card.ships[2]
+        if r2 ~= nil and r2.tick_x > 0 then
+            verify.click(r2.tick_x, r2.tick_y)
+            verify.frames(2)
+        end
+        local before = 0
+        for _, f in ipairs(verify.circum_fleets()) do if f.in_transit then before = before + 1 end end
+        verify.hover(high.x, high.y + high.ring_r, 2)
+        print("space_fleets_ui: hovering " .. verify.circum_node_hovered() .. " for a right-click")
+        verify.click(high.x, high.y + high.ring_r, "right")
+        verify.frames(3)
+        card = verify.fleet_card()
+        local after_rc = 0
+        for _, f in ipairs(verify.circum_fleets()) do if f.in_transit then after_rc = after_rc + 1 end end
+        print(string.format("space_fleets_ui: right-click on %s: moves %d, refusal '%s', transit marks %d -> %d",
+            high.name, card.right_click_moves or 0, card.right_click_refusal or "", before, after_rc))
+        verify.expect(card.right_click_moves == 1 and card.right_click_refusal == "",
+            "a right-click on another node sends the ticked ship")
+        verify.expect(after_rc == before + 1, "the right-clicked ship is in transit (one more travelling mark)")
+        verify.mouse(-1, -1)
+        verify.frames(2)
+        verify.capture("space_fleets_right_click_moved")
+        -- The ship that left is no longer in the fleet: the card is the one ship left.
+        card = verify.fleet_card()
+        press = {}
+        for _, p in ipairs(card.presses) do press[p.name] = p end
+    end
+end
+
 -- ── Move: armed, a destination picked, the preview, confirmed ──
 verify.click(press.move.x, press.move.y)
 verify.frames(2)

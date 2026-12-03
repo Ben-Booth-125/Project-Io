@@ -132,6 +132,26 @@ struct space_order_subjects
 };
 space_order_subjects space_order_subjects_of(const world& w, const ui_state& ui, entity_id id);
 
+/// BL-1813 (SPACE_RIGHT_CLICK_MOVE; CIRCUMPLANETARY.md, SOLAR.md): a right-click on a
+/// space canvas with the player's own ships selected sends them to @p target, the
+/// node under the cursor - the same move the card's destination list confirms
+/// (`space_order_subjects_of`; the same path, held to the weakest budget; one
+/// move_fleet for a whole fleet, a move_unit per ticked ship), queued to
+/// `ui.space.pending`. A refusal is kept on `ui.fleet` and shown as a tooltip at
+/// @p mouse until the pointer leaves it (`draw_space_right_click_refusal`). Returns
+/// false - and does nothing - when no own ship is selected: the click is no order.
+/// Takes only "which node is under the cursor", so any canvas that can name one,
+/// 2D or not, routes its right-click here.
+bool space_right_click_move(const world& w, ui_state& ui, orbital_node target, ImVec2 mouse);
+
+/// The node a right-click on a BODY (not a node mark) means for the selected ships:
+/// its surface when every ship ordered is a Lander, else its low orbit.
+orbital_node space_right_click_body_node(const world& w, const ui_state& ui, entity_id body);
+
+/// Each frame, on a canvas that routes right-clicks to `space_right_click_move`: the
+/// last refusal as a tooltip while the pointer stays near where it was pressed.
+void draw_space_right_click_refusal(ui_state& ui, ImVec2 mouse);
+
 /// The Military ledger's Design tab, Space theatre: one row per hull, each the
 /// door onto the space design canvas (BL-1799, space_design_canvas.hpp), a toggle.
 void draw_space_hull_designs(const world& w, ui_state& ui);

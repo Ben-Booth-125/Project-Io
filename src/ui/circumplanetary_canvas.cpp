@@ -475,6 +475,17 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
             state.active_body   = hovered_body;
             state.primary_level = canvas_level::planetary;
         }
+
+        // BL-1813: a right-click on a node (or a body: its low orbit, a Lander's
+        // surface) sends the selected own ships there, as the card's list does.
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+        {
+            if (hovered_node >= 0)
+                space_right_click_move(w, state, node_marks[static_cast<std::size_t>(hovered_node)].node, mouse);
+            else if (hovered_body != null_entity)
+                space_right_click_move(w, state, space_right_click_body_node(w, state, hovered_body), mouse);
+        }
+        draw_space_right_click_refusal(state, mouse);
     }
 
     // Pan and zoom — primary view only.

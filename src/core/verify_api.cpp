@@ -4852,6 +4852,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["preview_dv"]     = f.preview_dv;
         out["preview_budget"] = f.preview_budget;
         out["message"]        = m_ui.space.message;
+        // BL-1813: a right-click on a space canvas - the refusal its tooltip draws
+        // ("" none) and how many moves right-clicks have issued for this selection.
+        out["right_click_refusal"] = f.rc_refusal;
+        out["right_click_moves"]   = f.rc_moves;
         out["presses"]        = press_rows(lua, f.presses);
         out["targets"]        = press_rows(lua, f.target_rows);
         sol::table dests = lua.create_table();

@@ -468,6 +468,13 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
             state.active_body   = hovered_body;
             state.primary_level = canvas_level::circumplanetary;
         }
+
+        // BL-1813: a right-click on a body sends the selected own ships to its low
+        // orbit (a Lander's: its surface), as the card's destination list does.
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && hovered_body != null_entity
+            && w.bodies.at(hovered_body).type != body_type::star)
+            space_right_click_move(w, state, space_right_click_body_node(w, state, hovered_body), mouse);
+        draw_space_right_click_refusal(state, mouse);
     }
 
     // Pan and zoom — primary view only. Pan with the middle mouse button; zoom

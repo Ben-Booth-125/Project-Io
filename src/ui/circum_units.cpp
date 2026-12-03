@@ -509,7 +509,8 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
         }
         if (lit) ImGui::PopStyleColor();
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Choose a destination.\nIts " IO_DV " cost shows before you confirm.");
+            ImGui::SetTooltip("Choose a destination.\nIts " IO_DV " cost shows before you confirm.\n"
+                              "Or right-click a node on the canvas to send them there.");
         publish("move", true, nullptr);
     }
 
@@ -1040,6 +1041,98 @@ space_order_subjects space_order_subjects_of(const world& w, const ui_state& ui,
     if (out.subjects.empty())
         out.subjects = fleet;
     return out;
+}
+
+bool space_right_click_move(const world& w, ui_state& ui, orbital_node target, ImVec2 mouse)
+{
+    const entity_id id = ui.selected_entity;
+    const space_unit* u = find_unit(w, id);
+    const entity_id me = player_nation(w);
+    if (u == nullptr || me == null_entity || u->owner != me || ui.spectating)
+        return false; // no own ship selected: a right-click is no order
+    space_fleet_ui_state& f = ui.fleet;
+    f.rc_refusal.clear();
+    f.rc_x = mouse.x;
+    f.rc_y = mouse.y;
+    const auto refuse = [&](const char* why) {
+        f.rc_refusal = why;
+        return true;
+    };
+    if (u->state == space_unit_state::in_transit)
+        return refuse("In transit: it cannot be ordered until it arrives.");
+    const space_order_subjects os = space_order_subjects_of(w, ui, id);
+    if (target == u->node)
+        return refuse("Already there.");
+    bool all_landers = true;
+    for (const entity_id s : os.subjects)
+        all_landers = all_landers && w.space_units.at(s).hull == space_hull::lander;
+    if (target.kind == orbital_node_kind::surface && !all_landers)
+        return refuse("Only a Lander goes to a surface.");
+    const orbital_path_result p = orbital_path(w, orbital_graph_params{}, u->node, target);
+    if (!p.ok)
+        return refuse("No route there.");
+    // The destination list's test: every ship can pay the burn, held to the weakest budget.
+    bool  afford = true;
+    float budget = std::numeric_limits<float>::max();
+    for (const entity_id s : os.subjects)
+    {
+        const space_unit& o = w.space_units.at(s);
+        const float burn = space_unit_burn_for(o, static_cast<float>(p.dv));
+        afford = afford && std::isfinite(burn) && burn <= o.propellant;
+        budget = std::min(budget, space_unit_dv_remaining(o));
+    }
+    if (!afford)
+    {
+        char why[160];
+        std::snprintf(why, sizeof why, "Over budget: the move costs " IO_DV " %.1f of %.1f.", p.dv,
+                      static_cast<double>(budget));
+        f.rc_refusal = why;
+        return true;
+    }
+    const auto queue = [&](entity_id subject, space_verb v) {
+        space_command c;
+        c.nation    = me;
+        c.verb      = static_cast<uint8_t>(v);
+        c.subject   = subject;
+        c.node_body = target.body;
+        c.node_kind = static_cast<uint8_t>(target.kind);
+        ui.space.pending.push_back(c);
+    };
+    if (os.whole && os.subjects.size() > 1)
+        queue(id, space_verb::move_fleet); // one fleet move: every unit at the node
+    else
+        for (const entity_id s : os.subjects)
+            queue(s, space_verb::move_unit);
+    f.move_armed = false; // the card's armed list has been answered
+    f.dest_set   = false;
+    ++f.rc_moves;
+    return true;
+}
+
+orbital_node space_right_click_body_node(const world& w, const ui_state& ui, entity_id body)
+{
+    bool all_landers = false;
+    if (find_unit(w, ui.selected_entity) != nullptr)
+    {
+        all_landers = true;
+        for (const entity_id s : space_order_subjects_of(w, ui, ui.selected_entity).subjects)
+            all_landers = all_landers && w.space_units.at(s).hull == space_hull::lander;
+    }
+    return {body, all_landers ? orbital_node_kind::surface : orbital_node_kind::low_orbit};
+}
+
+void draw_space_right_click_refusal(ui_state& ui, ImVec2 mouse)
+{
+    space_fleet_ui_state& f = ui.fleet;
+    if (f.rc_refusal.empty())
+        return;
+    const float dx = mouse.x - f.rc_x, dy = mouse.y - f.rc_y;
+    if (dx * dx + dy * dy > ui::px(24.0f) * ui::px(24.0f))
+    {
+        f.rc_refusal.clear(); // the pointer moved on: the answer has been read
+        return;
+    }
+    ImGui::SetTooltip("Move refused: %s", f.rc_refusal.c_str());
 }
 
 bool draw_space_unit_selection(const world& w, ui_state& ui)
