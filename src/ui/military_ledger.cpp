@@ -1095,6 +1095,22 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
     }
     ImGui::TextDisabled("Astronauts %d", w.nations.at(nation).astronauts);
 
+    // BL-1819 (space designer tidy): obsolete designs are hidden unless the player asks
+    // to see them - the land roster's idiom (BL-1437).
+    {
+        int hidden = 0;
+        for (std::size_t hi = 0; hi < space_hull_count; ++hi)
+            if (const space_design_label* l = space_design_label_of(w, nation, static_cast<space_hull>(hi));
+                l != nullptr && l->obsolete)
+                ++hidden;
+        m.space_obsolete_hidden = hidden;
+        char label[64];
+        std::snprintf(label, sizeof label, "Show obsolete (%d)##space", hidden);
+        ImGui::Checkbox(label, &m.show_obsolete_space);
+        m.space_show_obsolete_x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
+        m.space_show_obsolete_y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+    }
+
     struct site { entity_id id = null_entity; bool station = false; int yards = 0, working = 0; };
     std::vector<site> sites;
     for (const auto& [bid, bc] : w.buildings) // ascending
@@ -1169,13 +1185,25 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
             const space_hull h = static_cast<space_hull>(hi);
             if (!st.station && !hulls[hi].surface_launch)
                 continue; // a pad raises only the hulls a surface may launch
+            const space_design_label* lab = space_design_label_of(w, nation, h);
+            const bool obsolete = lab != nullptr && lab->obsolete; // BL-1819
+            if (obsolete && !m.show_obsolete_space)
+                continue;
             ImGui::PushID(static_cast<int>(hi));
             const space_raise_reading rr = read_space_raise(w, reg, nation, h, st.station ? null_entity : st.id,
                                                             st.working);
             const bool  enabled = rr.reason.empty() && !s.spectating;
             const float line_x  = ImGui::GetCursorPosX();
             const float avail_w = ImGui::GetContentRegionAvail().x;
-            ImGui::TextUnformatted(hulls[hi].name);
+            {
+                // BL-1819: a design's name and its obsolete mark can outrun the room before
+                // the buttons, so the title wraps short of them rather than under them.
+                const std::string title = space_design_title(w, nation, static_cast<int>(hi));
+                ImGui::PushTextWrapPos(line_x + avail_w - btn_w - des_w - 2.0f * ImGui::GetStyle().ItemSpacing.x);
+                if (obsolete) ImGui::TextDisabled("%s (obsolete)", title.c_str());
+                else          ImGui::TextUnformatted(title.c_str());
+                ImGui::PopTextWrapPos();
+            }
             // The door onto the space design canvas (a toggle: lit while open on this hull).
             ImGui::SameLine(line_x + avail_w - btn_w - des_w - ImGui::GetStyle().ItemSpacing.x);
             const bool open = space_designer_open_on(s, static_cast<int>(hi));
@@ -1265,6 +1293,7 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
             dr.price      = rr.price;
             dr.boost      = rr.boost;
             dr.reason     = rr.reason;
+            dr.obsolete   = obsolete;
             m.space_raises.push_back(dr);
             ImGui::PopID();
         }

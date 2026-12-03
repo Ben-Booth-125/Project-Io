@@ -114,7 +114,7 @@ space_command_outcome execute(world& w, const recipe_registry& reg, const space_
         {
             const space_launch_quote q =
                 launch_space_asset(w, sp, c.nation, static_cast<space_asset_class>(c.cls), node_of(c),
-                                   static_cast<space_satellite_role>(c.role));
+                                   static_cast<space_satellite_role>(c.role), c.from_body);
             space_command_outcome o;
             o.launch = q.result;
             o.asset  = q.asset;
@@ -123,7 +123,7 @@ space_command_outcome execute(world& w, const recipe_registry& reg, const space_
             return o;
         }
         case space_verb::found_station:
-            return from_station(found_station(w, sp, stp, c.nation, node_of(c)));
+            return from_station(found_station(w, sp, stp, c.nation, node_of(c), c.from_body));
         case space_verb::fit_module:
             return from_station(fit_station_module(w, sp, stp, c.nation, c.subject, c.slot,
                                                    static_cast<station_module_kind>(c.module)));
@@ -192,8 +192,16 @@ space_command_outcome execute(world& w, const recipe_registry& reg, const space_
             space_design d{};
             for (std::size_t i = 0; i < d.size(); ++i)
                 d[i] = c.design[i];
-            return from_unit(set_space_unit_design(w, c.nation, static_cast<space_hull>(c.cls), d), null_entity);
+            // BL-1819: the name rides the Save - set only once the design itself landed,
+            // and validated up front, so it cannot refuse after the design was written.
+            const space_unit_result r = set_space_unit_design(w, c.nation, static_cast<space_hull>(c.cls), d);
+            if (r == space_unit_result::ok)
+                set_space_design_name(w, c.nation, static_cast<space_hull>(c.cls), c.name);
+            return from_unit(r, null_entity);
         }
+        case space_verb::set_design_obsolete:
+            return from_unit(set_space_design_obsolete(w, c.nation, static_cast<space_hull>(c.cls), c.target == 1),
+                             null_entity);
         case space_verb::raise_unit:
         {
             const space_unit_params up = unit_params(reg);
@@ -257,17 +265,25 @@ space_command_result validate_space_command(const world& w, const space_command&
             return space_command_result::rejected_not_owner;
         return space_command_result::applied;
     };
+    // BL-1807: a named launch body must be a body of the world and not the star.
+    // Whether the nation holds a pad there is the verb's refusal, not a field breach.
+    const auto from_ok = [&]() {
+        if (c.from_body == null_entity)
+            return true;
+        const auto it = w.bodies.find(c.from_body);
+        return it != w.bodies.end() && it->second.type != body_type::star;
+    };
 
     switch (static_cast<space_verb>(c.verb))
     {
         case space_verb::launch:
             // Station classes go through found_station / fit_module, never here.
             if (c.cls > static_cast<uint8_t>(space_asset_class::crewed_mission)
-                || c.role >= space_satellite_role_count || !node_ok(w, c))
+                || c.role >= space_satellite_role_count || !node_ok(w, c) || !from_ok())
                 return space_command_result::rejected_invalid;
             return space_command_result::applied;
         case space_verb::found_station:
-            return node_ok(w, c) ? space_command_result::applied : space_command_result::rejected_invalid;
+            return node_ok(w, c) && from_ok() ? space_command_result::applied : space_command_result::rejected_invalid;
         case space_verb::fit_module:
         {
             const space_command_result r = station_check();
@@ -345,8 +361,13 @@ space_command_result validate_space_command(const world& w, const space_command&
             for (const uint8_t id : c.design)
                 if (id != k_no_space_item && id >= items)
                     return space_command_result::rejected_invalid;
+            if (!space_design_name_ok(c.name)) // BL-1819: the name, as the value that lands
+                return space_command_result::rejected_invalid;
             return space_command_result::applied;
         }
+        case space_verb::set_design_obsolete: // BL-1819
+            return c.cls < space_hull_count && c.target <= 1 ? space_command_result::applied
+                                                              : space_command_result::rejected_invalid;
         case space_verb::raise_unit:
         {
             if (c.cls >= space_hull_count)

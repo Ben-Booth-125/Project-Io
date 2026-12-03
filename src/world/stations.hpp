@@ -182,16 +182,17 @@ struct station_op
 };
 
 /// The pure crew/launch check a station launch makes — what `found_station` or
-/// `fit_station_module` would return without touching the world.
+/// `fit_station_module` would return without touching the world. BL-1807: @p from_body
+/// is the body whose pad the core rises from (`quote_space_launch`); null = home.
 station_op quote_found_station(const world& w, const space_asset_params& sp, const station_params& stp,
-                               entity_id nation, orbital_node node);
+                               entity_id nation, orbital_node node, entity_id from_body = null_entity);
 
 /// THE VERBS. Each is rejected WHOLE — nothing written, not even the allocator —
 /// on any result but `ok`.
 
 /// Launch a core to @p node: one slot's asset, crew from the pool, a 5x3 grid.
 station_op found_station(world& w, const space_asset_params& sp, const station_params& stp,
-                         entity_id nation, orbital_node node);
+                         entity_id nation, orbital_node node, entity_id from_body = null_entity);
 
 /// Launch a module of @p kind into empty slot @p slot of @p station.
 station_op fit_station_module(world& w, const space_asset_params& sp, const station_params& stp,

@@ -20,6 +20,11 @@ they carry cargo, crew and colonists between bodies, and they fight.
 class** fixes the role, and each of its **slots** takes an item research has made available. One
 live design per class; a unit keeps the design it was raised to.
 
+**A design may carry a name, and may be marked obsolete** (Ben, 2026-12-03; BL-1819 (space designer
+tidy)), as a land unit type may (`MILITARY.md` § Land — the classes). The name is the nation's label
+for it; obsolete hides the design from the player's Recruit list and refuses nothing. Both are the
+nation's own and saved with its designs.
+
 | Hull class | Role | Launch from a surface |
 |---|---|---|
 | **Hauler** | Carries cargo — the space convoy. | Yes |

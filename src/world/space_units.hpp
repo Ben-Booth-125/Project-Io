@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -91,7 +92,8 @@ struct world;
 //
 // SAVED: world::space_units, world::space_unit_designs, world::station_depot_stock
 // — the v83 trailing section (world_save.hpp). Folded into state_hash when any is
-// non-empty.
+// non-empty. BL-1819: world::space_design_labels - the v109 trailing section;
+// folded when non-empty.
 // ---------------------------------------------------------------------------
 
 
@@ -123,6 +125,25 @@ inline constexpr uint8_t k_no_space_item = 0xFF;
 
 /// A design: one catalogue id per slot kind. Saved.
 using space_design = std::array<uint8_t, space_unit_slot_count>;
+
+/// BL-1819 (space designer tidy; SPACE_FLEETS.md § A space unit is raised to a design):
+/// the nation's LABEL on its design for one hull - a name given at Save, and whether
+/// it is marked obsolete (the player's Recruit list hides it; nothing is refused).
+/// Stored only while it differs from the default (no name, not obsolete), and only
+/// for a hull with a saved design. Saved (v109).
+struct space_design_label
+{
+    std::string name;
+    bool        obsolete = false;
+    bool operator==(const space_design_label&) const = default;
+};
+
+/// BL-1819: the longest design name, in bytes.
+inline constexpr std::size_t k_space_design_name_max = 32;
+
+/// BL-1819: is @p name a legal design name - at most `k_space_design_name_max` bytes,
+/// no control byte (below 0x20, or 0x7F)? The empty name is legal: no name.
+bool space_design_name_ok(std::string_view name);
 
 enum class space_unit_state : uint8_t
 {
@@ -299,6 +320,20 @@ space_unit_result set_space_unit_design(world& w, entity_id nation, space_hull h
 
 /// The nation's live design for @p h, or nullptr.
 const space_design* space_unit_design_of(const world& w, entity_id nation, space_hull h);
+
+/// BL-1819: the nation's label on its design for @p h, or nullptr when it has none
+/// (no name, not obsolete).
+const space_design_label* space_design_label_of(const world& w, entity_id nation, space_hull h);
+
+/// BL-1819: name the nation's design for @p h (empty = no name). Rejected whole:
+/// unknown nation, hull out of range, an illegal name (`space_design_name_ok`), or
+/// no saved design for the hull (`rejected_no_design`).
+space_unit_result set_space_design_name(world& w, entity_id nation, space_hull h, std::string_view name);
+
+/// BL-1819: mark the nation's design for @p h obsolete, or live again. Rejected as
+/// `set_space_design_name` is. Obsolete only hides the design from the player's
+/// Recruit list; no verb refuses an obsolete design.
+space_unit_result set_space_design_obsolete(world& w, entity_id nation, space_hull h, bool obsolete);
 
 /// The nation's completed, standing, staffed Launchpad on @p body (lowest id), or null:
 /// `space_launch_pad_of` (BL-1637), so not idled and not on an occupied tile.

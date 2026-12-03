@@ -106,6 +106,15 @@ avionics; hull, armament, sensors).
 **Design has a Space tab** (`../../military/SPACE_FLEETS.md` § A space unit is raised to a design): a
 row per space hull, each the door to the space design canvas below.
 
+- **A row is one line** (Ben, 2026-12-03; BL-1819 (space designer tidy)): the hull, and the saved
+  design's name when it has one — *Frigate: Lancer*. Its figures (Δv, cargo, firepower, armour,
+  hull points) are the row's hover, as a land row's numbers are its card; a hull with no saved
+  design is dimmed, and why is the hover.
+- **Obsolete follows the land idiom.** Under the rows, **Obsolete designs** lists each hull with a
+  saved design as a checkbox, its label the design's name; ticking one marks it obsolete. Recruit's
+  Space tab hides an obsolete design's rows behind its own **Show obsolete (n)** checkbox, and a
+  shown one reads "(obsolete)", dimmed. Obsolete hides; it does not refuse a raise.
+
 **Recruit has a Space tab** (Ben, 2026-12-02; BL-1800 (space recruit tab)). It raises a space unit
 at a **Launchpad**, or at a station with a **Shipyard**. The Shipyard is a mid-game module that
 takes its material from space (`../../economy/SPACE_ASSETS.md` § Space stations). A raised unit is
@@ -231,10 +240,10 @@ what can it carry instead?" It opens from a Design Space row, a Recruit Space ro
 and the space surfaces where a unit is raised (a pad, a station with a Shipyard). The press that
 opened it closes it; so do its return control, Escape and the ledger's close.
 
-- **The hull picker** across the top lists the five hulls (`../../military/SPACE_FLEETS.md` § A space
-  unit is raised to a design). It switches the canvas's hull, so it is a selector: re-pressing the
-  shown hull does nothing. A hull not researched is dimmed, its node the tooltip; it can still be
-  viewed.
+- **No hull picker** (Ben, 2026-12-03; BL-1819 (space designer tidy)): the Design Space rows
+  already list the hulls, so the canvas carries one header — its title, naming the hull — and the
+  hull is switched from the ledger. A hull not researched still opens, its node named under the
+  drawing.
 - **The hull, drawn, with its slots on it.** The hull is a schematic across the left of the canvas
   — engine bell at the stern, body, nose. Its slots sit on it stern to bow: drive, tanks, then the
   payload — a bay on a hauler or lander; armour and armament on a frigate or cruiser; a debris arm
@@ -255,6 +264,10 @@ opened it closes it; so do its return control, Escape and the ledger's close.
   with its reason, until every slot holds a module and every module is researched. One draft is
   kept per hull for the session, so leaving the canvas loses nothing and asks nothing; units
   already raised keep the design they were raised to.
+- **A design has a name, given at Save** (BL-1819). A name field sits beside Save, holding the
+  saved name; editing it is a change Save commits with the slots, and Revert drops it. A blank
+  name leaves the design reading as its hull. At most 32 characters. The name is the nation's,
+  saved with its designs.
 
 ### The stat grid (Ben, 2026-10-29)
 

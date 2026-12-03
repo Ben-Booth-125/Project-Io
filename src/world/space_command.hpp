@@ -69,8 +69,10 @@ enum class space_verb : uint8_t
     undock_unit      = 18, ///< subject = unit.
     refuel_unit      = 19, ///< subject = unit.
     bombard          = 20, ///< subject = unit, target_kind = space_bombard_target, target; clear = lift the order.
+    // ---- BL-1819 (space designer tidy), appended:
+    set_design_obsolete = 21, ///< cls = space_hull, target = 1 obsolete / 0 live.
 };
-inline constexpr uint8_t space_verb_count = static_cast<uint8_t>(space_verb::bombard) + 1;
+inline constexpr uint8_t space_verb_count = static_cast<uint8_t>(space_verb::set_design_obsolete) + 1;
 
 /// BL-1609: is @p v one of the space-unit verbs?
 inline bool space_verb_is_unit(space_verb v)
@@ -92,13 +94,16 @@ struct space_command
     int32_t   slot      = -1;                    ///< fit / remove / refit (from).
     int32_t   slot_to   = -1;                    ///< refit (to).
     uint8_t   module    = k_no_station_module;   ///< fit: a station_module_kind.
-    std::string      name;                       ///< apply / save / delete template.
+    std::string      name;                       ///< apply / save / delete template; set_unit_design: the design's name (BL-1819).
     station_template layout;                     ///< save_template.
     // ---- BL-1609: the space-unit verbs' fields.
     std::array<uint8_t, 6> design{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}; ///< set_unit_design: an item id per slot kind, 0xFF none.
     uint32_t  target      = 0;                   ///< dock: a station; bombard: a building or province id.
     uint8_t   target_kind = 0;                   ///< bombard: a space_bombard_target.
     bool      clear       = false;               ///< bombard: lift the unit's standing order.
+    // ---- BL-1807 (pad selector): the body whose pad a launch / found_station rises
+    // from (its boost spent, its surface the path's start). null = the home body.
+    entity_id from_body   = null_entity;
 };
 
 /// What a command did.

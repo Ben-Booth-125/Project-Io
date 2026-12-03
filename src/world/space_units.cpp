@@ -475,6 +475,65 @@ space_unit_result set_space_unit_design(world& w, entity_id nation, space_hull h
     return space_unit_result::ok;
 }
 
+bool space_design_name_ok(std::string_view name)
+{
+    if (name.size() > k_space_design_name_max)
+        return false;
+    for (const char ch : name)
+    {
+        const unsigned char c = static_cast<unsigned char>(ch);
+        if (c < 0x20 || c == 0x7F)
+            return false;
+    }
+    return true;
+}
+
+const space_design_label* space_design_label_of(const world& w, entity_id nation, space_hull h)
+{
+    const auto nit = w.space_design_labels.find(nation);
+    if (nit == w.space_design_labels.end())
+        return nullptr;
+    const auto lit = nit->second.find(static_cast<uint8_t>(h));
+    return lit == nit->second.end() ? nullptr : &lit->second;
+}
+
+namespace {
+
+/// BL-1819: the shared gate, then the edit, then the prune (a label back at its
+/// default is erased, and a nation left with none loses its map).
+template <class Edit>
+space_unit_result edit_space_design_label(world& w, entity_id nation, space_hull h, Edit edit)
+{
+    if (!hull_ok(h))
+        return space_unit_result::rejected_invalid;
+    if (w.nations.find(nation) == w.nations.end())
+        return space_unit_result::rejected_unknown_nation;
+    if (space_unit_design_of(w, nation, h) == nullptr)
+        return space_unit_result::rejected_no_design;
+    auto& mine = w.space_design_labels[nation];
+    space_design_label& l = mine[static_cast<uint8_t>(h)];
+    edit(l);
+    if (l == space_design_label{})
+        mine.erase(static_cast<uint8_t>(h));
+    if (mine.empty())
+        w.space_design_labels.erase(nation);
+    return space_unit_result::ok;
+}
+
+} // namespace
+
+space_unit_result set_space_design_name(world& w, entity_id nation, space_hull h, std::string_view name)
+{
+    if (!space_design_name_ok(name))
+        return space_unit_result::rejected_invalid;
+    return edit_space_design_label(w, nation, h, [name](space_design_label& l) { l.name = std::string(name); });
+}
+
+space_unit_result set_space_design_obsolete(world& w, entity_id nation, space_hull h, bool obsolete)
+{
+    return edit_space_design_label(w, nation, h, [obsolete](space_design_label& l) { l.obsolete = obsolete; });
+}
+
 const space_design* space_unit_design_of(const world& w, entity_id nation, space_hull h)
 {
     const auto nit = w.space_unit_designs.find(nation);

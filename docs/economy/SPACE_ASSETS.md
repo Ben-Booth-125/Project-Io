@@ -107,8 +107,14 @@ place two nations compete for room in space — a Trade question before it is a 
 
 ## Launching (Ben, 2026-11-10)
 
-**A launch needs a staffed Launchpad on the nation's home body**, and the nation must hold the
-**Rocketry** technology (`RESEARCH.md`; the Digitisation tree's `DG-NE-SO-B`).
+**A launch needs a staffed Launchpad of the nation's** (the home body's, unless another is named),
+and the nation must hold the **Rocketry** technology (`RESEARCH.md`; the Digitisation tree's `DG-NE-SO-B`).
+
+**A launch may rise from any working pad of the nation's** (Ben, 2026-12-03; BL-1807 (pad
+selector)). The home pad is the default; a launch named to another body's pad spends that pad's
+boost, pays the path from that body's surface, is refused while that body is blockaded, and may
+not go to that body's own surface. The player chooses the pad on the Space ledger's Launch view
+(`../ui/ledgers/space.md` § Choosing the pad).
 
 **One Launchpad per nation per body.** Every nation may stand its own pad on a body, and none a
 second there; another nation's pad does not stand in its way. The refusal reads *"Your nation

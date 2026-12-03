@@ -1380,44 +1380,113 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
     return true;
 }
 
+std::string space_design_title(const world& w, entity_id nation, int hull)
+{
+    const auto& hulls = space_hull_table();
+    if (hull < 0 || hull >= static_cast<int>(space_hull_count))
+        return {};
+    std::string t = hulls[static_cast<std::size_t>(hull)].name;
+    if (nation != null_entity)
+        if (const space_design_label* l = space_design_label_of(w, nation, static_cast<space_hull>(hull));
+            l != nullptr && !l->name.empty())
+            t += ": " + l->name;
+    return t;
+}
+
 void draw_space_hull_designs(const world& w, ui_state& ui)
 {
     space_fleet_ui_state& f = ui.fleet;
     f.hull_rows.clear();
+    f.obsolete_rows.clear();
     const entity_id me = player_nation(w);
     const auto& hulls = space_hull_table();
+    int with_design = 0;
     for (std::size_t hi = 0; hi < space_hull_count; ++hi)
     {
         const space_hull h = static_cast<space_hull>(hi);
         const space_design* live = me != null_entity ? space_unit_design_of(w, me, h) : nullptr;
+        with_design += live != nullptr ? 1 : 0;
+        const std::string title = space_design_title(w, me, static_cast<int>(hi));
         ImGui::PushID(static_cast<int>(hi) + 0x70000);
         // BL-1799: the row is the door onto the space design canvas, a toggle - the
-        // press that opened the canvas on this hull closes it.
-        if (ImGui::Selectable(hulls[hi].name, space_designer_open_on(ui, static_cast<int>(hi))))
+        // press that opened the canvas on this hull closes it. BL-1819: one line - the
+        // hull and its design's name; its figures are the hover, and a hull with no
+        // saved design is dimmed with why on the hover.
+        if (live == nullptr)
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        if (ImGui::Selectable(title.c_str(), space_designer_open_on(ui, static_cast<int>(hi))))
             toggle_space_designer(ui, static_cast<int>(hi));
+        if (live == nullptr)
+            ImGui::PopStyleColor();
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Open the %s on the space design canvas: its slots on the hull, a module per slot.",
-                              hulls[hi].name);
+        {
+            ImGui::BeginTooltip();
+            ImGui::Text("Open the %s on the space design canvas: its slots on the hull, a module per slot.",
+                        hulls[hi].name);
+            if (live != nullptr)
+            {
+                const space_design_stats st = evaluate_space_design(h, *live);
+                ImGui::TextDisabled(IO_DV " %.1f, cargo %.0f, firepower %.0f, armour %.0f, hull %.0f",
+                                    static_cast<double>(st.dv_capacity), static_cast<double>(st.cargo),
+                                    static_cast<double>(st.firepower), static_cast<double>(st.armour),
+                                    static_cast<double>(st.hull_points));
+            }
+            else
+                ImGui::TextDisabled("No saved design%s", hulls[hi].surface_launch ? "" : " - built at a Shipyard only");
+            ImGui::EndTooltip();
+        }
         space_fleet_ui_state::press row;
         row.name = hulls[hi].name;
+        row.reason = title;
         row.x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
         row.y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
         row.enabled = live != nullptr; // "has a live design"
         f.hull_rows.push_back(row);
-        if (live != nullptr)
-        {
-            const space_design_stats st = evaluate_space_design(h, *live);
-            ImGui::TextDisabled(IO_DV " %.1f, cargo %.0f, firepower %.0f, armour %.0f, hull %.0f",
-                                static_cast<double>(st.dv_capacity), static_cast<double>(st.cargo),
-                                static_cast<double>(st.firepower), static_cast<double>(st.armour),
-                                static_cast<double>(st.hull_points));
-        }
-        else
-        {
-            ImGui::TextDisabled("No saved design%s", hulls[hi].surface_launch ? "" : " - built at a Shipyard only");
-        }
         ImGui::PopID();
-        ImGui::Spacing();
+    }
+
+    // BL-1819: OBSOLETE DESIGNS, the land idiom (military.md § The designer's Unit
+    // types): a checkbox per hull with a saved design; a ticked one is obsolete and
+    // Recruit's Space tab hides it. The press queues set_design_obsolete.
+    if (me == null_entity || with_design == 0)
+        return;
+    ImGui::Separator();
+    static const char* const k_obsolete_why =
+        "Tick a design to mark it obsolete: Recruit hides it. It can still be raised when shown.";
+    ImGui::TextUnformatted("Obsolete designs");
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", k_obsolete_why);
+    for (std::size_t hi = 0; hi < space_hull_count; ++hi)
+    {
+        const space_hull h = static_cast<space_hull>(hi);
+        if (space_unit_design_of(w, me, h) == nullptr)
+            continue;
+        const space_design_label* l = space_design_label_of(w, me, h);
+        bool obsolete = l != nullptr && l->obsolete;
+        const bool was = obsolete;
+        const std::string title = space_design_title(w, me, static_cast<int>(hi));
+        ImGui::PushID(static_cast<int>(hi) + 0x71000);
+        ImGui::BeginDisabled(ui.spectating);
+        if (ImGui::Checkbox(title.c_str(), &obsolete) && !ui.spectating)
+        {
+            space_command c;
+            c.nation = me;
+            c.verb   = static_cast<uint8_t>(space_verb::set_design_obsolete);
+            c.cls    = static_cast<uint8_t>(hi);
+            c.target = obsolete ? 1u : 0u;
+            ui.space.pending.push_back(c);
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("%s", ui.spectating ? "A spectator issues nothing." : k_obsolete_why);
+        space_fleet_ui_state::press p;
+        p.name    = hulls[hi].name;
+        p.reason  = title;
+        p.x       = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
+        p.y       = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+        p.enabled = was;
+        f.obsolete_rows.push_back(p);
+        ImGui::PopID();
     }
 }
 

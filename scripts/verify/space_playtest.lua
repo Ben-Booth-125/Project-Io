@@ -128,6 +128,27 @@ do
     end
 end
 
+-- BL-1815: the Space ledger's Prospecting view as the year left it - each row's
+-- prospectors, rate, and what to send where none prospects.
+do
+    local px, py = verify.nav_slot(9)
+    if px then
+        verify.click(px, py); verify.mouse(-1, -1); verify.frames(3)
+        local l = verify.space_ledger()
+        if l.tabs[5] and l.tabs[5].x >= 0 and l.view ~= 4 then
+            verify.click(l.tabs[5].x, l.tabs[5].y); verify.mouse(-1, -1); verify.frames(3)
+        end
+        l = verify.space_ledger()
+        for _, r in ipairs(l.prospect_rows) do
+            print(string.format("space_playtest: prospecting %s - provinces %d/%d, rovers %d, landers %d, rate %d | %s | %s | %s",
+                r.body, r.prospected, r.provinces, r.rovers, r.landers, r.rate, r.state_text, r.action_text, r.wait_text))
+            verify.expect(r.state_text ~= "", "every Prospecting row says who prospects there, or that none does")
+        end
+        verify.capture("space_playtest_prospecting")
+        if l.open then verify.click(px, py); verify.mouse(-1, -1); verify.frames(2) end
+    end
+end
+
 -- Two frames for the record: the home rung and the solar rung.
 verify.command("ascend")
 verify.frames(3)

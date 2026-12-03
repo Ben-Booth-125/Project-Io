@@ -3016,6 +3016,25 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1798 =====
+
+    // ===== BEGIN BL-1819 (v109): SPACE DESIGN LABELS, the last section =====
+    // Every nation holding a label, ascending id: (id, u32 m, m x (u8 hull, u8 obsolete, str name)).
+    if (world_stream_has_design_labels(version))
+    {
+        w_u32(out, static_cast<uint32_t>(w.space_design_labels.size()));
+        for (const auto& [nid, ls] : w.space_design_labels)
+        {
+            w_id(out, nid);
+            w_u32(out, static_cast<uint32_t>(ls.size()));
+            for (const auto& [hull, l] : ls)
+            {
+                w_u8(out, hull);
+                w_u8(out, l.obsolete ? 1 : 0);
+                w_str(out, l.name);
+            }
+        }
+    }
+    // ===== END BL-1819 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3271,6 +3290,24 @@ std::size_t world_save_province_prospects_section_bytes(const world& w)
     std::size_t n = 4;
     for (const auto& [key, k] : w.survey_knowledge)
         n += 12 + 4 * k.provinces.size();
+    return n;
+}
+
+void write_world_snapshot_pre_design_labels(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1819): the v108 stream shape - no space design labels section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_design_labels);
+}
+
+std::size_t world_save_design_labels_section_bytes(const world& w)
+{
+    std::size_t n = 4;
+    for (const auto& [nid, ls] : w.space_design_labels)
+    {
+        n += 8;
+        for (const auto& [hull, l] : ls)
+            n += 6 + l.name.size();
+    }
     return n;
 }
 
@@ -4068,6 +4105,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_space_books,  world_save_space_books_section_bytes },      // v107
         // BL-1798: after the space books in writer order.
         { 2 * k_space_key + k_world_save_version_province_prospects, world_save_province_prospects_section_bytes }, // v108
+        // BL-1819: after the prospected provinces in writer order.
+        { 2 * k_space_key + k_world_save_version_design_labels, world_save_design_labels_section_bytes },  // v109
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -4082,7 +4121,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // The build queue (Ben, 2026-11-25): v105 appends the queue.
     // BL-1801: v106 adds no section (v83's order-queue words are written zero).
     // BL-1802: v107 appends the space books. BL-1798: v108 appends the prospected provinces.
-    static_assert(world_save_version == k_world_save_version_province_prospects
+    // BL-1819: v109 appends the space design labels.
+    static_assert(world_save_version == k_world_save_version_design_labels
+                      && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1
                       && k_world_save_version_province_prospects == k_world_save_version_space_books + 1
                       && k_world_save_version_space_books == k_world_save_version_signal_retired + 1
                       && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
@@ -4191,6 +4232,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_signal_retired // BL-1801: v105, its order queue may hold orders
             && version != k_world_save_version_pre_space_books // BL-1802: v106, no space part split out
             && version != k_world_save_version_pre_province_prospects // BL-1798: v107, prospecting by region
+            && version != k_world_save_version_pre_design_labels // BL-1819: v108, no design labels
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -7835,6 +7877,45 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
     }
     // ===== END BL-1798 =====
+    // ===== BEGIN BL-1819 (v109): space design labels. Untrusted, refused whole on any
+    // breach of world_save.hpp's v109 paragraph. A v108 (and older) stream ends before
+    // it: no design is named or obsolete. =====
+    if (world_stream_has_design_labels(version))
+    {
+        uint32_t count = 0;
+        if (!r_u32(in, count) || count > s.nations.size())
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            entity_id nid = null_entity;
+            uint32_t  m   = 0;
+            if (!r_id(in, nid) || nid == null_entity || (k > 0 && nid <= prev) || !r_u32(in, m) || m == 0
+                || m > space_hull_count || s.nations.count(nid) == 0)
+                return false;
+            prev = nid;
+            const auto dit = s.space_unit_designs.find(nid);
+            if (dit == s.space_unit_designs.end())
+                return false;
+            auto& mine = s.space_design_labels[nid];
+            int last = -1;
+            for (uint32_t j = 0; j < m; ++j)
+            {
+                uint8_t hull = 0, obsolete = 0;
+                space_design_label l;
+                if (!r_u8(in, hull) || !r_u8(in, obsolete) || !r_str(in, l.name) || hull >= space_hull_count
+                    || static_cast<int>(hull) <= last || obsolete > 1 || dit->second.count(hull) == 0
+                    || !space_design_name_ok(l.name))
+                    return false;
+                l.obsolete = obsolete == 1;
+                if (l == space_design_label{})
+                    return false;
+                last = hull;
+                mine.emplace_hint(mine.end(), hull, std::move(l));
+            }
+        }
+    }
+    // ===== END BL-1819 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

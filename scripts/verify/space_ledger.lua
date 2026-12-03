@@ -212,4 +212,101 @@ check(led().open, "the rail re-opens it")
 press(sx, sy)
 check(not led().open, "re-pressing the rail closes it")
 
+-- 8. BL-1807 (pad selector; ledgers/space.md § Choosing the pad): a second working
+-- pad, staged on the moon, puts a selector at the Launch view's head. The rows name
+-- each pad's body and boost; the chosen pad is what the quote spends and the paths
+-- start from, and the press launches from it.
+l = led()
+check(#l.pad_rows == 0, "one working pad draws no selector (" .. #l.pad_rows .. " rows)")
+verify.goto_surface("moon")
+local pad2 = verify.stage_building(2, 2, "launchpad")
+verify.goto_surface("home")
+verify.bank_pads()
+check(pad2 ~= 0, "a second pad staged on the moon")
+sx, sy = verify.nav_slot(9)
+press(sx, sy)
+l = led()
+if l.view ~= 0 then press(l.tabs[1].x, l.tabs[1].y) end
+l = led()
+check(l.view == 0, "back on Launch")
+check(#l.pad_rows == 2, "two working pads draw the selector: " .. #l.pad_rows .. " rows")
+if #l.pad_rows == 2 then
+    local home_row, moon_row = l.pad_rows[1], l.pad_rows[2]
+    print(string.format("space_ledger: pads %s %.0f/%.0f%s, %s %.0f/%.0f%s", home_row.name, home_row.held,
+        home_row.cap, home_row.chosen and " (chosen)" or "", moon_row.name, moon_row.held, moon_row.cap,
+        moon_row.chosen and " (chosen)" or ""))
+    check(home_row.body == fx.home_body and home_row.chosen, "the home pad heads the list and is the default")
+    check(l.pad_body == fx.home_body, "the view quotes from the home pad")
+    verify.capture("space_ledger_pad_selector")
+    -- Choose the moon pad: the origin switches, and re-pressing it does nothing.
+    press(moon_row.x, moon_row.y)
+    l = led()
+    check(l.pad_body == moon_row.body and l.pad_rows[2].chosen, "the moon pad is chosen: the view quotes from it")
+    press(l.pad_rows[2].x, l.pad_rows[2].y)
+    check(led().pad_body == moon_row.body, "re-pressing the chosen pad keeps it (a selector)")
+    -- A rover from the moon pad: the moon's own surface is no destination, the home surface is.
+    l = led()
+    press(l.class_presses[4].x, l.class_presses[4].y)
+    local moon_surface, home_surface = false, false
+    for _, n in ipairs(led().node_rows) do
+        if n.kind == 0 and n.body == moon_row.body then moon_surface = true end
+        if n.kind == 0 and n.body == fx.home_body then home_surface = true end
+    end
+    check(not moon_surface, "from the moon pad the moon's surface is not a destination")
+    check(home_surface, "from the moon pad the home surface is a destination")
+    -- A Survey satellite to the moon's low orbit, launched from the moon pad (it maps
+    -- the moon for § 9 below).
+    l = led()
+    press(l.class_presses[1].x, l.class_presses[1].y)
+    l = led()
+    press(l.role_presses[4].x, l.role_presses[4].y)
+    local target = nil
+    for _, n in ipairs(led().node_rows) do
+        if n.kind == 1 and n.body == moon_row.body then target = n end
+    end
+    check(target ~= nil, "the moon's low orbit is a destination row")
+    if target then press(target.x, target.y) end
+    l = led()
+    check(l.launch.enabled, "the moon-pad quote is clear: " .. tostring(l.launch.reason))
+    local before_home, before_moon = l.pad_rows[1].held, l.pad_rows[2].held
+    verify.capture("space_ledger_pad_moon_quote")
+    press(l.launch.x, l.launch.y)
+    l = led()
+    check(l.message == "Launch: done.", "Launch from the moon pad: " .. l.message)
+    check(l.pad_rows[2].held < before_moon, string.format("the moon pad's boost was spent: %.0f -> %.0f",
+        before_moon, l.pad_rows[2].held))
+    check(l.pad_rows[1].held == before_home, string.format("the home pad's boost is untouched: %.0f -> %.0f",
+        before_home, l.pad_rows[1].held))
+    -- Back to the home pad for whatever follows.
+    press(l.pad_rows[1].x, l.pad_rows[1].y)
+    check(led().pad_body == fx.home_body, "the home pad chosen again")
+
+    -- 9. BL-1815 (prospecting tab actions; ledgers/space.md § Prospecting: how, and
+    -- who): the Survey satellite maps the moon; nothing of the nation's is on its
+    -- surface, so the moon's Prospecting row says nothing prospects there and what to
+    -- send, and where it comes from.
+    verify.econ_step(1)
+    verify.frames(3)
+    l = led()
+    press(l.tabs[5].x, l.tabs[5].y)
+    l = led()
+    check(l.view == 4, "Prospecting view")
+    local mrow = nil
+    for _, r in ipairs(l.prospect_rows) do
+        print(string.format("space_ledger: prospecting %s - regions %d/%d, provinces %d/%d, rovers %d, landers %d, rate %d | %s | %s | %s",
+            r.body, r.mapped, r.regions, r.prospected, r.provinces, r.rovers, r.landers, r.rate,
+            r.state_text, r.action_text, r.wait_text))
+        if r.body == moon_row.name then mrow = r end
+    end
+    check(mrow ~= nil, "the mapped moon has a Prospecting row")
+    if mrow then
+        check(mrow.rovers == 0 and mrow.landers == 0 and mrow.state_text == "Nothing prospects here.",
+            "no prospector on the moon: " .. mrow.state_text)
+        check(mrow.action_text:find("rover") ~= nil and mrow.action_text:find("Lander") ~= nil
+              and mrow.action_text:find("Launch") ~= nil and mrow.action_text:find("Launchpad") ~= nil,
+            "the row says what to send and where it comes from: " .. mrow.action_text)
+    end
+    verify.capture("space_ledger_prospecting_none")
+end
+
 print("space_ledger: " .. (fails == 0 and "ALL PASS" or (fails .. " FAIL")))

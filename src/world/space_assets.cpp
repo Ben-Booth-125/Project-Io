@@ -203,7 +203,8 @@ float space_heliocentric_au(const world& w, entity_id body)
 
 space_launch_quote quote_space_launch(const world& w, const space_asset_params& p,
                                       entity_id nation, space_asset_class cls,
-                                      orbital_node node, space_satellite_role role)
+                                      orbital_node node, space_satellite_role role,
+                                      entity_id from_body)
 {
     space_launch_quote q;
     // Untrusted-input discipline: the enum values are range-checked as values,
@@ -221,9 +222,12 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
         q.result = space_launch_result::rejected_unknown_nation;
         return q;
     }
-    const entity_id home = space_home_body_of(w, nation);
+    // BL-1807: the launch rises from @p from_body's pad, the home body's when none is named.
+    const entity_id home = from_body != null_entity ? from_body : space_home_body_of(w, nation);
     const auto bit = w.bodies.find(node.body);
-    if (home == null_entity || node.body == null_entity || bit == w.bodies.end())
+    const auto hit = w.bodies.find(home);
+    if (home == null_entity || node.body == null_entity || bit == w.bodies.end() || hit == w.bodies.end()
+        || hit->second.type == body_type::star)
     {
         q.result = space_launch_result::rejected_unknown_body;
         return q;
@@ -241,7 +245,8 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
     float au = 0.0f;
     if (at_home)
         q.reach = space_reach::home_orbit;
-    else if (bit->second.parent == home)
+    else if (bit->second.parent == home || (from_body != null_entity && hit->second.parent == node.body))
+        // A moon of the launch body, or (BL-1807, from an off-world pad) the body it circles.
         q.reach = surface ? space_reach::moon_surface : space_reach::moon_orbit;
     else
     {
@@ -326,10 +331,11 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
 
 space_launch_quote launch_space_asset(world& w, const space_asset_params& p,
                                       entity_id nation, space_asset_class cls,
-                                      orbital_node node, space_satellite_role role)
+                                      orbital_node node, space_satellite_role role,
+                                      entity_id from_body)
 {
     const int econ_tick = w.current_econ_tick; // the tick about to run (header)
-    space_launch_quote q = quote_space_launch(w, p, nation, cls, node, role);
+    space_launch_quote q = quote_space_launch(w, p, nation, cls, node, role, from_body);
     if (q.result != space_launch_result::launched)
         return q; // rejected whole: nothing above wrote to `w`
 
@@ -349,7 +355,8 @@ space_launch_quote launch_space_asset(world& w, const space_asset_params& p,
     a.launch_cost     = q.cost;
     // BL-1614: the transit leaves the home surface at the launch tick. A travel-0
     // launch arrives in this same quarter's step, which clears it again.
-    a.transit_from = {space_home_body_of(w, nation), orbital_node_kind::surface};
+    a.transit_from = {from_body != null_entity ? from_body : space_home_body_of(w, nation),
+                      orbital_node_kind::surface}; // BL-1807: the launch body's surface
     a.depart_tick  = econ_tick;
 
     space_spend_boost(w, q.pad, q.boost); // the quote proved the pad holds it
