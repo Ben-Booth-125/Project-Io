@@ -10,12 +10,15 @@
 #include "world/construction.hpp"
 #include "world/economy_system.hpp" // economy_report (commit_trade_shipment)
 #include "world/logistics.hpp"
+#include "world/placement_rules.hpp" // BL-1816: can_place_road (N0)
+#include "world/province.hpp"        // BL-1816: a held province (N6)
 #include "world/recipe_registry.hpp"
 #include "world/river_generation.hpp" // river_edge_discount (BL-1126 T4b-T4d)
 #include "world/supply_system.hpp"
 #include "world/world.hpp"
 #include "lp_fixture.hpp" // BL-1361: the anchor's nation, so a shipment draws points
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <tuple>
@@ -398,6 +401,108 @@ int main()
         const construction_result r_down = place_road(w, reg, corp, t, 2, 0); // Road < Highway
         check(r_down == construction_result::invalid_tile,
               "a lower tier on an existing higher road is rejected");
+    }
+
+    // T11 — BL-1816 (NEUTRAL_ROAD_CLAIM; LOGISTICS.md § 4, Ben 2026-12-03): a road may be
+    // built onto NEUTRAL ground (no owner, no province holder) on every body, and the
+    // first to build there claims the tile. A 5x1 strip: (0,0) and (1,0) the player's,
+    // a Track between them; (2,0)..(4,0) neutral, a generation Track between (3,0) and
+    // (4,0). The claim is the PLAYER'S verb's (a rival's road claims nothing yet).
+    {
+        world w;
+        const entity_id me = w.create_entity();
+        const entity_id rival = w.create_entity();
+        nation_component nc{}; nc.treasury = 1000.0f;
+        w.nations[me] = nc;
+        w.nations[rival] = nc;
+        w.player_entity = me;
+        const entity_id body = make_grid(w, 5, 1, terrain_landform::plains);
+        const auto T = [&](int c) { return tile_at(w, body, c, 0); };
+        for (int c = 0; c < 2; ++c)
+        {
+            w.set_tile_nation(T(c), me);
+            w.nations.at(me).tiles.push_back(T(c));
+        }
+        w.tiles[T(2)].resource_deposit[static_cast<std::size_t>(resource_type::iron_ore)] = 7.0f;
+        lay_road_edge(w, T(0), 0, 1);
+        lay_road_edge(w, T(3), 0, 1); // a neutral road, joined to nobody's network
+        recipe_registry reg;
+
+        check(static_cast<bool>(placement_rules::can_place_road(w, T(1), 0, 1, me)),
+              "N0  the rules admit a crossing from own ground onto neutral ground (the armed highlight reads them)");
+        const float ab0 = w.nations.at(me).resource_abundance[static_cast<std::size_t>(resource_type::iron_ore)];
+        const construction_result r1 = place_road(w, reg, me, T(1), 1, 0);
+        const auto& tl = w.nations.at(me).tiles;
+        check(r1 == construction_result::placed && w.tile_controller(T(2)) == me
+                  && std::find(tl.begin(), tl.end(), T(2)) != tl.end()
+                  && approx(w.nations.at(me).resource_abundance[static_cast<std::size_t>(resource_type::iron_ore)] - ab0, 7.0f),
+              "N1  a Track laid onto neutral ground claims the tile: owner, tile list and deposit profile");
+        const construction_result r2 = place_road(w, reg, me, T(2), 1, 0);
+        check(r2 == construction_result::placed && w.tile_controller(T(3)) == me
+                  && w.tile_controller(T(4)) == null_entity,
+              "N2  the claimed tile is own ground: the road walks on from it, claiming only the tile it lands on");
+
+        // N3: the road must still join the builder's network. From a neutral tile that
+        // carries a road, but not the builder's: refused, nothing written, nothing claimed.
+        {
+            world w2 = w;
+            w2.tile_to_nation.erase(T(3));
+            ++w2.catchment_generation;
+            const float bal = w2.nations.at(me).treasury;
+            const construction_result r3 = place_road(w2, reg, me, T(3), 2, 0);
+            check(r3 == construction_result::foreign_ground && w2.tile_controller(T(4)) == null_entity
+                      && approx(w2.nations.at(me).treasury, bal) && road_tier_on_side(w2.tiles.at(T(3)), 0) == 1,
+                  "N3  from neutral ground not on the builder's network: refused (foreign_ground), nothing claimed or paid");
+            world w3;
+            w3.nations[me] = nc;
+            w3.player_entity = me;
+            const entity_id b3 = make_grid(w3, 3, 1, terrain_landform::plains);
+            const construction_result r3b = place_road(w3, reg, me, tile_at(w3, b3, 1, 0), 1, 0);
+            check(r3b == construction_result::needs_road && w3.tile_to_nation.empty(),
+                  "N3b on bare neutral ground with no road: refused (needs_road), nothing claimed");
+        }
+        // N4: raising a crossing that already reaches neutral ground claims nothing.
+        {
+            world w4 = w;
+            w4.tile_to_nation.erase(T(3));
+            ++w4.catchment_generation;
+            const construction_result r4 = place_road(w4, reg, me, T(2), 2, 0); // Track -> Road, same crossing
+            check(r4 == construction_result::placed && w4.tile_controller(T(3)) == null_entity,
+                  "N4  upgrading a crossing that already reaches neutral ground claims nothing");
+        }
+        // N5: a rival's road onto neutral ground claims nothing (the AI widening is Ben's call).
+        {
+            world w5;
+            w5.nations[me] = nc;
+            w5.nations[rival] = nc;
+            w5.player_entity = me;
+            const entity_id b5 = make_grid(w5, 3, 1, terrain_landform::plains);
+            w5.set_tile_nation(tile_at(w5, b5, 0, 0), rival);
+            w5.set_tile_nation(tile_at(w5, b5, 1, 0), rival);
+            lay_road_edge(w5, tile_at(w5, b5, 0, 0), 0, 1);
+            const construction_result r5 = place_road(w5, reg, rival, tile_at(w5, b5, 1, 0), 1, 0);
+            check(r5 == construction_result::placed && w5.tile_controller(tile_at(w5, b5, 2, 0)) == null_entity,
+                  "N5  a rival's road onto neutral ground is laid as before and claims nothing");
+        }
+        // N6: neutral ground means no owner AND no province holder.
+        {
+            world w6;
+            w6.nations[me] = nc;
+            w6.nations[rival] = nc;
+            w6.player_entity = me;
+            const entity_id b6 = make_grid(w6, 3, 1, terrain_landform::plains);
+            const auto U = [&](int c) { return tile_at(w6, b6, c, 0); };
+            w6.set_tile_nation(U(0), me);
+            w6.set_tile_nation(U(1), me);
+            lay_road_edge(w6, U(0), 0, 1);
+            province pr; pr.id = static_cast<uint32_t>(U(2)); pr.body = b6; pr.tiles = {U(2)};
+            w6.provinces.provinces.push_back(pr);
+            w6.provinces.tile_province[U(2)] = pr.id;
+            w6.province_holder.assign(w6.provinces.provinces.size(), rival);
+            const construction_result r6 = place_road(w6, reg, me, U(1), 1, 0);
+            check(r6 == construction_result::placed && w6.tile_controller(U(2)) == null_entity,
+                  "N6  an unowned tile in a province another nation holds is not neutral: the crossing lands, no claim");
+        }
     }
 
     std::printf("\n%s  (%d failure%s)\n",

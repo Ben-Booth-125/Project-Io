@@ -104,6 +104,10 @@ nation owns. The rule binds every building a nation may place — production, lo
 
 - **A road is the one reach across.** It may be laid one crossing *into* foreign ground, so that two
   nations' networks can join; never laid *from* foreign ground (`../economy/LOGISTICS.md` § 4).
+- **A road claims the neutral ground it reaches** (Ben, 2026-12-03; BL-1816 (neutral road claim)).
+  Ground no nation owns, in a province no nation holds, becomes the nation's own, tile by tile, when
+  its road is the first laid onto it — on every body, the home world included. The claimed tile is
+  its own ground from then on, so the road may go on from it and a building may stand on it.
 - **Ground that changes hands carries its buildings.** When a tile passes to another nation — by
   conquest — every building on it passes to the new
   nation with it. A building is therefore always on its owner's ground.
