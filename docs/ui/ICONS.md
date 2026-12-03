@@ -204,8 +204,11 @@ parameter — `resource_type identity` — that dispatches to a bespoke shape fo
 **named** ancient buildings the Build door shows (BL-429, named buildings): an
 extraction site's `identity` is its target resource, a processing facility's is its
 recipe's **primary output** (`primary_output_resource`, `recipe_registry.hpp`).
-Anything `identity` names with no bespoke shape below falls through to the family's
-generic glyph (the extraction ore-chunk / the processing square) — always safe to pass.
+Anything `identity` names with no bespoke shape below falls through: an extraction site to
+the generic ore-chunk, a processing facility to its product's **item glyph** (§ 2b) in the
+building's colour, so no works draws a blank block (Ben, 2026-12-03) — always safe to pass.
+The power plants (oil, coal, wind) share the power glyph; the arms, hull and parts works each
+draw their own product. Only a processing facility naming no product falls back to the square.
 
 **Two or more named buildings that reach the same resource share one glyph, by
 design.** The glyph identifies WHAT a site makes or works, not which specific
@@ -241,6 +244,9 @@ The remaining `k_extractable` targets outside the ancient roster's names — coa
 petroleum, silica, rare-earth ore, iron-nickel ore, platinum-group metals,
 regolith — fall through to the generic ore-chunk: `extraction_building_name()`
 (`selection_panel.cpp`) gives them a text name without a matching glyph (NR-239).
+
+**Centre works** (BL-1776) draws the settlement it raises: a two-tower skyline with an
+up-chevron over it.
 
 ### 2. UI-affordance glyphs — drawn in chrome
 

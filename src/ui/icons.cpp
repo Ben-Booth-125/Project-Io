@@ -3,6 +3,7 @@
 #include "presentation.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cfloat> // FLT_MAX — unit_counter's text measure
 #include <cmath>
 #include <cstdio> // std::snprintf — unit_counter's count
@@ -996,6 +997,9 @@ void item_drones(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
 
 } // namespace
 
+// Defined beside item(): a good's item shape in a caller's colour (ICONS.md § 1c).
+void item_shape(ImDrawList* dl, ImVec2 centre, float r, resource_type res, ImU32 fill);
+
 void building(ImDrawList* dl, ImVec2 centre, float r, building_type type,
              resource_type identity, ImU32 fill)
 {
@@ -1029,7 +1033,13 @@ void building(ImDrawList* dl, ImVec2 centre, float r, building_type type,
                 case resource_type::leather:           tanned_hide(dl, centre, r, fill);   break;
                 case resource_type::cloth:              folded_cloth(dl, centre, r, fill);  break;
                 case resource_type::rigging:            coiled_rope(dl, centre, r, fill);   break;
-                default:                                square(dl, centre, r, fill);        break;
+                // Ben, 2026-12-03: no blank block. A works with no bespoke shape draws
+                // its product's item glyph - the same shape on both surfaces, as the
+                // named buildings above already are.
+                default:
+                    if (identity < resource_type::count) item_shape(dl, centre, r, identity, fill);
+                    else                                  square(dl, centre, r, fill); // no product named
+                    break;
             }
             break;
         case building_type::port:                 triangle(dl, centre, r, fill);  break;
@@ -1046,7 +1056,15 @@ void building(ImDrawList* dl, ImVec2 centre, float r, building_type type,
         // icon vocabulary gives them their own (ICONS.md owns that call).
         case building_type::schooling:            research(dl, centre, r, fill);  break; // BL-615
         case building_type::university:           research(dl, centre, r, fill);  break; // BL-615
-        case building_type::centre_works:         square(dl, centre, r, fill);    break; // BL-1776: a block until a glyph is drawn; told apart by its sandstone colour
+        case building_type::centre_works: // BL-1776: the settlement it raises, a chevron over it
+        {
+            settlement(dl, {centre.x, centre.y + r * 0.18f}, r * 0.78f, 2, fill);
+            const float w = r * 0.42f, y = centre.y - r * 0.62f;
+            dl->AddPolyline(std::array<ImVec2, 3>{ImVec2{centre.x - w, y + w * 0.7f}, ImVec2{centre.x, y},
+                                                  ImVec2{centre.x + w, y + w * 0.7f}}.data(),
+                            3, fill, ImDrawFlags_None, std::max(1.5f, r * 0.16f));
+            break;
+        }
         default:
             dl->AddCircleFilled(centre, r, fill);
             dl->AddCircle(centre, r, outline, 0, 1.0f);
@@ -1114,8 +1132,12 @@ void resource(ImDrawList* dl, ImVec2 centre, float r, resource_type res)
 /// is the resource's own, as for the pip.
 void item(ImDrawList* dl, ImVec2 centre, float r, resource_type res)
 {
-    const ImU32 fill = palette::readable_on_chrome(presentation_of(res).colour);
-    const ImVec2 c   = centre;
+    item_shape(dl, centre, r, res, palette::readable_on_chrome(presentation_of(res).colour));
+}
+
+void item_shape(ImDrawList* dl, ImVec2 centre, float r, resource_type res, ImU32 fill)
+{
+    const ImVec2 c = centre;
 
     // A shape borrowed from a building carries that family's dark edge, drawn into
     // the function it shares with the canvas. Under the radius above, recolour what
