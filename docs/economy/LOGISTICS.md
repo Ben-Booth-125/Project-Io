@@ -265,6 +265,17 @@ centre held by another nation could otherwise be impossible to connect at all. O
 enough to touch the border and no more than that — it buys a connection, never a corridor through
 somebody's country.
 
+**A road may be built onto neutral ground, and the first to build there claims the tile** (Ben,
+2026-12-03; BL-1816 (neutral road claim)), **on every body, the home world included**. Neutral
+ground is a tile no nation owns, in a province no nation holds. A crossing laid from a tile you hold
+onto a neutral tile makes that tile yours; it is then a tile you hold, so the next crossing may be
+laid from it, and a road walks out across neutral ground one claimed tile at a time. The claim is
+per tile: it takes the tile the crossing lands on and nothing more. The road must still join the
+builder's network — it is laid from a road, from ground the builder holds — so the rule opens no
+drop into open country. The claim is made by laying a NEW crossing; raising the tier of a crossing
+that already reaches neutral ground builds nothing new there and claims nothing. The claimed tile
+is the builder's own ground from then on (`../politics/NATIONS.md` § Own ground).
+
 **The reach that follows is small, and it is meant to be (Ben, 2026-10-18).** A nation builds
 only on its own ground (Ben, 2026-10-23; `../politics/NATIONS.md` § Own ground), so most of a body is ground it may reach into and never build out
 of. Measured in play and confirmed: the rule stands as written, and what was wrong was the REFUSAL

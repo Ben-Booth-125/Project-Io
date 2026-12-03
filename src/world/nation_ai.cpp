@@ -2227,7 +2227,10 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
                 colonists += space_unit_colonists(w, id);
                 kit += unit_kit_aboard(w, bp, id);
             }
-        if (colonists >= std::max<int32_t>(1, bp.min_colonists) && kit >= bp.kit_qty)
+        // BL-1817 (BASE_LIMIT_BY_TECH): a LEGALITY check, the verb's own - the founding
+        // refuses at the nation's base limit, so no site is offered past it.
+        if (colonists >= std::max<int32_t>(1, bp.min_colonists) && kit >= bp.kit_qty
+            && offworld_base_under_limit(w, nation, bp))
         {
             std::set<entity_id> occupied;
             for (const auto& [cid, t] : w.population_centre_tile)

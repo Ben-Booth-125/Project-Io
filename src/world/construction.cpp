@@ -7,6 +7,7 @@
 #include "economy_system.hpp"  // begin_construction_on_placement (Ben, 2026-10-25)
 #include "market_clearing.hpp" // market_for_tile
 #include "placement_rules.hpp"
+#include "province.hpp"        // province_holder_for (BL-1816: the neutral-ground claim)
 #include "road_generation.hpp" // lay_port_lanes: an instant port lays its lanes (Ben, 2026-10-25)
 #include "nation_tech.hpp"     // recipe_unlocked (BL-1273: the nation's tree; BL-588 before it)
 #include "recipe_registry.hpp" // recipe_runs_at_tile (defined at the foot of this file)
@@ -771,6 +772,27 @@ construction_result place_road(world& w, const recipe_registry& reg,
     if (purse_room_of(w, corp) < total_cost)
         return construction_result::insufficient_funds;
 
+    // BL-1816 (NEUTRAL_ROAD_CLAIM; LOGISTICS.md § 4, Ben 2026-12-03): a NEW crossing that
+    // lands on NEUTRAL ground - a tile no nation owns, in a province no nation holds -
+    // claims that tile for the builder, on every body. Read before the lay (the edge's
+    // tier before it). Raising a crossing that already reaches the tile claims nothing.
+    // APPLIED TO THE PLAYER'S VERB ONLY: the rival scorer's roads take no claim until Ben
+    // rules on widening its road choice onto neutral ground (a new AI widening is raised,
+    // never assumed - io-standing-rules.md).
+    const entity_id claim_nation = owner_home_nation(w, corp);
+    entity_id claim_tile = null_entity;
+    if (claim_nation != null_entity && claim_nation == player_nation(w)
+        && road_tier_on_side(tile_it->second, chosen) == 0)
+    {
+        const entity_id other = road_edge_neighbour(w, tile, chosen);
+        if (other != null_entity && w.tiles.count(other) != 0 && w.tile_controller(other) == null_entity)
+        {
+            const uint32_t pid = w.provinces.province_of(other);
+            if (pid == 0 || province_holder_for(w, pid) == null_entity)
+                claim_tile = other;
+        }
+    }
+
     // Commit: raise the EDGE to the chosen road tier (both halves — BL-1340), THEN debit,
     // and invalidate the logistics caches (the road field moved, so cached path and reach
     // costs are stale — world.hpp invalidation contract). The lay goes first so no float
@@ -778,6 +800,17 @@ construction_result place_road(world& w, const recipe_registry& reg,
     // exactly the identity (review of 0831de6d).
     if (!lay_road_edge(w, tile, chosen, tier)) // BL-172: 1=Track, 2=Road, 3=Highway
         return construction_result::invalid_tile;
+    if (claim_tile != null_entity)
+    {
+        // The claim, as a base claims its province (offworld_base.cpp): the owner map,
+        // the nation's tile list and its deposit profile.
+        w.set_tile_nation(claim_tile, claim_nation);
+        nation_component& nc = w.nations.at(claim_nation);
+        nc.tiles.push_back(claim_tile);
+        const tile_component& ct = w.tiles.at(claim_tile);
+        for (std::size_t r = 0; r < resource_count; ++r)
+            nc.resource_abundance[r] += ct.resource_deposit[r];
+    }
     *purse -= total_cost;
     // A nation's road is booked where its track is (lay_track): the state
     // ledger's construction line, so the treasury's fall is explained.

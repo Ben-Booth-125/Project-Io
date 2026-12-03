@@ -437,6 +437,8 @@ constexpr modifier_subject k_read_subjects[] = {
     modifier_subject::alarm_decay,
     // BL-1733: the province building ceiling, read by measure_province_sustain.
     modifier_subject::province_ceiling, modifier_subject::province_ceiling_infrastructure,
+    // BL-1817: the off-world base limit, read by offworld_base_limit (the founding verb).
+    modifier_subject::offworld_base_limit,
 };
 
 /// Mechanic keys with a reader: the Digitisation tree's space keys
@@ -491,6 +493,7 @@ bool parse_subject(std::string_view s, modifier_subject& out)
         { "alarm_decay", modifier_subject::alarm_decay },   // BL-1432
         { "province_ceiling", modifier_subject::province_ceiling },                               // BL-1733
         { "province_ceiling_infrastructure", modifier_subject::province_ceiling_infrastructure }, // BL-1733
+        { "offworld_base_limit", modifier_subject::offworld_base_limit },                         // BL-1817
     };
     for (const auto& [name, v] : table)
         if (name == s)
@@ -606,13 +609,13 @@ void parse_scope(std::string_view s, resolved_modifier& r)
 struct effect_tables
 {
     // Read modifiers, per subject, in node-index order (the effects table's own order).
-    std::vector<resolved_modifier> by_subject[static_cast<std::size_t>(modifier_subject::province_ceiling_infrastructure) + 1];
+    std::vector<resolved_modifier> by_subject[static_cast<std::size_t>(modifier_subject::offworld_base_limit) + 1];
     std::vector<resolved_unlock>   recipe_unlocks;
     std::vector<resolved_unlock>   structure_unlocks;
     std::vector<resolved_mechanic> mechanics;
     // BL-1613: the Early Space tree's read modifiers, per subject, in ES node-index
     // order. `node` is an `io::es` index here.
-    std::vector<resolved_modifier> es_by_subject[static_cast<std::size_t>(modifier_subject::province_ceiling_infrastructure) + 1];
+    std::vector<resolved_modifier> es_by_subject[static_cast<std::size_t>(modifier_subject::offworld_base_limit) + 1];
 };
 
 /// An Early Space effect row in the Digitisation row's shape: the two generated
