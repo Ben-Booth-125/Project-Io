@@ -84,6 +84,50 @@ verify.capture("space_playtest_moon")
 verify.goto_surface("home")
 verify.frames(3)
 
+-- BL-1818 (FRIGATE_ORDNANCE): the save raises a warship. The Military ledger's Recruit tab,
+-- Space theatre, read as the year left it: no Frigate row may be refused for want of a
+-- good on the shelf (the Frigate's armament is raised with ordnance).
+do
+    local sx, sy = verify.nav_slot(7) -- the Military ledger's rail slot
+    if sx then
+        verify.click(sx, sy)
+        verify.frames(3)
+    end
+    local led = verify.military_ledger()
+    if led.open and led.tab_recruit_x > 0 then
+        if led.view ~= 0 then -- Recruit is the opening view; re-pressing it would close the ledger
+            verify.click(led.tab_recruit_x, led.tab_recruit_y)
+            verify.frames(2)
+            led = verify.military_ledger()
+        end
+        for _, t in ipairs(led.theatre_tabs) do
+            if t.tab == 0 and t.theatre == "space" then
+                verify.click(t.x, t.y)
+                verify.frames(2)
+            end
+        end
+        led = verify.military_ledger()
+        local frigates, short = 0, 0
+        for _, r in ipairs(led.space_raises) do
+            print(string.format("space_playtest: raise site %d %s hull %d %s %s", r.site,
+                r.at_station and "station" or "pad", r.hull, r.enabled and "live" or "off", r.reason))
+            if r.hull == 3 then
+                frigates = frigates + 1
+                if string.find(r.reason, "shelf cannot", 1, true) then short = short + 1 end
+            end
+        end
+        verify.expect(frigates > 0, "the save offers a Frigate raise")
+        verify.expect(short == 0, "no Frigate raise is refused for a good the shelf cannot sell (ordnance stocked)")
+        verify.capture("space_playtest_recruit")
+        if sx then
+            verify.click(sx, sy) -- close the ledger again (the toggle)
+            verify.frames(2)
+        end
+    else
+        print("space_playtest: the Military ledger did not open; the raise check is skipped")
+    end
+end
+
 -- Two frames for the record: the home rung and the solar rung.
 verify.command("ascend")
 verify.frames(3)

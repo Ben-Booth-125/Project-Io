@@ -10035,7 +10035,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 {resource_type::alloys, 40000.0f}, {resource_type::electronics, 40000.0f},
                 {resource_type::steel, 40000.0f}, {resource_type::ree_alloy, 20000.0f},
                 {resource_type::silicon, 20000.0f}, {resource_type::refined_copper, 20000.0f},
-                {resource_type::machinery, 20000.0f}, {resource_type::water, 40000.0f}};
+                {resource_type::machinery, 20000.0f}, {resource_type::water, 40000.0f},
+                // BL-1818 (FRIGATE_ORDNANCE): a warship's armament is raised with ordnance (6 a
+                // Kinetic interceptor, 8 an Orbital missile); the land army draws on it too.
+                {resource_type::ordnance, 5000.0f}};
             for (const auto& [r, q] : stock)
             {
                 const std::size_t i = static_cast<std::size_t>(r);
