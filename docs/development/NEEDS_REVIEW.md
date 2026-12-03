@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*162 entries — 92 open, 70 resolved.*
+*165 entries — 95 open, 70 resolved.*
 
 ---
 
@@ -981,6 +981,27 @@ BL-1813 (right-click move): same budget check as Confirm move, sent with no prev
 The space strips now carry Supply routes (the convoy lens, now also drawing the standing lanes) and Survey. Reach and the old Supply-routes lens are reachable only by the L / Shift+L cycle, breaking LENSES.md's rule that every lens has a strip glyph. Solar trade corridors now draw only under Supply routes. Opening the Market ledger on a space rung still arms Market, which draws nothing there.
 
 **Why it matters.** Retire Reach and Supply-routes, or put them on the Planetary strip?
+
+### NR-1301 — Should rival roads claim neutral ground too?
+*question · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
+
+BL-1816 (neutral road claim): a new crossing onto neutral ground claims the tile for the PLAYER only. The rival road scorer (corp_ai.cpp ~6280) can already lay a crossing into an unowned site tile; making the claim universal would let rivals take territory by road, which is a new AI widening (AI_OPPONENT.md § 11). LOGISTICS.md and NATIONS.md state the rule as universal, so code and docs disagree until you rule.
+
+**Why it matters.** Grant it (rivals claim, and decide whether they should aim roads at neutral ground), or keep it player-only and the docs change.
+
+### NR-1302 — Survey satellites add prospecting rate only while a prospector is on the body
+*decision · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
+
+BL-1820 (prospecting pace): satellites are a bonus to a body's rate, not prospectors of their own; with no rover or Lander the rate is 0. The draw is seeded by world, nation, body, month and count.
+
+**Why it matters.** Overturn if a satellite alone should prospect.
+
+### NR-1303 — The base limit is raised by three ring-4 Early Space nodes
+*decision · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
+
+BL-1817 (base limit by tech): limit 2 + 1 each for ES-PR-IP-Q Refuelled Off-World, ES-NE-IC-M Transfer Network, ES-ST-SF-B Orbital Defence Battery (max 5). A captured base counts for its captor. The rival AI's own far_space_bases_max = 1 is unchanged, so the limit never binds rivals at default settings.
+
+**Why it matters.** The node picks are mine; Landers' node was avoided since every base needs it.
 
 ---
 

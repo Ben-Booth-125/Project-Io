@@ -5148,7 +5148,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "Economy",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/economy/LOGISTICS.md",
    "id": "BL-1816",
@@ -5158,7 +5158,8 @@
    "files": [
     "docs/economy/LOGISTICS.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, E18): 'We should allow building roads in neutral territory. First to build there claims and owns the tile.' Applies on off-world bodies' neutral provinces; the claim is per tile. RULED (Ben, 2026-12-03, form): on every body, home included."
+   "design": "Ben, 2026-12-03 (space playtest round three, E18): 'We should allow building roads in neutral territory. First to build there claims and owns the tile.' Applies on off-world bodies' neutral provinces; the claim is per tile. RULED (Ben, 2026-12-03, form): on every body, home included.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -5170,7 +5171,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "Economy",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/politics/NATIONS.md",
    "id": "BL-1817",
@@ -5180,7 +5181,8 @@
    "files": [
     "docs/politics/NATIONS.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, E): 'For bases, we should have a limit increased in the later tech trees. This prevents a single player from sending many moon bases at once, and encourages building a single larger base over many small ones.' The limit applies to every nation; tree nodes raise it. RULED (Ben, 2026-12-03, form): a nation starts with a limit of 2 bases in all; each later space-tree node that raises it adds 1."
+   "design": "Ben, 2026-12-03 (space playtest round three, E): 'For bases, we should have a limit increased in the later tech trees. This prevents a single player from sending many moon bases at once, and encourages building a single larger base over many small ones.' The limit applies to every nation; tree nodes raise it. RULED (Ben, 2026-12-03, form): a nation starts with a limit of 2 bases in all; each later space-tree node that raises it adds 1.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -5238,7 +5240,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "Economy",
-   "status": "open",
+   "status": "delivered",
    "priority": "A",
    "authority_doc": "docs/ui/DISCOVERY.md",
    "id": "BL-1820",
@@ -5248,7 +5250,8 @@
    "files": [
     "docs/ui/DISCOVERY.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, G): 'prospecting should be faster by default, and there should be a way to increase speed, perhaps building further satellites. Also, prospecting should pick between provinces uniformly, so it's a random draw.' Replaces nearest-the-landing order with a seeded uniform draw among unprospected mapped provinces; Survey satellites at the body add rate. RULED (Ben, 2026-12-03, form): one prospector prospects 1 province a month; each Survey satellite at the body adds 1 a month; the province is a seeded uniform draw among the mapped, unprospected ones."
+   "design": "Ben, 2026-12-03 (space playtest round three, G): 'prospecting should be faster by default, and there should be a way to increase speed, perhaps building further satellites. Also, prospecting should pick between provinces uniformly, so it's a random draw.' Replaces nearest-the-landing order with a seeded uniform draw among unprospected mapped provinces; Survey satellites at the body add rate. RULED (Ben, 2026-12-03, form): one prospector prospects 1 province a month; each Survey satellite at the body adds 1 a month; the province is a seeded uniform draw among the mapped, unprospected ones.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
