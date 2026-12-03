@@ -4865,7 +4865,7 @@
    "design": "Measured 2026-12-02 on space_playtest.iosave (seed 0, a year run with 3 Propellant Plants, 2 Spacecraft Assembly Plants and their inputs stocked deep): every one of the five ended the year at workforce 0, idle, because the player workforce solver found nothing to earn. (1) Spacecraft Assembly at base prices: out 2 x 57.5 = 115, in 4 x 21.73 alloys + 2 x 13.87 electronics = 114.7, before labour. (2) Demand: a pad draws 2.5 boost a day (SPACE_ASSETS.md § Boost), a third components, so one programme wants ~25 components and ~50 propellant a month; one plant outruns it and the shelf price falls. WORK: measure base prices and pad intake against what a space programme should buy in Era 1, then propose (a) the components price or recipe so the plant clears a margin and (b) intake or launch demand so a programme keeps at least one plant of each running; Ben rules the figures."
   },
   {
-   "glyph": "○",
+   "glyph": "✗",
    "sprint": 70,
    "version_goal": null,
    "written": "2026-12-02",
@@ -4874,7 +4874,7 @@
    "requires": [],
    "author": "Claude (sprint 70 lanes, 2026-12-02)",
    "category": "UI",
-   "status": "open",
+   "status": "cancelled",
    "priority": "B",
    "authority_doc": "docs/ui/LENSES.md",
    "id": "BL-1804",
@@ -4885,7 +4885,7 @@
     "src/ui/overlay.cpp",
     "src/ui/space_lenses.cpp"
    ],
-   "design": "Found by BL-1796 (space lenses rework): Market and Scarcity on Circumplanetary and Solar read the shared lens_resource, but no good selector is drawn on those rungs, so the player must pick the good on the Planetary rung first. Draw the same good combo on the space strips."
+   "design": "Found by BL-1796 (space lenses rework): Market and Scarcity on Circumplanetary and Solar read the shared lens_resource, but no good selector is drawn on those rungs, so the player must pick the good on the Planetary rung first. Draw the same good combo on the space strips. CANCELLED UNBUILT (2026-12-03): superseded by BL-1808 (space lens roster) - Ben ruled Market and Scarcity off the space strips, and neither space lens left there reads a good, so there is no good to pick."
   },
   {
    "glyph": "○",

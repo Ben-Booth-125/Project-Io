@@ -258,7 +258,9 @@ Rendered in `src/ui/solar_system_canvas.cpp` (see [`SOLAR.md`](SOLAR.md) for the
   offset from the survey badge (upper-right) so the two fogs read apart. Unknown and home bodies show
   no badge (home carries its presence halo, BL-085).
 - **Corridors** — the player's persistent routes drawn as lit lanes between endpoint bodies (fresh
-  routes glow, stale routes fade to grey), so commercial reach is felt on the map.
+  routes glow, stale routes fade to grey), so commercial reach is felt on the map. They draw under
+  the Supply routes lens ([LENSES.md](LENSES.md) § The space rungs' answers; Ben, 2026-12-03); the
+  activity badge carries the commercial fog on the plain canvas.
 - **Proximity glimpse** (BL-099, proximity glimpse) — a body a completed player lane merely *passes
   near* — not an endpoint, and with no route of its own — is marked `known_stale`: a faint, decaying
   "peek", the third illumination geometry that completes the endpoint / corridor / proximity trio.

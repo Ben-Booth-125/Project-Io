@@ -21,7 +21,7 @@
   "(backlog.json's job). It answers 'what is this thing and how deep does it nest.'",
   "",
   "FIELDS.",
-  "  id                   — UI-XXX, zero-padded 3 digits. STABLE, NOT DENSE (changed 2026-08-27):\n                         a retired surface leaves its number behind rather than renumbering the\n                         file, because Sprint 21 works off these ids across several sessions and a\n                         shifting id is worse than a gap. Vacant today: 031, 035, 036, 058, 077, 087.",
+  "  id                   — UI-XXX, zero-padded 3 digits. STABLE, NOT DENSE (changed 2026-08-27):\n                         a retired surface leaves its number behind rather than renumbering the\n                         file, because Sprint 21 works off these ids across several sessions and a\n                         shifting id is worse than a gap. Vacant today: 011, 031, 035, 036, 058, 077, 087.",
   "  name                 — short human name for the element.",
   "  kind                 — canvas | panel | ledger | element | sub-element | control | view.",
   "                         canvas = one of the three primary spatial views (Solar/Circum/Planetary).",
@@ -210,19 +210,6 @@
    "checks": [
     "canvas_levels"
    ]
-  },
-  {
-   "id": "UI-011",
-   "name": "Market price strip (Circumplanetary)",
-   "kind": "sub-element",
-   "parent": "UI-009",
-   "source": [
-    "docs/ui/LENSES.md § Market lens § Rung applicability"
-   ],
-   "summary": "Compact good→price list for the anchor body's market, shown under the Market lens on this rung; the selected good is highlighted.",
-   "interesting_question": "n/a — a straightforward per-body summary.",
-   "resolution": "n/a",
-   "checks": []
   },
   {
    "id": "UI-012",

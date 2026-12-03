@@ -231,7 +231,7 @@
   ],
   [
    "lens.reach",
-   "Minimap lens strip — Circumplanetary rung slot 4 and Solar rung slot 4 — the broadcast glyph (icons::reach): a source dot with two arcs widening up and right. Its strip tooltip on a space rung reads 'Reach (comms coverage)'."
+   "No strip slot: reached by the keyboard lens-cycle (L / Shift+L). Its broadcast glyph (icons::reach) left the Circumplanetary and Solar strips with BL-1808 (space lens roster)."
   ],
   [
    "lens.resource",
@@ -247,11 +247,11 @@
   ],
   [
    "lens.supply",
-   "Minimap lens strip — Circumplanetary rung slot 3 and Solar rung slot 3 — the two-parallel-lines glyph (icons::supply)."
+   "Minimap lens strip — Circumplanetary rung slot 1 and Solar rung slot 1 — the two-parallel-lines glyph (icons::supply); its tooltip reads 'Supply routes'."
   ],
   [
    "lens.supply_routes",
-   "Minimap lens strip, Solar rung, slot 5 — the lane-graph glyph (icons::supply_routes): three nodes joined by edges of unequal weight."
+   "No strip slot: reached by the keyboard lens-cycle (L / Shift+L). Its glyph (icons::supply_routes, three nodes joined by edges of unequal weight) left the Solar strip with BL-1808 (space lens roster)."
   ],
   [
    "lens.throughput",
@@ -260,6 +260,10 @@
   [
    "lens.logistics_network_view",
    "The Logistics lens's key (legend home, above the minimap): a three-segment toggle 'Both | Rail | Road' under the key's title (draw_logistics_network_toggle, src/ui/body_surface_canvas.cpp). BL-1732 (logistics lens rail/road toggle), Ben 2026-11-22."
+  ],
+  [
+   "lens.survey",
+   "Minimap lens strip — Circumplanetary rung slot 2 and Solar rung slot 2 — the part-known-body glyph (icons::survey_lens): a disc three-quarters filled under its rim. Tooltip 'Survey (mapped and prospected)'."
   ],
   [
    "lens.trade_flow",

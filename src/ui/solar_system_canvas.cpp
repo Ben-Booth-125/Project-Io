@@ -342,8 +342,10 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
 
     // Commercial-sphere corridors (BL-089): the player's persistent trade routes
     // drawn as lit lanes so commercial reach is felt on the map — fresh routes glow,
-    // stale routes fade to grey. Always-on (independent of lens), primary view only.
-    if (apply_view)
+    // stale routes fade to grey. Primary view only, and under the Supply routes lens
+    // only (Ben, 2026-12-03; BL-1808, space lens roster): the lens is what saves
+    // keeping the lanes on, and it weights each one by its convoys over this line.
+    if (apply_view && state.overlay == overlay_mode::supply)
     {
         const entity_id me = player_actor(w); // BL-1406: routes re-owned to the nation
         for (const auto& r : w.trade_routes)

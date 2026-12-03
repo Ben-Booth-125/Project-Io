@@ -1673,11 +1673,12 @@
    "status": "settled"
   },
   "space_lenses": {
-   "surface": "The space rungs' lens answers (Circumplanetary and Solar canvases): Market price tags per body, Scarcity halos per short body, Supply's space-convoy lanes and ringed Haulers, Reach's comms coverage lit per node or body, Supply-routes' weighted standing lanes on Solar - each named by a caption at the canvas's left edge",
-   "answers": "Above the surface, where is my good cheap or dear, which bodies are short of it, where are my space convoys flying, which places do my orders reach, and which standing lanes carry my trade?",
-   "because": "Ben, 2026-12-02: 'Map lenses need a rework, I can't see any noticeable change clicking on them.' The space strips carried lenses whose drawing was a badge, a strip at one edge, or nothing at all (Reach and Supply-routes drew nothing on Solar), so a press looked dead and the strip taught the player that lenses do not work in space. Each lens is re-asked its question at this grain and drawn where the answer lives - on the bodies and nodes themselves - so pressing it changes the canvas at a glance, and a caption names what is drawn or says honestly that there is nothing yet, so a press is never silent. Reach becomes comms coverage in space because coverage is the reach question there (SPACE_ASSETS.md § Comms coverage), and the always-on corridors already show the trade network there. A lens with no answer on a rung leaves that rung's strip, so the strip only offers presses that do something (LENSES.md § The space rungs' answers).",
+   "surface": "The space rungs' lens answers (Circumplanetary and Solar canvases): Supply routes - the space-convoy lanes and ringed Haulers, the convoys between bodies and the standing lanes weighted by convoys on Solar - and Survey's mapped and prospected wash per body, each named by a caption at the canvas's left edge",
+   "answers": "Above the surface, where are my space convoys flying and which standing lanes carry my trade - and what do I know of each body's ground?",
+   "because": "Ben, 2026-12-02: 'Map lenses need a rework, I can't see any noticeable change clicking on them.' Each space lens is drawn where its answer lives - on the bodies and nodes themselves - so a press changes the canvas at a glance, and a caption names what is drawn or says honestly that there is nothing yet. Ben, 2026-12-03 (BL-1808, space lens roster): 'currently I don't think markets and market scarcity make sense in space. Supply routes could be good, to save from keeping convoys always-on. Reach is interesting but we don't do anything with that mechanic yet.' So the strips carry two: Supply routes, which is now the only place space traffic draws (the Solar corridors and convoy lines are off the plain canvas), and Survey. A lens with no answer on a rung leaves that rung's strip, so the strip only offers presses that do something (LENSES.md § The space rungs' answers).",
    "backlog_item": [
-    "BL-1796 (space lenses rework)"
+    "BL-1796 (space lenses rework)",
+    "BL-1808 (space lens roster)"
    ],
    "files": [
     "src/ui/space_lenses.hpp",
@@ -1697,6 +1698,20 @@
    ],
    "files": [
     "src/ui/military_ledger.cpp"
+   ],
+   "status": "drafted"
+  },
+  "survey_lens": {
+   "surface": "Survey lens (Circumplanetary and Solar strips): each body with ground washed grey unmapped, teal for its mapped share of regions, gold for its prospected share of provinces, tagged 'N% mapped, p/P prospected', and a caption counting the bodies mapped and prospected",
+   "answers": "What do I know of each body's ground - where does a Survey satellite still have regions to map, and where does a Lander or rover have mapped ground left to prospect?",
+   "because": "Off the home world ground is mapped and then prospected (DISCOVERY.md § Mapping, then prospecting), and the only place either share showed was the Planetary survey mask of one body at a time - so judging where to send the next satellite or Lander meant descending to every body in turn. The lens puts every body's two shares on the rung where those orders are given. Ben ruled it onto the space strips on 2026-12-03 (BL-1808, space lens roster) in place of Market, Scarcity and Reach. It earns a strip slot rather than always-on chrome because the wash would compete with the fleets and node marks that the plain canvas exists to show.",
+   "backlog_item": [
+    "BL-1808 (space lens roster)"
+   ],
+   "files": [
+    "src/ui/space_lenses.cpp",
+    "src/ui/overlay.cpp",
+    "src/ui/icons.cpp"
    ],
    "status": "drafted"
   }
