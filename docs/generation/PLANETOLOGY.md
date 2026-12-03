@@ -88,6 +88,32 @@ instantaneous width.
 metal fractions and the system reads as a bag of unrelated rocks rather than one nebula's children.
 It also gives the report a campaign header — *"an iron-poor system; you will be importing steel."*
 
+#### The system's size — three presets, the composition from the seed
+
+**The player picks the system's size at New Game; the seed picks what is in it (Ben, 2026-12-03).**
+Three presets, chosen for performance, longevity and realism together:
+
+| Preset | Bodies | Landable | What it adds over the one before |
+|---|---|---|---|
+| **Compact** | 5 | 4 | The reference system: star, an inner rock, the homeworld, its moon, the belt's notable asteroids. |
+| **Standard** *(default)* | ~12 | ~10 | A cold outer rock and its small moon; the belt carries three notable asteroids; one **gas giant** with two landable moons. |
+| **Expansive** | ~18 | ~15 | A second gas giant with three moons, an ice giant with one moon, five notable asteroids. |
+
+- **Composition comes from the seed.** The preset fixes the count of each body class; the seed
+  rolls each body's orbit, size, archetype and chemistry through the chain (S1–S8) like any other
+  body. There is no second selector.
+- **Gas giants are orbit-only.** A giant has orbits, slots and moons, and no tile grid; its moons
+  are the landable ground. This is what makes Standard and Expansive affordable.
+- **Every new grid is smaller than the homeworld's.** A rock beyond the homeworld is at most about
+  half its tiles, a giant's moon at most about a third, an asteroid the size the belt's are now.
+  Standard adds about 60k tiles, Expansive about 110k; the homeworld stays the one living world
+  (§ S8) and the largest ground.
+- **Order follows S0.** Rocks sit inside the ice line, giants beyond it, the belt between; moons
+  orbit their parent. Bodies are placed in orbit order and named from the seeded banks.
+- **Adding bodies never moves the homeworld.** Each added body draws from its own sub-seed, so
+  Compact at a seed is the reference world at that seed, and the homeworld, its moon and the belt
+  are the same in every preset.
+
 ### S1 — Accretion
 
 Equilibrium condensation, not chance. A cooling solar-composition gas drops solids in strict

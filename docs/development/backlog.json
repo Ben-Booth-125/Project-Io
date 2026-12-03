@@ -4769,7 +4769,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -4791,7 +4791,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -4813,7 +4813,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -4831,11 +4831,11 @@
    "files": [
     "docs/ui/RENDERING.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, B): 'the 3D look for the planets makes the circumplanetary and planetary 2D looks seem too simple. We should consider options for rendering a 2.5D or 3D pan-able circumplanetary and planetary views.' DESIGN FIRST: options with cost and risk (a tilted 2.5D projection over the current canvases; a true 3D camera), what each breaks (hit tests, baked chunks, lenses), and a recommendation for Ben. Pairs with BL-1810 (station 3D render) and BL-1814 (space engine sound)."
+   "design": "Ben, 2026-12-03 (space playtest round three, B): 'the 3D look for the planets makes the circumplanetary and planetary 2D looks seem too simple. We should consider options for rendering a 2.5D or 3D pan-able circumplanetary and planetary views.' DESIGN FIRST: options with cost and risk (a tilted 2.5D projection over the current canvases; a true 3D camera), what each breaks (hit tests, baked chunks, lenses), and a recommendation for Ben. Pairs with BL-1810 (station 3D render) and BL-1814 (space engine sound). DIRECTION (Ben, 2026-12-03): on the 3D Circumplanetary and Solar canvases, draw the planet rendered and rotating; the scroll wheel changes the camera's tilt; moons are rendered and rotating too, under a gradual brightness filter by how much of each is surveyed, so an unsurveyed body is much dimmer."
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -4857,7 +4857,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -4879,7 +4879,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -4901,7 +4901,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -4923,7 +4923,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -4945,7 +4945,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -4967,7 +4967,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -4989,7 +4989,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -5011,7 +5011,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -5033,7 +5033,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -5055,7 +5055,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -5077,7 +5077,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 71,
+   "sprint": 70,
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
@@ -5103,7 +5103,7 @@
    "version_goal": null,
    "written": "2026-12-03",
    "parked": false,
-   "blocked_on": "Ben's call on presets",
+   "blocked_on": null,
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "Generation",
@@ -5117,7 +5117,7 @@
    "files": [
     "docs/generation/PLANETOLOGY.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three): 'add a larger solar system to generation. We should be able to choose the solar system size and composition in the first menu with New Game, dropping the Bodies: 5 (fixed) from the main menu.' Ben asked for a recommendation on performance, longevity and realism; the figures wait on his call."
+   "design": "Ben, 2026-12-03 (space playtest round three): 'add a larger solar system to generation. We should be able to choose the solar system size and composition in the first menu with New Game, dropping the Bodies: 5 (fixed) from the main menu.' Ben asked for a recommendation on performance, longevity and realism; the figures wait on his call. SETTLED (Ben, 2026-12-03): presets Compact / Standard (default) / Expansive, composition from the seed, gas giants orbit-only with landable moons; PLANETOLOGY.md § The system's size and STARTUP.md own it."
   }
  ]
 }
