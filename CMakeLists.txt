@@ -437,8 +437,11 @@ target_compile_options(io_ground_bake PRIVATE ${IO_WARNING_FLAGS})
 # Scoped to the ONE file that needs it rather than the target, so a future TU
 # that quietly grows past the limit still reports it here instead of being
 # absorbed silently.
+# src/world/world_save.cpp joined the list on 2026-12-03: a clean Debug compile of it
+# reached C1128 at save version 108 (its reader and writer instantiate one lambda per
+# section).
 if(MSVC)
-    set_source_files_properties(src/core/verify_api.cpp src/ui/startup_screens.cpp
+    set_source_files_properties(src/core/verify_api.cpp src/ui/startup_screens.cpp src/world/world_save.cpp
         PROPERTIES COMPILE_OPTIONS "/bigobj")
 endif()
 
