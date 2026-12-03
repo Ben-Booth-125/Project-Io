@@ -784,6 +784,34 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
                 if (!chosen_listed)
                     f.found_tile = null_entity; // the ground was taken, or the list moved
 
+                // Confirm sits ABOVE the list: a long list (a moon of 148 prospected
+                // provinces) pushed it below the card's visible height.
+                if (f.found_tile != null_entity)
+                {
+                    const char* why = here < need ? "too few colonists landed here"
+                                    : !(kit >= bp.kit_qty) ? "too little base kit landed here"
+                                                           : nullptr;
+                    ImGui::BeginDisabled(why != nullptr);
+                    bool confirmed = false;
+                    if (ImGui::Button("Confirm found base"))
+                    {
+                        const entity_id tile = f.found_tile;
+                        queue(tile, space_verb::found_base, [](space_command&) {}); // subject = the TILE
+                        confirmed = true;
+                    }
+                    ImGui::EndDisabled();
+                    if (why != nullptr && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                        ImGui::SetTooltip("%s", why);
+                    publish("confirm_found", why == nullptr, why);
+                    if (why != nullptr)
+                        ImGui::TextDisabled("Refused: %s.", why);
+                    if (confirmed)
+                    {
+                        f.found_armed = false;
+                        f.found_tile  = null_entity;
+                    }
+                }
+
                 ImGui::TextDisabled("Prospected provinces to found on:");
                 ImGui::BeginChild("##fleet_found", ImVec2(list_width(), list_height(f.found_tile != null_entity ? 2 : 0)),
                                   ImGuiChildFlags_Borders);
@@ -838,27 +866,6 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
                 if (sites.empty())
                     ImGui::TextDisabled("No fully prospected, unclaimed province here yet.");
                 ImGui::EndChild();
-
-                if (f.found_tile != null_entity)
-                {
-                    const char* why = here < need ? "too few colonists landed here"
-                                    : !(kit >= bp.kit_qty) ? "too little base kit landed here"
-                                                           : nullptr;
-                    ImGui::BeginDisabled(why != nullptr);
-                    if (ImGui::Button("Confirm found base"))
-                    {
-                        const entity_id tile = f.found_tile;
-                        queue(tile, space_verb::found_base, [](space_command&) {}); // subject = the TILE
-                        f.found_armed = false;
-                        f.found_tile  = null_entity;
-                    }
-                    ImGui::EndDisabled();
-                    if (why != nullptr && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                        ImGui::SetTooltip("%s", why);
-                    publish("confirm_found", why == nullptr, why);
-                    if (why != nullptr)
-                        ImGui::TextDisabled("Refused: %s.", why);
-                }
             }
         }
     }

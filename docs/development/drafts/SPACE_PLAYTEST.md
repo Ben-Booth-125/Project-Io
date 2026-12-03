@@ -1,103 +1,77 @@
-# Space playtest — round three click list (2026-12-03)
+# Space playtest — round four click list (2026-12-03)
 
-A draft, not authority. Round two's fixes are re-checked in A; sprint 70 (space you can play) is
-B–F. Known gaps are in G.
+A draft, not authority. Round four checks round three's fifteen findings (BL-1807..1822). Calls
+taken on your behalf are in NEEDS_REVIEW (NR-1293..1308).
 
 ## The save
 
-`space_playtest.iosave` in the repo root, written by `scripts/verify/space_playtest.lua` on the
-sprint 70 build (save v108; older saves still load).
+`space_playtest.iosave` in the repo root, written by `scripts/verify/space_playtest.lua` on this
+build (save v109; older saves still load).
 
 ```powershell
 .\build_rel\ProjectIo.exe --load space_playtest.iosave
 ```
 
-Seed 0 opens in 1999, is staged, runs a year through the day loop, and saves in **early 2000**:
-pad boost banked to its cap, astronauts at the cap, a fitted station in home high orbit, every unit
-refit to its best drive and tanks (Frigates at half tank), ten space-industry plants by the capital,
-and two Landers on the moon (Zair Huhaidar) that spent the year prospecting it: **8 of its 443
-provinces are prospected**.
+Seed 0 opens in 1999, is staged, runs a year through the day loop, and saves in **early 2000**.
+It is a Compact world: the save script builds through code, not the New Game menu.
 
-## A — Round two, re-check
+## A — New Game
 
-1. No zoom slider on Circumplanetary or Solar; the wheel zooms.
-2. Space ledger → Launch: `Boost b / cap (+2.5 a day)`; launch a satellite; launch until short and
-   read the refusal.
-3. Nation overview → expenditure bar → **Space** segment. Hover it: assets, stations, space units,
-   and "Rations and depot propellant". No "not in this bar" caveat any more (BL-1802, space upkeep
-   booked).
-4. Satellites cannot be moved.
+1. Main menu → **New Game**: the System size row reads Compact / Standard / Expansive, Standard
+   selected. "Bodies: 5 (fixed)" is gone (BL-1822, solar system size).
+2. Start a Standard game. On Solar you should see a gas giant with moons. Press the giant: it
+   offers orbits only, no surface.
 
-## B — Space assets on their orbits, and the lenses
+## B — The 3D space canvases
 
-5. **Orbiting marks** (BL-1795): satellites, the station and idle fleets sit on their orbit ring and
-   move along it as days pass, the way the moons do. Run at speed and watch them. Hover and press a
-   moving mark.
-6. **Lenses** (BL-1796): on Circumplanetary press Market, Scarcity, Supply, Reach in turn; on Solar
-   also Supply routes. Each should change the canvas at a glance, and a caption at the left edge says
-   what it drew (or that there is nothing).
-   - Market and Scarcity use the good picked on the **Planetary** rung; there is no picker on the
-     space rungs yet (BL-1804, space lens good picker).
+3. **Circumplanetary**: the planet is a lit globe turning once a game day. Scroll the wheel: zoom
+   rises and the camera tilts with it, flat at the far end to about 50° close in (BL-1809, space
+   views depth). The node rings draw as tilted ellipses.
+4. Moons and other bodies are dimmer the less you have prospected: an unprospected body sits at
+   25% brightness. **Is the floor too dark?** (NR-1304.)
+5. **Solar**: the same tilt with zoom; the star and the giants at full brightness.
+6. Press the station: its 3D model turns in the bottom-left panel (BL-1810, station 3D render).
+   A rival's station shows plain blocks.
+7. With sound on, zoom close to one of your ships while it moves: a quiet engine hum that fades as
+   you pull away (BL-1814, space engine sound). Ships no longer chirp on launch/arrival on the
+   space rungs.
 
-## C — The station element
+## C — Orders and fleets
 
-7. Press your station (home high orbit), or Space ledger → **Stations** → its row. The Selection band
-   opens the station element (BL-1792): templates and the grid on the left, the budgets in the
-   centre, the module list on the right. The Stations view is now just the list.
-8. Press an empty slot, then a module: it fits (Dock and Shipyard only on an edge slot). Remove and
-   Move a filled one. Save a layout as a template and apply it. **Upgrade to 7x5.**
-9. Press a **rival's** station and a rival's satellite (BL-1793): the same frame, no levers, no crew
-   or output shown. Hover a rival station: its card shows no crew.
+8. Select your Frigates, **right-click** a body on Circumplanetary or Solar: they move to its low
+   orbit (Landers only: its surface). Over budget, a tooltip says why (BL-1813, right-click move).
+9. **Refuel** the Frigates twice: the second press reads "tank full", one line for the fleet
+   (BL-1812, refuel fleet message).
+10. Press a single ship's name: its card now has the fleet card's frame (BL-1811, ship card like
+    fleet).
+11. The Frigate's card shows its ordnance. Military → Recruit → Space → **Raise**: it should go
+    now (BL-1818, frigate ordnance).
 
-## D — The fleet element and orders
+## D — Space ledger and designer
 
-10. Press your two Frigates in home low orbit (BL-1794): header, the fleet mark, the stat grid, a row
-    per ship with a tick box and a Δv bar, the orders column on the right.
-11. Tick one ship: orders now act on it alone. Untick: back to the whole fleet. Press a ship's name:
-    its own card; **< Fleet** goes back.
-12. **Refuel** both Frigates in home low orbit, off the pad below. They start at half tank (Δv 5.2);
-    a full tank holds 10.3.
-13. **Move** both to the moon's low orbit (about 9 Δv). **It should now go**: with the chemical drive
-    at exhaust 18 the ring-2 Frigate reaches the moon on 16 of 16 seeds. Before refuelling, the move
-    is greyed "(over budget)".
-    - Separately: move one Frigate to home high orbit, **Dock** at your station, Refuel, Undock.
-14. Orders land **at once**, anywhere: no "pending - no signal" line, no month's wait (BL-1801,
-    signal delay retired).
+12. Space ledger → Launch: with two or more working pads a **pad selector** appears; boost,
+    destinations and quote follow it (BL-1807, pad boost selector).
+13. Space ledger → **Prospecting**: each body row names its prospectors and their rate, or what to
+    send (BL-1815, prospecting tab actions).
+14. Military → Design → Space: one header, one line per design. Rename a design; mark one
+    Obsolete and check it leaves the Recruit list (BL-1819, space designer tidy).
 
-## E — Prospecting and founding a base
+## E — Lenses, prospecting, bases, roads
 
-15. Space ledger → **Prospecting** tab (BL-1798; the tab row wraps to a second line): the moon, its
-    provinces prospected / total, the goods found. Press its row: the moon's Planetary canvas opens.
-16. On the moon, the title reads `Prospected 8/443 provinces`.
-17. Select the two Landers on the moon's surface → **Found base** (BL-1797). Only fully prospected
-    provinces are offered. The canvas lights the candidate provinces; their deposits read before you
-    found. Press one to pick its site, then found.
-18. After founding: the base claims **its province only**; the rest of the moon stays neutral
-    (NATIONS.md § Off-world bases). Zoom out: your territory on the moon is washed in your colour.
+15. Space lens strips now carry only **Supply routes** and **Survey** (BL-1808, space lens roster).
+    Convoys and lanes draw only under Supply routes.
+16. The moon now has **148 provinces**, sized like home's (BL-1821, off-world province size).
+17. Prospecting: a province a month per prospector, +1 per Survey satellite at the body, drawn at
+    random (BL-1820, prospecting pace).
+18. Found base: Confirm now sits **above** the site list (NR-1308). Try to found a third base: it is
+    refused at the limit of 2 (BL-1817, base limit by tech).
+19. Lay a road onto neutral moon ground: the tile becomes yours (BL-1816, neutral road claim).
 
-## F — Designing and raising ships
+## F — Known, not in this build
 
-19. Military → **Recruit → Space** (BL-1800): the pad (and any station with a Shipyard) as
-    candidates, the hulls each can raise, cost, boost or propellant need, and Raise — greyed with its
-    reason where it cannot.
-20. Press **Design** on a row, or Military → Design → a Space row (BL-1799): the space design canvas
-    opens full-screen. Pick a hull, press a slot on the hull, choose a module, watch Δv empty/laden,
-    mass and upkeep move. Save design.
-21. Raise a unit from the pad.
-
-## G — Known, not in this build
-
-- No door to the design canvas from the pad card or the station element yet (BL-1805, space design
-  doors).
-- The space plants may still sit idle: assembly has no margin at base prices (BL-1803, space goods
-  margin, waits on your figures).
-- Prospecting runs one province a quarter; the moon has 443, so "fully surveyed" is far off.
-  DISCOVERY.md still calls the rate open.
-- A moon base's Electrolysis Plant may get no labour (BL-1806, space harness debt: a failing
-  harness row older than sprint 70).
-- Calls taken on your behalf are in NEEDS_REVIEW (NR-1287..1292): partition at first prospect, the
-  orbit speeds, the lens caption, the saved space books, no Merge/Split on a space fleet, rivals
-  found only on prospected ground.
+- Rival roads do not claim neutral ground: that widens the AI, NR-1301 asks you.
+- No door to the design canvas from the pad card or station yet (BL-1805, space design doors).
+- Space plants may sit idle at base prices (BL-1803, space goods margin).
 
 ## Notes
 

@@ -2793,6 +2793,56 @@
    "source": "sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03",
    "what": "BL-1817 (base limit by tech): limit 2 + 1 each for ES-PR-IP-Q Refuelled Off-World, ES-NE-IC-M Transfer Network, ES-ST-SF-B Orbital Defence Battery (max 5). A captured base counts for its captor. The rival AI's own far_space_bases_max = 1 is unchanged, so the limit never binds rivals at default settings.",
    "why_it_matters": "The node picks are mine; Landers' node was avoided since every base needs it."
+  },
+  {
+   "id": "NR-1304",
+   "title": "The 25% brightness floor draws an unprospected body at about 17-37 grey",
+   "raised": "2026-12-03",
+   "kind": "decision",
+   "status": "open",
+   "source": "sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03",
+   "what": "BL-1809 (space views depth): brightness = 0.25 + 0.75 x prospected share, home world 1.0. On the near-black space background an unprospected moon reads close to invisible. The star and the gas/ice giants draw at full brightness (nothing to prospect).",
+   "why_it_matters": "Your rule, followed exactly; it may want a higher floor once seen live."
+  },
+  {
+   "id": "NR-1305",
+   "title": "Standing-rules grant for the 3D lane's verify reads",
+   "raised": "2026-12-03",
+   "kind": "question",
+   "status": "open",
+   "source": "sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03",
+   "what": "New reads verify.space_view, verify.station_model and the foot_x/foot_y/head_x/head_y fields on space marks, plus STAGING calls verify.set_space_zoom and verify.select_station. All report only what the surface draws (screen positions, tilt, brightness, face counts), the eleventh grant's pattern. Not yet named in io-standing-rules.md.",
+   "why_it_matters": "Any verify read is a widening of the no-tile-data rule's family; a grant is yours to give, not assumed."
+  },
+  {
+   "id": "NR-1306",
+   "title": "CPU-shaded globes and a painter-sorted station model",
+   "raised": "2026-12-03",
+   "kind": "novel-work",
+   "status": "open",
+   "source": "sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03",
+   "what": "The 3D is built on the CPU, not the GPU path: space_camera (projection arithmetic), space_globe (a shaded texture per body and size, cap 256 px, released after 120 unused frames), station_model (flat faces painted far to near). Captures under --verify therefore show what play shows. Written into RENDERING.md § The space rungs in 3D and SELECTION.md.",
+   "why_it_matters": "Two new rendering patterns with no prior owner."
+  },
+  {
+   "id": "NR-1307",
+   "title": "The 3D lane's calibrations: tilt, pole lean, body growth, turning, engine bed",
+   "raised": "2026-12-03",
+   "kind": "decision",
+   "status": "open",
+   "source": "sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03",
+   "what": "Tilt 0 deg at zoom 0.35 to 50 deg at zoom 2.8 (smoothstep, 35 deg FOV; Solar reaches 50 at zoom 4); the minimap looks straight down. The globe's pole leans 22 deg toward the eye at any tilt. Circumplanetary bodies grow with sqrt(zoom) up to 2.5x (not asked for). Globes turn once a game day from the sim date; the station model turns once a minute of app time. On Solar the prospect brightness replaces the activity fog's shadow wash (badge and label dimming stay). Engine bed: own ships only, full at 0.6, silent at 1.6 canvas short edges, gain 0.35; ships no longer play launch/arrival cues on the space rungs (Planetary keeps them; satellite and station launches keep theirs). The rival station model draws plain outlined blocks.",
+   "why_it_matters": "Each is a feel call made on your behalf; all are values in scripts/sounds.lua or space_camera."
+  },
+  {
+   "id": "NR-1308",
+   "title": "Confirm found base moved above the site list",
+   "raised": "2026-12-03",
+   "kind": "decision",
+   "status": "open",
+   "source": "sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03",
+   "what": "With the moon at 148 provinces fully prospected by the fixture, the Lander card's site list pushed Confirm below the card's visible height (base_prospect_ui failed 2 rows: the press landed off the card). Confirm now draws above 'Prospected provinces to found on:' once a site is chosen.",
+   "why_it_matters": "A layout move on a surface you have clicked before; overturn if you want it back under the list with a shorter list."
   }
  ]
 }

@@ -209,11 +209,15 @@ verify.mouse(-1, -1)
 verify.frames(2)
 verify.capture("base_prospect_found_armed")
 
--- Toggle: a chosen row un-picks.
+-- Toggle: a chosen row un-picks. Re-read the row: Confirm now draws above the list
+-- once a site is chosen, so the rows moved down.
+bc = verify.base_card()
+site = bc.sites[1]
 verify.click(site.x, site.y)
 verify.frames(2)
 press = presses()
 verify.expect(press.confirm_found == nil, "re-pressing the chosen row un-picks it")
+site = verify.base_card().sites[1]
 verify.click(site.x, site.y)
 verify.frames(2)
 press = presses()
