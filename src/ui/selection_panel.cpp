@@ -3269,6 +3269,11 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
         {
             const std::string title = name + (count > 1 ? " (" + std::to_string(count) + " here)"
                                                         : std::string());
+            // These rows are ONE line (Ben, 2026-12-03), where construction_cell sizes a cell
+            // for the grid's two: left at two, a cell reached into the row below, and one
+            // pointer drew two rows' cards into the one card window, twice its height.
+            for (grid_explainer& c : cells)
+                c.mx.y = std::min(c.mx.y, c.mn.y + row_h);
             construction_column_card(title.c_str(), cells);
         }
 

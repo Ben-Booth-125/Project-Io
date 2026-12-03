@@ -11,6 +11,8 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <vector>
 #include <string>
 
 namespace ui {
@@ -197,6 +199,70 @@ bool freezable_tooltip_frozen(unsigned* owner)
     if (owner != nullptr)
         *owner = g_freeze.frozen ? g_freeze.owner : 0u;
     return g_freeze.frozen;
+}
+
+// ---------------------------------------------------------------------------
+// ImGui's own tooltips in the card form (STYLE.md § 2.6)
+// ---------------------------------------------------------------------------
+
+void frame_imgui_tooltips()
+{
+    ImDrawData* dd = ImGui::GetDrawData();
+    if (dd == nullptr || !dd->Valid)
+        return;
+    ImGuiContext& g = *GImGui;
+
+    // One list per framed tooltip, kept between frames so the buffers are reused.
+    static std::vector<std::unique_ptr<ImDrawList>> pool;
+    std::size_t used = 0;
+
+    const ImU32 bg_col     = ImGui::GetColorU32(ImGuiCol_PopupBg);
+    const ImU32 border_rgb = ImGui::GetColorU32(ImGuiCol_Border) & ~IM_COL32_A_MASK;
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+
+    for (ImGuiWindow* w : g.Windows)
+    {
+        if (!w->Active || w->Hidden || (w->Flags & ImGuiWindowFlags_ChildWindow)
+            || (w->Flags & ImGuiWindowFlags_NoBackground)) // the shared card frames itself
+            continue;
+        const bool tip = (w->Flags & ImGuiWindowFlags_Tooltip) != 0
+                      || std::strcmp(w->Name, "##freezable_tooltip") == 0;
+        if (!tip)
+            continue;
+        ImDrawList* wl = w->DrawList;
+        ImDrawList** at = dd->CmdLists.find(wl);
+        if (at == dd->CmdLists.end())
+            continue;
+
+        // ImGui drew the window's background first (a square, rounding 0: four vertices),
+        // then its border. Clear both; if the first four are not the background, the layout
+        // is not the one this knows, and the tooltip is left exactly as ImGui drew it.
+        ImDrawVert* v = wl->VtxBuffer.Data;
+        const int   n = wl->VtxBuffer.Size;
+        if (n < 4 || v[0].col != bg_col || v[1].col != bg_col || v[2].col != bg_col || v[3].col != bg_col)
+            continue;
+        for (int i = 0; i < 4; ++i)
+            v[i].col = 0;
+        for (int i = 4; i < n && (v[i].col & ~IM_COL32_A_MASK) == border_rgb; ++i)
+            v[i].col = 0;
+
+        if (used == pool.size())
+            pool.push_back(std::make_unique<ImDrawList>(ImGui::GetDrawListSharedData()));
+        ImDrawList* fl = pool[used++].get();
+        fl->_ResetForNewFrame();
+        fl->Flags = wl->Flags;
+        fl->PushTextureID(g.IO.Fonts->TexID);
+        fl->PushClipRect(vp->Pos, {vp->Pos.x + vp->Size.x, vp->Pos.y + vp->Size.y}, false);
+        draw_card_frame(fl, w->Rect());
+        fl->PopClipRect();
+        fl->PopTextureID();
+        fl->_PopUnusedDrawCmd();
+
+        dd->CmdLists.insert(at, fl); // beneath the tooltip's own list
+        dd->CmdListsCount  = dd->CmdLists.Size;
+        dd->TotalVtxCount += fl->VtxBuffer.Size;
+        dd->TotalIdxCount += fl->IdxBuffer.Size;
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -16,6 +16,7 @@
 #include "ui/army_group_ui.hpp"   // BL-1737: select_army_group after a reshaping press
 #include "world/army_groups.hpp" // BL-1737: army_group_name
 #include "ui/chrome_frame.hpp"     // BL-1780: verify-only frame specimens
+#include "ui/hover_card.hpp"       // frame_imgui_tooltips: every tooltip in the card form
 #include "ui/construction_sites.hpp"
 #include "ui/body_surface_canvas.hpp"
 #include "ui/rail_tool.hpp" // BL-1255: rail_player_nation for the Rail group presses
@@ -2997,6 +2998,7 @@ void app::render()
 
         s_frame_stats.mark_build_end();
         ImGui::Render();
+        ui::frame_imgui_tooltips(); // STYLE.md § 2.6: every tooltip in the card form
         SDL_SetRenderDrawColor(m_renderer, 15, 15, 20, 255);
         SDL_RenderClear(m_renderer);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), m_renderer);
@@ -4511,6 +4513,7 @@ void app::render()
 
     s_frame_stats.mark_build_end();
     ImGui::Render();
+    ui::frame_imgui_tooltips(); // STYLE.md § 2.6: every tooltip in the card form
     SDL_SetRenderDrawColor(m_renderer, 15, 15, 20, 255);
     SDL_RenderClear(m_renderer);
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), m_renderer);

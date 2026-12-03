@@ -124,4 +124,11 @@ void glyph_tooltip(const char* fmt, ...) IM_FMTARGS(1);
 /// `ImGui::SetItemTooltip`.
 void glyph_item_tooltip(const char* fmt, ...) IM_FMTARGS(1);
 
+/// Every floating card takes the card form (STYLE.md § 2.6), ImGui's own tooltips too
+/// (Ben, 2026-12-03: "all tooltips having an outline"). Call once a frame, right after
+/// ImGui::Render(): for each tooltip window drawn this frame it removes ImGui's square
+/// background and border and slots the card frame in beneath the tooltip's content.
+/// The shared hover card draws its own frame and is left alone.
+void frame_imgui_tooltips();
+
 } // namespace ui
