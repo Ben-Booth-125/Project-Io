@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*158 entries — 88 open, 70 resolved.*
+*161 entries — 91 open, 70 resolved.*
 
 ---
 
@@ -953,6 +953,27 @@ BL-1821 (off-world province size): measured off-world mean 26.5 vs home 27.0 (6 
 Giants run no planetology chain, roll only orbit and mass (gas 60-320, ice 12-18 Earth masses), carry 24 low-orbit and 4 high-orbit slots, have no surface node (launch, move and descend refuse: 'has no surface: a giant is orbit-only'). No doc owned a gridless body before; PLANETOLOGY.md § The system's size and SPACE_ASSETS.md now do.
 
 **Why it matters.** New scope: giants are orbit-only places; anything later that wants giant mining (atmospheric skimming) is new design.
+
+### NR-1297 — Any working pad can launch: the launch path takes a launch body
+*novel-work · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
+
+BL-1807 (pad boost selector) reached past the UI: launch, station launch and station founding take from_body; a moon pad's launch to its parent counts as the moon tier. Station module and upgrade launches stay on the home pad. The selector draws only with 2+ working pads.
+
+**Why it matters.** Moon-pad launch rules were not designed before; a Lander's greyed Embark still says 'no staffed Launchpad of yours on your home body' - should it name the pad's body?
+
+### NR-1298 — Space designs carry a name and an Obsolete mark (save v109)
+*novel-work · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
+
+BL-1819 (space designer tidy): names up to 32 bytes; Obsolete only hides the design from the player's Recruit list (land idiom), no AI change. New verb gameplay.space_set_design_obsolete; trailing save section space_design_labels at v109, v108 loads. 'Second header' read as the hull picker, 'second row' as the figures line (now in the row's hover).
+
+**Why it matters.** Overturn if you meant a different header or row.
+
+### NR-1299 — Right-clicking a body sends ships to its low orbit, or its surface when all are Landers
+*decision · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
+
+BL-1813 (right-click move): same budget check as Confirm move, sent with no preview; right-clicking a fleet or asset mark issues nothing; a refusal shows as a tooltip.
+
+**Why it matters.** A preview or a confirm step would be safer; this is the faster read.
 
 ---
 

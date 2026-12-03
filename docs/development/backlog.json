@@ -4777,7 +4777,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/ledgers/space.md",
    "id": "BL-1807",
@@ -4787,7 +4787,8 @@
    "files": [
     "docs/ui/ledgers/space.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, A2): 'we will need to have launchpads on multiple bodies. So a single boost value, measured from the starting body, doesn't appropriately track our reach in space. Perhaps we can add a selector for different launchpads.' The Launch view gains a pad selector (each working pad, its body, boost banked / cap); the boost line, destinations and quote follow the chosen pad."
+   "design": "Ben, 2026-12-03 (space playtest round three, A2): 'we will need to have launchpads on multiple bodies. So a single boost value, measured from the starting body, doesn't appropriately track our reach in space. Perhaps we can add a selector for different launchpads.' The Launch view gains a pad selector (each working pad, its body, boost banked / cap); the boost line, destinations and quote follow the chosen pad.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -4865,7 +4866,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/SELECTION.md",
    "id": "BL-1811",
@@ -4875,7 +4876,8 @@
    "files": [
     "docs/ui/SELECTION.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, D11): 'We should rework the individual own card for ships to look more like the group card.' The ship card gets the fleet frame: header, counter column, stat grid, its own row, the orders column."
+   "design": "Ben, 2026-12-03 (space playtest round three, D11): 'We should rework the individual own card for ships to look more like the group card.' The ship card gets the fleet frame: header, counter column, stat grid, its own row, the orders column.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -4887,7 +4889,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "A",
    "authority_doc": "docs/military/SPACE_FLEETS.md",
    "id": "BL-1812",
@@ -4897,7 +4899,8 @@
    "files": [
     "docs/military/SPACE_FLEETS.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, D12): one Refuel press filled the ships and also printed 'Refuel: refused - no propellant to draw'. Cause: the fleet order sends one refuel per ship, and a ship already at a full tank is refused with rejected_no_fuel, worded as an empty depot. WORK: skip ships with full tanks, word a full tank as 'tank full', report one line for the fleet. Ben was also surprised the refuel off the pad below is instant and needs no dock; that is the design today (SPACE_FLEETS.md) and is a separate call."
+   "design": "Ben, 2026-12-03 (space playtest round three, D12): one Refuel press filled the ships and also printed 'Refuel: refused - no propellant to draw'. Cause: the fleet order sends one refuel per ship, and a ship already at a full tank is refused with rejected_no_fuel, worded as an empty depot. WORK: skip ships with full tanks, word a full tank as 'tank full', report one line for the fleet. Ben was also surprised the refuel off the pad below is instant and needs no dock; that is the design today (SPACE_FLEETS.md) and is a separate call.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -4909,7 +4912,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/CIRCUMPLANETARY.md",
    "id": "BL-1813",
@@ -4919,7 +4922,8 @@
    "files": [
     "docs/ui/CIRCUMPLANETARY.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, D13): 'When moving ships, we should be able to right click on the canvas as well as selecting from the possible options.' Right-clicking a node on Circumplanetary or Solar with own ships selected issues the same move the destination list does (same budget check, the refusal as a tooltip)."
+   "design": "Ben, 2026-12-03 (space playtest round three, D13): 'When moving ships, we should be able to right click on the canvas as well as selecting from the possible options.' Right-clicking a node on Circumplanetary or Solar with own ships selected issues the same move the destination list does (same budget check, the refusal as a tooltip).",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -4953,7 +4957,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/ledgers/space.md",
    "id": "BL-1815",
@@ -4963,7 +4967,8 @@
    "files": [
     "docs/ui/ledgers/space.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, E15): 'it's not clear how to prospect from this ledger.' Each body row names its prospectors (rovers, Landers on the surface) and the rate; a body with none says what to send and where it comes from."
+   "design": "Ben, 2026-12-03 (space playtest round three, E15): 'it's not clear how to prospect from this ledger.' Each body row names its prospectors (rovers, Landers on the surface) and the rate; a body with none says what to send and where it comes from.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -5019,7 +5024,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "Military",
-   "status": "open",
+   "status": "delivered",
    "priority": "A",
    "authority_doc": "docs/military/SPACE_FLEETS.md",
    "id": "BL-1818",
@@ -5029,7 +5034,8 @@
    "files": [
     "docs/military/SPACE_FLEETS.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, F19 and F21): the Frigate showed no ordnance, and raising a unit in the round-three save failed for want of ordnance. WORK: check the Frigate's armament reads its ordnance; stock ordnance in space_economy_fixture so the playtest save can raise."
+   "design": "Ben, 2026-12-03 (space playtest round three, F19 and F21): the Frigate showed no ordnance, and raising a unit in the round-three save failed for want of ordnance. WORK: check the Frigate's armament reads its ordnance; stock ordnance in space_economy_fixture so the playtest save can raise.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -5041,7 +5047,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/ledgers/military.md",
    "id": "BL-1819",
@@ -5051,7 +5057,8 @@
    "files": [
     "docs/ui/ledgers/military.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, F20): 'we don't need the second header for designs in the designer, the ledger displays that already. We also don't need the second row of text for each design. We should also add design names for ships, and marking as obsolete.' Names and Obsolete follow the land designer's idiom."
+   "design": "Ben, 2026-12-03 (space playtest round three, F20): 'we don't need the second header for designs in the designer, the ledger displays that already. We also don't need the second row of text for each design. We should also add design names for ships, and marking as obsolete.' Names and Obsolete follow the land designer's idiom.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -5085,7 +5092,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "Generation",
-   "status": "open",
+   "status": "delivered",
    "priority": "A",
    "authority_doc": "docs/generation/PROVINCES.md",
    "id": "BL-1821",
@@ -5095,7 +5102,8 @@
    "files": [
     "docs/generation/PROVINCES.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, G): 'we need to make provinces bigger on other bodies to match the large provinces we have on the starting planet.' Measured: home 31,581 tiles in 1,165 provinces (about 27 tiles each); the moon 3,780 tiles in 443 (about 8.5 each)."
+   "design": "Ben, 2026-12-03 (space playtest round three, G): 'we need to make provinces bigger on other bodies to match the large provinces we have on the starting planet.' Measured: home 31,581 tiles in 1,165 provinces (about 27 tiles each); the moon 3,780 tiles in 443 (about 8.5 each).",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
@@ -5107,7 +5115,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "Generation",
-   "status": "open",
+   "status": "delivered",
    "priority": "A",
    "authority_doc": "docs/generation/PLANETOLOGY.md",
    "id": "BL-1822",
@@ -5117,7 +5125,8 @@
    "files": [
     "docs/generation/PLANETOLOGY.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three): 'add a larger solar system to generation. We should be able to choose the solar system size and composition in the first menu with New Game, dropping the Bodies: 5 (fixed) from the main menu.' Ben asked for a recommendation on performance, longevity and realism; the figures wait on his call. SETTLED (Ben, 2026-12-03): presets Compact / Standard (default) / Expansive, composition from the seed, gas giants orbit-only with landable moons; PLANETOLOGY.md § The system's size and STARTUP.md own it."
+   "design": "Ben, 2026-12-03 (space playtest round three): 'add a larger solar system to generation. We should be able to choose the solar system size and composition in the first menu with New Game, dropping the Bodies: 5 (fixed) from the main menu.' Ben asked for a recommendation on performance, longevity and realism; the figures wait on his call. SETTLED (Ben, 2026-12-03): presets Compact / Standard (default) / Expansive, composition from the seed, gas giants orbit-only with landable moons; PLANETOLOGY.md § The system's size and STARTUP.md own it.",
+   "delivered": "2026-12-03"
   }
  ]
 }

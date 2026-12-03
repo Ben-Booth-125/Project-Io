@@ -2723,6 +2723,36 @@
    "source": "sprint 70, BL-1822 (solar system size) lane, 2026-12-03",
    "what": "Giants run no planetology chain, roll only orbit and mass (gas 60-320, ice 12-18 Earth masses), carry 24 low-orbit and 4 high-orbit slots, have no surface node (launch, move and descend refuse: 'has no surface: a giant is orbit-only'). No doc owned a gridless body before; PLANETOLOGY.md § The system's size and SPACE_ASSETS.md now do.",
    "why_it_matters": "New scope: giants are orbit-only places; anything later that wants giant mining (atmospheric skimming) is new design."
+  },
+  {
+   "id": "NR-1297",
+   "title": "Any working pad can launch: the launch path takes a launch body",
+   "raised": "2026-12-03",
+   "kind": "novel-work",
+   "status": "open",
+   "source": "sprint 70 lanes, 2026-12-03",
+   "what": "BL-1807 (pad boost selector) reached past the UI: launch, station launch and station founding take from_body; a moon pad's launch to its parent counts as the moon tier. Station module and upgrade launches stay on the home pad. The selector draws only with 2+ working pads.",
+   "why_it_matters": "Moon-pad launch rules were not designed before; a Lander's greyed Embark still says 'no staffed Launchpad of yours on your home body' - should it name the pad's body?"
+  },
+  {
+   "id": "NR-1298",
+   "title": "Space designs carry a name and an Obsolete mark (save v109)",
+   "raised": "2026-12-03",
+   "kind": "novel-work",
+   "status": "open",
+   "source": "sprint 70 lanes, 2026-12-03",
+   "what": "BL-1819 (space designer tidy): names up to 32 bytes; Obsolete only hides the design from the player's Recruit list (land idiom), no AI change. New verb gameplay.space_set_design_obsolete; trailing save section space_design_labels at v109, v108 loads. 'Second header' read as the hull picker, 'second row' as the figures line (now in the row's hover).",
+   "why_it_matters": "Overturn if you meant a different header or row."
+  },
+  {
+   "id": "NR-1299",
+   "title": "Right-clicking a body sends ships to its low orbit, or its surface when all are Landers",
+   "raised": "2026-12-03",
+   "kind": "decision",
+   "status": "open",
+   "source": "sprint 70 lanes, 2026-12-03",
+   "what": "BL-1813 (right-click move): same budget check as Confirm move, sent with no preview; right-clicking a fleet or asset mark issues nothing; a refusal shows as a tooltip.",
+   "why_it_matters": "A preview or a confirm step would be safer; this is the faster read."
   }
  ]
 }
