@@ -82,6 +82,37 @@ void set_province_holder(world& w, uint32_t pid, entity_id holder)
 
 } // namespace
 
+int offworld_base_count(const world& w, entity_id nation)
+{
+    if (nation == null_entity || w.offworld_bases.empty())
+        return 0;
+    int n = 0;
+    for (const auto& [cid, b] : w.offworld_bases) // ascending centre id
+    {
+        (void)b;
+        const entity_id tile = offworld_base_tile(w, cid);
+        const auto pit = w.population_centres.find(cid);
+        if (tile != null_entity && owner_of(w, tile) == nation && pit != w.population_centres.end()
+            && !pit->second.razed)
+            ++n;
+    }
+    return n;
+}
+
+int offworld_base_limit(const world& w, entity_id nation, const offworld_base_params& p)
+{
+    const float lim = nation_scalar(w, nation, modifier_subject::offworld_base_limit, effect_target{},
+                                    static_cast<float>(p.base_limit_start));
+    if (!std::isfinite(lim) || lim <= 0.0f)
+        return 0;
+    return static_cast<int>(std::lround(std::min(lim, 1.0e6f)));
+}
+
+bool offworld_base_under_limit(const world& w, entity_id nation, const offworld_base_params& p)
+{
+    return offworld_base_count(w, nation) < offworld_base_limit(w, nation, p);
+}
+
 int32_t space_unit_colonists(const world& w, entity_id unit)
 {
     const auto it = w.space_colonists.find(unit);
@@ -173,6 +204,12 @@ offworld_base_op found_offworld_base(world& w, const recipe_registry& reg, const
     if (!nation_has_mechanic(w, nation, space_keys::base_founding))
     {
         op.result = offworld_base_result::rejected_tech_locked;
+        return op;
+    }
+    // BL-1817 (BASE_LIMIT_BY_TECH): 2 bases in all, +1 per held node that raises it.
+    if (!offworld_base_under_limit(w, nation, p))
+    {
+        op.result = offworld_base_result::rejected_base_limit;
         return op;
     }
     if (!survey_tile_mapped(w, nation, body, tc.grid_x, tc.grid_y))

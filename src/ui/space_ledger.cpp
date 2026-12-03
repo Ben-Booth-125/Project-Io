@@ -190,6 +190,7 @@ const char* base_refusal(offworld_base_result r)
         case offworld_base_result::rejected_no_berths:      return "not enough free berths.";
         case offworld_base_result::rejected_no_people:      return "no home centre of yours can spare them.";
         case offworld_base_result::rejected_unprospected:   return "that province is not fully prospected."; // BL-1798
+        case offworld_base_result::rejected_base_limit:     return "your nation holds as many bases as its technology allows."; // BL-1817
     }
     return "refused.";
 }

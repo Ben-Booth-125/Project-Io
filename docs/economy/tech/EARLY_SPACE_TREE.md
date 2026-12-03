@@ -149,7 +149,7 @@ the system that builds, launches or designs the thing reads the key through the 
 | `ES-PR-IP-C2` | Solar Electrolysis | minor | 3 | Electrolysis Plant power draw -10% | Cryogenics VI |
 | `ES-PR-IP-C` | Electrolysis Plants | major | 4 | unlocks the Electrolysis Plant: water and power into propellant on its body’s market | Cryogenic Transfer + Solar Electrolysis |
 | `ES-PR-IP-M` | Closed Propellant Loop | mastery | 4 | +3% propellant output | Ice Extraction + Electrolysis Plants |
-| `ES-PR-IP-Q` | Refuelled Off-World | quest | 4 | propellant output +10%. **Deed:** a space unit of yours refuels on propellant made off your home world. **Keys next age:** Outer-System Propellant | Electrolysis Plants |
+| `ES-PR-IP-Q` | Refuelled Off-World | quest | 4 | propellant output +10%; off-world base limit +1. **Deed:** a space unit of yours refuels on propellant made off your home world. **Keys next age:** Outer-System Propellant | Electrolysis Plants |
 
 ### Network — how far and fast the nation moves goods between bodies
 
@@ -172,7 +172,7 @@ the system that builds, launches or designs the thing reads the key through the 
 | `ES-NE-IC-C1` | Rendezvous and Capture | minor | 3 | opens the debris arm (Tug payload) | Transfer Orbits VI |
 | `ES-NE-IC-C2` | Nuclear Thermal Rockets | minor | 3 | opens the nuclear thermal drive (space hull drive) | Transfer Orbits VI |
 | `ES-NE-IC-C` | Orbital Tugs | major | 4 | opens the Tug hull: clears debris, moves an unpowered asset | Rendezvous and Capture + Nuclear Thermal Rockets |
-| `ES-NE-IC-M` | Transfer Network | mastery | 4 | -3% launch propellant; infrastructure buildings raise the province building ceiling +100% | Landers + Orbital Tugs |
+| `ES-NE-IC-M` | Transfer Network | mastery | 4 | -3% launch propellant; infrastructure buildings raise the province building ceiling +100%; off-world base limit +1 | Landers + Orbital Tugs |
 | `ES-NE-IC-Q` | Interplanetary Trade | quest | 2 | launch propellant -5%. **Deed:** a Hauler of yours delivers cargo between two bodies, neither your home world. **Keys next age:** Deep-Space Convoys | Space Haulers |
 
 ### State — what the nation can field and hold in space
@@ -195,7 +195,7 @@ the system that builds, launches or designs the thing reads the key through the 
 | `ES-ST-SF-T6` | Orbital Drill VI | travel | 3 | +1% strength for every space unit | Orbital Drill V |
 | `ES-ST-SF-B1` | Space Surveillance | minor | 3 | hostile space units seen at every node in your comms coverage | Orbital Drill IV |
 | `ES-ST-SF-B2` | Ground-Launched Interceptors | minor | 3 | orbital defence battery fire +10% | Orbital Drill IV |
-| `ES-ST-SF-B` | Orbital Defence Battery | major | 4 | unlocks the orbital defence battery: the ground fires at hostile units in low orbit | Space Surveillance + Ground-Launched Interceptors |
+| `ES-ST-SF-B` | Orbital Defence Battery | major | 4 | unlocks the orbital defence battery: the ground fires at hostile units in low orbit; off-world base limit +1 | Space Surveillance + Ground-Launched Interceptors |
 | `ES-ST-SF-C1` | Orbital Shipyards | minor | 3 | station Shipyard modules may be fitted | Orbital Drill VI |
 | `ES-ST-SF-C2` | Heavy Truss | minor | 3 | station grids may be upgraded to 9 x 7 | Orbital Drill VI |
 | `ES-ST-SF-C` | Cruisers | major | 4 | opens the Cruiser hull: the capital ship, built at a Shipyard only | Orbital Shipyards + Heavy Truss |

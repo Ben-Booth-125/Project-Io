@@ -33,6 +33,8 @@
 //   S1  save round-trip: equal hash, byte-identical, stores equal; the section is
 //       the tail; the v87 prefix of a base-free world reads.
 //   S2  tampered section reads are refused whole.
+//   K0..K5 BL-1817 (base limit by tech): 2 bases in all; the third refused, writing
+//       nothing; every nation alike; a raising node lifts it by 1; a razed base frees it.
 //   G1  no base and no colonist: the stores stay empty and a world without them
 //       hashes as before (the empty-store guard).
 //
@@ -43,6 +45,7 @@
 #include "world/economy_system.hpp"
 #include "world/early_space_tree_data.hpp"
 #include "world/market_clearing.hpp"
+#include "world/nation_tech.hpp"
 #include "world/offworld_base.hpp"
 #include "world/province.hpp"
 #include "world/recipe_registry.hpp"
@@ -60,6 +63,7 @@
 #include <cstring>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -748,6 +752,110 @@ void rows_economy()
           fmt("with no hub the same mine extracts %.2f: a base makes no points of its own, as no city does", out_without));
 }
 
+/// The Early Space node index of store id @p id, or -1.
+int es_node_of(const char* id)
+{
+    for (int n = 0; n < io::es::node_count; ++n)
+        if (std::strcmp(io::es::nodes[static_cast<std::size_t>(n)].id, id) == 0)
+            return n;
+    return -1;
+}
+
+/// Stage a base of @p nation on moon tile @p tile straight into the stores (a record,
+/// a centre of one thousand, the tile the nation's).
+entity_id stage_base(fixture& f, entity_id nation, entity_id tile)
+{
+    const entity_id cid = f.w.create_entity();
+    population_centre_component pc;
+    pc.population = 1;
+    f.w.population_centres.emplace(cid, pc);
+    f.w.population_centre_tile[cid] = tile;
+    f.w.offworld_bases[cid] = offworld_base{};
+    f.w.set_tile_nation(tile, nation);
+    return cid;
+}
+
+void rows_limit()
+{
+    // BL-1817 (BASE_LIMIT_BY_TECH; NATIONS.md § Off-world bases, Ben 2026-12-03): 2
+    // bases in all, +1 per held node carrying the offworld_base_limit modifier.
+    std::printf("\nK the base limit\n");
+    const char* raising[] = {"ES-PR-IP-Q", "ES-NE-IC-M", "ES-ST-SF-B"};
+    int raise_nodes[3];
+    bool nodes_found = true;
+    for (int i = 0; i < 3; ++i)
+    {
+        raise_nodes[i] = es_node_of(raising[i]);
+        nodes_found = nodes_found && raise_nodes[i] >= 0
+                   && early_space_node_scalar_at(raise_nodes[i], modifier_subject::offworld_base_limit,
+                                                 effect_target{}, 2.0f) == 3.0f;
+    }
+    int carriers = 0; // every node carrying the modifier
+    for (int n = 0; n < io::es::node_count; ++n)
+        carriers += early_space_node_scalar_at(n, modifier_subject::offworld_base_limit, effect_target{}, 2.0f) != 2.0f ? 1 : 0;
+    check(nodes_found && carriers == 3, "K0",
+          fmt("the store's raising nodes: Refuelled Off-World, Transfer Network, Orbital Defence Battery each +1 "
+              "(%d nodes carry the modifier)", carriers));
+
+    fixture f; build(f);
+    ready(f);
+    auto& held = f.w.nation_tech[f.a].es_held;
+    for (const int n : raise_nodes)
+        if (n >= 0)
+            held.reset(static_cast<std::size_t>(n)); // grant_far_space holds every mechanic node
+    // Two bases of Alpha's, staged on moon tiles outside the target's province.
+    const entity_id target = mt(f, 4, 3);
+    const uint32_t target_pid = f.w.provinces.province_of(target);
+    std::vector<entity_id> spare;
+    for (int y = 0; y < GH && spare.size() < 3; ++y)
+        for (int x = 0; x < GW - 1 && spare.size() < 3; ++x)
+        {
+            const entity_id t = mt(f, x, y);
+            const uint32_t pid = f.w.provinces.province_of(t);
+            bool fresh = pid != target_pid && !is_water(f.w.tiles.at(t).substrate);
+            for (const entity_id s : spare)
+                fresh = fresh && f.w.provinces.province_of(s) != pid;
+            if (fresh)
+                spare.push_back(t);
+        }
+    if (spare.size() < 3)
+    {
+        check(false, "K1", "the fixture's moon has three spare provinces");
+        return;
+    }
+    const entity_id b1 = stage_base(f, f.a, spare[0]);
+    stage_base(f, f.a, spare[1]);
+    const int lim0 = offworld_base_limit(f.w, f.a);
+    const std::string b0 = to_bytes(f.w);
+    const std::uint64_t h0 = f.w.state_hash(0);
+    const auto third = found(f, f.a, target);
+    check(lim0 == 2 && offworld_base_count(f.w, f.a) == 2 && !offworld_base_under_limit(f.w, f.a)
+              && third.base == offworld_base_result::rejected_base_limit && unchanged(f, b0, h0), "K1",
+          fmt("no raising node: limit %d, %d held; the third founding is refused (rejected_base_limit) and writes nothing",
+              lim0, offworld_base_count(f.w, f.a)));
+    check(offworld_base_limit(f.w, f.b) == 2 && offworld_base_count(f.w, f.b) == 0, "K2",
+          "the limit is every nation's: Beta's is 2 too, with none held");
+
+    held.set(static_cast<std::size_t>(raise_nodes[0]));
+    const int lim1 = offworld_base_limit(f.w, f.a);
+    const auto raised = found(f, f.a, target);
+    check(lim1 == 3 && raised.result == space_command_result::applied && offworld_base_count(f.w, f.a) == 3, "K3",
+          fmt("Refuelled Off-World held: limit %d, and the same founding now lands (%d held)",
+              lim1, offworld_base_count(f.w, f.a)));
+    check(!offworld_base_under_limit(f.w, f.a), "K3b", "at 3 of 3 the limit binds again");
+
+    held.set(static_cast<std::size_t>(raise_nodes[1]));
+    held.set(static_cast<std::size_t>(raise_nodes[2]));
+    check(offworld_base_limit(f.w, f.a) == 5, "K4",
+          fmt("all three raising nodes held: limit %d (2 + 3)", offworld_base_limit(f.w, f.a)));
+
+    held.reset(static_cast<std::size_t>(raise_nodes[1]));
+    held.reset(static_cast<std::size_t>(raise_nodes[2]));
+    f.w.population_centres.at(b1).razed = true;
+    check(offworld_base_count(f.w, f.a) == 2 && offworld_base_under_limit(f.w, f.a), "K5",
+          "a razed base frees its place: 2 held of 3");
+}
+
 void rows_guard()
 {
     std::printf("\nG the empty-store guard\n");
@@ -769,6 +877,7 @@ int main()
     rows_life_support();
     rows_determinism_and_save();
     rows_guard();
+    rows_limit();
     rows_economy();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;

@@ -161,6 +161,17 @@ A body with no provinces is partitioned when it is first prospected. The first b
 province the base stands in. Every other province stays neutral: any nation may prospect it, and a
 later base, of any nation, claims the province it stands in.
 
+**A nation may hold only so many bases, and technology raises the limit** (Ben, 2026-12-03;
+BL-1817 (base limit by tech): *"This prevents a single player from sending many moon bases at once,
+and encourages building a single larger base over many small ones."*). Every nation starts with a
+limit of **2 off-world bases in all**, across every body. Each later Early Space node that raises it
+adds **1**: Refuelled Off-World, Transfer Network and Orbital Defence Battery, one in each of the
+tree's three trees (`../economy/tech/EARLY_SPACE_TREE.md`; the node's `offworld_base_limit`
+modifier). A base counts while its nation holds its tile and it is not razed, so a razed base frees
+its place and a captured one counts for its captor. At the limit the founding is refused, and the
+Found base press greys with the count and the limit as its reason. The limit binds every nation
+alike: a rival's founding is refused at it exactly as the player's is.
+
 **A base must be kept alive.** Its population needs the habitability its body gives
 (`../CLIMATE.md`) and, where that falls short, life-support goods bought off its own market each
 month — water, food and oxygen. A base that cannot buy them shrinks.

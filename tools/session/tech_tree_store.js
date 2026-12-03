@@ -67,8 +67,11 @@ for (const n of nodes) if (!n.requires.length && !(n.tier === 'travel' && /-T1$/
 const SUBJECTS = new Set(['extraction_rate', 'processing_yield', 'unit_upkeep', 'logistics_cost',
                           'wage_floor', 'collapse_strain', 'national_research',
                           'alarm_toward', 'alarm_tell', 'alarm_decay', // modifier_set.hpp (BL-1432)
-                          'province_ceiling', 'province_ceiling_infrastructure']); // BL-1733
-const POINT_SUBJECTS = new Set(['alarm_tell']); // added in points, not percent (BL-1432)
+                          'province_ceiling', 'province_ceiling_infrastructure', // BL-1733
+                          'offworld_base_limit']); // BL-1817
+// Added in points, not percent: the subject and the word its prose names the figure after.
+const POINT_SUBJECTS = new Map([['alarm_tell', 'Alarm'],                   // BL-1432
+                                ['offworld_base_limit', 'base limit']]);   // BL-1817, a count of bases
 const SCOPE_RE = /^(all|resource:[a-z_]+|group:[A-Za-z &]+|recipe:[a-z_]+|building:[a-z_]+|site:[a-z_]+)$/;
 const str = v => typeof v === 'string' && v.length > 0;
 // An effect has two states (RESEARCH.md): read, or unread. No third.
@@ -135,12 +138,12 @@ for (const n of nodes) {
     for (const e of n.effects.filter(x => x.kind === 'modifier' && POINT_SUBJECTS.has(x.subject))) {
       const fig = (e.value > 0 ? '+' : '') + e.value;
       const named = n.advantage.split(/[;.]/).some(c => {
-        const at = c.indexOf('Alarm');
+        const at = c.indexOf(POINT_SUBJECTS.get(e.subject));
         if (at < 0) return false;
         const m = c.slice(at).match(/([+-]\d+(?:\.\d+)?)(?![\d%])/);
         return m !== null && Number(m[1]) === e.value;
       });
-      if (e.op !== 'add' || !named) err(`${n.id}: point modifier ${e.subject} ${fig} is not named as "Alarm ... ${fig}" in "${n.advantage}"`);
+      if (e.op !== 'add' || !named) err(`${n.id}: point modifier ${e.subject} ${fig} is not named as "${POINT_SUBJECTS.get(e.subject)} ... ${fig}" in "${n.advantage}"`);
     }
     const mods = n.effects.filter(x => x.kind === 'modifier' && !POINT_SUBJECTS.has(x.subject))
       .map(e => (e.op === 'multiply' ? (e.value - 1) * 100 : e.value * 100));
