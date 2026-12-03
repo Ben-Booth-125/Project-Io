@@ -98,6 +98,13 @@ rule has a fuller authority, it is cited — this file does not redefine it.
   It returns counts and the neighbour's id only, never a position. Reason for the grant: a saturated,
   well-supplied front with a mixed army cannot otherwise be staged, and the battle model and viewer
   need to be seen at that scale. Verify-only, behind `--verify`.
+  **Thirteenth (Ben, 2026-12-03, NR-1305):** the 3D space rungs' reads report what the canvas or
+  locator draws, screen positions included, and nothing else: `verify.space_view` (tilt, zoom,
+  each drawn body's brightness), the `foot_x`/`foot_y`/`head_x`/`head_y` fields on space marks,
+  and `verify.station_model` (blocks and faces drawn). The STAGING calls `verify.set_space_zoom`
+  and `verify.select_station` may set what they name for a fixture. Reason: a right-click must aim
+  at a ring's drawn point, and the tilt and the prospect brightness can only be checked as drawn.
+  Verify-only, behind `--verify`.
 - Do **not** use unprotected sol2 calls where errors can occur.
 - Do **not** add SQLite — flat binary serialisation is correct for the prototype.
 - Do **not** build AI faction behaviour beyond the data-model minimum stub. A **register of

@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*170 entries — 100 open, 70 resolved.*
+*170 entries — 78 open, 92 resolved.*
 
 ---
 
@@ -883,160 +883,6 @@ Over 16 seeds x 20 quarters the pass found a short army 31 times and laid 2 chai
 > **Recommendation:** Accept; read the urban shape in a 16-seed sweep before tuning the prices.
 
 *Files: `scripts/economy.lua`, `src/world/construction.cpp`, `src/world/corp_ai.cpp`, `src/world/city_names.cpp`*
-
-### NR-1287 — Partition C runs at a body's first prospect, not at its first base
-*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
-
-BL-1798 (prospecting rework) made the province the prospecting unit, so a body must have provinces before anyone can prospect it. The lane partitions a body at its first prospect, and NATIONS.md § Off-world bases now says so. The first base still claims only its own province; the rest stay neutral.
-
-**Why it matters.** Your ruling said 'the first base claims its province'. The claim rule is unchanged; only when the partition is drawn moved earlier. Overturn if you wanted no provinces drawn before a base lands.
-
-### NR-1288 — Space assets orbit at 8 / 20 / 40 days a turn
-*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
-
-BL-1795 (space assets orbit): a low orbit turns once in 8 days, a high orbit in 20, an L-point halo (26 px round the diamond) in 40; each node starts at its own fixed angle. At 1x speed a low orbit turns in about 48 s.
-
-**Why it matters.** Picked by the lane, not ruled. Easy to retune in circum_nodes.cpp if it reads too fast or too slow in the click-through.
-
-### NR-1289 — Every space lens draws an on-canvas caption counting what it drew
-*novel-work · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
-
-BL-1796 (space lenses rework) added a caption at the canvas's left edge for every space lens: what it drew, or that there is nothing. A press always changes the canvas, even with no data. Written into LENSES.md § The space rungs' answers.
-
-**Why it matters.** A new on-canvas element that no doc owned before. It answers your 'I can't see any change' directly, but it is chrome the Planetary lenses do not have.
-
-### NR-1290 — Space upkeep booking added a saved field and a save section (space_unbooked, v107)
-*novel-work · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
-
-BL-1802 (space upkeep booked) books four space charges into upkeep_unbooked and also into a new nation field space_unbooked, saved as a v107 section, so the overview's Space segment is exact. The hover's split by class is derived from live state, so a ship lost mid-month shows its paid upkeep under 'Rations and depot propellant' (the total stays exact).
-
-**Why it matters.** Scope grew from 'book three charges' to a persistent field. Keep it, or drop the field and show the Space segment as asset upkeep only.
-
-### NR-1291 — A space fleet has no Merge or Split off
-*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
-
-BL-1794 (fleet selection element): a space fleet is one owner's units at one node, never stored, so there is nothing to merge or split. Moving the ticked ships splits them off. SELECTION.md § The space-unit element now says so; the ruled layout had listed Merge and Split off in the header.
-
-**Why it matters.** Departs from the army frame you picked. Raise it if you want stored space fleets.
-
-### NR-1292 — The rival AI founds an off-world base only on a fully prospected province
-*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
-
-BL-1798 (prospecting rework) applied 'bases only on surveyed ground' to rival nations too (nation_ai.cpp's site filter). Rival bases therefore land later than before.
-
-**Why it matters.** The same rule for everyone is the default, but it slows the rivals' space expansion; overturn to let rivals skip it.
-
-### NR-1293 — Expansive is 20 bodies and +64k tiles, not the estimated ~18 and +110k
-*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
-
-The size caps (outer rock <= half home, giant moon <= a third) give Standard 12 bodies / +31k tiles and Expansive 20 / 16 landable / +64k. PLANETOLOGY.md's table now states the measured figures. Gen time at seed 0 (machine loaded): Compact ~14.6 s, Standard ~15.4 s, Expansive ~16.0 s.
-
-**Why it matters.** If you want Expansive to feel bigger, the lever is the caps (larger moons) rather than more bodies; costs bake and generation time.
-
-### NR-1294 — Code-built worlds default to Compact; only the New Game menu defaults to Standard
-*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
-
-world_params::body_count became system_size (same save slot, 0/1/2; other values refused). Harnesses and goldens build Compact; scripts that press New Game build Standard.
-
-**Why it matters.** Keeps every digest and golden stable; overturn if harnesses should exercise Standard by default.
-
-### NR-1295 — Off-world provinces: seed spacing 5, target 22, cap 44 on every non-home body
-*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
-
-BL-1821 (off-world province size): measured off-world mean 26.5 vs home 27.0 (6 seeds 26.4 vs 25.6). The moon goes from 443 to 148 provinces. province_partition_harness rows P5a, P5a2, D1, D1a rewritten from the old small-province band. Old saves keep their own partition; prospected ids not in a loaded partition are dropped, not remapped.
-
-**Why it matters.** A contract change on a harness: rows asserted the old band.
-
-### NR-1296 — Gas and ice giants: two body types with no grid, and a system_composition module
-*novel-work · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
-
-Giants run no planetology chain, roll only orbit and mass (gas 60-320, ice 12-18 Earth masses), carry 24 low-orbit and 4 high-orbit slots, have no surface node (launch, move and descend refuse: 'has no surface: a giant is orbit-only'). No doc owned a gridless body before; PLANETOLOGY.md § The system's size and SPACE_ASSETS.md now do.
-
-**Why it matters.** New scope: giants are orbit-only places; anything later that wants giant mining (atmospheric skimming) is new design.
-
-### NR-1297 — Any working pad can launch: the launch path takes a launch body
-*novel-work · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
-
-BL-1807 (pad boost selector) reached past the UI: launch, station launch and station founding take from_body; a moon pad's launch to its parent counts as the moon tier. Station module and upgrade launches stay on the home pad. The selector draws only with 2+ working pads.
-
-**Why it matters.** Moon-pad launch rules were not designed before; a Lander's greyed Embark still says 'no staffed Launchpad of yours on your home body' - should it name the pad's body?
-
-### NR-1298 — Space designs carry a name and an Obsolete mark (save v109)
-*novel-work · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
-
-BL-1819 (space designer tidy): names up to 32 bytes; Obsolete only hides the design from the player's Recruit list (land idiom), no AI change. New verb gameplay.space_set_design_obsolete; trailing save section space_design_labels at v109, v108 loads. 'Second header' read as the hull picker, 'second row' as the figures line (now in the row's hover).
-
-**Why it matters.** Overturn if you meant a different header or row.
-
-### NR-1299 — Right-clicking a body sends ships to its low orbit, or its surface when all are Landers
-*decision · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
-
-BL-1813 (right-click move): same budget check as Confirm move, sent with no preview; right-clicking a fleet or asset mark issues nothing; a refusal shows as a tooltip.
-
-**Why it matters.** A preview or a confirm step would be safer; this is the faster read.
-
-### NR-1300 — Reach and Supply-routes lenses sit on no strip after the space roster change
-*question · raised 2026-12-03 · from sprint 70, BL-1808 (space lens roster) lane, 2026-12-03*
-
-The space strips now carry Supply routes (the convoy lens, now also drawing the standing lanes) and Survey. Reach and the old Supply-routes lens are reachable only by the L / Shift+L cycle, breaking LENSES.md's rule that every lens has a strip glyph. Solar trade corridors now draw only under Supply routes. Opening the Market ledger on a space rung still arms Market, which draws nothing there.
-
-**Why it matters.** Retire Reach and Supply-routes, or put them on the Planetary strip?
-
-### NR-1301 — Should rival roads claim neutral ground too?
-*question · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
-
-BL-1816 (neutral road claim): a new crossing onto neutral ground claims the tile for the PLAYER only. The rival road scorer (corp_ai.cpp ~6280) can already lay a crossing into an unowned site tile; making the claim universal would let rivals take territory by road, which is a new AI widening (AI_OPPONENT.md § 11). LOGISTICS.md and NATIONS.md state the rule as universal, so code and docs disagree until you rule.
-
-**Why it matters.** Grant it (rivals claim, and decide whether they should aim roads at neutral ground), or keep it player-only and the docs change.
-
-### NR-1302 — Survey satellites add prospecting rate only while a prospector is on the body
-*decision · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
-
-BL-1820 (prospecting pace): satellites are a bonus to a body's rate, not prospectors of their own; with no rover or Lander the rate is 0. The draw is seeded by world, nation, body, month and count.
-
-**Why it matters.** Overturn if a satellite alone should prospect.
-
-### NR-1303 — The base limit is raised by three ring-4 Early Space nodes
-*decision · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
-
-BL-1817 (base limit by tech): limit 2 + 1 each for ES-PR-IP-Q Refuelled Off-World, ES-NE-IC-M Transfer Network, ES-ST-SF-B Orbital Defence Battery (max 5). A captured base counts for its captor. The rival AI's own far_space_bases_max = 1 is unchanged, so the limit never binds rivals at default settings.
-
-**Why it matters.** The node picks are mine; Landers' node was avoided since every base needs it.
-
-### NR-1304 — The 25% brightness floor draws an unprospected body at about 17-37 grey
-*decision · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
-
-BL-1809 (space views depth): brightness = 0.25 + 0.75 x prospected share, home world 1.0. On the near-black space background an unprospected moon reads close to invisible. The star and the gas/ice giants draw at full brightness (nothing to prospect).
-
-**Why it matters.** Your rule, followed exactly; it may want a higher floor once seen live.
-
-### NR-1305 — Standing-rules grant for the 3D lane's verify reads
-*question · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
-
-New reads verify.space_view, verify.station_model and the foot_x/foot_y/head_x/head_y fields on space marks, plus STAGING calls verify.set_space_zoom and verify.select_station. All report only what the surface draws (screen positions, tilt, brightness, face counts), the eleventh grant's pattern. Not yet named in io-standing-rules.md.
-
-**Why it matters.** Any verify read is a widening of the no-tile-data rule's family; a grant is yours to give, not assumed.
-
-### NR-1306 — CPU-shaded globes and a painter-sorted station model
-*novel-work · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
-
-The 3D is built on the CPU, not the GPU path: space_camera (projection arithmetic), space_globe (a shaded texture per body and size, cap 256 px, released after 120 unused frames), station_model (flat faces painted far to near). Captures under --verify therefore show what play shows. Written into RENDERING.md § The space rungs in 3D and SELECTION.md.
-
-**Why it matters.** Two new rendering patterns with no prior owner.
-
-### NR-1307 — The 3D lane's calibrations: tilt, pole lean, body growth, turning, engine bed
-*decision · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
-
-Tilt 0 deg at zoom 0.35 to 50 deg at zoom 2.8 (smoothstep, 35 deg FOV; Solar reaches 50 at zoom 4); the minimap looks straight down. The globe's pole leans 22 deg toward the eye at any tilt. Circumplanetary bodies grow with sqrt(zoom) up to 2.5x (not asked for). Globes turn once a game day from the sim date; the station model turns once a minute of app time. On Solar the prospect brightness replaces the activity fog's shadow wash (badge and label dimming stay). Engine bed: own ships only, full at 0.6, silent at 1.6 canvas short edges, gain 0.35; ships no longer play launch/arrival cues on the space rungs (Planetary keeps them; satellite and station launches keep theirs). The rival station model draws plain outlined blocks.
-
-**Why it matters.** Each is a feel call made on your behalf; all are values in scripts/sounds.lua or space_camera.
-
-### NR-1308 — Confirm found base moved above the site list
-*decision · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
-
-With the moon at 148 provinces fully prospected by the fixture, the Lander card's site list pushed Confirm below the card's visible height (base_prospect_ui failed 2 rows: the press landed off the card). Confirm now draws above 'Prospected provinces to found on:' once a site is chosen.
-
-**Why it matters.** A layout move on a surface you have clicked before; overturn if you want it back under the list with a shorter list.
 
 ---
 
@@ -2064,4 +1910,202 @@ Shipped: home low orbit to moon low orbit costs 8.37-9.88; the ring-2 Frigate ho
 **Why it matters.** Until this is ruled, a Frigate is an Earth-orbit ship only for a whole ring of the tree.
 
 > **RESOLVED.** Ben, 2026-12-02: A - drive.chemical exhaust 10 -> 18. The nuclear drive stays at its figure.
+
+### NR-1287 — Partition C runs at a body's first prospect, not at its first base
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1798 (prospecting rework) made the province the prospecting unit, so a body must have provinces before anyone can prospect it. The lane partitions a body at its first prospect, and NATIONS.md § Off-world bases now says so. The first base still claims only its own province; the rest stay neutral.
+
+**Why it matters.** Your ruling said 'the first base claims its province'. The claim rule is unchanged; only when the partition is drawn moved earlier. Overturn if you wanted no provinces drawn before a base lands.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1288 — Space assets orbit at 8 / 20 / 40 days a turn
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1795 (space assets orbit): a low orbit turns once in 8 days, a high orbit in 20, an L-point halo (26 px round the diamond) in 40; each node starts at its own fixed angle. At 1x speed a low orbit turns in about 48 s.
+
+**Why it matters.** Picked by the lane, not ruled. Easy to retune in circum_nodes.cpp if it reads too fast or too slow in the click-through.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1289 — Every space lens draws an on-canvas caption counting what it drew
+*novel-work · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1796 (space lenses rework) added a caption at the canvas's left edge for every space lens: what it drew, or that there is nothing. A press always changes the canvas, even with no data. Written into LENSES.md § The space rungs' answers.
+
+**Why it matters.** A new on-canvas element that no doc owned before. It answers your 'I can't see any change' directly, but it is chrome the Planetary lenses do not have.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1290 — Space upkeep booking added a saved field and a save section (space_unbooked, v107)
+*novel-work · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1802 (space upkeep booked) books four space charges into upkeep_unbooked and also into a new nation field space_unbooked, saved as a v107 section, so the overview's Space segment is exact. The hover's split by class is derived from live state, so a ship lost mid-month shows its paid upkeep under 'Rations and depot propellant' (the total stays exact).
+
+**Why it matters.** Scope grew from 'book three charges' to a persistent field. Keep it, or drop the field and show the Space segment as asset upkeep only.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1291 — A space fleet has no Merge or Split off
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1794 (fleet selection element): a space fleet is one owner's units at one node, never stored, so there is nothing to merge or split. Moving the ticked ships splits them off. SELECTION.md § The space-unit element now says so; the ruled layout had listed Merge and Split off in the header.
+
+**Why it matters.** Departs from the army frame you picked. Raise it if you want stored space fleets.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1292 — The rival AI founds an off-world base only on a fully prospected province
+*decision · raised 2026-12-02 · from sprint 70 lanes, 2026-12-02*
+
+BL-1798 (prospecting rework) applied 'bases only on surveyed ground' to rival nations too (nation_ai.cpp's site filter). Rival bases therefore land later than before.
+
+**Why it matters.** The same rule for everyone is the default, but it slows the rivals' space expansion; overturn to let rivals skip it.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1293 — Expansive is 20 bodies and +64k tiles, not the estimated ~18 and +110k
+*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+The size caps (outer rock <= half home, giant moon <= a third) give Standard 12 bodies / +31k tiles and Expansive 20 / 16 landable / +64k. PLANETOLOGY.md's table now states the measured figures. Gen time at seed 0 (machine loaded): Compact ~14.6 s, Standard ~15.4 s, Expansive ~16.0 s.
+
+**Why it matters.** If you want Expansive to feel bigger, the lever is the caps (larger moons) rather than more bodies; costs bake and generation time.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1294 — Code-built worlds default to Compact; only the New Game menu defaults to Standard
+*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+world_params::body_count became system_size (same save slot, 0/1/2; other values refused). Harnesses and goldens build Compact; scripts that press New Game build Standard.
+
+**Why it matters.** Keeps every digest and golden stable; overturn if harnesses should exercise Standard by default.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1295 — Off-world provinces: seed spacing 5, target 22, cap 44 on every non-home body
+*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+BL-1821 (off-world province size): measured off-world mean 26.5 vs home 27.0 (6 seeds 26.4 vs 25.6). The moon goes from 443 to 148 provinces. province_partition_harness rows P5a, P5a2, D1, D1a rewritten from the old small-province band. Old saves keep their own partition; prospected ids not in a loaded partition are dropped, not remapped.
+
+**Why it matters.** A contract change on a harness: rows asserted the old band.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1296 — Gas and ice giants: two body types with no grid, and a system_composition module
+*novel-work · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+Giants run no planetology chain, roll only orbit and mass (gas 60-320, ice 12-18 Earth masses), carry 24 low-orbit and 4 high-orbit slots, have no surface node (launch, move and descend refuse: 'has no surface: a giant is orbit-only'). No doc owned a gridless body before; PLANETOLOGY.md § The system's size and SPACE_ASSETS.md now do.
+
+**Why it matters.** New scope: giants are orbit-only places; anything later that wants giant mining (atmospheric skimming) is new design.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1297 — Any working pad can launch: the launch path takes a launch body
+*novel-work · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
+
+BL-1807 (pad boost selector) reached past the UI: launch, station launch and station founding take from_body; a moon pad's launch to its parent counts as the moon tier. Station module and upgrade launches stay on the home pad. The selector draws only with 2+ working pads.
+
+**Why it matters.** Moon-pad launch rules were not designed before; a Lander's greyed Embark still says 'no staffed Launchpad of yours on your home body' - should it name the pad's body?
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1298 — Space designs carry a name and an Obsolete mark (save v109)
+*novel-work · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
+
+BL-1819 (space designer tidy): names up to 32 bytes; Obsolete only hides the design from the player's Recruit list (land idiom), no AI change. New verb gameplay.space_set_design_obsolete; trailing save section space_design_labels at v109, v108 loads. 'Second header' read as the hull picker, 'second row' as the figures line (now in the row's hover).
+
+**Why it matters.** Overturn if you meant a different header or row.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1299 — Right-clicking a body sends ships to its low orbit, or its surface when all are Landers
+*decision · raised 2026-12-03 · from sprint 70 lanes, 2026-12-03*
+
+BL-1813 (right-click move): same budget check as Confirm move, sent with no preview; right-clicking a fleet or asset mark issues nothing; a refusal shows as a tooltip.
+
+**Why it matters.** A preview or a confirm step would be safer; this is the faster read.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1300 — Reach and Supply-routes lenses sit on no strip after the space roster change
+*question · raised 2026-12-03 · from sprint 70, BL-1808 (space lens roster) lane, 2026-12-03*
+
+The space strips now carry Supply routes (the convoy lens, now also drawing the standing lanes) and Survey. Reach and the old Supply-routes lens are reachable only by the L / Shift+L cycle, breaking LENSES.md's rule that every lens has a strip glyph. Solar trade corridors now draw only under Supply routes. Opening the Market ledger on a space rung still arms Market, which draws nothing there.
+
+**Why it matters.** Retire Reach and Supply-routes, or put them on the Planetary strip?
+
+> **RESOLVED.** Ben, 2026-12-03: retire them. Reach and Supply-routes leave the roster and the keyboard cycle (LENSES.md § Reach and Supply-routes lenses — retired); the work is a backlog item.
+
+### NR-1301 — Should rival roads claim neutral ground too?
+*question · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
+
+BL-1816 (neutral road claim): a new crossing onto neutral ground claims the tile for the PLAYER only. The rival road scorer (corp_ai.cpp ~6280) can already lay a crossing into an unowned site tile; making the claim universal would let rivals take territory by road, which is a new AI widening (AI_OPPONENT.md § 11). LOGISTICS.md and NATIONS.md state the rule as universal, so code and docs disagree until you rule.
+
+**Why it matters.** Grant it (rivals claim, and decide whether they should aim roads at neutral ground), or keep it player-only and the docs change.
+
+> **RESOLVED.** Ben, 2026-12-03: grant it. Rival roads claim neutral ground under the same rule (AI_OPPONENT.md § 11; LOGISTICS.md); the work is a backlog item.
+
+### NR-1302 — Survey satellites add prospecting rate only while a prospector is on the body
+*decision · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
+
+BL-1820 (prospecting pace): satellites are a bonus to a body's rate, not prospectors of their own; with no rover or Lander the rate is 0. The draw is seeded by world, nation, body, month and count.
+
+**Why it matters.** Overturn if a satellite alone should prospect.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1303 — The base limit is raised by three ring-4 Early Space nodes
+*decision · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
+
+BL-1817 (base limit by tech): limit 2 + 1 each for ES-PR-IP-Q Refuelled Off-World, ES-NE-IC-M Transfer Network, ES-ST-SF-B Orbital Defence Battery (max 5). A captured base counts for its captor. The rival AI's own far_space_bases_max = 1 is unchanged, so the limit never binds rivals at default settings.
+
+**Why it matters.** The node picks are mine; Landers' node was avoided since every base needs it.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1304 — The 25% brightness floor draws an unprospected body at about 17-37 grey
+*decision · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
+
+BL-1809 (space views depth): brightness = 0.25 + 0.75 x prospected share, home world 1.0. On the near-black space background an unprospected moon reads close to invisible. The star and the gas/ice giants draw at full brightness (nothing to prospect).
+
+**Why it matters.** Your rule, followed exactly; it may want a higher floor once seen live.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1305 — Standing-rules grant for the 3D lane's verify reads
+*question · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
+
+New reads verify.space_view, verify.station_model and the foot_x/foot_y/head_x/head_y fields on space marks, plus STAGING calls verify.set_space_zoom and verify.select_station. All report only what the surface draws (screen positions, tilt, brightness, face counts), the eleventh grant's pattern. Not yet named in io-standing-rules.md.
+
+**Why it matters.** Any verify read is a widening of the no-tile-data rule's family; a grant is yours to give, not assumed.
+
+> **RESOLVED.** Ben, 2026-12-03: grant these rules. Written as the thirteenth scoped exception in io-standing-rules.md.
+
+### NR-1306 — CPU-shaded globes and a painter-sorted station model
+*novel-work · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
+
+The 3D is built on the CPU, not the GPU path: space_camera (projection arithmetic), space_globe (a shaded texture per body and size, cap 256 px, released after 120 unused frames), station_model (flat faces painted far to near). Captures under --verify therefore show what play shows. Written into RENDERING.md § The space rungs in 3D and SELECTION.md.
+
+**Why it matters.** Two new rendering patterns with no prior owner.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1307 — The 3D lane's calibrations: tilt, pole lean, body growth, turning, engine bed
+*decision · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
+
+Tilt 0 deg at zoom 0.35 to 50 deg at zoom 2.8 (smoothstep, 35 deg FOV; Solar reaches 50 at zoom 4); the minimap looks straight down. The globe's pole leans 22 deg toward the eye at any tilt. Circumplanetary bodies grow with sqrt(zoom) up to 2.5x (not asked for). Globes turn once a game day from the sim date; the station model turns once a minute of app time. On Solar the prospect brightness replaces the activity fog's shadow wash (badge and label dimming stay). Engine bed: own ships only, full at 0.6, silent at 1.6 canvas short edges, gain 0.35; ships no longer play launch/arrival cues on the space rungs (Planetary keeps them; satellite and station launches keep theirs). The rival station model draws plain outlined blocks.
+
+**Why it matters.** Each is a feel call made on your behalf; all are values in scripts/sounds.lua or space_camera.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1308 — Confirm found base moved above the site list
+*decision · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
+
+With the moon at 148 provinces fully prospected by the fixture, the Lander card's site list pushed Confirm below the card's visible height (base_prospect_ui failed 2 rows: the press landed off the card). Confirm now draws above 'Prospected provinces to found on:' once a site is chosen.
+
+**Why it matters.** A layout move on a surface you have clicked before; overturn if you want it back under the list with a shorter list.
+
+> **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
 

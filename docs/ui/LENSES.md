@@ -43,8 +43,6 @@ by the cycle without a literal being kept in step by hand.
 | `continent` | Planetary plate tint + boundary lift + plate-count key |
 | `scarcity` | Planetary per-market shortfall blocks + key |
 | `supply` — **Supply routes** on the space strips | Solar and Circumplanetary space-convoy lanes and ringed Haulers · Solar per-convoy lines with progress dots and the player's standing lanes weighted by convoys · Circumplanetary convoy-count badge · Planetary per-tile convoy glyph |
-| `reach` | Planetary key listing the active body's trade-route endpoints by recency |
-| `supply_routes` | Planetary key of aggregated lanes, log-scaled thickness (its Solar lanes draw under Supply routes) |
 | `throughput` — the **Logistics** lens | Planetary: every link of the player nation's chain — roads, rail legs, sea legs — coloured red → yellow → green by supplied over requested where traffic crosses it, steel where it is connected but idle, umber where a road is not tied to the capital + a ring on every source + numbers on every link (supplied over requested; one figure on an idle link) + key. No ground tint; the highlight is stroked along the painted roads' own path. |
 | `culture` | Planetary province fill in the primary culture's lineage hue; a checker of the second culture where it is close + culture key |
 | `trade_flow` | Planetary paths of the player's shipments along the routes they ride (roads, sea lanes, rail), with direction chevrons and a head at the destination + a marker on each short market coloured by why the player's surplus did not go there + class key |
@@ -111,8 +109,6 @@ the rest do not, and a copy drifts from the original silently.
 | **Scarcity** | — | — | per-market shortfall blocks + key |
 | **Continent** | — | — | plate tint + boundary lift + key |
 | **Nations** | — | — | each nation's whole territory in its identity colour + nation key |
-| **Reach** | — | — | connection-list key |
-| **Supply-routes** | — (its lanes draw under Supply routes) | — | lane-list key, log-scaled thickness |
 | **Survey** | mapped and prospected wash per body + caption | mapped and prospected wash per body + caption | — |
 | **Logistics** | — | — | every chain link (road, rail, sea) coloured by traffic or reach + source ring + numbers on links + key |
 
@@ -506,7 +502,7 @@ lens is re-asked its question and drawn so that pressing it changes the canvas a
 carry two** (Ben, 2026-12-03; BL-1808 (space lens roster)): Supply routes, the space traffic and the
 lanes it carves, and Survey, what the player knows of each body's ground. Market and Scarcity have
 no space question, and Reach no mechanic behind it yet, so all three left. Reach and Supply-routes
-are on no strip row as a result and reached by the keyboard cycle; their Planetary keys stand.
+then retired outright (§ Reach and Supply-routes lenses — retired).
 
 ### The space rungs' answers
 
@@ -795,48 +791,14 @@ small-grid body — a different plate count and a tighter key layout). The check
 in the plain-terrain capture from the same script, since that is what confirms the lens is showing
 the field the terrain was actually derived from.
 
-## Reach lens
+## Reach and Supply-routes lenses — retired
 
-**Intent.** Read the map as *your commercial network*: which bodies the player's
-persistent trade routes (`w.trade_routes`, DISCOVERY.md) actually connect, tiered by
-recency. Player's own routes only, per the competitor-visibility rule
-([DISCOVERY.md](DISCOVERY.md)) — rival lanes stay private.
-
-**Surface.** `trade_route` is body-level, and the Planetary canvas only ever shows
-the *active* body's grid — so the "highlight the connected bodies" read lands here
-as a **connection-list key**: one row per endpoint the active body is routed to,
-name + recency dot (`draw_reach_key`, `body_surface_canvas.cpp`). Fresh routes
-read `palette::activity_known` green; gone-cold routes grey
-(`activity_stale`) — the activity-fog convention. No tile re-skin.
-
-**No space read.** Reach left the space strips (Ben, 2026-12-03: *"Reach is interesting but we
-don't do anything with that mechanic yet"*; BL-1808 (space lens roster)); it draws nothing on the
-Circumplanetary and Solar rungs.
-
-**Glyph / access.** Its own glyph, distinct from the convoy chevron; on no strip row, so reached by
-the keyboard lens-cycle (§ The strip rotates with the rung).
-
-**Key.** The shared `draw_scroll_list_key` chrome, headed "Reach (your trade
-network)"; an unrouted body honestly says "no routes from this body".
-
-## Supply-routes lens
-
-**Intent.** The aggregated lane graph: one edge per (body pair), thickness from
-traffic volume, colour from recency — Supply shows convoys in flight, this shows
-the *standing lanes* they carved.
-
-**Surface.** Built from `w.trade_routes` at render time (upserted per pair + owner,
-so the player filter yields one entry per pair). On the Planetary canvas it reads
-as a **lane-list key** (`draw_supply_routes_key`, `body_surface_canvas.cpp`): one
-row per lane touching the active body, a **log-scaled thickness bar** from
-`convoy_count` (a bare completion reads as a thin sliver; heavy repeat traffic
-saturates rather than dominating linearly), recency-tier colour shared with
-Reach. On the Solar canvas the same lanes, each weighted by its convoys, draw under **Supply
-routes** (§ Supply lens; Ben, 2026-12-03, BL-1808 (space lens roster)): the space strips carry the
-one convoy view, not two.
-
-**Glyph / access.** Its own glyph, distinct from Supply's two lines; on no strip row, so reached by
-the keyboard lens-cycle (§ The strip rotates with the rung).
+**Both retire (Ben, 2026-12-03, NR-1300).** BL-1808 (space lens roster) took them off the space
+strips, which left them on no strip row and reachable only by the keyboard cycle. Reach read the
+player's trade routes as a connection list, with no mechanic behind it; Supply-routes read the
+standing lanes as a lane list, and its Solar lanes already draw under **Supply routes** (§ Supply
+lens), the one convoy view. Neither lens's mode, glyph, key nor place in the keyboard cycle
+survives. The standing lanes themselves (`w.trade_routes`) stay: Supply routes draws them.
 
 ## Survey lens
 
