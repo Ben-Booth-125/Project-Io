@@ -120,6 +120,13 @@ if row2 ~= nil then
     verify.expect(not card.fleet_view and card.ship_card == row2.unit and verify.circum_selected() == row2.unit,
         "a row's name opens that ship's card")
     verify.capture("space_fleets_ship_card")
+    -- BL-1811 (ship card like fleet): the ship's card takes the fleet card's frame - its
+    -- one row (no tick box), its own stat grid, and the orders on that ship alone.
+    local sgrid = verify.stat_grids()["space_ship"]
+    verify.expect(#card.ships == 1 and card.ships[1].unit == row2.unit and card.ships[1].tick_x < 0,
+        "a ship's card draws its one row, with no tick box")
+    verify.expect(sgrid ~= nil and #sgrid > 0, "a ship's card draws its own stat grid")
+    verify.expect(card.subjects == 1, "a ship's card orders that ship alone")
     for _, p in ipairs(card.presses) do press[p.name] = p end
     verify.expect(press.fleet_back ~= nil, "a ship's card carries the way back to its fleet")
     if press.fleet_back ~= nil then

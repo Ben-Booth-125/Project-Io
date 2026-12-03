@@ -115,9 +115,22 @@ void draw_circum_fleet_card(const world& w, entity_id unit, ImVec2 mouse);
 /// group element's frame - header, the fleet mark large, the fleet's stat grid, a
 /// row per ship with a tick box - and an orders column applied to the ticked ships
 /// or the whole fleet. A row's name opens that ship's own card (`ui.fleet.ship_card`),
-/// the summary beside its orders, with '< Fleet' back. Returns false (and draws
+/// with '< Fleet' back. A ship's own card, or a fleet of one, takes the same frame
+/// over its one ship (BL-1811): its mark, its stat grid ("space_ship"), its row, the
+/// modules it is fitted with and their kit, and its orders. Returns false (and draws
 /// nothing) when `ui.selected_entity` is not a space unit.
 bool draw_space_unit_selection(const world& w, ui_state& ui);
+
+/// Which ships the space-unit card's orders take for the selected unit @p id: a
+/// ship's own card (or a fleet of one) its one ship; the fleet card the ticked ships,
+/// else the whole fleet (`whole` true: one fleet move). The card and a right-click
+/// on a space canvas (BL-1813) read the same answer.
+struct space_order_subjects
+{
+    std::vector<entity_id> subjects;
+    bool whole = false;
+};
+space_order_subjects space_order_subjects_of(const world& w, const ui_state& ui, entity_id id);
 
 /// The Military ledger's Design tab, Space theatre: one row per hull, each the
 /// door onto the space design canvas (BL-1799, space_design_canvas.hpp), a toggle.

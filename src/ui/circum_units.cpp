@@ -983,7 +983,64 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
         ImGui::TextWrapped("%s", ui.space.message.c_str()); // wraps at the orders column
 }
 
+/// A ship's own card (BL-1811, BL-1818): the modules it is fitted with, one line a
+/// slot, each with the kit a raise buys for it - so an armament names its ordnance -
+/// and a standing bombard order.
+void draw_space_unit_fit(const world& w, entity_id id)
+{
+    static const char* const k_slot[space_unit_slot_count] = {"Drive", "Tanks", "Armament", "Armour", "Bay",
+                                                               "Debris arm"};
+    const space_unit& u = w.space_units.at(id);
+    const auto& cat = space_item_catalogue();
+    ImGui::TextDisabled("Fitted (the kit each is raised from):");
+    for (std::size_t s = 0; s < space_unit_slot_count; ++s)
+    {
+        if (u.design[s] == k_no_space_item || u.design[s] >= cat.size())
+            continue;
+        const space_item& it = cat[u.design[s]];
+        std::string kit;
+        char buf[96];
+        for (const space_good& gd : it.goods)
+            if (gd.qty > 0.0f)
+            {
+                std::snprintf(buf, sizeof buf, "%s%.0f %s", kit.empty() ? "" : ", ", static_cast<double>(gd.qty),
+                              resource_name(gd.res));
+                kit += buf;
+            }
+        ImGui::TextWrapped("%s: %s (%s)", k_slot[s], it.name, kit.empty() ? "no kit" : kit.c_str());
+    }
+    if (w.space_bombard_orders.count(id) != 0)
+        ImGui::TextUnformatted("Bombarding: a standing order");
+}
+
 } // namespace
+
+/// Which ships the card's orders take for selected unit @p id (BL-1794, BL-1813):
+/// a ship's own card (or a fleet of one) its one ship; the fleet card the ticked
+/// ships, else the whole fleet. `whole`: every ship of a fleet of more than one, so
+/// a move goes as one fleet move.
+space_order_subjects space_order_subjects_of(const world& w, const ui_state& ui, entity_id id)
+{
+    space_order_subjects out;
+    const space_unit* u = find_unit(w, id);
+    if (u == nullptr)
+        return out;
+    const std::vector<entity_id> fleet = fleet_of(w, id, *u);
+    const space_fleet_ui_state& f = ui.fleet;
+    if (fleet.size() <= 1 || f.ship_card == id)
+    {
+        out.subjects = {id};
+        return out;
+    }
+    if (f.unit == id && f.fleet_lead == fleet.front()) // the ticks are this fleet's
+        for (const entity_id s : fleet) // ascending, whatever the press order
+            if (std::find(f.ticks.begin(), f.ticks.end(), s) != f.ticks.end())
+                out.subjects.push_back(s);
+    out.whole = out.subjects.empty() || out.subjects.size() == fleet.size();
+    if (out.subjects.empty())
+        out.subjects = fleet;
+    return out;
+}
 
 bool draw_space_unit_selection(const world& w, ui_state& ui)
 {
@@ -1053,6 +1110,9 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
         if (moving)
             std::snprintf(where, sizeof where, "bound for %s, %d day%s", orbital_node_display_name(w, u->dest).c_str(),
                           u->days_remaining, u->days_remaining == 1 ? "" : "s");
+        else if (!fleet_v) // BL-1811: a ship's own card names its state beside its node
+            std::snprintf(where, sizeof where, "%s \xc2\xb7 %s", orbital_node_display_name(w, u->node).c_str(),
+                          state_label(u->state));
         else
             std::snprintf(where, sizeof where, "%s", orbital_node_display_name(w, u->node).c_str());
         if (fleet_v)
@@ -1085,38 +1145,11 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
     }
     ImGui::Separator();
 
-    if (!fleet_v)
-    {
-        // ── A ship's own card (or a fleet of one): the summary, the orders beside it. ──
-        // A table, because a wrapped line, a separator or a selectable spans its whole
-        // container: a group would grow to the band's width and push the orders off it.
-        struct table_guard
-        {
-            bool on = false;
-            ~table_guard() { if (on) ImGui::EndTable(); }
-        } table;
-        table.on = ImGui::BeginTable("##space_unit_card", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings);
-        if (table.on)
-        {
-            ImGui::TableSetupColumn("summary", ImGuiTableColumnFlags_WidthStretch, 0.42f);
-            ImGui::TableSetupColumn("orders", ImGuiTableColumnFlags_WidthStretch, 0.58f);
-            ImGui::TableNextRow();
-            ImGui::TableSetColumnIndex(0);
-        }
-        ImGui::PushTextWrapPos(0.0f); // the summary's lines wrap at its column, never clip
-        draw_space_unit_summary(w, id);
-        ImGui::PopTextWrapPos();
-        if (!orders)
-            return true;
-        if (table.on)
-            ImGui::TableSetColumnIndex(1);
-        else
-            ImGui::Separator();
-        draw_space_orders(w, ui, id, {id}, false);
-        return true;
-    }
-
-    // ── The fleet card: the army group element's frame with an orders column. ──
+    // ── The card: the army group element's frame with an orders column (BL-1794). A
+    // ship's own card, or a fleet of one, takes the same frame over its one ship
+    // (BL-1811; SELECTION.md § The space-unit element): its mark, its stat grid, its
+    // row and what it is fitted with, and the orders beside them. ──
+    const std::vector<entity_id> shown = fleet_v ? fleet : std::vector<entity_id>{id};
     const float avail    = ImGui::GetContentRegionAvail().x;
     const float total_h  = ImGui::GetContentRegionAvail().y;
     const float left_w   = avail * 0.12f;
@@ -1132,29 +1165,37 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
         dl->AddRectFilled(p, mx, IM_COL32(16, 18, 24, 255), 3.0f);
         const float r = std::max(ui::px(6.0f), std::min(left_w / 2.6f, total_h / 2.4f));
         icons::space_fleet_marker(dl, {(p.x + mx.x) * 0.5f, (p.y + mx.y) * 0.5f}, r,
-                                  static_cast<int>(w.space_units.at(lead).hull), palette::nation_colour(u->owner),
-                                  static_cast<int>(fleet.size()), moving);
+                                  static_cast<int>(w.space_units.at(shown.front()).hull),
+                                  palette::nation_colour(u->owner), static_cast<int>(shown.size()), moving);
         dl->AddRect(p, mx, IM_COL32(90, 90, 100, 255), 3.0f);
         ImGui::Dummy({left_w, total_h});
     }
     ImGui::SameLine();
 
-    // ── Item 2b: the fleet's stat grid - each stat the fleet's mean, its range beneath. ──
+    // ── Item 2b: the stat grid - each stat the fleet's mean, its range beneath (on a
+    // ship's own card, its own figures). ──
     {
         ImGui::BeginChild("##space_fleet_grid", {grid_w, total_h}, false, ImGuiWindowFlags_NoSavedSettings);
-        draw_stat_grid("space_fleet", space_fleet_stat_bands(w, fleet), ImGui::GetContentRegionAvail().x);
+        stat_bands bands = space_fleet_stat_bands(w, shown);
+        if (!fleet_v) // one ship: no range to read beneath its own figure
+            for (stat_band& band : bands)
+                for (stat_cell& c : band.cells)
+                    c.range.clear();
+        draw_stat_grid(fleet_v ? "space_fleet" : "space_ship", bands, ImGui::GetContentRegionAvail().x);
         ImGui::EndChild();
     }
     ImGui::SameLine();
 
     // ── Item 3: one row per ship, each with a tick box. A row's name is the door to
-    // that ship's card. Ticks only where an order could take them. ──
-    const bool ticks = orders && !moving;
-    const ImGuiTableFlags tf = ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY
-                             | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerV;
+    // that ship's card. Ticks only where an order could take them, and only on the
+    // fleet card: a ship's own card orders its one ship. ──
+    const bool ticks = fleet_v && orders && !moving;
     entity_id open = null_entity;
-    if (ImGui::BeginTable("##space_fleet_rows", ticks ? 6 : 5, tf, {rows_w, total_h}))
-    {
+    const auto draw_rows = [&](ImGuiTableFlags extra, ImVec2 size) {
+        const ImGuiTableFlags tf = ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp
+                                 | ImGuiTableFlags_BordersInnerV | extra;
+        if (!ImGui::BeginTable("##space_fleet_rows", ticks ? 6 : 5, tf, size))
+            return;
         ImGui::TableSetupScrollFreeze(0, 1);
         if (ticks)
             ImGui::TableSetupColumn("##tick", ImGuiTableColumnFlags_WidthFixed, frame_h);
@@ -1164,7 +1205,7 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
         ImGui::TableSetupColumn("Hull",       ImGuiTableColumnFlags_None, 1.0f);
         ImGui::TableSetupColumn("Cargo",      ImGuiTableColumnFlags_None, 1.0f);
         ImGui::TableHeadersRow();
-        for (const entity_id sid : fleet)
+        for (const entity_id sid : shown)
         {
             const space_unit& o = w.space_units.at(sid);
             const space_design_stats st = evaluate_space_design(o.hull, o.design);
@@ -1191,10 +1232,11 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
             }
             ImGui::TableSetColumnIndex(c0 + 0);
             if (ImGui::Selectable(space_hull_label(static_cast<int>(o.hull)), sid == id,
-                                  ticks ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_SpanAllColumns))
+                                  ticks ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_SpanAllColumns)
+                && fleet_v)
                 open = sid;
             last_centre(row.x, row.y);
-            if (ImGui::IsItemHovered())
+            if (fleet_v && ImGui::IsItemHovered())
                 ImGui::SetTooltip("Open this ship's card");
             ImGui::TableSetColumnIndex(c0 + 1);
             dv_cell_bar(space_unit_dv_remaining(o), st.dv_capacity);
@@ -1212,6 +1254,19 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
             f.ship_rows.push_back(row);
         }
         ImGui::EndTable();
+    };
+    if (fleet_v)
+        draw_rows(ImGuiTableFlags_ScrollY, {rows_w, total_h});
+    else
+    {
+        // A ship's own card: its row, then where it is and what it is fitted with.
+        ImGui::BeginChild("##space_ship_rows", {rows_w, total_h}, false, ImGuiWindowFlags_NoSavedSettings);
+        draw_rows(ImGuiTableFlags_None, {0.0f, 0.0f});
+        ImGui::Spacing();
+        ImGui::PushTextWrapPos(0.0f);
+        draw_space_unit_fit(w, id);
+        ImGui::PopTextWrapPos();
+        ImGui::EndChild();
     }
     if (open != null_entity)
     {
@@ -1222,17 +1277,12 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
     if (!orders)
         return true;
 
-    // ── Item 4: the orders column, on the ticked ships or the whole fleet. ──
+    // ── Item 4: the orders column, on the ticked ships, the whole fleet, or a ship's
+    // own card's one ship. ──
     ImGui::SameLine();
     ImGui::BeginChild("##space_fleet_orders", {0.0f, total_h}, false, ImGuiWindowFlags_NoSavedSettings);
-    std::vector<entity_id> subjects;
-    for (const entity_id s : fleet) // ascending, whatever the press order
-        if (std::find(f.ticks.begin(), f.ticks.end(), s) != f.ticks.end())
-            subjects.push_back(s);
-    const bool whole = subjects.empty() || subjects.size() == fleet.size();
-    if (subjects.empty())
-        subjects = fleet;
-    draw_space_orders(w, ui, id, subjects, whole);
+    const space_order_subjects os = space_order_subjects_of(w, ui, id);
+    draw_space_orders(w, ui, id, os.subjects, os.whole);
     ImGui::EndChild();
     return true;
 }
