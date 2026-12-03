@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*170 entries — 78 open, 92 resolved.*
+*171 entries — 79 open, 92 resolved.*
 
 ---
 
@@ -883,6 +883,13 @@ Over 16 seeds x 20 quarters the pass found a short army 31 times and laid 2 chai
 > **Recommendation:** Accept; read the urban shape in a 16-seed sweep before tuning the prices.
 
 *Files: `scripts/economy.lua`, `src/world/construction.cpp`, `src/world/corp_ai.cpp`, `src/world/city_names.cpp`*
+
+### NR-1309 — Rival roads may claim neutral ground, but no rival road ever aims there: widen to neutral extraction sites?
+*question · raised 2026-12-03 · from BL-1832 (rival road claim) lane, 2026-12-03*
+
+The claim now applies to every builder (place_road's player-only gate removed). Measured over 6 library seeds, 1-2 years live: 0 rival road lays onto neutral ground, 0 claims, world byte-identical. Cause: the rival road block aims only at extraction sites from rank_extraction_sites, which lists the nation's OWN ground, so a rival crossing never lands on a neutral tile. Generation lays roads by lay_road_edge, not place_road, so no claim fires there either.
+
+**Why it matters.** Your grant is in force but inert. Making it bite means admitting neutral extraction sites next to a rival's roaded ground into its road block (not its build candidates). The lane judged that a new reason to go somewhere - close to 'a crossing laid for the claim alone' - and did not build it. Yours to rule: leave inert, or widen; widening is a world-mover with its own measurement.
 
 ---
 

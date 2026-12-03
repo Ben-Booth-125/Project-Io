@@ -2865,6 +2865,16 @@
    "what": "With the moon at 148 provinces fully prospected by the fixture, the Lander card's site list pushed Confirm below the card's visible height (base_prospect_ui failed 2 rows: the press landed off the card). Confirm now draws above 'Prospected provinces to found on:' once a site is chosen.",
    "why_it_matters": "A layout move on a surface you have clicked before; overturn if you want it back under the list with a shorter list.",
    "resolution": "Ben, 2026-12-03: the calls in the review queue look good - stands as taken."
+  },
+  {
+   "id": "NR-1309",
+   "title": "Rival roads may claim neutral ground, but no rival road ever aims there: widen to neutral extraction sites?",
+   "raised": "2026-12-03",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1832 (rival road claim) lane, 2026-12-03",
+   "what": "The claim now applies to every builder (place_road's player-only gate removed). Measured over 6 library seeds, 1-2 years live: 0 rival road lays onto neutral ground, 0 claims, world byte-identical. Cause: the rival road block aims only at extraction sites from rank_extraction_sites, which lists the nation's OWN ground, so a rival crossing never lands on a neutral tile. Generation lays roads by lay_road_edge, not place_road, so no claim fires there either.",
+   "why_it_matters": "Your grant is in force but inert. Making it bite means admitting neutral extraction sites next to a rival's roaded ground into its road block (not its build candidates). The lane judged that a new reason to go somewhere - close to 'a crossing laid for the claim alone' - and did not build it. Yours to rule: leave inert, or widen; widening is a world-mover with its own measurement."
   }
  ]
 }
