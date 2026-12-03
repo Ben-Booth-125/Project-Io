@@ -734,6 +734,18 @@ it. The Space ledger's Stations view is an inventory whose rows select a station
 station incognito)). It is the same frame with the levers gone: owner, class, node and the visible
 module outlines only. Crew, stock and output are never shown.
 
+**The station stands in 3D in the locator** (Ben, 2026-12-03: *"We aren't using the bottom left
+map space, perhaps we could use this space for a 3D render of the space station?"*; BL-1810
+(station 3D render)). A station has no one tile, so the bottom-left tile (`LAYOUT.md` § The
+locator) draws the selected station as a small model instead of ground: its grid as low-poly
+blocks on their slots — the core a tall block in the centre slot, its top in the owner's colour;
+each fitted module a lower block; an empty slot a faint plate — struts joining neighbouring
+blocks, and a solar wing off each end of the core's row. It is seen from above at an angle and
+**turns slowly**, once a minute, flat-shaded under one light, the nearer faces covering the
+farther. A **rival's** station draws the same model with its modules as plain outlined blocks of
+one height — the module outlines the incognito element already shows, and nothing more. It is a
+view: it takes no input, and the grid in the element's left column stays where a slot is pressed.
+
 ### The space-unit element
 
 A press on a fleet mark (`../military/SPACE_FLEETS.md`: one nation's units at one node) selects its

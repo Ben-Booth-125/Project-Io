@@ -9,6 +9,8 @@
 #include "nav_pane.hpp"
 #include "presentation.hpp"
 #include "space_lenses.hpp" // BL-1796: the space rungs' lens answers
+#include "space_camera.hpp" // BL-1809: the one camera
+#include "space_globe.hpp"  // BL-1809: bodies drawn rendered
 
 #include <algorithm>
 #include <cmath>
@@ -137,12 +139,26 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         };
     };
 
+    // BL-1809 (space views depth): THE ONE CAMERA. Everything below is laid out on the
+    // flat plane `to_screen` maps to, then drawn and picked through this camera, its tilt
+    // following zoom. The minimap inset looks straight down.
+    const space_camera cam = make_space_camera(origin, size, zoom, !apply_view);
+    // A rendered body grows a little as the view closes on it (the square root of the
+    // zoom, up to 2.5x), so the closest zooms show a world, not a dot.
+    const float grow = apply_view ? std::clamp(std::sqrt(zoom), 1.0f, 2.5f) : 1.0f;
+
     auto body_radius = [&](entity_id id, bool is_anchor) -> float {
         const body_style s = style_for(w.bodies.at(id).type);
         // The anchor is enlarged so the local view reads as "zoomed in".
         const float mult  = is_anchor ? 2.0f : 1.0f;
         const float floor = is_anchor ? 6.0f : 2.0f;
-        return std::max(floor, s.base_radius * element_scale * mult);
+        return std::max(floor, s.base_radius * element_scale * mult) * grow;
+    };
+    // A body's flat point, its screen point through the camera, and its drawn radius there.
+    auto flat_of = [&](entity_id id, bool is_anchor) -> ImVec2 { return to_screen(local_pos(id, is_anchor)); };
+    auto screen_of = [&](entity_id id, bool is_anchor) -> ImVec2 { return cam.to_screen(flat_of(id, is_anchor)); };
+    auto drawn_radius = [&](entity_id id, bool is_anchor) -> float {
+        return body_radius(id, is_anchor) * cam.scale_at(flat_of(id, is_anchor));
     };
 
     const ImVec2 mouse = state.mouse.active
@@ -178,11 +194,43 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         f.days = day + ((frac >= 0.0 && frac <= 1.0) ? frac : 0.0);
         node_marks  = layout_circum_nodes(w, anchor, moons, radii, f);
         asset_marks = layout_circum_assets(w, node_marks);
+        transit_marks = layout_circum_transits(w, node_marks, asset_marks);
+        // BL-1609: fleets at and between the nodes, and the debris beside them.
+        fleet_marks  = layout_circum_fleets(w, node_marks);
+        debris_marks = layout_circum_debris(w, node_marks);
+
+        // BL-1809: everything was laid out on the flat plane (orbit points are plane
+        // maths); now through the camera, so what is drawn and pressed below agree.
+        project_circum_nodes(node_marks, cam);
+        for (circum_asset_mark& m : asset_marks)
+            m.pos = cam.to_screen(m.pos);
+        for (circum_transit_mark& s : transit_marks)
+        {
+            s.from   = cam.to_screen(s.from);
+            s.to     = cam.to_screen(s.to);
+            s.marker = cam.to_screen(s.marker);
+        }
+        for (circum_fleet_mark& fm : fleet_marks)
+        {
+            fm.pos  = cam.to_screen(fm.pos);
+            fm.from = cam.to_screen(fm.from);
+            fm.to   = cam.to_screen(fm.to);
+        }
+        for (circum_debris_mark& d : debris_marks)
+            d.pos = cam.to_screen(d.pos);
+
         state.circum_nodes_drawn.clear();
         for (const circum_node_mark& m : node_marks)
+        {
+            const ImVec2 foot = circum_node_foot(m, &cam);
+            const ImVec2 head = m.flat_ring_r > 0.0f
+                                    ? cam.to_screen({ m.flat_pos.x, m.flat_pos.y - m.flat_ring_r })
+                                    : m.pos;
             state.circum_nodes_drawn.push_back({ orbital_node_display_name(w, m.node), m.pos.x,
                                                  m.pos.y, m.ring_r, m.capacity,
-                                                 m.capacity - m.held, m.clamped });
+                                                 m.capacity - m.held, m.clamped, foot.x, foot.y,
+                                                 head.x, head.y });
+        }
         state.circum_assets_drawn.clear();
         for (const circum_asset_mark& m : asset_marks)
             state.circum_assets_drawn.push_back({ m.id, m.owner, m.station, m.in_transit,
@@ -190,13 +238,9 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
                                                   orbital_node_display_name(
                                                       w, node_marks[static_cast<std::size_t>(m.node_index)].node),
                                                   m.storm });
-        transit_marks = layout_circum_transits(w, node_marks, asset_marks);
         state.circum_transits_drawn.clear();
         for (const circum_transit_mark& s : transit_marks)
             state.circum_transits_drawn.push_back({ s.id, s.from.x, s.from.y, s.to.x, s.to.y, s.share });
-        // BL-1609: fleets at and between the nodes, and the debris beside them.
-        fleet_marks  = layout_circum_fleets(w, node_marks);
-        debris_marks = layout_circum_debris(w, node_marks);
         state.circum_fleets_drawn.clear();
         for (const circum_fleet_mark& f : fleet_marks)
             state.circum_fleets_drawn.push_back({ f.lead, f.owner, f.hull, f.count, f.in_transit,
@@ -228,10 +272,10 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
     for (entity_id id : moons)
     {
         const float r = w.bodies.at(id).orbital_radius_au * scale * zoom;
-        dl->AddCircle(to_screen({0.0f, 0.0f}), r, IM_COL32(38, 42, 52, 255), 0, 1.0f);
+        draw_space_ring(dl, cam, to_screen({0.0f, 0.0f}), r, IM_COL32(38, 42, 52, 255), 1.0f);
     }
     // Low and high orbit rings: under the bodies.
-    draw_circum_node_rings(dl, node_marks);
+    draw_circum_node_rings(dl, node_marks, &cam);
 
     // Draw the anchor first, then the moons on top. Each entry is (id, is_anchor).
     std::vector<std::pair<entity_id, bool>> draw_list;
@@ -250,8 +294,8 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         float best_d2 = std::numeric_limits<float>::max();
         for (const auto& [id, is_anchor] : draw_list)
         {
-            const float  radius = body_radius(id, is_anchor);
-            const ImVec2 pos    = to_screen(local_pos(id, is_anchor));
+            const float  radius = drawn_radius(id, is_anchor);
+            const ImVec2 pos    = screen_of(id, is_anchor);
             const float  dx = mouse.x - pos.x;
             const float  dy = mouse.y - pos.y;
             const float  d2 = dx * dx + dy * dy;
@@ -264,16 +308,49 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         }
     }
 
-    for (const auto& [id, is_anchor] : draw_list)
+    // BL-1809: the bodies drawn rendered - a lit globe each, turning once a game day, its
+    // brightness the player's prospected share (space_globe.hpp) - farthest first, so a moon
+    // passing in front of the anchor covers it. The light comes from the star.
+    globe_look look;
+    {
+        const double day  = static_cast<double>(w.current_day_tick);
+        const double frac = state.sim_now_days - day;
+        look.days = day + ((frac >= 0.0 && frac <= 1.0) ? frac : 0.0);
+        const body_component& ab = w.bodies.at(anchor);
+        look.light_x = -std::cos(ab.orbital_angle_rad);
+        look.light_y =  std::sin(ab.orbital_angle_rad);
+        if (ab.type == body_type::star || ab.orbital_radius_au <= 0.0f)
+            look.light_x = look.light_y = 0.0f;
+        look.tilt = cam.tilt;
+    }
+    std::vector<std::pair<entity_id, bool>> depth_order = draw_list;
+    std::stable_sort(depth_order.begin(), depth_order.end(), [&](const auto& a, const auto& b) {
+        return screen_of(a.first, a.second).y < screen_of(b.first, b.second).y;
+    });
+    if (apply_view)
+    {
+        state.circum_view_drawn = {};
+        state.circum_view_drawn.drawn    = true;
+        state.circum_view_drawn.zoom     = zoom;
+        state.circum_view_drawn.tilt_deg = cam.tilt_deg();
+        state.circum_view_drawn.cx       = cam.pivot.x;
+        state.circum_view_drawn.cy       = cam.pivot.y;
+        state.circum_view_drawn.min_dim  = min_dim;
+    }
+
+    for (const auto& [id, is_anchor] : depth_order)
     {
         const body_component& body = w.bodies.at(id);
-        const body_style style  = style_for(body.type);
-        const float      radius = body_radius(id, is_anchor);
-        const ImVec2     pos    = to_screen(local_pos(id, is_anchor));
+        const float      radius = drawn_radius(id, is_anchor);
+        const ImVec2     pos    = screen_of(id, is_anchor);
 
         const bool this_hovered = (id == hovered_body);
 
-        dl->AddCircleFilled(pos, radius, style.colour);
+        look.brightness = body_prospect_brightness(w, id);
+        draw_space_globe(dl, w, id, pos, radius, look);
+        if (apply_view)
+            state.circum_view_drawn.bodies.push_back({ id, body.name, pos.x, pos.y, radius,
+                                                       body_prospected_share(w, id), look.brightness });
 
         // Shared selection / hover / pinned ring (pinned: the watch list, BL-1603).
         draw_body_highlight(dl, pos, radius,
@@ -295,7 +372,7 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         std::vector<space_lens_body> lens_bodies;
         lens_bodies.reserve(draw_list.size());
         for (const auto& [id, is_anchor] : draw_list)
-            lens_bodies.push_back({ id, to_screen(local_pos(id, is_anchor)), body_radius(id, is_anchor) });
+            lens_bodies.push_back({ id, screen_of(id, is_anchor), drawn_radius(id, is_anchor) });
         state.space_lens_marks = draw_space_lens(dl, w, state, canvas_level::circumplanetary, lens_bodies,
                                                  node_marks, fleet_marks, origin, size);
     }
@@ -307,8 +384,8 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         for (const auto& [id, is_anchor] : draw_list)
         {
             const body_component& body = w.bodies.at(id);
-            const float  radius = body_radius(id, is_anchor);
-            const ImVec2 pos    = to_screen(local_pos(id, is_anchor));
+            const float  radius = drawn_radius(id, is_anchor);
+            const ImVec2 pos    = screen_of(id, is_anchor);
             const ImVec2 ts = ImGui::CalcTextSize(body.name.c_str());
             dl->AddText({pos.x - ts.x * 0.5f, pos.y + radius + 2.0f}, // fit-exempt: on-canvas label; panel/box sized from measured entries
                         IM_COL32(255, 255, 255, 255), body.name.c_str());
@@ -340,8 +417,8 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
             if (count == 0)
                 continue;
 
-            const float  radius = body_radius(id, is_anchor_body);
-            const ImVec2 pos    = to_screen(local_pos(id, is_anchor_body));
+            const float  radius = drawn_radius(id, is_anchor_body);
+            const ImVec2 pos    = screen_of(id, is_anchor_body);
             char buf[32];
             std::snprintf(buf, sizeof(buf), "%d", count);
             const ImVec2 ts  = ImGui::CalcTextSize(buf);
@@ -377,7 +454,7 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
 
     int hovered_node = -1;
     if (hovered_body == null_entity && hovered_asset < 0 && hovered_fleet < 0 && !node_marks.empty())
-        hovered_node = hit_circum_node(node_marks, mouse);
+        hovered_node = hit_circum_node(node_marks, mouse, &cam);
     if (hovered_node >= 0)
     {
         const circum_node_mark& m = node_marks[static_cast<std::size_t>(hovered_node)];
@@ -439,18 +516,32 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
 
         if (ImGui::IsMouseDown(ImGuiMouseButton_Middle))
         {
-            state.circum_pan_x += io.MouseDelta.x;
-            state.circum_pan_y += io.MouseDelta.y;
+            // BL-1809: the drag moves the plane under the cursor with it, through the camera.
+            ImVec2 a, b;
+            const ImVec2 prev = { mouse.x - io.MouseDelta.x, mouse.y - io.MouseDelta.y };
+            if (cam.unproject(mouse, a) && cam.unproject(prev, b))
+            {
+                state.circum_pan_x += a.x - b.x;
+                state.circum_pan_y += a.y - b.y;
+            }
         }
 
         if (io.MouseWheel != 0.0f)
         {
             const float new_zoom = std::clamp(zoom * std::pow(1.1f, io.MouseWheel), zoom_min, zoom_max);
-            // World point under the cursor, kept fixed across the zoom change.
-            const ImVec2 wp = { (mouse.x - view_origin.x) / zoom,
-                                (mouse.y - view_origin.y) / zoom };
-            state.circum_pan_x = mouse.x - wp.x * new_zoom - centre.x;
-            state.circum_pan_y = mouse.y - wp.y * new_zoom - centre.y;
+            // World point under the cursor, kept under it across the zoom change - and
+            // across the tilt the new zoom brings (the camera does not depend on the pan).
+            ImVec2 flat_now;
+            if (!cam.unproject(mouse, flat_now))
+                flat_now = mouse;
+            const ImVec2 wp = { (flat_now.x - view_origin.x) / zoom,
+                                (flat_now.y - view_origin.y) / zoom };
+            const space_camera next = make_space_camera(origin, size, new_zoom, false);
+            ImVec2 flat_next;
+            if (!next.unproject(mouse, flat_next))
+                flat_next = flat_now;
+            state.circum_pan_x = flat_next.x - wp.x * new_zoom - centre.x;
+            state.circum_pan_y = flat_next.y - wp.y * new_zoom - centre.y;
             state.circum_zoom  = new_zoom;
         }
     }

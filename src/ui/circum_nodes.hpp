@@ -3,6 +3,8 @@
 #include "world/orbital_graph.hpp"
 #include "world/world.hpp"
 
+#include "space_camera.hpp"
+
 #include <imgui.h>
 
 #include <string>
@@ -67,6 +69,11 @@ struct circum_node_mark
     /// ...and how far round it has advanced at the frame's date, radians
     /// counter-clockwise on screen (`circum_orbit_phase`).
     float        phase    = 0.0f;
+    /// BL-1809 (space views depth): where the mark lies on the FLAT plane, kept once
+    /// `project_circum_nodes` has moved `pos`, `pip_start` and `ring_r` to the screen.
+    ImVec2       flat_pos {0.0f, 0.0f};
+    float        flat_ring_r = 0.0f;
+    bool         projected   = false;
 };
 
 /// BL-1795: the radius, px, of the halo an L-point's assets and fleets ride
@@ -104,8 +111,19 @@ std::vector<circum_node_mark> layout_circum_nodes(const world& w, entity_id anch
                                                   const std::vector<float>& body_radius_px,
                                                   const circum_frame& f);
 
-/// The low and high orbit rings. Drawn under the bodies.
-void draw_circum_node_rings(ImDrawList* dl, const std::vector<circum_node_mark>& marks);
+/// BL-1809: move every mark through the camera - its centre and a ring's pip row to their
+/// projected points, a diamond's pips beside it at their own px, `ring_r` to the ring's
+/// radius at its centre's perspective scale. Lay everything that rides a node out FIRST:
+/// orbit points are flat-plane maths.
+void project_circum_nodes(std::vector<circum_node_mark>& marks, const space_camera& cam);
+
+/// The low and high orbit rings. Drawn under the bodies; through @p cam (its projected
+/// outline) once the marks are projected.
+void draw_circum_node_rings(ImDrawList* dl, const std::vector<circum_node_mark>& marks,
+                            const space_camera* cam = nullptr);
+
+/// The drawn ring's lowest screen point (a ring's "foot"); a diamond's centre.
+ImVec2 circum_node_foot(const circum_node_mark& m, const space_camera* cam);
 
 /// The L-point diamonds and every node's slot pips. Drawn over the rings and
 /// the bodies, under the labels. Constant pixel size at any zoom.
@@ -113,7 +131,8 @@ void draw_circum_node_marks(ImDrawList* dl, const std::vector<circum_node_mark>&
 
 /// The node under @p mouse, or −1. A diamond or a pip row wins over a ring;
 /// among equals the nearest wins, then the lower index.
-int hit_circum_node(const std::vector<circum_node_mark>& marks, ImVec2 mouse);
+int hit_circum_node(const std::vector<circum_node_mark>& marks, ImVec2 mouse,
+                    const space_camera* cam = nullptr);
 
 /// The shared hover card for a node: name, free slots, and the thrust cost and
 /// days from the player's home surface by `orbital_path`.

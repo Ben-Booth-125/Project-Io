@@ -53,6 +53,13 @@ public:
     /// The battle layer (§ 3): continuous gunfire at @p intensity (0 = none, 1 = full), faded
     /// in and out by the table's times. Not a cue: it never enters the voice cap or the merge.
     void set_battle(float intensity);
+    /// The engine bed (§ 3, BL-1814): the camera's distance, in canvas short edges, to the
+    /// nearest of the player's ships in transit on the space rung drawn; a negative or
+    /// non-finite distance (none, paused, another rung) silences it. The table maps the distance
+    /// to a level. Not a cue: outside the voice cap and the merge.
+    void set_engine_distance(float distance);
+    /// The engine bed's requested level (0..1) - what the last distance asked for, device or not.
+    float engine_level() const;
 
     /// Cues accepted since the last call (merged repeats excluded); clears the list.
     std::vector<std::string> take_fired();

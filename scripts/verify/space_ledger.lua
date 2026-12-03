@@ -309,4 +309,20 @@ if #l.pad_rows == 2 then
     verify.capture("space_ledger_prospecting_none")
 end
 
+-- BL-1810 (station 3D render): with the ledger closed, the selected station stands in the
+-- locator tile as a small turning model (SELECTION.md § The station element).
+verify.show_panel("space", false)
+verify.select_station(station_id)
+verify.mouse(-1, -1)
+verify.frames(3)
+local sm = verify.station_model()
+print(string.format("space_ledger: station model station=%d blocks=%d faces=%d turn=%.2f",
+    sm.station, sm.blocks, sm.faces, sm.turn))
+check(sm.station == station_id, "the locator draws the selected station's model")
+check(sm.blocks >= 2 and sm.faces >= sm.blocks * 2, "the model stands the core and its fitted modules as blocks")
+verify.capture("space_ledger_station_model")
+verify.frames(30)
+local sm2 = verify.station_model()
+check(math.abs(sm2.turn - sm.turn) > 1e-4, "the model turns from frame to frame")
+
 print("space_ledger: " .. (fails == 0 and "ALL PASS" or (fails .. " FAIL")))

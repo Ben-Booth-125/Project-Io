@@ -2532,6 +2532,9 @@ struct ui_state
         int         capacity = 0;
         int         free     = 0;
         bool        clamped  = false;   ///< A diamond held above the bottom strip.
+        /// BL-1809: a ring's drawn lowest point through the camera (a diamond: its centre).
+        float       foot_x = 0.0f, foot_y = 0.0f;
+        float       head_x = 0.0f, head_y = 0.0f; ///< ... and its highest point
     };
     std::vector<circum_node_drawn> circum_nodes_drawn;
     std::string                    circum_node_hovered; ///< Empty when none.
@@ -2584,6 +2587,30 @@ struct ui_state
     /// space rung last frame (primary view only; 0 when the lens has no answer
     /// there). A count, for `verify.space_lens()`; nothing else.
     int                      space_lens_marks = 0;
+
+    /// BL-1809 (space views depth): a space rung's camera and bodies as it LAST DREW
+    /// them (primary view only) - the camera's tilt at the zoom it drew at, the canvas
+    /// centre and short edge, and each body's screen centre, drawn radius, the
+    /// player's prospected share and the brightness drawn from it. For
+    /// `verify.space_view()` and the engine bed (SOUND.md § The engine bed); only
+    /// what the canvas draws.
+    struct space_body_drawn
+    {
+        entity_id   id = null_entity;
+        std::string name;
+        float       x = 0.0f, y = 0.0f, r = 0.0f;
+        float       share = 0.0f;
+        float       brightness = 1.0f;
+    };
+    struct space_view_drawn
+    {
+        bool  drawn = false;     ///< Drawn as the primary view last frame.
+        float zoom = 1.0f, tilt_deg = 0.0f;
+        float cx = 0.0f, cy = 0.0f, min_dim = 1.0f;
+        std::vector<space_body_drawn> bodies;
+    };
+    space_view_drawn solar_view_drawn;
+    space_view_drawn circum_view_drawn;
 
     /// BL-1609: each node's debris mark as drawn (`verify.circum_debris()`).
     struct debris_drawn

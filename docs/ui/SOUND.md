@@ -70,7 +70,21 @@ make no cue (Ben, 2026-11-22). A trade problem that needs the player reaches the
 | **Conflict** | war declared · the battle layer — continuous gunfire while the battle viewer is open on a live battle with time running (Ben, 2026-11-27); a battle's start and end make no cue of their own |
 | **Research** | research complete |
 | **Time** | pause · resume · speed change — **no per-tick sound** |
-| **Space** | launch · arrival in orbit or at a body |
+| **Space** | launch · arrival in orbit or at a body · the engine bed — continuous while the player's own ships move near the camera on a space rung (Ben, 2026-12-03) |
+
+**The engine bed (Ben, 2026-12-03; BL-1814 (space engine sound)).** On the Circumplanetary and
+Solar canvases a ship's move does not sound as a launch and an arrival. A quiet looped engine
+plays instead — a low unsteady roar with a breath of exhaust hiss, generated live — whose level
+follows **the camera's distance to the nearest of the player's own ships in transit** on the
+rung drawn. The camera stands over the canvas centre at a height of one canvas short edge over
+the zoom, so a ship's distance is `sqrt(lateral² + 1) / zoom` short edges, its lateral offset
+being its drawn distance from the centre over the short edge. The bed is full at 0.6 and nearer,
+silent at 1.6 and beyond, and eases between: closing on a moving ship brings it up, pulling away
+or zooming out lets it go. Silent when no such ship is near, when time is paused, at the menu,
+and on the Planetary canvas, where a ship's move keeps its launch and arrival. A satellite or
+station launch is not a ship and keeps its cues on every rung. It fades in and out over the
+table's times, sits in the event volume group, and is outside the voice cap and the merge window,
+as the battle layer is; `scripts/sounds.lua`'s `engine` table holds its sound and distances.
 
 **Alert tiers.** High: at war. Low: research not set. Every other alert is mid. **The low-runway
 alert is silent (Ben, 2026-11-25: "it's not useful"):** the header's runway figure already says it.
@@ -90,7 +104,7 @@ sounds its own cue. A press dragged off its control before release has already s
 
 **Density is the middle setting (Ben, 2026-11-22, 3 on a 1-5 scale).** Every press makes a
 sound, as does every event in the families above that is the player's own. Nothing sounds
-continuously save the battle layer (below), nothing sounds per unit or per tick, and no cue plays for something the player
+continuously save the battle layer (below) and the engine bed (above), nothing sounds per unit or per tick, and no cue plays for something the player
 can't act on.
 
 **The battle layer (Ben, 2026-11-27).** While the battle viewer is open on a live battle with
@@ -114,7 +128,8 @@ on them, a battle against their units — is a party event and sounds.
 ## 5. The camera — canvas only (Ben, 2026-11-22)
 
 A world event sounds only when its place is on the **active canvas**. There is no panning or
-distance fade: a cue is either heard or not, at full level.
+distance fade: a cue is either heard or not, at full level. The engine bed is the one sound
+whose level follows the camera (§ 3), and it is a bed, not a cue.
 
 - **Shell sounds are global.** UI presses, alerts and time controls always sound, wherever the
   camera is.
