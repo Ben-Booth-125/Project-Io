@@ -4765,9 +4765,51 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             row["capacity"] = n.capacity;
             row["free"]     = n.free;
             row["clamped"]  = n.clamped;
+            row["foot_x"]   = n.foot_x; // BL-1809: a ring's drawn lowest point, through the camera
+            row["foot_y"]   = n.foot_y;
+            row["head_x"]   = n.head_x;
+            row["head_y"]   = n.head_y;
             out[i++] = row;
         }
         return out;
+    });
+    // BL-1809 (space views depth): a space rung's camera and bodies as it LAST DREW
+    // them, primary view only - `rung` "solar" or "circum": whether it drew, its zoom,
+    // the camera's tilt (degrees from straight down), and each body's name, id, screen
+    // centre, drawn radius, the player's prospected share of its provinces and the
+    // brightness drawn from it. Only what the canvas draws (the space surfaces' grant).
+    v.set_function("space_view", [this](const std::string& rung, sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        const ui_state::space_view_drawn& d = rung == "solar" ? m_ui.solar_view_drawn : m_ui.circum_view_drawn;
+        sol::table out = lua.create_table();
+        out["drawn"]    = d.drawn;
+        out["zoom"]     = d.zoom;
+        out["tilt_deg"] = d.tilt_deg;
+        out["home"]     = static_cast<unsigned>(m_world.home_body);
+        sol::table bodies = lua.create_table();
+        int i = 1;
+        for (const auto& b : d.bodies)
+        {
+            sol::table row = lua.create_table();
+            row["id"]         = static_cast<unsigned>(b.id);
+            row["name"]       = b.name;
+            row["x"]          = b.x;
+            row["y"]          = b.y;
+            row["r"]          = b.r;
+            row["share"]      = b.share;
+            row["brightness"] = b.brightness;
+            bodies[i++] = row;
+        }
+        out["bodies"] = bodies;
+        return out;
+    });
+    // BL-1809: a STAGING call - set a space rung's zoom ("solar" or "circum") as the
+    // wheel would, so a check can read the camera at two zooms. The pan is left alone.
+    v.set_function("set_space_zoom", [this](const std::string& rung, float z) {
+        if (!std::isfinite(z) || z <= 0.0f)
+            return;
+        if (rung == "solar") m_ui.solar_zoom = z;
+        else                 m_ui.circum_zoom = z;
     });
     v.set_function("circum_node_hovered", [this]() -> std::string {
         return m_ui.circum_node_hovered;

@@ -1946,7 +1946,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The app is in-game.
 - The pointer is over the primary canvas, not the minimap inset or an ImGui panel.
 
-**Expected output.** The current rung's pan offset shifts so the world moves with the cursor. Pan state is per-rung — panning the Planetary surface does not move the Solar view. No selection, zoom, rung, lens, or sim-speed change; releasing the button simply stops the pan.
+**Expected output.** The current rung's pan offset shifts so the world moves with the cursor (on the tilted Solar and Circumplanetary rungs, the plane point under the cursor moves with it). Pan state is per-rung — panning the Planetary surface does not move the Solar view. No selection, zoom, rung, lens, or sim-speed change; releasing the button simply stops the pan.
 
 **Reason to select.** Reposition the viewport to look at a different part of the current rung without changing what is selected or how far in you are.
 
@@ -2074,7 +2074,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The pointer is over the primary canvas, not the minimap inset or an ImGui panel.
 - The current rung is not already at its zoom bound in that direction (zoom is clamped per rung).
 
-**Expected output.** The view zooms about the cursor (the point under the mouse stays fixed). On the Planetary rung the zoom lands on the next rung of the fixed x2 ladder and the baked ground reads that rung's level of the body's one master, final on arrival (every level is a downsample of the same 96 px/hex image, so detail does not change with zoom, only scale). The land is a 3D surface under a camera whose tilt follows the zoom, and a lens toggle never moves the map; fractional wheel deltas accumulate and a rung fires per whole notch, at most one rung per frame. The drawn zoom glides to the new rung over 0.18 s, holding the point under the cursor; the rung itself (the zoom state) changes at once, and under --verify the step is instant (BL-1653). On the Solar and Circumplanetary rungs zoom is continuous (x1.1 per notch). No selection or lens state changes.
+**Expected output.** The view zooms about the cursor (the point under the mouse stays fixed). On the Planetary rung the zoom lands on the next rung of the fixed x2 ladder and the baked ground reads that rung's level of the body's one master, final on arrival (every level is a downsample of the same 96 px/hex image, so detail does not change with zoom, only scale). The land is a 3D surface under a camera whose tilt follows the zoom, and a lens toggle never moves the map; fractional wheel deltas accumulate and a rung fires per whole notch, at most one rung per frame. The drawn zoom glides to the new rung over 0.18 s, holding the point under the cursor; the rung itself (the zoom state) changes at once, and under --verify the step is instant (BL-1653). On the Solar and Circumplanetary rungs zoom is continuous (x1.1 per notch), and those rungs too are drawn through a perspective camera whose tilt follows the zoom: straight down at zoom 0.35 and wider, 50 degrees from straight down at zoom 2.8 and closer (BL-1809); the plane point under the cursor stays under it across the zoom and the tilt it brings, and a rendered body grows with the square root of the zoom on Circumplanetary. No selection or lens state changes.
 
 **Reason to select.** Move closer to or further from a specific spot — cursor anchoring means you aim the zoom at the thing you are interested in.
 

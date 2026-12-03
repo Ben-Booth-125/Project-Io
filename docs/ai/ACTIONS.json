@@ -856,7 +856,7 @@
     "The app is in-game.",
     "The pointer is over the primary canvas, not the minimap inset or an ImGui panel."
    ],
-   "expected_output": "The current rung's pan offset shifts so the world moves with the cursor. Pan state is per-rung — panning the Planetary surface does not move the Solar view. No selection, zoom, rung, lens, or sim-speed change; releasing the button simply stops the pan.",
+   "expected_output": "The current rung's pan offset shifts so the world moves with the cursor (on the tilted Solar and Circumplanetary rungs, the plane point under the cursor moves with it). Pan state is per-rung — panning the Planetary surface does not move the Solar view. No selection, zoom, rung, lens, or sim-speed change; releasing the button simply stops the pan.",
    "reason_to_select": "Reposition the viewport to look at a different part of the current rung without changing what is selected or how far in you are."
   },
   {
@@ -1005,7 +1005,7 @@
     "The pointer is over the primary canvas, not the minimap inset or an ImGui panel.",
     "The current rung is not already at its zoom bound in that direction (zoom is clamped per rung)."
    ],
-   "expected_output": "The view zooms about the cursor (the point under the mouse stays fixed). On the Planetary rung the zoom lands on the next rung of the fixed x2 ladder and the baked ground reads that rung's level of the body's one master, final on arrival (every level is a downsample of the same 96 px/hex image, so detail does not change with zoom, only scale). The land is a 3D surface under a camera whose tilt follows the zoom, and a lens toggle never moves the map; fractional wheel deltas accumulate and a rung fires per whole notch, at most one rung per frame. The drawn zoom glides to the new rung over 0.18 s, holding the point under the cursor; the rung itself (the zoom state) changes at once, and under --verify the step is instant (BL-1653). On the Solar and Circumplanetary rungs zoom is continuous (x1.1 per notch). No selection or lens state changes.",
+   "expected_output": "The view zooms about the cursor (the point under the mouse stays fixed). On the Planetary rung the zoom lands on the next rung of the fixed x2 ladder and the baked ground reads that rung's level of the body's one master, final on arrival (every level is a downsample of the same 96 px/hex image, so detail does not change with zoom, only scale). The land is a 3D surface under a camera whose tilt follows the zoom, and a lens toggle never moves the map; fractional wheel deltas accumulate and a rung fires per whole notch, at most one rung per frame. The drawn zoom glides to the new rung over 0.18 s, holding the point under the cursor; the rung itself (the zoom state) changes at once, and under --verify the step is instant (BL-1653). On the Solar and Circumplanetary rungs zoom is continuous (x1.1 per notch), and those rungs too are drawn through a perspective camera whose tilt follows the zoom: straight down at zoom 0.35 and wider, 50 degrees from straight down at zoom 2.8 and closer (BL-1809); the plane point under the cursor stays under it across the zoom and the tilt it brings, and a rendered body grows with the square root of the zoom on Circumplanetary. No selection or lens state changes.",
    "reason_to_select": "Move closer to or further from a specific spot — cursor anchoring means you aim the zoom at the thing you are interested in."
   },
   {
@@ -2140,18 +2140,18 @@
    "reason_to_select": "To start play on chosen settings without walking the wizard's rounds; the seat is still chosen."
   },
   {
-  "id": "chrome.menu_system_size",
-  "family": "chrome",
-  "surface": "Main menu, New World section, the System size row above New Game",
-  "press": "Click Compact, Standard or Expansive.",
-  "args": [],
-  "preconditions": [
-   "App is on the main menu screen."
-  ],
-  "expected_output": "Selects the system size the next New Game builds (Standard is selected when the menu opens; PLANETOLOGY.md section The system's size). Compact is the reference system (5 bodies, 4 with ground); Standard adds a cold outer rock and its moon, two more notable asteroids and a gas giant with two landable moons (12 bodies, 10 with ground); Expansive adds two more asteroids, a second gas giant with three moons and an ice giant with one (20 bodies, 16 with ground). The hover names each preset's body count. The preset fixes how many bodies of each class there are; the seed rolls what they are. Gas and ice giants are orbit-only: they carry orbits, slots and moons, and no ground.",
-  "reason_to_select": "A larger system gives more ground and more of space to reach for a longer campaign, at the cost of generation time; Compact is the quickest world."
- },
- {
+   "id": "chrome.menu_system_size",
+   "family": "chrome",
+   "surface": "Main menu, New World section, the System size row above New Game",
+   "press": "Click Compact, Standard or Expansive.",
+   "args": [],
+   "preconditions": [
+    "App is on the main menu screen."
+   ],
+   "expected_output": "Selects the system size the next New Game builds (Standard is selected when the menu opens; PLANETOLOGY.md section The system's size). Compact is the reference system (5 bodies, 4 with ground); Standard adds a cold outer rock and its moon, two more notable asteroids and a gas giant with two landable moons (12 bodies, 10 with ground); Expansive adds two more asteroids, a second gas giant with three moons and an ice giant with one (20 bodies, 16 with ground). The hover names each preset's body count. The preset fixes how many bodies of each class there are; the seed rolls what they are. Gas and ice giants are orbit-only: they carry orbits, slots and moons, and no ground.",
+   "reason_to_select": "A larger system gives more ground and more of space to reach for a longer campaign, at the cost of generation time; Compact is the quickest world."
+  },
+  {
    "id": "chrome.menu_load",
    "family": "chrome",
    "surface": "Main menu, primary button column, between New Game and Quit",

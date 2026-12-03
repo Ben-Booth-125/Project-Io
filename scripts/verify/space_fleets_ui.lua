@@ -158,9 +158,9 @@ do
     verify.expect(own ~= nil and high ~= nil and own.ring_r > 0 and high.ring_r > 0,
         "the fleet's low orbit and its body's high orbit are drawn as rings")
     if own ~= nil and high ~= nil then
-        verify.hover(own.x, own.y + own.ring_r, 2)
+        verify.hover(own.foot_x, own.foot_y, 2)
         print("space_fleets_ui: hovering " .. verify.circum_node_hovered() .. " for a right-click")
-        verify.click(own.x, own.y + own.ring_r, "right")
+        verify.click(own.foot_x, own.foot_y, "right")
         verify.frames(2)
         card = verify.fleet_card()
         print("space_fleets_ui: right-click on its own node: '" .. (card.right_click_refusal or "") .. "'")
@@ -176,9 +176,9 @@ do
         end
         local before = 0
         for _, f in ipairs(verify.circum_fleets()) do if f.in_transit then before = before + 1 end end
-        verify.hover(high.x, high.y + high.ring_r, 2)
+        verify.hover(high.foot_x, high.foot_y, 2)
         print("space_fleets_ui: hovering " .. verify.circum_node_hovered() .. " for a right-click")
-        verify.click(high.x, high.y + high.ring_r, "right")
+        verify.click(high.foot_x, high.foot_y, "right")
         verify.frames(3)
         card = verify.fleet_card()
         local after_rc = 0

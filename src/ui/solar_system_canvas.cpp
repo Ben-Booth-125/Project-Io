@@ -5,6 +5,8 @@
 #include "icons.hpp"
 #include "presentation.hpp"
 #include "space_lenses.hpp" // BL-1796: the space rungs' lens answers
+#include "space_camera.hpp" // BL-1809: the one camera
+#include "space_globe.hpp"  // BL-1809: bodies drawn rendered
 
 #include <algorithm>
 #include <cmath>
@@ -110,6 +112,17 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         };
     };
 
+    // BL-1809 (space views depth): THE ONE CAMERA. The layout above is the flat orbital
+    // plane; every position is drawn and picked through this camera, its tilt following
+    // zoom. The minimap inset looks straight down.
+    const space_camera cam = make_space_camera(origin, size, zoom, !apply_view);
+    auto flat_of   = [&](entity_id id) -> ImVec2 { return to_screen(body_world(id, body_world)); };
+    auto screen_of = [&](entity_id id) -> ImVec2 { return cam.to_screen(flat_of(id)); };
+    auto drawn_r   = [&](entity_id id) -> float {
+        const float base = std::max(2.0f, style_for(w.bodies.at(id).type).base_radius * element_scale);
+        return base * cam.scale_at(flat_of(id));
+    };
+
     // Orbital rings first, so bodies and labels draw on top of them. Star-orbit
     // bodies ring the centre; moons ring their parent's current position. The
     // star itself has no orbit, so it contributes no ring.
@@ -121,8 +134,8 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
             (body.parent != null_entity && w.bodies.count(body.parent))
                 ? body_world(body.parent, body_world)
                 : ImVec2{0.0f, 0.0f};
-        dl->AddCircle(to_screen(ring_world_centre), body.orbital_radius_au * scale * zoom,
-                      IM_COL32(38, 42, 52, 255), 0, 1.0f);
+        draw_space_ring(dl, cam, to_screen(ring_world_centre), body.orbital_radius_au * scale * zoom,
+                        IM_COL32(38, 42, 52, 255), 1.0f);
     }
 
     // Asteroid belt — a thick, translucent textured band between two orbital
@@ -136,11 +149,26 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         const ImVec2 bc       = to_screen({0.0f, 0.0f}); // system centre
         const float  inner_px = w.belt.inner_radius_au * scale * zoom;
         const float  outer_px = w.belt.outer_radius_au * scale * zoom;
-        const float  mid_px   = (inner_px + outer_px) * 0.5f;
-        const float  band_px  = outer_px - inner_px;
-
-        // Translucent band fill via a thick ring stroke.
-        dl->AddCircle(bc, mid_px, IM_COL32(150, 130, 95, 38), 128, band_px);
+        // Translucent band fill: the annulus as quads on the plane, through the camera
+        // (BL-1809), so it tilts with the orbits.
+        {
+            constexpr int n = 128;
+            for (int i = 0; i < n; ++i)
+            {
+                const float a0 = 6.2831853f * static_cast<float>(i) / n;
+                const float a1 = 6.2831853f * static_cast<float>(i + 1) / n;
+                ImVec2 q[4];
+                const ImVec2 fl[4] = { { bc.x + std::cos(a0) * inner_px, bc.y - std::sin(a0) * inner_px },
+                                       { bc.x + std::cos(a0) * outer_px, bc.y - std::sin(a0) * outer_px },
+                                       { bc.x + std::cos(a1) * outer_px, bc.y - std::sin(a1) * outer_px },
+                                       { bc.x + std::cos(a1) * inner_px, bc.y - std::sin(a1) * inner_px } };
+                bool ok = true;
+                for (int k = 0; k < 4 && ok; ++k)
+                    ok = cam.project(fl[k], q[k]);
+                if (ok)
+                    dl->AddQuadFilled(q[0], q[1], q[2], q[3], IM_COL32(150, 130, 95, 38));
+            }
+        }
 
         std::mt19937 rng(0xA57E0u);
         std::uniform_real_distribution<float> ang(0.0f, 6.2831853f);
@@ -151,7 +179,7 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         {
             const float  a  = ang(rng);
             const float  rr = rad(rng) * scale * zoom;
-            const ImVec2 p  = { bc.x + std::cos(a) * rr, bc.y - std::sin(a) * rr };
+            const ImVec2 p  = cam.to_screen({ bc.x + std::cos(a) * rr, bc.y - std::sin(a) * rr });
             const int    alpha = 70 + static_cast<int>(bright(rng) * 110.0f);
             dl->AddCircleFilled(p, 1.0f, IM_COL32(180, 160, 120, alpha), 4);
         }
@@ -188,8 +216,8 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
             const body_component& body = w.bodies.at(id);
             if (body.type == body_type::star)
                 continue;
-            placed[id] = { to_screen(body_world(id, body_world)),
-                           std::max(2.0f, style_for(body.type).base_radius * element_scale) };
+            placed[id] = { screen_of(id),
+                           drawn_r(id) };
         }
         fleet_marks = layout_solar_fleets(w, placed);
         state.solar_fleets_drawn.clear();
@@ -211,9 +239,8 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         float best_d2 = std::numeric_limits<float>::max();
         for (entity_id id : body_ids)
         {
-            const body_component& body = w.bodies.at(id);
-            const float radius = std::max(2.0f, style_for(body.type).base_radius * element_scale);
-            const ImVec2 pos = to_screen(body_world(id, body_world));
+            const float radius = drawn_r(id);
+            const ImVec2 pos = screen_of(id);
             const float dx = mouse.x - pos.x;
             const float dy = mouse.y - pos.y;
             const float d2 = dx * dx + dy * dy;
@@ -226,13 +253,36 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         }
     }
 
-    for (entity_id id : body_ids)
+    // BL-1809: bodies drawn rendered, farthest first (a nearer body covers a farther one).
+    // The star lights each from the system centre; the globes turn once a game day.
+    globe_look look;
+    {
+        const double day  = static_cast<double>(w.current_day_tick);
+        const double frac = state.sim_now_days - day;
+        look.days = day + ((frac >= 0.0 && frac <= 1.0) ? frac : 0.0);
+        look.tilt = cam.tilt;
+    }
+    std::vector<entity_id> depth_order = body_ids;
+    std::stable_sort(depth_order.begin(), depth_order.end(),
+                     [&](entity_id a, entity_id b) { return screen_of(a).y < screen_of(b).y; });
+    const ImVec2 sun_flat = to_screen({ 0.0f, 0.0f });
+    if (apply_view)
+    {
+        state.solar_view_drawn = {};
+        state.solar_view_drawn.drawn    = true;
+        state.solar_view_drawn.zoom     = zoom;
+        state.solar_view_drawn.tilt_deg = cam.tilt_deg();
+        state.solar_view_drawn.cx       = cam.pivot.x;
+        state.solar_view_drawn.cy       = cam.pivot.y;
+        state.solar_view_drawn.min_dim  = min_dim;
+    }
+
+    for (entity_id id : depth_order)
     {
         const body_component& body = w.bodies.at(id);
-        const body_style style = style_for(body.type);
-        const float radius = std::max(2.0f, style.base_radius * element_scale);
+        const float radius = drawn_r(id);
 
-        const ImVec2 pos = to_screen(body_world(id, body_world));
+        const ImVec2 pos = screen_of(id);
 
         const bool this_hovered = (id == hovered_body);
 
@@ -261,13 +311,20 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
             dl->AddCircle(pos, hr, palette::corp_colour(0), 0, 2.0f);
         }
 
-        dl->AddCircleFilled(pos, radius, palette::dim_rgb(style.colour, fog_bright));
-
-        // Activity-fog shadow wash (BL-150): a translucent dark disc cast over the
-        // dimmest tiers (unknown, stale), slightly larger than the body so it reads
-        // as a shadow the body sits within. The lit tiers carry brightness alone.
-        if (fog_shadow > 0)
-            dl->AddCircleFilled(pos, radius + 1.0f, IM_COL32(8, 10, 16, fog_shadow));
+        // BL-1809: the body rendered, its brightness the player's prospected share of its
+        // provinces (Ben, 2026-12-03) - that rule, not the activity fog, sets how bright
+        // the body draws; the fog keeps its badge and dims the label. Lit from the star.
+        {
+            const ImVec2 fp = flat_of(id);
+            look.light_x    = sun_flat.x - fp.x;
+            look.light_y    = sun_flat.y - fp.y;
+            look.brightness = body_prospect_brightness(w, id);
+            draw_space_globe(dl, w, id, pos, radius, look);
+            if (apply_view)
+                state.solar_view_drawn.bodies.push_back({ id, body.name, pos.x, pos.y, radius,
+                                                          body_prospected_share(w, id), look.brightness });
+        }
+        (void)fog_shadow;
 
         // Shared selection / hover / pinned ring. Pinning is not yet wired, so
         // pinned is always false here.
@@ -353,8 +410,8 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
             if (w.bodies.find(r.body_a) == w.bodies.end() ||
                 w.bodies.find(r.body_b) == w.bodies.end())
                 continue;
-            const ImVec2 pa = to_screen(body_world(r.body_a, body_world));
-            const ImVec2 pb = to_screen(body_world(r.body_b, body_world));
+            const ImVec2 pa = screen_of(r.body_a);
+            const ImVec2 pb = screen_of(r.body_b);
             const bool fresh = (w.current_day_tick - r.last_tick) <= route_fresh_ticks_default;
             const ImU32 col  = fresh ? palette::activity_corridor : IM_COL32(140, 142, 150, 80);
             dl->AddLine(pa, pb, col, fresh ? 2.0f : 1.5f);
@@ -382,8 +439,8 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
             const auto db = w.bodies.find(dst_body);
             if (sb == w.bodies.end() || db == w.bodies.end())
                 continue;
-            const ImVec2 pos_a = to_screen(body_world(src_body, body_world));
-            const ImVec2 pos_b = to_screen(body_world(dst_body, body_world));
+            const ImVec2 pos_a = screen_of(src_body);
+            const ImVec2 pos_b = screen_of(dst_body);
             dl->AddLine(pos_a, pos_b, supply_col, 2.0f);
         }
     }
@@ -399,8 +456,8 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
             const body_component& body = w.bodies.at(id);
             if (body.type == body_type::star)
                 continue;
-            lens_bodies.push_back({ id, to_screen(body_world(id, body_world)),
-                                    std::max(2.0f, style_for(body.type).base_radius * element_scale) });
+            lens_bodies.push_back({ id, screen_of(id),
+                                    drawn_r(id) });
         }
         state.space_lens_marks = draw_space_lens(dl, w, state, canvas_level::solar, lens_bodies, {},
                                                  fleet_marks, origin, size);
@@ -489,19 +546,33 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
 
         if (ImGui::IsMouseDown(ImGuiMouseButton_Middle))
         {
-            state.solar_pan_x += io.MouseDelta.x;
-            state.solar_pan_y += io.MouseDelta.y;
+            // BL-1809: the drag moves the plane under the cursor with it, through the camera.
+            ImVec2 a, b;
+            const ImVec2 prev = { mouse.x - io.MouseDelta.x, mouse.y - io.MouseDelta.y };
+            if (cam.unproject(mouse, a) && cam.unproject(prev, b))
+            {
+                state.solar_pan_x += a.x - b.x;
+                state.solar_pan_y += a.y - b.y;
+            }
         }
 
         if (io.MouseWheel != 0.0f)
         {
             // Same bounds as the zoom slider (min frames 50 AU; max is the 20x cap).
             const float new_zoom = std::clamp(zoom * std::pow(1.1f, io.MouseWheel), zoom_min, zoom_max);
-            // World point under the cursor, kept fixed across the zoom change.
-            const ImVec2 wp = { (mouse.x - view_origin.x) / zoom,
-                                (mouse.y - view_origin.y) / zoom };
-            state.solar_pan_x = mouse.x - wp.x * new_zoom - centre.x;
-            state.solar_pan_y = mouse.y - wp.y * new_zoom - centre.y;
+            // World point under the cursor, kept under it across the zoom change and the
+            // tilt the new zoom brings (the camera does not depend on the pan).
+            ImVec2 flat_now;
+            if (!cam.unproject(mouse, flat_now))
+                flat_now = mouse;
+            const ImVec2 wp = { (flat_now.x - view_origin.x) / zoom,
+                                (flat_now.y - view_origin.y) / zoom };
+            const space_camera next = make_space_camera(origin, size, new_zoom, false);
+            ImVec2 flat_next;
+            if (!next.unproject(mouse, flat_next))
+                flat_next = flat_now;
+            state.solar_pan_x = flat_next.x - wp.x * new_zoom - centre.x;
+            state.solar_pan_y = flat_next.y - wp.y * new_zoom - centre.y;
             state.solar_zoom  = new_zoom;
         }
     }

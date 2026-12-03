@@ -5,7 +5,8 @@
 > the terrain under it · whether a hex grid is ever on screen and what the grid
 > serves instead · how an installation, a settlement, a mountain and a river appear
 > if not as a glyph or a stroke · what moves, what changes with zoom, how sharp each
-> rung is held, and how the result is checked.
+> rung is held, and how the result is checked · how the space rungs' camera, globes,
+> turning and brightness work.
 > **Not here:** what the canvas communicates above the ground (PLANETARY) · the
 > ladder and the shared state (CANVASES) · the unsettled style exploration
 > (design/GLOBAL_STYLE_SHEET).
@@ -1093,8 +1094,62 @@ view; tile height ×4 canonical units; bumps at twice the detail layer's; the su
 40° from the north-west; a full shadow darkening by half. Calibration, tuned by eye.
 ---
 
+## The space rungs in 3D (Ben, 2026-12-03)
+
+Ruled in the space playtest's third round (BL-1809 (space views depth)): the Circumplanetary
+and Solar canvases become 3D, in the Planetary idiom. CIRCUMPLANETARY.md and SOLAR.md hold what
+each rung draws; this section holds the mechanism both share.
+
+- **One camera over the orbital plane.** Each rung lays its bodies, orbit rings, nodes and
+  marks out on a flat plane - the orbital plane, in the px the rung's pan and zoom give - and a
+  perspective camera looks at the canvas centre down onto it, north up, never turning (a 35°
+  field of view). **Its tilt follows zoom**, as § The camera's does on Planetary: straight down
+  at a rung zoom of 0.35 and wider, rising on a log scale to 50° from straight down at zoom 2.8
+  and closer - the same eightfold span. Its distance makes one plane px one screen px at the
+  canvas centre when it looks straight down, so a zoom frames what it framed before. The
+  minimap inset looks straight down.
+- **Everything is projected through it, and picked through it** - the one-camera rule of the
+  3D ground. Orbit rings, the belt and a body's node rings draw as their projected outlines;
+  bodies, diamonds, slot pips, assets, fleets, debris, badges and labels stand **upright** at
+  their projected centres, a constant screen size save a body's own perspective scale. Every
+  hit test measures against what was drawn: a ring against its projected outline, a mark
+  against its projected centre. Orbit motion is laid out on the plane first, so a mark riding a
+  ring sits on the ring drawn. The wheel keeps the plane point under the cursor under it across
+  the zoom and the tilt the zoom brings; a middle-drag moves the plane under the cursor with it.
+- **Each body is drawn rendered**: a lit sphere carrying its own surface. A gridded body's
+  surface is its tiles' terrain colours on an equirectangular map - the player's **mapped**
+  ground only; unmapped ground, and a body nothing has mapped, wear the body type's own seeded
+  ground. A gas or ice giant (no grid) wears seeded latitude bands. The star is emissive, under
+  a soft corona. A body with air carries a thin lit rim of it. The light comes from the star:
+  on Solar from the system centre, on Circumplanetary along the anchor's line to the star, so
+  the lit side and the terminator read the system's geometry. The globe's pole stands upright
+  on screen, leaning toward the eye by about 22° whatever the plane's tilt, so it always reads
+  as a turning world, never as a disc spun about its pole.
+- **A body turns with game time: one turn a game day** (Ben, 2026-12-03), from a start fixed by
+  the body. Moons turn too. The turn is a pure function of the sim date the rung draws at, so a
+  capture is repeatable.
+- **Brightness follows the prospected share** (Ben, 2026-12-03): a body draws at
+  `0.25 + 0.75 x` the player's prospected share of its provinces - a 25% floor for a body no
+  province of which is prospected, full when every one is. The home world is full. The star and
+  the giants, with no ground to prospect, draw full. On Solar this rule, not the activity fog,
+  sets how bright a body draws; the fog keeps its badge and dims the label (DISCOVERY.md).
+- **A rendered body grows a little as the view closes on it** on Circumplanetary - the square
+  root of the zoom, up to 2.5x - so the closest zooms show a world, not a dot; its node rings
+  clear it as before.
+- **How it is drawn.** Each globe is shaded into a small texture per body (its size the drawn
+  diameter, at most 256 px), re-shaded only when its size, turn, light or brightness has moved;
+  the camera is plain arithmetic. Both run on any renderer, so `--verify` captures exactly what
+  play draws. With no renderer to hold a texture, a body falls back to a flat disc of its
+  surface's mean colour at the same brightness.
+- **Nothing in world/\* reads any of it.**
+
+---
+
 ## Verification
 
+- **Space rungs:** `scripts/verify/space_depth.lua` - every drawn body's brightness against its
+  prospected share, the camera's tilt at three zooms on each rung, and a right-click move
+  picked through the steeper camera.
 - **Visual:** `scripts/verify/ground_bake.lua` (verifier-visual) — baked ground at
   play zoom and far zoom, the grade pass on/off, a river course, an installation
   stamp, selection hex on terrain, an animation overlay frame advanced via the

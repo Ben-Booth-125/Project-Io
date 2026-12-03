@@ -210,13 +210,47 @@ std::vector<circum_node_mark> layout_circum_nodes(const world& w, entity_id anch
     return out;
 }
 
-void draw_circum_node_rings(ImDrawList* dl, const std::vector<circum_node_mark>& marks)
+void project_circum_nodes(std::vector<circum_node_mark>& marks, const space_camera& cam)
+{
+    for (circum_node_mark& m : marks)
+    {
+        if (m.projected)
+            continue;
+        m.flat_pos    = m.pos;
+        m.flat_ring_r = m.ring_r;
+        float  s = 1.0f;
+        ImVec2 p = m.pos;
+        if (!cam.project(m.pos, p, &s))
+            s = 1.0f;
+        if (m.ring_r > 0.0f)
+        {
+            m.pip_start = cam.to_screen(m.pip_start);
+            m.ring_r    = m.ring_r * s;
+        }
+        else
+            m.pip_start = { p.x + (m.pip_start.x - m.pos.x), p.y + (m.pip_start.y - m.pos.y) };
+        m.pos       = p;
+        m.projected = true;
+    }
+}
+
+void draw_circum_node_rings(ImDrawList* dl, const std::vector<circum_node_mark>& marks, const space_camera* cam)
 {
     for (const circum_node_mark& m : marks)
-        if (m.ring_r > 0.0f)
-            dl->AddCircle(m.pos, m.ring_r,
-                          m.node.kind == orbital_node_kind::low_orbit ? k_ring_low : k_ring_high,
-                          0, 1.0f);
+    {
+        const ImU32 c = m.node.kind == orbital_node_kind::low_orbit ? k_ring_low : k_ring_high;
+        if (cam && m.projected && m.flat_ring_r > 0.0f)
+            draw_space_ring(dl, *cam, m.flat_pos, m.flat_ring_r, c, 1.0f);
+        else if (m.ring_r > 0.0f)
+            dl->AddCircle(m.pos, m.ring_r, c, 0, 1.0f);
+    }
+}
+
+ImVec2 circum_node_foot(const circum_node_mark& m, const space_camera* cam)
+{
+    if (cam && m.projected && m.flat_ring_r > 0.0f)
+        return cam->to_screen({ m.flat_pos.x, m.flat_pos.y + m.flat_ring_r });
+    return { m.pos.x, m.pos.y + m.ring_r };
 }
 
 void draw_circum_node_marks(ImDrawList* dl, const std::vector<circum_node_mark>& marks)
@@ -250,7 +284,7 @@ void draw_circum_node_marks(ImDrawList* dl, const std::vector<circum_node_mark>&
     }
 }
 
-int hit_circum_node(const std::vector<circum_node_mark>& marks, ImVec2 mouse)
+int hit_circum_node(const std::vector<circum_node_mark>& marks, ImVec2 mouse, const space_camera* cam)
 {
     int   best      = -1;
     int   best_tier = 2; // 0 diamond / pip row, 1 ring
@@ -280,6 +314,13 @@ int hit_circum_node(const std::vector<circum_node_mark>& marks, ImVec2 mouse)
         if (m.ring_r <= 0.0f)
         {
             if (dc <= k_diamond_hit && (tier > 0 || dc < d)) { tier = 0; d = dc; }
+        }
+        else if (tier > 1 && cam && m.projected && m.flat_ring_r > 0.0f)
+        {
+            // BL-1809: the projected outline's nearest point, measured on the screen.
+            const ImVec2 q   = space_ring_nearest(*cam, m.flat_pos, m.flat_ring_r, mouse);
+            const float  off = std::sqrt((mouse.x - q.x) * (mouse.x - q.x) + (mouse.y - q.y) * (mouse.y - q.y));
+            if (off <= k_ring_hit) { tier = 1; d = off; }
         }
         else if (tier > 1)
         {

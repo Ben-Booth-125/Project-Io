@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**105 surfaces** — 6 settled, 99 awaiting Ben's wording.
+**106 surfaces** — 6 settled, 100 awaiting Ben's wording.
 
 ---
 
@@ -609,6 +609,14 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 **Because:** Ben, 2026-12-02: 'Map lenses need a rework, I can't see any noticeable change clicking on them.' The space strips carried lenses whose drawing was a badge, a strip at one edge, or nothing at all (Reach and Supply-routes drew nothing on Solar), so a press looked dead and the strip taught the player that lenses do not work in space. Each lens is re-asked its question at this grain and drawn where the answer lives - on the bodies and nodes themselves - so pressing it changes the canvas at a glance, and a caption names what is drawn or says honestly that there is nothing yet, so a press is never silent. Reach becomes comms coverage in space because coverage is the reach question there (SPACE_ASSETS.md § Comms coverage), and the always-on corridors already show the trade network there. A lens with no answer on a rung leaves that rung's strip, so the strip only offers presses that do something (LENSES.md § The space rungs' answers).
 
 *Demanded by BL-1796 (space lenses rework) · `src/ui/space_lenses.hpp`, `src/ui/space_lenses.cpp`, `src/ui/circumplanetary_canvas.cpp`, `src/ui/solar_system_canvas.cpp`, `src/ui/overlay.cpp` · id `space_lenses`*
+
+### The Circumplanetary and Solar rungs in 3D: one perspective camera over the orbital plane whose tilt follows zoom, and every body drawn as a rendered globe - its own surface, lit from the star, turning once a game day - at a brightness that is the player's prospected share of its provinces (25% floor, the home world full)
+
+**Answers:** Which bodies here do I actually know, and where is everything in space relative to everything else?
+
+**Because:** Brightness is the one channel a body can carry at a glance without a badge: a dim world is ground the player has not prospected, so the space rungs say where the next survey or Lander is worth sending before any card is opened. The tilt that follows zoom gives depth only where the player has closed in on one place (as Planetary does), keeping the wide views legible as maps; the turning, lit globes make the system read as worlds the player can descend to rather than dots, which is what makes the space rungs feel like the same game as the 3D ground (Ben, space playtest round three).
+
+*Demanded by BL-1809 · `src/ui/space_camera.hpp`, `src/ui/space_camera.cpp`, `src/ui/space_globe.hpp`, `src/ui/space_globe.cpp`, `src/ui/circumplanetary_canvas.cpp`, `src/ui/solar_system_canvas.cpp` · id `space_rungs_depth`*
 
 ### A Lander's base orders on the space-unit Selection element: Embark colonists (a toggle: the count in thousands, a berth each, and Confirm embark; greyed with its reason away from the home body, without a staffed Launchpad, or with no free berth) and Found base (a toggle on a Lander landed on another body: the colonists and base kit landed there against what a founding needs, a site list of one row per province with mapped, unclaimed land - its most habitable tile, its habitability, whether its deposits are prospected - and Confirm found base, greyed with the shortfall). The summary reads the colonists aboard against the berths.
 
