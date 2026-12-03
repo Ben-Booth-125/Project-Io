@@ -229,7 +229,8 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
         return q;
     }
     const bool at_home = node.body == home;
-    if (bit->second.type == body_type::star || !space_launch_legal_node(cls, node.kind, at_home))
+    if (bit->second.type == body_type::star || !space_launch_legal_node(cls, node.kind, at_home)
+        || !orbital_node_valid(w, node)) // BL-1822: a giant has no surface node
     {
         q.result = space_launch_result::rejected_illegal_destination;
         return q;

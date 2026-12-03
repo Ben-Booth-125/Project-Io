@@ -345,7 +345,14 @@ struct world_params
     /// the lowest rung and holds both targets.
     int64_t industry_points_per_1000_treasury_units = 1;
 
-    int             body_count = 0;                        ///< Reserved — the body-count knob is PHASED to a follow-on (bodies are still hard-coded profiles).
+    /// THE SYSTEM'S SIZE (BL-1822; PLANETOLOGY.md § The system's size): the
+    /// preset, as `system_size` (system_composition.hpp) — 0 Compact, 1 Standard,
+    /// 2 Expansive. The preset fixes the count of each body class and the seed
+    /// rolls the composition. 0 is the programmatic default, so every harness,
+    /// golden and save written before the knob (when this slot was a reserved
+    /// zero named `body_count`) builds the reference world; only the New Game
+    /// menu defaults to Standard. Saved in the params record (the same slot).
+    int             system_size = 0;
 
     /// THE NATION COUNT IS A TARGET (BL-1278; NATION_GENERATION.md § The
     /// nation count is a target, Ben 2026-10-10 -- overturning the 2026-07-30

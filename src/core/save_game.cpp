@@ -111,7 +111,7 @@ void w_world_params(std::ostream& o, const world_params& p)
     w_bool(o, p.industrialisation_span_enabled);
     w_i64(o, p.industrialisation_stop_year);
     w_bool(o, p.resume_seeds_corridor_tier);
-    w_int(o, p.body_count);
+    w_int(o, p.system_size); // BL-1822: the slot `body_count` held, always 0 before
     w_prefs(o, p.preferences);
 }
 
@@ -129,7 +129,9 @@ bool r_world_params(std::istream& i, world_params& p)
         && r_bool(i, p.industrialisation_span_enabled)
         && r_i64(i, p.industrialisation_stop_year)
         && r_bool(i, p.resume_seeds_corridor_tier)
-        && r_int(i, p.body_count) && r_prefs(i, p.preferences);
+        && r_int(i, p.system_size)
+        && p.system_size >= 0 && p.system_size <= 2 // BL-1822: the three presets; refused whole otherwise
+        && r_prefs(i, p.preferences);
 }
 
 void w_planetology_params(std::ostream& o, const planetology_params& p)

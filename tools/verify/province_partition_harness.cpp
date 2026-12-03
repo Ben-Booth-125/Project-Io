@@ -809,12 +809,22 @@ int main()
         //        a number, and no threshold for it has been chosen — so this
         //        prints and never fails. Asserting an unchosen threshold would
         //        be inventing the rule the ruling declined to state.
+        // RE-SCOPED AGAIN (BL-1821, off-world province size; PROVINCES.md §
+        // Off-world provinces, Ben 2026-12-03): on a generated world the only
+        // HINTERLAND land is off the homeworld, and every off-world body now
+        // draws the OFF-WORLD band (spacing 5, soft 22, growth cap 44), not
+        // 7-12/20. So the 20-tile hard cap no longer names any land, and the
+        // two rows assert what the off-world band claims instead:
+        //   P5a  the accounting identity against the off-world growth cap --
+        //        every tile above 44 arrived by absorption (the cap guards);
+        //   P5a2 the band's one target: the off-world mean province within a
+        //        quarter of the homeworld's (tiles over provinces, every domain).
         {
             std::size_t excess = 0, largest = 0;
             for (const auto& [size, count] : hist)
             {
-                if (size > k_province_max_tiles)
-                    excess += (size - k_province_max_tiles) * static_cast<std::size_t>(count);
+                if (size > k_offworld_province_max_tiles)
+                    excess += (size - k_offworld_province_max_tiles) * static_cast<std::size_t>(count);
                 if (count > 0 && size > largest)
                     largest = size;
             }
@@ -823,26 +833,35 @@ int main()
             province_absorption_stats st5;
             build_province_partition(w5, part.seed, &st5);
 
-            std::printf("        largest HINTERLAND land province %zu tiles over %zu provinces"
-                        " (hard cap %zu, preferred %zu)\n",
-                        largest, total, k_province_hard_cap_tiles, k_province_max_tiles);
-            check(total > 0 && largest <= k_province_hard_cap_tiles,
-                  "P5a  no HINTERLAND land province (a body with no seed centre) exceeds the"
-                  " HARD CAP (Ben, 2026-08-21: 20 tiles; scoped by BL-1133)");
-
-            std::printf("        %zu provinces over the %zu-tile PREFERENCE, %zu tiles of"
-                        " excess; absorption made %d of them (%d singletons: %d absorbed,"
-                        " %d true islands, %d fixpoint passes)\n",
-                        over, k_province_max_tiles, excess, st5.over_ceiling_created,
+            std::printf("        largest HINTERLAND (off-world) land province %zu tiles over %zu"
+                        " provinces (off-world growth cap %zu)\n",
+                        largest, total, k_offworld_province_max_tiles);
+            std::printf("        %zu tiles above the off-world cap; absorption made %d breaches"
+                        " (%d singletons: %d absorbed, %d true islands, %d fixpoint passes)\n",
+                        excess, st5.over_ceiling_created,
                         st5.singletons_before, st5.absorbed, st5.true_islands, st5.passes);
             // BL-516: LAND's own breach count. The tally sums three domains now,
             // so an identity asserted against the total could be satisfied by a
             // breach in the wrong one. Section W asserts the same identity for
             // each water domain against its own figure.
-            check(excess == static_cast<std::size_t>(
+            check(total > 0 && excess == static_cast<std::size_t>(
                       st5.over_ceiling_by_domain[static_cast<std::size_t>(province_kind::land)]),
-                  "P5a2 every HINTERLAND land tile above the PREFERRED ceiling arrived by"
-                  " absorption (growth's own clamp still holds where it still applies)");
+                  "P5a  every HINTERLAND (off-world) land tile above the off-world growth cap"
+                  " arrived by absorption (BL-1821: the cap guards, it does not clamp)");
+
+            std::size_t home_p = 0, home_t = 0, off_p = 0, off_t = 0;
+            for (const province& p : part.provinces)
+            {
+                if (p.body == w.home_body) { ++home_p; home_t += p.tiles.size(); }
+                else                       { ++off_p;  off_t  += p.tiles.size(); }
+            }
+            const double home_mean = home_p ? double(home_t) / double(home_p) : 0.0;
+            const double off_mean  = off_p ? double(off_t) / double(off_p) : 0.0;
+            std::printf("        off-world mean province %.2f tiles (%zu) against the homeworld's"
+                        " %.2f (%zu), every domain\n", off_mean, off_p, home_mean, home_p);
+            check(home_mean > 0.0 && off_mean >= 0.75 * home_mean && off_mean <= 1.25 * home_mean,
+                  "P5a2 the off-world mean province is within a quarter of the homeworld's"
+                  " (BL-1821, PROVINCES.md § Off-world provinces)");
 
             std::printf("        P5a3 REPORTED, never asserted: %.2f%% of provinces exceed the"
                         " preferred %zu (%zu of %zu). \"Rare\" is Ben's call against this"
@@ -1598,9 +1617,10 @@ int main()
         // uncentred islands and the hemmed singletons absorbed): nothing bounds
         // it, so no size of it is a claim.
         std::vector<std::size_t> all_covered;
+        std::size_t sweep_home_p = 0, sweep_home_t = 0, sweep_off_p = 0, sweep_off_t = 0; // BL-1821
         norm_sweep               norm;
         bool                     norm_recompute_ok = true;
-        std::printf("  seed | provinces |  min  max   mean | <7  <3  >12 | %% in 7-12 |"
+        std::printf("  seed | provinces |  min  max   mean | <7  <3  >44 | %% in 7-12 |"
                     " 1-tile absorbed islands breach   (band columns HINTERLAND land only; the"
                     " three singleton columns are ALL-DOMAIN, breach is land's)\n");
         for (int sd = 0; sd < k_seeds; ++sd)
@@ -1658,8 +1678,13 @@ int main()
                 if (sz > hi) hi = sz;
                 if (sz < k_province_min_tiles)       ++us;
                 if (sz < k_province_hard_min_tiles)  ++uh;
-                if (sz > k_province_max_tiles)       ++over;
+                if (sz > k_offworld_province_max_tiles) ++over; // BL-1821: the off-world cap
                 if (sz >= k_province_min_tiles && sz <= k_province_max_tiles) ++in_band;
+            }
+            for (const province& p : sw.provinces.provinces) // BL-1821: D1's means, every domain
+            {
+                if (p.body == sw.home_body) { ++sweep_home_p; sweep_home_t += p.tiles.size(); }
+                else                        { ++sweep_off_p;  sweep_off_t  += p.tiles.size(); }
             }
             std::printf("  %4d | %9zu | %4zu %4zu %6.2f | %3zu %3zu %4zu | %6.2f%% |"
                         " %6d %8d %7d %6d\n",
@@ -1728,11 +1753,20 @@ int main()
         // ONLY one: 12 is the preference growth clamps to, 20 is the bound
         // nothing may cross. `worst_ceiling` is the largest province over all
         // six seeds, so one number carries the whole sweep.
-        std::printf("  worst-case HINTERLAND province across %d seeds: %zu tiles (hard cap %zu)\n",
-                    k_seeds, worst_ceiling, k_province_hard_cap_tiles);
-        check(all_total > 0 && worst_ceiling <= k_province_hard_cap_tiles,
-              "D1  no HINTERLAND land province on any seed exceeds the HARD CAP of 20 tiles"
-              " (NR-438; scoped by BL-1133)");
+        // RE-SCOPED (BL-1821): the hinterland is off-world and draws the
+        // off-world band, so the 20-tile cap names no land. D1 asserts that
+        // band's target across the sweep instead: the off-world mean province
+        // within a quarter of the homeworlds' (every domain, all seeds pooled).
+        {
+            const double hm = sweep_home_p ? double(sweep_home_t) / double(sweep_home_p) : 0.0;
+            const double om = sweep_off_p ? double(sweep_off_t) / double(sweep_off_p) : 0.0;
+            std::printf("  worst-case HINTERLAND province across %d seeds: %zu tiles (off-world cap %zu);"
+                        " off-world mean %.2f against the homeworlds' %.2f\n",
+                        k_seeds, worst_ceiling, k_offworld_province_max_tiles, om, hm);
+            check(all_total > 0 && hm > 0.0 && om >= 0.75 * hm && om <= 1.25 * hm,
+                  "D1  across every seed, the off-world mean province is within a quarter of the"
+                  " homeworld's (BL-1821)");
+        }
 
         // D1a — the accounting identity, kept separate from the cap so growth's
         // own clamp is still proven on its own terms. Absorption is the ONLY
@@ -1742,16 +1776,16 @@ int main()
         // is defined by. If growth itself ever leaks past 12, `all_over` outruns
         // the breach count and this fails.
         check(all_over <= all_breach,
-              "D1a no HINTERLAND land province exceeds the PREFERRED 12 except where absorption"
-              " breached it");
+              "D1a no HINTERLAND (off-world) land province exceeds the off-world growth cap except"
+              " where absorption breached it (BL-1821)");
 
         // D1b — "rare", REPORTED and never asserted. Ben ruled that over-12 is
         // "permitted in rare cases" without naming what rare is, and inventing a
         // threshold here would be inventing the half of the rule he declined to
         // state. So the sweep prints the share and leaves the judgement with him.
-        std::printf("  over the preferred %zu: %zu of %zu provinces (%.2f%%) — REPORTED, not"
-                    " asserted; 4.9%% when the ceiling was ruled\n",
-                    k_province_max_tiles, all_over, all_total,
+        std::printf("  over the off-world cap %zu: %zu of %zu provinces (%.2f%%) — REPORTED, not"
+                    " asserted\n",
+                    k_offworld_province_max_tiles, all_over, all_total,
                     all_total ? 100.0 * double(all_over) / double(all_total) : 0.0);
 
         // A1 — the absorption ledger balances. Every size-1 province that

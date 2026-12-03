@@ -165,7 +165,7 @@ save_envelope make_envelope()
     // non-default. (Its old twin, the two-span arc's year field, left the
     // record at v20.)
     e.params.prehistory_years = 137;
-    e.params.body_count       = 7;
+    e.params.system_size      = 2; // BL-1822: a preset in range (the loader refuses others)
     // BL-1047 (save_game_version 20): the fields that choose the history. Each
     // is non-default and distinct from its same-typed neighbours, so a
     // transposition among the four int64 years or the three bools shows.
@@ -523,7 +523,7 @@ int main()
         check(le.params.seed == env.params.seed && le.params.abundance == env.params.abundance
                   && le.params.epoch_year == env.params.epoch_year
                   && le.params.prehistory_years == env.params.prehistory_years
-                  && le.params.body_count == env.params.body_count,
+                  && le.params.system_size == env.params.system_size,
               "S3 world_params survives (the five original scalar fields)");
         const world_preferences& lp = le.params.preferences;
         const world_preferences& ep = env.params.preferences;

@@ -25,6 +25,7 @@
 #include "population_generation.hpp"
 #include "road_generation.hpp"
 #include "settlement.hpp"
+#include "system_composition.hpp" // BL-1822: the bodies a system-size preset adds
 #include "stockpile_budget.hpp"  // BL-1086: the carve's competitors on a budget world
 #include "tile_generation.hpp"
 #include "river_generation.hpp"
@@ -829,6 +830,43 @@ planetology_state plan_body(generation_cursor& c, int proto_index, entity_id bod
         undrawn.drawdown = 0.0f;
         report->bodies.push_back(generation_report::body_entry{
             in.name, body_id, in.is_homeworld, st,
+            run_planetology(in, undrawn, body_seed), std::move(cs) });
+    }
+    return st;
+}
+
+// BL-1822 (system size): plan_body for a body a preset ADDS. The same chain,
+// the same Continents call and the same report entry as plan_body; it differs
+// only in where its inputs come from -- the added body's own rolled inputs and
+// its own sub-seed, never a prototype slot -- so no reference body's stream is
+// touched. Its inputs arrive with their orbit already set (a moon's is its
+// parent's, system_composition.cpp).
+planetology_state plan_added_body(generation_cursor& c, const body_inputs& in_rolled, const char* name,
+                                  uint32_t sub_seed, entity_id body_id, int gw, int gh,
+                                  std::vector<float>& bias_out, continent_state* cs_out)
+{
+    const world_params&      params = c.params;
+    generation_report* const report = c.report;
+    body_inputs in = in_rolled;
+    in.name = name;
+    const uint32_t body_seed = params.seed ^ sub_seed;
+    planetology_state st = run_planetology(in, c.rw.params, body_seed);
+    continent_state cs = run_continents(st, gw, gh, body_seed ^ 0xC0117E57u);
+    st.history.insert(st.history.end(),
+                      std::make_move_iterator(cs.history.begin()),
+                      std::make_move_iterator(cs.history.end()));
+    cs.history.clear();
+    std::stable_sort(st.history.begin(), st.history.end(),
+        [](const history_event& a, const history_event& b)
+        { return a.years_before_epoch > b.years_before_epoch; });
+    bias_out = cs.height_bias;
+    if (cs_out) *cs_out = cs;
+    if (report)
+    {
+        planetology_params undrawn = c.rw.params;
+        undrawn.drawdown = 0.0f;
+        report->bodies.push_back(generation_report::body_entry{
+            in.name, body_id, false, st,
             run_planetology(in, undrawn, body_seed), std::move(cs) });
     }
     return st;
@@ -3822,6 +3860,83 @@ void run_tail(generation_cursor& c)
             gen_cfg.lake_size_cap);
         record_tile_inputs(c, id, ast_tile_seed, 30, 14, /*used_convergent=*/false);
     }
+
+    fmarks.mark("asteroids");
+    // -----------------------------------------------------------------------
+    // BL-1822 -- THE SYSTEM'S SIZE (PLANETOLOGY.md § The system's size). The
+    // bodies the preset ADDS to the reference system, created here, after
+    // every reference body, so a Compact world is the reference world entity
+    // for entity: nothing below runs for Compact. Each added body draws from
+    // its OWN sub-seed (system_composition.cpp), so the homeworld, its moon,
+    // the inner rock and the belt are byte-identical in every preset.
+    //
+    // Gas and ice giants are orbit-only: a body entity with orbits (and so the
+    // orbital graph's nodes and slots) and moons, and no tile grid -- no
+    // planetology chain, no tiles, no provinces. Every other added body runs
+    // the chain, Continents and the tile pipeline as Selene does.
+    // -----------------------------------------------------------------------
+    {
+        const std::vector<added_body> added =
+            plan_added_bodies(system_size_from_int(params.system_size), params.seed, rw.params,
+                              rw.home_orbit_au, w.belt.inner_radius_au, w.belt.outer_radius_au);
+        const std::vector<std::string> added_names =
+            generate_added_body_names(params.seed, naming, added);
+        std::vector<entity_id> added_ids(added.size(), null_entity);
+        int added_tiles = 0;
+        for (std::size_t i = 0; i < added.size(); ++i)
+        {
+            const added_body& a = added[i];
+            const entity_id   id = w.create_entity();
+            added_ids[i] = id;
+            const bool moon  = a.parent >= 0;
+            const bool giant = added_body_is_giant(a.kind);
+            body_type type = body_type::planet;
+            switch (a.kind)
+            {
+            case added_body_kind::outer_rock:    type = body_type::planet;    break;
+            case added_body_kind::rock_moon:
+            case added_body_kind::giant_moon:    type = body_type::moon;      break;
+            case added_body_kind::belt_asteroid: type = body_type::asteroid;  break;
+            case added_body_kind::gas_giant:     type = body_type::gas_giant; break;
+            case added_body_kind::ice_giant:     type = body_type::ice_giant; break;
+            }
+            w.bodies[id] = body_component{
+                .name                                 = added_names[i],
+                .type                                 = type,
+                .parent                               = moon ? added_ids[static_cast<std::size_t>(a.parent)] : null_entity,
+                .orbital_radius_au                    = a.orbit_au,
+                .orbital_angle_rad                    = a.angle_rad,
+                .orbital_angular_velocity_rad_per_day = moon ? a.angular_velocity_rad_per_day
+                                                             : kepler_angular_velocity(a.orbit_au),
+                .grid_width                           = a.grid_width,
+                .grid_height                          = a.grid_height,
+                .mass_earths                          = a.mass_earths,
+            };
+            if (giant)
+            {
+                // No chain runs on a giant, so its air is written here: it is
+                // all atmosphere (the orbital graph's climb reads the class).
+                w.bodies[id].atmosphere = atmosphere_class::thick;
+                continue;
+            }
+
+            std::vector<float> bias;
+            continent_state    cs;
+            const planetology_state pl = plan_added_body(c, a.in, added_names[i].c_str(), a.sub_seed, id,
+                                                         a.grid_width, a.grid_height, bias, &cs);
+            const uint32_t tile_seed = params.seed ^ a.sub_seed;
+            generate_body_tiles(w, id, a.grid_width, a.grid_height, pl.profile,
+                tile_seed, deposit_scalar, &pl, nullptr, &bias, nullptr, &cs,
+                gen_cfg.lake_size_cap);
+            record_tile_inputs(c, id, tile_seed, a.grid_width, a.grid_height, /*used_convergent=*/false);
+            added_tiles += a.grid_width * a.grid_height;
+        }
+        if (fixture != nullptr && !added.empty())
+            std::fprintf(stderr, "[system size] %s: %d bodies added, %d tiles\n",
+                         system_size_name(system_size_from_int(params.system_size)),
+                         static_cast<int>(added.size()), added_tiles);
+    }
+    fmarks.mark("added_bodies");
 
     // Freeze each body's authored phase as its epoch angle, so the econ tick can
     // reconstruct positions purely from the day tick (orbital_angle_at_tick) while

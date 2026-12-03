@@ -46,8 +46,16 @@ void focus_on_body(const world& w, ui_state& ui, entity_id body)
 
 void focus_on_surface(const world& w, ui_state& ui, entity_id body)
 {
-    if (w.bodies.find(body) == w.bodies.end())
+    const auto bit = w.bodies.find(body);
+    if (bit == w.bodies.end())
         return;
+    // BL-1822: a giant is orbit-only -- it has no surface to open, so the door
+    // to the planetary rung lands on its local view instead.
+    if (body_type_is_giant(bit->second.type))
+    {
+        focus_on_body(w, ui, body);
+        return;
+    }
 
     ui.active_body     = body;
     ui.primary_level   = canvas_level::planetary;

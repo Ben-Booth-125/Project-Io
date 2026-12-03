@@ -826,7 +826,7 @@ bool app::same_world_params(const world_params& a, const world_params& b)
         && a.treasury_endowment_floor_q == b.treasury_endowment_floor_q // BL-1386
         && a.tribute_on_earn == b.tribute_on_earn // BL-1386
         && a.industry_points_per_1000_treasury_units == b.industry_points_per_1000_treasury_units
-        && a.body_count == b.body_count
+        && a.system_size == b.system_size // BL-1822: another preset is another world
         // BL-1279: the setup round's nation targets steer the history's lean
         // and its reconciliation, so a world built under others is another world.
         && a.nation_total_target == b.nation_total_target

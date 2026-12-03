@@ -666,7 +666,15 @@ enum class body_type : uint8_t
     asteroid = 2,
     station  = 3,
     star     = 4, ///< The system's central star. Sits at the centre, stationary; has no surface.
+    gas_giant = 5, ///< BL-1822: orbit-only — orbits, slots and moons, no tile grid (PLANETOLOGY.md § The system's size).
+    ice_giant = 6, ///< BL-1822: orbit-only, as a gas giant.
 };
+
+/// A giant is orbit-only: it has orbits, slots and moons, and no ground.
+inline bool body_type_is_giant(body_type t)
+{
+    return t == body_type::gas_giant || t == body_type::ice_giant;
+}
 
 /// Type of surface installation.
 enum class building_type : uint8_t

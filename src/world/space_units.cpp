@@ -80,7 +80,8 @@ bool node_ok(const world& w, orbital_node n)
     if (static_cast<std::size_t>(n.kind) >= static_cast<std::size_t>(orbital_node_kind_count))
         return false;
     const auto bit = w.bodies.find(n.body);
-    return bit != w.bodies.end() && bit->second.type != body_type::star;
+    return bit != w.bodies.end() && bit->second.type != body_type::star
+        && orbital_node_valid(w, n); // BL-1822: a giant has no surface node
 }
 
 bool in_transit(const space_unit& u) { return u.state == space_unit_state::in_transit; }
