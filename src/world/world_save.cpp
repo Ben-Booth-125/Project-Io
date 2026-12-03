@@ -3035,6 +3035,33 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1819 =====
+
+    // ===== BEGIN BL-1828 (v110): SPACE HULLS UNDER CONSTRUCTION, the last section =====
+    if (world_stream_has_space_raises(version))
+    {
+        w_u32(out, static_cast<uint32_t>(w.space_raises.size()));
+        for (const auto& [uid, o] : w.space_raises)
+        {
+            const space_unit& u = o.unit;
+            w_id(out, uid);
+            w_id(out, u.owner);
+            w_enum(out, u.hull);
+            for (const uint8_t it : u.design)
+                w_u8(out, it);
+            w_enum(out, u.state);
+            w_id(out, u.node.body);
+            w_enum(out, u.node.kind);
+            w_id(out, u.station);
+            w_f32(out, u.propellant);
+            w_f32(out, u.hull_points);
+            w_i32(out, u.crew);
+            w_f32(out, u.upkeep);
+            w_id(out, o.site);
+            w_i32(out, o.days_left);
+            w_i32(out, o.days_total);
+        }
+    }
+    // ===== END BL-1828 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3297,6 +3324,17 @@ void write_world_snapshot_pre_design_labels(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1819): the v108 stream shape - no space design labels section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_design_labels);
+}
+
+void write_world_snapshot_pre_space_raises(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1828): the v109 stream shape - no space raise queue section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_space_raises);
+}
+
+std::size_t world_save_space_raises_section_bytes(const world& w)
+{
+    return 4 + 53 * w.space_raises.size();
 }
 
 std::size_t world_save_design_labels_section_bytes(const world& w)
@@ -4107,6 +4145,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_province_prospects, world_save_province_prospects_section_bytes }, // v108
         // BL-1819: after the prospected provinces in writer order.
         { 2 * k_space_key + k_world_save_version_design_labels, world_save_design_labels_section_bytes },  // v109
+        // BL-1828: after the design labels in writer order.
+        { 2 * k_space_key + k_world_save_version_space_raises, world_save_space_raises_section_bytes },    // v110
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -4121,8 +4161,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // The build queue (Ben, 2026-11-25): v105 appends the queue.
     // BL-1801: v106 adds no section (v83's order-queue words are written zero).
     // BL-1802: v107 appends the space books. BL-1798: v108 appends the prospected provinces.
-    // BL-1819: v109 appends the space design labels.
-    static_assert(world_save_version == k_world_save_version_design_labels
+    // BL-1819: v109 appends the space design labels. BL-1828: v110 the space raise queue.
+    static_assert(world_save_version == k_world_save_version_space_raises
+                      && k_world_save_version_space_raises == k_world_save_version_design_labels + 1
                       && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1
                       && k_world_save_version_province_prospects == k_world_save_version_space_books + 1
                       && k_world_save_version_space_books == k_world_save_version_signal_retired + 1
@@ -4233,6 +4274,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_space_books // BL-1802: v106, no space part split out
             && version != k_world_save_version_pre_province_prospects // BL-1798: v107, prospecting by region
             && version != k_world_save_version_pre_design_labels // BL-1819: v108, no design labels
+            && version != k_world_save_version_pre_space_raises // BL-1828: v109, nothing under construction
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -7916,6 +7958,58 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
     }
     // ===== END BL-1819 =====
+    // ===== BEGIN BL-1828 (v110): the space hulls under construction. Untrusted, refused
+    // whole on any breach of world_save.hpp's v110 paragraph. A v109 (and older) stream
+    // ends before it: nothing under construction. =====
+    if (world_stream_has_space_raises(version))
+    {
+        uint32_t count = 0;
+        if (!r_u32(in, count) || count > (1u << 24))
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            space_raise_order o;
+            space_unit&       u   = o.unit;
+            entity_id         uid = null_entity;
+            if (!r_id(in, uid) || uid == null_entity || (k > 0 && uid <= prev) || !r_id(in, u.owner)
+                || !r_enum(in, u.hull, space_hull::cruiser))
+                return false;
+            prev = uid;
+            for (uint8_t& it : u.design)
+                if (!r_u8(in, it))
+                    return false;
+            if (!r_enum(in, u.state, space_unit_state::landed) || !r_id(in, u.node.body)
+                || !r_enum(in, u.node.kind, orbital_node_kind::l5) || !r_id(in, u.station)
+                || !r_f32(in, u.propellant) || !r_f32(in, u.hull_points) || !r_i32(in, u.crew)
+                || !r_f32(in, u.upkeep) || !r_id(in, o.site) || !r_i32(in, o.days_left)
+                || !r_i32(in, o.days_total))
+                return false;
+            u.id   = uid;
+            u.dest = u.node;
+            const space_design_stats st = evaluate_space_design(u.hull, u.design);
+            const auto fin = [](float v) { return std::isfinite(v); };
+            if (!st.valid || s.nations.count(u.owner) == 0 || s.space_units.count(uid) != 0
+                || s.bodies.count(u.node.body) == 0
+                || !fin(u.propellant) || u.propellant < 0.0f || u.propellant > st.tank
+                || !fin(u.hull_points) || !(u.hull_points > 0.0f) || u.hull_points > st.hull_points
+                || u.crew < 0 || u.crew > k_astronaut_pool_max || !fin(u.upkeep) || u.upkeep < 0.0f
+                || o.days_total < 1 || o.days_total > 3650 || o.days_left < 0 || o.days_left > o.days_total)
+                return false;
+            if (u.state == space_unit_state::docked)
+            {
+                const auto sit = s.stations.find(u.station);
+                if (sit == s.stations.end() || sit->second.owner != u.owner || sit->second.node != u.node
+                    || o.site != u.station)
+                    return false;
+            }
+            else if (u.state != space_unit_state::idle || u.node.kind != orbital_node_kind::low_orbit
+                     || u.station != null_entity || o.site == null_entity)
+                return false;
+            s.space_raises.emplace_hint(s.space_raises.end(), uid, o);
+        }
+    }
+    // ===== END BL-1828 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

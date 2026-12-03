@@ -1161,6 +1161,11 @@ struct world
     /// saved design; no empty inner map. SERIALISED (v109), hashed when non-empty.
     std::map<entity_id, std::map<uint8_t, space_design_label>> space_design_labels;
 
+    /// BL-1828 — every space hull under construction, keyed by the id it will join
+    /// under (space_units.hpp `space_raise_order`; SPACE_FLEETS.md § Raising and
+    /// launching). SERIALISED (v110), hashed when non-empty.
+    std::map<entity_id, space_raise_order> space_raises;
+
     /// BL-1595 — each station's Fuel-depot propellant stock (good units), ascending
     /// station id; only stations holding stock > 0. SERIALISED (v84), hashed when non-empty.
     std::map<entity_id, float> station_depot_stock;

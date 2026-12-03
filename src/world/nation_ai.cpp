@@ -2015,6 +2015,24 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
         if (space_unit_firepower(u) > 0.0f)
             ++armed;
     }
+    // BL-1828 (SPACE_FLEETS.md § Raising and launching): a hull still under construction
+    // counts as held, as a land hire still mustering counts against the force sizing - so
+    // a rival does not order the same hull again every month of its build time.
+    for (const auto& [id, o] : w.space_raises)
+    {
+        const space_unit& u = o.unit;
+        if (u.owner != nation)
+            continue;
+        const space_design_stats st = evaluate_space_design(u.hull, u.design);
+        if (u.hull == space_hull::lander)
+        {
+            any_lander = true;
+            has_pass   = has_pass || st.passengers > 0;
+            has_cargo  = has_cargo || st.cargo > 0.0f;
+        }
+        if (space_unit_firepower(u) > 0.0f)
+            ++armed;
+    }
     const bool programme = nation_has_mechanic(w, nation, space_keys::base_founding)
                         && own_base_count(w, nation) < std::max(0, p.far_space_bases_max);
 
@@ -2462,8 +2480,10 @@ int run_nation_far_space_ai(world& w, const recipe_registry& reg, std::vector<fa
             case far_space_action::raise_warship:
             case far_space_action::raise_lander:
             {
-                const space_unit_op op = raise_space_unit_at_pad(w, sup, n, static_cast<space_hull>(pick.hull),
-                                                                 pick.to.body);
+                // BL-1828: the player's raise verb - the hull is under construction for
+                // its build days before it joins.
+                const space_unit_op op = order_space_raise_at_pad(w, sup, n, static_cast<space_hull>(pick.hull),
+                                                                  pick.to.body);
                 pick.result = static_cast<uint8_t>(op.result);
                 ok = op.result == space_unit_result::ok;
                 if (ok)

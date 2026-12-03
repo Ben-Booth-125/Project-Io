@@ -1518,6 +1518,9 @@ std::string space_outcome_text(const space_command& c, const space_command_outco
             if (static_cast<space_verb>(c.verb) == space_verb::apply_template)
                 return std::string(what) + ": " + std::to_string(o.fitted) + " launched, "
                      + std::to_string(o.skipped) + " skipped.";
+            if (static_cast<space_verb>(c.verb) == space_verb::raise_unit && o.unit_days > 0) // BL-1828
+                return std::string(what) + ": under construction, joins in " + std::to_string(o.unit_days)
+                     + " days.";
             return std::string(what) + ": done.";
         case space_command_result::rejected_not_owner:
             return std::string(what) + ": refused - not yours.";

@@ -88,8 +88,37 @@ that body's shelf. Any hull may be raised at a station's **Shipyard**, and
 appears docked there. The Shipyard is a mid-game module that takes its material from space.
 
 **Raising is pressed from Military > Recruit > Space** (Ben, 2026-12-02; BL-1800 (space recruit
-tab)). The tab lists the nation's Launchpads and its stations with a Shipyard as the places to
-raise at (`../ui/ledgers/military.md` § Grouped by theatre).
+tab)). The player picks the site to raise at — one of the nation's Launchpads or its stations with
+a Shipyard — as a land hire picks its military base (Ben, 2026-12-03; BL-1829 (space recruit
+table); `../ui/ledgers/military.md` § Grouped by theatre).
+
+**A raised hull takes time to build** (Ben, 2026-12-03; BL-1828, space raise build time). The
+raise is checked and paid whole when it is ordered — kit, tank, the climb's boost, crew — and the
+hull is then **under construction** at its site for its hull's build days before it joins, as a
+land hire musters (`MILITARY.md` § The muster interface). Until it joins it is no unit: it cannot
+be ordered, fights nothing, is not seen at the node and pays no upkeep. It joins where the raise
+places it: in the body's low orbit (a pad) or docked at the station (a Shipyard).
+
+| Hull | Build days |
+|---|---|
+| Hauler | 90 |
+| Lander | 135 |
+| Tug | 90 |
+| Frigate | 180 |
+| Cruiser | 360 |
+
+The figures sit on land's muster rungs (90, 135, 180 days) and the capital ship's 360 at sea: the
+light hulls are quickest, the crewed Lander a rung longer, a warship longer still.
+
+- **A lost site drops the hull.** A pad demolished or decommissioned, or a station lost or no
+  longer the nation's, before the hull joins: the hull is dropped and its crew return to the
+  astronaut pool; the goods are spent, as a dropped land muster refunds its men only.
+- **A blockade holds it on the ground.** A pad-built hull whose body is blockaded for its nation on
+  the day it would join waits, built, until the orbit opens (§ Blockade).
+- **Rivals raise the same way.** A rival's raise is the same verb and takes the same days, and a
+  hull under construction counts as held when it sizes its fleet, as a hire still mustering does.
+- **A trade's Hauler is readied, not raised by order.** The trade system's Hauler (§ Space convoys)
+  is part of the trade's own cost and joins at once.
 
 **The climb is what makes a body cheap or dear.** A launch's boost scales with the
 surface-to-low-orbit link's Δv, which grows with the body's mass and its atmosphere. **A launch from

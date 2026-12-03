@@ -31,18 +31,21 @@ constexpr space_good none() { return {rt::spacecraft_components, 0.0f}; }
 
 /// THE HULL TABLE (first cut, in-band; see the report). Mass in mass units, hull
 /// points, crew drawn from the astronaut pool, credits of upkeep a QUARTER (a tick,
-/// a month, pays a third: evaluate_space_design, BL-1642).
+/// a month, pays a third: evaluate_space_design, BL-1642). BL-1828: the build days,
+/// anchored to land's muster rungs (90 / 135 / 180, MILITARY.md § The muster
+/// interface) and sea's capital ship (360): the light hulls 90, the crewed Lander
+/// 135, the Frigate 180, the Cruiser 360.
 const std::array<space_hull_spec, space_hull_count> k_hulls{{
     {"Hauler",  10.0f,  20.0f, 1,  400.0f / 3.0f, true,  space_keys::hull_hauler,
-     {g(rt::spacecraft_components, 10.0f), g(rt::alloys, 4.0f), none()}},
+     {g(rt::spacecraft_components, 10.0f), g(rt::alloys, 4.0f), none()}, 90},
     {"Lander",   8.0f,  15.0f, 2,  500.0f / 3.0f, true,  space_keys::hull_lander,
-     {g(rt::spacecraft_components, 8.0f), g(rt::alloys, 4.0f), none()}},
+     {g(rt::spacecraft_components, 8.0f), g(rt::alloys, 4.0f), none()}, 135},
     {"Tug",      8.0f,  20.0f, 1,  400.0f / 3.0f, true,  space_keys::hull_tug,
-     {g(rt::spacecraft_components, 8.0f), g(rt::machinery, 4.0f), none()}},
+     {g(rt::spacecraft_components, 8.0f), g(rt::machinery, 4.0f), none()}, 90},
     {"Frigate", 14.0f,  40.0f, 3,  900.0f / 3.0f, true,  space_keys::hull_frigate,
-     {g(rt::spacecraft_components, 14.0f), g(rt::alloys, 8.0f), none()}},
+     {g(rt::spacecraft_components, 14.0f), g(rt::alloys, 8.0f), none()}, 180},
     {"Cruiser", 40.0f, 120.0f, 8, 1000.0f, false, space_keys::hull_cruiser,
-     {g(rt::spacecraft_components, 40.0f), g(rt::alloys, 30.0f), g(rt::electronics, 10.0f)}},
+     {g(rt::spacecraft_components, 40.0f), g(rt::alloys, 30.0f), g(rt::electronics, 10.0f)}, 360},
 }};
 
 /// THE ITEM CATALOGUE (first cut). An empty key means the item opens with the hull
@@ -221,11 +224,13 @@ int working_modules(const world& w, const station_params& stp, entity_id station
 }
 
 /// The raise both verbs share once the site is resolved: quote the lot, check the
-/// crew, then (on @p commit) write. BL-1637: @p climb_boost is the climb's boost,
-/// spent off @p pad (none at a shipyard: 0 and null).
+/// crew, then write. BL-1637: @p climb_boost is the climb's boost, spent off @p pad
+/// (none at a shipyard: 0 and null). BL-1828: @p build_days > 0 queues the unit under
+/// construction at @p site instead of placing it now.
 space_unit_op raise_at(world& w, const space_unit_params& p, entity_id nation, space_hull h,
                        entity_id market, entity_id pad, float climb_boost, orbital_node node,
-                       space_unit_state state, entity_id station)
+                       space_unit_state state, entity_id station, int32_t build_days = 0,
+                       entity_id site = null_entity)
 {
     space_unit_op op;
     const space_design* d = space_unit_design_of(w, nation, h);
@@ -279,7 +284,18 @@ space_unit_op raise_at(world& w, const space_unit_params& p, entity_id nation, s
     u.hull_points = st.hull_points;
     u.crew        = st.crew;
     u.upkeep      = st.upkeep;
-    w.space_units.emplace(u.id, u);
+    if (build_days > 0)
+    {
+        space_raise_order o;
+        o.unit       = u;
+        o.site       = site;
+        o.days_left  = build_days;
+        o.days_total = build_days;
+        w.space_raises.emplace(u.id, o);
+        op.days = build_days;
+    }
+    else
+        w.space_units.emplace(u.id, u);
 
     op.result           = space_unit_result::ok;
     op.unit             = u.id;
@@ -563,8 +579,10 @@ entity_id space_staffed_pad_on(const world& w, entity_id nation, entity_id body)
     return space_launch_pad_of(w, nation, body);
 }
 
-space_unit_op raise_space_unit_at_pad(world& w, const space_unit_params& p, entity_id nation,
-                                      space_hull h, entity_id body)
+namespace {
+
+space_unit_op raise_pad_impl(world& w, const space_unit_params& p, entity_id nation, space_hull h,
+                             entity_id body, bool queue)
 {
     space_unit_op op;
     op.result = raise_gate(w, nation, h);
@@ -601,12 +619,12 @@ space_unit_op raise_space_unit_at_pad(world& w, const space_unit_params& p, enti
         return op;
     }
     const entity_id market = market_on_body(w, w.buildings.at(pad).tile, body);
-    return raise_at(w, p, nation, h, market, pad, climb_boost, low, space_unit_state::idle, null_entity);
+    return raise_at(w, p, nation, h, market, pad, climb_boost, low, space_unit_state::idle, null_entity,
+                    queue ? space_hull_build_days(h) : 0, pad);
 }
 
-space_unit_op raise_space_unit_at_shipyard(world& w, const space_unit_params& p,
-                                           const station_params& stp, entity_id nation,
-                                           space_hull h, entity_id station)
+space_unit_op raise_yard_impl(world& w, const space_unit_params& p, const station_params& stp,
+                              entity_id nation, space_hull h, entity_id station, bool queue)
 {
     space_unit_op op;
     op.result = raise_gate(w, nation, h);
@@ -629,7 +647,40 @@ space_unit_op raise_space_unit_at_shipyard(world& w, const space_unit_params& p,
         return op;
     }
     return raise_at(w, p, nation, h, home_market_of(w, nation), null_entity, 0.0f, sit->second.node,
-                    space_unit_state::docked, station);
+                    space_unit_state::docked, station, queue ? space_hull_build_days(h) : 0, station);
+}
+
+} // namespace
+
+int32_t space_hull_build_days(space_hull h)
+{
+    return hull_ok(h) ? std::max(1, k_hulls[static_cast<std::size_t>(h)].build_days) : 0;
+}
+
+space_unit_op raise_space_unit_at_pad(world& w, const space_unit_params& p, entity_id nation,
+                                      space_hull h, entity_id body)
+{
+    return raise_pad_impl(w, p, nation, h, body, false);
+}
+
+space_unit_op raise_space_unit_at_shipyard(world& w, const space_unit_params& p,
+                                           const station_params& stp, entity_id nation,
+                                           space_hull h, entity_id station)
+{
+    return raise_yard_impl(w, p, stp, nation, h, station, false);
+}
+
+space_unit_op order_space_raise_at_pad(world& w, const space_unit_params& p, entity_id nation,
+                                       space_hull h, entity_id body)
+{
+    return raise_pad_impl(w, p, nation, h, body, true);
+}
+
+space_unit_op order_space_raise_at_shipyard(world& w, const space_unit_params& p,
+                                            const station_params& stp, entity_id nation,
+                                            space_hull h, entity_id station)
+{
+    return raise_yard_impl(w, p, stp, nation, h, station, true);
 }
 
 float space_unit_dv_remaining(const space_unit& u)
@@ -908,12 +959,65 @@ float space_unit_firepower(const space_unit& u) { return evaluate_space_design(u
 float space_unit_armour(const space_unit& u) { return evaluate_space_design(u.hull, u.design).armour; }
 float space_unit_max_hull_points(const space_unit& u) { return evaluate_space_design(u.hull, u.design).hull_points; }
 
+namespace {
+
+/// BL-1828: the raise queue's day, ascending unit id (see the header comment).
+void run_space_raise_day(world& w, space_unit_day_report& r)
+{
+    for (auto it = w.space_raises.begin(); it != w.space_raises.end();)
+    {
+        space_raise_order& o = it->second;
+        const space_unit&  u = o.unit;
+        bool site_ok = false;
+        if (u.state == space_unit_state::docked)
+        {
+            const auto sit = w.stations.find(o.site);
+            site_ok = sit != w.stations.end() && sit->second.owner == u.owner;
+        }
+        else
+        {
+            const auto bit = w.buildings.find(o.site);
+            site_ok = bit != w.buildings.end() && !bit->second.decommissioned;
+        }
+        const auto nit = w.nations.find(u.owner);
+        if (!site_ok || nit == w.nations.end())
+        {
+            // Dropped with its site; its crew go back to the pool (the goods were spent).
+            if (nit != w.nations.end())
+                nit->second.astronauts = std::min(k_astronaut_pool_max, nit->second.astronauts + std::max(0, u.crew));
+            ++r.dropped;
+            it = w.space_raises.erase(it);
+            continue;
+        }
+        if (o.days_left > 0)
+            --o.days_left;
+        if (o.days_left > 0
+            || (u.state != space_unit_state::docked && space_blockaded(w, u.owner, u.node.body)))
+        {
+            ++it;
+            continue; // still building, or built and waiting for the orbit to open
+        }
+        w.space_units.emplace(it->first, u);
+        ++r.joined;
+        it = w.space_raises.erase(it);
+    }
+}
+
+} // namespace
+
 void run_space_unit_day(world& w, const space_unit_params& p, const station_params& stp,
                         space_unit_day_report* out)
 {
-    if (w.space_units.empty())
+    if (w.space_units.empty() && w.space_raises.empty())
         return;
     space_unit_day_report r;
+    if (w.space_units.empty())
+    {
+        run_space_raise_day(w, r);
+        if (out != nullptr)
+            *out = r;
+        return;
+    }
     // A station's docks are evaluated once a day, ascending station id.
     std::map<entity_id, bool> dock_works;
     for (auto& [id, u] : w.space_units) // ascending
@@ -949,6 +1053,7 @@ void run_space_unit_day(world& w, const space_unit_params& p, const station_para
     // BL-1596 (SPACE_FLEETS.md § Space convoys): the convoys fly on the same day, after
     // the arrivals above; an empty store does nothing.
     run_space_convoy_day(w, p, stp, &r.convoy);
+    run_space_raise_day(w, r); // BL-1828: after the day's flying, so a hull joins at rest
     if (out != nullptr)
         *out = r;
 }

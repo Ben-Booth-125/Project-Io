@@ -62,7 +62,7 @@ enum class space_verb : uint8_t
     // ---- BL-1609 (fleet UI): the space-unit verbs (space_units.hpp, space_bombard.hpp),
     // appended.
     set_unit_design  = 13, ///< cls = space_hull, design.
-    raise_unit       = 14, ///< cls = space_hull; at a pad: node_body = the body; at a shipyard: subject = station.
+    raise_unit       = 14, ///< cls = space_hull; at a pad: node_body = the body; at a shipyard: subject = station. BL-1828: queues the hull under construction (`order_space_raise_at_*`).
     move_unit        = 15, ///< subject = unit, node = destination.
     move_fleet       = 16, ///< subject = any unit of the fleet (its nation's units at its node), node = destination.
     dock_unit        = 17, ///< subject = unit, target = station.
@@ -132,7 +132,7 @@ struct space_command_outcome
     uint8_t                unit      = 0xFF;        ///< A space_unit_result; 0xFF when no unit verb ran.
     entity_id              unit_id   = null_entity; ///< The unit raised or ordered.
     float                  unit_dv   = 0.0f;        ///< A move: the path's Δv.
-    int32_t                unit_days = 0;           ///< A move: transit days.
+    int32_t                unit_days = 0;           ///< A move: transit days. BL-1828: a raise: build days.
     bool                   withdrawing = false;     ///< A move recorded as a battle withdrawal.
 };
 

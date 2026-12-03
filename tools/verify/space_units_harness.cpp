@@ -370,10 +370,10 @@ int main()
                 "quarters_to_loss %d  berths/dock %d  reservation_mult %.2f\n",
                 p.launch_propellant_per_dv, p.repair_per_day, p.depot_stock_per_depot, p.quarters_to_loss,
                 p.berths_per_dock, p.reservation_mult);
-    std::printf("hull table (mass, hp, crew, upkeep, surface launch, key):\n");
+    std::printf("hull table (mass, hp, crew, upkeep, surface launch, build days, key):\n");
     for (const space_hull_spec& h : space_hull_table())
-        std::printf("  %-8s %5.1f %6.1f %2d %7.1f %s %.*s\n", h.name, h.mass, h.hull_points, h.crew, h.upkeep,
-                    h.surface_launch ? "yes" : "no ", static_cast<int>(h.key.size()), h.key.data());
+        std::printf("  %-8s %5.1f %6.1f %2d %7.1f %s %3d %.*s\n", h.name, h.mass, h.hull_points, h.crew, h.upkeep,
+                    h.surface_launch ? "yes" : "no ", h.build_days, static_cast<int>(h.key.size()), h.key.data());
     std::printf("item catalogue (id, slot, hulls, mass, ve, tank, cargo, pax, fp, arm, hp, key):\n");
     for (const space_item& it : space_item_catalogue())
         std::printf("  %-22s %u 0x%02X %4.1f %5.1f %5.1f %5.1f %2d %5.1f %5.1f %5.1f %.*s\n", it.id,
@@ -516,6 +516,46 @@ int main()
                   && w.markets.at(f.home_mkt).inventory[PR] == s0.hp && drawn_moon > 0.0f
                   && op.climb_boost < 0.25f * home_climb_prop,
               "U4", "moon launch off the moon shelf; its climb's boost a fraction (< 1/4) of the home launch's");
+    }
+
+    // ---- U4b BL-1828: the raise ORDER builds before it joins --------------------
+    // On a copy, so the rows below read the world as before.
+    std::printf("--- U4b the raise order: under construction, then joins ---\n");
+    {
+        world w2 = w;
+        w2.buildings.at(f.moon_pad).boost = 1.0e6f;
+        for (auto& [mid, m] : w2.markets) { (void)mid; m.inventory[PR] += 1000.0f; m.inventory[SC] += 1000.0f; }
+        w2.nations.at(f.a).treasury += 1.0e6f;
+        const int days = space_hull_build_days(space_hull::hauler);
+        const std::size_t units0 = w2.space_units.size();
+        const int32_t crew0 = w2.nations.at(f.a).astronauts;
+        const space_unit_op op = order_space_raise_at_pad(w2, p, f.a, space_hull::hauler, f.moon);
+        const auto qit = w2.space_raises.find(op.unit);
+        check(op.result == space_unit_result::ok && op.days == days && days == 90 && qit != w2.space_raises.end()
+                  && qit->second.days_left == days && qit->second.site == f.moon_pad
+                  && w2.space_units.size() == units0 && w2.space_units.count(op.unit) == 0
+                  && w2.nations.at(f.a).astronauts == crew0 - 1 && op.credits > 0.0f,
+              "U4b", fmt("the order pays now and queues the Hauler for %d days; no unit yet", days));
+        space_unit_day_report rep;
+        for (int d = 0; d < days - 1; ++d)
+            run_space_unit_day(w2, p, stp, &rep);
+        check(w2.space_raises.count(op.unit) == 1 && w2.space_raises.at(op.unit).days_left == 1
+                  && w2.space_units.count(op.unit) == 0,
+              "U4b", "a day before its build ends it is still under construction");
+        run_space_unit_day(w2, p, stp, &rep);
+        const auto uit = w2.space_units.find(op.unit);
+        check(rep.joined == 1 && w2.space_raises.count(op.unit) == 0 && uit != w2.space_units.end()
+                  && uit->second.state == space_unit_state::idle
+                  && uit->second.node == orbital_node{f.moon, orbital_node_kind::low_orbit},
+              "U4b", "on its last build day it joins, idle in the moon's low orbit");
+        // A site lost first drops it and returns its crew.
+        const space_unit_op op2 = order_space_raise_at_pad(w2, p, f.a, space_hull::hauler, f.moon);
+        const int32_t crew1 = w2.nations.at(f.a).astronauts;
+        w2.buildings.at(f.moon_pad).decommissioned = true;
+        run_space_unit_day(w2, p, stp, &rep);
+        check(op2.result == space_unit_result::ok && rep.dropped == 1 && w2.space_raises.empty()
+                  && w2.space_units.count(op2.unit) == 0 && w2.nations.at(f.a).astronauts == crew1 + 1,
+              "U4b", "a pad decommissioned before the hull joins drops it; its crew return to the pool");
     }
 
     // ---- U5 refused whole ---------------------------------------------------
@@ -837,7 +877,7 @@ int main()
                           w2.space_units.size(), w2.space_unit_designs.size(), w2.station_depot_stock.size()));
 
         const std::size_t sec = world_save_space_unit_section_bytes(w);
-        const std::size_t tail = (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w) + world_save_space_books_section_bytes(w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w) /* BL-1819 (v109) */) /* the build queue (v105) */))))))); // BL-1597 (v85) follows
+        const std::size_t tail = (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w) + world_save_space_books_section_bytes(w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w) /* BL-1819 (v109) */ + world_save_space_raises_section_bytes(w) /* BL-1828 (v110) */) /* the build queue (v105) */))))))); // BL-1597 (v85) follows
         std::ostringstream os82(std::ios::binary);
         write_world_snapshot_pre_space_units(w, os82);
         const std::string b82 = os82.str();

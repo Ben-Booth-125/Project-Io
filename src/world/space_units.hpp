@@ -59,6 +59,20 @@ struct world;
 // Crewed hulls draw their crew from the astronaut pool. Refused WHOLE on any
 // shortfall — key, design, pad, yard, shelf, treasury, crew.
 //
+// THE RAISE ORDER (BL-1828, space raise build time; Ben, 2026-12-03): the player's
+// and the rivals' raise (`order_space_raise_at_pad` / `_at_shipyard`) is the raise
+// verb's check and payment, whole, at the order - and then the hull is UNDER
+// CONSTRUCTION at its site for its hull's build days (`space_hull_spec::build_days`)
+// before it joins, as a land hire musters. It waits in `world::space_raises`, NOT in
+// the unit store, so nothing that walks the units (battles, blockade, convoys, the
+// canvases, upkeep) sees a hull that is not yet built. The day step counts it down
+// and it joins where the instant raise would have put it: idle in the body's low
+// orbit (a pad) or docked at the station (a yard). Its site lost first (the pad gone
+// or decommissioned, the station gone or not its owner's) DROPS it with its crew
+// returned to the pool, as a dropped land muster refunds its men; a pad raise whose
+// body is blockaded for its owner on the day it would join WAITS, built, until the
+// orbit opens. The instant verbs stay the primitive a trade Hauler is readied by.
+//
 // REFUELLING (`refuel_space_unit`): docked at a station with a working Fuel depot,
 // from the station's depot stock (already paid for; free to draw, as much as it
 // holds); or idle in a body's low orbit where its owner holds a staffed Launchpad on
@@ -93,6 +107,7 @@ struct world;
 // SAVED: world::space_units, world::space_unit_designs, world::station_depot_stock
 // — the v83 trailing section (world_save.hpp). Folded into state_hash when any is
 // non-empty. BL-1819: world::space_design_labels - the v109 trailing section;
+// folded when non-empty. BL-1828: world::space_raises - the v110 trailing section;
 // folded when non-empty.
 // ---------------------------------------------------------------------------
 
@@ -196,6 +211,7 @@ struct space_hull_spec
     bool        surface_launch;///< May be raised at a Launchpad.
     std::string_view key;      ///< The far-space mechanic key that opens the hull (space_tech_keys.hpp).
     std::array<space_good, k_space_goods_max> goods;
+    int32_t     build_days;    ///< BL-1828: days under construction before a raised hull joins.
 };
 
 /// One catalogue item.
@@ -305,7 +321,7 @@ struct space_unit_op
     float     climb_boost = 0.0f;              ///< BL-1637: a climb through a pad - the boost it spent.
     entity_id pad     = null_entity;           ///< BL-1637: the pad the climb's boost came off.
     float     dv      = 0.0f;                  ///< A move: the path's Δv.
-    int32_t   days    = 0;                     ///< A move: transit days.
+    int32_t   days    = 0;                     ///< A move: transit days. BL-1828: a raise order: build days.
     entity_id market  = null_entity;           ///< The shelf bought from.
     /// BL-1597: the units are engaged in a battle, so the move is RECORDED as a
     /// withdrawal (checked whole, nothing paid yet): they take one more day of fire
@@ -351,6 +367,31 @@ space_unit_op raise_space_unit_at_pad(world& w, const space_unit_params& p, enti
 space_unit_op raise_space_unit_at_shipyard(world& w, const space_unit_params& p,
                                            const station_params& stp, entity_id nation,
                                            space_hull h, entity_id station);
+
+/// BL-1828 (space raise build time): one hull under construction - the unit as it
+/// will join (its id minted at the order; its state idle or docked, its node, its
+/// station), the site it is built at (the Launchpad building, or the station), and
+/// the days left and in all. SERIALISED (v110).
+struct space_raise_order
+{
+    space_unit unit{};
+    entity_id  site       = null_entity;
+    int32_t    days_left  = 0; ///< >= 0; 0 = built, waiting on a blockade.
+    int32_t    days_total = 0; ///< >= 1: the hull's build days at the order.
+};
+
+/// BL-1828: the build days of hull @p h (its table row); 0 for a hull out of range.
+int32_t space_hull_build_days(space_hull h);
+
+/// BL-1828: THE RAISE ORDER VERBS - the raise verbs' gate, checks and payment,
+/// refused whole as they are; on success the hull is queued under construction
+/// (`world::space_raises`) for its build days. `space_unit_op::unit` is the id the
+/// unit will join under; `days` its build days.
+space_unit_op order_space_raise_at_pad(world& w, const space_unit_params& p, entity_id nation,
+                                       space_hull h, entity_id body);
+space_unit_op order_space_raise_at_shipyard(world& w, const space_unit_params& p,
+                                            const station_params& stp, entity_id nation,
+                                            space_hull h, entity_id station);
 
 /// The Δv @p u has left, with its cargo aboard. Pure.
 float space_unit_dv_remaining(const space_unit& u);
@@ -414,13 +455,16 @@ struct space_unit_day_report
     /// (the debris day charges the nodes its path passed through).
     std::vector<std::pair<entity_id, orbital_node>> arrivals;
     space_convoy_day_report convoy; ///< BL-1596: the convoys' share of the day.
+    int   joined  = 0; ///< BL-1828: hulls whose construction ended and joined the store.
+    int   dropped = 0; ///< BL-1828: hulls under construction dropped with their site.
 };
 
 /// ONE DAY: ascending id, every in-transit unit counts a day off and arrives at
 /// zero (idle, or landed at a surface); every docked unit at a station that still
 /// has a working Dock regains `repair_per_day`, capped; a docked unit whose
-/// station is gone or has no working Dock is undocked idle. An empty store does
-/// nothing at all.
+/// station is gone or has no working Dock is undocked idle. Then (BL-1828) the
+/// raise queue, ascending unit id: each hull counts a day off and joins at zero, or
+/// is dropped with its site (see the header comment). Empty stores do nothing at all.
 void run_space_unit_day(world& w, const space_unit_params& p, const station_params& stp,
                         space_unit_day_report* out = nullptr);
 
