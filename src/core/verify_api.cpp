@@ -4863,6 +4863,22 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["blocks"]  = d.blocks;
         out["faces"]   = d.faces;
         out["turn"]    = d.turn;
+        out["kinds"]   = d.kinds; // BL-1826: distinct module kinds drawn as their own models
+        return out;
+    });
+    // BL-1826 (station module models): each fittable module kind's model signature - a
+    // number built from the faces of that kind's model drawn alone at a fixed view - so a
+    // check can show every kind has a shape of its own. Presentation only: no world read.
+    v.set_function("station_module_models", [](sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        sol::table out = lua.create_table();
+        for (int k = 0; k < static_cast<int>(station_fittable_kind_count); ++k)
+        {
+            sol::table row = lua.create_table();
+            row["kind"]      = k;
+            row["signature"] = ui::station_module_signature(k);
+            out[k + 1] = row;
+        }
         return out;
     });
     v.set_function("select_station", [this](unsigned id) -> bool {

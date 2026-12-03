@@ -642,13 +642,13 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 *Demanded by BL-1792, BL-1793 · `src/ui/space_ledger.cpp`, `src/ui/space_ledger.hpp`, `src/ui/selection_panel.cpp`, `src/ui/ui_state.hpp` · id `station_element`*
 
-### The selected station drawn in the locator tile as a small turning 3D model: the core a tall block in the owner colour, fitted modules as lower blocks on their slots, empty slots as faint plates, struts and solar wings; a rival station as the same frame with plain outlined modules
+### The selected station drawn in the locator tile as a small turning 3D model: the core an octagonal tower topped in the owner colour, each fitted module its kind's own model with a kind-coloured accent (a dock's port ring, a shipyard's open gantry, a habitat's drum, a fuel depot's tanks - BL-1826), empty slots as faint plates, struts and solar wings; a rival station as the same frame with plain outlined modules
 
 **Answers:** What does this station look like - how big is it and how much of its grid is built?
 
-**Because:** A station has no one tile, so the locator tile sat dark exactly when the player was managing a station (Ben, space playtest round three). The grid in the element already says which slot holds what; the model says the same thing at a glance as a built object, so a half-fitted station reads as half-built, and a rival station reads as large or small without revealing anything the incognito element hides.
+**Because:** A station has no one tile, so the locator tile sat dark exactly when the player was managing a station (Ben, space playtest round three). The grid in the element already says which slot holds what; the model says the same thing at a glance as a built object, so a half-fitted station reads as half-built, and a rival station reads as large or small without revealing anything the incognito element hides. Each module drawn as its own kind (Ben, space playtest round four) lets the player read what the station does - a dock, a yard, a depot - from the model alone.
 
-*Demanded by BL-1810 · `src/ui/station_model.hpp`, `src/ui/station_model.cpp`, `src/ui/selection_panel.cpp` · id `station_locator_model`*
+*Demanded by BL-1810, BL-1826 · `src/ui/station_model.hpp`, `src/ui/station_model.cpp`, `src/ui/model_kit.cpp`, `src/ui/selection_panel.cpp` · id `station_locator_model`*
 
 ### Strategy readout (nav slot 12)
 

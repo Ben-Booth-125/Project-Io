@@ -183,6 +183,30 @@ inline constexpr ImU32 station_edge    = IM_COL32(150, 156, 170, 255); ///< An e
 inline constexpr ImU32 station_stopped = IM_COL32(216, 100,  96, 255); ///< Stopped by a shortfall.
 inline constexpr ImU32 station_idle    = IM_COL32(236, 168,  56, 255); ///< Idle: needs an edge slot.
 
+// --- the 3D models (station_model, ship_model; RENDERING.md § The space rungs in 3D) ---
+// The hull metal every model is built of, and each station module kind's ACCENT - the
+// part that names the kind at a glance (a dock's port ring, a habitat's windows, a fuel
+// tank's band), indexed by station_module_kind (BL-1826, station module models).
+inline constexpr ImU32 model_metal      = IM_COL32(150, 158, 172, 255); ///< Bare hull plating.
+inline constexpr ImU32 model_dark       = IM_COL32( 66,  72,  86, 255); ///< Frames, nozzles, shadowed kit.
+inline constexpr ImU32 model_panel      = IM_COL32( 52,  74, 132, 255); ///< Solar panel cells.
+inline constexpr ImU32 model_glow       = IM_COL32(255, 196, 120, 255); ///< A drive's lit nozzle.
+inline constexpr ImU32 station_module_accent[13] = {
+    IM_COL32(150, 120, 230, 255), ///< research: violet lab dome
+    IM_COL32(210,  86,  80, 255), ///< defence: red turret
+    IM_COL32(250, 200,  80, 255), ///< power: amber reactor
+    IM_COL32(120, 200, 230, 255), ///< dock: cyan port ring
+    IM_COL32(236, 214, 160, 255), ///< habitation: warm window band
+    IM_COL32(110, 196, 120, 255), ///< life_support: green tanks
+    IM_COL32(220, 140,  70, 255), ///< fuel_depot: orange tank bands
+    IM_COL32(230, 190,  60, 255), ///< shipyard: yellow gantry
+    IM_COL32(170, 170, 200, 255), ///< microgravity_factory: pale works
+    IM_COL32(200, 210, 240, 255), ///< observatory: white telescope
+    IM_COL32(240, 240, 240, 255), ///< comms_relay: white dish
+    IM_COL32(170, 130,  90, 255), ///< cargo_hold: brown containers
+    IM_COL32( 90, 200, 170, 255), ///< market: teal canopy
+};
+
 // --- interaction states (the shared selection / hover / pinned convention) ---
 inline constexpr ImU32 selection = IM_COL32(255, 255, 255, 255); ///< The selected entity.
 inline constexpr ImU32 hover     = IM_COL32(120, 190, 255, 255); ///< The entity under the cursor.
