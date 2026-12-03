@@ -98,7 +98,45 @@ std::vector<entity_id> covered_bodies(const std::set<orbital_node>& cov)
     return out; // the set orders by body first, so this is ascending and unique
 }
 
+/// BL-1820: @p nation's prospecting on @p body at @p tick (storms read at it).
+space_prospect_rate_info prospect_rate_at(const world& w, entity_id nation, entity_id body,
+                                          const space_effects_params& p, int tick)
+{
+    space_prospect_rate_info r;
+    if (nation == null_entity || body == null_entity)
+        return r;
+    for (const auto& [id, a] : w.space_assets) // ascending id
+    {
+        (void)id;
+        if (a.owner != nation || a.state != space_asset_state::active)
+            continue;
+        if (a.cls == space_asset_class::rover && a.node.kind == orbital_node_kind::surface && a.node.body == body)
+            ++r.rovers;
+        else if (a.cls == space_asset_class::satellite && a.role == space_satellite_role::survey
+                 && space_served_body(a.node) == body && !solar_storm_satellite_dark(w, a, tick))
+            ++r.satellites;
+    }
+    for (const auto& [id, u] : w.space_units) // ascending id
+    {
+        (void)id;
+        if (u.owner == nation && u.hull == space_hull::lander && u.state == space_unit_state::landed
+            && u.node.kind == orbital_node_kind::surface && u.node.body == body)
+            ++r.landers;
+    }
+    const int ground = r.rovers + r.landers;
+    if (ground > 0)
+        r.rate = ground * std::max(0, p.prospect_provinces_per_month)
+               + r.satellites * std::max(0, p.prospect_per_survey_satellite);
+    return r;
+}
+
 } // namespace
+
+space_prospect_rate_info space_prospect_rate(const world& w, entity_id nation, entity_id body,
+                                             const space_effects_params& p)
+{
+    return prospect_rate_at(w, nation, body, p, w.current_econ_tick);
+}
 
 entity_id space_home_market_of(const world& w, entity_id nation)
 {
@@ -318,40 +356,43 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
                                                                   quarter_count_this_tick(p.observatory_regions_per_quarter, econ_tick));
 
     // ---- Prospecting (6). ---------------------------------------------------
-    // BL-1600 (DISCOVERY.md § Mapping, then prospecting): each ACTIVE rover, then
-    // each LANDED Lander, prospects `prospect_provinces_per_quarter` wholly mapped provinces
-    // of its body for its owner. Rovers ascending asset id, then Landers ascending
-    // unit id. Never ahead of mapping.
+    // BL-1820 (prospecting pace; DISCOVERY.md § Mapping, then prospecting): per
+    // (owner, body) with a prospector on the ground, ascending, the month's rate
+    // (`prospect_rate_at`: prospectors plus Survey satellites) of seeded draws among
+    // the owner's wholly mapped, unprospected provinces. Never ahead of mapping. A
+    // refusal for want of mapped ground counts each prospector there as refused.
     {
-        struct prospector { entity_id owner; entity_id body; };
-        std::vector<prospector> ground;
+        std::set<std::pair<entity_id, entity_id>> groups; // (owner, body), ordered
         for (const auto& [id, a] : w.space_assets) // ascending id
         {
             (void)id;
             if (a.cls == space_asset_class::rover && a.state == space_asset_state::active
                 && a.node.kind == orbital_node_kind::surface)
-                ground.push_back({a.owner, a.node.body});
+                groups.insert({a.owner, a.node.body});
         }
         for (const auto& [id, u] : w.space_units) // ascending id
         {
             (void)id;
             if (u.hull == space_hull::lander && u.state == space_unit_state::landed
                 && u.node.kind == orbital_node_kind::surface)
-                ground.push_back({u.owner, u.node.body});
+                groups.insert({u.owner, u.node.body});
         }
-        for (const prospector& g : ground)
-            for (int k = 0; k < quarter_count_this_tick(p.prospect_provinces_per_quarter, econ_tick); ++k)
+        for (const auto& [owner, body] : groups)
+        {
+            const space_prospect_rate_info ri = prospect_rate_at(w, owner, body, p, econ_tick);
+            for (int k = 0; k < ri.rate; ++k)
             {
-                const survey_prospect_result pr = survey_prospect_province(w, g.owner, g.body);
+                const survey_prospect_result pr = survey_prospect_province(w, owner, body, nullptr, econ_tick);
                 if (pr == survey_prospect_result::prospected)
                     ++rep.prospected_provinces;
                 else
                 {
                     if (pr == survey_prospect_result::not_mapped)
-                        ++rep.prospect_unmapped;
+                        rep.prospect_unmapped += ri.rovers + ri.landers;
                     break;
                 }
             }
+        }
     }
 
     if (out)

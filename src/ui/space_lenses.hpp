@@ -8,6 +8,7 @@
 
 #include <imgui.h>
 
+#include <string>
 #include <vector>
 
 // ---------------------------------------------------------------------------
@@ -16,23 +17,19 @@
 // ---------------------------------------------------------------------------
 // Each lens on the Circumplanetary and Solar strips draws something that changes
 // the canvas at a glance, and names what it shows in a caption at the canvas's
-// left edge:
+// left edge. The roster (Ben, 2026-12-03; BL-1808, space lens roster) is two:
 //
-//   Market        a price tag beside every body with a market, for the selected
-//                 good, its ring coloured cheap / dear against the base price.
-//   Scarcity      a hot halo round every body whose markets fell short of the
-//                 selected good, sized by the shortfall; a calm ring where met.
-//   Supply        the player's space convoys (Haulers carrying a trade): the lane
+//   Supply routes the player's space convoys (Haulers carrying a trade): the lane
 //                 each flies, ringed hull, cargo tag. On Solar the land and sea
-//                 convoys between bodies too, each with its progress dot.
-//   Reach         the player's comms coverage: every covered node's ring (or
-//                 diamond) lit, every uncovered one muted; on Solar, every body
-//                 the coverage touches, with its count of covered nodes.
-//   Supply routes Solar only: the player's standing lanes, weighted by traffic.
+//                 convoys between bodies too, each with its progress dot, and the
+//                 player's standing lanes weighted by traffic. Convoys and lanes
+//                 draw on the space rungs under this lens only.
+//   Survey        every body with ground washed by the player's mapped and
+//                 prospected shares, tagged with them; the home world known whole.
 //
 // Immediate-mode: read from the live world each frame, never kept. Reads only;
 // draws only what the player's own view already holds (their convoys, their
-// coverage, every market's public price).
+// lanes, their nation's survey knowledge).
 // ---------------------------------------------------------------------------
 
 namespace ui {
@@ -57,5 +54,9 @@ int draw_space_lens(ImDrawList* dl, const world& w, const ui_state& state, canva
                     const std::vector<circum_node_mark>& nodes,
                     const std::vector<circum_fleet_mark>& fleets,
                     ImVec2 origin, ImVec2 size);
+
+/// The caption the last draw_space_lens drew, "title | line"; empty when the
+/// active lens drew none (the verify read, `verify.space_lens`).
+const std::string& space_lens_caption();
 
 } // namespace ui

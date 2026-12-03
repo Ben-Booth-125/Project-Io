@@ -3,7 +3,8 @@
 --   R2/R3 Planetary body-wide diverging price wash (warm = dear, cool = cheap)
 --         keyed to price/base_price + the on-canvas diverging key
 --   R4    the good-selector (shared with the Resource lens) picks the displayed good
---   R5    the Circumplanetary per-body price strip
+--   R5    (retired: the Circumplanetary price strip left with the Market lens
+--         on the space rungs, BL-1808 (space lens roster), Ben 2026-12-03)
 --   R6    prices are diverged from base by running the economy first
 --
 -- Driver: run the economy a fixed number of ticks so prices diverge from their
@@ -25,9 +26,3 @@ verify.capture("market_lens_planetary_iron")
 -- A refined good proves the selector re-keys the wash to a different good.
 verify.set_lens_resource("steel")
 verify.capture("market_lens_planetary_steel")
-
--- Ascend to the Circumplanetary rung for the per-body price strip (iron selected,
--- so its row is highlighted in the strip).
-verify.set_lens_resource("iron_ore")
-verify.command("ascend")
-verify.capture("market_lens_circum_strip")

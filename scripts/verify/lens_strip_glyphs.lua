@@ -3,7 +3,7 @@
 -- § The strip rotates with the rung).
 --
 -- Captures the strip at each of the three rungs, with each of the four new
--- glyphs (Company, Trade flow at Planetary; Reach, Supply-routes at Solar) shown
+-- glyphs (Company, Trade flow at Planetary; Supply routes, Survey at Solar) shown
 -- once ACTIVE, so the highlighted cell names which glyph is which. The "zoomed"
 -- reads are crops of these frames taken by eye: capture() is full-frame only.
 --
@@ -36,21 +36,21 @@ verify.frames(2)
 verify.expect(verify.overlay_name() == "trade_flow", "Trade flow lens armed")
 verify.capture("lens_glyphs_planetary_trade_flow")
 
--- Circumplanetary: Market, Scarcity, Supply (unchanged; captured for the set).
+-- Circumplanetary: Supply routes, Survey (BL-1808, space lens roster).
 verify.set_overlay("none")
 verify.command("ascend")
 verify.frames(3)
 verify.capture("lens_glyphs_circumplanetary")
 
--- Solar: Supply, Reach, Supply-routes.
+-- Solar: Supply routes, Survey (BL-1808).
 verify.command("ascend")
 verify.frames(3)
 verify.capture("lens_glyphs_solar")
 
-verify.set_overlay("reach")
+verify.set_overlay("supply")
 verify.frames(2)
-verify.capture("lens_glyphs_solar_reach")
+verify.capture("lens_glyphs_solar_supply")
 
-verify.set_overlay("supply_routes")
+verify.set_overlay("survey")
 verify.frames(2)
-verify.capture("lens_glyphs_solar_supply_routes")
+verify.capture("lens_glyphs_solar_survey")

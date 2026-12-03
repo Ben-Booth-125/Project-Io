@@ -104,6 +104,10 @@ nation owns. The rule binds every building a nation may place — production, lo
 
 - **A road is the one reach across.** It may be laid one crossing *into* foreign ground, so that two
   nations' networks can join; never laid *from* foreign ground (`../economy/LOGISTICS.md` § 4).
+- **A road claims the neutral ground it reaches** (Ben, 2026-12-03; BL-1816 (neutral road claim)).
+  Ground no nation owns, in a province no nation holds, becomes the nation's own, tile by tile, when
+  its road is the first laid onto it — on every body, the home world included. The claimed tile is
+  its own ground from then on, so the road may go on from it and a building may stand on it.
 - **Ground that changes hands carries its buildings.** When a tile passes to another nation — by
   conquest — every building on it passes to the new
   nation with it. A building is therefore always on its owner's ground.
@@ -160,6 +164,17 @@ readable. Only fully prospected provinces are candidates.
 A body with no provinces is partitioned when it is first prospected. The first base's nation holds the
 province the base stands in. Every other province stays neutral: any nation may prospect it, and a
 later base, of any nation, claims the province it stands in.
+
+**A nation may hold only so many bases, and technology raises the limit** (Ben, 2026-12-03;
+BL-1817 (base limit by tech): *"This prevents a single player from sending many moon bases at once,
+and encourages building a single larger base over many small ones."*). Every nation starts with a
+limit of **2 off-world bases in all**, across every body. Each later Early Space node that raises it
+adds **1**: Refuelled Off-World, Transfer Network and Orbital Defence Battery, one in each of the
+tree's three trees (`../economy/tech/EARLY_SPACE_TREE.md`; the node's `offworld_base_limit`
+modifier). A base counts while its nation holds its tile and it is not razed, so a razed base frees
+its place and a captured one counts for its captor. At the limit the founding is refused, and the
+Found base press greys with the count and the limit as its reason. The limit binds every nation
+alike: a rival's founding is refused at it exactly as the player's is.
 
 **A base must be kept alive.** Its population needs the habitability its body gives
 (`../CLIMATE.md`) and, where that falls short, life-support goods bought off its own market each

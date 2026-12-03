@@ -4,7 +4,7 @@
 #include "presentation.hpp"
 
 #include "world/space_convoy.hpp"  // space_haul: a space convoy is a Hauler's cargo
-#include "world/space_coverage.hpp" // space_coverage: the comms reach
+#include "world/survey_system.hpp"  // survey_knowledge: what the player mapped and prospected
 
 #include <algorithm>
 #include <cmath>
@@ -17,18 +17,17 @@ namespace ui {
 
 namespace {
 
+/// The caption the last space-lens frame drew ("title | line"), for the verify
+/// read. Written by draw_caption, cleared at the top of each draw_space_lens.
+std::string g_caption;
+
 // Lens hues (LENSES.md § The space rungs' answers). Not identity colours: a
-// lens reads flow, price or reach, never whose.
+// lens reads flow or knowledge, never whose.
 constexpr ImU32 k_supply      = IM_COL32( 80, 200, 255, 230); ///< The logistics hue the Supply lens has on every rung.
 constexpr ImU32 k_supply_soft = IM_COL32( 80, 200, 255,  70);
-constexpr ImU32 k_cheap       = IM_COL32( 95, 205, 125, 255);
-constexpr ImU32 k_dear        = IM_COL32(235, 115,  80, 255);
-constexpr ImU32 k_par         = IM_COL32(205, 205, 215, 255);
-constexpr ImU32 k_hot         = IM_COL32(220,  70,  55, 255); ///< The Scarcity lens's hot hue, as on the Planetary rung.
-constexpr ImU32 k_met         = IM_COL32(125, 175, 145, 200);
-constexpr ImU32 k_covered     = IM_COL32( 90, 225, 150, 255);
-constexpr ImU32 k_covered_glow= IM_COL32( 90, 225, 150,  55);
-constexpr ImU32 k_uncovered   = IM_COL32(180,  95,  85, 170);
+constexpr ImU32 k_mapped      = IM_COL32( 70, 185, 200, 255); ///< Survey: the mapped share.
+constexpr ImU32 k_prospected  = IM_COL32(235, 190,  85, 255); ///< Survey: the prospected share.
+constexpr ImU32 k_unknown     = IM_COL32(120, 124, 136, 255); ///< Survey: ground not yet mapped.
 constexpr ImU32 k_lane_fresh  = IM_COL32(120, 210, 255, 220);
 constexpr ImU32 k_lane_stale  = IM_COL32(150, 152, 162, 150);
 constexpr ImU32 k_tag_bg      = IM_COL32( 14,  16,  26, 215);
@@ -65,130 +64,12 @@ void draw_caption(ImDrawList* dl, ImVec2 origin, ImVec2 size, const char* title,
     dl->AddRect(p0, p1, IM_COL32(80, 80, 90, 255), 4.0f);
     dl->AddText({ p0.x + pad, p0.y + pad }, k_text, title); // fit-exempt: on-canvas caption; its box is sized from the measured text
     dl->AddText({ p0.x + pad, p0.y + pad + t0.y + 2.0f }, IM_COL32(185, 190, 200, 255), line.c_str()); // fit-exempt: as above
-}
-
-/// One body's markets, read for one good.
-struct body_read
-{
-    int   markets   = 0;     ///< Markets on the body trading the good (base price > 0).
-    float lo        = 0.0f;  ///< Lowest resolved price among them.
-    float hi        = 0.0f;  ///< Highest.
-    float ratio_sum = 0.0f;  ///< Sum of price / base price, for the cheap / dear read.
-    float shortfall = 0.0f;  ///< Sum of max(0, demand - supply) over them.
-};
-
-std::map<entity_id, body_read> read_bodies(const world& w, resource_type good)
-{
-    std::map<entity_id, body_read> out;
-    const std::size_t g = static_cast<std::size_t>(good);
-    if (g >= resource_count)
-        return out;
-    for (const auto& [mid, m] : w.markets)
-    {
-        if (m.body == null_entity || m.base_price[g] <= 0.0f)
-            continue;
-        body_read& b = out[m.body];
-        const float p = m.price[g];
-        b.lo = b.markets == 0 ? p : std::min(b.lo, p);
-        b.hi = b.markets == 0 ? p : std::max(b.hi, p);
-        b.ratio_sum += p / m.base_price[g];
-        b.shortfall += std::max(0.0f, m.demand[g] - m.supply[g]);
-        ++b.markets;
-    }
-    return out;
+    g_caption = std::string{title} + " | " + line;
 }
 
 const char* good_abbrev(resource_type r)
 {
     return presentation_of(r).abbrev;
-}
-
-// --- Market -------------------------------------------------------------------
-
-int draw_market(ImDrawList* dl, const world& w, const ui_state& state, canvas_level rung,
-                const std::vector<space_lens_body>& bodies, ImVec2 origin, ImVec2 size)
-{
-    const resource_type good = state.lens_resource;
-    const auto reads = read_bodies(w, good);
-    int marks = 0;
-    for (const space_lens_body& b : bodies)
-    {
-        const auto it = reads.find(b.id);
-        if (it == reads.end())
-            continue;
-        const body_read& r = it->second;
-        const float ratio = r.ratio_sum / static_cast<float>(r.markets);
-        const ImU32 c = ratio < 0.9f ? k_cheap : ratio > 1.1f ? k_dear : k_par;
-        dl->AddCircle(b.pos, b.r + 4.0f, c, 0, 2.5f);
-        char buf[64];
-        if (r.markets > 1 && r.hi - r.lo >= 0.05f)
-            std::snprintf(buf, sizeof buf, "%s %.1f-%.1f", good_abbrev(good), static_cast<double>(r.lo),
-                          static_cast<double>(r.hi));
-        else
-            std::snprintf(buf, sizeof buf, "%s %.1f", good_abbrev(good), static_cast<double>(r.lo));
-        draw_tag(dl, { b.pos.x + b.r + 8.0f, b.pos.y }, buf, c, k_text);
-        ++marks;
-    }
-    // The Circumplanetary rung keeps its anchor's price strip at the left edge,
-    // which carries its own heading; the caption would sit on it.
-    if (rung == canvas_level::solar)
-    {
-        char line[96];
-        if (marks == 0)
-            std::snprintf(line, sizeof line, "No market on this view trades %s", resource_name(good));
-        else
-            std::snprintf(line, sizeof line, "%s on %d bod%s (green cheap, red dear)", resource_name(good),
-                          marks, marks == 1 ? "y" : "ies");
-        draw_caption(dl, origin, size, "Market prices", line);
-    }
-    return marks;
-}
-
-// --- Scarcity -----------------------------------------------------------------
-
-int draw_scarcity(ImDrawList* dl, const world& w, const ui_state& state,
-                  const std::vector<space_lens_body>& bodies, ImVec2 origin, ImVec2 size)
-{
-    const resource_type good = state.lens_resource;
-    const auto reads = read_bodies(w, good);
-    float worst = 0.0f;
-    for (const space_lens_body& b : bodies)
-        if (const auto it = reads.find(b.id); it != reads.end())
-            worst = std::max(worst, it->second.shortfall);
-
-    int marks = 0, short_n = 0;
-    for (const space_lens_body& b : bodies)
-    {
-        const auto it = reads.find(b.id);
-        if (it == reads.end())
-            continue;
-        const float sf = it->second.shortfall;
-        char buf[64];
-        if (sf > 0.0f && worst > 0.0f)
-        {
-            const float s = sf / worst;
-            dl->AddCircleFilled(b.pos, b.r + 6.0f + 16.0f * s, with_alpha(k_hot, 45 + static_cast<int>(110.0f * s)));
-            dl->AddCircle(b.pos, b.r + 6.0f + 16.0f * s, k_hot, 0, 2.0f);
-            std::snprintf(buf, sizeof buf, "%s short %.1f", good_abbrev(good), static_cast<double>(sf));
-            draw_tag(dl, { b.pos.x + b.r + 24.0f, b.pos.y }, buf, k_hot, k_text);
-            ++short_n;
-        }
-        else
-        {
-            dl->AddCircle(b.pos, b.r + 5.0f, k_met, 0, 1.5f);
-            std::snprintf(buf, sizeof buf, "%s met", good_abbrev(good));
-            draw_tag(dl, { b.pos.x + b.r + 9.0f, b.pos.y }, buf, k_met, IM_COL32(190, 200, 195, 255));
-        }
-        ++marks;
-    }
-    char line[96];
-    if (marks == 0)
-        std::snprintf(line, sizeof line, "No market on this view trades %s", resource_name(good));
-    else
-        std::snprintf(line, sizeof line, "%s: %d of %d bod%s short", resource_name(good), short_n, marks,
-                      marks == 1 ? "y" : "ies");
-    draw_caption(dl, origin, size, "Market scarcity", line);
-    return marks;
 }
 
 // --- Supply -------------------------------------------------------------------
@@ -302,6 +183,35 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
         }
     }
 
+    // Solar: the player's standing lanes between bodies (`w.trade_routes`), each
+    // weighted by the convoys that carved it (log-scaled, capped), fresh lanes
+    // blue, cold ones grey, its convoy count tagged at the midpoint. They draw
+    // under this lens only (Ben, 2026-12-03: the lens saves keeping them on).
+    int lanes = 0;
+    if (rung == canvas_level::solar)
+    {
+        for (const auto& r : w.trade_routes)
+        {
+            if (r.corp != me && r.corp != w.player_entity)
+                continue;
+            bool fa = false, fb = false;
+            const ImVec2 a = body_pos(bodies, r.body_a, &fa);
+            const ImVec2 b = body_pos(bodies, r.body_b, &fb);
+            if (!fa || !fb || r.body_a == r.body_b)
+                continue;
+            const bool  fresh = (w.current_day_tick - r.last_tick) <= route_fresh_ticks_default;
+            const float thick = std::min(12.0f, 2.5f + 2.2f * std::log2(1.0f + static_cast<float>(std::max(0, r.convoy_count))));
+            const ImU32 c     = fresh ? k_lane_fresh : k_lane_stale;
+            dl->AddLine(a, b, with_alpha(c, 50), thick + 6.0f);
+            dl->AddLine(a, b, c, thick);
+            char buf[32];
+            std::snprintf(buf, sizeof buf, "x%d", r.convoy_count);
+            draw_tag(dl, { (a.x + b.x) * 0.5f + thick, (a.y + b.y) * 0.5f }, buf, c, k_text);
+            ++lanes;
+            ++marks;
+        }
+    }
+
     // Solar: the land and sea convoys between bodies (the lens's line on every
     // rung), each with a dot at its share of the way.
     int convoys = 0;
@@ -327,111 +237,142 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
         }
     }
 
-    char line[96];
-    if (hauls == 0 && convoys == 0)
+    char line[128];
+    if (rung == canvas_level::solar)
+    {
+        if (hauls == 0 && convoys == 0 && lanes == 0)
+            std::snprintf(line, sizeof line, "No convoys in flight and no standing lanes between bodies");
+        else
+            std::snprintf(line, sizeof line, "%d space convoy%s, %d convoy%s between bodies, %d standing lane%s",
+                          hauls, hauls == 1 ? "" : "s", convoys, convoys == 1 ? "" : "s", lanes,
+                          lanes == 1 ? "" : "s");
+    }
+    else if (hauls == 0)
         std::snprintf(line, sizeof line, "No space convoys in flight");
-    else if (rung == canvas_level::solar)
-        std::snprintf(line, sizeof line, "%d space convoy%s, %d convoy%s between bodies", hauls,
-                      hauls == 1 ? "" : "s", convoys, convoys == 1 ? "" : "s");
     else
         std::snprintf(line, sizeof line, "%d space convoy%s", hauls, hauls == 1 ? "" : "s");
-    draw_caption(dl, origin, size, "Supply", line);
-    return marks;
-}
-
-// --- Reach --------------------------------------------------------------------
-
-int draw_reach(ImDrawList* dl, const world& w, canvas_level rung,
-               const std::vector<space_lens_body>& bodies, const std::vector<circum_node_mark>& nodes,
-               ImVec2 origin, ImVec2 size)
-{
-    const std::set<orbital_node> cover = space_coverage(w, player_actor(w));
-    int marks = 0, lit = 0;
-    char line[96];
-    if (rung == canvas_level::circumplanetary)
-    {
-        for (const circum_node_mark& m : nodes)
-        {
-            const bool in = cover.count(m.node) > 0;
-            if (m.ring_r > 0.0f)
-            {
-                if (in)
-                {
-                    dl->AddCircle(m.pos, m.ring_r, k_covered_glow, 0, 8.0f);
-                    dl->AddCircle(m.pos, m.ring_r, k_covered, 0, 3.0f);
-                }
-                else
-                    dl->AddCircle(m.pos, m.ring_r, k_uncovered, 0, 1.5f);
-            }
-            else if (in)
-            {
-                dl->AddCircleFilled(m.pos, 10.0f, k_covered_glow);
-                dl->AddCircle(m.pos, 10.0f, k_covered, 0, 2.5f);
-            }
-            else
-                dl->AddCircle(m.pos, 8.0f, k_uncovered, 0, 1.5f);
-            lit += in ? 1 : 0;
-            ++marks;
-        }
-        std::snprintf(line, sizeof line, "%d of %d nodes here in your reach", lit, marks);
-    }
-    else
-    {
-        std::map<entity_id, int> per_body;
-        for (const orbital_node& n : cover)
-            ++per_body[n.body];
-        for (const space_lens_body& b : bodies)
-        {
-            const auto it = per_body.find(b.id);
-            if (it == per_body.end())
-                continue;
-            dl->AddCircleFilled(b.pos, b.r + 9.0f, k_covered_glow);
-            dl->AddCircle(b.pos, b.r + 9.0f, k_covered, 0, 2.5f);
-            char buf[32];
-            std::snprintf(buf, sizeof buf, "%d node%s", it->second, it->second == 1 ? "" : "s");
-            draw_tag(dl, { b.pos.x + b.r + 13.0f, b.pos.y - b.r - 8.0f }, buf, k_covered, k_text);
-            ++lit;
-            ++marks;
-        }
-        std::snprintf(line, sizeof line, "%d bod%s in your reach, %d node%s", lit, lit == 1 ? "y" : "ies",
-                      static_cast<int>(cover.size()), cover.size() == 1 ? "" : "s");
-    }
-    draw_caption(dl, origin, size, "Reach (comms coverage)", line);
-    return marks;
-}
-
-// --- Supply routes ------------------------------------------------------------
-
-int draw_supply_routes(ImDrawList* dl, const world& w, const std::vector<space_lens_body>& bodies,
-                       ImVec2 origin, ImVec2 size)
-{
-    const entity_id me = player_actor(w);
-    int marks = 0;
-    for (const auto& r : w.trade_routes)
-    {
-        if (r.corp != me && r.corp != w.player_entity)
-            continue;
-        bool fa = false, fb = false;
-        const ImVec2 a = body_pos(bodies, r.body_a, &fa);
-        const ImVec2 b = body_pos(bodies, r.body_b, &fb);
-        if (!fa || !fb || r.body_a == r.body_b)
-            continue;
-        const bool  fresh = (w.current_day_tick - r.last_tick) <= route_fresh_ticks_default;
-        const float thick = std::min(12.0f, 2.5f + 2.2f * std::log2(1.0f + static_cast<float>(std::max(0, r.convoy_count))));
-        const ImU32 c     = fresh ? k_lane_fresh : k_lane_stale;
-        dl->AddLine(a, b, with_alpha(c, 50), thick + 6.0f);
-        dl->AddLine(a, b, c, thick);
-        char buf[32];
-        std::snprintf(buf, sizeof buf, "x%d", r.convoy_count);
-        draw_tag(dl, { (a.x + b.x) * 0.5f + thick, (a.y + b.y) * 0.5f }, buf, c, k_text);
-        ++marks;
-    }
-    char line[96];
-    if (marks == 0)
-        std::snprintf(line, sizeof line, "No standing lanes between bodies yet");
-    else
-        std::snprintf(line, sizeof line, "%d standing lane%s, weighted by convoys", marks, marks == 1 ? "" : "s");
     draw_caption(dl, origin, size, "Supply routes", line);
+    return marks;
+}
+
+// --- Survey -------------------------------------------------------------------
+
+/// Fill the pie sector of @p r round @p c from 12 o'clock, clockwise, over
+/// @p share of the turn - in quarter-turn pieces so each stays convex.
+void fill_sector(ImDrawList* dl, ImVec2 c, float r, float share, ImU32 col)
+{
+    share = std::clamp(share, 0.0f, 1.0f);
+    if (share <= 0.0f)
+        return;
+    if (share >= 0.999f)
+    {
+        dl->AddCircleFilled(c, r, col);
+        return;
+    }
+    constexpr float k_two_pi = 6.28318530718f;
+    const float a0 = -k_two_pi * 0.25f;
+    const float a1 = a0 + k_two_pi * share;
+    for (float s0 = a0; s0 < a1; s0 += k_two_pi * 0.25f)
+    {
+        const float s1 = std::min(a1, s0 + k_two_pi * 0.25f);
+        dl->PathLineTo(c);
+        dl->PathArcTo(c, r, s0, s1, 10);
+        dl->PathFillConvex(col);
+    }
+}
+
+/// One body's survey, as the player's nation holds it.
+struct survey_read
+{
+    bool  home       = false; ///< The home world: known whole to every nation.
+    float mapped     = 0.0f;  ///< Share of its regions mapped.
+    int   prospected = 0;     ///< Provinces prospected.
+    int   provinces  = 0;     ///< Provinces on the body.
+};
+
+/// The player's survey of @p body; false where the body has no ground to survey
+/// (the star, a giant, a body with no grid).
+bool read_survey(const world& w, entity_id body, survey_read* out)
+{
+    const entity_id nation = player_nation(w);
+    if (body == w.home_body)
+    {
+        const survey_province_tally t = survey_province_counts(w, nation, body);
+        out->home       = true;
+        out->mapped     = 1.0f;
+        out->prospected = t.total;
+        out->provinces  = t.total;
+        return true;
+    }
+    if (!survey_knowledge_applies(w, body))
+        return false;
+    const auto bit = w.bodies.find(body);
+    if (bit == w.bodies.end())
+        return false;
+    const survey_province_tally t = survey_province_counts(w, nation, body);
+    out->provinces = t.total;
+    if (bit->second.survey.phase == survey_phase::surveyed)
+    {
+        // Every region mapped and every province prospected, or a dispatched
+        // probe finished it: known whole.
+        out->mapped     = 1.0f;
+        out->prospected = t.total;
+        return true;
+    }
+    if (const body_survey_knowledge* k = survey_knowledge_of(w, nation, body); k != nullptr && k->regions_total > 0)
+        out->mapped = static_cast<float>(k->regions_mapped) / static_cast<float>(k->regions_total);
+    out->prospected = t.prospected;
+    return true;
+}
+
+int draw_survey(ImDrawList* dl, const world& w, const std::vector<space_lens_body>& bodies,
+                ImVec2 origin, ImVec2 size)
+{
+    int marks = 0, mapped_n = 0, prospected_n = 0, ground_n = 0;
+    for (const space_lens_body& b : bodies)
+    {
+        survey_read s;
+        if (!read_survey(w, b.id, &s))
+            continue;
+        const float pro = s.provinces > 0 ? static_cast<float>(s.prospected) / static_cast<float>(s.provinces)
+                                          : 0.0f;
+        // The wash: the body's disc and a margin round it, the unmapped part grey,
+        // the mapped share teal, the prospected share gold over it (prospected
+        // ground is always mapped ground, so the gold never outruns the teal).
+        const float R = b.r + 7.0f;
+        dl->AddCircleFilled(b.pos, R, with_alpha(k_unknown, 70));
+        fill_sector(dl, b.pos, R, s.mapped, with_alpha(k_mapped, 140));
+        fill_sector(dl, b.pos, R, pro, with_alpha(k_prospected, 170));
+        dl->AddCircle(b.pos, R, s.mapped > 0.0f ? k_mapped : k_unknown, 0, 1.5f);
+
+        char buf[64];
+        if (s.home)
+            std::snprintf(buf, sizeof buf, "home world, known");
+        else if (s.provinces > 0)
+            std::snprintf(buf, sizeof buf, "%d%% mapped, %d/%d prospected",
+                          static_cast<int>(std::lround(s.mapped * 100.0f)), s.prospected, s.provinces);
+        else
+            std::snprintf(buf, sizeof buf, "%d%% mapped", static_cast<int>(std::lround(s.mapped * 100.0f)));
+        draw_tag(dl, { b.pos.x + R + 5.0f, b.pos.y - R * 0.5f }, buf,
+                 s.prospected > 0 ? k_prospected : s.mapped > 0.0f ? k_mapped : k_unknown, k_text);
+        ++marks;
+        if (!s.home)
+        {
+            ++ground_n;
+            mapped_n     += s.mapped > 0.0f ? 1 : 0;
+            prospected_n += s.prospected > 0 ? 1 : 0;
+        }
+    }
+    char line[128];
+    if (ground_n == 0)
+        std::snprintf(line, sizeof line, "No ground off the home world on this view");
+    else if (mapped_n == 0)
+        std::snprintf(line, sizeof line, "None of %d bod%s off the home world mapped yet", ground_n,
+                      ground_n == 1 ? "y" : "ies");
+    else
+        std::snprintf(line, sizeof line, "%d of %d bod%s mapped in part, %d prospected (teal mapped, gold prospected)",
+                      mapped_n, ground_n, ground_n == 1 ? "y" : "ies", prospected_n);
+    draw_caption(dl, origin, size, "Survey", line);
     return marks;
 }
 
@@ -441,12 +382,11 @@ bool space_lens_on_rung(overlay_mode m, canvas_level rung)
 {
     switch (rung)
     {
+        // Ben, 2026-12-03 (BL-1808, space lens roster): the space rungs carry
+        // Supply routes and Survey; Market, Scarcity and Reach left them.
         case canvas_level::circumplanetary:
-            return m == overlay_mode::market || m == overlay_mode::scarcity || m == overlay_mode::supply
-                || m == overlay_mode::reach;
         case canvas_level::solar:
-            return m == overlay_mode::market || m == overlay_mode::scarcity || m == overlay_mode::supply
-                || m == overlay_mode::reach || m == overlay_mode::supply_routes;
+            return m == overlay_mode::supply || m == overlay_mode::survey;
         default:
             return false;
     }
@@ -458,17 +398,20 @@ int draw_space_lens(ImDrawList* dl, const world& w, const ui_state& state, canva
                     const std::vector<circum_fleet_mark>& fleets,
                     ImVec2 origin, ImVec2 size)
 {
+    g_caption.clear();
     if (!space_lens_on_rung(state.overlay, rung))
         return 0;
     switch (state.overlay)
     {
-        case overlay_mode::market:        return draw_market(dl, w, state, rung, bodies, origin, size);
-        case overlay_mode::scarcity:      return draw_scarcity(dl, w, state, bodies, origin, size);
-        case overlay_mode::supply:        return draw_supply(dl, w, rung, bodies, nodes, fleets, origin, size);
-        case overlay_mode::reach:         return draw_reach(dl, w, rung, bodies, nodes, origin, size);
-        case overlay_mode::supply_routes: return draw_supply_routes(dl, w, bodies, origin, size);
-        default:                          return 0;
+        case overlay_mode::supply: return draw_supply(dl, w, rung, bodies, nodes, fleets, origin, size);
+        case overlay_mode::survey: return draw_survey(dl, w, bodies, origin, size);
+        default:                   return 0;
     }
+}
+
+const std::string& space_lens_caption()
+{
+    return g_caption;
 }
 
 } // namespace ui

@@ -17,7 +17,13 @@
 //       moon prospects nothing and is counted refused; no record is made.
 //   P2  BL-1798 (prospecting rework): the first prospect partitions the moon (its
 //       regolith tiles have no province); a landed Lander prospects one PROVINCE a
-//       quarter, nearest the landing (tile 0,0) first, only wholly mapped ones.
+//       month (BL-1820), only wholly mapped ones.
+//   P2r BL-1820: the province is a seeded draw, not nearest the landing first; it
+//       replays identically and moves with the month it is seeded with.
+//   R1  BL-1820: a Survey satellite with no prospector prospects nothing; one Lander
+//       prospects 1 a month (another nation's satellite adds nothing).
+//   R2  each of the owner's Survey satellites at the body adds 1 a month; a rover
+//       adds its own 1; a satellite at another body adds nothing.
 //   P3  deposits are revealed only to the prospecting nation: Beta, which mapped
 //       the moon too, has no tile prospected.
 //   P4  an active rover prospects as a Lander does; an in-transit one does not.
@@ -267,6 +273,15 @@ space_effects_report step(world& w, int q)
     return sum;
 }
 
+/// One MONTH (one econ tick) of the space-effects pass, at tick @p tick.
+space_effects_report month(world& w, int tick)
+{
+    w.current_econ_tick = tick;
+    space_effects_report r;
+    run_space_effects(w, space_effects_params{}, station_params{}, 1.5f, tick, &r);
+    return r;
+}
+
 int prospected_count(const world& w, entity_id n, entity_id body)
 {
     const body_survey_knowledge* k = survey_knowledge_of(w, n, body);
@@ -329,7 +344,7 @@ void rows_prospecting()
     {
         fixture f; build(f);
         stage_lander(f.w, f.a, f.moon);
-        const auto r = step(f.w, 1);
+        const auto r = month(f.w, 3);
         check(r.prospected_provinces == 0 && r.prospect_unmapped == 1 && survey_knowledge_of(f.w, f.a, f.moon) == nullptr
                   && survey_prospect_province(f.w, f.a, f.moon) == survey_prospect_result::not_mapped
                   && moon_provinces(f) == 0, "P1",
@@ -355,11 +370,29 @@ void rows_prospecting()
         int whole_top = 0; // the provinces lying wholly in rows 0..7
         for (const province& pr : f.w.provinces.provinces)
             whole_top += pr.body == f.moon && max_row(f, pr.id) < 8 ? 1 : 0;
-        check(moon_provinces(f) > 1 && !order.empty() && mapped_only && nearest_first
+        check(moon_provinces(f) > 1 && !order.empty() && mapped_only
                   && static_cast<int>(order.size()) == whole_top && last == survey_prospect_result::not_mapped, "P2",
-              fmt("the first prospect partitions the moon (%d provinces); one province at a time, nearest the landing "
-                  "first, only wholly mapped ones (%zu of %d); then refused (nothing mapped left)",
+              fmt("the first prospect partitions the moon (%d provinces); one province at a time, "
+                  "only wholly mapped ones (%zu of %d); then refused (nothing mapped left)",
                   moon_provinces(f), order.size(), whole_top));
+
+        // BL-1820 (prospecting pace): the province is a SEEDED draw, not nearest the
+        // landing first; replayed on an identical fixture it draws the same order, and
+        // seeded with another month a different one.
+        const auto draw_order = [](int tick) {
+            fixture g; build(g);
+            survey_map_regions(g.w, g.a, g.moon, 4);
+            std::vector<uint32_t> o;
+            uint32_t q = 0;
+            while (o.size() < 1000 && survey_prospect_province(g.w, g.a, g.moon, &q, tick) == survey_prospect_result::prospected)
+                o.push_back(q);
+            return o;
+        };
+        const std::vector<uint32_t> again = draw_order(f.w.current_econ_tick);
+        const std::vector<uint32_t> other = draw_order(f.w.current_econ_tick + 5);
+        check(!nearest_first && again == order && other != order && other.size() == order.size(), "P2r",
+              fmt("the draw is not nearest-first; it replays identically (%zu draws) and moves with the month it is seeded with",
+                  again.size()));
 
         survey_map_regions(f.w, f.a, f.moon, 4);
         const survey_prospect_result next = survey_prospect_province(f.w, f.a, f.moon, &pid);
@@ -368,9 +401,9 @@ void rows_prospecting()
                   pid, max_row(f, pid)));
 
         const int before = prospected_count(f.w, f.a, f.moon);
-        const auto q = step(f.w, 1);
+        const auto q = month(f.w, 4);
         check(q.prospected_provinces == 1 && prospected_count(f.w, f.a, f.moon) == before + 1, "P2c",
-              fmt("the quarterly step: a landed Lander prospects one province (%d prospected)",
+              fmt("BL-1820: one month, a landed Lander prospects one province (%d prospected)",
                   prospected_count(f.w, f.a, f.moon)));
 
         check(survey_tile_prospected(f.w, f.a, f.moon, 0, 0) && !survey_tile_prospected(f.w, f.b, f.moon, 0, 0)
@@ -385,8 +418,43 @@ void rows_prospecting()
         const int before = prospected_count(f.w, f.b, f.moon);
         stage_rover(f.w, f.b, f.moon, space_asset_state::active);
         r = step(f.w, 2);
-        check(before == 0 && r.prospected_provinces == 1 && prospected_count(f.w, f.b, f.moon) == 1, "P4",
-              "an in-transit rover prospects nothing; an active one prospects a province");
+        check(before == 0 && r.prospected_provinces == 3 && prospected_count(f.w, f.b, f.moon) == 3, "P4",
+              "an in-transit rover prospects nothing; an active one prospects a province a month (3 a quarter)");
+    }
+    {
+        // BL-1820 (prospecting pace; Ben, 2026-12-03): 1 province a month per
+        // prospector; each Survey satellite of the owner at the body adds 1 a month,
+        // while a prospector is there; another nation's satellite adds nothing.
+        fixture f; build(f);
+        survey_map_regions(f.w, f.a, f.moon, 8);
+        survey_prospect_province(f.w, f.a, f.moon); // partition first: the rows count months, not the partition
+        const auto prospected_in_month = [&](int tick) {
+            const int b0 = prospected_count(f.w, f.a, f.moon);
+            const space_effects_report r = month(f.w, tick);
+            return std::make_pair(r.prospected_provinces, prospected_count(f.w, f.a, f.moon) - b0);
+        };
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
+        const auto none = prospected_in_month(10);
+        check(none.first == 0 && space_prospect_rate(f.w, f.a, f.moon).rate == 0, "R1",
+              "a Survey satellite with no prospector on the ground prospects nothing (rate 0)");
+        f.w.space_assets.clear(); // the rows below stage their satellites one by one
+        stage_lander(f.w, f.a, f.moon);
+        stage_sat(f.w, f.b, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
+        const auto one = prospected_in_month(11);
+        check(one.first == 1 && one.second == 1 && space_prospect_rate(f.w, f.a, f.moon).rate == 1, "R1b",
+              fmt("one Lander, no satellite of its own (Beta's adds nothing): %d province a month", one.second));
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
+        const auto two = prospected_in_month(12);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::survey);
+        stage_sat(f.w, f.a, {f.far, orbital_node_kind::low_orbit}, space_satellite_role::survey); // another body's
+        const auto three = prospected_in_month(13);
+        stage_rover(f.w, f.a, f.moon, space_asset_state::active);
+        const space_prospect_rate_info ri = space_prospect_rate(f.w, f.a, f.moon);
+        const auto four = prospected_in_month(14);
+        check(two.second == 2 && three.second == 3 && four.second == 4
+                  && ri.rovers == 1 && ri.landers == 1 && ri.satellites == 2 && ri.rate == 4, "R2",
+              fmt("+1 a month per Survey satellite at the body: 1 sat %d, 2 sats %d (a far body's adds none), "
+                  "plus a rover %d (rate read %d)", two.second, three.second, four.second, ri.rate));
     }
     {
         fixture f; build(f);

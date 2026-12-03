@@ -35,6 +35,7 @@ void draw_lens_icon(ImDrawList* dl, overlay_mode m, ImVec2 rect_min, ImVec2 rect
         // The shield the retired Country lens wore: the glyph meant "national
         // territory" then and means it again (BL-1323).
         case overlay_mode::nations:       icons::country(dl, centre, r, colour); break;
+        case overlay_mode::survey:        icons::survey_lens(dl, centre, r, colour); break; // BL-1808
         default: break;
     }
 }
@@ -59,6 +60,7 @@ const char* overlay_mode_name(overlay_mode m)
         case overlay_mode::throughput:    return "Logistics"; // Ben, 2026-10-24: the lens is named Logistics
         case overlay_mode::trade_flow:    return "Trade flow (your shipments and refusals)";
         case overlay_mode::nations:       return "Nations (whole territory)";
+        case overlay_mode::survey:        return "Survey (mapped and prospected)"; // BL-1808
         default:                        return "None";
     }
 }
@@ -78,6 +80,7 @@ const char* overlay_mode_short_name(overlay_mode m)
         case overlay_mode::throughput:    return "Logistics";
         case overlay_mode::trade_flow:    return "Trade flow";
         case overlay_mode::nations:       return "Nations";
+        case overlay_mode::survey:        return "Survey";
         default:                        return "None";
     }
 }
@@ -121,12 +124,13 @@ void draw_overlay_controls(ui_state& ui, float x, float top_y, float w)
     // BL-1796 (space lenses rework; LENSES.md § The space rungs' answers): each
     // space-rung row is the lenses that draw a visible answer there
     // (`space_lens_on_rung`, space_lenses.cpp); a lens with none leaves the row.
+    // BL-1808 (Ben, 2026-12-03): the space rungs carry two, Supply routes and
+    // Survey; Market, Scarcity and Reach left them.
     static constexpr overlay_mode circumplanetary_modes[] = {
-        overlay_mode::market, overlay_mode::scarcity, overlay_mode::supply, overlay_mode::reach };
+        overlay_mode::supply, overlay_mode::survey };
 
     static constexpr overlay_mode solar_modes[] = {
-        overlay_mode::market, overlay_mode::scarcity, overlay_mode::supply,
-        overlay_mode::reach,  overlay_mode::supply_routes };
+        overlay_mode::supply, overlay_mode::survey };
 
     const overlay_mode* modes_begin = planetary_modes;
     std::size_t         modes_count = std::size(planetary_modes);
@@ -190,13 +194,7 @@ void draw_overlay_controls(ui_state& ui, float x, float top_y, float w)
         draw_lens_icon(dl, m, rmin, rmax, active ? palette::selection : palette::neutral);
 
         if (hovered)
-        {
-            // BL-1796: on a space rung Reach answers comms coverage, not the
-            // Planetary trade-network key its name describes.
-            const bool space = ui.primary_level != canvas_level::planetary;
-            ImGui::SetTooltip("%s", space && m == overlay_mode::reach ? "Reach (comms coverage)"
-                                                                      : overlay_mode_name(m));
-        }
+            ImGui::SetTooltip("%s", overlay_mode_name(m));
         if (clicked)
             toggle_overlay(ui, m);
         ImGui::PopID();

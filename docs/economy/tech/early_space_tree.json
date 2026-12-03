@@ -458,7 +458,7 @@
      "ES-PR-IP-C"
     ]
    ],
-   "advantage": "propellant output +10%",
+   "advantage": "propellant output +10%; off-world base limit +1",
    "effects": [
     {
      "kind": "modifier",
@@ -466,6 +466,15 @@
      "scope": "resource:propellant",
      "op": "multiply",
      "value": 1.1
+    },
+    {
+     "kind": "modifier",
+     "subject": "offworld_base_limit",
+     "scope": [
+      "all"
+     ],
+     "op": "add",
+     "value": 1
     }
    ],
    "cost_units": 12,
@@ -826,7 +835,7 @@
      "ES-NE-IC-C"
     ]
    ],
-   "advantage": "-3% launch propellant; infrastructure buildings raise the province building ceiling +100%",
+   "advantage": "-3% launch propellant; infrastructure buildings raise the province building ceiling +100%; off-world base limit +1",
    "effects": [
     {
      "kind": "unread",
@@ -841,6 +850,15 @@
      ],
      "op": "multiply",
      "value": 2
+    },
+    {
+     "kind": "modifier",
+     "subject": "offworld_base_limit",
+     "scope": [
+      "all"
+     ],
+     "op": "add",
+     "value": 1
     }
    ],
    "cost_units": 4,
@@ -1199,12 +1217,21 @@
      "ES-ST-SF-B2"
     ]
    ],
-   "advantage": "unlocks the orbital defence battery: the ground fires at hostile units in low orbit",
+   "advantage": "unlocks the orbital defence battery: the ground fires at hostile units in low orbit; off-world base limit +1",
    "effects": [
     {
      "kind": "mechanic",
      "key": "orbital_defence_battery",
      "what": "the orbital defence battery may be built"
+    },
+    {
+     "kind": "modifier",
+     "subject": "offworld_base_limit",
+     "scope": [
+      "all"
+     ],
+     "op": "add",
+     "value": 1
     }
    ],
    "cost_units": 24

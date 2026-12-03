@@ -36,6 +36,7 @@
 #include "ui/construction_panel.hpp"
 #include "ui/construction_sites.hpp" // the site finder (Ben, 2026-10-25): construction_sites.lua
 #include "ui/selection_panel.hpp"
+#include "ui/space_lenses.hpp"   // BL-1808: verify.space_lens caption
 #include "ui/prospect_view.hpp"  // BL-1610: verify.prospect_mask, the two-step survey mask as drawn
 #include "world/offworld_base.hpp"   // BL-1610: the base fixture's dials
 #include "world/space_convoy.hpp"    // BL-1610: the base kit held aboard
@@ -165,6 +166,7 @@ overlay_mode overlay_from_name(const std::string& s)
     if (s == "trade_flow")  return overlay_mode::trade_flow;
     // BL-1323: a new name, not the retired "country" (see above).
     if (s == "nations")     return overlay_mode::nations;
+    if (s == "survey")      return overlay_mode::survey; // BL-1808: the space rungs' Survey lens
     return overlay_mode::none;
 }
 
@@ -187,6 +189,7 @@ const char* overlay_script_name(overlay_mode m)
         case overlay_mode::throughput:    return "logistics";
         case overlay_mode::trade_flow:    return "trade_flow";
         case overlay_mode::nations:       return "nations";
+        case overlay_mode::survey:        return "survey";
         default:                          return "none";
     }
 }
@@ -5165,8 +5168,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         return static_cast<int>(es.count());
     });
     // BL-1610: a verify-only STAGING call - prospect up to @p n PROVINCES (BL-1798) of
-    // the active body for the player nation, by the prospecting rule itself (nearest
-    // the landing first, never ahead of mapping). Returns how many it prospected.
+    // the active body for the player nation, by the prospecting rule itself (a seeded
+    // draw, BL-1820, never ahead of mapping). Returns how many it prospected.
     v.set_function("stage_prospect", [this](int n) -> int {
         return survey_prospect_provinces(m_world, player_nation(m_world), m_ui.active_body, n);
     });
@@ -6283,6 +6286,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         sol::table out = lua.create_table();
         out["lens"]  = std::string{overlay_script_name(m_ui.overlay)};
         out["marks"] = m_ui.space_lens_marks;
+        // BL-1808: the caption the lens drew at the canvas's left edge ("title |
+        // line"), what the screen already shows; empty off the space rungs.
+        out["caption"] = m_ui.primary_level == canvas_level::planetary ? std::string{}
+                                                                       : ui::space_lens_caption();
         return out;
     });
 

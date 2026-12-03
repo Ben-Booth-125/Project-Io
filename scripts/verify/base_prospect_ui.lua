@@ -64,7 +64,7 @@ do
                 row.rovers, row.landers, row.rate, row.state_text, row.action_text, row.wait_text))
             verify.expect(row.landers == 2 and row.rovers == 0, "the row counts the two landed Landers")
             verify.expect(row.rate > 0 and row.rate % 2 == 0, "the row reads their combined rate: " .. row.rate)
-            verify.expect(row.state_text:find("2 Landers") ~= nil and row.state_text:find("every three months") ~= nil,
+            verify.expect(row.state_text:find("2 Landers") ~= nil and row.state_text:find(" a month") ~= nil,
                 "the row names its prospectors and the rate: " .. row.state_text)
             verify.expect(row.action_text == "", "a body being prospected names no action")
         end

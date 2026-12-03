@@ -43,9 +43,13 @@ struct station_params;
 //   5. Observatory. Each working, not starved Observatory maps
 //      `observatory_regions_per_quarter` regions of every body in its owner's
 //      comms coverage that its owner has not yet fully mapped.
-//   6. Prospecting. Each ACTIVE rover and each LANDED Lander prospects
-//      `prospect_provinces_per_quarter` of its owner's wholly mapped, unprospected provinces
-//      of its body, nearest the landing first; nothing when nothing is mapped.
+//   6. Prospecting (BL-1820 (prospecting pace), Ben 2026-12-03). Per (owner, body),
+//      ascending: each ACTIVE rover and each LANDED Lander gives
+//      `prospect_provinces_per_month`, and while at least one is there each ACTIVE,
+//      undarkened Survey satellite of the owner serving the body adds
+//      `prospect_per_survey_satellite` (`space_prospect_rate`). That many of the owner's
+//      wholly mapped, unprospected provinces of the body are prospected this month,
+//      each a seeded uniform draw (survey_system.hpp); nothing when nothing is mapped.
 //
 // Mapping and prospecting write the per-nation store `world::survey_knowledge`
 // (survey_system.hpp § Mapping, then prospecting): what one nation maps is that
@@ -58,8 +62,9 @@ struct station_params;
 // (their effects belong to space fleets and space convoys, SPACE_FLEETS.md).
 //
 // DETERMINISM. Stations walked in ascending id (std::map), assets in ascending
-// id (std::map), coverage is an ordered set; RP in integer milli-RP; no RNG, no
-// clock. A world with no space assets, stations or space units does nothing at all.
+// id (std::map), coverage is an ordered set; RP in integer milli-RP; the one draw
+// (which province is prospected) is seeded (survey_system.hpp); no clock. A world
+// with no space assets, stations or space units does nothing at all.
 // ---------------------------------------------------------------------------
 
 /// The dials. First-cut, in-band calibration (see the report); not yet a Lua key.
@@ -87,10 +92,29 @@ struct space_effects_params
     /// Observatory: regions mapped per quarter on each body in coverage.
     int observatory_regions_per_quarter = 2; // per QUARTER, spread (BL-1642)
 
-    /// Rover / landed Lander: provinces prospected per quarter (BL-1600, BL-1798; "one at a
-    /// time", DISCOVERY.md § Mapping, then prospecting).
-    int prospect_provinces_per_quarter = 1; // per QUARTER, spread (BL-1642)
+    /// Rover / landed Lander: provinces prospected per MONTH, one tick (BL-1820; Ben,
+    /// 2026-12-03: "one prospector prospects 1 province a month"; DISCOVERY.md
+    /// § Mapping, then prospecting).
+    int prospect_provinces_per_month = 1;
+
+    /// Survey satellite at the body: provinces a month it adds to its owner's
+    /// prospecting rate there, while a prospector is on the ground (BL-1820).
+    int prospect_per_survey_satellite = 1;
 };
+
+/// One nation's prospecting on one body this month (BL-1820), read by the step and
+/// by the Space ledger so the row says the rule's own number.
+struct space_prospect_rate_info
+{
+    int rovers     = 0; ///< ACTIVE rovers at the body's surface.
+    int landers    = 0; ///< LANDED Landers at the body's surface.
+    int satellites = 0; ///< ACTIVE, undarkened Survey satellites serving the body.
+    int rate       = 0; ///< Provinces a month: prospectors x per_month, plus satellites x per_satellite while any prospector is there.
+};
+
+/// @p nation's prospecting rate on @p body at the world's current econ tick (READ, live).
+space_prospect_rate_info space_prospect_rate(const world& w, entity_id nation, entity_id body,
+                                             const space_effects_params& p = {});
 
 /// What one quarterly effects step did — reported, never stored.
 struct space_effects_report
