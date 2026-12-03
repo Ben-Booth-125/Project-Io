@@ -171,6 +171,24 @@ bool load_cue_table(const std::string& path, cue_table& out, std::string& error)
             b.rumble_lfo = std::max(0.f, num(*r, "lfo", b.rumble_lfo));
         }
     }
+
+    if (sol::optional<sol::table> et = (*root)["engine"])
+    {
+        engine_def& e = out.engine;
+        e.gain       = std::clamp(num(*et, "gain", 0.f), 0.f, 1.f);
+        e.fade_in    = std::max(0.01f, num(*et, "fade_in", e.fade_in));
+        e.fade_out   = std::max(0.01f, num(*et, "fade_out", e.fade_out));
+        e.roar_g     = std::clamp(num(*et, "roar_g", e.roar_g), 0.f, 1.f);
+        e.roar_lp    = std::max(10.f, num(*et, "roar_lp", e.roar_lp));
+        e.hiss_g     = std::clamp(num(*et, "hiss_g", e.hiss_g), 0.f, 1.f);
+        e.hiss_lp    = std::max(10.f, num(*et, "hiss_lp", e.hiss_lp));
+        e.tone_g     = std::clamp(num(*et, "tone_g", e.tone_g), 0.f, 1.f);
+        e.tone_f     = std::max(10.f, num(*et, "tone_f", e.tone_f));
+        e.flutter    = std::clamp(num(*et, "flutter", e.flutter), 0.f, 1.f);
+        e.flutter_hz = std::max(0.f, num(*et, "flutter_hz", e.flutter_hz));
+        e.near       = std::max(0.01f, num(*et, "near", e.near));
+        e.far        = std::max(e.near + 0.01f, num(*et, "far", e.far));
+    }
     return true;
 }
 
@@ -340,6 +358,33 @@ float battle_sample(const battle_def& d, battle_state& st, float intensity)
     const float swell = 0.75f + 0.25f * float(std::sin(k_two_pi * d.rumble_lfo * t));
     out += d.rumble_g * 6.f * swell * st.rumble_y2 * std::min(1.f, intensity * 2.f);
     return out * d.gain;
+}
+
+float engine_level_for_distance(const engine_def& d, float dist)
+{
+    if (!(dist == dist))
+        return 0.f;
+    const float t = std::clamp((d.far - dist) / std::max(1e-3f, d.far - d.near), 0.f, 1.f);
+    return t * t * (3.f - 2.f * t);
+}
+
+float engine_sample(const engine_def& d, engine_state& st, float level)
+{
+    if (d.gain <= 0.f || level <= 1e-4f)
+        return 0.f;
+    const float n = next_noise(st.rng);
+    const float a = pole(d.roar_lp);
+    st.y1 += a * (n - st.y1);
+    st.y2 += a * (st.y1 - st.y2);
+    st.yh += pole(d.hiss_lp) * (n - st.yh);
+    st.phase += k_two_pi * d.tone_f / k_sample_rate;
+    const double t = double(st.k++) / k_sample_rate;
+    // The burn is unsteady: two slow wobbles, never in step.
+    const float fl = 1.f - d.flutter * (0.5f + 0.25f * float(std::sin(k_two_pi * d.flutter_hz * t))
+                                        + 0.25f * float(std::sin(k_two_pi * d.flutter_hz * 0.37 * t + 1.3)));
+    const float s = d.roar_g * 6.f * st.y2 + d.hiss_g * 1.5f * (st.yh - st.y1)
+                  + d.tone_g * float(std::sin(st.phase));
+    return s * fl * level * d.gain;
 }
 
 } // namespace audio

@@ -20,6 +20,7 @@ struct mixer::impl
     std::unordered_map<std::string, std::size_t> index;
     bed_def                                    bed;
     battle_def                                 battle;
+    engine_def                                 engine;
 
     // Main thread only.
     std::unordered_map<std::size_t, std::uint64_t> last_request_ms;
@@ -32,6 +33,8 @@ struct mixer::impl
     bool                   focused = true;
     bool                   bed_on  = false;
     float                  battle_on = 0.f;
+    float                  engine_on = 0.f;
+    float                  engine_asked = 0.f; // main thread's copy, for engine_level()
 
     // Device thread only.
     std::vector<voice> voices;
@@ -44,6 +47,8 @@ struct mixer::impl
     float              master_smooth = 0.f;
     battle_state       battle_st;
     float              battle_level = 0.f; // faded intensity
+    engine_state       engine_st;
+    float              engine_lvl = 0.f;   // faded level
 
     SDL_AudioStream* stream = nullptr;
 
@@ -60,7 +65,7 @@ struct mixer::impl
     {
         volumes v;
         bool focus, bed_wanted;
-        float battle_wanted;
+        float battle_wanted, engine_wanted;
         {
             std::lock_guard<std::mutex> g(lock);
             for (std::size_t i : pending)
@@ -77,6 +82,7 @@ struct mixer::impl
             if (!pending.empty()) duck = 1.f;
             pending.clear();
             v = vol; focus = focused; bed_wanted = bed_on; battle_wanted = battle_on;
+            engine_wanted = engine_on;
         }
         scratch.assign(std::size_t(frames), 0.f);
 
@@ -86,6 +92,8 @@ struct mixer::impl
         const float duck_release  = std::exp(-1.f / (std::max(0.001f, bed.duck_r) * k_sample_rate));
         const float battle_rise   = 1.f - std::exp(-1.f / (battle.fade_in / 3.f * k_sample_rate));
         const float battle_fall   = 1.f - std::exp(-1.f / (battle.fade_out / 3.f * k_sample_rate));
+        const float engine_rise   = 1.f - std::exp(-1.f / (engine.fade_in / 3.f * k_sample_rate));
+        const float engine_fall   = 1.f - std::exp(-1.f / (engine.fade_out / 3.f * k_sample_rate));
 
         for (voice& vc : voices)
         {
@@ -115,6 +123,12 @@ struct mixer::impl
                 if (battle_level > 1e-3f || !battle_st.shots.empty())
                     s += battle_sample(battle, battle_st, battle_level > 1e-3f ? battle_level : 0.f) * v.event;
             }
+            if (engine.gain > 0.f)
+            {
+                engine_lvl += (engine_wanted > engine_lvl ? engine_rise : engine_fall) * (engine_wanted - engine_lvl);
+                if (engine_lvl > 1e-4f)
+                    s += engine_sample(engine, engine_st, engine_lvl) * v.event;
+            }
             duck *= duck_release;
             // Soft limiter: transparent at normal levels, never a hard clip.
             scratch[std::size_t(k)] = std::tanh(s * master_smooth);
@@ -139,6 +153,7 @@ bool mixer::load(const std::string& table_path, std::string& error)
     }
     m->bed = t.bed;
     m->battle = t.battle;
+    m->engine = t.engine;
     return true;
 }
 
@@ -188,6 +203,14 @@ void mixer::set_volumes(const volumes& v) { std::lock_guard<std::mutex> g(m->loc
 void mixer::set_focus(bool f)            { std::lock_guard<std::mutex> g(m->lock); m->focused = f; }
 void mixer::set_bed(bool on)             { std::lock_guard<std::mutex> g(m->lock); m->bed_on = on; }
 void mixer::set_battle(float i)          { std::lock_guard<std::mutex> g(m->lock); m->battle_on = std::clamp(i, 0.f, 1.f); }
+void mixer::set_engine_distance(float d)
+{
+    const float lvl = (d >= 0.f && std::isfinite(d)) ? engine_level_for_distance(m->engine, d) : 0.f;
+    m->engine_asked = m->engine.gain > 0.f ? lvl : 0.f;
+    std::lock_guard<std::mutex> g(m->lock);
+    m->engine_on = m->engine_asked;
+}
+float mixer::engine_level() const { return m->engine_asked; }
 
 std::vector<std::string> mixer::take_fired()
 {

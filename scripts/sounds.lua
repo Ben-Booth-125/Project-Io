@@ -163,12 +163,12 @@ return {
     }},
 
     -- Space ------------------------------------------------------------------------------
-    space_launch = { when = "You launch a space asset or unit, from a body on the active canvas.",
+    space_launch = { when = "You launch a space asset or unit, from a body on the active canvas (a ship: on the Planetary canvas only; the space rungs play the engine bed).",
       group = "event", priority = 6, gain = 0.5, notes = {
       { wave = "noise", a = 0.12, h = 0.45, r = 0.35, g = 0.6, lp = 250, lp1 = 3200 },
       { wave = "noise", a = 0.2, h = 0.3, r = 0.3, g = 0.25, lp = 600, lp1 = 6000 },
     }},
-    space_arrival = { when = "Your space asset or unit arrives in orbit or at a body on the active canvas.",
+    space_arrival = { when = "Your space asset or unit arrives in orbit or at a body on the active canvas (a ship: on the Planetary canvas only).",
       group = "event", priority = 5, gain = 0.5, notes = {
       { wave = "noise", a = 0.06, h = 0.3, r = 0.45, g = 0.6, lp = 3200, lp1 = 250 },
       { wave = "noise", a = 0.04, h = 0.2, r = 0.3, g = 0.25, lp = 6000, lp1 = 600 },
@@ -189,6 +189,18 @@ return {
     mg = { rate = 0.4, shots = { lo = 5, hi = 12 }, gap = 0.085, g = 0.4 },
     artillery = { rate = 0.14, g = 0.8, lp = 180, r = { lo = 0.8, hi = 1.5 }, thump_f = 48, thump_r = 0.35 },
     rumble = { g = 0.1, lp = 110, lfo = 0.07 },
+  },
+  -- The engine bed (SOUND.md § 3, BL-1814, Ben 2026-12-03): a quiet looped rocket roar while a
+  -- ship of the player's is in transit near the camera on a space rung, in place of a launch /
+  -- arrival pair there. Its level follows the camera's distance to the nearest such ship, in
+  -- canvas short edges: full at `near` and closer, silent at `far` and beyond.
+  engine = {
+    gain = 0.35, fade_in = 0.6, fade_out = 1.5,
+    roar_g = 0.7, roar_lp = 220,
+    hiss_g = 0.15, hiss_lp = 1800,
+    tone_g = 0.12, tone_f = 42,
+    flutter = 0.18, flutter_hz = 5.5,
+    near = 0.6, far = 1.6,
   },
   bed = {
     gain = 0,
