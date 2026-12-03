@@ -52,6 +52,10 @@ ordering it.
   (`../economy/ERAS.md` § The propellant loop);
 - **in a body's low orbit** where its owner holds a Launchpad on that body, off that body's shelf.
 
+A unit whose tank is already full draws nothing, and the refusal says **tank full**: it is not an
+empty depot or shelf. A refuel ordered on several ships at once skips the full tanks and answers
+with one line for them all (Ben, 2026-12-03).
+
 A unit with an empty budget can still sit where it is; it cannot leave.
 
 ## Where a space unit is (Ben, 2026-11-10)

@@ -1413,6 +1413,42 @@ std::string space_outcome_text(const space_command& c, const space_command_outco
     return std::string(what) + ": refused - " + station_refusal(o.station);
 }
 
+std::string space_refuel_fleet_text(const std::vector<std::pair<space_command, space_command_outcome>>& outcomes,
+                                    int full)
+{
+    int filled = 0, refused = 0;
+    std::string why; // the first refusal's reason, as space_outcome_text words it
+    for (const auto& [c, o] : outcomes)
+    {
+        if (o.result == space_command_result::applied)
+        {
+            ++filled;
+            continue;
+        }
+        ++refused;
+        if (why.empty())
+        {
+            const std::string line = space_outcome_text(c, o);
+            const std::string::size_type at = line.find("refused - ");
+            why = at == std::string::npos ? std::string("refused.") : line.substr(at + 10);
+        }
+    }
+    if (filled == 0 && refused == 0)
+        return full == 1 ? "Refuel: tank full." : "Refuel: every tank is full.";
+    std::string s = "Refuel: ";
+    const auto plural = [](int n, const char* one, const char* many) {
+        return std::to_string(n) + " " + (n == 1 ? one : many);
+    };
+    if (filled > 0)
+        s += plural(filled, "ship", "ships") + " filled";
+    if (refused > 0)
+        s += std::string(filled > 0 ? "; " : "") + plural(refused, "ship", "ships") + " refused - "
+           + (why.empty() || why.back() != '.' ? why : why.substr(0, why.size() - 1));
+    if (full > 0)
+        s += "; " + plural(full, "tank", "tanks") + " already full";
+    return s + ".";
+}
+
 bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state& ui)
 {
     const entity_id   id = ui.selected_entity;

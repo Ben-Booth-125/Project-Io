@@ -1488,7 +1488,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_unit_refuel` — The Selection band's space-unit card: the Refuel press.
 
-**Press.** Press Refuel. On the fleet card it takes the ticked ships, or the whole fleet when none is ticked, one command per ship. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb refuel_unit (17).
+**Press.** Press Refuel. On the fleet card it takes the ticked ships, or the whole fleet when none is ticked, one command per ship; a ship whose tank is already full is skipped (no command sent). Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb refuel_unit (17).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1498,7 +1498,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The unit is the player nation's own and not in transit (a unit in transit cannot be ordered until it arrives).
 - Docked at a station with a working Fuel depot holding stock, or idle in a body's low orbit over a staffed Launchpad of the player's there (bought off that body's shelf; refused whole when the shelf or treasury is short, or the body is blockaded).
 
-**Expected output.** The tanks fill (to full where the stock and money allow); the card's delta-v budget rises.
+**Expected output.** The tanks fill (to full where the stock and money allow); the card's delta-v budget rises. The card's message line answers with ONE line for the press: 'Refuel: done.' for one ship; for several, 'Refuel: N ships filled', then '; M ships refused - <the first reason>' and '; K tanks already full' where they apply; 'Refuel: tank full.' (one ship) or 'Refuel: every tank is full.' when nothing needed filling. A full tank refused at the seam answers rejected_tank_full ('tank full'), never 'no propellant to draw'.
 
 **Reason to select.** Restore a ship's reach before a long move.
 

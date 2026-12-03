@@ -764,7 +764,9 @@ the band's height rather than what the summary leaves below it.
   x of y"** against the budget before **Confirm move** sends it. With no ship ticked it sends every
   unit of the fleet, held to the weakest budget; ticked ships are held to the weakest of theirs.
 - **Dock** berths it at the player's station at its node; **Undock** releases it.
-- **Refuel** fills the tanks where SPACE_FLEETS.md § Thrust allows.
+- **Refuel** fills the tanks where SPACE_FLEETS.md § Thrust allows. It skips a ship whose tank is
+  already full, and answers with one line for every ship it took: how many filled, refused and
+  already full (Ben, 2026-12-03).
 - **Bombard** is a toggle, open only to a unit with an orbital-missile armament in a low orbit. Lit,
   it lists the hostile ground below; a row sets the standing order. While an order stands the
   button stays lit, and pressing it lifts the order.

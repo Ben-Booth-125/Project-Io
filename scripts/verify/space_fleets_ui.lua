@@ -81,6 +81,18 @@ verify.expect(press.move ~= nil and press.dock ~= nil and press.refuel ~= nil an
     "the card carries Move, Dock, Refuel and Bombard")
 if press.dock ~= nil then verify.expect(not press.dock.enabled, "Dock is off with no station of the player's here") end
 
+-- ── BL-1812 (refuel fleet message): the fixture's two Frigates sit at full tanks, so a
+-- fleet Refuel sends nothing and answers with ONE line saying so - never "no propellant
+-- to draw", which reads as an empty depot. ──
+if press.refuel ~= nil then
+    verify.click(press.refuel.x, press.refuel.y)
+    verify.frames(2)
+    local line = verify.fleet_card().message or ""
+    print("space_fleets_ui: fleet refuel on full tanks: " .. line)
+    verify.expect(line == "Refuel: every tank is full.", "a fleet Refuel on full tanks answers one 'every tank is full' line")
+    verify.expect(string.find(line, "no propellant", 1, true) == nil, "a full tank is not worded as no propellant to draw")
+end
+
 -- ── BL-1794 (fleet selection element): the army group element's frame ──
 print(string.format("space_fleets_ui: fleet card %s, %d ship rows, orders on %d",
     tostring(card.fleet_view), #card.ships, card.subjects or 0))

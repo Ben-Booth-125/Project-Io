@@ -752,6 +752,9 @@ struct space_ledger_state
     std::vector<space_command> pending;
     /// The seam's answer to the last press (app writes it).
     std::string message;
+    /// BL-1812 (refuel fleet message): ships a Refuel press skipped this frame for a
+    /// tank already full, so app's one fleet line can count them. Consumed with `pending`.
+    int         refuel_full = 0;
 
     // ── Published each frame the ledger draws; x < 0 = absent. ───────────────
     /// Tabs by VIEW index: 0 Launch, 1 Assets, 2 Stations, 3 Crew, 4 Prospecting

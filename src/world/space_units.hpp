@@ -260,7 +260,7 @@ enum class space_unit_result : uint8_t
     rejected_no_route,          ///< No path, or the destination is the node it is at.
     rejected_surface,           ///< A surface node for a hull other than a Lander.
     rejected_insufficient_dv,   ///< The budget cannot pay the move.
-    rejected_no_fuel,           ///< Refuel: nothing to draw (no working depot, empty stock, full tank).
+    rejected_no_fuel,           ///< Refuel: nothing to draw (no working depot, or empty stock).
     // BL-1596 (space convoys), appended:
     rejected_hostile,           ///< An armed unit of a nation at war with the owner stands at the node.
     rejected_cargo,             ///< Load/unload: not a carrier, another good aboard, over the bay, nothing aboard, on a trade.
@@ -270,6 +270,8 @@ enum class space_unit_result : uint8_t
     rejected_target,            ///< Bombard: nothing there the nation may strike (none, or none hostile).
     // BL-1637 (launch boost), appended:
     rejected_boost_short,       ///< The pad holds too little boost for the climb.
+    // BL-1812 (refuel fleet message), appended:
+    rejected_tank_full,         ///< Refuel: the tank is already full; nothing to draw, nothing written.
 };
 
 /// What a raise, a move or a refuel did.

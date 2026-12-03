@@ -629,6 +629,13 @@ int main()
                   && std::fabs(drew - need) < 1e-3f && op.market == f.moon_mkt
                   && std::fabs((t0 - w.nations.at(f.a).treasury) - need * 64.0f) < 0.5f,
               "U8a", fmt("moon low orbit: bought %.3f off the moon shelf for %.1f; tank full", drew, op.credits));
+        // BL-1812: a full tank is its own refusal, and writes nothing.
+        {
+            const snap s0 = take(f);
+            const space_unit_result full = refuel_space_unit(w, p, stp, f.a, h1).result;
+            check(full == space_unit_result::rejected_tank_full && same(s0, take(f)),
+                  "U8c", fmt("a second refuel on the full tank refused tank-full (%d); nothing written", (int)full));
+        }
         // Away from a low orbit, and over a body with no pad of the nation.
         order_space_unit(w, p, f.a, h2, {f.moon, orbital_node_kind::high_orbit});
         days(w, p, 30);
@@ -669,6 +676,10 @@ int main()
                   && w.space_units.at(h3).propellant == tank
                   && std::fabs((stock - after_stock) - (tank - before)) < 1e-3f && w.nations.at(f.a).treasury == t0,
               "U9b", fmt("docked: drew %.3f from the depot (stock %.1f -> %.1f), no treasury debit", tank - before, stock, after_stock));
+        // BL-1812: docked with a full tank - tank full, not an empty depot.
+        const space_unit_result full = refuel_space_unit(w, p, stp, f.a, h3).result;
+        check(full == space_unit_result::rejected_tank_full, "U9c",
+              fmt("docked on a full tank: refused tank-full (%d)", (int)full));
     }
 
     // ---- U10 berths ---------------------------------------------------------

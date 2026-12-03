@@ -552,8 +552,18 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
     {
         ImGui::SameLine();
         if (ImGui::Button("Refuel"))
+        {
+            // BL-1812: a ship already at a full tank is skipped, and counted, so the
+            // press answers with one line for the fleet (app writes it).
             for (const entity_id s : subjects)
-                queue(s, space_verb::refuel_unit, [](space_command&) {});
+            {
+                const space_unit& o = w.space_units.at(s);
+                if (!(evaluate_space_design(o.hull, o.design).tank - o.propellant > 0.0f))
+                    ++ui.space.refuel_full;
+                else
+                    queue(s, space_verb::refuel_unit, [](space_command&) {});
+            }
+        }
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Fill the tanks.\nNeeds: a Fuel depot, or your Launchpad below.");
         publish("refuel", true, nullptr);
