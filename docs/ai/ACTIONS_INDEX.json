@@ -1151,15 +1151,19 @@
   ],
   [
    "ledger.military_space_design",
-   "Military ledger (nav rail slot 7), Design tab, Space theatre: one row per hull class - Hauler, Lander, Tug, Frigate, Cruiser - with its saved design's delta-v, cargo, firepower, armour and hull points, or 'No saved design' (the Cruiser 'built at a Shipyard only')."
+   "Military ledger (nav rail slot 7), Design tab, Space theatre: one LINE per hull class - Hauler, Lander, Tug, Frigate, Cruiser - reading the hull and its saved design's name when it has one ('Frigate: Lancer'); a hull with no saved design is dimmed. The design's delta-v, cargo, firepower, armour and hull points (or 'No saved design', the Cruiser 'built at a Shipyard only') are the row's HOVER, not a second line (BL-1819). Under the rows, 'Obsolete designs': a checkbox per hull with a saved design, labelled with its title."
+  ],
+  [
+   "gameplay.space_set_design_obsolete",
+   "The Military ledger's Design tab, Space theatre, 'Obsolete designs' checkboxes (ledger.military_space_design). In-process: apply_space_command (src/world/space_command.hpp)."
   ],
   [
    "ledger.space_design_canvas",
-   "The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row or a Recruit Space row's Design press. A hull picker across the top (the five hulls; one not researched is dimmed); the hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; Save design and Revert."
+   "The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row or a Recruit Space row's Design press. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node."
   ],
   [
    "ledger.military_space_raise",
-   "Military ledger (nav rail slot 7), Recruit tab, Space theatre: a heading per place a space unit is raised - 'Launchpad - <place>, <body>' with 'Boost banked N', then 'Station - <node>' with 'Shipyard: N of M working' - and under each a row per hull it can raise (a pad: Hauler, Lander, Tug, Frigate; a Shipyard: all five), each with a Design press, a Raise press, the cost and the boost against the pad's bank (a pad) or the propellant off the home shelf (a Shipyard), and the reason when Raise is greyed. 'No Launchpad or Shipyard' when there is none."
+   "Military ledger (nav rail slot 7), Recruit tab, Space theatre: a heading per place a space unit is raised - 'Launchpad - <place>, <body>' with 'Boost banked N', then 'Station - <node>' with 'Shipyard: N of M working' - and under each a row per hull it can raise (a pad: Hauler, Lander, Tug, Frigate; a Shipyard: all five), each with a Design press, a Raise press, the cost and the boost against the pad's bank (a pad) or the propellant off the home shelf (a Shipyard), and the reason when Raise is greyed. 'No Launchpad or Shipyard' when there is none. BL-1819: a row reads its design's title ('Frigate: Lancer'); a 'Show obsolete (n)' checkbox heads the tab, n = hulls whose design is marked obsolete; unticked (the default), an obsolete design's rows are hidden; ticked, they show dimmed as '<title> (obsolete)' and can still be raised."
   ],
   [
    "gameplay.hire_ship",

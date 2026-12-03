@@ -1248,6 +1248,26 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_f32(h, stock);
             }
         }
+        // BL-1819: the design labels - folded only when non-empty, so a world in
+        // which no design was ever named or marked obsolete hashes as before.
+        if (!space_design_labels.empty())
+        {
+            fnv1a_u32(h, 0xDE51u); // tag
+            fnv1a_u32(h, static_cast<uint32_t>(space_design_labels.size()));
+            for (const auto& [nid, ls] : space_design_labels)
+            {
+                fnv1a_u32(h, nid);
+                fnv1a_u32(h, static_cast<uint32_t>(ls.size()));
+                for (const auto& [hull, l] : ls)
+                {
+                    fnv1a_u32(h, hull);
+                    fnv1a_u32(h, l.obsolete ? 1u : 0u);
+                    fnv1a_u32(h, static_cast<uint32_t>(l.name.size()));
+                    for (const char c : l.name)
+                        fnv1a_u32(h, static_cast<uint8_t>(c));
+                }
+            }
+        }
         // BL-1597: the space battles and their id counter — folded only when either
         // is non-empty, so a world that never fought in space hashes as before.
         if (!space_battles.empty() || next_space_battle_id != 0)

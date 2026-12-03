@@ -1156,6 +1156,11 @@ struct world
     /// nation then hull ascending; no empty inner map. SERIALISED (v84), hashed when non-empty.
     std::map<entity_id, std::map<uint8_t, space_design>> space_unit_designs;
 
+    /// BL-1819 — each nation's labels on its space designs (a name, obsolete), nation
+    /// then hull ascending; only labels off their default, only for a hull with a
+    /// saved design; no empty inner map. SERIALISED (v109), hashed when non-empty.
+    std::map<entity_id, std::map<uint8_t, space_design_label>> space_design_labels;
+
     /// BL-1595 — each station's Fuel-depot propellant stock (good units), ascending
     /// station id; only stations holding stock > 0. SERIALISED (v84), hashed when non-empty.
     std::map<entity_id, float> station_depot_stock;

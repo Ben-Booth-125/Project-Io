@@ -212,6 +212,7 @@ const char* verb_name(uint8_t v)
         case space_verb::embark_colonists: return "Embark colonists"; // BL-1601
         // BL-1609 / BL-1799 / BL-1800: the space-unit verbs.
         case space_verb::set_unit_design:  return "Save design";
+        case space_verb::set_design_obsolete: return "Mark obsolete"; // BL-1819
         case space_verb::raise_unit:       return "Raise";
         case space_verb::move_unit:        return "Move";
         case space_verb::move_fleet:       return "Move fleet";

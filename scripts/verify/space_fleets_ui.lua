@@ -15,6 +15,10 @@
 -- and a destination picked (the preview), after the move is confirmed, the Solar
 -- rung, and the Design tab's Space theatre with a hull open.
 
+-- BL-1819: a Launchpad (staged on the moon, out of the home rung's frames) gives
+-- Recruit's Space tab a site, so its rows - and an obsolete design's - can draw.
+verify.goto_surface("moon")
+local recruit_pad = verify.stage_building(2, 2, "launchpad")
 verify.goto_surface("home")
 verify.command("ascend")
 verify.frames(2)
@@ -185,6 +189,9 @@ verify.expect(#solar >= 1, "the Solar rung draws the fleets at their body")
 verify.capture("space_fleets_solar")
 
 -- ── The Military ledger's Design tab: the Space theatre ──
+-- BL-1819: Save re-checks every key, so hold the Early Space tree the Frigate's
+-- staged modules come from (an existing staging call).
+print(string.format("space_fleets_ui: Early Space nodes held %d", verify.hold_early_space(9)))
 local sx, sy = verify.nav_slot(7) -- the Military ledger's rail slot (military_ledger.lua)
 if sx then
     verify.click(sx, sy)
@@ -214,7 +221,8 @@ if led.open and led.tab_design_x > 0 then
             -- BL-1799: the row opens the space design canvas on the Frigate.
             verify.expect(d.open_hull == 3 and d.drawn_hull == 3 and #d.design_presses >= 1,
                           "a hull row opens the space design canvas with a Save press")
-            verify.expect(#d.hull_tabs == 5, "the canvas's hull picker lists the five hulls")
+            -- BL-1819 (space designer tidy): one header - the ledger's rows list the hulls.
+            verify.expect(#d.hull_tabs == 0, "the canvas draws no hull picker (the ledger lists the hulls)")
             verify.expect(#d.slot_boxes == 4, "the Frigate draws four slots on its hull (drive, tanks, armour, armament)")
             verify.expect(d.valid and d.dv_empty > 0 and math.abs(d.dv_laden - d.dv_empty) < 0.01,
                           "the staged design reads live: a Frigate has no hold, so laden equals empty")
@@ -235,6 +243,49 @@ if led.open and led.tab_design_x > 0 then
                 d = verify.space_designs()
                 verify.expect(d.slot_open == -1, "re-pressing the lit slot box folds its list (the toggle rule)")
             end
+
+            -- BL-1819: a design is named at Save; the row reads the name.
+            verify.expect(verify.space_design_name("Lancer"), "the name field takes a name")
+            verify.mouse(-1, -1)
+            verify.frames(2)
+            d = verify.space_designs()
+            local save = nil
+            for _, p in ipairs(d.design_presses) do if p.name == "save" then save = p end end
+            print(string.format("space_fleets_ui: name '%s' (saved '%s') changed %s; Save %s %s", d.name_shown,
+                d.name_saved, tostring(d.name_changed), save and (save.enabled and "on" or "off") or "absent",
+                save and save.reason or ""))
+            verify.expect(d.name_changed and save ~= nil and save.enabled, "a name change alone enables Save")
+            verify.capture("space_fleets_designer_named")
+            if save ~= nil and save.enabled then
+                verify.click(save.x, save.y)
+                verify.mouse(-1, -1)
+                verify.frames(3)
+            end
+            d = verify.space_designs()
+            local named = nil
+            for _, r in ipairs(d.hull_rows) do if r.name == "Frigate" then named = r end end
+            verify.expect(named ~= nil and named.reason == "Frigate: Lancer",
+                "the Design row reads the hull and its name: " .. tostring(named and named.reason))
+            verify.expect(d.name_saved == "Lancer" and not d.name_changed, "the name is saved with the design")
+
+            -- BL-1819: Obsolete follows the land idiom - a checkbox per saved design.
+            local function obsolete_row()
+                for _, r in ipairs(verify.space_designs().obsolete_rows) do
+                    if r.name == "Frigate" then return r end
+                end
+                return nil
+            end
+            local ob = obsolete_row()
+            verify.expect(ob ~= nil and not ob.enabled and ob.reason == "Frigate: Lancer",
+                "Obsolete designs lists the Frigate by its title, unticked")
+            if ob ~= nil then
+                verify.click(ob.x, ob.y)
+                verify.mouse(-1, -1)
+                verify.frames(3)
+            end
+            ob = obsolete_row()
+            verify.expect(ob ~= nil and ob.enabled, "ticking marks the Frigate's design obsolete")
+            verify.capture("space_fleets_design_rows")
             verify.click(frig.x, frig.y)
             verify.frames(2)
             d = verify.space_designs()
@@ -259,7 +310,35 @@ if led.open and led.tab_recruit_x > 0 then
         verify.frames(2)
         led = verify.military_ledger()
         verify.expect(led.recruit_theatre == "space", "the Space tab switches Recruit to the space sites")
-        print(string.format("space_fleets_ui: Recruit Space lists %d sites, %d rows", led.space_sites, #led.space_raises))
+        print(string.format("space_fleets_ui: Recruit Space lists %d sites, %d rows (staged pad %d)",
+            led.space_sites, #led.space_raises, recruit_pad))
+        verify.expect(led.space_sites > 0, "the staged pad gives Recruit Space a site")
+        -- BL-1819: the obsolete Frigate is hidden behind "Show obsolete (n)".
+        local function frigate_rows(l)
+            local n, obs = 0, true
+            for _, r in ipairs(l.space_raises) do
+                if r.hull == 3 then n = n + 1; obs = obs and r.obsolete end
+            end
+            return n, obs
+        end
+        local fn = frigate_rows(led)
+        verify.expect(led.space_obsolete_hidden == 1 and fn == 0,
+            string.format("the obsolete Frigate is hidden (hidden %d, Frigate rows %d)", led.space_obsolete_hidden, fn))
+        if led.space_show_obsolete_x >= 0 then
+            verify.click(led.space_show_obsolete_x, led.space_show_obsolete_y)
+            verify.mouse(-1, -1)
+            verify.frames(2)
+            led = verify.military_ledger()
+            local fn2, obs2 = frigate_rows(led)
+            print(string.format("space_fleets_ui: shown obsolete: %d Frigate rows", fn2))
+            verify.expect(led.space_show_obsolete and fn2 > 0 and obs2,
+                "Show obsolete lists the Frigate again, marked obsolete")
+            verify.capture("space_fleets_recruit_obsolete")
+            verify.click(led.space_show_obsolete_x, led.space_show_obsolete_y)
+            verify.mouse(-1, -1)
+            verify.frames(2)
+            led = verify.military_ledger()
+        end
         for _, r in ipairs(led.space_raises) do
             print(string.format("  site %-6d %s hull %d raise %s %s", r.site, r.at_station and "station" or "pad",
                 r.hull, r.enabled and "live" or "off", r.reason))

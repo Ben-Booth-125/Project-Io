@@ -554,8 +554,13 @@ struct military_ledger_state
         float       price = 0.0f;       ///< Credits for the kit and a full tank; 0 when unpriced.
         float       boost = 0.0f;       ///< A pad: the climb's boost; 0 at a station.
         std::string reason;             ///< Why Raise is off; empty when live.
+        bool        obsolete = false;   ///< BL-1819: the hull's design is marked obsolete (shown on request).
     };
     std::vector<drawn_space_raise> space_raises;
+    /// BL-1819: Recruit Space's "Show obsolete (n)" - shown, how many hulls it hides, where.
+    bool  show_obsolete_space = false;
+    int   space_obsolete_hidden = 0;
+    float space_show_obsolete_x = -1.0f, space_show_obsolete_y = -1.0f;
     int space_sites = 0; ///< Candidates listed (pads plus stations with a Shipyard).
 };
 
@@ -690,6 +695,9 @@ struct space_fleet_ui_state
     bool  preview_ok = false;
     std::vector<press> hull_rows;      ///< The Design tab's Space rows; `enabled` = a live design stands.
     std::vector<press> design_presses; ///< BL-1799: the space design canvas's Save and Revert presses.
+    /// BL-1819: the Design Space tab's Obsolete designs checkboxes, one per hull with a
+    /// saved design (`name` = the hull, `reason` = the design's title, `enabled` = obsolete).
+    std::vector<press> obsolete_rows;
 };
 
 /// BL-1799 (military.md § The space design canvas): the space design canvas, a
@@ -703,17 +711,26 @@ struct space_designer_state
     int slot_open = -1;                            ///< The slot whose module list shows (a toggle), -1 none.
     int hover_item = -1;                           ///< The module row hovered last frame: the stats preview it.
     bool save_pressed = false;                     ///< Save was pressed: the seam's answer (`space.message`) shows.
+    /// BL-1819 (space designer tidy): per hull, the name field's text, and whether the
+    /// player edited it (else it shows the saved name each frame). 32 bytes and a NUL.
+    std::array<std::array<char, 33>, 5> name_buf{};
+    std::array<bool, 5> name_drafted{};
 
     // ── Published each frame the canvas draws; empty / -1 when it did not. ──
     struct press { std::string name; float x = -1.0f, y = -1.0f; bool enabled = false, active = false; std::string reason; int id = -1; };
     int   drawn_hull = -1;
-    std::vector<press> hull_tabs;   ///< The hull picker (`id` = space_hull, `active` = the one shown).
+    std::vector<press> hull_tabs;   ///< BL-1819: retired (the canvas draws no hull picker); always empty.
     std::vector<press> slot_boxes;  ///< The slots drawn on the hull (`id` = space_unit_slot, `name` = fitted module).
     std::vector<press> module_rows; ///< The open slot's modules (`id` = catalogue id, `enabled` = researched, `active` = fitted).
     float back_x = -1.0f, back_y = -1.0f; ///< The return control.
     bool  valid = false;            ///< The drafted design fills every slot.
     int   changed = 0;              ///< Slots that differ from the live design.
     float dv_empty = 0.0f, dv_laden = 0.0f, dry_mass = 0.0f, wet_mass = 0.0f, upkeep = 0.0f; ///< As drawn.
+    /// BL-1819: the name field as drawn - its text, the saved name, whether they
+    /// differ (a change Save commits), and where the field sits.
+    std::string name_shown, name_saved;
+    bool  name_changed = false;
+    float name_x = -1.0f, name_y = -1.0f;
 };
 
 struct space_ledger_state

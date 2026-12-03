@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*315 entries — 89 gameplay · 46 canvas · 16 lens · 117 ledger · 47 chrome.*
+*316 entries — 90 gameplay · 46 canvas · 16 lens · 117 ledger · 47 chrome.*
 
 ---
 
@@ -1520,6 +1520,23 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Expected output.** A standing order: once a day the unit strikes the hostile building in best condition in the province, lowering its condition; the struck owner's Alarm rises. The order lapses when the unit leaves, the target or the hostility is gone.
 
 **Reason to select.** Wear an enemy's ground from orbit while your fleet holds it.
+
+### `gameplay.space_set_design_obsolete` — The Military ledger's Design tab, Space theatre, 'Obsolete designs' checkboxes (ledger.military_space_design). In-process: apply_space_command (src/world/space_command.hpp).
+
+**Press.** In-process: apply_space_command({nation, verb=21 set_design_obsolete, cls, target}).
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `cls` | `uint8 space_hull` | 0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser. |
+| `target` | `uint32` | 1 = mark the design obsolete, 0 = live again. Any other value is rejected_invalid. |
+
+**Valid when:**
+- The actor is a nation (rejected_unknown_nation otherwise); cls is a hull and target 0 or 1 (rejected_invalid otherwise, the whole command, nothing mutated).
+- The nation holds a saved design for the hull (rejected_refused with the unit result rejected_no_design otherwise).
+
+**Expected output.** applied: the hull's design reads obsolete (or live) in world::space_design_labels, saved with the nation's designs (save v109). The player's Recruit Space tab hides an obsolete design behind 'Show obsolete (n)'. Nothing is refused because a design is obsolete: a raise to it still lands. The answer reads 'Mark obsolete: done.'
+
+**Reason to select.** Retire a superseded hull design from the Recruit list without deleting it.
 
 ### `gameplay.hire_ship` — The Military ledger's Sea tab (ledger.military_sea_raise). Also a corp_verb (corp_verb::hire_ship, 55) on the command seam.
 
@@ -3999,27 +4016,29 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** See how each goal stands and go to it.
 
-### `ledger.military_space_design` — Military ledger (nav rail slot 7), Design tab, Space theatre: one row per hull class - Hauler, Lander, Tug, Frigate, Cruiser - with its saved design's delta-v, cargo, firepower, armour and hull points, or 'No saved design' (the Cruiser 'built at a Shipyard only').
+### `ledger.military_space_design` — Military ledger (nav rail slot 7), Design tab, Space theatre: one LINE per hull class - Hauler, Lander, Tug, Frigate, Cruiser - reading the hull and its saved design's name when it has one ('Frigate: Lancer'); a hull with no saved design is dimmed. The design's delta-v, cargo, firepower, armour and hull points (or 'No saved design', the Cruiser 'built at a Shipyard only') are the row's HOVER, not a second line (BL-1819). Under the rows, 'Obsolete designs': a checkbox per hull with a saved design, labelled with its title.
 
-**Press.** Press a hull row: a TOGGLE that opens the space design canvas on that hull (ledger.space_design_canvas); pressing the row of the hull the canvas is open on closes it.
+**Press.** Press a hull row: a TOGGLE that opens the space design canvas on that hull (ledger.space_design_canvas); pressing the row of the hull the canvas is open on closes it. Tick or untick an Obsolete designs checkbox: queues gameplay.space_set_design_obsolete for that hull (a spectator's checkboxes are disabled).
 
 | Arg | Type | Meaning |
 |---|---|---|
 | `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull the canvas opens on. |
+| `obsolete` | `bool, per hull with a saved design` | BL-1819: the checkbox's new state - ticked marks the design obsolete (Recruit's Space tab hides it behind 'Show obsolete (n)'), unticked makes it live again. It refuses nothing: an obsolete design can still be raised when shown. |
 
 **Valid when:**
 - The Military ledger is open on Design, Space theatre.
 
-**Expected output.** The canvas region shows the space design canvas on that hull; the ledger stays open beside it. No world change.
+**Expected output.** A row press: the canvas region shows the space design canvas on that hull; the ledger stays open beside it; no world change. A checkbox press: the design's obsolete mark flips through the space seam, and the Recruit Space tab hides or shows its rows.
 
 **Reason to select.** Open a hull's design to trade reach against payload and armour before raising a ship.
 
-### `ledger.space_design_canvas` — The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row or a Recruit Space row's Design press. A hull picker across the top (the five hulls; one not researched is dimmed); the hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; Save design and Revert.
+### `ledger.space_design_canvas` — The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row or a Recruit Space row's Design press. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node.
 
-**Press.** Press a hull in the picker: a SELECTOR that switches the canvas to that hull (re-pressing the shown hull does nothing). Press a slot box: a TOGGLE that opens that slot's module list (the lit box folds it). Press a module row: fits it in the hull's draft (a one-of-n selector; the fitted row does nothing; a module not researched is disabled and names the node that opens it). Hover a module row: the stats strip previews the design with it fitted. Save design queues set_unit_design through apply_space_command (verb 13, cls = the hull, design = an item per slot). Revert drops the hull's draft. The return control, Escape, the opening press again, or closing the Military ledger closes the canvas.
+**Press.** Press a slot box: a TOGGLE that opens that slot's module list (the lit box folds it). Press a module row: fits it in the hull's draft (a one-of-n selector; the fitted row does nothing; a module not researched is disabled and names the node that opens it). Hover a module row: the stats strip previews the design with it fitted. Type in the name field: the design's name (at most 32 characters; blank = no name, the design reads as its hull). Save design queues set_unit_design through apply_space_command (verb 13, cls = the hull, design = an item per slot, name = the field's text; a name over 32 bytes or with a control byte is rejected_invalid). Revert drops the hull's draft and the edited name. The return control, Escape, the opening press again, or closing the Military ledger closes the canvas.
 
 | Arg | Type | Meaning |
 |---|---|---|
+| `name` | `text, at most 32 bytes` | BL-1819: the design's name, given at Save. Editing it is a change Save commits (Save enables on a name change alone); Revert restores the saved name. |
 | `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull the canvas shows. |
 | `slot` | `0 Drive, 1 Tanks, 2 Armament, 3 Armour, 4 Bay, 5 Debris arm` | The slot box pressed; only the hull's own slots are drawn. |
 | `module` | `a catalogue item id that fits the slot and the hull` | The module row pressed. |
@@ -4027,13 +4046,13 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - The canvas is open (a Design Space row, or a Recruit Space row's Design press).
 - A module row: the nation holds the module's research key; a spectator picks nothing.
-- Save design: every slot holds a module, the nation holds the hull's key and every module's key, and the draft differs from the saved design (refused whole otherwise: rejected_tech_locked / rejected_invalid). Disabled with its reason as the tooltip.
+- Save design: every slot holds a module, the nation holds the hull's key and every module's key, and the draft or the name differs from the saved design (refused whole otherwise: rejected_tech_locked / rejected_invalid). Disabled with its reason as the tooltip.
 
-**Expected output.** A pick changes the hull's draft only: the slot box names the new module and is marked changed, and the stats strip reads the draft. Save makes the draft the hull's one saved design: units raised from now take it; a unit keeps the design it was raised to. The seam's answer shows under Save. Leaving the canvas keeps the draft for the session.
+**Expected output.** A pick changes the hull's draft only: the slot box names the new module and is marked changed, and the stats strip reads the draft. Save makes the draft the hull's one saved design, under the field's name (the Design Space row and the Recruit Space row then read 'Hull: Name'): units raised from now take it; a unit keeps the design it was raised to. The seam's answer shows under Save. Leaving the canvas keeps the draft for the session.
 
 **Reason to select.** Trade reach against payload and armour before raising a ship: read the delta-v empty and laden as the parts change.
 
-### `ledger.military_space_raise` — Military ledger (nav rail slot 7), Recruit tab, Space theatre: a heading per place a space unit is raised - 'Launchpad - <place>, <body>' with 'Boost banked N', then 'Station - <node>' with 'Shipyard: N of M working' - and under each a row per hull it can raise (a pad: Hauler, Lander, Tug, Frigate; a Shipyard: all five), each with a Design press, a Raise press, the cost and the boost against the pad's bank (a pad) or the propellant off the home shelf (a Shipyard), and the reason when Raise is greyed. 'No Launchpad or Shipyard' when there is none.
+### `ledger.military_space_raise` — Military ledger (nav rail slot 7), Recruit tab, Space theatre: a heading per place a space unit is raised - 'Launchpad - <place>, <body>' with 'Boost banked N', then 'Station - <node>' with 'Shipyard: N of M working' - and under each a row per hull it can raise (a pad: Hauler, Lander, Tug, Frigate; a Shipyard: all five), each with a Design press, a Raise press, the cost and the boost against the pad's bank (a pad) or the propellant off the home shelf (a Shipyard), and the reason when Raise is greyed. 'No Launchpad or Shipyard' when there is none. BL-1819: a row reads its design's title ('Frigate: Lancer'); a 'Show obsolete (n)' checkbox heads the tab, n = hulls whose design is marked obsolete; unticked (the default), an obsolete design's rows are hidden; ticked, they show dimmed as '<title> (obsolete)' and can still be raised.
 
 **Press.** Press Raise on a row: queues raise_unit through apply_space_command (verb 14, cls = the hull; at a pad node_body = the pad's body; at a Shipyard subject = the station). Hover Raise: what the raise buys off the shelf (kit goods, a full tank of propellant) and the crew it draws, or why it is off. Press Design: a TOGGLE opening the space design canvas on that hull (ledger.space_design_canvas).
 

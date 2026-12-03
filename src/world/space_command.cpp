@@ -192,8 +192,16 @@ space_command_outcome execute(world& w, const recipe_registry& reg, const space_
             space_design d{};
             for (std::size_t i = 0; i < d.size(); ++i)
                 d[i] = c.design[i];
-            return from_unit(set_space_unit_design(w, c.nation, static_cast<space_hull>(c.cls), d), null_entity);
+            // BL-1819: the name rides the Save - set only once the design itself landed,
+            // and validated up front, so it cannot refuse after the design was written.
+            const space_unit_result r = set_space_unit_design(w, c.nation, static_cast<space_hull>(c.cls), d);
+            if (r == space_unit_result::ok)
+                set_space_design_name(w, c.nation, static_cast<space_hull>(c.cls), c.name);
+            return from_unit(r, null_entity);
         }
+        case space_verb::set_design_obsolete:
+            return from_unit(set_space_design_obsolete(w, c.nation, static_cast<space_hull>(c.cls), c.target == 1),
+                             null_entity);
         case space_verb::raise_unit:
         {
             const space_unit_params up = unit_params(reg);
@@ -353,8 +361,13 @@ space_command_result validate_space_command(const world& w, const space_command&
             for (const uint8_t id : c.design)
                 if (id != k_no_space_item && id >= items)
                     return space_command_result::rejected_invalid;
+            if (!space_design_name_ok(c.name)) // BL-1819: the name, as the value that lands
+                return space_command_result::rejected_invalid;
             return space_command_result::applied;
         }
+        case space_verb::set_design_obsolete: // BL-1819
+            return c.cls < space_hull_count && c.target <= 1 ? space_command_result::applied
+                                                              : space_command_result::rejected_invalid;
         case space_verb::raise_unit:
         {
             if (c.cls >= space_hull_count)

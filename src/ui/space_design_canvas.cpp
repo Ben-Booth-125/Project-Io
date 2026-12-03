@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -231,45 +232,8 @@ void draw_space_design_canvas(const world& w, const recipe_registry& reg, ui_sta
     }
     d.drawn_hull = h;
 
-    // ── The hull picker: a selector (switches the canvas's target). ──────────
-    for (std::size_t hi = 0; hi < space_hull_count; ++hi)
-    {
-        if (hi > 0)
-            ImGui::SameLine();
-        const bool active = static_cast<int>(hi) == h;
-        const bool held   = key_held(w, me, hulls[hi].key);
-        char label[64];
-        std::snprintf(label, sizeof label, "%s##space_hull_pick_%d", hulls[hi].name, static_cast<int>(hi));
-        if (!held)
-            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-        const ImVec2 ts = ImGui::CalcTextSize(hulls[hi].name);
-        if (ImGui::Selectable(label, active, 0, {ts.x + ui::px(16.0f), 0.0f}) && !active)
-        {
-            expand(s, detail_surface::space_designer, static_cast<int>(hi));
-            d.slot_open  = -1;
-            d.hover_item = -1;
-        }
-        if (!held)
-            ImGui::PopStyleColor();
-        if (ImGui::IsItemHovered())
-        {
-            const std::string node = space_research_node_for(hulls[hi].key);
-            if (held)
-                ImGui::SetTooltip("Design the %s.%s", hulls[hi].name,
-                                  hulls[hi].surface_launch ? "" : " Built at a Shipyard only.");
-            else
-                ImGui::SetTooltip("Not researched: %s.", node.empty() ? "far-space research" : node.c_str());
-        }
-        space_designer_state::press p;
-        p.name    = hulls[hi].name;
-        p.id      = static_cast<int>(hi);
-        p.x       = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
-        p.y       = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
-        p.enabled = held;
-        p.active  = active;
-        d.hull_tabs.push_back(p);
-    }
-    ImGui::Separator();
+    // BL-1819 (space designer tidy): no hull picker - the Design Space rows list the
+    // hulls, so the title is the canvas's one header and the hull is switched there.
 
     const space_design  shown = shown_design(w, d, me, h);
     const space_design* live  = me != null_entity ? space_unit_design_of(w, me, hull) : nullptr;
@@ -361,6 +325,13 @@ void draw_space_design_canvas(const world& w, const recipe_registry& reg, ui_sta
         std::snprintf(buf, sizeof buf, "%s hull: mass %.0f, hull %.0f, crew %d%s", hs.name,
                       static_cast<double>(hs.mass), static_cast<double>(hs.hull_points), hs.crew,
                       hs.surface_launch ? ", launches from a surface" : ", built at a Shipyard only");
+        if (!key_held(w, me, hs.key)) // BL-1819: the picker's tooltip said this; the drawing says it now
+        {
+            const std::string node = space_research_node_for(hs.key);
+            const std::size_t used = std::strlen(buf);
+            std::snprintf(buf + used, sizeof buf - used, " - not researched: %s",
+                          node.empty() ? "far-space research" : node.c_str());
+        }
         dl->AddText({o.x + W * 0.04f, cy + body_h * 0.5f + ui::px(12.0f)}, palette::text_secondary, buf);
         ImGui::SetCursorScreenPos({o.x, o.y + H - 1.0f});
         ImGui::Dummy({1.0f, 1.0f});
@@ -475,7 +446,31 @@ void draw_space_design_canvas(const world& w, const recipe_registry& reg, ui_sta
         ImGui::TextDisabled(" ");
     }
 
-    // ── Save / Revert ───────────────────────────────────────────────────────
+    // ── Name, Save / Revert ─────────────────────────────────────────────────
+    // BL-1819: the design's name, given at Save. The field shows the saved name until
+    // the player edits it; an edited name is a change Save commits and Revert drops.
+    const space_design_label* saved_label = me != null_entity ? space_design_label_of(w, me, hull) : nullptr;
+    const std::string saved_name = saved_label != nullptr ? saved_label->name : std::string();
+    auto& name_buf = d.name_buf[static_cast<std::size_t>(h)];
+    if (!d.name_drafted[static_cast<std::size_t>(h)])
+        std::snprintf(name_buf.data(), name_buf.size(), "%s", saved_name.c_str());
+    ImGui::SetNextItemWidth(ui::px(200.0f));
+    ImGui::BeginDisabled(s.spectating || me == null_entity);
+    if (ImGui::InputTextWithHint("##space_design_name", hulls[static_cast<std::size_t>(h)].name, name_buf.data(),
+                                 name_buf.size()))
+        d.name_drafted[static_cast<std::size_t>(h)] = true;
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("The design's name, given at Save. A blank name reads as the hull.");
+    d.name_x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
+    d.name_y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+    ImGui::SameLine();
+    const std::string name_now = name_buf.data();
+    const bool name_changed = name_now != saved_name && space_design_name_ok(name_now);
+    d.name_shown   = name_now;
+    d.name_saved   = saved_name;
+    d.name_changed = name_changed;
+
     bool keys_ok = key_held(w, me, hulls[static_cast<std::size_t>(h)].key);
     std::string locked_by;
     if (!keys_ok)
@@ -486,11 +481,12 @@ void draw_space_design_canvas(const world& w, const recipe_registry& reg, ui_sta
             keys_ok   = false;
             locked_by = space_research_node_for(cat[shown[sl]].key);
         }
-    const bool        can_save = st.valid && keys_ok && d.changed > 0 && !s.spectating && me != null_entity;
+    const bool        any_change = d.changed > 0 || name_changed;
+    const bool        can_save = st.valid && keys_ok && any_change && !s.spectating && me != null_entity;
     const std::string why = s.spectating ? "A spectator issues nothing."
                           : !st.valid    ? "Every slot must hold a module."
                           : !keys_ok     ? "Not researched: " + (locked_by.empty() ? std::string("far-space research") : locked_by) + "."
-                          : d.changed == 0 ? "Nothing changed from the saved design."
+                          : !any_change  ? "Nothing changed from the saved design."
                                            : std::string();
     ImGui::BeginDisabled(!can_save);
     if (ImGui::Button("Save design"))
@@ -501,6 +497,7 @@ void draw_space_design_canvas(const world& w, const recipe_registry& reg, ui_sta
         c.cls    = static_cast<uint8_t>(h);
         for (std::size_t sl = 0; sl < space_unit_slot_count; ++sl)
             c.design[sl] = shown[sl];
+        c.name = name_now; // BL-1819: the name rides the Save
         s.space.pending.push_back(c);
         d.save_pressed = true;
     }
@@ -518,11 +515,12 @@ void draw_space_design_canvas(const world& w, const recipe_registry& reg, ui_sta
         s.fleet.design_presses.push_back(p);
     }
     ImGui::SameLine();
-    const bool can_revert = d.drafted[static_cast<std::size_t>(h)] && d.changed > 0;
+    const bool can_revert = (d.drafted[static_cast<std::size_t>(h)] && d.changed > 0) || name_changed;
     ImGui::BeginDisabled(!can_revert);
     if (ImGui::Button("Revert"))
     {
-        d.drafted[static_cast<std::size_t>(h)] = false;
+        d.drafted[static_cast<std::size_t>(h)]      = false;
+        d.name_drafted[static_cast<std::size_t>(h)] = false; // BL-1819: the saved name again
         d.slot_open = -1;
     }
     ImGui::EndDisabled();
@@ -540,6 +538,8 @@ void draw_space_design_canvas(const world& w, const recipe_registry& reg, ui_sta
     if (d.changed > 0)
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::pinned), "%d slot%s changed, not saved.",
                            d.changed, d.changed == 1 ? "" : "s");
+    else if (name_changed)
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::pinned), "Name changed, not saved.");
     else if (live == nullptr)
         ImGui::TextDisabled("No saved design: this hull cannot be raised yet.");
     else

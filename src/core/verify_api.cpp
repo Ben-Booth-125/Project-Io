@@ -3363,6 +3363,18 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("space_template_name", [this](const std::string& name) {
         std::snprintf(m_ui.space.template_name, sizeof(m_ui.space.template_name), "%s", name.c_str());
     });
+    // BL-1819: type the space design canvas's name field for the hull it is open on
+    // (the InputText a player types into). Verify-only, as space_template_name; it
+    // writes the UI field, never the world. Clipped to 32 bytes. False when closed.
+    v.set_function("space_design_name", [this](const std::string& name) -> bool {
+        const int h = ui::space_designer_open_hull(m_ui);
+        if (h < 0 || h >= static_cast<int>(m_ui.space_designer.name_buf.size()))
+            return false;
+        auto& buf = m_ui.space_designer.name_buf[static_cast<std::size_t>(h)];
+        std::snprintf(buf.data(), buf.size(), "%s", name.c_str());
+        m_ui.space_designer.name_drafted[static_cast<std::size_t>(h)] = true;
+        return true;
+    });
 
     // THE SPACE LEDGER'S STAGING FIXTURE. Gives the player nation what a launch
     // needs, so the ledger's presses can be made through the real seam: every
@@ -3616,9 +3628,15 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             e["site"] = static_cast<unsigned>(r.site); e["at_station"] = r.at_station; e["hull"] = r.hull;
             e["x"] = r.x; e["y"] = r.y; e["design_x"] = r.design_x; e["design_y"] = r.design_y;
             e["enabled"] = r.enabled; e["price"] = r.price; e["boost"] = r.boost; e["reason"] = r.reason;
+            e["obsolete"] = r.obsolete; // BL-1819
             sp[++k] = e;
         }
         out["space_raises"] = sp;
+        // BL-1819: Recruit Space's "Show obsolete (n)" checkbox as drawn.
+        out["space_show_obsolete"]   = m.show_obsolete_space;
+        out["space_obsolete_hidden"] = m.space_obsolete_hidden;
+        out["space_show_obsolete_x"] = m.space_show_obsolete_x;
+        out["space_show_obsolete_y"] = m.space_show_obsolete_y;
         out["space_sites"]  = m.space_sites;
         out["space_message"] = m.space_raise_hull >= 0 ? m_ui.space.message : std::string();
         return out;
@@ -5087,6 +5105,14 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         sol::table out = lua.create_table();
         out["hull_rows"]      = press_rows(lua, m_ui.fleet.hull_rows);
         out["design_presses"] = press_rows(lua, m_ui.fleet.design_presses);
+        // BL-1819: the Obsolete designs checkboxes (name = hull, reason = the design's
+        // title, enabled = obsolete) and the canvas's name field, as drawn.
+        out["obsolete_rows"]  = press_rows(lua, m_ui.fleet.obsolete_rows);
+        out["name_shown"]     = m_ui.space_designer.name_shown;
+        out["name_saved"]     = m_ui.space_designer.name_saved;
+        out["name_changed"]   = m_ui.space_designer.name_changed;
+        out["name_x"]         = m_ui.space_designer.name_x;
+        out["name_y"]         = m_ui.space_designer.name_y;
         // BL-1799: the space design canvas as drawn - the hull it is open on (-1 none),
         // its hull picker, the slot boxes on the hull, the open slot's module rows, the
         // return control and the stats strip's figures. On screen already.

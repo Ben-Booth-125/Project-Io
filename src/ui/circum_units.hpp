@@ -123,4 +123,8 @@ bool draw_space_unit_selection(const world& w, ui_state& ui);
 /// door onto the space design canvas (BL-1799, space_design_canvas.hpp), a toggle.
 void draw_space_hull_designs(const world& w, ui_state& ui);
 
+/// BL-1819 (space designer tidy): a design's title - "<hull>: <name>" when the
+/// nation has named its design for @p hull, else the hull's name.
+std::string space_design_title(const world& w, entity_id nation, int hull);
+
 } // namespace ui
