@@ -274,7 +274,9 @@ per tile: it takes the tile the crossing lands on and nothing more. The road mus
 builder's network — it is laid from a road, from ground the builder holds — so the rule opens no
 drop into open country. The claim is made by laying a NEW crossing; raising the tier of a crossing
 that already reaches neutral ground builds nothing new there and claims nothing. The claimed tile
-is the builder's own ground from then on (`../politics/NATIONS.md` § Own ground).
+is the builder's own ground from then on (`../politics/NATIONS.md` § Own ground). **The rule is the
+same for every builder** (Ben, 2026-12-03, NR-1301): a rival nation's road claims neutral ground
+exactly as the player's does (`../ai/AI_OPPONENT.md` § 11, rival roads claim neutral ground).
 
 **The reach that follows is small, and it is meant to be (Ben, 2026-10-18).** A nation builds
 only on its own ground (Ben, 2026-10-23; `../politics/NATIONS.md` § Own ground), so most of a body is ground it may reach into and never build out

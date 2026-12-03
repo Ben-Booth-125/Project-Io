@@ -2671,3 +2671,11 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   only with twice the capex uncommitted in its treasury. **Not admitted:** promoting the player's
   nation's centres, spectated or seated; another nation's centre; a sequence of promotions planned
   ahead. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.
+  **Rival roads claim neutral ground — granted (Ben, 2026-12-03; NR-1301; BL-1816, neutral road
+  claim; `../economy/LOGISTICS.md` § roads onto neutral ground).** A new subject: a claim of ground,
+  not an action on ground already held. Raised in the round-three review (*"should rival roads
+  claim neutral ground too?"*) and granted: *"Grant it."* A rival nation's road, laid through the
+  road verb the player uses for the reasons its road scorer already scores, may land on a neutral
+  tile and claims it under the same per-tile rule. **Not admitted:** a crossing laid for the claim
+  alone; a claim of the player's or another nation's ground; a walk of claims planned ahead. Pure,
+  seeded, deterministic, replayable, legal verbs only, never a planner.

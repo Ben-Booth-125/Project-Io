@@ -5134,6 +5134,226 @@
       ],
       "design": "Ben, 2026-12-03 (space playtest round three): 'add a larger solar system to generation. We should be able to choose the solar system size and composition in the first menu with New Game, dropping the Bodies: 5 (fixed) from the main menu.' Ben asked for a recommendation on performance, longevity and realism; the figures wait on his call. SETTLED (Ben, 2026-12-03): presets Compact / Standard (default) / Expansive, composition from the seed, gas giants orbit-only with landable moons; PLANETOLOGY.md § The system's size and STARTUP.md own it.",
       "delivered": "2026-12-03"
+    },
+    {
+      "glyph": "○",
+      "sprint": 71,
+      "version_goal": null,
+      "written": "2026-12-03",
+      "parked": false,
+      "blocked_on": null,
+      "requires": [],
+      "author": "Claude (Ben's space playtest round four, 2026-12-03)",
+      "category": "UI",
+      "status": "open",
+      "priority": "B",
+      "authority_doc": "docs/ui/CIRCUMPLANETARY.md",
+      "id": "BL-1823",
+      "short_name": "SPACE_ZOOM_CLOSER",
+      "difficulty": 1,
+      "title": "Circumplanetary and Solar zoom in closer",
+      "files": [
+        "docs/ui/CIRCUMPLANETARY.md"
+      ],
+      "design": "Ben, 2026-12-03 (space playtest round four): 'We should allow a closer max zoom in' and, on the 3D canvases, 'Looks good, needs a higher max zoom in.' Raise the space rungs' zoom ceiling; the tilt curve (BL-1809, space views depth) and body growth carry on to the new end."
+    },
+    {
+      "glyph": "○",
+      "sprint": 71,
+      "version_goal": null,
+      "written": "2026-12-03",
+      "parked": false,
+      "blocked_on": null,
+      "requires": [],
+      "author": "Claude (Ben's space playtest round four, 2026-12-03)",
+      "category": "UI",
+      "status": "open",
+      "priority": "B",
+      "authority_doc": "docs/ui/SOUND.md",
+      "id": "BL-1824",
+      "short_name": "ENGINE_SOUND_CLOSER",
+      "difficulty": 1,
+      "title": "The engine hum plays only close to a moving ship",
+      "files": [
+        "docs/ui/SOUND.md"
+      ],
+      "design": "Ben, 2026-12-03 (space playtest round four): 'we should play sounds for the ships in motion only when closer to ships.' Tighten BL-1814 (space engine sound)'s audible range (full at 0.6, silent at 1.6 canvas short edges today) so the hum is a close-in sound; pairs with SPACE_ZOOM_CLOSER."
+    },
+    {
+      "glyph": "○",
+      "sprint": 71,
+      "version_goal": null,
+      "written": "2026-12-03",
+      "parked": false,
+      "blocked_on": null,
+      "requires": [],
+      "author": "Claude (Ben's space playtest round four, 2026-12-03)",
+      "category": "UI",
+      "status": "open",
+      "priority": "B",
+      "authority_doc": "docs/ui/RENDERING.md",
+      "id": "BL-1825",
+      "short_name": "SHIP_3D_MODELS",
+      "difficulty": 3,
+      "title": "Ships drawn as 3D models when very close, and in the bottom-left panel when selected",
+      "files": [
+        "docs/ui/RENDERING.md"
+      ],
+      "design": "Ben, 2026-12-03 (space playtest round four): 'we should also render ships in 3D when very close, or when selected in the bottom left panel.' Per-hull models in the station model's idiom (BL-1810, station 3D render): on the space canvases past a close-zoom threshold the fleet mark gives way to its ships' models; a selected ship or fleet draws its model in the locator."
+    },
+    {
+      "glyph": "○",
+      "sprint": 71,
+      "version_goal": null,
+      "written": "2026-12-03",
+      "parked": false,
+      "blocked_on": null,
+      "requires": [],
+      "author": "Claude (Ben's space playtest round four, 2026-12-03)",
+      "category": "UI",
+      "status": "open",
+      "priority": "B",
+      "authority_doc": "docs/ui/SELECTION.md",
+      "id": "BL-1826",
+      "short_name": "STATION_MODULE_MODELS",
+      "difficulty": 2,
+      "title": "The station model draws a specific model for each module",
+      "files": [
+        "docs/ui/SELECTION.md"
+      ],
+      "design": "Ben, 2026-12-03 (space playtest round four): 'We also need to improve the art on the 3D space station, with specific models for each module.' Each module type gets its own shape in the station model (BL-1810, station 3D render) in place of uniform blocks."
+    },
+    {
+      "glyph": "○",
+      "sprint": 71,
+      "version_goal": null,
+      "written": "2026-12-03",
+      "parked": false,
+      "blocked_on": null,
+      "requires": [],
+      "author": "Claude (Ben's space playtest round four, 2026-12-03)",
+      "category": "UI",
+      "status": "open",
+      "priority": "B",
+      "authority_doc": "docs/ui/STARTUP.md",
+      "id": "BL-1827",
+      "short_name": "SYSTEM_SIZE_IN_WIZARD",
+      "difficulty": 2,
+      "title": "System size moves to the screen after New Game, with a reroll and a preview of the bodies",
+      "files": [
+        "docs/ui/STARTUP.md"
+      ],
+      "design": "Ben, 2026-12-03 (space playtest round four, click 1): 'We should move the Compact / Standard / Expansive options to the menu after New Game, with a reroll option, rendering the correct number of planets for the selected option.' The size row leaves the main menu for the next screen; a Reroll draws a new seed; the screen draws the system the choice will build, its body count matching the preset (BL-1822, solar system size)."
+    },
+    {
+      "glyph": "○",
+      "sprint": 71,
+      "version_goal": null,
+      "written": "2026-12-03",
+      "parked": false,
+      "blocked_on": null,
+      "requires": [],
+      "author": "Claude (Ben's space playtest round four, 2026-12-03)",
+      "category": "Military",
+      "status": "open",
+      "priority": "B",
+      "authority_doc": "docs/military/SPACE_FLEETS.md",
+      "id": "BL-1828",
+      "short_name": "SPACE_RAISE_BUILD_TIME",
+      "difficulty": 2,
+      "title": "Raising a space unit takes construction time",
+      "files": [
+        "docs/military/SPACE_FLEETS.md"
+      ],
+      "design": "Ben, 2026-12-03 (space playtest round four, click 3): 'raise should take time to construct the ship.' A raised hull is under construction at its site for a build time before it joins, as land units muster; the time follows the hull."
+    },
+    {
+      "glyph": "○",
+      "sprint": 71,
+      "version_goal": null,
+      "written": "2026-12-03",
+      "parked": false,
+      "blocked_on": null,
+      "requires": [],
+      "author": "Claude (Ben's space playtest round four, 2026-12-03)",
+      "category": "UI",
+      "status": "open",
+      "priority": "B",
+      "authority_doc": "docs/ui/ledgers/military.md",
+      "id": "BL-1829",
+      "short_name": "SPACE_RECRUIT_TABLE",
+      "difficulty": 2,
+      "title": "Recruit -> Space takes the land, air and sea table, with a launch-site picker and no Design button",
+      "files": [
+        "docs/ui/ledgers/military.md"
+      ],
+      "design": "Ben, 2026-12-03 (space playtest round four, click 3): 'it should use the same format as land air and sea for the table of options (with no \"Design\" button). Also we need to select the site we are launching from when raising, similar to the land selecting a military base.' The space Recruit view uses the other domains' option table; the player picks the raising site (a pad, or a station with a Shipyard) the way land picks a military base."
+    },
+    {
+      "glyph": "○",
+      "sprint": 71,
+      "version_goal": null,
+      "written": "2026-12-03",
+      "parked": false,
+      "blocked_on": null,
+      "requires": [],
+      "author": "Claude (Ben's space playtest round four, 2026-12-03)",
+      "category": "UI",
+      "status": "open",
+      "priority": "B",
+      "authority_doc": "docs/ui/ledgers/convoys.md",
+      "id": "BL-1830",
+      "short_name": "ROVER_JOURNEY_PROGRESS",
+      "difficulty": 2,
+      "title": "The Convoys ledger shows a rover's journey day by day",
+      "files": [
+        "docs/ui/ledgers/convoys.md"
+      ],
+      "design": "Ben, 2026-12-03 (space playtest round four): 'We should show the progress of the journey for rovers day by day in the supply routes ledger, the same as cargo later on.' Read as the Convoys ledger (it opens the Supply routes lens): a rover in transit gets a row with its progress advancing each day, the form space cargo will use later."
+    },
+    {
+      "glyph": "○",
+      "sprint": 71,
+      "version_goal": null,
+      "written": "2026-12-03",
+      "parked": false,
+      "blocked_on": null,
+      "requires": [],
+      "author": "Claude (Ben's space playtest round four, 2026-12-03)",
+      "category": "UI",
+      "status": "open",
+      "priority": "B",
+      "authority_doc": "docs/ui/LENSES.md",
+      "id": "BL-1831",
+      "short_name": "RETIRE_REACH_SUPPLY_ROUTES",
+      "difficulty": 1,
+      "title": "Retire the Reach and Supply-routes lenses",
+      "files": [
+        "docs/ui/LENSES.md"
+      ],
+      "design": "Ben, 2026-12-03, NR-1300: 'Retire them.' Remove overlay_mode::reach and overlay_mode::supply_routes, their glyphs, keys and keyboard-cycle places; Supply routes keeps drawing the standing lanes. LENSES.md § Reach and Supply-routes lenses — retired. ACTIONS.json, ICONS.md and the verify scripts that press them follow."
+    },
+    {
+      "glyph": "○",
+      "sprint": 71,
+      "version_goal": null,
+      "written": "2026-12-03",
+      "parked": false,
+      "blocked_on": null,
+      "requires": [],
+      "author": "Claude (Ben's space playtest round four, 2026-12-03)",
+      "category": "Economy",
+      "status": "open",
+      "priority": "B",
+      "authority_doc": "docs/economy/LOGISTICS.md",
+      "id": "BL-1832",
+      "short_name": "RIVAL_ROAD_CLAIM",
+      "difficulty": 2,
+      "title": "Rival roads claim neutral ground",
+      "files": [
+        "docs/economy/LOGISTICS.md"
+      ],
+      "design": "Ben, 2026-12-03, NR-1301: 'Grant it.' The AI_OPPONENT.md § 11 grant: a rival's scored road may land on a neutral tile and claims it under BL-1816 (neutral road claim)'s per-tile rule; no crossing laid for the claim alone. A world-mover: measure before and after."
     }
   ]
 }
