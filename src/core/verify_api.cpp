@@ -5103,8 +5103,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         return static_cast<int>(es.count());
     });
     // BL-1610: a verify-only STAGING call - prospect up to @p n PROVINCES (BL-1798) of
-    // the active body for the player nation, by the prospecting rule itself (nearest
-    // the landing first, never ahead of mapping). Returns how many it prospected.
+    // the active body for the player nation, by the prospecting rule itself (a seeded
+    // draw, BL-1820, never ahead of mapping). Returns how many it prospected.
     v.set_function("stage_prospect", [this](int n) -> int {
         return survey_prospect_provinces(m_world, player_nation(m_world), m_ui.active_body, n);
     });

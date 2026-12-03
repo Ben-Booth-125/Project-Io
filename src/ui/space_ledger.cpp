@@ -1394,20 +1394,16 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
 
         // What prospects there now: the nation's landed Landers and active rovers - the
         // prospectors run_space_effects walks (space_effects.cpp, step 6).
-        int landers = 0, rovers = 0;
-        for (const auto& [uid, u] : w.space_units)
-            if (u.owner == nation && u.hull == space_hull::lander && u.state == space_unit_state::landed
-                && u.node.kind == orbital_node_kind::surface && u.node.body == body)
-                ++landers;
-        for (const auto& [aid, a] : w.space_assets)
-            if (a.owner == nation && a.cls == space_asset_class::rover && a.state == space_asset_state::active
-                && a.node.kind == orbital_node_kind::surface && a.node.body == body)
-                ++rovers;
+        // BL-1815 / BL-1820: the count and the rate are the rule's own read
+        // (space_prospect_rate: prospectors plus the body's Survey satellites, a month),
+        // never a number written into the row.
+        const space_effects_params sep{};
+        const space_prospect_rate_info pri = space_prospect_rate(w, nation, body, sep);
+        const int landers = pri.landers, rovers = pri.rovers;
         const int ground = landers + rovers;
-        // BL-1815: the rate is the rule's own dial (the params the nation step runs the
-        // effects with), never a number written into the row.
-        const int per_prospector = std::max(0, space_effects_params{}.prospect_provinces_per_quarter);
-        const int rate = ground * per_prospector;
+        const int per_prospector = std::max(0, sep.prospect_provinces_per_month);
+        const int per_sat = std::max(0, sep.prospect_per_survey_satellite);
+        const int rate = pri.rate;
         const int sites = static_cast<int>(offworld_base_candidates(w, nation, body).size());
 
         space_ledger_state::drawn_prospect row;
@@ -1447,12 +1443,16 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
         {
             if (ground > 0)
             {
-                char who[160];
-                std::snprintf(who, sizeof who, "Prospecting: %s%s%s - %d province%s every three months",
+                char who[200];
+                const std::string sats = pri.satellites > 0 && per_sat > 0
+                    ? std::string(", ") + std::to_string(pri.satellites)
+                          + (pri.satellites == 1 ? " Survey satellite" : " Survey satellites")
+                    : std::string();
+                std::snprintf(who, sizeof who, "Prospecting: %s%s%s%s - %d province%s a month",
                               rovers > 0 ? (std::to_string(rovers) + (rovers == 1 ? " rover" : " rovers")).c_str() : "",
                               rovers > 0 && landers > 0 ? ", " : "",
                               landers > 0 ? (std::to_string(landers) + (landers == 1 ? " Lander" : " Landers")).c_str() : "",
-                              rate, rate == 1 ? "" : "s");
+                              sats.c_str(), rate, rate == 1 ? "" : "s");
                 row.state_text = who;
             }
             else
@@ -1473,9 +1473,10 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
         ImGui::TextWrapped("%s", row.state_text.c_str());
         ImGui::PopStyleColor();
         if (ground > 0 && ImGui::IsItemHovered())
-            ImGui::SetTooltip("Each active rover and each landed Lander prospects %d province%s every three months,\n"
-                              "nearest its landing first, on mapped ground only.",
-                              per_prospector, per_prospector == 1 ? "" : "s");
+            ImGui::SetTooltip("Each active rover and each landed Lander prospects %d province%s a month;\n"
+                              "each Survey satellite at this body adds %d a month while one is on the ground.\n"
+                              "Each province is drawn at random from the mapped ground.",
+                              per_prospector, per_prospector == 1 ? "" : "s", per_sat);
         if (!row.action_text.empty())
         {
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));

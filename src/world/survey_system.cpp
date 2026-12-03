@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <vector>
 
 namespace {
 
@@ -24,6 +26,15 @@ int region_complete_day(int k, int regions_total, int scan)
 {
     if (regions_total <= 0) return 0;
     return static_cast<int>(std::lround(static_cast<double>(k) / regions_total * scan));
+}
+
+/// splitmix64's finaliser: the project's seeded-draw mechanism.
+std::uint64_t prospect_mix(std::uint64_t x)
+{
+    x += 0x9E3779B97F4A7C15ull;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    return x ^ (x >> 31);
 }
 
 } // namespace
@@ -456,7 +467,8 @@ int survey_map_regions(world& w, entity_id nation, entity_id body, int k)
     return kn.regions_mapped - before;
 }
 
-survey_prospect_result survey_prospect_province(world& w, entity_id nation, entity_id body, uint32_t* province_out)
+survey_prospect_result survey_prospect_province(world& w, entity_id nation, entity_id body, uint32_t* province_out,
+                                                int draw_tick)
 {
     if (province_out)
         *province_out = 0;
@@ -475,33 +487,25 @@ survey_prospect_result survey_prospect_province(world& w, entity_id nation, enti
     if (survey_body_surveyed_for(w, nation, body))
         return survey_prospect_result::complete;
 
-    // The landing stands at tile (0, 0) — the first ground mapping reaches (no
-    // landing tile is modelled): the unprospected, wholly mapped province with the
-    // least squared tile distance from it, ties to the lower province id.
-    const province* best = nullptr;
-    long long best_d = 0;
+    // BL-1820 (prospecting pace; Ben, 2026-12-03): a SEEDED UNIFORM DRAW among the
+    // unprospected, wholly mapped provinces. The candidates are listed in the
+    // partition's own order (a vector, ascending id), and the draw is seeded from
+    // the world seed, the nation, the body, the month and how many provinces the
+    // nation has prospected there - so two draws in one month differ, and a replay
+    // draws the same provinces in the same order.
+    std::vector<const province*> open;
     for (const province& pr : w.provinces.provinces) // ascending id
-    {
-        if (pr.body != body || in_set(kn, pr.id) || !province_mapped_in(w, kn, pr))
-            continue;
-        long long d = -1;
-        for (const entity_id t : pr.tiles)
-        {
-            const tile_component& tc = w.tiles.at(t);
-            const long long dt = static_cast<long long>(tc.grid_x) * tc.grid_x
-                               + static_cast<long long>(tc.grid_y) * tc.grid_y;
-            if (d < 0 || dt < d)
-                d = dt;
-        }
-        if (best == nullptr || d < best_d)
-        {
-            best = &pr;
-            best_d = d;
-        }
-    }
-    if (best == nullptr)
+        if (pr.body == body && !in_set(kn, pr.id) && province_mapped_in(w, kn, pr))
+            open.push_back(&pr);
+    if (open.empty())
         return survey_prospect_result::not_mapped;
-    const uint32_t pid = best->id;
+    const int tick = draw_tick == k_prospect_draw_world_tick ? w.current_econ_tick : draw_tick;
+    std::uint64_t h = prospect_mix(static_cast<std::uint64_t>(w.provinces.seed) ^ 0x5052535045435455ull);
+    h = prospect_mix(h ^ static_cast<std::uint64_t>(nation));
+    h = prospect_mix(h ^ static_cast<std::uint64_t>(body));
+    h = prospect_mix(h ^ static_cast<std::uint64_t>(static_cast<std::int64_t>(tick)));
+    h = prospect_mix(h ^ static_cast<std::uint64_t>(kn.provinces.size()));
+    const uint32_t pid = open[static_cast<std::size_t>(h % open.size())]->id;
     kn.provinces.insert(std::lower_bound(kn.provinces.begin(), kn.provinces.end(), pid), pid);
     if (province_out)
         *province_out = pid;

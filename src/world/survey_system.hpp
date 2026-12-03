@@ -141,11 +141,12 @@ void advance_surveys(world& w, int days);
 // set of province ids. The home world and the star are never recorded: the home
 // world is surveyed for every nation, the star has no ground.
 //
-// PROSPECTING ORDER. One province at a time, nearest the landing first. No
-// landing TILE is modelled (a Lander lands at a body's surface NODE,
-// space_units.hpp), so the landing stands at tile (0, 0) — the first ground
-// mapping reaches — and the nearest province is the one whose nearest tile has the
-// least squared distance from it, ties to the lower province id. Deterministic.
+// PROSPECTING ORDER (BL-1820 (prospecting pace); Ben, 2026-12-03). One province at
+// a time, a SEEDED UNIFORM DRAW among the nation's unprospected, wholly mapped
+// provinces of the body, listed in the partition's order (ascending id). The draw
+// is seeded from the world seed (`province_store::seed`), the nation, the body, the
+// draw's month and the count the nation has prospected there, so two draws in one
+// month differ and a replay is byte-identical. No landing site orders it.
 //
 // THE PLAYER'S MIRROR. The canvases draw the player's geographic fog from the one
 // per-body store, `body_component::survey`. So mapping or prospecting for the
@@ -219,12 +220,17 @@ enum class survey_prospect_result
     invalid         ///< The home world, the star, a body with no grid, or no such nation.
 };
 
-/// Prospect ONE province of @p body for @p nation: the unprospected, wholly mapped
-/// province nearest the landing (see above). Refused (`not_mapped`) when none is
+/// `draw_tick` meaning "the world's current econ tick".
+inline constexpr int k_prospect_draw_world_tick = -2147483647 - 1;
+
+/// Prospect ONE province of @p body for @p nation: a seeded uniform draw among the
+/// unprospected, wholly mapped provinces (see above), seeded with @p draw_tick
+/// (default: `w.current_econ_tick`). Refused (`not_mapped`) when none is
 /// left — prospecting never runs ahead of mapping. Partitions a body with no
 /// provinces first. @p province_out names the province prospected (0 none).
 survey_prospect_result survey_prospect_province(world& w, entity_id nation, entity_id body,
-                                                uint32_t* province_out = nullptr);
+                                                uint32_t* province_out = nullptr,
+                                                int draw_tick = k_prospect_draw_world_tick);
 
 /// Prospect up to @p k provinces of @p body for @p nation, one at a time by the
 /// rule above; stops at the first refusal. Returns how many it prospected.
