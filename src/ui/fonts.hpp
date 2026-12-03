@@ -51,7 +51,7 @@ ImFont* reload_ui_font(float size_px, float density = 1.0f);
 ImFont* font_body();
 ImFont* font_title();
 ImFont* font_figure();
-/// Chakra Petch at the section-title (1.0 B) and label (0.8 B) steps of STYLE.md § 4;
+/// Chakra Petch at the section-title (1.0 B) and label (0.9 B) steps of STYLE.md § 4;
 /// set them in capitals (ImGui has no letter-spacing, so tracking is not drawn).
 ImFont* font_section();
 ImFont* font_label();

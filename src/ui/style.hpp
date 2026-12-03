@@ -93,9 +93,12 @@ inline constexpr float card_scan_k      = 0.5f;   ///< § 2.6 scanlines at half 
 
 inline constexpr float type_panel_title   = 1.23f; ///< Chakra Petch, caps.
 inline constexpr float type_section_title = 1.00f; ///< Chakra Petch, caps.
-inline constexpr float type_label         = 0.80f; ///< Chakra Petch, caps, mute.
+inline constexpr float type_label         = 0.90f; ///< Chakra Petch, caps, mute (Ben, 2026-12-03: up from 0.8).
 inline constexpr float type_body          = 1.00f; ///< IBM Plex Sans.
 inline constexpr float type_figure        = 0.96f; ///< IBM Plex Mono, tabular.
+/// The Plex faces draw a smaller letter than the DejaVu the UI was laid out against, so
+/// both load at this multiple of their step (Ben, 2026-12-03). Not applied to a fallback.
+inline constexpr float plex_optical = 1.06f;
 inline constexpr float track_title = 0.16f; ///< Letter-spacing, em, titles.
 inline constexpr float track_label = 0.14f; ///< Letter-spacing, em, labels.
 

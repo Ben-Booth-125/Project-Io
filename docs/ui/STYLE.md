@@ -72,6 +72,14 @@ frame: no bezel, notches or wear. Chamfer 0.7 × the panel chamfer (≈ 6 px); t
 opacity; a 1.2 px **amber** hairline outline; a 2 px amber tick along the top edge from the
 first chamfer, up to 90 px or 40% of the width; scanlines at half the panel strength.
 
+### 2.7 The screen edge
+
+A side of a panel that lies on the edge of the screen carries no frame: no bezel, no
+chamfer at its corners, no notches, no wear. The well runs to the last pixel, so the shell
+closes against the screen with no gap and no border around the outside of the window; the
+frame shows only on a panel's sides that face the canvas or another panel (Ben,
+2026-12-03).
+
 ## 3. Palette
 
 The ground under everything is `#0F0F14` (the settled clear colour).
@@ -113,9 +121,13 @@ the restyle never shrinks text below what the player chose:
 |---|---|---|
 | Panel title | 1.23 B | Chakra Petch, caps |
 | Section title | 1.0 B | Chakra Petch, caps |
-| Label | 0.8 B | Chakra Petch, caps, `mute` |
+| Label | 0.9 B | Chakra Petch, caps, `mute` |
 | Body | 1.0 B | Plex Sans, `ink` |
 | Figure | 0.96 B | Plex Mono, tabular |
+
+The two Plex faces draw a smaller letter than the size says, so body and figures load at
+1.06 × their step, which matches the letter size the UI was laid out against (Ben,
+2026-12-03). A fallback face takes its step as written.
 
 ## 5. Controls
 

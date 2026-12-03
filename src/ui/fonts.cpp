@@ -19,7 +19,7 @@ ImFont* g_font_body   = nullptr;
 ImFont* g_font_title  = nullptr;
 ImFont* g_font_figure = nullptr;
 ImFont* g_font_section = nullptr; // Chakra Petch at 1.0 B (STYLE.md § 4 section title)
-ImFont* g_font_label   = nullptr; // Chakra Petch at 0.8 B (STYLE.md § 4 label)
+ImFont* g_font_label   = nullptr; // Chakra Petch at 0.9 B (STYLE.md § 4 label)
 float   g_base_px     = 16.0f;
 
 // Glyph range (BL-234). Without this ImGui builds its default atlas — Basic
@@ -164,7 +164,8 @@ ImFont* load_ui_font(float size_px, float density)
     const char* body_path = pick(k_body_face, symbols, "body", log);
 
     // The body face first: the first font added is the atlas default.
-    g_font_body = add_face(body_path, symbols, size_px * style::type_body, density);
+    const float body_k = body_path == k_body_face ? style::plex_optical : 1.0f;
+    g_font_body = add_face(body_path, symbols, size_px * style::type_body * body_k, density);
     if (!g_font_body)
     {
         // Fallback: the built-in font, still oversampled so it benefits as far as a
@@ -185,8 +186,10 @@ ImFont* load_ui_font(float size_px, float density)
     // A missing title or figure face falls back to the body font, at its own size.
     g_font_title  = add_face(pick(k_title_face, body_path, "title", log), symbols,
                              panel_title_px(), density);
-    g_font_figure = add_face(pick(k_figure_face, body_path, "figure", log), symbols,
-                             size_px * style::type_figure, density);
+    const char* figure_path = pick(k_figure_face, body_path, "figure", log);
+    const float figure_k = (figure_path == k_figure_face || figure_path == k_body_face)
+                               ? style::plex_optical : 1.0f;
+    g_font_figure = add_face(figure_path, symbols, size_px * style::type_figure * figure_k, density);
     if (!g_font_title)  g_font_title  = g_font_body;
     if (!g_font_figure) g_font_figure = g_font_body;
     // ImGui 1.91 cannot resize a face at draw time, so each title-face step of the

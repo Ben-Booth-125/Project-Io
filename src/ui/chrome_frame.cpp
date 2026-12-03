@@ -239,9 +239,23 @@ void notch(ImDrawList* dl, ImVec2 centre, bool horizontal, bool inner_is_plus, f
 ImRect draw_panel_frame(ImDrawList* dl, const ImRect& r, ImGuiID stable_id)
 {
     // Whole pixels so a frame of the same size rasterises the same wherever it sits.
-    const float x0 = std::floor(r.Min.x), y0 = std::floor(r.Min.y);
-    const float x1 = std::floor(r.Max.x), y1 = std::floor(r.Max.y);
+    float x0 = std::floor(r.Min.x), y0 = std::floor(r.Min.y);
+    float x1 = std::floor(r.Max.x), y1 = std::floor(r.Max.y);
     const float b = st::frame_bezel;
+
+    // § 2.7 The screen edge: a side on the edge of the screen has no bezel, chamfer or
+    // notch - the frame is pushed past the edge by the ring and the cut, so the well
+    // runs to the last pixel and only the panel's inner sides show the frame.
+    {
+        const ImGuiViewport* vp = ImGui::GetMainViewport();
+        const float sx0 = vp->Pos.x, sy0 = vp->Pos.y;
+        const float sx1 = vp->Pos.x + vp->Size.x, sy1 = vp->Pos.y + vp->Size.y;
+        const float out = b + st::frame_chamfer, tol = 1.0f;
+        if (x0 <= sx0 + tol) x0 -= out;
+        if (y0 <= sy0 + tol) y0 -= out;
+        if (x1 >= sx1 - tol) x1 += out;
+        if (y1 >= sy1 - tol) y1 += out;
+    }
     const octagon outer = octagon::make(x0, y0, x1, y1, st::frame_chamfer);
     if (!outer.valid()) return r;
     const octagon in = outer.inset(b, outer.c - st::well_chamfer_cut * b);
@@ -290,7 +304,9 @@ ImRect draw_panel_frame(ImDrawList* dl, const ImRect& r, ImGuiID stable_id)
     stroke_inside(dl, in, st::bezel_lo, px(st::edge_lo_px));
     stroke_inside(dl, outer, st::bezel_hi, px(st::edge_hi_px));
 
-    return {ImVec2{in.x0, in.y0}, ImVec2{in.x1, in.y1}};
+    // A flush side's well runs off screen; content lays out in the part on it.
+    return {ImVec2{std::max(in.x0, r.Min.x), std::max(in.y0, r.Min.y)},
+            ImVec2{std::min(in.x1, r.Max.x), std::min(in.y1, r.Max.y)}};
 }
 
 ImRect draw_card_frame(ImDrawList* dl, const ImRect& r)
