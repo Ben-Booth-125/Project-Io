@@ -3107,7 +3107,9 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
     // grid, with number owned in its own column, dropping the 'x'"): the count is its own
     // column, Here, a plain number on every row.
     const float here_w = ImGui::CalcTextSize("Here").x + ui::px(8.0f);
-    ImGui::TableSetupColumn("##glyph",  ImGuiTableColumnFlags_WidthFixed, construction_grid::glyph);
+    // A small gap between glyph and name (Ben, 2026-12-03): the glyph draws at the column's
+    // left, so the extra width falls between it and the text.
+    ImGui::TableSetupColumn("##glyph",  ImGuiTableColumnFlags_WidthFixed, construction_grid::glyph + ui::px(4.0f));
     ImGui::TableSetupColumn("Building", ImGuiTableColumnFlags_WidthStretch, 1.0f);
     ImGui::TableSetupColumn("Here",     ImGuiTableColumnFlags_WidthFixed, here_w);
     ImGui::TableSetupColumn("##makes",  ImGuiTableColumnFlags_WidthFixed, construction_grid::makes);
@@ -3177,7 +3179,7 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
                   + ". ";
             }
             cells.push_back(construction_cell(
-                "name", gp, construction_grid::glyph + construction_grid::pad * 2.0f + name_w,
+                "name", gp, construction_grid::glyph + ui::px(4.0f) + construction_grid::pad * 2.0f + name_w,
                 t + "Press the row to expand it."));
         }
 
@@ -4800,8 +4802,9 @@ void draw_tile_build_here(world& w, const recipe_registry& reg, ui_state& ui, en
         return;
     }
     ImGui::TableSetupScrollFreeze(0, 1);
+    // A small gap between glyph and name (Ben, 2026-12-03), as in the tile table.
     ImGui::TableSetupColumn("##glyph", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort,
-                            construction_grid::glyph);
+                            construction_grid::glyph + ui::px(4.0f));
     ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 1.0f, 0);
     ImGui::TableSetupColumn("Owned", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_PreferSortDescending,
                             ImGui::CalcTextSize("Owned").x + ui::px(24.0f), 1); // room for the sort arrow
