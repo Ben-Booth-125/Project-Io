@@ -10,17 +10,17 @@
 
 **134 elements. 2 committed goldens in the whole repo** (icon_silhouettes_overview.png, icon_silhouettes_supply_lens.png).
 
-**55 of 134 elements can be changed without any check going red.**
+**54 of 134 elements can be changed without any check going red.**
 That is the number that matters to a UI pass: the re-verification cost is near zero,
 and so is the safety net.
 
 | Class | Count | What green means |
 |---|---|---|
 | **GOLDEN** | 3 | A committed `scripts/verify/golden/*.png` diffs this element on every run. It fails by itself. |
-| **ASSERTED** | 76 | No golden, but a covering check calls `verify.expect` on real content. It fails by itself. |
+| **ASSERTED** | 77 | No golden, but a covering check calls `verify.expect` on real content. It fails by itself. |
 | **CLIP-ONLY** | 12 | The only assertion reaching it is `expect_no_clipping`. Green means "no string overran its box", not "this element is right". |
 | **CAPTURE-ONLY** | 35 | A check frames it and saves a PNG. Nothing fails. A human eye is the entire check. |
-| **NONE** | 8 | No verify script drives this element at all. |
+| **NONE** | 7 | No verify script drives this element at all. |
 
 ## GOLDEN (3)
 
@@ -30,17 +30,17 @@ and so is the safety net.
 | `UI-040` Lens system (overlay_mode family) > Supply lens | sub-element | `supply_lens`, `lens_modes`, `icon_silhouettes`, `lens_strip_and_fields` | 6 | 0 | 2 |
 | `UI-063` Icon vocabulary | element | `icon_silhouettes` | 0 | 0 | 0 |
 
-## ASSERTED (76)
+## ASSERTED (77)
 
 | Element | Kind | Covering checks | expect | clip | clicks |
 |---|---|---|---|---|---|
 | `UI-006` Solar Canvas > Home halo | sub-element | `player_presence`, `start_framing` | 2 | 0 | 1 |
 | `UI-009` Circumplanetary Canvas | canvas | `canvas_levels`, `survey`, `landform_relief`, `tile_texture`, `spectator_god_view` | 1 | 0 | 0 |
 | `UI-142` Circumplanetary Canvas > Orbital nodes (Circumplanetary) | sub-element | `near_space_nodes` | 5 | 0 | 2 |
-| `UI-145` Circumplanetary Canvas > Satellites and stations (Circumplanetary) | sub-element | `near_space_assets` | 17 | 0 | 2 |
+| `UI-145` Circumplanetary Canvas > Satellites and stations (Circumplanetary) | sub-element | `near_space_assets` | 28 | 0 | 4 |
 | `UI-017` Planetary Canvas > Road network render | sub-element | `roads` | 41 | 0 | 5 |
 | `UI-019` Planetary Canvas > Home-cluster ring | sub-element | `player_presence` | 2 | 0 | 1 |
-| `UI-021` Planetary Canvas > Survey region mask | sub-element | `survey`, `visibility`, `survey_dispatch`, `base_prospect_ui` | 35 | 0 | 11 |
+| `UI-021` Planetary Canvas > Survey region mask | sub-element | `survey`, `visibility`, `survey_dispatch`, `base_prospect_ui` | 48 | 0 | 18 |
 | `UI-022` Planetary Canvas > Activity/vision fog layers (permanent pockets, corridors, convoy beam) | sub-element | `commercial_fog`, `intrabody_fog`, `visibility`, `proximity_glimpse`, `sea_lane` | 25 | 0 | 0 |
 | `UI-027` Minimap > Lens mode bar | control | `lens_strip`, `lens_modes`, `lens_strip_and_fields` | 6 | 0 | 2 |
 | `UI-028` Minimap > Lens legend fold-out | sub-element | `lens_legend`, `lens_strip_and_fields` | 5 | 0 | 3 |
@@ -54,17 +54,17 @@ and so is the safety net.
 | `UI-042` Lens system (overlay_mode family) > Supply-routes lens | sub-element | `lens_modes`, `province_render`, `lens_strip_and_fields` | 6 | 0 | 2 |
 | `UI-043` Selection band | element | `selection_band`, `selection_redesign`, `selection_bar`, `shell_pass`, `lens_one_tier`, `lens_region_destinations` | 27 | 1 | 3 |
 | `UI-044` Selection band > Active/Focus/Selection pointer-state model | sub-element | `click_injection`, `lens_structure_pivot`, `hover_freeze`, `lens_selection_paths`, `lens_one_tier`, `lens_strip_and_fields`, `lens_region_destinations` | 58 | 0 | 7 |
-| `UI-045` Selection band > Tile selection layout | sub-element | `selection_tile_layout`, `tile_card`, `ui_shell_fixture` | 57 | 1 | 4 |
+| `UI-045` Selection band > Tile selection layout | sub-element | `selection_tile_layout`, `tile_card`, `ui_shell_fixture` | 56 | 1 | 4 |
 | `UI-117` Selection band > Water tile selection | sub-element | `water_tile_selection` | 1 | 0 | 1 |
-| `UI-046` Selection band > Body selection action/facts | sub-element | `descend_into_selection`, `selection_go_to`, `base_prospect_ui` | 31 | 0 | 11 |
-| `UI-047` Selection band > Building selection (expanded tile card) | sub-element | `building_element`, `tile_card`, `workforce_step`, `construction_ledger_tabs`, `building_management_shell`, `building_recipe_rows` | 146 | 2 | 11 |
+| `UI-046` Selection band > Body selection action/facts | sub-element | `descend_into_selection`, `selection_go_to`, `base_prospect_ui` | 44 | 0 | 18 |
+| `UI-047` Selection band > Building selection (expanded tile card) | sub-element | `building_element`, `tile_card`, `workforce_step`, `construction_ledger_tabs`, `building_management_shell`, `building_recipe_rows` | 145 | 2 | 11 |
 | `UI-048` Selection band > Tile selection layout > Tile construction ledger (build-here fold-out) | sub-element | `tile_build_ledger`, `tile_build_ledger_survives`, `drill_through_fold`, `construction_ledger_tabs`, `air_gate` | 57 | 1 | 7 |
 | `UI-049` Hover Card | element | `hover_freeze`, `sticky_card`, `border_band`, `lens_one_tier`, `lens_strip_and_fields` | 28 | 0 | 4 |
 | `UI-050` Hover Card > Hover content dispatch (lens-keyed) | sub-element | `lens_structure_pivot`, `lens_selection_paths`, `lens_one_tier`, `lens_strip_and_fields` | 36 | 0 | 3 |
 | `UI-051` Header Panel | panel | `header`, `shell_pass`, `nation_seat_ui` | 9 | 1 | 1 |
 | `UI-052` Header Panel > Treasury figure | sub-element | `header`, `debt_interest`, `nation_seat_ui` | 9 | 0 | 0 |
 | `UI-074` Construction Ledger | ledger | `construction_ledger`, `construction_panel`, `build_door_wide_roster`, `construction_ledger_tabs` | 33 | 1 | 7 |
-| `UI-075` Construction Ledger > Build view | view | `tile_build_ledger`, `roads`, `build_door_wide_roster`, `fresh_start_build`, `air_gate`, `construction_progress`, `construction_folds`, `shelf_runway_warning`, `schooling_door` | 196 | 0 | 10 |
+| `UI-075` Construction Ledger > Build view | view | `tile_build_ledger`, `roads`, `build_door_wide_roster`, `fresh_start_build`, `air_gate`, `construction_progress`, `construction_folds`, `shelf_runway_warning`, `schooling_door` | 197 | 0 | 10 |
 | `UI-076` Construction Ledger > Manage view | view | `building_management`, `building_management_shell`, `recipe_workforce`, `building_profit`, `processing_management_ux`, `v009_batch`, `air_gate` | 36 | 0 | 0 |
 | `UI-080` Market Ledger | ledger | `market_ledger`, `lens_structure_pivot`, `goods_table`, `lens_ledger_pairs`, `market_names` | 44 | 1 | 8 |
 | `UI-081` Market Ledger > Goods table | view | `market_ledger`, `goods_table`, `item_glyphs`, `market_density` | 36 | 1 | 1 |
@@ -80,6 +80,7 @@ and so is the safety net.
 | `UI-105` Generation Ledger | ledger | `save_load`, `generation_ledger` | 6 | 1 | 5 |
 | `UI-108` Research panel | ledger | `tech_tree_panel`, `wind_power_links` | 23 | 0 | 3 |
 | `UI-148` Research panel > Research panel: Early Space tree | view | `early_space_tree` | 18 | 0 | 4 |
+| `UI-155` Research panel > Research panel: tech card | sub-element | `tech_tree_panel` | 17 | 0 | 3 |
 | `UI-111` Spectator god view | element | `spectator_god_view` | 1 | 0 | 0 |
 | `UI-112` Market Ledger > Market top section | sub-element | `goods_table` | 33 | 1 | 1 |
 | `UI-113` Convoys Ledger | ledger | `convoys_ledger`, `ledger_pass` | 7 | 2 | 4 |
@@ -104,12 +105,12 @@ and so is the safety net.
 | `UI-146` Space ledger | ledger | `space_ledger` | 1 | 0 | 1 |
 | `UI-144` Selection band > Pin toggle | control | `pinned_panel` | 17 | 0 | 6 |
 | `UI-147` Space ledger > Station designer (Space ledger) | sub-element | `space_ledger` | 1 | 0 | 1 |
-| `UI-149` Circumplanetary Canvas > Space fleets (Circumplanetary) | sub-element | `space_fleets_ui` | 22 | 0 | 12 |
-| `UI-150` Solar Canvas > Space fleets (Solar) | sub-element | `space_fleets_ui` | 22 | 0 | 12 |
-| `UI-151` Selection band > Space-unit card (Selection) | sub-element | `space_fleets_ui` | 22 | 0 | 12 |
-| `UI-152` Unit designer > Space hull designer (Military ledger) | sub-element | `space_fleets_ui` | 22 | 0 | 12 |
-| `UI-153` Circumplanetary Canvas > Debris and storm marks (Circumplanetary) | sub-element | `space_fleets_ui` | 22 | 0 | 12 |
-| `UI-154` Selection band > Space-unit card (Selection) > Base orders on the space-unit card (Selection) | sub-element | `base_prospect_ui` | 31 | 0 | 11 |
+| `UI-149` Circumplanetary Canvas > Space fleets (Circumplanetary) | sub-element | `space_fleets_ui` | 58 | 0 | 30 |
+| `UI-150` Solar Canvas > Space fleets (Solar) | sub-element | `space_fleets_ui` | 58 | 0 | 30 |
+| `UI-151` Selection band > Space-unit card (Selection) | sub-element | `space_fleets_ui` | 58 | 0 | 30 |
+| `UI-152` Unit designer > Space hull designer (Military ledger) | sub-element | `space_fleets_ui` | 58 | 0 | 30 |
+| `UI-153` Circumplanetary Canvas > Debris and storm marks (Circumplanetary) | sub-element | `space_fleets_ui` | 58 | 0 | 30 |
+| `UI-154` Selection band > Space-unit card (Selection) > Base orders on the space-unit card (Selection) | sub-element | `base_prospect_ui` | 44 | 0 | 18 |
 
 ## CLIP-ONLY (12)
 
@@ -168,12 +169,11 @@ and so is the safety net.
 | `UI-144` Planetary Canvas > Ship marker | sub-element | `sea_ui` | 0 | 0 | 14 |
 | `UI-142` Convoys Ledger > Convoys: Lost | sub-element | `sea_ui` | 0 | 0 | 14 |
 
-## NONE (8)
+## NONE (7)
 
 | Element | Kind | Covering checks | expect | clip | clicks |
 |---|---|---|---|---|---|
 | `UI-007` Solar Canvas > Trade corridors | sub-element | — | 0 | 0 | 0 |
-| `UI-011` Circumplanetary Canvas > Market price strip (Circumplanetary) | sub-element | — | 0 | 0 | 0 |
 | `UI-012` Circumplanetary Canvas > Convoy-count badge | sub-element | — | 0 | 0 | 0 |
 | `UI-055` Header Panel > Runway readout | sub-element | — | 0 | 0 | 0 |
 | `UI-062` Options window (display settings) | control | — | 0 | 0 | 0 |
@@ -192,6 +192,7 @@ staleness detector — a non-empty list means the UI grew and the spine did not.
 - `campaign_lapse` (4 captures, 1 expects) — campaign_lapse — BL-723's visual half: the spectated campaign as a film strip.
 - `canvas_vector_perf` (1 captures, 0 expects) — The Planetary canvas's vector layer at every rung (sprint 51; PLANETARY.md
 - `centre_promotion` (1 captures, 4 expects) — Centre promotion is a build (Ben, 2026-11-25; docs/economy/POPULATION.md § Promotion is a
+- `chrome_frame` (2 captures, 0 expects) — BL-1780 (chrome frame): the one procedural frame - chamfer, bezel, notches, seeded wear,
 - `coast_detail` (1 captures, 0 expects) — BL-1721 (coast texture follows land) - RENDERING.md § Level of detail, the close-zoom
 - `construct_tooltip` (2 captures, 1 expects) — Verify a disabled Construct button says why on hover (Ben, 2026-11-09: "When clicking on a
 - `construction_sites_ties` (0 captures, 0 expects) — How often the site ledger's rows TIE on estimated net (Ben, 2026-10-25). A
@@ -228,7 +229,9 @@ staleness detector — a non-empty list means the UI grew and the spine did not.
 - `route_curves` (2 captures, 5 expects) — ROADS AS THINNER CURVES, SEA LANES ON THEIR SEA PATH (Ben, 2026-10-03, playing
 - `routes_and_splits` (10 captures, 16 expects) — BL-1092 -- ROUTES AND SPLITS ON THE MAP: the migration shows its roads
 - `settlement_bands` (2 captures, 0 expects) — BL-1711 (settlement size rendering) - RENDERING.md § Installations, the band table
-- `space_playtest` (2 captures, 0 expects) — The space playtest save (Ben, 2026-12-02): a mock campaign around the year 2000 with
+- `space_lenses` (9 captures, 20 expects) — BL-1808 (space lens roster), on BL-1796 (space lenses rework): the Circumplanetary
+- `space_playtest` (5 captures, 3 expects) — The space playtest save (Ben, 2026-12-02): a mock campaign around the year 2000 with
+- `tech_basin` (3 captures, 5 expects) — Verify the research canvases' terraced basin (BL-1784, docs/ui/STYLE.md § 6): each cost
 - `terrain_variants` (1 captures, 0 expects) — BL-1243 (terrain variant families) — RENDERING.md § Mountains, rivers and
 - `tooltip_symbols` (2 captures, 3 expects) — BL-1703 (terse tooltips): the hover card writes its quantities as symbols
 - `towns_denser` (3 captures, 4 expects) — TOWNS DENSER (BL-1258; Ben, 2026-10-10: towns should read like the it3 C-F

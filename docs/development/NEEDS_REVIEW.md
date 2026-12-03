@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*161 entries — 91 open, 70 resolved.*
+*162 entries — 92 open, 70 resolved.*
 
 ---
 
@@ -974,6 +974,13 @@ BL-1819 (space designer tidy): names up to 32 bytes; Obsolete only hides the des
 BL-1813 (right-click move): same budget check as Confirm move, sent with no preview; right-clicking a fleet or asset mark issues nothing; a refusal shows as a tooltip.
 
 **Why it matters.** A preview or a confirm step would be safer; this is the faster read.
+
+### NR-1300 — Reach and Supply-routes lenses sit on no strip after the space roster change
+*question · raised 2026-12-03 · from sprint 70, BL-1808 (space lens roster) lane, 2026-12-03*
+
+The space strips now carry Supply routes (the convoy lens, now also drawing the standing lanes) and Survey. Reach and the old Supply-routes lens are reachable only by the L / Shift+L cycle, breaking LENSES.md's rule that every lens has a strip glyph. Solar trade corridors now draw only under Supply routes. Opening the Market ledger on a space rung still arms Market, which draws nothing there.
+
+**Why it matters.** Retire Reach and Supply-routes, or put them on the Planetary strip?
 
 ---
 

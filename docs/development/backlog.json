@@ -4967,7 +4967,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round three, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/LENSES.md",
    "id": "BL-1808",
@@ -4977,7 +4977,8 @@
    "files": [
     "docs/ui/LENSES.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round three, B6): 'currently I don't think markets and market scarcity make sense in space. Supply routes could be good, to save from keeping convoys always-on. Reach is interesting but we don't do anything with that mechanic yet.' Market and Scarcity leave the space strips; Supply routes carries the space convoys and lanes so they need not draw always-on; Reach stays only if coverage gains a use. New space lenses to be designed. Supersedes BL-1804 (space lens good picker). RULED (Ben, 2026-12-03, form): the space canvases carry two lenses, Supply routes and Survey. Market, Scarcity and Reach leave the space strips."
+   "design": "Ben, 2026-12-03 (space playtest round three, B6): 'currently I don't think markets and market scarcity make sense in space. Supply routes could be good, to save from keeping convoys always-on. Reach is interesting but we don't do anything with that mechanic yet.' Market and Scarcity leave the space strips; Supply routes carries the space convoys and lanes so they need not draw always-on; Reach stays only if coverage gains a use. New space lenses to be designed. Supersedes BL-1804 (space lens good picker). RULED (Ben, 2026-12-03, form): the space canvases carry two lenses, Supply routes and Survey. Market, Scarcity and Reach leave the space strips.",
+   "delivered": "2026-12-03"
   },
   {
    "glyph": "○",
