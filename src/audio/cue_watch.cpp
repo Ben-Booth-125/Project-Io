@@ -203,7 +203,8 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
     //      quiet looped engine whose level follows the camera's distance to the nearest of the
     //      player's ships in transit, as the rung last drew them; silent when none is near.
     //      The camera stands above the canvas centre at the rung's height (one short edge over
-    //      the zoom), so the distance is sqrt(lateral^2 + 1) / zoom in short edges, the lateral
+    //      the zoom past the rung's CLOSE zoom - where its ships draw as models; BL-1824), so
+    //      the distance is sqrt(lateral^2 + 1) x close / zoom in short edges, the lateral
     //      offset being the ship's screen distance from the centre over the short edge.
     const bool space_rung = ui.primary_level == canvas_level::circumplanetary
                          || ui.primary_level == canvas_level::solar;
@@ -213,13 +214,13 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
         const bool circ = ui.primary_level == canvas_level::circumplanetary;
         const ui_state::space_view_drawn& v = circ ? ui.circum_view_drawn : ui.solar_view_drawn;
         const std::vector<ui_state::fleet_drawn>& fleets = circ ? ui.circum_fleets_drawn : ui.solar_fleets_drawn;
-        if (v.drawn && v.min_dim > 0.f && v.zoom > 0.f)
+        if (v.drawn && v.min_dim > 0.f && v.zoom > 0.f && v.close_zoom > 0.f)
             for (const ui_state::fleet_drawn& fd : fleets)
             {
                 if (!fd.in_transit || fd.owner != me)
                     continue;
                 const float lx = (fd.x - v.cx) / v.min_dim, ly = (fd.y - v.cy) / v.min_dim;
-                const float d  = std::sqrt(lx * lx + ly * ly + 1.f) / v.zoom;
+                const float d  = std::sqrt(lx * lx + ly * ly + 1.f) * v.close_zoom / v.zoom;
                 if (engine_d < 0.f || d < engine_d)
                     engine_d = d;
             }

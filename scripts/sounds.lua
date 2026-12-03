@@ -193,14 +193,17 @@ return {
   -- The engine bed (SOUND.md § 3, BL-1814, Ben 2026-12-03): a quiet looped rocket roar while a
   -- ship of the player's is in transit near the camera on a space rung, in place of a launch /
   -- arrival pair there. Its level follows the camera's distance to the nearest such ship, in
-  -- canvas short edges: full at `near` and closer, silent at `far` and beyond.
+  -- canvas short edges over the rung's close zoom: full at `near` and closer, silent at `far`
+  -- and beyond. BL-1824 (Ben, 2026-12-03, "only when closer to ships"): a close-in sound - a
+  -- ship centred on screen is silent until the view passes the close zoom, where ships draw
+  -- as models, and full from about 1.4x it.
   engine = {
     gain = 0.35, fade_in = 0.6, fade_out = 1.5,
     roar_g = 0.7, roar_lp = 220,
     hiss_g = 0.15, hiss_lp = 1800,
     tone_g = 0.12, tone_f = 42,
     flutter = 0.18, flutter_hz = 5.5,
-    near = 0.6, far = 1.6,
+    near = 0.7, far = 1.0,
   },
   bed = {
     gain = 0,
