@@ -89,6 +89,7 @@
 #include "world/river_generation.hpp" // BL-1375: hex_side_for_offset - the link-bit audit's own mapping
 #include "ui/ground_bake.hpp"        // BL-1375: prepare_source, the bake the audit reads
 #include "ui/route_paint.hpp"       // BL-1394: k_route_rail, the one tile-field rung
+#include "ui/station_model.hpp"     // BL-1810: the station model the locator draws
 #include "world/stance.hpp"
 #include "world/survey_system.hpp"
 #include "world/stockpile_budget.hpp" // BL-1042: the budget this search-less path states
@@ -4810,6 +4811,25 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             return;
         if (rung == "solar") m_ui.solar_zoom = z;
         else                 m_ui.circum_zoom = z;
+    });
+    // BL-1810 (station 3D render): the station model as the locator LAST DREW it - the
+    // station, the blocks stood up, the faces painted and the model's turn (radians). Only
+    // what the tile draws. `select_station` is a selection driver, as select_tile is.
+    v.set_function("station_model", [this](sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        const ui::station_model_drawn& d = ui::station_model_last();
+        sol::table out = lua.create_table();
+        out["station"] = static_cast<unsigned>(d.station);
+        out["blocks"]  = d.blocks;
+        out["faces"]   = d.faces;
+        out["turn"]    = d.turn;
+        return out;
+    });
+    v.set_function("select_station", [this](unsigned id) -> bool {
+        if (!m_world.stations.count(static_cast<entity_id>(id)))
+            return false;
+        m_ui.selected_entity = static_cast<entity_id>(id);
+        return true;
     });
     v.set_function("circum_node_hovered", [this]() -> std::string {
         return m_ui.circum_node_hovered;

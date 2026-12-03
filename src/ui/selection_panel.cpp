@@ -78,6 +78,7 @@
 #include <cstddef>   // std::ptrdiff_t (nth_element iterator offset)
 #include "wing_card.hpp" // BL-1450: the wing card
 #include "ship_card.hpp" // BL-1534: the ship card
+#include "station_model.hpp" // BL-1810: the station drawn in the locator
 #include <cstdio>    // std::snprintf (tile coord caption + chart labels)
 #include <cfloat>    // FLT_MAX (net-profit PlotLines auto-scale)
 #include <cstring>   // std::strcmp (header title/kind de-dup)
@@ -5906,6 +5907,18 @@ void draw_selection_locator(world& w, ui_state& ui, ImVec2 origin, ImVec2 size)
             if (!ui.ground_neigh_req.valid)
                 request_neighbourhood_page(w, ui, tile, 2);
             draw_tile_neighbourhood(dl, w, tile, p, sz, /*radius=*/2, &ui.ground);
+        }
+        else if (!ui.ground_neigh_req.valid && w.stations.count(ui.selected_entity))
+        {
+            // BL-1810 (station 3D render): a station has no one tile; the locator stands it
+            // up as a small turning model (SELECTION.md § The station element). A rival's is
+            // the incognito model: outlines only.
+            const entity_id me  = player_nation(w);
+            const bool      own = me != null_entity && w.stations.at(ui.selected_entity).owner == me;
+            dl->PushClipRect(p, mx, true);
+            station_model_last() = draw_station_model(dl, w, ui.selected_entity, p, sz,
+                                                      station_model_turn(ImGui::GetTime()), own);
+            dl->PopClipRect();
         }
         dl->AddRect(p, mx, ui::style::rule, 3.0f);
     }

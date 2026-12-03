@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**106 surfaces** — 6 settled, 100 awaiting Ben's wording.
+**107 surfaces** — 6 settled, 101 awaiting Ben's wording.
 
 ---
 
@@ -641,6 +641,14 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 **Because:** A station is one thing, and every lever that manages it acts on that one thing, so it is managed where it is selected (SELECTION.md § The centre may operate; Ben, 2026-12-02: 'move satellite management to the selection element'). The ledger designer made the player open a menu, find the station in a picker and scroll a column to reach the module list under the grid, so the grid, the shortfall and the fit were never on screen together. Three columns put them side by side: the grid on the left because edge slots and an idle edge module are spatial facts, the budgets in the centre so a shortfall is read beside the grid that causes it, and the module list on the right with each module's draw and its quote, so a fit is chosen against the budget it will change. The templates head the grid because a template is a layout of that grid. Every press is the verb the ledger used, through the same seam. A rival's station or satellite opens the same frame with the levers gone (BL-1793): who holds it, what it is, where, and how much of its grid is filled is what the canvas mark already implies, and nothing more - its crew, stock and output are never shown, because what a rival does with a station is not the player's to read.
 
 *Demanded by BL-1792, BL-1793 · `src/ui/space_ledger.cpp`, `src/ui/space_ledger.hpp`, `src/ui/selection_panel.cpp`, `src/ui/ui_state.hpp` · id `station_element`*
+
+### The selected station drawn in the locator tile as a small turning 3D model: the core a tall block in the owner colour, fitted modules as lower blocks on their slots, empty slots as faint plates, struts and solar wings; a rival station as the same frame with plain outlined modules
+
+**Answers:** What does this station look like - how big is it and how much of its grid is built?
+
+**Because:** A station has no one tile, so the locator tile sat dark exactly when the player was managing a station (Ben, space playtest round three). The grid in the element already says which slot holds what; the model says the same thing at a glance as a built object, so a half-fitted station reads as half-built, and a rival station reads as large or small without revealing anything the incognito element hides.
+
+*Demanded by BL-1810 · `src/ui/station_model.hpp`, `src/ui/station_model.cpp`, `src/ui/selection_panel.cpp` · id `station_locator_model`*
 
 ### Strategy readout (nav slot 12)
 

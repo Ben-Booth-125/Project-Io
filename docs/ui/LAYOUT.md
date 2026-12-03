@@ -293,8 +293,9 @@ shell_column_width]`), at the bottom strip's height. It is the **zoomed map of t
 the selection** (`draw_selection_locator`): the selected tile, a building's or a unit's tile, a
 market's capital, a nation's capital — the player's own capital at rest. It is the tile card's
 former first column, moved out so the Selection band has the width and the corner the comms dock
-left is not an empty tile. A selection with no one tile (a convoy, a deposit, a plate, a front)
-leaves it dark; a battle's card shows the battle's ground there. It is a plan view: the canvas's
+left is not an empty tile. A selected **station** draws there as a small turning 3D model of its
+grid (`SELECTION.md` § The station element; BL-1810 (station 3D render)). Any other selection with
+no one tile (a convoy, a deposit, a plate, a front) leaves it dark; a battle's card shows the battle's ground there. It is a plan view: the canvas's
 3D buildings appear in it seen from above (`SELECTION.md` § the tile element, Preview).
 
 **A ledger covers it.** With a ledger open the column runs to the screen's bottom over the
