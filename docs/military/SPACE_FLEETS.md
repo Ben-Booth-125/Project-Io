@@ -34,7 +34,10 @@ on the tug. A design's stats are its class's plus its items': mass, Δv capacity
 firepower, armour, hull points.
 
 **Kit is goods.** Raising a space unit buys its hull's and items' goods off the shelf, as a land hire
-does; a crewed hull also draws astronauts (`../economy/SPACE_ASSETS.md` § Astronauts).
+does; a crewed hull also draws astronauts (`../economy/SPACE_ASSETS.md` § Astronauts). **A warship's
+armament is raised with ordnance**, so a shelf without ordnance raises no Frigate or Cruiser; the
+ship's card lists each module it is fitted with and that module's kit (`../ui/SELECTION.md` § The
+space-unit element).
 
 ## Thrust — the Δv budget (Ben, 2026-11-10)
 
@@ -51,6 +54,10 @@ ordering it.
   off the market of the owner's off-world base on the station's body, else off the home shelf
   (`../economy/ERAS.md` § The propellant loop);
 - **in a body's low orbit** where its owner holds a Launchpad on that body, off that body's shelf.
+
+A unit whose tank is already full draws nothing, and the refusal says **tank full**: it is not an
+empty depot or shelf. A refuel ordered on several ships at once skips the full tanks and answers
+with one line for them all (Ben, 2026-12-03).
 
 A unit with an empty budget can still sit where it is; it cannot leave.
 

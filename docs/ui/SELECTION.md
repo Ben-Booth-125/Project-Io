@@ -118,7 +118,7 @@ Each kind routes its 'go to' to the right place:
 | **Market** | § The market element. | | Canvas: `focus_on_tile` on the market's **capital** — the population centre it is named for (Ben, 2026-11-20), not its clearing `centre_tile`, which is a trade site near the city. A market no centre names lands on its centre tile; an unanchored one frames its body's surface. |
 | **Nation** | § The nation element. | | Canvas: `focus_on_tile` on the nation's **capital** (`nation_component::capital_tile`; Ben, 2026-11-20). |
 | **Space asset** (a satellite or a station) | The player's own station: § The station element, where it is managed. A rival's station or satellite: that element's incognito version. | The player's own satellite: the shared space-asset summary, the same the hover card draws: owner, role, node, state. | None: it is pressed on the Circumplanetary rung it is drawn on. A station is selected by its core's id; its modules are not selectable on their own. |
-| **Space unit** (a ship; its fleet) | The player's own: **Move**, **Dock** / **Undock**, **Refuel**, **Bombard**; a Lander's **Embark colonists** and **Found base** — § The space-unit element. A rival's: none. | The shared space-unit summary, the same the hover card draws: hull, owner, node or transit, Δv budget, propellant, hull points, cargo, firepower. | None: it is pressed on the Circumplanetary or Solar rung it is drawn on. |
+| **Space unit** (a ship; its fleet) | The player's own: **Move**, **Dock** / **Undock**, **Refuel**, **Bombard**; a Lander's **Embark colonists** and **Found base** — § The space-unit element. A rival's: none. | The fleet card's frame, for a fleet or for one ship: hull, owner, node or transit, the stat grid (hull points, Δv budget, propellant, firepower, armour, cargo), the ship rows, and on a ship's own card its fitted modules. The hover card draws the shared space-unit summary. | None: it is pressed on the Circumplanetary or Solar rung it is drawn on. |
 
 So 'go to' is itself polymorphic over the canvas rung: most kinds land on a tile, a body
 frames its surface.
@@ -737,8 +737,9 @@ module outlines only. Crew, stock and output are never shown.
 ### The space-unit element
 
 A press on a fleet mark (`../military/SPACE_FLEETS.md`: one nation's units at one node) selects its
-**lead unit**, the lowest id. The card is the shared space-unit summary, then — for a fleet of more
-than one — a row per unit, a press on which selects that unit instead.
+**lead unit**, the lowest id. A fleet of more than one opens the fleet card, below; a press on one of
+its rows selects that unit instead and opens **that ship's own card**. The hover card stays the shared
+space-unit summary.
 
 **The fleet card is the army group element's frame with an orders column** (Ben, 2026-12-02,
 NR-1282; BL-1794 (fleet selection element)). § The army group element is its model:
@@ -754,17 +755,30 @@ NR-1282; BL-1794 (fleet selection element)). § The army group element is its mo
    Embark colonists and Found base. An order applies to the ticked ships, or to the whole fleet when
    none is ticked.
 
+**A single ship's card takes the same frame** (Ben, 2026-12-03, BL-1811 (ship card like fleet)), so
+a ship reads like the fleet it came from. A ship opened from its fleet's row, or a fleet of one:
+
+1. **Header** — its hull, its owner, the node and its state (idle in orbit, docked, landed) or the
+   transit, then 'go to'; a ship opened from a fleet carries **'< Fleet'** back to it.
+2. **The counter column and its stat grid** — its mark drawn large, then its own figures.
+3. **Its row** — the fleet card's columns for its one ship, with no tick box: it is the only ship
+   the orders take. Beneath it, **what it is fitted with**: one line a slot, the module and the kit a
+   raise buys for it, so an armament names its ordnance; and a standing bombard order.
+4. **The orders column** on the right, on that ship alone.
+
 For the player's own unit, not in transit, the card carries its **orders**, the way a land unit's
 right-click carries its march: a ship is ordered from where it is drawn, and the Space ledger is the
-inventory, not the helm. The orders stand in a column beside the summary, so an armed list takes
-the band's height rather than what the summary leaves below it.
+inventory, not the helm. The orders stand in a column beside the rows, so an armed list takes the
+band's height rather than what the rows leave below it.
 
 - **Move** is a toggle. Lit, it lists every node the unit can be sent to with the path's Δv and
   days, cheapest burn first, greyed where the budget cannot pay. Picking a row (a toggle again) shows **"Move costs Δv
   x of y"** against the budget before **Confirm move** sends it. With no ship ticked it sends every
   unit of the fleet, held to the weakest budget; ticked ships are held to the weakest of theirs.
 - **Dock** berths it at the player's station at its node; **Undock** releases it.
-- **Refuel** fills the tanks where SPACE_FLEETS.md § Thrust allows.
+- **Refuel** fills the tanks where SPACE_FLEETS.md § Thrust allows. It skips a ship whose tank is
+  already full, and answers with one line for every ship it took: how many filled, refused and
+  already full (Ben, 2026-12-03).
 - **Bombard** is a toggle, open only to a unit with an orbital-missile armament in a low orbit. Lit,
   it lists the hostile ground below; a row sets the standing order. While an order stands the
   button stays lit, and pressing it lifts the order.

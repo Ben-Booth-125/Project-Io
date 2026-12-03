@@ -188,3 +188,12 @@ mark, so it grows with the floor.
 points. **Press** it: the lead unit becomes `selected_entity`, and the Selection band carries its
 orders (`SELECTION.md` § The space-unit element). A fleet wins the pointer over a satellite or
 station, which wins over a body.
+
+**Right-click to move** (Ben, 2026-12-03, BL-1813 (space right-click move)). With the player's own
+ships selected, a **right-click on a node** sends them there: the same move the card's destination
+list confirms, on the same ships — the ticked ones, else the whole fleet, or a ship's own card's
+ship — held to the same weakest budget. A right-click on a **body** means its low orbit, or its
+surface when every ship ordered is a Lander. A move the budget cannot pay, a node it is already at,
+or a node no route reaches is refused, and the reason shows as a tooltip at the pointer until it
+moves on. With no own ship selected a right-click is no order. The right-click asks only which node
+is under the pointer, so any drawing of this rung that can name one routes it the same way.

@@ -4272,14 +4272,22 @@ void app::render()
     // satellite order through the near-space seam an agent's command takes —
     // validated whole and applied at once (signal delay is retired, NR-1284). A
     // spectator issues nothing. The answer is the ledger's message line.
+    // BL-1812 (refuel fleet message): a Refuel press on several ships, or one that
+    // skipped full tanks, answers with ONE line for the fleet, not the last ship's.
+    std::vector<std::pair<space_command, space_command_outcome>> refuels;
     for (const space_command& cmd : m_ui.space.pending)
     {
         if (m_ui.spectating || cmd.nation == null_entity)
             break;
         const space_command_outcome o = apply_space_command(m_world, m_registry, cmd);
         m_ui.space.message = ui::space_outcome_text(cmd, o);
+        if (static_cast<space_verb>(cmd.verb) == space_verb::refuel_unit)
+            refuels.emplace_back(cmd, o);
     }
+    if (refuels.size() > 1 || m_ui.space.refuel_full > 0)
+        m_ui.space.message = ui::space_refuel_fleet_text(refuels, m_ui.space.refuel_full);
     m_ui.space.pending.clear(); // consume the requests
+    m_ui.space.refuel_full = 0;
 
     // Diplomacy presses (ledgers/diplomacy.md) — declare_war, answer_war, the peace
     // verbs, offer/accept friendship and return_to_neutral, each through the same

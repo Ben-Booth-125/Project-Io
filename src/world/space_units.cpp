@@ -732,11 +732,16 @@ space_unit_op refuel_space_unit(world& w, const space_unit_params& p, const stat
 
     if (u.state == space_unit_state::docked)
     {
+        // BL-1812: a full tank is its own answer, not an empty depot.
+        if (!(need > 0.0f))
+        {
+            op.result = space_unit_result::rejected_tank_full;
+            return op;
+        }
         // From the depot's stock: as much as it holds, free (the stock is paid for).
         const auto dit = w.station_depot_stock.find(u.station);
         const float stock = dit == w.station_depot_stock.end() ? 0.0f : dit->second;
-        if (working_modules(w, stp, u.station, station_module_kind::fuel_depot) == 0 || !(stock > 0.0f)
-            || !(need > 0.0f))
+        if (working_modules(w, stp, u.station, station_module_kind::fuel_depot) == 0 || !(stock > 0.0f))
         {
             op.result = space_unit_result::rejected_no_fuel;
             return op;
@@ -775,7 +780,7 @@ space_unit_op refuel_space_unit(world& w, const space_unit_params& p, const stat
     }
     if (!(need > 0.0f))
     {
-        op.result = space_unit_result::rejected_no_fuel;
+        op.result = space_unit_result::rejected_tank_full; // BL-1812
         return op;
     }
     const entity_id market = market_on_body(w, w.buildings.at(pad).tile, u.node.body);

@@ -640,6 +640,11 @@ struct space_fleet_ui_state
     int       embark_count  = 1;     ///< Thousands to board, held to the free berths.
     bool      found_armed   = false; ///< Found base is lit: the site list shows (a toggle).
     entity_id found_tile    = null_entity; ///< The site row chosen (a toggle), null none.
+    // BL-1813 (SPACE_RIGHT_CLICK_MOVE): a right-click on a space canvas. The last
+    // refusal, shown as a tooltip near where it was pressed, and the moves issued.
+    std::string rc_refusal;
+    float     rc_x = -1.0f, rc_y = -1.0f;
+    int       rc_moves = 0;
 
     // ── Published each frame; empty when the surface did not draw. ──
     struct press { std::string name; float x = -1.0f, y = -1.0f; bool enabled = false; std::string reason; };
@@ -752,6 +757,9 @@ struct space_ledger_state
     std::vector<space_command> pending;
     /// The seam's answer to the last press (app writes it).
     std::string message;
+    /// BL-1812 (refuel fleet message): ships a Refuel press skipped this frame for a
+    /// tank already full, so app's one fleet line can count them. Consumed with `pending`.
+    int         refuel_full = 0;
 
     // ── Published each frame the ledger draws; x < 0 = absent. ───────────────
     /// Tabs by VIEW index: 0 Launch, 1 Assets, 2 Stations, 3 Crew, 4 Prospecting

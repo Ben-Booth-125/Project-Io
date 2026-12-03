@@ -4,6 +4,9 @@
 #include "world/recipe_registry.hpp"
 #include "world/world.hpp"
 
+#include <utility>
+#include <vector>
+
 namespace ui {
 
 /// Draws the Space ledger — nav rail slot 9. Design: docs/ui/ledgers/space.md.
@@ -49,5 +52,11 @@ bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state
 
 /// The seam's answer to a press, in the ledger's words (app writes it to `message`).
 std::string space_outcome_text(const space_command& c, const space_command_outcome& o);
+
+/// BL-1812 (refuel fleet message): ONE line for a Refuel press on several ships -
+/// @p outcomes the seam's answers to its refuel_unit commands, @p full the ships the
+/// press skipped for a tank already full. "Refuel: 2 ships filled; 1 tank already full."
+std::string space_refuel_fleet_text(const std::vector<std::pair<space_command, space_command_outcome>>& outcomes,
+                                    int full);
 
 } // namespace ui
