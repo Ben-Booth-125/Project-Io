@@ -23,9 +23,9 @@
 //   U5  REFUSED WHOLE: no pad on the body, an unstaffed pad, a short shelf, a short
 //       treasury, no crew, a Cruiser at a pad, no design — hash, allocator, stores,
 //       shelves and treasury untouched.
-//   U6  LADEN: an empty hauler reaches the moon's low orbit; a laden one (cargo staged
-//       — loading is a convoy's, owed) cannot, and the fleet order with both is
-//       refused whole.
+//   U6  LADEN: an empty hauler can pay the path to the far planet's low orbit; a laden
+//       one (a full hold staged — loading is a convoy's, owed) cannot, and the fleet
+//       order with both is refused whole. Emptied, the fleet goes to the moon.
 //   U7  TRANSIT: the move takes ceil(path days) day steps; then idle at the
 //       destination; an in-transit unit cannot be ordered.
 //   U8  REFUEL OVER A PAD: in the moon's low orbit, off the moon's shelf, to full;
@@ -564,19 +564,26 @@ int main()
     const orbital_node moon_low{f.moon, orbital_node_kind::low_orbit};
     const orbital_path_result path = orbital_path(w, orbital_graph_params{}, home_low, moon_low);
     entity_id h2 = null_entity;
+    // NR-1286 / BL-1789 (chemical exhaust 10 -> 18): a full hold now pays home low -> moon
+    // low (7.6 dv against 10.1 laden), so the LADEN refusal is aimed at the far planet's low
+    // orbit (16.6 dv): the empty hauler (21.2) still pays it, the laden one still cannot.
+    const orbital_node far_low{f.far, orbital_node_kind::low_orbit};
+    const orbital_path_result laden_path = orbital_path(w, orbital_graph_params{}, home_low, far_low);
     {
         h2 = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home).unit;
         w.space_units.at(h2).cargo = 40.0f; // STAGED: loading is a convoy's (owed)
         const float dv_empty = space_unit_dv_remaining(w.space_units.at(h1));
         const float dv_laden = space_unit_dv_remaining(w.space_units.at(h2));
-        std::printf("  path home low -> moon low: dv %.3f days %.2f (%zu nodes); empty dv %.3f laden dv %.3f\n",
-                    path.dv, path.days, path.nodes.size(), dv_empty, dv_laden);
+        std::printf("  path home low -> moon low: dv %.3f days %.2f (%zu nodes); home low -> far low: dv %.3f;"
+                    " empty dv %.3f laden dv %.3f\n",
+                    path.dv, path.days, path.nodes.size(), laden_path.dv, dv_empty, dv_laden);
         const snap s0 = take(f);
-        const space_unit_op fleet = order_space_fleet(w, p, f.a, home_low, moon_low);
+        const space_unit_op fleet = order_space_fleet(w, p, f.a, home_low, far_low);
         const bool fleet_same = same(s0, take(f));
-        const space_unit_op laden = order_space_unit(w, p, f.a, h2, moon_low);
+        const space_unit_op laden = order_space_unit(w, p, f.a, h2, far_low);
         const bool laden_same = same(s0, take(f));
-        check(path.ok && dv_empty >= path.dv && dv_laden < path.dv
+        check(laden_path.ok && dv_empty >= laden_path.dv && dv_laden < laden_path.dv
+                  && w.space_units.at(h2).cargo <= evaluate_space_design(space_hull::hauler, k_hauler).cargo // a hold, not an overload
                   && fleet.result == space_unit_result::rejected_insufficient_dv && fleet_same
                   && laden.result == space_unit_result::rejected_insufficient_dv && laden_same,
               "U6a", "the laden hauler cannot pay the path; it alone and the fleet with it are refused whole");

@@ -251,6 +251,16 @@ std::int64_t pool(const world& w, entity_id n)
     return it == w.nation_tech.end() ? 0 : it->second.pool_milli;
 }
 
+// BL-1642 (the monthly tick): a module's figures are per MONTH, a third of the quarter's.
+// The rows read them off the params the step runs on, not a quarter's hand-typed number.
+const space_effects_params k_p{};
+
+std::int64_t rp_per_step()
+{
+    return static_cast<std::int64_t>(
+        std::llround(static_cast<double>(k_p.research_rp_per_module) * static_cast<double>(k_milli_per_rp)));
+}
+
 void rows_coverage()
 {
     std::printf("\nC coverage\n");
@@ -316,7 +326,7 @@ void rows_coverage()
 void rows_research()
 {
     std::printf("\nR research\n");
-    const std::int64_t want = 50 * k_milli_per_rp;
+    const std::int64_t want = rp_per_step();
     std::int64_t covered_earned = 0;
     {
         fixture f; build(f);
@@ -356,9 +366,12 @@ void rows_life_support()
     const auto r = step(f.w);
     const float drawn = 100.0f - f.w.markets.at(f.market).inventory[k_rations];
     const float paid  = t0 - f.w.nations.at(f.a).treasury;
-    check(r.stations_fed == 1 && drawn == 2.0f, "L1", fmt("rations drawn = crew aboard x 1: %.2f", drawn));
-    check(std::fabs(paid - 2.0f * 13.6f) < 0.01f && std::fabs(r.rations_spent - 27.2f) < 0.001f, "L1b", fmt("paid at the posted price: %.2f", paid));
-    check(pool(f.w, f.a) == 50 * k_milli_per_rp, "L1c", "fed: the Research module works and earns");
+    const float want_drawn = 2.0f * k_p.rations_per_crew;
+    check(r.stations_fed == 1 && std::fabs(drawn - want_drawn) < 1e-4f && std::fabs(r.rations_bought - want_drawn) < 1e-6f,
+          "L1", fmt("rations drawn = crew aboard x rations_per_crew: %.4f (want %.4f)", drawn, want_drawn));
+    check(std::fabs(paid - want_drawn * 13.6f) < 0.01f && std::fabs(r.rations_spent - want_drawn * 13.6f) < 0.001f, "L1b",
+          fmt("paid at the posted price: %.2f (want %.2f)", paid, want_drawn * 13.6f));
+    check(pool(f.w, f.a) == rp_per_step(), "L1c", "fed: the Research module works and earns");
 
     f.w.markets.at(f.market).inventory[k_rations] = 0.0f;
     const std::int64_t p0 = pool(f.w, f.a);
@@ -396,16 +409,19 @@ void rows_factory()
     const float t0 = f.w.nations.at(f.a).treasury;
     const auto r = step(f.w);
     const market_component& m = f.w.markets.at(f.market);
-    const float want = -3.0f * 13.6f - 20.0f * 9.6f + 10.0f * 41.6f;
-    check(r.factory_runs == 1 && m.inventory[k_silicon] == 80.0f && m.inventory[k_elec] == 10.0f, "F1",
-          fmt("a lot of 20 silicon bought, 10 electronics sold (shelf %.0f / %.0f)",
-              m.inventory[k_silicon], m.inventory[k_elec]));
+    const float in_lot = k_p.factory_input_lot, out_lot = k_p.factory_output_lot;
+    const float want = -3.0f * k_p.rations_per_crew * 13.6f - in_lot * 9.6f + out_lot * 41.6f;
+    check(r.factory_runs == 1 && std::fabs(m.inventory[k_silicon] - (100.0f - in_lot)) < 1e-4f
+              && std::fabs(m.inventory[k_elec] - out_lot) < 1e-4f, "F1",
+          fmt("a lot of %.2f silicon bought, %.2f electronics sold (shelf %.2f / %.2f)",
+              in_lot, out_lot, m.inventory[k_silicon], m.inventory[k_elec]));
     check(std::fabs((f.w.nations.at(f.a).treasury - t0) - want) < 0.01f, "F1b",
           fmt("treasury moves by rations + input - output at posted prices: %.2f", f.w.nations.at(f.a).treasury - t0));
 
     f.w.markets.at(f.market).inventory[k_silicon] = 0.0f;
+    const float elec_before = f.w.markets.at(f.market).inventory[k_elec];
     const auto r2 = step(f.w, 2);
-    check(r2.factory_runs == 0 && f.w.markets.at(f.market).inventory[k_elec] == 10.0f, "F1c",
+    check(r2.factory_runs == 0 && elec_before > 0.0f && f.w.markets.at(f.market).inventory[k_elec] == elec_before, "F1c",
           "no silicon on the shelf: the factory idles, nothing sold");
 }
 
@@ -443,8 +459,11 @@ void rows_survey()
         check(r.observatory_regions == 0, "O1", "only the home world in coverage: nothing to map");
         stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::comms);
         r = step(f.w, 2);
-        check(r.observatory_regions == 2 && f.w.bodies.at(f.moon).survey.regions_done == 2, "O1b",
-              "the moon in coverage: the Observatory maps 2 regions");
+        // BL-1642: 2 regions a QUARTER, spread over its months - tick 2's share.
+        const int share = quarter_count_this_tick(k_p.observatory_regions_per_quarter, 2);
+        check(share > 0 && r.observatory_regions == share && f.w.bodies.at(f.moon).survey.regions_done == share, "O1b",
+              fmt("the moon in coverage: the Observatory maps its month's share, %d region(s) (%d)", share,
+                  r.observatory_regions));
         check(f.w.bodies.at(f.far).survey.phase == survey_phase::hidden, "O1c", "a body out of coverage is untouched");
     }
 }
