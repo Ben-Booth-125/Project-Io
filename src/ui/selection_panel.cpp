@@ -3076,23 +3076,33 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
 
     const ImGuiStyle& style  = ImGui::GetStyle();
     const float       line_h = ImGui::GetTextLineHeight();
-    const float       row_h  = construction_row_height();
-    ImDrawList*       dl     = ImGui::GetWindowDrawList();
+    // ONE LINE A ROW here (Ben, 2026-12-03: the tile column has room for a building's
+    // name on one line, so a page shows more buildings). The other construction grids
+    // keep construction_row_height's two lines; a name too long for this one elides,
+    // its full text on the row's card.
+    const float       row_h  = line_h + 2.0f * style.CellPadding.y;
     ui.tile_card.row_h       = row_h;
     ui.tile_card.line_h      = line_h;
 
+    // THE TABLE SCROLLS, NOT THE CARD (Ben, 2026-12-03): the title, the logistics
+    // icons and the column headers stay put while the rows move under them.
     constexpr ImGuiTableFlags flags = ImGuiTableFlags_RowBg
                                     | ImGuiTableFlags_NoPadInnerX
-                                    | ImGuiTableFlags_SizingFixedFit;
+                                    | ImGuiTableFlags_SizingFixedFit
+                                    | ImGuiTableFlags_ScrollY;
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {construction_grid::pad, style.CellPadding.y});
     // SIX columns (BL-1368 correction): the seventh was declared and never
     // filled, so the state mark sat in the net column and a 12 px column trailed
     // empty off the end of every row — a grid whose last column was a gap.
-    if (!ImGui::BeginTable("##tile_stacks", 6, flags))
+    if (!ImGui::BeginTable("##tile_stacks", 6, flags, {0.0f, ImGui::GetContentRegionAvail().y}))
     {
         ImGui::PopStyleVar();
         return;
     }
+    ImGui::TableSetupScrollFreeze(0, 1);
+    // The TABLE's draw list: it scrolls in a window of its own, so a glyph drawn on
+    // the card's list would escape the clip and paint over the headers.
+    ImDrawList* dl = ImGui::GetWindowDrawList();
     // A HEADED GRID (Ben, 2026-11-24: "rework the existing buildings list to be more of a
     // grid, with number owned in its own column, dropping the 'x'"): the count is its own
     // column, Here, a plain number on every row.
@@ -3149,11 +3159,11 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
                                                ImGuiSelectableFlags_SpanAllColumns);
         ImGui::SameLine(0.0f, 0.0f);
         ImGui::PushStyleColor(ImGuiCol_Text, palette::selection);
-        // BL-1371: wraps into the row's second line rather than eliding.
+        // One line here (Ben, 2026-12-03); a name that does not fit elides.
         bool      name_elided = false;
-        const int name_lines  = construction_grid_text("selection.tile.stack_name",
-                                                       name.c_str(), name_w,
-                                                       /*disabled=*/false, &name_elided);
+        const int name_lines  = fit_wrapped_text(text_box::table_cell, "selection.tile.stack_name",
+                                                 name.c_str(), name_w, 1,
+                                                 /*disabled=*/false, &name_elided);
         ImGui::PopStyleColor();
         {
             // Whose it is, and that the row is a press. A rival's name is the
@@ -4872,14 +4882,17 @@ void draw_tile_build_here(world& w, const recipe_registry& reg, ui_state& ui, en
             ImGui::Dummy({construction_grid::glyph, press});
         }
 
+        // Text centred on the row, where the glyph and pip sit (Ben, 2026-12-03):
+        // AlignTextToFramePadding centred it on a frame taller than the row.
+        const auto centre_text = [&] { ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 0.5f * (press - line_h)); };
         ImGui::TableSetColumnIndex(1);
-        ImGui::AlignTextToFramePadding();
+        centre_text();
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s", o.name.c_str());
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s - %s", o.name.c_str(), o.category.c_str());
 
         ImGui::TableSetColumnIndex(2);
-        ImGui::AlignTextToFramePadding();
+        centre_text();
         if (r.owned > 0)
             ImGui::Text("%d", r.owned);
         else
@@ -4905,7 +4918,7 @@ void draw_tile_build_here(world& w, const recipe_registry& reg, ui_state& ui, en
         }
 
         ImGui::TableSetColumnIndex(4);
-        ImGui::AlignTextToFramePadding();
+        centre_text();
         if (r.earns && r.priced)
         {
             const ImU32 ink = r.starved ? palette::site_no_logistics : value_colour(static_cast<double>(r.net));

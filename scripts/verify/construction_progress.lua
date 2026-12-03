@@ -438,10 +438,14 @@ verify.capture("construction_tile_card_stacks")
 
 local card = verify.tile_card()
 verify.expect(card.drawn, "the tile card drew")
-assert_two_line("a tile-card stack row", card.row_h, card.line_h)
+-- The tile card is the one-line exception (Ben, 2026-12-03; construction.md): one
+-- line plus padding, and a name that does not fit elides rather than wrapping.
+verify.expect(card.row_h >= card.line_h and card.row_h <= card.line_h + 8.0,
+              string.format("a tile-card stack row is ONE line plus padding (%.1f px against a %.1f px line)",
+                            card.row_h, card.line_h))
 for _, b in ipairs(card.buttons) do
-    verify.expect(not b.name_elided,
-                  "tile-card stack row '" .. b.label .. "' name WRAPS rather than eliding")
+    verify.expect(b.name_lines == 1,
+                  "tile-card stack row '" .. b.label .. "' name draws on one line")
 end
 local saw_reading = false
 for _, b in ipairs(card.buttons) do

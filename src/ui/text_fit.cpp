@@ -139,6 +139,11 @@ std::vector<std::string> wrap_to_lines(const char* text, float max_w, int max_li
             }
             line = with;
             i    = j;
+            // Past the space(s) that end the word. Left on the space, the next pass
+            // read an EMPTY word and padded the line with spaces up to the width, so
+            // two words never shared a line ("Truck Depot" broke after "Truck").
+            while (i < s.size() && s[i] == ' ')
+                ++i;
         }
         if (line.empty())
             break; // nothing fits at all; the caller's record says so

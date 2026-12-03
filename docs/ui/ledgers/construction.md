@@ -397,6 +397,13 @@ heights**, and a column whose text does not fit **wraps into the second** instea
 columns, their order and their widths are unchanged — this buys back the words a 70 px name column
 was cutting, and a row that needs only one line still occupies two so the grid stays a grid.
 
+**The tile card's stacks are the exception: one line a row (Ben, 2026-12-03).** The Selection
+band's tile column is wide enough for a building's name on one line, so its stack rows take one
+line height and a page shows more buildings; a name too long for it elides, its full text on the
+row's card. The rows scroll inside the table under fixed column headers, and the card's title and
+logistics icons stay put above them. Text in a row sits centred on the row, level with its glyph —
+in the tile card and in the Build here list beside it.
+
 **A road is built from a road to a tile, in two presses (Ben, 2026-10-17).** Selecting a tile and
 pressing Build asked the wrong question — it tried to road the tile you had already selected, which
 is why a roaded tile answered *"this tile already has an equal or better road."* A road is a
