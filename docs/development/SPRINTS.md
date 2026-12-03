@@ -121,21 +121,6 @@ and/or a version goal (v0.1.1 etc.).
 - BL-1630 (LAUNCH_GOODS_SUPPLY)
 - BL-1611 (FAR_SPACE_SPECTATOR_CHECK)
 
-### Sprint 69 — UI restyle: the chrome
-*Open · opened 2026-12-02 · Claude (Ben, 2026-12-02: sprint 69 chrome restyle)*
-
-**Goal.** Every shell panel wears one chrome frame (wide5's chamfered, notched, worn bezel) in one settled palette and type pair, the tech tree gets a full tech card on hover and a terraced basin, and STYLE.md is the standard later surfaces read from. Rendering improvements follow in the next sprint.
-
-**Planned.**
-- BL-1779 (STYLE_STANDARD)
-- BL-1780 (CHROME_FRAME)
-- BL-1781 (SHELL_FRAMED)
-- BL-1782 (HOVER_CARD_FRAMED)
-- BL-1783 (TECH_CARD)
-- BL-1784 (TECH_TERRACED_BASIN)
-
-Style picked 2026-12-02 on the Io Chrome Board artifact https://claude.ai/artifact/1NBvsidzBqumgE9WHnadJ2: palette A, Chakra Petch, Plex Sans, chamfer 8, bezel 4, wear 50, scanlines 80, notches on.
-
 ### Sprint 70 — Space you can play
 *Open · opened 2026-12-02 · Claude (Ben's space playtest, 2026-12-02)*
 
@@ -246,14 +231,14 @@ Later, not planned: bombardment and the later-game space conflict (playtest G44)
 | 63 | UI, QOL and the opening | CLOSED 2026-11-10; v0.2.5 cut with sprints 61 to 64. 42 of 46 items delivered and archived; four carried (UI scale, the clip it gates, the lighter tileset, tech pacing). The opening is a climb on equal credits; war ends in elimination; the save keeps its economy; population grows at an Earth-anchored rate; marches take their own fastest route on six sides. The naval branch merged onto main the same day. The one re-bless is owed on Ben's go. |
 | 64 | The war at sea | CLOSED 2026-11-10; v0.2.5 cut with sprints 61 to 64. 16 of 17 items delivered and archived; one carried (price falls as supply vanishes). Ships patrol, escort, raid, blockade and land armies for every nation; forces are paid, equipped and sized from income. Merged onto main the same day (world save v88, envelope v29). The re-bless is set aside on Ben's word. |
 | 68 | Map fidelity | CLOSED 2026-11-17. 20 of 21 items delivered, one closed unbuilt (compressed ground textures, NR-1237). The ground went 3D mid-sprint on Ben's word: a lit heightmesh under a camera whose tilt follows zoom, marks draped, markers standing, buildings and trees as geometry, and the flat ground retired with --verify capturing on the GPU renderer. On branch claude/rendering-sprint; not merged. |
+| 69 | UI restyle: the chrome | CLOSED 2026-12-03. All six items delivered: the style standard, one chrome frame on every shell panel, the card form on every hover card and tooltip, the full tech card and the terraced basin. Live click passed in the Release build; merged onto main and pushed. |
 | 65 | Near space (v0.4.0) | gated on NR-1203 (trade wall): every item built except BL-1630 (launch goods supply); spectate shows 0 rival launches (BL-1593, NEXT_SESSION.md) |
 | 66 | Far space (v0.5.0) | open: every item built except BL-1611 (far-space spectator check), gated on NR-1203; four live clicks owed (NEXT_SESSION.md) |
 | 67 | Launch fix and space calls | open: boost (BL-1637), generated body mass (BL-1638), probe retirement (BL-1639) in lanes; B measured for NR-1203 |
-| 69 | UI restyle: the chrome | open: style standard (BL-1779) first; frame, shell, hover card, tech card and basin follow |
 | 70 | Space you can play | open: designed from Ben's space playtest; four layout and rule calls (NR-1281..1284) gate the UI items; the fix round (BL-1785..1791) runs ahead of it |
 
 **Next up.** SPRINT 61 CLOSED 2026-11-05 (no version cut). v0.3.0 needs the naval system and a playtest with a few wars. BL-1470 (sentiment contributors) passed its live click 2026-11-05; BL-1490 (province resource clip) waits on BL-1495 (UI scale down); BL-1494 (new-library tick-50 stall) leads the economy work. SPRINT 63 (UI, QOL and the opening) OPEN 2026-11-05: Ben's playtest list is filed; the payback census has read: research is the missing money and the door quotes mirages on scarce goods.
 
 **The standing debt out of P1**, worth repeating here because it spans four items: nothing built in that sprint was ever *rendered*. The session ran in a container that cannot build the GUI, so every UI half is compile-clean and arithmetically checked and visually unseen, and no golden was blessed. For a sprint whose own method note is *build it, look at it, then rule*, that is the thing to fix first.
 
-*84 sprints archived cold; 5 open/gated in the hot store.*
+*85 sprints archived cold; 4 open/gated in the hot store.*

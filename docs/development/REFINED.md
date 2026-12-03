@@ -1,19 +1,5 @@
 # REFINED — active worklist
 
-## Sprint 69 (UI restyle: the chrome) — opened 2026-12-02
-
-Ben, 2026-12-02: wide5's bezel on every shell panel, the STYLE.md palette and type, a full tech card
-and a terraced basin. Rule: docs/ui/STYLE.md. Requirements: chrome-restyle.
-
-- [ ] BL-1779 (style standard) - tokens header. provides: ui::style::* (src/ui/style.hpp).
-- [ ] BL-1779 (style standard) - theme from tokens, three faces with fallback. consumes: ui::style::*. provides: ui::apply_chrome_theme, ui::font_title/font_body/font_figure.
-- [ ] BL-1780 (chrome frame) - the primitive. consumes: ui::style::*. provides: ui::draw_panel_frame, ui::draw_card_frame (src/ui/chrome_frame.hpp).
-- [ ] BL-1784 (tech terraced basin) - consumes: ui::style::*.
-- [ ] BL-1781 (shell framed) - consumes: ui::draw_panel_frame, ui::font_*.
-- [ ] BL-1782 (hover card framed) - consumes: ui::draw_card_frame.
-- [ ] BL-1783 (tech card) - consumes: ui::draw_card_frame, ui::font_*; follows BL-1784 in tech_tree_panel.cpp.
-- [ ] Integrating build, captures, cold review, live clicks.
-
 ## BL-1773 (war stations) — opened 2026-11-28
 
 Ben, 2026-11-28: the AI builds truck stations in wartime, so pushes into taken ground stay fed.
@@ -252,7 +238,8 @@ item draws stay per unit, the people grow. Requirements: land-unit-establishment
 - [x] Per-head economy readers go through reference men (upkeep, fills, refill kit, LP, AI running cost, strength).
 - [x] The round weights men by reference; outside damage converts reference men to elements.
 - [x] Save: v102 records class-sized units; an older stream counts reference men (pools not scaled).
-- [x] UI names elements; ACTIONS.json hire_unit entry. Live click passed 2026-11-27 (R7).
+- [x] UI names elements; ACTIONS.json hire_unit entry.
+ Live click passed 2026-11-27 (R7).
 - [x] Harnesses: combat invariance, costs, recruits, save round trip, determinism; cold review.
 
 ## BL-1747 (virtual playtest recorder) — opened 2026-11-25

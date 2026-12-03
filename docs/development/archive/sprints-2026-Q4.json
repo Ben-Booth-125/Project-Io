@@ -650,6 +650,48 @@
      "Ground captures are now machine-dependent: a GPU rasterises per device, so goldens hold on this PC only and compare with a tolerance."
     ]
    }
+  },
+  "69": {
+   "id": 69,
+   "theme": "UI restyle: the chrome",
+   "state": "landed",
+   "status_line": "CLOSED 2026-12-03. All six items delivered: the style standard, one chrome frame on every shell panel, the card form on every hover card and tooltip, the full tech card and the terraced basin. Live click passed in the Release build; merged onto main and pushed.",
+   "opened_date": "2026-12-02",
+   "closed_date": "2026-12-03",
+   "author": "Claude (Ben, 2026-12-02: sprint 69 chrome restyle)",
+   "goal": "Every shell panel wears one chrome frame (wide5's chamfered, notched, worn bezel) in one settled palette and type pair, the tech tree gets a full tech card on hover and a terraced basin, and STYLE.md is the standard later surfaces read from. Rendering improvements follow in the next sprint.",
+   "planned": [
+    "BL-1779 (STYLE_STANDARD)",
+    "BL-1780 (CHROME_FRAME)",
+    "BL-1781 (SHELL_FRAMED)",
+    "BL-1782 (HOVER_CARD_FRAMED)",
+    "BL-1783 (TECH_CARD)",
+    "BL-1784 (TECH_TERRACED_BASIN)"
+   ],
+   "notes": [
+    "Style picked 2026-12-02 on the Io Chrome Board artifact https://claude.ai/artifact/1NBvsidzBqumgE9WHnadJ2: palette A, Chakra Petch, Plex Sans, chamfer 8, bezel 4, wear 50, scanlines 80, notches on."
+   ],
+   "retro": {
+    "landed": [
+     "STANDARD: BL-1779 (style standard) - tokens, theme, three bundled faces; type tuned live to labels 0.9 B, Plex x1.06, all faces x1.12.",
+     "FRAME: BL-1780 (chrome frame), BL-1781 (shell framed) - screen-edge sides close flush (STYLE.md 2.7).",
+     "CARDS: BL-1782 (hover card framed) - extended to every ImGui tooltip; BL-1783 (tech card), BL-1784 (terraced basin).",
+     "ALONGSIDE: building glyphs fall through to their product's item glyph; the Tile card scrolls its table alone, one line a row, text centred on the glyphs; a text-wrap bug that kept two words off one line fixed."
+    ],
+    "carried": [
+     "Rendering improvements are the next sprint.",
+     "Open for Ben: advantage subjects shown as machine keys on the tech card; whether the Selection locator takes the frame; per-branch tech glyphs.",
+     "The construction ledger's may-outrun list is likely stale now names fit after the wrap fix."
+    ],
+    "went_well": [
+     "Parallel lanes on the frame and the shell merged clean behind one style header.",
+     "Ben's live look drove the type and edge calls faster than captures could."
+    ],
+    "went_badly": [
+     "Type read small in the first build: the optical factors took two rounds.",
+     "The tile card's one-line rows kept the grid's two-line hover cells and stacked two cards into one; caught only live."
+    ]
+   }
   }
  }
 }
