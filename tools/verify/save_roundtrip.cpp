@@ -2428,13 +2428,15 @@ int main()
 
         // The space merge gave v84..v87 and v90..v92 the space line's layouts, so no version
         // in 81..93 is unclaimed any more; a stream stamped past today is refused.
-        for (const uint32_t v : {106u, 107u}) // the build queue: v105 is today (Ben, 2026-11-25); BL-1772: v104 (the occupier owns taken ground); BL-1749: v103 the sub-units (the sub-units); BL-1748: v102 is today (class-sized units); BL-1737: v101 is today (the army groups); BL-1678: v100 is today (the stocks are bought); BL-1712: v99 the tree trim; BL-1708: v98 the names; BL-1706: v97 the sides
+        // Computed from today's version, not hand-listed: a hand list (106, 107) went stale the
+        // moment v106..v108 were claimed (sprint 70) and then tested a stream that is legal today.
+        for (const uint32_t v : {world_save_version + 1u, world_save_version + 2u}) // history: v105 is today (Ben, 2026-11-25); BL-1772: v104 (the occupier owns taken ground); BL-1749: v103 the sub-units (the sub-units); BL-1748: v102 is today (class-sized units); BL-1737: v101 is today (the army groups); BL-1678: v100 is today (the stocks are bought); BL-1712: v99 the tree trim; BL-1708: v98 the names; BL-1706: v97 the sides
         {
             std::string other = b88;
             std::memcpy(&other[4], &v, sizeof v);
             world sentinel;
             check(!from_bytes(other, sentinel) && sentinel.tiles.empty(),
-                  "PG a stream stamped past today (v98, v99) is REFUSED");
+                  "PG a stream stamped past today (world_save_version + 1, + 2) is REFUSED");
         }
     }
 
