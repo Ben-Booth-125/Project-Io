@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**105 surfaces** — 6 settled, 99 awaiting Ben's wording.
+**108 surfaces** — 6 settled, 102 awaiting Ben's wording.
 
 ---
 
@@ -602,13 +602,21 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 *Demanded by BL-1591, BL-1788, BL-1792, BL-1798, BL-1807, BL-1815 · `src/ui/space_ledger.cpp`, `src/ui/nav_pane.cpp`, `src/ui/icons.cpp` · id `space_ledger`*
 
-### The space rungs' lens answers (Circumplanetary and Solar canvases): Market price tags per body, Scarcity halos per short body, Supply's space-convoy lanes and ringed Haulers, Reach's comms coverage lit per node or body, Supply-routes' weighted standing lanes on Solar - each named by a caption at the canvas's left edge
+### The space rungs' lens answers (Circumplanetary and Solar canvases): Supply routes - the space-convoy lanes and ringed Haulers, the convoys between bodies and the standing lanes weighted by convoys on Solar - and Survey's mapped and prospected wash per body, each named by a caption at the canvas's left edge
 
-**Answers:** Above the surface, where is my good cheap or dear, which bodies are short of it, where are my space convoys flying, which places do my orders reach, and which standing lanes carry my trade?
+**Answers:** Above the surface, where are my space convoys flying and which standing lanes carry my trade - and what do I know of each body's ground?
 
-**Because:** Ben, 2026-12-02: 'Map lenses need a rework, I can't see any noticeable change clicking on them.' The space strips carried lenses whose drawing was a badge, a strip at one edge, or nothing at all (Reach and Supply-routes drew nothing on Solar), so a press looked dead and the strip taught the player that lenses do not work in space. Each lens is re-asked its question at this grain and drawn where the answer lives - on the bodies and nodes themselves - so pressing it changes the canvas at a glance, and a caption names what is drawn or says honestly that there is nothing yet, so a press is never silent. Reach becomes comms coverage in space because coverage is the reach question there (SPACE_ASSETS.md § Comms coverage), and the always-on corridors already show the trade network there. A lens with no answer on a rung leaves that rung's strip, so the strip only offers presses that do something (LENSES.md § The space rungs' answers).
+**Because:** Ben, 2026-12-02: 'Map lenses need a rework, I can't see any noticeable change clicking on them.' Each space lens is drawn where its answer lives - on the bodies and nodes themselves - so a press changes the canvas at a glance, and a caption names what is drawn or says honestly that there is nothing yet. Ben, 2026-12-03 (BL-1808, space lens roster): 'currently I don't think markets and market scarcity make sense in space. Supply routes could be good, to save from keeping convoys always-on. Reach is interesting but we don't do anything with that mechanic yet.' So the strips carry two: Supply routes, which is now the only place space traffic draws (the Solar corridors and convoy lines are off the plain canvas), and Survey. A lens with no answer on a rung leaves that rung's strip, so the strip only offers presses that do something (LENSES.md § The space rungs' answers).
 
-*Demanded by BL-1796 (space lenses rework) · `src/ui/space_lenses.hpp`, `src/ui/space_lenses.cpp`, `src/ui/circumplanetary_canvas.cpp`, `src/ui/solar_system_canvas.cpp`, `src/ui/overlay.cpp` · id `space_lenses`*
+*Demanded by BL-1796 (space lenses rework), BL-1808 (space lens roster) · `src/ui/space_lenses.hpp`, `src/ui/space_lenses.cpp`, `src/ui/circumplanetary_canvas.cpp`, `src/ui/solar_system_canvas.cpp`, `src/ui/overlay.cpp` · id `space_lenses`*
+
+### The Circumplanetary and Solar rungs in 3D: one perspective camera over the orbital plane whose tilt follows zoom, and every body drawn as a rendered globe - its own surface, lit from the star, turning once a game day - at a brightness that is the player's prospected share of its provinces (25% floor, the home world full)
+
+**Answers:** Which bodies here do I actually know, and where is everything in space relative to everything else?
+
+**Because:** Brightness is the one channel a body can carry at a glance without a badge: a dim world is ground the player has not prospected, so the space rungs say where the next survey or Lander is worth sending before any card is opened. The tilt that follows zoom gives depth only where the player has closed in on one place (as Planetary does), keeping the wide views legible as maps; the turning, lit globes make the system read as worlds the player can descend to rather than dots, which is what makes the space rungs feel like the same game as the 3D ground (Ben, space playtest round three).
+
+*Demanded by BL-1809 · `src/ui/space_camera.hpp`, `src/ui/space_camera.cpp`, `src/ui/space_globe.hpp`, `src/ui/space_globe.cpp`, `src/ui/circumplanetary_canvas.cpp`, `src/ui/solar_system_canvas.cpp` · id `space_rungs_depth`*
 
 ### A Lander's base orders on the space-unit Selection element: Embark colonists (a toggle: the count in thousands, a berth each, and Confirm embark; greyed with its reason away from the home body, without a staffed Launchpad, or with no free berth) and Found base (a toggle on a Lander landed on another body: the colonists and base kit landed there against what a founding needs, a site list of one row per province with mapped, unclaimed land - its most habitable tile, its habitability, whether its deposits are prospected - and Confirm found base, greyed with the shortfall). The summary reads the colonists aboard against the berths.
 
@@ -634,6 +642,14 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 *Demanded by BL-1792, BL-1793 · `src/ui/space_ledger.cpp`, `src/ui/space_ledger.hpp`, `src/ui/selection_panel.cpp`, `src/ui/ui_state.hpp` · id `station_element`*
 
+### The selected station drawn in the locator tile as a small turning 3D model: the core a tall block in the owner colour, fitted modules as lower blocks on their slots, empty slots as faint plates, struts and solar wings; a rival station as the same frame with plain outlined modules
+
+**Answers:** What does this station look like - how big is it and how much of its grid is built?
+
+**Because:** A station has no one tile, so the locator tile sat dark exactly when the player was managing a station (Ben, space playtest round three). The grid in the element already says which slot holds what; the model says the same thing at a glance as a built object, so a half-fitted station reads as half-built, and a rival station reads as large or small without revealing anything the incognito element hides.
+
+*Demanded by BL-1810 · `src/ui/station_model.hpp`, `src/ui/station_model.cpp`, `src/ui/selection_panel.cpp` · id `station_locator_model`*
+
 ### Strategy readout (nav slot 12)
 
 **Answers:** What strategy is emerging from each corporation's run — what mix of verbs is it taking, which spending priorities dominate, and which reasons keep firing?
@@ -641,6 +657,14 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 **Because:** The decision feed (BL-407) shows the moves; nothing showed the SHAPE across a run — the thing Ben asked for (2026-08-14: watch AI play "and discover what strategies emerge"). The scorer has no strategy object, so an emergent strategy IS a distribution over decisions: the verb mix separates an expander from a consolidator; the must/should/nice bucket split is the most legible health signal in the stream; the reason tally is where a pathology like § 10h's idle/resume oscillation shows as two reciprocal codes. Score/margin figures deliberately absent (NR-226); no strategy is ever named (STRATEGIES.md's discovered-not-authored position).
 
 *Demanded by BL-411 · `src/ui/strategy_readout.cpp` · id `strategy_readout`*
+
+### Survey lens (Circumplanetary and Solar strips): each body with ground washed grey unmapped, teal for its mapped share of regions, gold for its prospected share of provinces, tagged 'N% mapped, p/P prospected', and a caption counting the bodies mapped and prospected
+
+**Answers:** What do I know of each body's ground - where does a Survey satellite still have regions to map, and where does a Lander or rover have mapped ground left to prospect?
+
+**Because:** Off the home world ground is mapped and then prospected (DISCOVERY.md § Mapping, then prospecting), and the only place either share showed was the Planetary survey mask of one body at a time - so judging where to send the next satellite or Lander meant descending to every body in turn. The lens puts every body's two shares on the rung where those orders are given. Ben ruled it onto the space strips on 2026-12-03 (BL-1808, space lens roster) in place of Market, Scarcity and Reach. It earns a strip slot rather than always-on chrome because the wash would compete with the fleets and node marks that the plain canvas exists to show.
+
+*Demanded by BL-1808 (space lens roster) · `src/ui/space_lenses.cpp`, `src/ui/overlay.cpp`, `src/ui/icons.cpp` · id `survey_lens`*
 
 ### Research panel, Early Space tab (top-right age switch): the next age's tree as three branch columns on the canvas, its entries on the one queue in the column
 

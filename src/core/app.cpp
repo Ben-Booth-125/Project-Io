@@ -35,6 +35,7 @@
 #include "ui/space_ledger.hpp"
 #include "world/space_command.hpp" // apply_space_command — the Space ledger's presses
 #include "ui/unit_art.hpp"        // the unit designer's class art, loaded once
+#include "ui/space_globe.hpp"      // BL-1809: the space rungs' globes, released at teardown
 #include "ui/unit_designer.hpp"   // the full-canvas unit designer
 #include "ui/space_design_canvas.hpp" // BL-1799: the full-canvas space design canvas
 #include "ui/wing_card.hpp"       // BL-1450: reset_wing_ui beside reset_unit_designer
@@ -418,6 +419,7 @@ app::~app()
 
     m_ground.shutdown(); // baked-ground textures die before their renderer
     ui::unit_art_release();
+    ui::space_globe_release(); // BL-1809: the globes' textures die before their renderer
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();

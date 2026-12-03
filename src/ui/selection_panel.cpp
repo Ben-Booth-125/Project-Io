@@ -55,6 +55,7 @@
 #include "world/settlement.hpp"      // BL-785: region_domain_of - the three-domain word for a water tile
 #include "world/recipe_registry.hpp" // recipe/economics lookups for the building element
 #include "world/survey_system.hpp"
+#include "world/space_effects.hpp" // BL-1820: the prospecting rate
 #include "prospect_view.hpp"      // BL-1610: deposits hidden until prospected
 #include "world/trade.hpp"           // building_trade_points — a trade building's method line (BL-1321)
 #include "player_side.hpp"          // BL-1406: is_player_side
@@ -78,6 +79,7 @@
 #include <cstddef>   // std::ptrdiff_t (nth_element iterator offset)
 #include "wing_card.hpp" // BL-1450: the wing card
 #include "ship_card.hpp" // BL-1534: the ship card
+#include "station_model.hpp" // BL-1810: the station drawn in the locator
 #include <cstdio>    // std::snprintf (tile coord caption + chart labels)
 #include <cfloat>    // FLT_MAX (net-profit PlotLines auto-scale)
 #include <cstring>   // std::strcmp (header title/kind de-dup)
@@ -241,7 +243,7 @@ void draw_survey_section(const world& w, ui_state& ui, entity_id body_id)
             {
                 // BL-1610 (DISCOVERY.md § Mapping, then prospecting): mapped from
                 // orbit, prospected on the ground — both steps' progress, and what
-                // is prospecting now (one province a quarter each; BL-1798: mapping
+                // is prospecting now (BL-1820: a month, its rate; BL-1798: mapping
                 // counts regions, prospecting provinces).
                 const body_survey_knowledge* k = survey_knowledge_of(w, player_nation(w), body_id);
                 int mapped = 0, total = s.regions_total;
@@ -254,18 +256,10 @@ void draw_survey_section(const world& w, ui_state& ui, entity_id body_id)
                 const int prospected = pt.prospected;
                 ImGui::Text("Mapped %d/%d from orbit", mapped, total);
                 ImGui::Text("Prospected %d/%d on the ground (provinces)", prospected, pt.total);
-                // The prospectors space_effects.cpp steps: active rovers and landed
-                // Landers at this body's surface.
-                const entity_id me = player_nation(w);
-                int ground = 0;
-                for (const auto& [uid, u] : w.space_units)
-                    if (u.owner == me && u.hull == space_hull::lander && u.state == space_unit_state::landed
-                        && u.node.kind == orbital_node_kind::surface && u.node.body == body_id)
-                        ++ground;
-                for (const auto& [aid, a] : w.space_assets)
-                    if (a.owner == me && a.cls == space_asset_class::rover && a.state == space_asset_state::active
-                        && a.node.kind == orbital_node_kind::surface && a.node.body == body_id)
-                        ++ground;
+                // The prospectors space_effects.cpp steps and their rate (BL-1820:
+                // the rule's own read, Survey satellites included).
+                const space_prospect_rate_info pri = space_prospect_rate(w, player_nation(w), body_id);
+                const int ground = pri.rovers + pri.landers;
                 // A body not yet partitioned (pt.total 0) has nothing prospected and
                 // partitions at its first prospect; mapped ground waits on a prospector.
                 if (pt.total > 0 && prospected >= pt.mapped)
@@ -274,7 +268,8 @@ void draw_survey_section(const world& w, ui_state& ui, entity_id body_id)
                 else if (mapped == 0)
                     ImGui::TextDisabled("Prospecting waits for mapping.");
                 else if (ground > 0)
-                    ImGui::TextDisabled("Prospecting: %d on the ground, a province every three months each.", ground);
+                    ImGui::TextDisabled("Prospecting: %d on the ground, %d province%s a month.", ground,
+                                        pri.rate, pri.rate == 1 ? "" : "s");
                 else
                     ImGui::TextDisabled("Land a Lander or a rover here to prospect.");
                 break;
@@ -5911,6 +5906,18 @@ void draw_selection_locator(world& w, ui_state& ui, ImVec2 origin, ImVec2 size)
             if (!ui.ground_neigh_req.valid)
                 request_neighbourhood_page(w, ui, tile, 2);
             draw_tile_neighbourhood(dl, w, tile, p, sz, /*radius=*/2, &ui.ground);
+        }
+        else if (!ui.ground_neigh_req.valid && w.stations.count(ui.selected_entity))
+        {
+            // BL-1810 (station 3D render): a station has no one tile; the locator stands it
+            // up as a small turning model (SELECTION.md § The station element). A rival's is
+            // the incognito model: outlines only.
+            const entity_id me  = player_nation(w);
+            const bool      own = me != null_entity && w.stations.at(ui.selected_entity).owner == me;
+            dl->PushClipRect(p, mx, true);
+            station_model_last() = draw_station_model(dl, w, ui.selected_entity, p, sz,
+                                                      station_model_turn(ImGui::GetTime()), own);
+            dl->PopClipRect();
         }
         dl->AddRect(p, mx, ui::style::rule, 3.0f);
     }

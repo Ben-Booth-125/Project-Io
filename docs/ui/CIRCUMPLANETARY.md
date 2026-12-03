@@ -64,9 +64,10 @@ name). If `active_body` is unknown, the canvas shows a "No body selected" notice
 | Element | Description |
 |---|---|
 | Background | Near-black, a touch warmer than the Solar screen: `(10, 12, 22)` |
-| Anchor planet | Filled circle at the centre, drawn with the body style for its type, enlarged relative to its solar-view size so the local view reads as "zoomed in". |
-| Moon | Filled circle at its orbital position. Colour `(148, 145, 140)` grey (the shared moon style). |
-| Orbital rings | Thin circle at each moon's `orbital_radius_au` from the anchor. Colour `(38, 42, 52)` — structural only. |
+| The camera | The rung is drawn through **one perspective camera** over the orbital plane, its **tilt following zoom**: straight down at zoom 0.35 and wider, 50° from straight down at zoom 2.8 and closer ([RENDERING.md](RENDERING.md) § The space rungs in 3D). Rings and orbits draw as their projected outlines; bodies and every mark stand upright at their projected centres; every hit test measures against what was drawn. |
+| Anchor planet | A **rendered globe** at the centre (RENDERING.md § The space rungs in 3D): its own surface, lit from the star along the anchor's line to it, **turning once a game day**; sized from the body style for its type, enlarged relative to its solar-view size so the local view reads as "zoomed in", and growing with the square root of the zoom up to 2.5x. Its **brightness is the player's prospected share** of its provinces, `0.25 + 0.75 x share` (the home world full). |
+| Moon | A rendered globe at its orbital position, turning and lit the same way, at the same brightness rule; the shared moon style sizes it. The nearer of two overlapping bodies covers the farther. |
+| Orbital rings | Thin projected outline at each moon's `orbital_radius_au` from the anchor. Colour `(38, 42, 52)` — structural only. |
 | Body label | Anchor and moon names in the small default font, below each circle. White. |
 | Selection indicator | Unfilled circle around `selected_entity`, 3 px larger than its radius, through the shared highlight convention (`src/ui/highlight.hpp`). White. When a moon overlaps the anchor under the cursor, **only one** highlights — the nearest centre wins (anchor on an exact tie); a hit-test pass resolves the single hovered body before drawing, matching the Solar canvas. |
 | Hover tooltip | Body name, type string, and orbital radius (from the anchor for moons). |
@@ -100,6 +101,12 @@ moon_screen_pos.y = canvas_centre.y - sin(orbital_angle_rad) * orbital_radius_au
 The y-axis is negated so angle 0 is to the right and angles increase
 counter-clockwise, matching the Solar screen's orientation. Pan and zoom compose
 on top of this framing (CANVASES.md § Shared view controls).
+
+These are positions on the **orbital plane**. The screen point is that plane point
+through the rung's camera (RENDERING.md § The space rungs in 3D): a click is turned
+back into a plane point through the same camera, so a press lands on what was drawn.
+The wheel keeps the plane point under the cursor there across the zoom and the tilt it
+brings; a middle-drag moves the plane under the cursor with it.
 
 ---
 

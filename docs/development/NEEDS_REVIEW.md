@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*161 entries — 91 open, 70 resolved.*
+*170 entries — 100 open, 70 resolved.*
 
 ---
 
@@ -974,6 +974,69 @@ BL-1819 (space designer tidy): names up to 32 bytes; Obsolete only hides the des
 BL-1813 (right-click move): same budget check as Confirm move, sent with no preview; right-clicking a fleet or asset mark issues nothing; a refusal shows as a tooltip.
 
 **Why it matters.** A preview or a confirm step would be safer; this is the faster read.
+
+### NR-1300 — Reach and Supply-routes lenses sit on no strip after the space roster change
+*question · raised 2026-12-03 · from sprint 70, BL-1808 (space lens roster) lane, 2026-12-03*
+
+The space strips now carry Supply routes (the convoy lens, now also drawing the standing lanes) and Survey. Reach and the old Supply-routes lens are reachable only by the L / Shift+L cycle, breaking LENSES.md's rule that every lens has a strip glyph. Solar trade corridors now draw only under Supply routes. Opening the Market ledger on a space rung still arms Market, which draws nothing there.
+
+**Why it matters.** Retire Reach and Supply-routes, or put them on the Planetary strip?
+
+### NR-1301 — Should rival roads claim neutral ground too?
+*question · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
+
+BL-1816 (neutral road claim): a new crossing onto neutral ground claims the tile for the PLAYER only. The rival road scorer (corp_ai.cpp ~6280) can already lay a crossing into an unowned site tile; making the claim universal would let rivals take territory by road, which is a new AI widening (AI_OPPONENT.md § 11). LOGISTICS.md and NATIONS.md state the rule as universal, so code and docs disagree until you rule.
+
+**Why it matters.** Grant it (rivals claim, and decide whether they should aim roads at neutral ground), or keep it player-only and the docs change.
+
+### NR-1302 — Survey satellites add prospecting rate only while a prospector is on the body
+*decision · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
+
+BL-1820 (prospecting pace): satellites are a bonus to a body's rate, not prospectors of their own; with no rover or Lander the rate is 0. The draw is seeded by world, nation, body, month and count.
+
+**Why it matters.** Overturn if a satellite alone should prospect.
+
+### NR-1303 — The base limit is raised by three ring-4 Early Space nodes
+*decision · raised 2026-12-03 · from sprint 70, rules lane (BL-1816/1817/1820), 2026-12-03*
+
+BL-1817 (base limit by tech): limit 2 + 1 each for ES-PR-IP-Q Refuelled Off-World, ES-NE-IC-M Transfer Network, ES-ST-SF-B Orbital Defence Battery (max 5). A captured base counts for its captor. The rival AI's own far_space_bases_max = 1 is unchanged, so the limit never binds rivals at default settings.
+
+**Why it matters.** The node picks are mine; Landers' node was avoided since every base needs it.
+
+### NR-1304 — The 25% brightness floor draws an unprospected body at about 17-37 grey
+*decision · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
+
+BL-1809 (space views depth): brightness = 0.25 + 0.75 x prospected share, home world 1.0. On the near-black space background an unprospected moon reads close to invisible. The star and the gas/ice giants draw at full brightness (nothing to prospect).
+
+**Why it matters.** Your rule, followed exactly; it may want a higher floor once seen live.
+
+### NR-1305 — Standing-rules grant for the 3D lane's verify reads
+*question · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
+
+New reads verify.space_view, verify.station_model and the foot_x/foot_y/head_x/head_y fields on space marks, plus STAGING calls verify.set_space_zoom and verify.select_station. All report only what the surface draws (screen positions, tilt, brightness, face counts), the eleventh grant's pattern. Not yet named in io-standing-rules.md.
+
+**Why it matters.** Any verify read is a widening of the no-tile-data rule's family; a grant is yours to give, not assumed.
+
+### NR-1306 — CPU-shaded globes and a painter-sorted station model
+*novel-work · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
+
+The 3D is built on the CPU, not the GPU path: space_camera (projection arithmetic), space_globe (a shaded texture per body and size, cap 256 px, released after 120 unused frames), station_model (flat faces painted far to near). Captures under --verify therefore show what play shows. Written into RENDERING.md § The space rungs in 3D and SELECTION.md.
+
+**Why it matters.** Two new rendering patterns with no prior owner.
+
+### NR-1307 — The 3D lane's calibrations: tilt, pole lean, body growth, turning, engine bed
+*decision · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
+
+Tilt 0 deg at zoom 0.35 to 50 deg at zoom 2.8 (smoothstep, 35 deg FOV; Solar reaches 50 at zoom 4); the minimap looks straight down. The globe's pole leans 22 deg toward the eye at any tilt. Circumplanetary bodies grow with sqrt(zoom) up to 2.5x (not asked for). Globes turn once a game day from the sim date; the station model turns once a minute of app time. On Solar the prospect brightness replaces the activity fog's shadow wash (badge and label dimming stay). Engine bed: own ships only, full at 0.6, silent at 1.6 canvas short edges, gain 0.35; ships no longer play launch/arrival cues on the space rungs (Planetary keeps them; satellite and station launches keep theirs). The rival station model draws plain outlined blocks.
+
+**Why it matters.** Each is a feel call made on your behalf; all are values in scripts/sounds.lua or space_camera.
+
+### NR-1308 — Confirm found base moved above the site list
+*decision · raised 2026-12-03 · from sprint 70, the 3D lane (BL-1809/1810/1814), 2026-12-03*
+
+With the moon at 148 provinces fully prospected by the fixture, the Lander card's site list pushed Confirm below the card's visible height (base_prospect_ui failed 2 rows: the press landed off the card). Confirm now draws above 'Prospected provinces to found on:' once a site is chosen.
+
+**Why it matters.** A layout move on a surface you have clicked before; overturn if you want it back under the list with a shorter list.
 
 ---
 

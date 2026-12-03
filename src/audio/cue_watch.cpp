@@ -15,6 +15,7 @@
 #include <imgui_internal.h>
 
 #include <algorithm>
+#include <cmath>
 #include <tuple>
 
 namespace audio
@@ -198,6 +199,33 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
             }
     mx.set_battle(viewing ? 1.f : 0.f);
 
+    // ---- The engine bed (BL-1814, Ben 2026-12-03): on a space rung with time running, a
+    //      quiet looped engine whose level follows the camera's distance to the nearest of the
+    //      player's ships in transit, as the rung last drew them; silent when none is near.
+    //      The camera stands above the canvas centre at the rung's height (one short edge over
+    //      the zoom), so the distance is sqrt(lateral^2 + 1) / zoom in short edges, the lateral
+    //      offset being the ship's screen distance from the centre over the short edge.
+    const bool space_rung = ui.primary_level == canvas_level::circumplanetary
+                         || ui.primary_level == canvas_level::solar;
+    float engine_d = -1.f;
+    if (me != null_entity && f.speed > 0 && !ui.show_system_menu && space_rung)
+    {
+        const bool circ = ui.primary_level == canvas_level::circumplanetary;
+        const ui_state::space_view_drawn& v = circ ? ui.circum_view_drawn : ui.solar_view_drawn;
+        const std::vector<ui_state::fleet_drawn>& fleets = circ ? ui.circum_fleets_drawn : ui.solar_fleets_drawn;
+        if (v.drawn && v.min_dim > 0.f && v.zoom > 0.f)
+            for (const ui_state::fleet_drawn& fd : fleets)
+            {
+                if (!fd.in_transit || fd.owner != me)
+                    continue;
+                const float lx = (fd.x - v.cx) / v.min_dim, ly = (fd.y - v.cy) / v.min_dim;
+                const float d  = std::sqrt(lx * lx + ly * ly + 1.f) / v.zoom;
+                if (engine_d < 0.f || d < engine_d)
+                    engine_d = d;
+            }
+    }
+    mx.set_engine_distance(engine_d);
+
     // ---- Once a day: construction, stalls, research, space --------------------------------
     bool stall_fired = false;
     if (w.current_day_tick != m_day)
@@ -252,6 +280,13 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
         {
             if (u.owner != me || me == null_entity) continue;
             auto prev = m_units.find(id);
+            // BL-1814: on a space rung the engine bed carries a ship's move, not a
+            // launch / arrival pair; the Planetary rung keeps the pair.
+            if (space_rung)
+            {
+                units[id] = u.days_remaining;
+                continue;
+            }
             if (prev == m_units.end() && u.days_remaining > 0 && on_canvas(w, ui, u.node.body))
                 fire("space_launch");
             else if (prev != m_units.end() && prev->second > 0 && u.days_remaining == 0

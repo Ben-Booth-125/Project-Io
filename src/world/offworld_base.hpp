@@ -34,7 +34,8 @@ class recipe_registry;
 // Lander of the nation landed there: one may carry the colonists, another the kit.
 //
 // FOUNDING (`found_offworld_base`) — refused WHOLE, nothing written, unless:
-// the nation holds `base_founding` (space_tech_keys.hpp); the tile is LAND on a
+// the nation holds `base_founding` (space_tech_keys.hpp); it holds fewer bases in all
+// than its limit (BL-1817: 2, +1 per held node raising it; `offworld_base_limit`); the tile is LAND on a
 // gridded body other than the star and the nation's home body; the nation has
 // MAPPED it (`survey_tile_mapped`); its province is FULLY PROSPECTED by the nation
 // (BL-1798 (prospecting rework): "founding a permanent base happens after the
@@ -114,6 +115,10 @@ struct offworld_base_params
     float         food_per_k    = 1.0f / 3.0f;            ///< Food rations per thousand a tick (a month; a quarter 1.0) at habitability 0.
     float         shrink_share  = 0.0914397f;             ///< Of its people a base loses an unfed tick: 1 - 0.75^(1/3), the quarter's 0.25 a month (BL-1642).
     float         reservation_mult = 0.0f;                ///< The fair-price ceiling (0 = buy what the shelf holds).
+    /// BL-1817 (BASE_LIMIT_BY_TECH; Ben, 2026-12-03): the off-world bases a nation may
+    /// hold IN ALL before any node raises it. Each held node carrying the
+    /// `offworld_base_limit` modifier (op add) adds its value (+1).
+    int32_t       base_limit_start = 2;
 };
 
 enum class offworld_base_result : uint8_t
@@ -136,6 +141,8 @@ enum class offworld_base_result : uint8_t
     rejected_no_people,      ///< No centre of the nation there could spare them.
     // found_offworld_base (BL-1798), appended so no earlier value moves:
     rejected_unprospected,   ///< The tile's province is not fully prospected by the nation.
+    // found_offworld_base (BL-1817), appended:
+    rejected_base_limit,     ///< The nation already holds `offworld_base_limit` bases.
 };
 
 /// What a founding did.
@@ -168,6 +175,20 @@ struct offworld_base_site
     float     hab = 0.0f;
 };
 std::vector<offworld_base_site> offworld_base_candidates(const world& w, entity_id nation, entity_id body);
+
+/// BL-1817 (NATIONS.md § Off-world bases): the bases @p nation holds in all - every
+/// `world::offworld_bases` record whose tile @p nation owns and whose centre is not
+/// razed (a razed base frees its place; a captured one counts for its captor).
+int offworld_base_count(const world& w, entity_id nation);
+
+/// BL-1817: how many bases @p nation may hold in all - `p.base_limit_start`, plus each
+/// held node's `offworld_base_limit` modifier (`nation_scalar`, op add). Never below 0.
+int offworld_base_limit(const world& w, entity_id nation, const offworld_base_params& p = {});
+
+/// BL-1817: may @p nation found one more base - is its count below its limit? The
+/// founding verb refuses with `rejected_base_limit` otherwise; the Found base press
+/// and the rival scorer's site filter read this same answer.
+bool offworld_base_under_limit(const world& w, entity_id nation, const offworld_base_params& p = {});
 
 /// The colonists aboard @p unit (0 when none).
 int32_t space_unit_colonists(const world& w, entity_id unit);

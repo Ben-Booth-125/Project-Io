@@ -126,6 +126,11 @@ enum class modifier_subject : uint8_t
     province_ceiling_infrastructure, ///< BL-1733: a multiplier on the ceiling each
                          ///  infrastructure building (port, Truck Depot, railway station)
                          ///  grants its province, read beside `province_ceiling`. Scope "all".
+    offworld_base_limit, ///< BL-1817 (NATIONS.md § Off-world bases, Ben 2026-12-03): how many
+                         ///  off-world bases the holder may hold in all; op add, a count (+1
+                         ///  a node) on the start of 2. WIRED: `offworld_base_limit`
+                         ///  (offworld_base.cpp), which the founding verb refuses at. Scope
+                         ///  "all". Appended, never inserted.
 };
 
 /// How a modifier combines with the value it moves. The three ops the BL-479

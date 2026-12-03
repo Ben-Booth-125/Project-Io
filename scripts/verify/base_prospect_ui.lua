@@ -64,7 +64,7 @@ do
                 row.rovers, row.landers, row.rate, row.state_text, row.action_text, row.wait_text))
             verify.expect(row.landers == 2 and row.rovers == 0, "the row counts the two landed Landers")
             verify.expect(row.rate > 0 and row.rate % 2 == 0, "the row reads their combined rate: " .. row.rate)
-            verify.expect(row.state_text:find("2 Landers") ~= nil and row.state_text:find("every three months") ~= nil,
+            verify.expect(row.state_text:find("2 Landers") ~= nil and row.state_text:find(" a month") ~= nil,
                 "the row names its prospectors and the rate: " .. row.state_text)
             verify.expect(row.action_text == "", "a body being prospected names no action")
         end
@@ -209,11 +209,15 @@ verify.mouse(-1, -1)
 verify.frames(2)
 verify.capture("base_prospect_found_armed")
 
--- Toggle: a chosen row un-picks.
+-- Toggle: a chosen row un-picks. Re-read the row: Confirm now draws above the list
+-- once a site is chosen, so the rows moved down.
+bc = verify.base_card()
+site = bc.sites[1]
 verify.click(site.x, site.y)
 verify.frames(2)
 press = presses()
 verify.expect(press.confirm_found == nil, "re-pressing the chosen row un-picks it")
+site = verify.base_card().sites[1]
 verify.click(site.x, site.y)
 verify.frames(2)
 press = presses()

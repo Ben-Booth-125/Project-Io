@@ -36,6 +36,7 @@
 #include "ui/construction_panel.hpp"
 #include "ui/construction_sites.hpp" // the site finder (Ben, 2026-10-25): construction_sites.lua
 #include "ui/selection_panel.hpp"
+#include "ui/space_lenses.hpp"   // BL-1808: verify.space_lens caption
 #include "ui/prospect_view.hpp"  // BL-1610: verify.prospect_mask, the two-step survey mask as drawn
 #include "world/offworld_base.hpp"   // BL-1610: the base fixture's dials
 #include "world/space_convoy.hpp"    // BL-1610: the base kit held aboard
@@ -89,6 +90,7 @@
 #include "world/river_generation.hpp" // BL-1375: hex_side_for_offset - the link-bit audit's own mapping
 #include "ui/ground_bake.hpp"        // BL-1375: prepare_source, the bake the audit reads
 #include "ui/route_paint.hpp"       // BL-1394: k_route_rail, the one tile-field rung
+#include "ui/station_model.hpp"     // BL-1810: the station model the locator draws
 #include "world/stance.hpp"
 #include "world/survey_system.hpp"
 #include "world/stockpile_budget.hpp" // BL-1042: the budget this search-less path states
@@ -164,6 +166,7 @@ overlay_mode overlay_from_name(const std::string& s)
     if (s == "trade_flow")  return overlay_mode::trade_flow;
     // BL-1323: a new name, not the retired "country" (see above).
     if (s == "nations")     return overlay_mode::nations;
+    if (s == "survey")      return overlay_mode::survey; // BL-1808: the space rungs' Survey lens
     return overlay_mode::none;
 }
 
@@ -186,6 +189,7 @@ const char* overlay_script_name(overlay_mode m)
         case overlay_mode::throughput:    return "logistics";
         case overlay_mode::trade_flow:    return "trade_flow";
         case overlay_mode::nations:       return "nations";
+        case overlay_mode::survey:        return "survey";
         default:                          return "none";
     }
 }
@@ -4765,9 +4769,70 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             row["capacity"] = n.capacity;
             row["free"]     = n.free;
             row["clamped"]  = n.clamped;
+            row["foot_x"]   = n.foot_x; // BL-1809: a ring's drawn lowest point, through the camera
+            row["foot_y"]   = n.foot_y;
+            row["head_x"]   = n.head_x;
+            row["head_y"]   = n.head_y;
             out[i++] = row;
         }
         return out;
+    });
+    // BL-1809 (space views depth): a space rung's camera and bodies as it LAST DREW
+    // them, primary view only - `rung` "solar" or "circum": whether it drew, its zoom,
+    // the camera's tilt (degrees from straight down), and each body's name, id, screen
+    // centre, drawn radius, the player's prospected share of its provinces and the
+    // brightness drawn from it. Only what the canvas draws (the space surfaces' grant).
+    v.set_function("space_view", [this](const std::string& rung, sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        const ui_state::space_view_drawn& d = rung == "solar" ? m_ui.solar_view_drawn : m_ui.circum_view_drawn;
+        sol::table out = lua.create_table();
+        out["drawn"]    = d.drawn;
+        out["zoom"]     = d.zoom;
+        out["tilt_deg"] = d.tilt_deg;
+        out["home"]     = static_cast<unsigned>(m_world.home_body);
+        sol::table bodies = lua.create_table();
+        int i = 1;
+        for (const auto& b : d.bodies)
+        {
+            sol::table row = lua.create_table();
+            row["id"]         = static_cast<unsigned>(b.id);
+            row["name"]       = b.name;
+            row["x"]          = b.x;
+            row["y"]          = b.y;
+            row["r"]          = b.r;
+            row["share"]      = b.share;
+            row["brightness"] = b.brightness;
+            bodies[i++] = row;
+        }
+        out["bodies"] = bodies;
+        return out;
+    });
+    // BL-1809: a STAGING call - set a space rung's zoom ("solar" or "circum") as the
+    // wheel would, so a check can read the camera at two zooms. The pan is left alone.
+    v.set_function("set_space_zoom", [this](const std::string& rung, float z) {
+        if (!std::isfinite(z) || z <= 0.0f)
+            return;
+        if (rung == "solar") m_ui.solar_zoom = z;
+        else                 m_ui.circum_zoom = z;
+    });
+    // BL-1810 (station 3D render): the station model as the locator LAST DREW it - the
+    // station, the blocks stood up, the faces painted and the model's turn (radians). Only
+    // what the tile draws. `select_station` is a selection driver, as select_tile is.
+    v.set_function("station_model", [this](sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        const ui::station_model_drawn& d = ui::station_model_last();
+        sol::table out = lua.create_table();
+        out["station"] = static_cast<unsigned>(d.station);
+        out["blocks"]  = d.blocks;
+        out["faces"]   = d.faces;
+        out["turn"]    = d.turn;
+        return out;
+    });
+    v.set_function("select_station", [this](unsigned id) -> bool {
+        if (!m_world.stations.count(static_cast<entity_id>(id)))
+            return false;
+        m_ui.selected_entity = static_cast<entity_id>(id);
+        return true;
     });
     v.set_function("circum_node_hovered", [this]() -> std::string {
         return m_ui.circum_node_hovered;
@@ -5103,8 +5168,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         return static_cast<int>(es.count());
     });
     // BL-1610: a verify-only STAGING call - prospect up to @p n PROVINCES (BL-1798) of
-    // the active body for the player nation, by the prospecting rule itself (nearest
-    // the landing first, never ahead of mapping). Returns how many it prospected.
+    // the active body for the player nation, by the prospecting rule itself (a seeded
+    // draw, BL-1820, never ahead of mapping). Returns how many it prospected.
     v.set_function("stage_prospect", [this](int n) -> int {
         return survey_prospect_provinces(m_world, player_nation(m_world), m_ui.active_body, n);
     });
@@ -6221,6 +6286,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         sol::table out = lua.create_table();
         out["lens"]  = std::string{overlay_script_name(m_ui.overlay)};
         out["marks"] = m_ui.space_lens_marks;
+        // BL-1808: the caption the lens drew at the canvas's left edge ("title |
+        // line"), what the screen already shows; empty off the space rungs.
+        out["caption"] = m_ui.primary_level == canvas_level::planetary ? std::string{}
+                                                                       : ui::space_lens_caption();
         return out;
     });
 

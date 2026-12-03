@@ -1025,7 +1025,7 @@ struct survey_state
 /// it runs in raster order, so the mapped regions are always the prefix
 /// [0, regions_mapped). PROSPECTING's unit is the PROVINCE (Ben, 2026-12-02;
 /// BL-1798 (prospecting rework)): a province is prospected whole once every tile
-/// of it is mapped, nearest the landing first, so the prospected provinces are a
+/// of it is mapped, drawn at random (BL-1820), so the prospected provinces are a
 /// set of province ids. A province id is one of its tiles' entity ids
 /// (province.hpp), so an id stays a tile of the body even after an in-play merge
 /// retires it as a province; such an id simply matches no province.

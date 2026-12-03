@@ -74,7 +74,7 @@ readable.
   Observatory with the body in its owner's comms coverage (`../economy/SPACE_ASSETS.md` § Satellites,
   § Comms coverage). It runs region by region, in the same raster order as a scan.
 - **Prospecting is done on the ground**: by a **rover** or a **Lander** at the body's surface
-  (`../military/SPACE_FLEETS.md`). It prospects mapped ground only, nearest the landing first.
+  (`../military/SPACE_FLEETS.md`). It prospects mapped ground only, one province at a time, drawn at random.
 
 **The unit of prospecting is the province** (Ben, 2026-12-02; BL-1798 (prospecting rework)).
 Provinces are revealed one at a time, each with its resources. Mapping keeps the region as its unit.
@@ -94,15 +94,21 @@ surveyed, as before.
   what one nation's satellite maps, or its Lander prospects, reveals nothing to another. The home
   world is surveyed for every nation; the star is never surveyed.
 - **Rates.** A Survey satellite maps **four regions every three months**; a working Observatory maps **two
-  regions a month** on each body in its owner's coverage; how long a rover or a landed Lander
-  takes over a province is open as a design question. Mapping comes first in the month, so ground
+  regions a month** on each body in its owner's coverage. **A rover or a landed Lander prospects one
+  province a month**, and **each Survey satellite a nation holds at the body adds one province a
+  month** to that nation's rate there (Ben, 2026-12-03; BL-1820 (prospecting pace)). The satellites
+  quicken prospecting; they do not replace it: with no rover or Lander on the ground the rate is
+  nothing. Mapping comes first in the month, so ground
   mapped this month can be prospected in it.
 - **Prospecting never runs ahead of mapping.** A province is prospectable once every tile in it is
   mapped; a body with no provinces is partitioned at its first prospect. A prospector with no
   wholly mapped province left to prospect does nothing that month. Prospecting needs no comms coverage: § Comms coverage
   (`../economy/SPACE_ASSETS.md`) gates only what an Observatory maps.
-- **Nearest the landing first.** The next province prospected is the unprospected one nearest the
-  landing, ties to the earlier in raster order.
+- **A random draw.** The next province prospected is a **seeded uniform draw** among the nation's
+  wholly mapped, unprospected provinces on the body (Ben, 2026-12-03): every candidate is equally
+  likely, and no landing site orders them. The draw is seeded from the world, the body, the nation,
+  the month and how many provinces that nation has prospected there, so a replay draws the same
+  provinces in the same order.
 - **The player's map.** The player's mapping and prospecting are what its Planetary canvas draws.
   A body a dispatched probe (above) is already surveying is left to its probe.
 
@@ -258,7 +264,9 @@ Rendered in `src/ui/solar_system_canvas.cpp` (see [`SOLAR.md`](SOLAR.md) for the
   offset from the survey badge (upper-right) so the two fogs read apart. Unknown and home bodies show
   no badge (home carries its presence halo, BL-085).
 - **Corridors** — the player's persistent routes drawn as lit lanes between endpoint bodies (fresh
-  routes glow, stale routes fade to grey), so commercial reach is felt on the map.
+  routes glow, stale routes fade to grey), so commercial reach is felt on the map. They draw under
+  the Supply routes lens ([LENSES.md](LENSES.md) § The space rungs' answers; Ben, 2026-12-03); the
+  activity badge carries the commercial fog on the plain canvas.
 - **Proximity glimpse** (BL-099, proximity glimpse) — a body a completed player lane merely *passes
   near* — not an endpoint, and with no route of its own — is marked `known_stale`: a faint, decaying
   "peek", the third illumination geometry that completes the endpoint / corridor / proximity trio.

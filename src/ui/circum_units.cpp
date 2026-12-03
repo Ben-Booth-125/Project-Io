@@ -717,12 +717,17 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
             f.kit_here       = kit;
             f.kit_need       = bp.kit_qty;
             const bool tech = nation_has_mechanic(w, me, space_keys::base_founding);
-            if (!tech)
+            // BL-1817 (BASE_LIMIT_BY_TECH): the verb's own limit, greyed with its reason.
+            const int  base_count = offworld_base_count(w, me);
+            const int  base_limit = offworld_base_limit(w, me, bp);
+            const bool room = base_count < base_limit;
+            const bool can_found = tech && room;
+            if (!can_found)
                 f.found_armed = false;
             const bool lit = f.found_armed;
             if (berths > 0)
                 ImGui::SameLine();
-            ImGui::BeginDisabled(!tech);
+            ImGui::BeginDisabled(!can_found);
             if (lit) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
             if (ImGui::Button("Found base"))
             {
@@ -737,10 +742,23 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
             }
             if (lit) ImGui::PopStyleColor();
             ImGui::EndDisabled();
+            char limit_why[128];
+            std::snprintf(limit_why, sizeof limit_why,
+                          "base limit reached: %d of %d bases; later space technology raises it",
+                          base_count, base_limit);
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("%s", tech ? "Choose a fully prospected province for a base.\nIt claims that province."
-                                             : "Needs: Off-World Bases researched.");
-            publish("found_base", tech, tech ? nullptr : "needs Off-World Bases researched");
+            {
+                if (!tech)
+                    ImGui::SetTooltip("Needs: Off-World Bases researched.");
+                else if (!room)
+                    ImGui::SetTooltip("Your nation holds %d of %d bases.\nLater space technology raises the limit.",
+                                      base_count, base_limit);
+                else
+                    ImGui::SetTooltip("Choose a fully prospected province for a base.\nIt claims that province.\n"
+                                      "Bases held: %d of %d.", base_count, base_limit);
+            }
+            publish("found_base", can_found,
+                    !tech ? "needs Off-World Bases researched" : !room ? limit_why : nullptr);
 
             if (f.found_armed)
             {
@@ -765,6 +783,34 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
                     chosen_listed = chosen_listed || s.tile == f.found_tile;
                 if (!chosen_listed)
                     f.found_tile = null_entity; // the ground was taken, or the list moved
+
+                // Confirm sits ABOVE the list: a long list (a moon of 148 prospected
+                // provinces) pushed it below the card's visible height.
+                if (f.found_tile != null_entity)
+                {
+                    const char* why = here < need ? "too few colonists landed here"
+                                    : !(kit >= bp.kit_qty) ? "too little base kit landed here"
+                                                           : nullptr;
+                    ImGui::BeginDisabled(why != nullptr);
+                    bool confirmed = false;
+                    if (ImGui::Button("Confirm found base"))
+                    {
+                        const entity_id tile = f.found_tile;
+                        queue(tile, space_verb::found_base, [](space_command&) {}); // subject = the TILE
+                        confirmed = true;
+                    }
+                    ImGui::EndDisabled();
+                    if (why != nullptr && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                        ImGui::SetTooltip("%s", why);
+                    publish("confirm_found", why == nullptr, why);
+                    if (why != nullptr)
+                        ImGui::TextDisabled("Refused: %s.", why);
+                    if (confirmed)
+                    {
+                        f.found_armed = false;
+                        f.found_tile  = null_entity;
+                    }
+                }
 
                 ImGui::TextDisabled("Prospected provinces to found on:");
                 ImGui::BeginChild("##fleet_found", ImVec2(list_width(), list_height(f.found_tile != null_entity ? 2 : 0)),
@@ -820,27 +866,6 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
                 if (sites.empty())
                     ImGui::TextDisabled("No fully prospected, unclaimed province here yet.");
                 ImGui::EndChild();
-
-                if (f.found_tile != null_entity)
-                {
-                    const char* why = here < need ? "too few colonists landed here"
-                                    : !(kit >= bp.kit_qty) ? "too little base kit landed here"
-                                                           : nullptr;
-                    ImGui::BeginDisabled(why != nullptr);
-                    if (ImGui::Button("Confirm found base"))
-                    {
-                        const entity_id tile = f.found_tile;
-                        queue(tile, space_verb::found_base, [](space_command&) {}); // subject = the TILE
-                        f.found_armed = false;
-                        f.found_tile  = null_entity;
-                    }
-                    ImGui::EndDisabled();
-                    if (why != nullptr && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                        ImGui::SetTooltip("%s", why);
-                    publish("confirm_found", why == nullptr, why);
-                    if (why != nullptr)
-                        ImGui::TextDisabled("Refused: %s.", why);
-                }
             }
         }
     }

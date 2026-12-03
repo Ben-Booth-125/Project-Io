@@ -107,11 +107,38 @@ struct battle_state
     float             rumble_y = 0.f, rumble_y2 = 0.f;
 };
 
+/// The engine bed (SOUND.md § 3, BL-1814 (space engine sound), Ben 2026-12-03): a quiet looped
+/// rocket roar while a ship of the player's moves near the camera on a space rung - low noise
+/// through two poles, a breath of higher hiss and a low tone, slowly unsteady. Its level is the
+/// cue watcher's distance read; the def holds the sound and the distances (multiples of the
+/// canvas's short edge).
+struct engine_def
+{
+    float gain     = 0.f;   ///< 0 = no bed
+    float fade_in  = 0.6f;  ///< s
+    float fade_out = 1.5f;  ///< s
+    float roar_g = 0.7f, roar_lp = 220.f;   ///< the body: low noise
+    float hiss_g = 0.15f, hiss_lp = 1800.f; ///< the exhaust's top
+    float tone_g = 0.12f, tone_f = 42.f;    ///< a low hum under it
+    float flutter = 0.18f, flutter_hz = 5.5f; ///< the unsteady burn
+    float near = 0.6f, far = 1.6f;          ///< camera distance (short edges): full at near, silent past far
+};
+
+/// The engine bed's running state (device thread only).
+struct engine_state
+{
+    std::uint32_t rng = 0xE1617u;
+    std::uint64_t k = 0;
+    float y1 = 0.f, y2 = 0.f, yh = 0.f;
+    double phase = 0.0;
+};
+
 struct cue_table
 {
     std::vector<cue_def> cues;
     bed_def              bed;
     battle_def           battle;
+    engine_def           engine;
 };
 
 /// Read scripts/sounds.lua. Returns false (and an empty table) on any fault, with the reason
@@ -128,5 +155,12 @@ float bed_sample(const bed_def& bed, std::uint64_t k, std::uint32_t& noise_state
 /// One sample of the battle layer at @p intensity (0..1: how much fighting). New shots are
 /// drawn only while intensity > 0; those already sounding ring out, so the layer fades.
 float battle_sample(const battle_def& def, battle_state& st, float intensity);
+
+/// One sample of the engine bed at @p level (0..1, already faded by the mixer).
+float engine_sample(const engine_def& def, engine_state& st, float level);
+
+/// The engine bed's level for a camera distance @p d (in canvas short edges): 1 at or inside
+/// `near`, 0 at or past `far`, smoothstep between. Pure.
+float engine_level_for_distance(const engine_def& def, float d);
 
 } // namespace audio

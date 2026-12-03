@@ -4698,7 +4698,7 @@
       "design": "Measured 2026-12-02 on space_playtest.iosave (seed 0, a year run with 3 Propellant Plants, 2 Spacecraft Assembly Plants and their inputs stocked deep): every one of the five ended the year at workforce 0, idle, because the player workforce solver found nothing to earn. (1) Spacecraft Assembly at base prices: out 2 x 57.5 = 115, in 4 x 21.73 alloys + 2 x 13.87 electronics = 114.7, before labour. (2) Demand: a pad draws 2.5 boost a day (SPACE_ASSETS.md § Boost), a third components, so one programme wants ~25 components and ~50 propellant a month; one plant outruns it and the shelf price falls. WORK: measure base prices and pad intake against what a space programme should buy in Era 1, then propose (a) the components price or recipe so the plant clears a margin and (b) intake or launch demand so a programme keeps at least one plant of each running; Ben rules the figures."
     },
     {
-      "glyph": "○",
+      "glyph": "✗",
       "sprint": 70,
       "version_goal": null,
       "written": "2026-12-02",
@@ -4707,7 +4707,7 @@
       "requires": [],
       "author": "Claude (sprint 70 lanes, 2026-12-02)",
       "category": "UI",
-      "status": "open",
+      "status": "cancelled",
       "priority": "B",
       "authority_doc": "docs/ui/LENSES.md",
       "id": "BL-1804",
@@ -4718,7 +4718,7 @@
         "src/ui/overlay.cpp",
         "src/ui/space_lenses.cpp"
       ],
-      "design": "Found by BL-1796 (space lenses rework): Market and Scarcity on Circumplanetary and Solar read the shared lens_resource, but no good selector is drawn on those rungs, so the player must pick the good on the Planetary rung first. Draw the same good combo on the space strips."
+      "design": "Found by BL-1796 (space lenses rework): Market and Scarcity on Circumplanetary and Solar read the shared lens_resource, but no good selector is drawn on those rungs, so the player must pick the good on the Planetary rung first. Draw the same good combo on the space strips. CANCELLED UNBUILT (2026-12-03): superseded by BL-1808 (space lens roster) - Ben ruled Market and Scarcity off the space strips, and neither space lens left there reads a good, so there is no good to pick."
     },
     {
       "glyph": "○",
@@ -4800,7 +4800,7 @@
       "requires": [],
       "author": "Claude (Ben's space playtest round three, 2026-12-03)",
       "category": "UI",
-      "status": "open",
+      "status": "delivered",
       "priority": "B",
       "authority_doc": "docs/ui/LENSES.md",
       "id": "BL-1808",
@@ -4810,7 +4810,8 @@
       "files": [
         "docs/ui/LENSES.md"
       ],
-      "design": "Ben, 2026-12-03 (space playtest round three, B6): 'currently I don't think markets and market scarcity make sense in space. Supply routes could be good, to save from keeping convoys always-on. Reach is interesting but we don't do anything with that mechanic yet.' Market and Scarcity leave the space strips; Supply routes carries the space convoys and lanes so they need not draw always-on; Reach stays only if coverage gains a use. New space lenses to be designed. Supersedes BL-1804 (space lens good picker). RULED (Ben, 2026-12-03, form): the space canvases carry two lenses, Supply routes and Survey. Market, Scarcity and Reach leave the space strips."
+      "design": "Ben, 2026-12-03 (space playtest round three, B6): 'currently I don't think markets and market scarcity make sense in space. Supply routes could be good, to save from keeping convoys always-on. Reach is interesting but we don't do anything with that mechanic yet.' Market and Scarcity leave the space strips; Supply routes carries the space convoys and lanes so they need not draw always-on; Reach stays only if coverage gains a use. New space lenses to be designed. Supersedes BL-1804 (space lens good picker). RULED (Ben, 2026-12-03, form): the space canvases carry two lenses, Supply routes and Survey. Market, Scarcity and Reach leave the space strips.",
+      "delivered": "2026-12-03"
     },
     {
       "glyph": "○",
@@ -4822,7 +4823,7 @@
       "requires": [],
       "author": "Claude (Ben's space playtest round three, 2026-12-03)",
       "category": "UI",
-      "status": "open",
+      "status": "delivered",
       "priority": "B",
       "authority_doc": "docs/ui/RENDERING.md",
       "id": "BL-1809",
@@ -4832,7 +4833,8 @@
       "files": [
         "docs/ui/RENDERING.md"
       ],
-      "design": "Ben, 2026-12-03 (space playtest round three, B): 'the 3D look for the planets makes the circumplanetary and planetary 2D looks seem too simple. We should consider options for rendering a 2.5D or 3D pan-able circumplanetary and planetary views.' DESIGN FIRST: options with cost and risk (a tilted 2.5D projection over the current canvases; a true 3D camera), what each breaks (hit tests, baked chunks, lenses), and a recommendation for Ben. Pairs with BL-1810 (station 3D render) and BL-1814 (space engine sound). DIRECTION (Ben, 2026-12-03): on the 3D Circumplanetary and Solar canvases, draw the planet rendered and rotating; the scroll wheel changes the camera's tilt; moons are rendered and rotating too, under a gradual brightness filter by how much of each is surveyed, so an unsurveyed body is much dimmer. RULED (Ben, 2026-12-03, form): the wheel zooms and the camera's tilt follows zoom, as on Planetary; a rendered planet turns with game time, one turn a game day; a body's brightness follows its PROSPECTED share of provinces, with a 25% floor for an unprospected body."
+      "design": "Ben, 2026-12-03 (space playtest round three, B): 'the 3D look for the planets makes the circumplanetary and planetary 2D looks seem too simple. We should consider options for rendering a 2.5D or 3D pan-able circumplanetary and planetary views.' DESIGN FIRST: options with cost and risk (a tilted 2.5D projection over the current canvases; a true 3D camera), what each breaks (hit tests, baked chunks, lenses), and a recommendation for Ben. Pairs with BL-1810 (station 3D render) and BL-1814 (space engine sound). DIRECTION (Ben, 2026-12-03): on the 3D Circumplanetary and Solar canvases, draw the planet rendered and rotating; the scroll wheel changes the camera's tilt; moons are rendered and rotating too, under a gradual brightness filter by how much of each is surveyed, so an unsurveyed body is much dimmer. RULED (Ben, 2026-12-03, form): the wheel zooms and the camera's tilt follows zoom, as on Planetary; a rendered planet turns with game time, one turn a game day; a body's brightness follows its PROSPECTED share of provinces, with a 25% floor for an unprospected body.",
+      "delivered": "2026-12-03"
     },
     {
       "glyph": "○",
@@ -4844,7 +4846,7 @@
       "requires": [],
       "author": "Claude (Ben's space playtest round three, 2026-12-03)",
       "category": "UI",
-      "status": "open",
+      "status": "delivered",
       "priority": "B",
       "authority_doc": "docs/ui/SELECTION.md",
       "id": "BL-1810",
@@ -4854,7 +4856,8 @@
       "files": [
         "docs/ui/SELECTION.md"
       ],
-      "design": "Ben, 2026-12-03 (space playtest round three, C7): 'We aren't using the bottom left map space, perhaps we could use this space for a 3D render of the space station?' The station element's empty left panel shows the station's modules as a small 3D model. Follows BL-1809 (space views depth)'s rendering choice."
+      "design": "Ben, 2026-12-03 (space playtest round three, C7): 'We aren't using the bottom left map space, perhaps we could use this space for a 3D render of the space station?' The station element's empty left panel shows the station's modules as a small 3D model. Follows BL-1809 (space views depth)'s rendering choice.",
+      "delivered": "2026-12-03"
     },
     {
       "glyph": "○",
@@ -4935,7 +4938,7 @@
       "requires": [],
       "author": "Claude (Ben's space playtest round three, 2026-12-03)",
       "category": "UI",
-      "status": "open",
+      "status": "delivered",
       "priority": "B",
       "authority_doc": "docs/ui/SOUND.md",
       "id": "BL-1814",
@@ -4945,7 +4948,8 @@
       "files": [
         "docs/ui/SOUND.md"
       ],
-      "design": "Ben, 2026-12-03 (space playtest round three, D): 'If the camera is panned close to a moving ship, then we should hear a continuous, quieter rocket sound affect, rather than the single launch / land sound byte pairs.' Rework space sound with BL-1809 (space views depth): a looped engine bed whose level follows the camera's distance to moving ships."
+      "design": "Ben, 2026-12-03 (space playtest round three, D): 'If the camera is panned close to a moving ship, then we should hear a continuous, quieter rocket sound affect, rather than the single launch / land sound byte pairs.' Rework space sound with BL-1809 (space views depth): a looped engine bed whose level follows the camera's distance to moving ships.",
+      "delivered": "2026-12-03"
     },
     {
       "glyph": "○",
@@ -4980,7 +4984,7 @@
       "requires": [],
       "author": "Claude (Ben's space playtest round three, 2026-12-03)",
       "category": "Economy",
-      "status": "open",
+      "status": "delivered",
       "priority": "B",
       "authority_doc": "docs/economy/LOGISTICS.md",
       "id": "BL-1816",
@@ -4990,7 +4994,8 @@
       "files": [
         "docs/economy/LOGISTICS.md"
       ],
-      "design": "Ben, 2026-12-03 (space playtest round three, E18): 'We should allow building roads in neutral territory. First to build there claims and owns the tile.' Applies on off-world bodies' neutral provinces; the claim is per tile. RULED (Ben, 2026-12-03, form): on every body, home included."
+      "design": "Ben, 2026-12-03 (space playtest round three, E18): 'We should allow building roads in neutral territory. First to build there claims and owns the tile.' Applies on off-world bodies' neutral provinces; the claim is per tile. RULED (Ben, 2026-12-03, form): on every body, home included.",
+      "delivered": "2026-12-03"
     },
     {
       "glyph": "○",
@@ -5002,7 +5007,7 @@
       "requires": [],
       "author": "Claude (Ben's space playtest round three, 2026-12-03)",
       "category": "Economy",
-      "status": "open",
+      "status": "delivered",
       "priority": "B",
       "authority_doc": "docs/politics/NATIONS.md",
       "id": "BL-1817",
@@ -5012,7 +5017,8 @@
       "files": [
         "docs/politics/NATIONS.md"
       ],
-      "design": "Ben, 2026-12-03 (space playtest round three, E): 'For bases, we should have a limit increased in the later tech trees. This prevents a single player from sending many moon bases at once, and encourages building a single larger base over many small ones.' The limit applies to every nation; tree nodes raise it. RULED (Ben, 2026-12-03, form): a nation starts with a limit of 2 bases in all; each later space-tree node that raises it adds 1."
+      "design": "Ben, 2026-12-03 (space playtest round three, E): 'For bases, we should have a limit increased in the later tech trees. This prevents a single player from sending many moon bases at once, and encourages building a single larger base over many small ones.' The limit applies to every nation; tree nodes raise it. RULED (Ben, 2026-12-03, form): a nation starts with a limit of 2 bases in all; each later space-tree node that raises it adds 1.",
+      "delivered": "2026-12-03"
     },
     {
       "glyph": "○",
@@ -5070,7 +5076,7 @@
       "requires": [],
       "author": "Claude (Ben's space playtest round three, 2026-12-03)",
       "category": "Economy",
-      "status": "open",
+      "status": "delivered",
       "priority": "A",
       "authority_doc": "docs/ui/DISCOVERY.md",
       "id": "BL-1820",
@@ -5080,7 +5086,8 @@
       "files": [
         "docs/ui/DISCOVERY.md"
       ],
-      "design": "Ben, 2026-12-03 (space playtest round three, G): 'prospecting should be faster by default, and there should be a way to increase speed, perhaps building further satellites. Also, prospecting should pick between provinces uniformly, so it's a random draw.' Replaces nearest-the-landing order with a seeded uniform draw among unprospected mapped provinces; Survey satellites at the body add rate. RULED (Ben, 2026-12-03, form): one prospector prospects 1 province a month; each Survey satellite at the body adds 1 a month; the province is a seeded uniform draw among the mapped, unprospected ones."
+      "design": "Ben, 2026-12-03 (space playtest round three, G): 'prospecting should be faster by default, and there should be a way to increase speed, perhaps building further satellites. Also, prospecting should pick between provinces uniformly, so it's a random draw.' Replaces nearest-the-landing order with a seeded uniform draw among unprospected mapped provinces; Survey satellites at the body add rate. RULED (Ben, 2026-12-03, form): one prospector prospects 1 province a month; each Survey satellite at the body adds 1 a month; the province is a seeded uniform draw among the mapped, unprospected ones.",
+      "delivered": "2026-12-03"
     },
     {
       "glyph": "○",

@@ -1,57 +1,93 @@
--- BL-1796 (space lenses rework): every lens on the Circumplanetary and Solar strips
--- draws an answer that changes the canvas at a glance (LENSES.md § The space rungs'
--- answers), and a lens with no answer on a rung draws nothing there.
+-- BL-1808 (space lens roster), on BL-1796 (space lenses rework): the Circumplanetary
+-- and Solar strips carry two lenses, Supply routes and Survey (Ben, 2026-12-03).
+-- Market, Scarcity and Reach left the space strips: armed there by the keyboard
+-- cycle they draw nothing and caption nothing. Supply routes is the convoy view:
+-- the space convoys, the convoys between bodies and the standing lanes draw under
+-- it, and not without it. Survey washes each body with ground by the player's
+-- mapped and prospected shares and says so in its caption (LENSES.md § The space
+-- rungs' answers).
 --
 -- Also captures BL-1795 (space assets orbit): two frames of the Circumplanetary
 -- rung a few sim days apart, the near-space fixture's satellites and station
 -- riding their orbits between them.
 --
--- verify.space_lens() returns the armed lens and how many marks it drew on the
--- space rung's last primary frame - counts only.
+-- verify.space_lens() returns the armed lens, how many marks it drew on the space
+-- rung's last primary frame and the caption it drew ("title | line") - what the
+-- screen shows, nothing more.
 --
 -- Run with: ProjectIo --verify scripts/verify/space_lenses.lua
 
 verify.goto_surface("home")
-verify.command("ascend")
 verify.frames(2)
 
+-- A space convoy (the base kit held aboard a landed cargo Lander), the moon mapped
+-- whole and nothing prospected, and a convoy in flight between two bodies.
+local bp = verify.base_prospect_fixture()
+verify.expect(bp.staged, "the base fixture staged the moon and its Landers")
+verify.seed_convoy("home", "asteroid", "iron_ore", 50.0)
+
+verify.command("ascend")
+verify.frames(2)
 local staged = verify.near_space_fixture()
 verify.expect(staged.satellites >= 1, "the near-space fixture staged satellites")
 verify.mouse(-1, -1)
 verify.frames(2)
 
--- Circumplanetary: Market, Scarcity, Supply, Reach.
 local function arm(name)
     verify.set_overlay(name)
     verify.frames(2)
     local l = verify.space_lens()
-    print(string.format("space_lenses: %-14s lens=%s marks=%d", name, l.lens, l.marks))
+    print(string.format("space_lenses: %-14s lens=%-13s marks=%-3d caption=%s", name, l.lens, l.marks,
+                        l.caption))
     return l
 end
 
-verify.set_overlay("none")
-verify.frames(2)
+local function has(s, needle)
+    return string.find(s, needle, 1, true) ~= nil
+end
+
+-- The retired space lenses: no marks, no caption, on either rung.
+local function retired_draw_nothing(rung)
+    for _, name in ipairs({ "market", "scarcity", "reach", "supply_routes" }) do
+        local l = arm(name)
+        verify.expect(l.marks == 0 and l.caption == "",
+                      name .. " draws nothing on the " .. rung .. " rung (it left the space strip)")
+    end
+end
+
+-- ── Circumplanetary ──
+local none = arm("none")
+verify.expect(none.marks == 0 and none.caption == "", "no lens: no convoy marks, no caption")
 verify.capture("space_lenses_circum_none")
 
-local reach = arm("reach")
-verify.expect(reach.lens == "reach", "Reach arms on the Circumplanetary rung")
-verify.expect(reach.marks == #verify.circum_nodes(), "Reach marks every node, covered or not")
-verify.capture("space_lenses_circum_reach")
+retired_draw_nothing("Circumplanetary")
 
-local market = arm("market")
-verify.expect(market.marks >= 1, "Market tags at least the home body's markets")
-verify.capture("space_lenses_circum_market")
-
-local scarcity = arm("scarcity")
-verify.expect(scarcity.marks >= 1, "Scarcity reads at least the home body's markets")
-verify.capture("space_lenses_circum_scarcity")
-
-arm("supply")
+local supply = arm("supply")
+verify.expect(supply.lens == "supply", "Supply routes arms on the Circumplanetary rung")
+verify.expect(has(supply.caption, "Supply routes |"), "Supply routes captions itself")
+verify.expect(has(supply.caption, "1 space convoy"), "the staged space convoy is counted")
 verify.capture("space_lenses_circum_supply")
 
--- Supply-routes has no answer on this rung: it draws nothing here.
-local routes = arm("supply_routes")
-verify.expect(routes.marks == 0, "Supply-routes draws nothing on the Circumplanetary rung")
+local survey = arm("survey")
+verify.expect(survey.lens == "survey", "Survey arms on the Circumplanetary rung")
+verify.expect(survey.marks >= 2, "Survey washes the home world and the mapped moon")
+verify.expect(has(survey.caption, "Survey |"), "Survey captions itself")
+verify.expect(has(survey.caption, "mapped in part, 0 prospected"), "the moon reads mapped, nothing prospected")
+verify.capture("space_lenses_circum_survey")
+
+-- stage_prospect acts on the ACTIVE body: stand on the moon, prospect one
+-- province, and come back up to the home world's Circumplanetary rung.
+verify.goto_surface(bp.body)
+verify.frames(2)
+local pro = verify.stage_prospect(1)
+verify.expect(pro == 1, "one province of the moon prospected")
+verify.goto_surface("home")
+verify.command("ascend")
+verify.mouse(-1, -1)
+verify.frames(2)
+survey = arm("survey")
+verify.expect(has(survey.caption, "mapped in part, 1 prospected"), "the prospected moon reads in the caption")
+verify.capture("space_lenses_circum_survey_prospected")
 
 -- BL-1795: the assets ride their orbits with the date.
 verify.set_overlay("none")
@@ -73,26 +109,25 @@ end
 print(string.format("space_lenses: %d of %d assets moved along their orbits in 3 days", moved, #before))
 verify.expect(moved >= 1, "assets advance along their orbits with the date")
 
--- Solar: Market, Scarcity, Supply, Reach, Supply-routes.
+-- ── Solar ──
 verify.command("ascend")
 verify.frames(3)
 
-reach = arm("reach")
-verify.expect(reach.marks >= 1, "Reach rings at least the home body on the Solar rung")
-verify.capture("space_lenses_solar_reach")
+none = arm("none")
+verify.expect(none.marks == 0 and none.caption == "", "no lens on Solar: no convoy lines, no lanes, no caption")
+verify.capture("space_lenses_solar_none")
 
-market = arm("market")
-verify.expect(market.marks >= 1, "Market tags at least the home body on the Solar rung")
-verify.capture("space_lenses_solar_market")
+retired_draw_nothing("Solar")
 
-scarcity = arm("scarcity")
-verify.expect(scarcity.marks >= 1, "Scarcity reads at least the home body on the Solar rung")
-verify.capture("space_lenses_solar_scarcity")
-
-arm("supply")
+supply = arm("supply")
+verify.expect(has(supply.caption, "Supply routes |"), "Supply routes captions itself on Solar")
+verify.expect(has(supply.caption, "1 convoy between bodies"), "the seeded convoy between bodies is drawn")
+verify.expect(supply.marks >= 1, "Supply routes draws on the Solar rung")
 verify.capture("space_lenses_solar_supply")
 
-arm("supply_routes")
-verify.capture("space_lenses_solar_supply_routes")
+survey = arm("survey")
+verify.expect(survey.marks >= 2, "Survey washes the home world and the moon on Solar")
+verify.expect(has(survey.caption, "Survey |"), "Survey captions itself on Solar")
+verify.capture("space_lenses_solar_survey")
 
 verify.set_overlay("none")

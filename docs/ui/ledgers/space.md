@@ -35,9 +35,10 @@ prospected of the total, the regions mapped from orbit, the goods found, and the
 a base. Under those, it answers "how do I prospect here?":
 
 - **Its prospectors, named.** The nation's active rovers and landed Landers on the body's surface,
-  by kind and count — *Prospecting: 1 rover, 2 Landers* — and the rate they prospect at together,
-  *n provinces every three months*. The rate is read from the prospecting rule, never written into
-  the row, so it follows the rule when the rule moves.
+  by kind and count — *Prospecting: 1 rover, 2 Landers* — and the rate the nation prospects at there,
+  *n provinces a month*, the Survey satellites' share included and named when there is one. The rate
+  is read from the prospecting rule, never written into the row, so it follows the rule when the
+  rule moves.
 - **None there: what to send, and where it comes from.** A rover is launched from this ledger's
   Launch view (class Rover, the body's surface as its destination). A Lander is raised at a
   Launchpad on the Military ledger's Recruit Space tab, then moved to the body's surface from its
