@@ -45,6 +45,40 @@ print(string.format("base_prospect_ui: resource lens key offers %d goods before 
 verify.expect(pm.key_rows == 0, "the Resource lens offers no good on unprospected ground")
 verify.capture("base_prospect_lens_unprospected")
 
+-- ── BL-1815 (prospecting tab actions): the moon's Prospecting row names its
+--    prospectors - the two landed Landers - and their rate, read from the rule ──
+do
+    local px, py = verify.nav_slot(9)
+    if px then
+        verify.click(px, py); verify.mouse(-1, -1); verify.frames(3)
+        local l = verify.space_ledger()
+        if l.tabs[5] and l.tabs[5].x >= 0 and l.view ~= 4 then
+            verify.click(l.tabs[5].x, l.tabs[5].y); verify.mouse(-1, -1); verify.frames(3)
+        end
+        l = verify.space_ledger()
+        local row = nil
+        for _, r in ipairs(l.prospect_rows) do if r.body == staged.body then row = r end end
+        verify.expect(row ~= nil, "Prospecting lists the moon before any prospect")
+        if row ~= nil then
+            print(string.format("base_prospect_ui: prospectors rovers %d, landers %d, rate %d | %s | %s | %s",
+                row.rovers, row.landers, row.rate, row.state_text, row.action_text, row.wait_text))
+            verify.expect(row.landers == 2 and row.rovers == 0, "the row counts the two landed Landers")
+            verify.expect(row.rate > 0 and row.rate % 2 == 0, "the row reads their combined rate: " .. row.rate)
+            verify.expect(row.state_text:find("2 Landers") ~= nil and row.state_text:find("every three months") ~= nil,
+                "the row names its prospectors and the rate: " .. row.state_text)
+            verify.expect(row.action_text == "", "a body being prospected names no action")
+        end
+        verify.capture("base_prospect_ledger_prospectors")
+        -- Leave on the Launch view, then close by the rail, so the later section's
+        -- Prospecting press opens the tab rather than toggling the ledger shut.
+        l = verify.space_ledger()
+        verify.click(l.tabs[1].x, l.tabs[1].y); verify.mouse(-1, -1); verify.frames(2)
+        verify.click(px, py); verify.mouse(-1, -1); verify.frames(2)
+    end
+    verify.goto_surface(staged.body)
+    verify.frames(2)
+end
+
 -- ── Part-prospected: one province at a time (BL-1798 (prospecting rework)) ──
 -- The first prospect partitions a body that has no provinces yet, so the province
 -- total is read after it.
@@ -92,6 +126,8 @@ if sx then
         verify.expect(row ~= nil and row.provinces > 0 and row.prospected == row.provinces,
             "the moon's row reads every province prospected")
         verify.expect(row ~= nil and row.sites > 0, "the moon's row counts provinces open to a base")
+        verify.expect(row ~= nil and row.state_text == "Every province prospected." and row.action_text == "",
+            "a wholly prospected body says so and names no action")
         verify.capture("base_prospect_ledger_prospecting")
         verify.click(tab.x, tab.y); verify.mouse(-1, -1); verify.frames(2)
         verify.expect(not verify.space_ledger().open, "re-pressing the active Prospecting tab closes the ledger")

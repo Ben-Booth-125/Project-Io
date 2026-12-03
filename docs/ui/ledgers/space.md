@@ -25,8 +25,27 @@ element)). The grid, the module list, the budgets and the templates are the Sele
 (`../SELECTION.md` § The station element).
 
 **A Prospecting tab joins the strip** (Ben, 2026-12-02). Prospecting comes before founding, and the
-province is its unit (`../DISCOVERY.md` § Mapping, then prospecting). What its rows carry is open
-as a design question.
+province is its unit (`../DISCOVERY.md` § Mapping, then prospecting).
+
+## Prospecting: how, and who
+
+**Each body row says what is prospecting there, and how to start** (Ben, 2026-12-03; BL-1815
+(prospecting tab actions)). A row is one body the nation has mapped ground on: its provinces
+prospected of the total, the regions mapped from orbit, the goods found, and the provinces open to
+a base. Under those, it answers "how do I prospect here?":
+
+- **Its prospectors, named.** The nation's active rovers and landed Landers on the body's surface,
+  by kind and count — *Prospecting: 1 rover, 2 Landers* — and the rate they prospect at together,
+  *n provinces every three months*. The rate is read from the prospecting rule, never written into
+  the row, so it follows the rule when the rule moves.
+- **None there: what to send, and where it comes from.** A rover is launched from this ledger's
+  Launch view (class Rover, the body's surface as its destination). A Lander is raised at a
+  Launchpad on the Military ledger's Recruit Space tab, then moved to the body's surface from its
+  card. The row says both.
+- **Ground left, but not mapped.** When every mapped province is prospected, the row says
+  prospecting waits for mapping and names what maps: a Survey satellite at one of the body's nodes,
+  or an Observatory with the body in coverage. Its prospectors are still named.
+- **Done.** A body with every province prospected says so, and names no action.
 
 **Boost is read where it is spent.** A module fit and an upgrade are launches, so each shows the
 boost it needs against what the home pad holds, greyed with its wait when short.

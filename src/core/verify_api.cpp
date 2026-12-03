@@ -3260,6 +3260,9 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 sol::table e = st.create_table();
                 e["body"] = p.body_name; e["prospected"] = p.prospected; e["provinces"] = p.provinces;
                 e["mapped"] = p.mapped; e["regions"] = p.regions; e["goods"] = p.goods; e["sites"] = p.sites;
+                // BL-1815: the prospectors line, the action and the wait, as the row prints them.
+                e["rovers"] = p.rovers; e["landers"] = p.landers; e["rate"] = p.rate;
+                e["state_text"] = p.state_text; e["action_text"] = p.action_text; e["wait_text"] = p.wait_text;
                 e["x"] = p.x; e["y"] = p.y;
                 rows[++r] = e;
             }

@@ -254,11 +254,12 @@ if #l.pad_rows == 2 then
     end
     check(not moon_surface, "from the moon pad the moon's surface is not a destination")
     check(home_surface, "from the moon pad the home surface is a destination")
-    -- A Comms satellite to the moon's low orbit, launched from the moon pad.
+    -- A Survey satellite to the moon's low orbit, launched from the moon pad (it maps
+    -- the moon for § 9 below).
     l = led()
     press(l.class_presses[1].x, l.class_presses[1].y)
     l = led()
-    press(l.role_presses[1].x, l.role_presses[1].y)
+    press(l.role_presses[4].x, l.role_presses[4].y)
     local target = nil
     for _, n in ipairs(led().node_rows) do
         if n.kind == 1 and n.body == moon_row.body then target = n end
@@ -279,6 +280,33 @@ if #l.pad_rows == 2 then
     -- Back to the home pad for whatever follows.
     press(l.pad_rows[1].x, l.pad_rows[1].y)
     check(led().pad_body == fx.home_body, "the home pad chosen again")
+
+    -- 9. BL-1815 (prospecting tab actions; ledgers/space.md § Prospecting: how, and
+    -- who): the Survey satellite maps the moon; nothing of the nation's is on its
+    -- surface, so the moon's Prospecting row says nothing prospects there and what to
+    -- send, and where it comes from.
+    verify.econ_step(1)
+    verify.frames(3)
+    l = led()
+    press(l.tabs[5].x, l.tabs[5].y)
+    l = led()
+    check(l.view == 4, "Prospecting view")
+    local mrow = nil
+    for _, r in ipairs(l.prospect_rows) do
+        print(string.format("space_ledger: prospecting %s - regions %d/%d, provinces %d/%d, rovers %d, landers %d, rate %d | %s | %s | %s",
+            r.body, r.mapped, r.regions, r.prospected, r.provinces, r.rovers, r.landers, r.rate,
+            r.state_text, r.action_text, r.wait_text))
+        if r.body == moon_row.name then mrow = r end
+    end
+    check(mrow ~= nil, "the mapped moon has a Prospecting row")
+    if mrow then
+        check(mrow.rovers == 0 and mrow.landers == 0 and mrow.state_text == "Nothing prospects here.",
+            "no prospector on the moon: " .. mrow.state_text)
+        check(mrow.action_text:find("rover") ~= nil and mrow.action_text:find("Lander") ~= nil
+              and mrow.action_text:find("Launch") ~= nil and mrow.action_text:find("Launchpad") ~= nil,
+            "the row says what to send and where it comes from: " .. mrow.action_text)
+    end
+    verify.capture("space_ledger_prospecting_none")
 end
 
 print("space_ledger: " .. (fails == 0 and "ALL PASS" or (fails .. " FAIL")))

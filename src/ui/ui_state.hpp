@@ -773,6 +773,12 @@ struct space_ledger_state
         std::string body_name;
         int   prospected = 0, provinces = 0, mapped = 0, regions = 0, sites = 0;
         std::string goods;
+        /// BL-1815 (prospecting tab actions): who prospects there and how to start - the
+        /// active rovers and landed Landers on its surface, their combined provinces every
+        /// three months, the line naming them (or "Nothing prospects here."), what to send
+        /// when none does, and the mapping wait when mapped ground is all prospected.
+        int   rovers = 0, landers = 0, rate = 0;
+        std::string state_text, action_text, wait_text;
         float x = -1.0f, y = -1.0f;
     };
     std::vector<drawn_prospect> prospect_rows;
