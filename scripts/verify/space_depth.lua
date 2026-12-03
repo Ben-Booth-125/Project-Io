@@ -50,6 +50,24 @@ print(string.format("space_depth: circum tilt %.1f deg at zoom %.2f, %.1f deg at
 verify.expect(c3.tilt_deg > c1.tilt_deg + 5, "circum: the camera tilts further as the view zooms in")
 verify.capture("space_depth_circum_close")
 
+-- BL-1823 (space zoom closer): the wheel's ceiling is zoom 16 or deeper, and the
+-- anchor keeps growing to it (the square root of the zoom, up to 4x).
+print(string.format("space_depth: circum zoom ceiling %.2f, close at %.2f", c3.zoom_max, c3.close_zoom))
+verify.expect(c3.zoom_max >= 16 - 1e-3, "circum: the zoom ceiling is at least 16")
+verify.expect(c3.close_zoom > 1 and c3.close_zoom < c3.zoom_max, "circum: close lies inside the zoom range")
+local function home_r(v)
+    for _, b in ipairs(v.bodies) do if b.id == v.home then return b.r end end
+    return 0
+end
+verify.set_space_zoom("circum", c3.zoom_max)
+verify.frames(2)
+local cmax = verify.space_view("circum")
+print(string.format("space_depth: circum home r %.1f at zoom 1, %.1f at the ceiling (zoom %.2f, tilt %.1f)",
+    home_r(c1), home_r(cmax), cmax.zoom, cmax.tilt_deg))
+verify.expect(home_r(cmax) > home_r(c1) * 2.5, "circum: the home world grows toward the ceiling")
+verify.expect(math.abs(cmax.tilt_deg - 50) < 0.5, "circum: the ceiling holds the steepest tilt")
+verify.capture("space_depth_circum_ceiling")
+
 verify.set_space_zoom("circum", 0.3)
 verify.frames(2)
 local c0 = verify.space_view("circum")
@@ -93,6 +111,52 @@ end
 verify.mouse(-1, -1)
 verify.frames(2)
 
+-- ── BL-1825 (ship 3D models): close in, a fleet mark gives way to its ships' models ──
+local function my_fleet()
+    for _, f in ipairs(verify.circum_fleets()) do
+        if f.owner == me then return f end
+    end
+    return nil
+end
+local far_mark = my_fleet()
+verify.expect(far_mark ~= nil and far_mark.models == 0, "short of close, the fleet draws as its glyph mark")
+local cz = verify.space_view("circum").close_zoom
+if far_mark ~= nil then
+    verify.centre_space("circum", far_mark.x, far_mark.y, cz * 2.0)
+end
+verify.frames(2)
+local near_mark = my_fleet()
+verify.expect(near_mark ~= nil and near_mark.models >= 1,
+    "past close, the fleet draws as its ships' models (" .. tostring(near_mark and near_mark.models) .. ")")
+if near_mark ~= nil then
+    print(string.format("space_depth: close-in fleet %s x%d, %d models, r %.1f at (%.0f,%.0f)",
+        near_mark.hull, near_mark.count, near_mark.models, near_mark.r, near_mark.x, near_mark.y))
+    verify.click(near_mark.x, near_mark.y)
+    verify.frames(3)
+    verify.expect(verify.circum_selected() == near_mark.lead, "a press on the ships' models selects the fleet")
+    verify.mouse(-1, -1)
+    verify.frames(2)
+    local sm = verify.ship_model()
+    print(string.format("space_depth: locator ship model unit %d hull %s ships %d faces %d",
+        sm.unit, sm.hull, sm.ships, sm.faces))
+    verify.expect(sm.unit == near_mark.lead and sm.ships >= 1 and sm.faces >= 6,
+        "the locator stands the selected fleet up as its ships' models")
+    verify.capture("space_depth_circum_ship_models")
+    verify.frames(30)
+    verify.expect(math.abs(verify.ship_model().turn - sm.turn) > 1e-4, "the locator's ship model turns")
+end
+-- Every hull has a model of its own.
+local sigs = verify.ship_hull_models()
+local distinct = true
+for i = 1, #sigs do
+    for j = i + 1, #sigs do
+        if math.abs(sigs[i].signature - sigs[j].signature) < 1e-3 then distinct = false end
+    end
+end
+verify.expect(#sigs == 5 and distinct, "each of the five hulls has its own model")
+verify.clear_selection()
+verify.frames(1)
+
 -- ── Solar ──
 verify.set_space_zoom("circum", 1.0)
 verify.command("ascend")
@@ -108,5 +172,24 @@ print(string.format("space_depth: solar tilt %.1f deg at zoom %.2f, %.1f deg at 
     s1.tilt_deg, s1.zoom, s4.tilt_deg, s4.zoom))
 verify.expect(s4.tilt_deg > s1.tilt_deg + 5, "solar: the camera tilts further as the view zooms in")
 verify.capture("space_depth_solar_close")
+-- BL-1823: the Solar ceiling frames 0.1 AU across, never shallower than the old 20x.
+print(string.format("space_depth: solar zoom ceiling %.2f, close at %.2f", s4.zoom_max, s4.close_zoom))
+verify.expect(s4.zoom_max >= 20 - 1e-3, "solar: the zoom ceiling is at least the old 20x")
+verify.expect(s4.close_zoom < s4.zoom_max, "solar: close lies inside the zoom range")
+local hx, hy = nil, nil
+for _, b in ipairs(s4.bodies) do if b.id == s4.home then hx, hy = b.x, b.y end end
+verify.expect(hx ~= nil, "solar: the home world draws at zoom 4")
+verify.expect(verify.centre_space("solar", hx or 0, hy or 0, s4.zoom_max), "solar: the view centres on the home world")
+verify.frames(2)
+local smax = verify.space_view("solar")
+print(string.format("space_depth: solar home r %.1f at zoom 1, %.1f at the ceiling", home_r(s1), home_r(smax)))
+verify.expect(home_r(smax) > home_r(s1) * 1.5, "solar: the home world grows past close")
+-- BL-1825: past the Solar rung's close framing, the player's fleets draw as models too.
+local solar_models = 0
+for _, f in ipairs(verify.solar_fleets()) do
+    if f.owner == me then solar_models = solar_models + f.models end
+end
+verify.expect(solar_models >= 1, "solar: past close, the player's fleets draw as their ships' models")
+verify.capture("space_depth_solar_ceiling")
 verify.set_space_zoom("solar", 1.0)
 verify.frames(1)

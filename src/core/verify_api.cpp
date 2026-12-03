@@ -91,6 +91,8 @@
 #include "ui/ground_bake.hpp"        // BL-1375: prepare_source, the bake the audit reads
 #include "ui/route_paint.hpp"       // BL-1394: k_route_rail, the one tile-field rung
 #include "ui/station_model.hpp"     // BL-1810: the station model the locator draws
+#include "ui/space_camera.hpp"      // BL-1823: centre_space rebuilds the rung camera
+#include "ui/ship_model.hpp"        // BL-1825: the ship model the locator draws
 #include "world/stance.hpp"
 #include "world/survey_system.hpp"
 #include "world/stockpile_budget.hpp" // BL-1042: the budget this search-less path states
@@ -4789,6 +4791,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["drawn"]    = d.drawn;
         out["zoom"]     = d.zoom;
         out["tilt_deg"] = d.tilt_deg;
+        out["zoom_max"]   = d.zoom_max;   // BL-1823: the wheel's ceiling on this rung
+        out["close_zoom"] = d.close_zoom; // BL-1823: past it, ships draw as models
         out["home"]     = static_cast<unsigned>(m_world.home_body);
         sol::table bodies = lua.create_table();
         int i = 1;
@@ -4815,6 +4819,40 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         if (rung == "solar") m_ui.solar_zoom = z;
         else                 m_ui.circum_zoom = z;
     });
+    // BL-1823 (space zoom closer): a STAGING call, set_space_zoom's sibling - pan a space
+    // rung so the plane point drawn at screen (x, y) comes to the canvas centre, through
+    // the camera the rung last drew with (the camera does not depend on the pan). For a
+    // close capture aimed at a body or fleet the script read from space_view or the fleet
+    // rows. With @p zoom, the rung then takes that zoom with the same point held at the
+    // centre. Writes the pan and zoom and nothing else.
+    v.set_function("centre_space", [this](const std::string& rung, float x, float y,
+                                          sol::optional<float> zoom) -> bool {
+        const bool solar = rung == "solar";
+        const ui_state::space_view_drawn& d = solar ? m_ui.solar_view_drawn : m_ui.circum_view_drawn;
+        if (!d.drawn || !std::isfinite(x) || !std::isfinite(y))
+            return false;
+        ui::space_camera cam;
+        cam.pivot = { d.cx, d.cy };
+        cam.dist  = d.cam_dist;
+        cam.tilt  = d.tilt_deg * 3.14159265f / 180.0f;
+        cam.cos_t = std::cos(cam.tilt);
+        cam.sin_t = std::sin(cam.tilt);
+        ImVec2 flat;
+        if (!cam.unproject({ x, y }, flat))
+            return false;
+        float& px = solar ? m_ui.solar_pan_x : m_ui.circum_pan_x;
+        float& py = solar ? m_ui.solar_pan_y : m_ui.circum_pan_y;
+        float& pz = solar ? m_ui.solar_zoom : m_ui.circum_zoom;
+        const float z_new = zoom && std::isfinite(*zoom) && *zoom > 0.0f ? *zoom : d.zoom;
+        // The plane point's world offset from the view origin (canvas centre + pan),
+        // held at the centre at the new zoom: pan = -offset x zoom.
+        const float wx = (flat.x - (d.cx + px)) / d.zoom;
+        const float wy = (flat.y - (d.cy + py)) / d.zoom;
+        px = -wx * z_new;
+        py = -wy * z_new;
+        pz = z_new;
+        return true;
+    });
     // BL-1810 (station 3D render): the station model as the locator LAST DREW it - the
     // station, the blocks stood up, the faces painted and the model's turn (radians). Only
     // what the tile draws. `select_station` is a selection driver, as select_tile is.
@@ -4826,6 +4864,22 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["blocks"]  = d.blocks;
         out["faces"]   = d.faces;
         out["turn"]    = d.turn;
+        out["kinds"]   = d.kinds; // BL-1826: distinct module kinds drawn as their own models
+        return out;
+    });
+    // BL-1826 (station module models): each fittable module kind's model signature - a
+    // number built from the faces of that kind's model drawn alone at a fixed view - so a
+    // check can show every kind has a shape of its own. Presentation only: no world read.
+    v.set_function("station_module_models", [](sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        sol::table out = lua.create_table();
+        for (int k = 0; k < static_cast<int>(station_fittable_kind_count); ++k)
+        {
+            sol::table row = lua.create_table();
+            row["kind"]      = k;
+            row["signature"] = ui::station_module_signature(k);
+            out[k + 1] = row;
+        }
         return out;
     });
     v.set_function("select_station", [this](unsigned id) -> bool {
@@ -4883,6 +4937,32 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         }
         return out;
     });
+    // BL-1825 (ship 3D models): the ship model as the locator LAST DREW it - the unit, the
+    // lead model's hull, the models stood up, the faces painted and the turn. Only what the
+    // tile draws. `ship_hull_models()`: each hull's model signature, as station_module_models.
+    v.set_function("ship_model", [](sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        const ui::ship_model_drawn& d = ui::ship_model_last();
+        sol::table out = lua.create_table();
+        out["unit"]  = static_cast<unsigned>(d.unit);
+        out["hull"]  = d.hull >= 0 ? std::string(ui::space_hull_label(d.hull)) : std::string();
+        out["ships"] = d.ships;
+        out["faces"] = d.faces;
+        out["turn"]  = d.turn;
+        return out;
+    });
+    v.set_function("ship_hull_models", [](sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        sol::table out = lua.create_table();
+        for (int h = 0; h < static_cast<int>(space_hull_count); ++h)
+        {
+            sol::table row = lua.create_table();
+            row["hull"]      = std::string(ui::space_hull_label(h));
+            row["signature"] = ui::ship_hull_signature(h);
+            out[h + 1] = row;
+        }
+        return out;
+    });
     // BL-1609 (fleet UI): each fleet mark as the Circumplanetary rung LAST DREW it -
     // its lead unit, owner, hull, count, whether it travels, its screen centre and
     // radius, the node it sits at (or is bound for) and, travelling, its share of the
@@ -4903,6 +4983,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             row["r"]          = f.r;
             row["node"]       = f.node;
             row["share"]      = f.share;
+            row["models"]     = f.models; // BL-1825: ships drawn as models (0: the glyph)
             out[i++] = row;
         }
         return out;

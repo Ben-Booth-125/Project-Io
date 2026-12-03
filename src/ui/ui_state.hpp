@@ -2578,6 +2578,7 @@ struct ui_state
         float       x = 0.0f, y = 0.0f, r = 0.0f;
         std::string node;
         float       share = 0.0f;
+        int         models = 0; ///< BL-1825: ships drawn as models (0: the glyph mark).
     };
     std::vector<fleet_drawn> circum_fleets_drawn;
     std::vector<fleet_drawn> solar_fleets_drawn;
@@ -2607,6 +2608,10 @@ struct ui_state
         bool  drawn = false;     ///< Drawn as the primary view last frame.
         float zoom = 1.0f, tilt_deg = 0.0f;
         float cx = 0.0f, cy = 0.0f, min_dim = 1.0f;
+        /// BL-1823: the rung's zoom ceiling, and the zoom past which it is close (ships
+        /// draw as models, BL-1825; the engine bed is heard, BL-1824).
+        float zoom_max = 1.0f, close_zoom = 1.0f;
+        float cam_dist = 1000.0f; ///< The camera's eye distance (a verify centring rebuilds it).
         std::vector<space_body_drawn> bodies;
     };
     space_view_drawn solar_view_drawn;

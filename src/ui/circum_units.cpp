@@ -6,6 +6,7 @@
 #include "hover_card.hpp"
 #include "icons.hpp"
 #include "presentation.hpp"
+#include "ship_model.hpp" // BL-1825: close in, a fleet mark draws as its ships' models
 #include "stat_grid.hpp"  // BL-1794: the fleet card's stat grid
 #include "text_fit.hpp"   // fit_width: the header's back press
 #include "ui_scale.hpp"   // px
@@ -38,10 +39,23 @@ namespace ui {
 
 namespace {
 
-constexpr float k_fleet_r   = 6.5f;  ///< A Solar fleet mark's radius, px (constant at any zoom).
+constexpr float k_fleet_r   = k_solar_fleet_mark_r;  ///< A Solar fleet mark's radius, px (constant at any zoom).
 /// A Circumplanetary fleet mark's radius, px: the rung's mark floor (Ben, 2026-12-02,
 /// space playtest), about twice the Solar mark so its hull glyph reads.
-constexpr float k_circum_fleet_r = 13.0f;
+constexpr float k_circum_fleet_r = k_circum_fleet_mark_r;
+
+/// BL-1825: a mark becomes its group's models (the first three hulls, ascending id).
+void set_model(const world& w, circum_fleet_mark& m, float model_r)
+{
+    if (model_r <= 0.0f)
+        return;
+    const std::vector<int> hulls = space_unit_group_hulls(w, m.lead, 3);
+    m.model  = !hulls.empty();
+    m.hull_n = static_cast<int>(hulls.size());
+    for (int i = 0; i < m.hull_n; ++i)
+        m.hulls[i] = hulls[static_cast<std::size_t>(i)];
+    m.r = model_r;
+}
 constexpr float k_gap       = 4.0f;
 constexpr float k_hit_pad   = 2.0f;
 #define IO_DV "\xE2\x88\x86v" // U+2206, the glyph the space ledger prints for delta-v
@@ -121,7 +135,8 @@ bool space_asset_storm_struck(const world& w, const space_asset& a)
     return false;
 }
 
-std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::vector<circum_node_mark>& nodes)
+std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::vector<circum_node_mark>& nodes,
+                                                    float model_r)
 {
     std::vector<circum_fleet_mark> out;
     if (w.space_units.empty() || nodes.empty())
@@ -169,6 +184,7 @@ std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::v
     {
         const orbital_node n = key.first;
         m.r = k_circum_fleet_r;
+        set_model(w, m, model_r);
         ImVec2 p{};
         if (n.kind == orbital_node_kind::surface)
         {
@@ -203,6 +219,7 @@ std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::v
         m.from = a;
         m.to   = b;
         m.r    = k_circum_fleet_r;
+        set_model(w, m, model_r);
         m.pos  = { a.x + (b.x - a.x) * m.share, a.y + (b.y - a.y) * m.share };
         out.push_back(m);
     }
@@ -210,7 +227,8 @@ std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::v
 }
 
 std::vector<circum_fleet_mark> layout_solar_fleets(const world& w,
-                                                   const std::map<entity_id, std::pair<ImVec2, float>>& bodies)
+                                                   const std::map<entity_id, std::pair<ImVec2, float>>& bodies,
+                                                   float model_r)
 {
     std::vector<circum_fleet_mark> out;
     if (w.space_units.empty())
@@ -257,6 +275,7 @@ std::vector<circum_fleet_mark> layout_solar_fleets(const world& w,
         const float  r = it->second.second;
         float& arc = walked[key.first];
         m.r   = k_fleet_r;
+        set_model(w, m, model_r);
         m.pos = { c.x - r - 4.0f - m.r - arc, c.y - r - 4.0f - m.r };
         arc += 2.0f * m.r + k_gap;
         out.push_back(m);
@@ -270,6 +289,7 @@ std::vector<circum_fleet_mark> layout_solar_fleets(const world& w,
         m.from = a->second.first;
         m.to   = b->second.first;
         m.r    = k_fleet_r;
+        set_model(w, m, model_r);
         m.pos  = { m.from.x + (m.to.x - m.from.x) * m.share, m.from.y + (m.to.y - m.from.y) * m.share };
         out.push_back(m);
     }
@@ -313,13 +333,33 @@ void draw_circum_debris(ImDrawList* dl, const std::vector<circum_debris_mark>& m
 }
 
 void draw_circum_fleets(ImDrawList* dl, const std::vector<circum_fleet_mark>& marks, entity_id hovered,
-                        entity_id selected)
+                        entity_id selected, float elevation_rad)
 {
     for (const circum_fleet_mark& m : marks)
         if (m.in_transit)
             draw_space_transit(dl, m.from, m.to, m.share, palette::nation_colour(m.owner));
     for (const circum_fleet_mark& m : marks)
     {
+        if (m.model)
+        {
+            // BL-1825 (ship 3D models): close in, the mark is its ships. Travelling, they
+            // head along the run; at a node, along a fixed three-quarter heading.
+            const float turn = m.in_transit ? ship_heading_for(m.to.x - m.from.x, m.to.y - m.from.y, elevation_rad)
+                                            : -0.6f;
+            draw_ship_formation(dl, m.hulls, m.hull_n, m.pos, m.r, turn, elevation_rad,
+                                palette::nation_colour(m.owner));
+            if (m.count > 1)
+            {
+                char buf[8];
+                std::snprintf(buf, sizeof buf, "%d", std::min(m.count, 99));
+                const ImVec2 ts = ImGui::CalcTextSize(buf);
+                const ImVec2 p{ m.pos.x + m.r * 0.62f, m.pos.y + m.r * 0.45f };
+                dl->AddRectFilled({ p.x - 1.0f, p.y - 1.0f }, { p.x + ts.x + 1.0f, p.y + ts.y }, IM_COL32(18, 20, 26, 230), 2.0f);
+                dl->AddText(p, IM_COL32(235, 235, 235, 255), buf); // fit-exempt: mark badge sized from its own text
+            }
+            draw_body_highlight(dl, m.pos, m.r + 1.5f, resolve_highlight(m.lead == selected, m.lead == hovered, false));
+            continue;
+        }
         icons::space_fleet_marker(dl, m.pos, m.r, m.hull, palette::nation_colour(m.owner), m.count, m.in_transit);
         draw_body_highlight(dl, m.pos, m.r + 1.5f, resolve_highlight(m.lead == selected, m.lead == hovered, false));
     }

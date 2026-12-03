@@ -76,11 +76,14 @@ make no cue (Ben, 2026-11-22). A trade problem that needs the player reaches the
 Solar canvases a ship's move does not sound as a launch and an arrival. A quiet looped engine
 plays instead — a low unsteady roar with a breath of exhaust hiss, generated live — whose level
 follows **the camera's distance to the nearest of the player's own ships in transit** on the
-rung drawn. The camera stands over the canvas centre at a height of one canvas short edge over
-the zoom, so a ship's distance is `sqrt(lateral² + 1) / zoom` short edges, its lateral offset
-being its drawn distance from the centre over the short edge. The bed is full at 0.6 and nearer,
-silent at 1.6 and beyond, and eases between: closing on a moving ship brings it up, pulling away
-or zooming out lets it go. Silent when no such ship is near, when time is paused, at the menu,
+rung drawn. **It is a close-in sound** (Ben, 2026-12-03, "only when closer to ships"; BL-1824,
+engine sound closer): the camera stands over the canvas centre at a height of one canvas short
+edge over the zoom past the rung's **close** zoom - the zoom past which ships draw as models
+(CIRCUMPLANETARY.md, SOLAR.md) - so a ship's distance is `sqrt(lateral² + 1) x close / zoom`
+short edges, its lateral offset being its drawn distance from the centre over the short edge.
+The bed is full at 0.7 and nearer, silent at 1.0 and beyond, and eases between: a ship centred
+on screen is silent until the view passes the close zoom and full from about 1.4x it; closing on
+a moving ship brings it up, pulling away or zooming out lets it go. Silent when no such ship is near, when time is paused, at the menu,
 and on the Planetary canvas, where a ship's move keeps its launch and arrival. A satellite or
 station launch is not a ship and keeps its cues on every rung. It fades in and out over the
 table's times, sits in the event volume group, and is outside the voice cap and the merge window,

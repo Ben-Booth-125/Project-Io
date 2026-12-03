@@ -1424,9 +1424,9 @@
    "status": "drafted"
   },
   "circumplanetary_space_fleets": {
-   "surface": "Space fleets on the Circumplanetary and Solar rungs: every nation's space units grouped per node and owner into one fleet mark - a kite hull in the owner's colour carrying its hull's mark and a count badge - riding the orbit of the node it holds and advancing along it with the sim date (BL-1795), or, travelling, as a ghost at its destination with the shared dashed segment back to where it set out and a marker at its share of the way; on the Solar rung a body's fleets ring the body. A hover card names owner, hull, count, node, state, propellant and docking; a press selects the fleet's lead. With the player's own ships selected, a right-click on a node (or a body: its low orbit, a Lander's surface) sends them there - the card's move, same ships, same budget check - and a refusal shows as a tooltip at the pointer (BL-1813)",
+   "surface": "Space fleets on the Circumplanetary and Solar rungs: every nation's space units grouped per node and owner into one fleet mark - a kite hull in the owner's colour carrying its hull's mark and a count badge - riding the orbit of the node it holds and advancing along it with the sim date (BL-1795), or, travelling, as a ghost at its destination with the shared dashed segment back to where it set out and a marker at its share of the way; on the Solar rung a body's fleets ring the body. A hover card names owner, hull, count, node, state, propellant and docking; a press selects the fleet's lead. With the player's own ships selected, a right-click on a node (or a body: its low orbit, a Lander's surface) sends them there - the card's move, same ships, same budget check - and a refusal shows as a tooltip at the pointer (BL-1813). Close in (past the rung's close zoom), a fleet mark gives way to its ships' 3D models - the first three of its group in formation, the count as a badge, heading along a move - in the same circle the mark's press takes (BL-1825)",
    "answers": "Whose warships are around this planet, how many, of what kind, and which are on their way somewhere?",
-   "because": "Blockade, bombardment and space battle are all decided at a node by who holds force there (SPACE_FLEETS.md), so the node is where the player must read force. One mark per owner per node keeps a crowded orbit legible while the count badge keeps the size honest; the hull mark separates a frigate screen from a carrier group. A fleet in transit is a threat that has not arrived yet - drawing it on the link with its share answers when it lands. The Solar rung shows the same marks around each body because a fleet bound for another planet is a far-space decision read at that scale.",
+   "because": "Blockade, bombardment and space battle are all decided at a node by who holds force there (SPACE_FLEETS.md), so the node is where the player must read force. One mark per owner per node keeps a crowded orbit legible while the count badge keeps the size honest; the hull mark separates a frigate screen from a carrier group. Close in, the models say the same thing as built objects, so a player who has zoomed to a ship sees the ship, not a symbol for it (Ben, space playtest round four). A fleet in transit is a threat that has not arrived yet - drawing it on the link with its share answers when it lands. The Solar rung shows the same marks around each body because a fleet bound for another planet is a far-space decision read at that scale.",
    "backlog_item": [
     "BL-1609"
    ],
@@ -1717,13 +1717,31 @@
    "status": "drafted"
   },
   "station_locator_model": {
-   "surface": "The selected station drawn in the locator tile as a small turning 3D model: the core a tall block in the owner colour, fitted modules as lower blocks on their slots, empty slots as faint plates, struts and solar wings; a rival station as the same frame with plain outlined modules",
+   "surface": "The selected station drawn in the locator tile as a small turning 3D model: the core an octagonal tower topped in the owner colour, each fitted module its kind's own model with a kind-coloured accent (a dock's port ring, a shipyard's open gantry, a habitat's drum, a fuel depot's tanks - BL-1826), empty slots as faint plates, struts and solar wings; a rival station as the same frame with plain outlined modules",
    "answers": "What does this station look like - how big is it and how much of its grid is built?",
-   "because": "A station has no one tile, so the locator tile sat dark exactly when the player was managing a station (Ben, space playtest round three). The grid in the element already says which slot holds what; the model says the same thing at a glance as a built object, so a half-fitted station reads as half-built, and a rival station reads as large or small without revealing anything the incognito element hides.",
-   "backlog_item": "BL-1810",
+   "because": "A station has no one tile, so the locator tile sat dark exactly when the player was managing a station (Ben, space playtest round three). The grid in the element already says which slot holds what; the model says the same thing at a glance as a built object, so a half-fitted station reads as half-built, and a rival station reads as large or small without revealing anything the incognito element hides. Each module drawn as its own kind (Ben, space playtest round four) lets the player read what the station does - a dock, a yard, a depot - from the model alone.",
+   "backlog_item": [
+    "BL-1810",
+    "BL-1826"
+   ],
    "files": [
     "src/ui/station_model.hpp",
     "src/ui/station_model.cpp",
+    "src/ui/model_kit.cpp",
+    "src/ui/selection_panel.cpp"
+   ],
+   "status": "drafted"
+  },
+  "ship_locator_model": {
+   "surface": "The selected ship or fleet drawn in the locator tile as small turning 3D models of its hulls: a fleet's first three ships in formation, a ship's own card its one ship; each hull its own model (Hauler, Lander, Tug, Frigate, Cruiser) marked in the owner colour, its drive lit",
+   "answers": "What is the thing I have selected in space - what kind of ship, and how many of them?",
+   "because": "A ship has no one tile, so the locator sat dark while the player gave a fleet its orders (Ben, space playtest round four: 'render ships in 3D ... when selected in the bottom left panel'). The fleet card already lists the hulls; the model says the same at a glance as built objects, so a frigate screen and a hauler train read apart before a row is read. It adds nothing a rival's mark does not already show: its hull is on the mark.",
+   "backlog_item": [
+    "BL-1825"
+   ],
+   "files": [
+    "src/ui/ship_model.hpp",
+    "src/ui/ship_model.cpp",
     "src/ui/selection_panel.cpp"
    ],
    "status": "drafted"

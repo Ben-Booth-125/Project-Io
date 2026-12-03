@@ -320,6 +320,18 @@ print(string.format("space_ledger: station model station=%d blocks=%d faces=%d t
     sm.station, sm.blocks, sm.faces, sm.turn))
 check(sm.station == station_id, "the locator draws the selected station's model")
 check(sm.blocks >= 2 and sm.faces >= sm.blocks * 2, "the model stands the core and its fitted modules as blocks")
+-- BL-1826 (station module models): the own station's fitted Power module draws as its
+-- kind's own model, and every fittable kind has a model of its own.
+print(string.format("space_ledger: station model draws %d module kinds as their own models", sm.kinds))
+check(sm.kinds >= 1, "the fitted module draws as its kind's own model")
+local mods = verify.station_module_models()
+local distinct = #mods == 13
+for i = 1, #mods do
+    for j = i + 1, #mods do
+        if math.abs(mods[i].signature - mods[j].signature) < 1e-3 then distinct = false end
+    end
+end
+check(distinct, "each of the thirteen module kinds has a model of its own")
 verify.capture("space_ledger_station_model")
 verify.frames(30)
 local sm2 = verify.station_model()

@@ -738,13 +738,37 @@ module outlines only. Crew, stock and output are never shown.
 map space, perhaps we could use this space for a 3D render of the space station?"*; BL-1810
 (station 3D render)). A station has no one tile, so the bottom-left tile (`LAYOUT.md` § The
 locator) draws the selected station as a small model instead of ground: its grid as low-poly
-blocks on their slots — the core a tall block in the centre slot, its top in the owner's colour;
-each fitted module a lower block; an empty slot a faint plate — struts joining neighbouring
-blocks, and a solar wing off each end of the core's row. It is seen from above at an angle and
+models on their slots — the core an octagonal tower in the centre slot, its top in the owner's
+colour, a mast above; each fitted module its kind's own model; an empty slot a faint plate —
+struts joining neighbouring blocks, and a solar wing of panel cells off each end of the core's row. It is seen from above at an angle and
 **turns slowly**, once a minute, flat-shaded under one light, the nearer faces covering the
 farther. A **rival's** station draws the same model with its modules as plain outlined blocks of
 one height — the module outlines the incognito element already shows, and nothing more. It is a
 view: it takes no input, and the grid in the element's left column stays where a slot is pressed.
+
+**Each module kind has a model of its own** (Ben, 2026-12-03: *"We also need to improve the art on
+the 3D space station, with specific models for each module."*; BL-1826 (station module models)).
+Each is hull metal with one **accent** in its kind's colour (`presentation.hpp`), the part that
+names it at a glance:
+
+| Kind | Model |
+|---|---|
+| Research | A lab block under a stepped violet dome. |
+| Defence | An armoured plinth, a red turret and its barrel. |
+| Power | A reactor stack, amber-capped, between two radiator fins. |
+| Dock | A berth tube out to space, a cyan port ring at its mouth. |
+| Habitation | A drum on its side with a lit window band round its middle. |
+| Life support | A low plant deck with two green tanks. |
+| Fuel depot | Three tall tanks, each with an orange band. |
+| Shipyard | An open yellow gantry — four posts and a top frame — a keel inside. |
+| Microgravity factory | Stepped works and a stack. |
+| Observatory | A pier under a flared white telescope tube. |
+| Comms relay | A mast topped by a wide white dish. |
+| Cargo hold | Stacked brown containers. |
+| Market | A square hall under a teal pyramid canopy. |
+
+A dock's port and a shipyard's bay face **outward**, toward the grid's nearer long edge, since both
+sit on the edge. A rival's station keeps the plain outlined blocks: a module's kind is not shown.
 
 ### The space-unit element
 
@@ -752,6 +776,13 @@ A press on a fleet mark (`../military/SPACE_FLEETS.md`: one nation's units at on
 **lead unit**, the lowest id. A fleet of more than one opens the fleet card, below; a press on one of
 its rows selects that unit instead and opens **that ship's own card**. The hover card stays the shared
 space-unit summary.
+
+**The ship stands in 3D in the locator** (Ben, 2026-12-03: *"we should also render ships in 3D when
+very close, or when selected in the bottom left panel"*; BL-1825 (ship 3D models)), as a station does:
+a ship has no one tile, so the bottom-left tile draws its **hull's model** (RENDERING.md § The space
+rungs in 3D), turning slowly, once a minute. A fleet draws its first three ships, ascending id, in a
+small formation, the lead at the head; a ship's own card, opened from a fleet row, draws that one
+ship. A rival's ship draws the same: its hull is already on its mark. It is a view and takes no input.
 
 **The fleet card is the army group element's frame with an orders column** (Ben, 2026-12-02,
 NR-1282; BL-1794 (fleet selection element)). § The army group element is its model:

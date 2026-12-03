@@ -121,7 +121,7 @@ struct engine_def
     float hiss_g = 0.15f, hiss_lp = 1800.f; ///< the exhaust's top
     float tone_g = 0.12f, tone_f = 42.f;    ///< a low hum under it
     float flutter = 0.18f, flutter_hz = 5.5f; ///< the unsteady burn
-    float near = 0.6f, far = 1.6f;          ///< camera distance (short edges): full at near, silent past far
+    float near = 0.7f, far = 1.0f;          ///< camera distance (short edges over close): full at near, silent past far (BL-1824)
 };
 
 /// The engine bed's running state (device thread only).

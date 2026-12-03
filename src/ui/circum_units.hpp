@@ -57,6 +57,11 @@ struct circum_fleet_mark
     // In transit only: the segment.
     ImVec2    from {0.0f, 0.0f}, to {0.0f, 0.0f};
     float     share = 0.0f;
+    // BL-1825 (ship 3D models): past the rung's close zoom the mark draws as its ships'
+    // models - the first `hull_n` (at most three) of its group, ascending id - not the glyph.
+    bool      model  = false;
+    int       hulls[3] = { 0, 0, 0 };
+    int       hull_n = 0;
 };
 
 /// One node's debris as laid out this frame.
@@ -77,22 +82,33 @@ float space_unit_transit_share(const world& w, const space_unit& u);
 /// in place at a struck node? Pure (the derived storm reads, solar_storm.hpp).
 bool space_asset_storm_struck(const world& w, const space_asset& a);
 
-/// Lay out every fleet at, and every transit between, @p nodes.
-std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::vector<circum_node_mark>& nodes);
+/// Lay out every fleet at, and every transit between, @p nodes. @p model_r > 0 (the rung is
+/// close, BL-1825): each mark is its ships' models in a circle of that radius, px.
+std::vector<circum_fleet_mark> layout_circum_fleets(const world& w, const std::vector<circum_node_mark>& nodes,
+                                                    float model_r = 0.0f);
 
 /// The Solar rung's fleets (SOLAR.md § Space fleets): one mark per nation per
 /// body at the body's upper-left, and a segment for each move between two
 /// bodies. @p bodies maps each drawn body to its screen centre and radius.
 std::vector<circum_fleet_mark> layout_solar_fleets(const world& w,
-                                                   const std::map<entity_id, std::pair<ImVec2, float>>& bodies);
+                                                   const std::map<entity_id, std::pair<ImVec2, float>>& bodies,
+                                                   float model_r = 0.0f);
 
 /// Lay out the debris at @p nodes.
 std::vector<circum_debris_mark> layout_circum_debris(const world& w, const std::vector<circum_node_mark>& nodes);
 
 void draw_circum_debris(ImDrawList* dl, const std::vector<circum_debris_mark>& marks);
-/// Segments first, then marks; @p hovered and @p selected (unit ids) ring theirs.
+/// Segments first, then marks; @p hovered and @p selected (unit ids) ring theirs. A mark
+/// laid out as models (BL-1825) draws its ships seen from @p elevation_rad, the rung
+/// camera's eye above the plane (90 degrees less its tilt).
 void draw_circum_fleets(ImDrawList* dl, const std::vector<circum_fleet_mark>& marks, entity_id hovered,
-                        entity_id selected);
+                        entity_id selected, float elevation_rad = 1.5707963f);
+/// The Circumplanetary mark's radius, px, and the close-in model circle's.
+inline constexpr float k_circum_fleet_mark_r  = 13.0f;
+inline constexpr float k_circum_fleet_model_r = 26.0f;
+/// The Solar mark's radius and its model circle's.
+inline constexpr float k_solar_fleet_mark_r  = 6.5f;
+inline constexpr float k_solar_fleet_model_r = 12.0f;
 
 /// The fleet mark under @p mouse, or −1. Nearest centre wins.
 int hit_circum_fleet(const std::vector<circum_fleet_mark>& marks, ImVec2 mouse);
