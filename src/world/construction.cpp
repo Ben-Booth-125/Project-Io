@@ -776,13 +776,14 @@ construction_result place_road(world& w, const recipe_registry& reg,
     // lands on NEUTRAL ground - a tile no nation owns, in a province no nation holds -
     // claims that tile for the builder, on every body. Read before the lay (the edge's
     // tier before it). Raising a crossing that already reaches the tile claims nothing.
-    // APPLIED TO THE PLAYER'S VERB ONLY: the rival scorer's roads take no claim until Ben
-    // rules on widening its road choice onto neutral ground (a new AI widening is raised,
-    // never assumed - io-standing-rules.md).
+    // THE RULE IS THE SAME FOR EVERY BUILDER (BL-1832 RIVAL_ROAD_CLAIM; Ben 2026-12-03,
+    // NR-1301; AI_OPPONENT.md § 11, rival roads claim neutral ground): a rival nation's
+    // road laid through this verb claims exactly as the player's does. The grant admits
+    // the claim only where the rival scorer's EXISTING reasons put the road; it adds no
+    // reason to go there (no crossing for the claim alone, no planned walk of claims).
     const entity_id claim_nation = owner_home_nation(w, corp);
     entity_id claim_tile = null_entity;
-    if (claim_nation != null_entity && claim_nation == player_nation(w)
-        && road_tier_on_side(tile_it->second, chosen) == 0)
+    if (claim_nation != null_entity && road_tier_on_side(tile_it->second, chosen) == 0)
     {
         const entity_id other = road_edge_neighbour(w, tile, chosen);
         if (other != null_entity && w.tiles.count(other) != 0 && w.tile_controller(other) == null_entity)
