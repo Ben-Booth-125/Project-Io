@@ -3279,6 +3279,22 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             nodes[++k] = e;
         }
         out["node_rows"]   = nodes;
+        // BL-1807 (pad selector): the selector's rows as drawn - each working pad's body
+        // name and boost banked / cap, which is lit, and where - and the body the view
+        // quotes from. What the rows print, nothing else.
+        {
+            sol::table pads = st.create_table();
+            int r = 0;
+            for (const auto& p : m.pad_rows)
+            {
+                sol::table e = st.create_table();
+                e["body"] = static_cast<unsigned>(p.body); e["name"] = p.body_name;
+                e["held"] = p.held; e["cap"] = p.cap; e["chosen"] = p.chosen; e["x"] = p.x; e["y"] = p.y;
+                pads[++r] = e;
+            }
+            out["pad_rows"] = pads;
+            out["pad_body"] = static_cast<unsigned>(m.pad_body);
+        }
         out["launch"]      = press_t(m.launch_press);
         out["launch_cost"] = m.launch_cost;
         sol::table assets = st.create_table();

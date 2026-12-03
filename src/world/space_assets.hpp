@@ -330,14 +330,14 @@ enum class space_launch_result : uint8_t
     rejected_insufficient_treasury,///< The nation's treasury cannot pay the whole cost.
     // ---- BL-1581 / BL-1582, appended ----
     rejected_tech_locked,          ///< Rocketry, the role's key or the core's key is not held.
-    rejected_no_launchpad,         ///< No staffed Launchpad of the nation's on its home body.
+    rejected_no_launchpad,         ///< No staffed Launchpad of the nation's on the launch body (BL-1807: home unless named).
     rejected_no_slot,              ///< The node's slots are all held.
     rejected_no_route,             ///< No orbital path from the home surface reaches the node.
     rejected_shelf,                ///< A satellite move: the home shelf cannot fill its propellant.
     // ---- BL-1599, appended ----
     rejected_blockaded,            ///< The home body is blockaded (space_bombard.hpp): no launch reaches orbit.
     // ---- BL-1637, appended ----
-    rejected_boost,                ///< The home pad holds too little boost for the path.
+    rejected_boost,                ///< The launch pad holds too little boost for the path.
 };
 
 struct space_launch_quote
@@ -395,10 +395,19 @@ inline constexpr float k_pad_boost_max = 1.0e7f;
 /// not `none`) and `none` for every other class. Reads only. Checked in this
 /// order, so each refusal is reachable alone: invalid, nation, body, legality,
 /// technology, launchpad, slot, route, boost, treasury.
+///
+/// BL-1807 (pad selector; ledgers/space.md, the Launch view): @p from_body is the
+/// body whose pad the launch rises from - its pad's boost is spent, the path and the
+/// reach tier run from its surface, its blockade refuses, and its surface (not the
+/// home one) is the node no launch may go to. `null_entity` = the home body, so
+/// every caller that names none launches as before. A body that is not in the world,
+/// or the star, is `rejected_unknown_body`; a body with no staffed pad of the
+/// nation's is `rejected_no_launchpad`.
 space_launch_quote quote_space_launch(const world& w, const space_asset_params& p,
                                       entity_id nation, space_asset_class cls,
                                       orbital_node node,
-                                      space_satellite_role role = space_satellite_role::none);
+                                      space_satellite_role role = space_satellite_role::none,
+                                      entity_id from_body = null_entity);
 
 /// THE VERB. Launch @p cls to @p node for @p nation: the boost leaves the home
 /// pad, the whole cost leaves the treasury. Rejected WHOLE — the world is not
@@ -414,7 +423,8 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
 space_launch_quote launch_space_asset(world& w, const space_asset_params& p,
                                       entity_id nation, space_asset_class cls,
                                       orbital_node node,
-                                      space_satellite_role role = space_satellite_role::none);
+                                      space_satellite_role role = space_satellite_role::none,
+                                      entity_id from_body = null_entity);
 
 /// Outcome of a satellite order (retask / move). Not saved.
 enum class satellite_order_result : uint8_t

@@ -99,6 +99,9 @@ struct space_command
     uint32_t  target      = 0;                   ///< dock: a station; bombard: a building or province id.
     uint8_t   target_kind = 0;                   ///< bombard: a space_bombard_target.
     bool      clear       = false;               ///< bombard: lift the unit's standing order.
+    // ---- BL-1807 (pad selector): the body whose pad a launch / found_station rises
+    // from (its boost spent, its surface the path's start). null = the home body.
+    entity_id from_body   = null_entity;
 };
 
 /// What a command did.

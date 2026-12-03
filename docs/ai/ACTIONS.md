@@ -1130,7 +1130,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_launch` — The Space ledger (nav rail slot 9): ledger.space_launch. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
-**Press.** In-process: apply_space_command({nation, verb=0 launch, cls, role, node_body, node_kind}).
+**Press.** In-process: apply_space_command({nation, verb=0 launch, cls, role, node_body, node_kind, from_body}).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -1138,13 +1138,14 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 | `role` | `uint8 space_satellite_role` | A satellite's role: 1 comms, 2 navigation, 3 observation, 4 survey (its key must be held). 0 for a rover or crewed mission. |
 | `node_body` | `entity_id (body)` | The body whose orbital node is named. Never the star. |
 | `node_kind` | `uint8 orbital_node_kind` | 0 surface, 1 low orbit, 2 high orbit, 3 L1, 4 L2, 5 L4, 6 L5 (an L-point keyed on the pair's smaller body). |
+| `from_body` | `entity_id (body)` | BL-1807 (pad selector): the body whose working pad the launch rises from - its boost is spent, the path and reach run from its surface, its blockade refuses, and its own surface is no destination. Optional: null (0) = the home body. A body not in the world, or the star, is rejected_invalid; a body with no staffed pad of the nation's is refused rejected_no_launchpad. |
 
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
-- The class may go to the node: a satellite any orbital node; a rover a surface node off the home body; a crewed mission that or any orbital node (rejected_illegal_destination).
+- The class may go to the node: a satellite any orbital node; a rover a surface node off the launch body; a crewed mission that or any orbital node (rejected_illegal_destination).
 - A satellite's role key is held (space_role_comms / _navigation / _observation / _survey).
 - A satellite needs a free slot at the node (orbital_slot_capacity; rejected_no_slot).
-- The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on its home body, and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
+- The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on the launch body (from_body, else its home body), and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
 
 **Expected output.** applied: a space asset in transit to the node (arrival after the path's months, never sooner than the old per-reach floor), the goods gone from the home shelf, the cost gone from the treasury. A satellite holds one slot of its node while in transit or in place.
 
@@ -1152,18 +1153,19 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_found_station` — The Space ledger (nav rail slot 9): ledger.space_launch (class Station core). In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
 
-**Press.** In-process: apply_space_command({nation, verb=1 found_station, node_body, node_kind}).
+**Press.** In-process: apply_space_command({nation, verb=1 found_station, node_body, node_kind, from_body}).
 
 | Arg | Type | Meaning |
 |---|---|---|
 | `node_body` | `entity_id (body)` | The body whose orbital node is named. Never the star. |
 | `node_kind` | `uint8 orbital_node_kind` | 0 surface, 1 low orbit, 2 high orbit, 3 L1, 4 L2, 5 L4, 6 L5 (an L-point keyed on the pair's smaller body). |
+| `from_body` | `entity_id (body)` | BL-1807 (pad selector): the body whose working pad the launch rises from - its boost is spent, the path and reach run from its surface, its blockade refuses, and its own surface is no destination. Optional: null (0) = the home body. A body not in the world, or the star, is rejected_invalid; a body with no staffed pad of the nation's is refused rejected_no_launchpad. |
 
 **Valid when:**
 - The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands — each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own, each slot index against the station's grid — and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing.
 - The node is an orbital node (not a surface) with a free slot (the core holds one).
 - The nation holds space_station_core (Rocketry) and its astronaut pool can crew the core (rejected_no_crew).
-- The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on its home body, and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
+- The launch gate (BL-1582, BL-1637): the nation holds Rocketry (space_dispatch), owns a STAFFED Launchpad on the launch body (from_body, else its home body), and that pad has banked the launch's boost (components_lot per class + propellant_per_dv per class x the path's Δv; SPACE_ASSETS.md § Boost); the treasury pays the class's base credits plus the path's thrust credits. Nothing is bought off a shelf at launch: the pad's intake bought the goods as it banked them. Any shortfall refuses the launch whole (rejected_refused, with the launch result: rejected_tech_locked / rejected_no_launchpad / rejected_boost / rejected_insufficient_treasury).
 
 **Expected output.** applied: a station core in transit to the node, opening a 5x3 grid with the core central; its crew leave the pool.
 
@@ -3557,21 +3559,22 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** Move between the five questions the ledger answers.
 
-### `ledger.space_launch` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the boost header ('Boost b / cap  (+r a day)': what the home pad has banked, its cap and its daily intake; 'Boost - no staffed Launchpad on your home body.' without one), the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press.
+### `ledger.space_launch` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the pad selector (BL-1807; drawn when the nation holds two or more working pads), the boost header ('Boost b / cap  (+r a day)': what the chosen pad has banked, its cap and its daily intake; 'Boost - no staffed Launchpad on this body.' without one), the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press.
 
-**Press.** Pick a class (and a role for a satellite), press a destination row, then press Launch.
+**Press.** Pick a pad when the selector shows, pick a class (and a role for a satellite), press a destination row, then press Launch.
 
 | Arg | Type | Meaning |
 |---|---|---|
+| `pad` | `a working Launchpad of the nation's, by its body` | BL-1807 (pad selector; ledgers/space.md § Choosing the pad): with two or more working pads (completed, staffed, not idle), the view heads with one row per pad - '<body> pad - boost b / cap', the home pad first, then ascending body id - and the lit row is the pad the launch rises from. A SELECTOR: re-pressing the lit row does nothing; pressing another switches the origin and clears the chosen destination. Default: the home pad; a chosen pad that stops working falls back to it. One working pad draws no selector. The boost header, the destination rows (their boost, delta-v and days, measured from the chosen pad's surface; that surface is no destination), the quote and the press all follow the chosen pad. |
 | `class` | `Satellite | Station core | Crewed mission | Rover` | The class picker - a selector: re-pressing the active class does nothing. Changing class clears the destination. |
 | `role` | `Comms | Navigation | Observation | Survey` | A satellite's role; a role not researched says so on hover. |
-| `node` | `orbital node` | A destination row: every node the class may go to (space_launch_legal_node), each with its free slots of capacity (a slot-holding class - satellite, station core - lists only nodes with a slot free), the boost a launch there needs (plain when the home pad holds it; greyed with '~n d' when short, its hover 'Needs N boost; the pad holds B - ready in ~n days at full intake'), and the path's thrust cost and days from the home surface. Pressing the chosen row again un-chooses it. |
+| `node` | `orbital node` | A destination row: every node the class may go to (space_launch_legal_node), each with its free slots of capacity (a slot-holding class - satellite, station core - lists only nodes with a slot free), the boost a launch there needs (plain when the chosen pad holds it; greyed with '~n d' when short, its hover 'Needs N boost; the pad holds B - ready in ~n days at full intake'), and the path's thrust cost and days from the chosen pad's surface. Pressing the chosen row again un-chooses it. |
 
 **Valid when:**
 - A destination is chosen (Launch is disabled with 'Choose a destination first.' otherwise).
-- The quote (quote_space_launch; for a station core also quote_found_station) is clear. A refused quote disables Launch and prints the refusal beside it, in the seam's own reasons: not researched (Rocketry or the payload's key), no staffed Launchpad on the home body, every slot at the node held, no path, the home shelf cannot fill the goods, the treasury cannot pay, or for a core not enough astronauts. A pad short of boost refuses with what it holds, what the launch needs and the wait: 'The launchpad holds B of the N boost this launch needs: ready in ~n days at full intake.' (the wait assumes the pad's full daily intake; a short shelf or treasury slows it).
+- The quote (quote_space_launch; for a station core also quote_found_station) is clear. A refused quote disables Launch and prints the refusal beside it, in the seam's own reasons: not researched (Rocketry or the payload's key), no staffed Launchpad on the body it launches from, every slot at the node held, no path, the home shelf cannot fill the goods, the treasury cannot pay, or for a core not enough astronauts. A pad short of boost refuses with what it holds, what the launch needs and the wait: 'The launchpad holds B of the N boost this launch needs: ready in ~n days at full intake.' (the wait assumes the pad's full daily intake; a short shelf or treasury slows it).
 
-**Expected output.** The quote above the press: the whole cost; the boost the launch spends against what the home pad has banked; launch and thrust credits; travel in months and days; for a station core the crew drawn. Launch issues gameplay.space_launch (satellite, crewed mission, rover) or gameplay.space_found_station (station core). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.' or '<verb>: refused - <why>').
+**Expected output.** The quote above the press: the whole cost; the boost the launch spends against what the chosen pad has banked; launch and thrust credits; travel in months and days; for a station core the crew drawn. Launch issues, with from_body = the chosen pad's body, gameplay.space_launch (satellite, crewed mission, rover) or gameplay.space_found_station (station core). The press queues a space_command that app::render sends through apply_space_command (src/world/space_command.hpp) - the same seam an agent's command takes, with its full validation; not a second write path. The seam's answer is the ledger's message line under the tabs ('<verb>: done.' or '<verb>: refused - <why>').
 
 **Reason to select.** Put a satellite, a station core, a crew or a rover into space, knowing its price first.
 

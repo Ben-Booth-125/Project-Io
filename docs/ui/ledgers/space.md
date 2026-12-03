@@ -14,7 +14,7 @@
 
 | View | Question it answers |
 |---|---|
-| **Launch** (default) | What can I launch, to where, and what will it cost? The view heads with the home pad's boost — *Boost b / cap (+r a day)*, banked against the cap and the daily intake. A class picker (satellite with its role, station core, crewed mission, rover), a destination picker listing orbital nodes with their free slots, the boost a launch there needs and the path's thrust cost, and the quote: the boost the launch spends against what the home pad has banked, credits, travel days, crew drawn. Refused launches say why. |
+| **Launch** (default) | What can I launch, to where, and what will it cost? The view heads with the launch pad's boost — *Boost b / cap (+r a day)*, banked against the cap and the daily intake — under the pad selector when the nation holds more than one working pad (§ Choosing the pad). A class picker (satellite with its role, station core, crewed mission, rover), a destination picker listing orbital nodes with their free slots, the boost a launch there needs and the path's thrust cost, and the quote: the boost the launch spends against what the chosen pad has banked, credits, travel days, crew drawn. Refused launches say why. |
 | **Assets** | What do I have up there? One row per satellite, station and mission: class, role, node, state (in transit / active / decaying), upkeep, and whether its node is in comms coverage. |
 | **Stations** | Which stations do I hold? An inventory: a row selects that station, and the Selection element manages it. |
 | **Prospecting** | What have I prospected, and where can I found a base? (Ben, 2026-12-02; BL-1798 (prospecting rework)) |
@@ -30,6 +30,28 @@ as a design question.
 
 **Boost is read where it is spent.** A module fit and an upgrade are launches, so each shows the
 boost it needs against what the home pad holds, greyed with its wait when short.
+
+## Choosing the pad
+
+**Every working pad is a launch site** (Ben, 2026-12-03; BL-1807 (pad selector)). A nation may hold
+Launchpads on several bodies, and boost is banked per pad, so one figure read from the home pad
+does not say what the nation can reach. The Launch view answers "which pad do I launch from?"
+with a **pad selector** at its head: one row per body holding a working pad of the nation's
+(completed, staffed, not idle), the home pad first, each naming its body and its boost banked /
+cap. One working pad needs no choice, so a lone pad draws no selector, only its boost line.
+
+- **The boost line, the destinations and the quote follow the chosen pad.** Its body's surface is
+  where every path starts, so the destination rows' boost, Δv and days are measured from it; its
+  own surface is no destination, as the home surface is not from the home pad; its moons read as
+  moons, and so does the body it circles.
+- **The Launch press launches from the chosen pad.** Its boost is spent, its body's blockade
+  refuses, and the launch leaves its surface (`../../economy/SPACE_ASSETS.md` § Launching). The
+  treasury pays as from any pad.
+- **The selector is a selector** (the toggle rule's exemption): it switches the launch's origin,
+  so re-pressing the lit pad does nothing. Picking another pad clears the chosen destination. The
+  home pad is the default, and a chosen pad that stops working falls back to it.
+- **A module fit and an upgrade stay with the home pad.** They are the station's launches, quoted
+  on the station element, not chosen here.
 
 ## Reading the boost
 
@@ -48,7 +70,7 @@ treasury slows it.
 - **Lens on open.** None. Space has no map field; the Circumplanetary canvas already draws the nodes.
 - **Data sources.** The space-asset store, the station store, the nation's astronaut pool, its
   mapping and prospecting record, the orbital graph (paths, slots), the nation's comms coverage,
-  the home pad's banked boost.
+  each working pad's banked boost.
 - **Toggle / close.** The rail icon toggles the ledger; re-clicking the active tab closes it.
 - **What it leaves elsewhere.** A picked satellite or station's own card is the Selection band's
   (`../SELECTION.md`), and a station is managed there; the ledger is the list, not a second card.

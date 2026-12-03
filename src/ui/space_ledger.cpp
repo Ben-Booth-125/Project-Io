@@ -134,7 +134,7 @@ const char* launch_refusal(space_launch_result r)
         case space_launch_result::rejected_illegal_destination:   return "This class cannot go to that node.";
         case space_launch_result::rejected_insufficient_treasury: return "The treasury cannot pay for it.";
         case space_launch_result::rejected_tech_locked:           return "Not researched yet - Rocketry, or this payload's own technology.";
-        case space_launch_result::rejected_no_launchpad:          return "No staffed Launchpad on your home body.";
+        case space_launch_result::rejected_no_launchpad:          return "No staffed Launchpad of yours on the body it launches from.";
         case space_launch_result::rejected_no_slot:               return "Every slot at that node is held.";
         case space_launch_result::rejected_no_route:              return "No path reaches that node from your home surface.";
         case space_launch_result::rejected_shelf:                 return "The home market's shelf cannot fill the propellant.";
@@ -245,14 +245,46 @@ struct pad_boost
     float     per_day = 0.0f;
 };
 
-pad_boost home_pad_boost(const world& w, const space_asset_params& sp, entity_id nation)
+/// BL-1807: the boost of @p nation's working pad on @p body (no pad: `pad` null).
+pad_boost pad_boost_on(const world& w, const space_asset_params& sp, entity_id nation, entity_id body)
 {
     pad_boost b;
-    b.pad     = space_launch_pad_of(w, nation, space_home_body_of(w, nation));
+    b.pad     = space_launch_pad_of(w, nation, body);
     b.held    = b.pad != null_entity ? space_pad_boost(w, b.pad) : 0.0f;
     b.cap     = std::isfinite(sp.boost_cap) ? std::max(0.0f, sp.boost_cap) : 0.0f;
     b.per_day = std::isfinite(sp.boost_per_day) ? std::max(0.0f, sp.boost_per_day) : 0.0f;
     return b;
+}
+
+pad_boost home_pad_boost(const world& w, const space_asset_params& sp, entity_id nation)
+{
+    return pad_boost_on(w, sp, nation, space_home_body_of(w, nation));
+}
+
+/// BL-1807 (pad selector): every body holding a WORKING pad of @p nation's
+/// (`space_launch_pad_of`), the home body first, then ascending body id.
+std::vector<entity_id> working_pad_bodies(const world& w, entity_id nation)
+{
+    std::vector<entity_id> out;
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end())
+        return out;
+    for (const entity_id bid : nit->second.state_assets)
+    {
+        const auto bit = w.buildings.find(bid);
+        if (bit == w.buildings.end() || bit->second.type != building_type::launchpad)
+            continue;
+        const auto tit = w.tiles.find(bit->second.tile);
+        if (tit == w.tiles.end())
+            continue;
+        const entity_id body = tit->second.body;
+        if (std::find(out.begin(), out.end(), body) == out.end() && space_launch_pad_of(w, nation, body) != null_entity)
+            out.push_back(body);
+    }
+    std::sort(out.begin(), out.end());
+    const entity_id home = space_home_body_of(w, nation);
+    std::stable_partition(out.begin(), out.end(), [home](entity_id b) { return b == home; });
+    return out;
 }
 
 /// Days until the pad holds @p need at the full intake; -1 when it never will
@@ -293,7 +325,7 @@ void draw_boost_header(const pad_boost& b)
 {
     if (b.pad == null_entity)
     {
-        ImGui::TextDisabled("Boost - no staffed Launchpad on your home body.");
+        ImGui::TextDisabled("Boost - no staffed Launchpad on this body.");
         return;
     }
     ImGui::Text("Boost %.0f / %.0f  (+%.1f a day)", static_cast<double>(b.held), static_cast<double>(b.cap),
@@ -371,8 +403,46 @@ std::vector<entity_id> player_stations(const world& w, entity_id nation)
 void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, space_ledger_state& m)
 {
     const space_asset_params sp = seam_params(reg);
-    const entity_id home = space_home_body_of(w, nation);
-    const pad_boost boost = home_pad_boost(w, sp, nation);
+    // BL-1807 (pad selector): the launch rises from the chosen pad's body - the home
+    // body's unless another working pad is picked. Its boost line, the destinations,
+    // their paths and the quote all follow it, and the press names it.
+    const std::vector<entity_id> pads = working_pad_bodies(w, nation);
+    if (m.launch_pad_body != null_entity && std::find(pads.begin(), pads.end(), m.launch_pad_body) == pads.end())
+        m.launch_pad_body = null_entity; // that pad stopped working: back to the home pad
+    // `home` below is the LAUNCH body: the legality table's "home" (its surface is no
+    // destination), the nodes listed first, and every path's start.
+    const entity_id home = m.launch_pad_body != null_entity ? m.launch_pad_body : space_home_body_of(w, nation);
+    m.pad_body = home;
+    if (pads.size() >= 2)
+    {
+        // The selector: a row per working pad, its body and its boost banked / cap. A
+        // SELECTOR (it switches the launch's origin): re-pressing the lit row does nothing.
+        for (const entity_id body : pads)
+        {
+            const pad_boost pb = pad_boost_on(w, sp, nation, body);
+            const auto bit = w.bodies.find(body);
+            space_ledger_state::drawn_pad row;
+            row.body      = body;
+            row.body_name = bit != w.bodies.end() ? bit->second.name : std::string("?");
+            row.held      = pb.held;
+            row.cap       = pb.cap;
+            row.chosen    = body == home;
+            char label[160];
+            std::snprintf(label, sizeof label, "%s pad - boost %.0f / %.0f##pad%u", row.body_name.c_str(),
+                          static_cast<double>(pb.held), static_cast<double>(pb.cap), static_cast<unsigned>(body));
+            if (ImGui::Selectable(label, row.chosen) && !row.chosen)
+            {
+                m.launch_pad_body = body == space_home_body_of(w, nation) ? null_entity : body;
+                m.launch_node_set = false; // a new origin: the destination is chosen afresh
+            }
+            centre_of_last_item(row.x, row.y);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Launch from the Launchpad on %s: its boost is spent, and paths run from its surface.",
+                                  row.body_name.c_str());
+            m.pad_rows.push_back(std::move(row));
+        }
+    }
+    const pad_boost boost = pad_boost_on(w, sp, nation, home);
     draw_boost_header(boost); // BL-1788: what the pad holds and how fast it fills
 
     // The class picker: a SELECTOR — re-pressing the active class does nothing.
@@ -446,13 +516,13 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, s
     int crew = 0;
     if (m.launch_node_set)
     {
-        q = quote_space_launch(w, sp, nation, cls, chosen, role);
+        q = quote_space_launch(w, sp, nation, cls, chosen, role, home);
         reason = q.result == space_launch_result::rejected_boost ? boost_refusal(boost, q.boost)
                                                                  : std::string(launch_refusal(q.result));
         if (cls == space_asset_class::station_core)
         {
             crew = reg.stations().core_crew_needed;
-            const station_op op = quote_found_station(w, sp, reg.stations(), nation, chosen);
+            const station_op op = quote_found_station(w, sp, reg.stations(), nation, chosen, home);
             if (op.result != station_result::ok && op.result != station_result::rejected_launch)
                 reason = station_refusal(op.result);
         }
@@ -464,6 +534,7 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, s
         c.nation    = nation;
         c.node_body = chosen.body;
         c.node_kind = static_cast<uint8_t>(chosen.kind);
+        c.from_body = home; // BL-1807: the chosen pad's body
         if (cls == space_asset_class::station_core)
             c.verb = static_cast<uint8_t>(space_verb::found_station);
         else
@@ -1524,6 +1595,8 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
     m.class_presses.clear();
     m.role_presses.clear();
     m.node_rows.clear();
+    m.pad_rows.clear(); // BL-1807
+    m.pad_body = null_entity;
     m.launch_press = {};
     m.launch_cost  = 0.0f;
     m.asset_rows.clear();

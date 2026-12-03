@@ -114,7 +114,7 @@ space_command_outcome execute(world& w, const recipe_registry& reg, const space_
         {
             const space_launch_quote q =
                 launch_space_asset(w, sp, c.nation, static_cast<space_asset_class>(c.cls), node_of(c),
-                                   static_cast<space_satellite_role>(c.role));
+                                   static_cast<space_satellite_role>(c.role), c.from_body);
             space_command_outcome o;
             o.launch = q.result;
             o.asset  = q.asset;
@@ -123,7 +123,7 @@ space_command_outcome execute(world& w, const recipe_registry& reg, const space_
             return o;
         }
         case space_verb::found_station:
-            return from_station(found_station(w, sp, stp, c.nation, node_of(c)));
+            return from_station(found_station(w, sp, stp, c.nation, node_of(c), c.from_body));
         case space_verb::fit_module:
             return from_station(fit_station_module(w, sp, stp, c.nation, c.subject, c.slot,
                                                    static_cast<station_module_kind>(c.module)));
@@ -257,17 +257,25 @@ space_command_result validate_space_command(const world& w, const space_command&
             return space_command_result::rejected_not_owner;
         return space_command_result::applied;
     };
+    // BL-1807: a named launch body must be a body of the world and not the star.
+    // Whether the nation holds a pad there is the verb's refusal, not a field breach.
+    const auto from_ok = [&]() {
+        if (c.from_body == null_entity)
+            return true;
+        const auto it = w.bodies.find(c.from_body);
+        return it != w.bodies.end() && it->second.type != body_type::star;
+    };
 
     switch (static_cast<space_verb>(c.verb))
     {
         case space_verb::launch:
             // Station classes go through found_station / fit_module, never here.
             if (c.cls > static_cast<uint8_t>(space_asset_class::crewed_mission)
-                || c.role >= space_satellite_role_count || !node_ok(w, c))
+                || c.role >= space_satellite_role_count || !node_ok(w, c) || !from_ok())
                 return space_command_result::rejected_invalid;
             return space_command_result::applied;
         case space_verb::found_station:
-            return node_ok(w, c) ? space_command_result::applied : space_command_result::rejected_invalid;
+            return node_ok(w, c) && from_ok() ? space_command_result::applied : space_command_result::rejected_invalid;
         case space_verb::fit_module:
         {
             const space_command_result r = station_check();

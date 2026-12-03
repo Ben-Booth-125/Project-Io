@@ -731,6 +731,10 @@ struct space_ledger_state
     entity_id launch_body = null_entity;
     int       launch_kind = 1;
     bool      launch_node_set = false;
+    /// BL-1807 (pad selector): the body whose pad the launch rises from; null = the
+    /// home body's pad. A SELECTOR (it switches the launch's origin, exempt from the
+    /// toggle rule); it falls back to home when that body holds no working pad.
+    entity_id launch_pad_body = null_entity;
 
     // ── Assets ───────────────────────────────────────────────────────────────
     /// The satellite row expanded in place (its Retask presses); null = none.
@@ -784,6 +788,19 @@ struct space_ledger_state
         bool  chosen = false;
     };
     std::vector<drawn_node> node_rows;
+    /// BL-1807: the pad selector's rows, one per body holding a working pad of the
+    /// nation's (home first, then ascending body id). Drawn only when there are two
+    /// or more; `pad_body` is the origin the Launch view quotes from either way.
+    struct drawn_pad
+    {
+        entity_id   body = null_entity;
+        std::string body_name;
+        float held = 0.0f, cap = 0.0f;
+        bool  chosen = false;
+        float x = -1.0f, y = -1.0f;
+    };
+    std::vector<drawn_pad> pad_rows;
+    entity_id pad_body = null_entity;
     drawn_press launch_press;               ///< The Launch press; reason = the quote's refusal.
     float       launch_cost = 0.0f;         ///< The quote's whole cost (credits).
     struct drawn_asset
