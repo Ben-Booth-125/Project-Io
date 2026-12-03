@@ -96,8 +96,8 @@ Three presets, chosen for performance, longevity and realism together:
 | Preset | Bodies | Landable | What it adds over the one before |
 |---|---|---|---|
 | **Compact** | 5 | 4 | The reference system: star, an inner rock, the homeworld, its moon, the belt's notable asteroids. |
-| **Standard** *(default)* | ~12 | ~10 | A cold outer rock and its small moon; the belt carries three notable asteroids; one **gas giant** with two landable moons. |
-| **Expansive** | ~18 | ~15 | A second gas giant with three moons, an ice giant with one moon, five notable asteroids. |
+| **Standard** *(default)* | 12 | 10 | A cold outer rock and its small moon; the belt carries three notable asteroids; one **gas giant** with two landable moons. |
+| **Expansive** | 20 | 16 | A second gas giant with three moons, an ice giant with one moon, two more notable asteroids. |
 
 - **Composition comes from the seed.** The preset fixes the count of each body class; the seed
   rolls each body's orbit, size, archetype and chemistry through the chain (S1–S8) like any other
@@ -106,7 +106,7 @@ Three presets, chosen for performance, longevity and realism together:
   are the landable ground. This is what makes Standard and Expansive affordable.
 - **Every new grid is smaller than the homeworld's.** A rock beyond the homeworld is at most about
   half its tiles, a giant's moon at most about a third, an asteroid the size the belt's are now.
-  Standard adds about 60k tiles, Expansive about 110k; the homeworld stays the one living world
+  Standard adds about 31k tiles to the reference system's ~51k, Expansive about 64k; the homeworld stays the one living world
   (§ S8) and the largest ground.
 - **Order follows S0.** Rocks sit inside the ice line, giants beyond it, the belt between; moons
   orbit their parent. Bodies are placed in orbit order and named from the seeded banks.

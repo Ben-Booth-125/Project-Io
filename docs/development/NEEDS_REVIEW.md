@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*154 entries — 84 open, 70 resolved.*
+*158 entries — 88 open, 70 resolved.*
 
 ---
 
@@ -925,6 +925,34 @@ BL-1794 (fleet selection element): a space fleet is one owner's units at one nod
 BL-1798 (prospecting rework) applied 'bases only on surveyed ground' to rival nations too (nation_ai.cpp's site filter). Rival bases therefore land later than before.
 
 **Why it matters.** The same rule for everyone is the default, but it slows the rivals' space expansion; overturn to let rivals skip it.
+
+### NR-1293 — Expansive is 20 bodies and +64k tiles, not the estimated ~18 and +110k
+*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+The size caps (outer rock <= half home, giant moon <= a third) give Standard 12 bodies / +31k tiles and Expansive 20 / 16 landable / +64k. PLANETOLOGY.md's table now states the measured figures. Gen time at seed 0 (machine loaded): Compact ~14.6 s, Standard ~15.4 s, Expansive ~16.0 s.
+
+**Why it matters.** If you want Expansive to feel bigger, the lever is the caps (larger moons) rather than more bodies; costs bake and generation time.
+
+### NR-1294 — Code-built worlds default to Compact; only the New Game menu defaults to Standard
+*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+world_params::body_count became system_size (same save slot, 0/1/2; other values refused). Harnesses and goldens build Compact; scripts that press New Game build Standard.
+
+**Why it matters.** Keeps every digest and golden stable; overturn if harnesses should exercise Standard by default.
+
+### NR-1295 — Off-world provinces: seed spacing 5, target 22, cap 44 on every non-home body
+*decision · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+BL-1821 (off-world province size): measured off-world mean 26.5 vs home 27.0 (6 seeds 26.4 vs 25.6). The moon goes from 443 to 148 provinces. province_partition_harness rows P5a, P5a2, D1, D1a rewritten from the old small-province band. Old saves keep their own partition; prospected ids not in a loaded partition are dropped, not remapped.
+
+**Why it matters.** A contract change on a harness: rows asserted the old band.
+
+### NR-1296 — Gas and ice giants: two body types with no grid, and a system_composition module
+*novel-work · raised 2026-12-03 · from sprint 70, BL-1822 (solar system size) lane, 2026-12-03*
+
+Giants run no planetology chain, roll only orbit and mass (gas 60-320, ice 12-18 Earth masses), carry 24 low-orbit and 4 high-orbit slots, have no surface node (launch, move and descend refuse: 'has no surface: a giant is orbit-only'). No doc owned a gridless body before; PLANETOLOGY.md § The system's size and SPACE_ASSETS.md now do.
+
+**Why it matters.** New scope: giants are orbit-only places; anything later that wants giant mining (atmospheric skimming) is new design.
 
 ---
 
