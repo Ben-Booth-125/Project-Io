@@ -91,6 +91,10 @@ enum class overlay_mode
     // paints each nation's whole territory; the border band stays the plain
     // map's chrome. See LENSES.md § The Nations lens.
     nations,       ///< Each nation-owned tile filled in its nation's identity colour. BL-1323.
+    // The Survey lens (BL-1808, Ben 2026-12-03) is a space-rung lens, appended for
+    // the same save reason: each body washed by the player's mapped and prospected
+    // shares. See LENSES.md § Survey lens.
+    survey,        ///< Space rungs: each body's mapped and prospected shares for the player. BL-1808.
     count,         ///< Sentinel — keep last. The lens-cycle wrap (canvas_command.cpp) derives its modulus from this, so a new lens above is reachable without touching a hand-kept count.
 };
 

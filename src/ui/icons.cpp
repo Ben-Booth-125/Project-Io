@@ -1600,6 +1600,27 @@ void supply_routes(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
     }
 }
 
+void survey_lens(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
+{
+    // A part-known body: the rim, and three quarters of the disc filled from
+    // 12 o'clock clockwise (two convex quarter-turn pieces plus one), the lens's
+    // own mapped-share wash. The open quarter is the load-bearing part.
+    constexpr float k_pi = 3.14159265359f;
+    const float rr = r * 0.92f;
+    // Each piece runs a little past the next one's start, so the anti-aliased
+    // edges overlap rather than leaving a hairline seam at strip size.
+    constexpr float k_overlap = 0.08f;
+    for (int q = 0; q < 3; ++q)
+    {
+        const float a0 = -k_pi * 0.5f + static_cast<float>(q) * k_pi * 0.5f;
+        const float a1 = a0 + k_pi * 0.5f + (q < 2 ? k_overlap : 0.0f);
+        dl->PathLineTo(centre);
+        dl->PathArcTo(centre, rr, a0, a1, 8);
+        dl->PathFillConvex(colour);
+    }
+    dl->AddCircle(centre, rr, colour, 0, std::max(1.5f, r * 0.16f));
+}
+
 void trade_flow(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
 {
     // ⇄ — upper arrow right, lower arrow left, solid heads. The heads are the

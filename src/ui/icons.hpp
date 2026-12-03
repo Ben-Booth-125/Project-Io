@@ -345,6 +345,18 @@ void reach(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
 /// @param colour Stroke of the edges and fill of the nodes.
 void supply_routes(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
 
+/// Draw the **Survey** lens glyph (BL-1808, space lens roster) — a **part-known
+/// body**: an outlined disc with three quarters of it filled from 12 o'clock, the
+/// lens's own mapped-share wash in miniature. Distinct from `survey_badge` (a
+/// magnifier, the per-body survey-in-progress mark) and from every strip glyph by
+/// being a round disc with a bite out of it.
+///
+/// @param dl     Draw list to render into.
+/// @param centre Glyph centre, screen pixels.
+/// @param r      Half-extent of the glyph, screen pixels.
+/// @param colour Fill of the known share and stroke of the rim.
+void survey_lens(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
+
 /// Draw the **Trade flow** lens glyph (BL-1225) — an **exchange mark** (⇄): an
 /// upper arrow pointing right and a lower arrow pointing left, each with a solid
 /// head. The lens draws market-to-market arrows of the player's shipments, so the
