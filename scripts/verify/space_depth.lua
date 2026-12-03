@@ -50,6 +50,24 @@ print(string.format("space_depth: circum tilt %.1f deg at zoom %.2f, %.1f deg at
 verify.expect(c3.tilt_deg > c1.tilt_deg + 5, "circum: the camera tilts further as the view zooms in")
 verify.capture("space_depth_circum_close")
 
+-- BL-1823 (space zoom closer): the wheel's ceiling is zoom 16 or deeper, and the
+-- anchor keeps growing to it (the square root of the zoom, up to 4x).
+print(string.format("space_depth: circum zoom ceiling %.2f, close at %.2f", c3.zoom_max, c3.close_zoom))
+verify.expect(c3.zoom_max >= 16 - 1e-3, "circum: the zoom ceiling is at least 16")
+verify.expect(c3.close_zoom > 1 and c3.close_zoom < c3.zoom_max, "circum: close lies inside the zoom range")
+local function home_r(v)
+    for _, b in ipairs(v.bodies) do if b.id == v.home then return b.r end end
+    return 0
+end
+verify.set_space_zoom("circum", c3.zoom_max)
+verify.frames(2)
+local cmax = verify.space_view("circum")
+print(string.format("space_depth: circum home r %.1f at zoom 1, %.1f at the ceiling (zoom %.2f, tilt %.1f)",
+    home_r(c1), home_r(cmax), cmax.zoom, cmax.tilt_deg))
+verify.expect(home_r(cmax) > home_r(c1) * 2.5, "circum: the home world grows toward the ceiling")
+verify.expect(math.abs(cmax.tilt_deg - 50) < 0.5, "circum: the ceiling holds the steepest tilt")
+verify.capture("space_depth_circum_ceiling")
+
 verify.set_space_zoom("circum", 0.3)
 verify.frames(2)
 local c0 = verify.space_view("circum")
@@ -108,5 +126,18 @@ print(string.format("space_depth: solar tilt %.1f deg at zoom %.2f, %.1f deg at 
     s1.tilt_deg, s1.zoom, s4.tilt_deg, s4.zoom))
 verify.expect(s4.tilt_deg > s1.tilt_deg + 5, "solar: the camera tilts further as the view zooms in")
 verify.capture("space_depth_solar_close")
+-- BL-1823: the Solar ceiling frames 0.1 AU across, never shallower than the old 20x.
+print(string.format("space_depth: solar zoom ceiling %.2f, close at %.2f", s4.zoom_max, s4.close_zoom))
+verify.expect(s4.zoom_max >= 20 - 1e-3, "solar: the zoom ceiling is at least the old 20x")
+verify.expect(s4.close_zoom < s4.zoom_max, "solar: close lies inside the zoom range")
+local hx, hy = nil, nil
+for _, b in ipairs(s4.bodies) do if b.id == s4.home then hx, hy = b.x, b.y end end
+verify.expect(hx ~= nil, "solar: the home world draws at zoom 4")
+verify.expect(verify.centre_space("solar", hx or 0, hy or 0, s4.zoom_max), "solar: the view centres on the home world")
+verify.frames(2)
+local smax = verify.space_view("solar")
+print(string.format("space_depth: solar home r %.1f at zoom 1, %.1f at the ceiling", home_r(s1), home_r(smax)))
+verify.expect(home_r(smax) > home_r(s1) * 1.5, "solar: the home world grows past close")
+verify.capture("space_depth_solar_ceiling")
 verify.set_space_zoom("solar", 1.0)
 verify.frames(1)

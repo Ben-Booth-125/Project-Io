@@ -65,7 +65,7 @@ name). If `active_body` is unknown, the canvas shows a "No body selected" notice
 |---|---|
 | Background | Near-black, a touch warmer than the Solar screen: `(10, 12, 22)` |
 | The camera | The rung is drawn through **one perspective camera** over the orbital plane, its **tilt following zoom**: straight down at zoom 0.35 and wider, 50° from straight down at zoom 2.8 and closer ([RENDERING.md](RENDERING.md) § The space rungs in 3D). Rings and orbits draw as their projected outlines; bodies and every mark stand upright at their projected centres; every hit test measures against what was drawn. |
-| Anchor planet | A **rendered globe** at the centre (RENDERING.md § The space rungs in 3D): its own surface, lit from the star along the anchor's line to it, **turning once a game day**; sized from the body style for its type, enlarged relative to its solar-view size so the local view reads as "zoomed in", and growing with the square root of the zoom up to 2.5x. Its **brightness is the player's prospected share** of its provinces, `0.25 + 0.75 x share` (the home world full). |
+| Anchor planet | A **rendered globe** at the centre (RENDERING.md § The space rungs in 3D): its own surface, lit from the star along the anchor's line to it, **turning once a game day**; sized from the body style for its type, enlarged relative to its solar-view size so the local view reads as "zoomed in", and growing with the square root of the zoom up to 4x, reached at the zoom ceiling. Its **brightness is the player's prospected share** of its provinces, `0.25 + 0.75 x share` (the home world full). |
 | Moon | A rendered globe at its orbital position, turning and lit the same way, at the same brightness rule; the shared moon style sizes it. The nearer of two overlapping bodies covers the farther. |
 | Orbital rings | Thin projected outline at each moon's `orbital_radius_au` from the anchor. Colour `(38, 42, 52)` — structural only. |
 | Body label | Anchor and moon names in the small default font, below each circle. White. |
@@ -126,6 +126,11 @@ of them. What is particular to this rung:
   with a small floor, so a **moonless** planet still frames sensibly rather than
   dividing by nothing (§ Coordinate mapping). This rung's pan/zoom lives in
   `circum_zoom` and `circum_pan_x/y` (`ui_state`).
+- **The view comes close** (Ben, 2026-12-03; BL-1823, space zoom closer): the wheel's
+  ceiling is zoom 16 - or the ~0.3 AU framing, `max_moon_au / 0.15`, where that is deeper -
+  so the player can sit beside a ship on the anchor's low orbit. Zoom 4 and closer is
+  **close**: a fleet mark gives way to its ships' models (RENDERING.md § The space rungs in
+  3D) and the engine bed is heard (SOUND.md § The engine bed).
 
 ---
 

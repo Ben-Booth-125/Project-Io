@@ -119,6 +119,12 @@ them. What is particular to this rung:
   radius into account so the whole band fits. Positions and orbital rings scale
   with zoom. This rung's pan/zoom lives in `solar_zoom` and `solar_pan_x/y`
   (`ui_state`).
+- **The view comes close** (Ben, 2026-12-03; BL-1823, space zoom closer): the wheel's
+  ceiling frames **0.1 AU** across the canvas's short edge (never less deep than 20x the
+  auto-fit). A framing of **1 AU** across and closer is **close**: each body grows with the
+  square root of the zoom over that point, up to 3x; a fleet mark gives way to
+  its ships' models (RENDERING.md § The space rungs in 3D) and the engine bed is heard
+  (SOUND.md § The engine bed).
 
 ---
 

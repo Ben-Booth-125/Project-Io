@@ -48,6 +48,27 @@ inline constexpr float k_space_tilt_zoom_lo = 0.35f;
 inline constexpr float k_space_tilt_zoom_hi = 2.8f;
 inline constexpr float k_space_fov_deg      = 35.0f;
 
+/// BL-1823 (space zoom closer; Ben, 2026-12-03): how close each rung lets the view come,
+/// and the zoom past which it is CLOSE - where a fleet mark gives way to its ships' models
+/// (BL-1825), bodies keep growing and the engine bed is heard (BL-1824).
+///
+/// Circumplanetary: the ceiling is zoom 16 (or the old 0.3 AU framing, max_moon_au / 0.15,
+/// where that is deeper); close is zoom 4. A body grows with the square root of the zoom up
+/// to 4x - reached at the ceiling.
+inline constexpr float k_circum_zoom_ceiling = 16.0f;
+inline constexpr float k_circum_close_zoom   = 4.0f;
+inline constexpr float k_circum_grow_max     = 4.0f;
+float circum_zoom_max(float max_moon_au);
+/// Solar: the ceiling frames 0.1 AU across the canvas's short edge (at least the old 20x),
+/// close frames 1 AU. Zoom 1 fits the outermost orbit at 0.45 of the short edge, so a short
+/// edge spans max_radius_au / (0.45 x zoom) AU. Past close a body grows with the square root
+/// of the zoom over close, up to 3x - reached near the ceiling.
+inline constexpr float k_solar_ceiling_span_au = 0.1f;
+inline constexpr float k_solar_close_span_au   = 1.0f;
+inline constexpr float k_solar_grow_max        = 3.0f;
+float solar_zoom_max(float max_radius_au);
+float solar_close_zoom(float max_radius_au);
+
 /// The camera for a canvas region at rung zoom @p zoom. @p flat (the minimap inset) looks
 /// straight down whatever the zoom.
 space_camera make_space_camera(ImVec2 origin, ImVec2 size, float zoom, bool flat);

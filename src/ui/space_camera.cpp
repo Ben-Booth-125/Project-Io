@@ -59,6 +59,21 @@ float space_tilt_deg_for_zoom(float zoom)
     return k_space_tilt_max_deg * k * k * (3.0f - 2.0f * k);
 }
 
+float circum_zoom_max(float max_moon_au)
+{
+    return std::max(k_circum_zoom_ceiling, max_moon_au / 0.15f);
+}
+
+float solar_zoom_max(float max_radius_au)
+{
+    return std::max(20.0f, max_radius_au / (0.45f * k_solar_ceiling_span_au));
+}
+
+float solar_close_zoom(float max_radius_au)
+{
+    return std::max(1.0f, max_radius_au / (0.45f * k_solar_close_span_au));
+}
+
 space_camera make_space_camera(ImVec2 origin, ImVec2 size, float zoom, bool flat)
 {
     space_camera c;

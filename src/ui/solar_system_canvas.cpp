@@ -74,11 +74,13 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
     // below applies pan and zoom on top of this.
     const float scale = (min_dim * 0.45f) / max_radius_au;
 
-    // Zoom bounds shared by the scale/zoom slider and the scroll-wheel handler so
-    // both agree on the range. The minimum frames at most 50 AU; the maximum is
-    // the 20x cap. Defined once here in terms of the auto-fit reference radius.
-    const float zoom_min = std::max(0.2f, max_radius_au / 50.0f);
-    const float zoom_max = 20.0f;
+    // Zoom bounds for the scroll-wheel handler. The minimum frames at most 50 AU.
+    // BL-1823 (space zoom closer; Ben, 2026-12-03): the maximum frames 0.1 AU across
+    // the short edge (at least the old 20x), and past CLOSE (1 AU across) a body grows
+    // with the square root of the zoom over close, up to 3x (space_camera.hpp).
+    const float zoom_min   = std::max(0.2f, max_radius_au / 50.0f);
+    const float zoom_max   = solar_zoom_max(max_radius_au);
+    const float close_zoom = solar_close_zoom(max_radius_au);
 
     // --- View transform: pan and zoom -------------------------------------
     // Applied only when this canvas is the primary view; the minimap always
@@ -118,9 +120,10 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
     const space_camera cam = make_space_camera(origin, size, zoom, !apply_view);
     auto flat_of   = [&](entity_id id) -> ImVec2 { return to_screen(body_world(id, body_world)); };
     auto screen_of = [&](entity_id id) -> ImVec2 { return cam.to_screen(flat_of(id)); };
+    const float grow = apply_view ? std::clamp(std::sqrt(zoom / close_zoom), 1.0f, k_solar_grow_max) : 1.0f;
     auto drawn_r   = [&](entity_id id) -> float {
         const float base = std::max(2.0f, style_for(w.bodies.at(id).type).base_radius * element_scale);
-        return base * cam.scale_at(flat_of(id));
+        return base * grow * cam.scale_at(flat_of(id));
     };
 
     // Orbital rings first, so bodies and labels draw on top of them. Star-orbit
@@ -275,6 +278,9 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         state.solar_view_drawn.cx       = cam.pivot.x;
         state.solar_view_drawn.cy       = cam.pivot.y;
         state.solar_view_drawn.min_dim  = min_dim;
+        state.solar_view_drawn.zoom_max = zoom_max;
+        state.solar_view_drawn.cam_dist = cam.dist;
+        state.solar_view_drawn.close_zoom = close_zoom;
     }
 
     for (entity_id id : depth_order)
@@ -560,7 +566,7 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
 
         if (io.MouseWheel != 0.0f)
         {
-            // Same bounds as the zoom slider (min frames 50 AU; max is the 20x cap).
+            // Min frames 50 AU; max frames 0.1 AU across (BL-1823).
             const float new_zoom = std::clamp(zoom * std::pow(1.1f, io.MouseWheel), zoom_min, zoom_max);
             // World point under the cursor, kept under it across the zoom change and the
             // tilt the new zoom brings (the camera does not depend on the pan).

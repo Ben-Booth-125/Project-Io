@@ -1134,8 +1134,13 @@ each rung draws; this section holds the mechanism both share.
   the giants, with no ground to prospect, draw full. On Solar this rule, not the activity fog,
   sets how bright a body draws; the fog keeps its badge and dims the label (DISCOVERY.md).
 - **A rendered body grows a little as the view closes on it** on Circumplanetary - the square
-  root of the zoom, up to 2.5x - so the closest zooms show a world, not a dot; its node rings
-  clear it as before.
+  root of the zoom, up to 4x at the rung's ceiling - so the closest zooms show a world, not a
+  dot; its node rings clear it as before. On Solar a body grows only past the rung's close
+  framing, up to 3x (SOLAR.md § Interaction).
+- **Each rung lets the view come close** (Ben, 2026-12-03; BL-1823, space zoom closer):
+  Circumplanetary to zoom 16, Solar to a 0.1 AU framing. The tilt curve is unchanged, so every
+  zoom past 2.8 holds the steepest 50°. Each rung names a **close** zoom (Circumplanetary 4,
+  Solar a 1 AU framing) past which ships draw as models and the engine bed is heard.
 - **How it is drawn.** Each globe is shaded into a small texture per body (its size the drawn
   diameter, at most 256 px), re-shaded only when its size, turn, light or brightness has moved;
   the camera is plain arithmetic. Both run on any renderer, so `--verify` captures exactly what
