@@ -4742,6 +4742,30 @@
     "src/ui/space_ledger.cpp"
    ],
    "design": "Found by BL-1799 (space design canvas): military.md names three doors onto the canvas; the Recruit Space rows and the Design tab are wired, the pad card and the station element are not. ui::toggle_space_designer(ui_state&, int hull) is ready."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-02",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (sprint 70 lanes, 2026-12-02)",
+   "category": "Economy",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/economy/SPACE_ASSETS.md",
+   "id": "BL-1806",
+   "short_name": "SPACE_HARNESS_DEBT",
+   "difficulty": 2,
+   "title": "Seven space harness rows have failed since before sprint 70: moon labour starves the Electrolysis Plant, debris and moon-front rows",
+   "files": [
+    "tools/verify/propellant_loop_harness.cpp",
+    "tools/verify/debris_harness.cpp",
+    "tools/verify/war_bodies_harness.cpp"
+   ],
+   "design": "Found 2026-12-02 by the sprint 70 harness triage; each fails identically at eee7814f7 (before sprint 70). propellant_loop E2, R1: the moon's Electrolysis Plant gets no labour (labour contention 0.2, a base centre of 4 people, the ice extractor takes the share), so no propellant is made and the refuel finds an empty shelf - looks like a real economy issue for any moon base. debris D5a, D5b, D6, D7a: probably quarterly figures read on the monthly tick (BL-1642), unconfirmed. war_bodies W6p: the moon front's push occupies 0 of the rival's moon tiles in 3 days, unexamined. WORK: class each as stale premise or real bug; fix the bug, re-aim the premise; never loosen a tolerance."
   }
  ]
 }
