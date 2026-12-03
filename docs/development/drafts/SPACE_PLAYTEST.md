@@ -45,7 +45,8 @@ It is a Compact world: the save script builds through code, not the New Game men
 10. Press a single ship's name: its card now has the fleet card's frame (BL-1811, ship card like
     fleet).
 11. The Frigate's card shows its ordnance. Military → Recruit → Space → **Raise**: it should go
-    now (BL-1818, frigate ordnance).
+    now (BL-1818, frigate ordnance). Only hulls with a saved design raise; the others say "No saved
+    design: open the design canvas".
 
 ## D — Space ledger and designer
 
@@ -60,7 +61,8 @@ It is a Compact world: the save script builds through code, not the New Game men
 
 15. Space lens strips now carry only **Supply routes** and **Survey** (BL-1808, space lens roster).
     Convoys and lanes draw only under Supply routes.
-16. The moon now has **148 provinces**, sized like home's (BL-1821, off-world province size).
+16. The moon now has **148 provinces**, sized like home's (BL-1821, off-world province size). The
+    save's two Landers and one Survey satellite prospected **36 of them** in the year (3 a month).
 17. Prospecting: a province a month per prospector, +1 per Survey satellite at the body, drawn at
     random (BL-1820, prospecting pace).
 18. Found base: Confirm now sits **above** the site list (NR-1308). Try to found a third base: it is
