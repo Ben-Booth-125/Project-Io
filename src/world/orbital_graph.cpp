@@ -104,8 +104,13 @@ void add_link(std::vector<orbital_link>& out, orbital_node x, orbital_node y,
 
 bool orbital_node_valid(const world& w, orbital_node n)
 {
-    return is_node_body(find_body(w, n.body))
-        && static_cast<int>(n.kind) < orbital_node_kind_count;
+    const body_component* b = find_body(w, n.body);
+    if (!is_node_body(b) || static_cast<int>(n.kind) >= orbital_node_kind_count)
+        return false;
+    // BL-1822: a giant is orbit-only -- it has no ground, so no surface node.
+    // Its climb link is still emitted below and dropped by every walk, which
+    // indexes links through `orbital_nodes`.
+    return !(n.kind == orbital_node_kind::surface && body_type_is_giant(b->type));
 }
 
 std::vector<orbital_node> orbital_nodes(const world& w)
@@ -113,7 +118,8 @@ std::vector<orbital_node> orbital_nodes(const world& w)
     std::vector<orbital_node> out;
     for (const entity_id id : sorted_body_ids(w))
         for (int k = 0; k < orbital_node_kind_count; ++k)
-            out.push_back({ id, static_cast<orbital_node_kind>(k) });
+            if (orbital_node_valid(w, { id, static_cast<orbital_node_kind>(k) }))
+                out.push_back({ id, static_cast<orbital_node_kind>(k) });
     return out; // already ascending (body, kind)
 }
 
@@ -310,10 +316,16 @@ int orbital_slot_capacity(const world& w, orbital_node n)
     case orbital_node_kind::surface:    return 0;
     case orbital_node_kind::low_orbit:
     {
-        const double mass = b.mass_earths > 0.0f ? static_cast<double>(b.mass_earths) : 0.0;
+        double mass = b.mass_earths > 0.0f ? static_cast<double>(b.mass_earths) : 0.0;
+        // BL-1822: a giant's hundred Earth masses would read as hundreds of
+        // slots. Its low orbit holds what the heaviest rocky world's does --
+        // the mass term capped at 4 M_E (24 slots) -- so slots stay a scarce
+        // resource everywhere. Rocky bodies sit far under the cap (<= 1.48).
+        if (body_type_is_giant(b.type) && mass > 4.0) mass = 4.0;
         return 8 + static_cast<int>(std::floor(4.0 * mass));
     }
-    case orbital_node_kind::high_orbit: return b.type == body_type::planet ? 4 : 2;
+    case orbital_node_kind::high_orbit:
+        return (b.type == body_type::planet || body_type_is_giant(b.type)) ? 4 : 2;
     case orbital_node_kind::l4:
     case orbital_node_kind::l5:         return 3;
     case orbital_node_kind::l1:

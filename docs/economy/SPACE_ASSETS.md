@@ -52,7 +52,7 @@ is never saved — only which node an asset occupies is.
 
 | Node | What it is |
 |---|---|
-| **Surface** | The body's ground. Not a node an orbital asset may occupy. |
+| **Surface** | The body's ground. Not a node an orbital asset may occupy. A gas or ice giant has none: it is orbit-only (`../generation/PLANETOLOGY.md` § The system's size), so nothing lands there. |
 | **Low orbit** | Close and cheap to reach from the surface; the most room. |
 | **High orbit** | The far, stable orbit — on a home world, where the comms and observation satellites want to be. Scarce. |
 
@@ -96,8 +96,8 @@ station's modules ride inside its core's slot. When a node is full, a launch to 
 
 | Node | Slots |
 |---|---|
-| Low orbit | 8, plus 4 per Earth mass of the body, rounded down |
-| High orbit | 4 on a planet, 2 on a moon or an asteroid |
+| Low orbit | 8, plus 4 per Earth mass of the body, rounded down; a giant counts at most 4 Earth masses (24 slots), so slots stay scarce around a hundred-Earth-mass world |
+| High orbit | 4 on a planet or a giant, 2 on a moon or an asteroid |
 | L4, L5 | 3 each |
 | L1, L2 | 2 each |
 

@@ -56,8 +56,14 @@ void cycle_body(const world& w, ui_state& ui, int step)
 
     std::vector<entity_id> ids;
     ids.reserve(w.bodies.size());
-    for (const auto& [id, _] : w.bodies)
+    for (const auto& [id, b] : w.bodies)
+    {
+        // BL-1822: a surface tour skips the orbit-only giants (no ground).
+        if (ui.primary_level == canvas_level::planetary && body_type_is_giant(b.type)
+            && id != ui.active_body)
+            continue;
         ids.push_back(id);
+    }
     std::sort(ids.begin(), ids.end());
 
     auto it  = std::find(ids.begin(), ids.end(), ui.active_body);
@@ -100,7 +106,12 @@ void apply_canvas_command(const world& w, ui_state& ui, canvas_command cmd)
             if (ui.primary_level == canvas_level::solar)
                 ui.primary_level = canvas_level::circumplanetary;
             else if (ui.primary_level == canvas_level::circumplanetary)
-                ui.primary_level = canvas_level::planetary;
+            {
+                // BL-1822: an orbit-only giant has no surface rung to drop to.
+                const auto bit = w.bodies.find(ui.active_body);
+                if (bit == w.bodies.end() || !body_type_is_giant(bit->second.type))
+                    ui.primary_level = canvas_level::planetary;
+            }
             break;
         }
 

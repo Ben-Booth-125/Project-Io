@@ -113,6 +113,16 @@ Three presets, chosen for performance, longevity and realism together:
 - **Adding bodies never moves the homeworld.** Each added body draws from its own sub-seed, so
   Compact at a seed is the reference world at that seed, and the homeworld, its moon and the belt
   are the same in every preset.
+- **One roster, read as a prefix.** The added bodies are one fixed roster, each slot with its own
+  sub-seed; Standard takes its slots and Expansive takes them all, so an Expansive world holds
+  Standard's bodies unchanged. A new slot is appended, never inserted.
+- **A giant runs no chain.** The chain (S1–S8) is a rocky body's; a giant rolls only its orbit and
+  its mass (a gas giant 60–320 M⊕, an ice giant 12–18 M⊕) and is all atmosphere. Its moons run the
+  chain against it as their primary, which is where tidal heating comes from.
+- **The sizes follow the rolled radius.** Each landable body's grid width spans its cap's range by
+  where its radius falls in its kind's band (§ The prototype body set), keeping the homeworld's
+  aspect: an outer rock 140–184 tiles wide, a rock's moon 60–90, a giant's moon 96–150; an asteroid
+  is the belt's 30 × 14.
 
 ### S1 — Accretion
 
@@ -877,7 +887,7 @@ and each register wears a different **shape**:
 
 | Body | Register | Shape | Why |
 |---|---|---|---|
-| Star, planets | Mythological | One bare coined word | Named first, from a distance, by people who could only see lights |
+| Star, planets, giants | Mythological | One bare coined word | Named first, from a distance, by people who could only see lights |
 | Moons | Descriptive | Coined qualifier + the parent's name (`Zair Huhaidar`) | Named later, close up, by whoever surveyed them — so a moon reads as belonging to its planet |
 | The home body | Descriptive-of-the-ground | Coined root + the tongue's own "place" morpheme | The one world named by people standing *on* it |
 | Asteroids | Catalogue | Coined word + catalogue index (`Tatar 1`) | Neither a light in the sky nor ground underfoot — a line in a list |

@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*315 entries — 89 gameplay · 46 canvas · 16 lens · 117 ledger · 47 chrome.*
+*316 entries — 89 gameplay · 46 canvas · 16 lens · 117 ledger · 48 chrome.*
 
 ---
 
@@ -4429,6 +4429,17 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Expected output.** Opens the New World wizard on its setup round alone (STARTUP.md section Rounds, Ben 2026-10-13): the nation targets and the abundance, which the main menu no longer carries. The seed is drawn hidden (no entry, Roll or Copy; Ben, 2026-10-15). The setup round's Begin then builds the world straight through with no other wizard round drawn: the loading bar (app_screen::building) while the cold build runs (make_hard_coded_world, then finish_campaign_world, the same calls the wizard's Begin makes), then the nation selection screen (app_screen::choosing_seat), where the player picks a major nation. The same settings give the same world the wizard would have built. Back on that round returns to the menu.
 
 **Reason to select.** To start play on chosen settings without walking the wizard's rounds; the seat is still chosen.
+
+### `chrome.menu_system_size` — Main menu, New World section, the System size row above New Game
+
+**Press.** Click Compact, Standard or Expansive.
+
+**Valid when:**
+- App is on the main menu screen.
+
+**Expected output.** Selects the system size the next New Game builds (Standard is selected when the menu opens; PLANETOLOGY.md section The system's size). Compact is the reference system (5 bodies, 4 with ground); Standard adds a cold outer rock and its moon, two more notable asteroids and a gas giant with two landable moons (12 bodies, 10 with ground); Expansive adds two more asteroids, a second gas giant with three moons and an ice giant with one (20 bodies, 16 with ground). The hover names each preset's body count. The preset fixes how many bodies of each class there are; the seed rolls what they are. Gas and ice giants are orbit-only: they carry orbits, slots and moons, and no ground.
+
+**Reason to select.** A larger system gives more ground and more of space to reach for a longer campaign, at the cost of generation time; Compact is the quickest world.
 
 ### `chrome.menu_load` — Main menu, primary button column, between New Game and Quit
 

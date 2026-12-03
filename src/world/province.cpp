@@ -112,6 +112,21 @@ const domain_spec k_domains[3] = {
       k_province_hard_min_tiles, k_sea_province_seed_spacing, false },
 };
 
+/// BL-1821 (PROVINCES.md § Off-world provinces): a body other than the
+/// homeworld draws its land and coastal-water provinces on the OFF-WORLD band,
+/// sized to the homeworld's mean province, in place of the 7-12 hinterland
+/// band. The open ocean keeps its own band, which is already that size.
+domain_spec off_world_domain(const domain_spec& d)
+{
+    if (d.kind == province_kind::open_ocean)
+        return d;
+    domain_spec o = d;
+    o.soft_target = k_offworld_province_soft_target;
+    o.max_tiles   = k_offworld_province_max_tiles;
+    o.spacing     = k_offworld_province_seed_spacing;
+    return o;
+}
+
 /// Per-body, per-domain working state for the fill. Everything is keyed by tile
 /// entity id or by an index into `members` (ascending tile id), never by
 /// container order.
@@ -1002,12 +1017,18 @@ void build_province_partition(world& w, uint32_t seed, province_absorption_stats
         // are allowed to claim.
         const std::vector<entity_id> grid = body_tile_grid(w, body_id); // cache stays intact
 
+        // BL-1821: every body but the homeworld is OFF-WORLD and partitions on
+        // the off-world band. A world with no home body (a hand-built fixture)
+        // has no off-world, and partitions every body as it always did.
+        const bool off_world = w.home_body != null_entity && body_id != w.home_body;
+
         // BL-516: LAND, then COASTAL WATER, then OPEN OCEAN. The three passes are
         // the same algorithm with different numbers, over disjoint tile sets, so
         // no pass can take a tile another wanted and the order is not
         // load-bearing. Everything from here to the emit is per-domain.
-        for (const domain_spec& dom : k_domains)
+        for (const domain_spec& dom_band : k_domains)
         {
+        const domain_spec dom = off_world ? off_world_domain(dom_band) : dom_band;
         body_work bw;
         bw.gw   = gw;
         bw.gh   = gh;
@@ -1478,6 +1499,7 @@ bool partition_body_if_unpartitioned(world& w, entity_id body)
     // centre, so the body partitions as a body no centre stands on.
     world sc;
     sc.bodies.emplace(body, bit->second);
+    sc.home_body = w.home_body; // BL-1821: an off-world body partitions on the off-world band
     std::vector<entity_id> ids;
     for (const auto& [tid, tc] : w.tiles)
         if (tc.body == body)

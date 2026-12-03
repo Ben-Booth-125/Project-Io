@@ -50,7 +50,7 @@ constexpr auto max_resource   = static_cast<resource_type>(resource_count - 1);
 constexpr auto max_substrate  = terrain_substrate::coast;
 constexpr auto max_cover      = terrain_cover::urban;
 constexpr auto max_landform   = terrain_landform::rift;
-constexpr auto max_body_type  = body_type::star;
+constexpr auto max_body_type  = body_type::ice_giant; // BL-1822: the giants
 constexpr auto max_atmosphere = atmosphere_class::thick;
 constexpr auto max_building   = building_type::centre_works; // BL-1776 (no bump: a widened gate, as BL-1643);// BL-1643 (no bump: a widened gate, as BL-1426); BL-1599 (v88); BL-1585 (v81); BL-1426 (no bump: an older reader refuses the new type at this gate); BL-1449 (v65); BL-1255 (v49); BL-1266 (v46); BL-615 before it.
                                                            // A WIDENED range gate, not a format
@@ -7778,14 +7778,26 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 return false;
             std::vector<uint32_t> ids;
             ids.reserve(n);
+            uint32_t prev = 0;
             for (uint32_t i = 0; i < n; ++i)
             {
                 uint32_t pid = 0;
-                if (!r_u32(in, pid) || (!ids.empty() && pid <= ids.back()))
+                if (!r_u32(in, pid) || (i > 0 && pid <= prev))
                     return false;
+                prev = pid;
                 const auto tit = s.tiles.find(static_cast<entity_id>(pid));
                 if (tit == s.tiles.end() || tit->second.body != key.second)
                     return false;
+                // BL-1821: a prospected id that names no province of the stream's
+                // own partition is DROPPED, not refused. The partition travels in
+                // the same stream, so a v108 save's ids match it; this is the floor
+                // for one that does not (the off-world partition re-cut its
+                // provinces larger, and a stored id means something only against
+                // the cut it was taken on). The province reads unprospected, and
+                // can be prospected again; nothing is left holding a dangling id.
+                const province* pr = s.provinces.find(pid);
+                if (pr == nullptr || pr->body != key.second)
+                    continue;
                 ids.push_back(pid);
             }
             it->second.provinces = std::move(ids);

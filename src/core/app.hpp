@@ -724,6 +724,11 @@ private:
     float           m_wiz_charts_content_h = 0.0f;
     float           m_wiz_btn_xy[6] = {-1, -1, -1, -1, -1, -1}; ///< Reroll, Back, Next centres (verify)
     world_params    m_pending_world_params; ///< Edited by the New World menu and then by the wizard; consumed by start_new_game (BL-114/167).
+    /// BL-1822: the main menu's System size selection, as `system_size` (0
+    /// Compact, 1 Standard, 2 Expansive). Standard is selected (STARTUP.md §
+    /// Main menu); New Game hands it to the pending params. The programmatic
+    /// default (`world_params::system_size`) stays Compact.
+    int             m_menu_system_size = 1;
     world_params    m_active_world_params;  ///< The descriptor the live world was built from; shown as the "seed used".
 
     /// BL-705: the `--epoch <year>` override, and whether one was given.

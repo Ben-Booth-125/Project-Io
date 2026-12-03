@@ -2140,6 +2140,18 @@
    "reason_to_select": "To start play on chosen settings without walking the wizard's rounds; the seat is still chosen."
   },
   {
+  "id": "chrome.menu_system_size",
+  "family": "chrome",
+  "surface": "Main menu, New World section, the System size row above New Game",
+  "press": "Click Compact, Standard or Expansive.",
+  "args": [],
+  "preconditions": [
+   "App is on the main menu screen."
+  ],
+  "expected_output": "Selects the system size the next New Game builds (Standard is selected when the menu opens; PLANETOLOGY.md section The system's size). Compact is the reference system (5 bodies, 4 with ground); Standard adds a cold outer rock and its moon, two more notable asteroids and a gas giant with two landable moons (12 bodies, 10 with ground); Expansive adds two more asteroids, a second gas giant with three moons and an ice giant with one (20 bodies, 16 with ground). The hover names each preset's body count. The preset fixes how many bodies of each class there are; the seed rolls what they are. Gas and ice giants are orbit-only: they carry orbits, slots and moons, and no ground.",
+  "reason_to_select": "A larger system gives more ground and more of space to reach for a longer campaign, at the cost of generation time; Compact is the quickest world."
+ },
+ {
    "id": "chrome.menu_load",
    "family": "chrome",
    "surface": "Main menu, primary button column, between New Game and Quit",

@@ -3117,6 +3117,19 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
 
     const body_component& body = body_it->second;
 
+    // BL-1822: an orbit-only giant has no ground. Every door to this rung
+    // refuses a giant; this is the floor under them.
+    if (body_type_is_giant(body.type))
+    {
+        if (draw_title)
+        {
+            const std::string msg = body.name + " has no surface: a giant is orbit-only";
+            const ImVec2 ts = ImGui::CalcTextSize(msg.c_str());
+            dl->AddText(origin + (size - ts) * 0.5f, IM_COL32(150, 150, 150, 255), msg.c_str()); // fit-exempt: centred canvas notice, measured
+        }
+        return;
+    }
+
     // BL-408 spectator god view: one draw-time flag for every survey-mask read
     // in this pass. Only ever true under spectate — the pair is the gate — so a
     // played session evaluates a single && and renders byte-identical to before.

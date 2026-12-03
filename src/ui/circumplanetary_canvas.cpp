@@ -37,6 +37,9 @@ body_style style_for(body_type t)
         case body_type::asteroid: return { 4.0f, IM_COL32(140, 110,  80, 255) };
         case body_type::station:  return { 4.0f, IM_COL32( 80, 180, 160, 255) };
         case body_type::star:     return { 18.0f, IM_COL32(255, 220,  80, 255) };
+        // BL-1822: the giants draw larger than a planet; orbit-only, no ground.
+        case body_type::gas_giant: return { 11.0f, IM_COL32(196, 160, 112, 255) };
+        case body_type::ice_giant: return { 10.0f, IM_COL32(120, 176, 200, 255) };
         default:                  return { 4.0f, IM_COL32(200, 200, 200, 255) };
     }
 }
@@ -469,7 +472,8 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         }
 
         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
-            hovered_body != null_entity)
+            hovered_body != null_entity &&
+            !body_type_is_giant(w.bodies.at(hovered_body).type)) // BL-1822: no ground to open
         {
             // Descend: open the clicked body's surface.
             state.active_body   = hovered_body;

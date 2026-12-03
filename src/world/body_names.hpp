@@ -60,3 +60,16 @@ struct body_naming
 /// goldens and the determinism harnesses depend on. No duplicates within a
 /// system, moons included.
 body_naming generate_body_names(uint32_t seed);
+
+struct added_body; // system_composition.hpp
+
+/// BL-1822: the names of the bodies a system-size preset adds, one per entry of
+/// @p added, in order. Coined in the SAME sky tongue as @p base (re-rolled from
+/// @p seed, so the tongue is identical), on a stream of their own, so adding
+/// bodies never moves a reference body's name. The register rule extends as it
+/// says it must: a rock or a giant is mythological (one bare word), a moon is a
+/// qualifier plus its parent's name, an asteroid is catalogue (word + index,
+/// continuing the reference catalogue's numbering). Unique against @p base and
+/// against each other. Pure in (seed, base, added).
+std::vector<std::string> generate_added_body_names(uint32_t seed, const body_naming& base,
+                                                   const std::vector<added_body>& added);

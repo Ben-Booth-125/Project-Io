@@ -2,6 +2,7 @@
 
 #include "planetology.hpp" // the prototype body set — what each body IS
 #include "tongue.hpp"      // the shared phoneme inventory + word builder (BL-290)
+#include "system_composition.hpp" // BL-1822: the bodies a preset adds
 
 #include <cstdio>
 
@@ -156,5 +157,79 @@ body_naming generate_body_names(uint32_t seed)
         used.push_back(name);
     }
 
+    return out;
+}
+
+std::vector<std::string> generate_added_body_names(uint32_t seed, const body_naming& base,
+                                                   const std::vector<added_body>& added)
+{
+    std::vector<std::string> out(added.size());
+    if (added.empty())
+        return out;
+
+    // The SAME sky tongue: `generate_body_names` rolls it first off rng(seed),
+    // so a fresh rng(seed) rolls it again draw for draw. The coining then runs
+    // on a stream of its own, so the reference catalogue is untouched.
+    rng tr(seed);
+    const tongue         sky = roll_tongue(tr);
+    const tongue_lexicon lex = coin_lexicon(sky);
+    rng r(seed ^ 0xADDB0D1Eu);
+
+    std::vector<std::string> used;
+    used.reserve(base.bodies.size() + added.size() + 1);
+    used.push_back(base.star);
+    for (const std::string& s : base.bodies)
+        used.push_back(s);
+
+    // The reference catalogue's numbering continues: count its core fragments.
+    int catalogue_index = 0;
+    for (int i = 0; i < prototype_body_count(); ++i)
+        if (prototype_body(i).core_fragment && prototype_body(i).parent_mass_earths <= 0.0f)
+            ++catalogue_index;
+
+    // ONE pass, in roster order. A moon's parent precedes it in the roster
+    // (system_composition.cpp), so the parent is already named; and because
+    // each name draws only on what came before it, the roster's Standard
+    // prefix is named the same in an Expansive world.
+    for (std::size_t i = 0; i < added.size(); ++i)
+    {
+        const added_body& b = added[i];
+        std::string name;
+        if (b.kind == added_body_kind::rock_moon || b.kind == added_body_kind::giant_moon)
+        {
+            // DESCRIPTIVE: a qualifier, then the parent's name (the reference
+            // moon's shape). A giant with three moons can exhaust a small
+            // qualifier list; past sixteen tries a coined one-syllable
+            // qualifier takes over, so the loop ends on an unused name.
+            const std::string parent = (b.parent >= 0 && static_cast<std::size_t>(b.parent) < i)
+                                           ? out[static_cast<std::size_t>(b.parent)]
+                                           : base.star;
+            for (int attempt = 0; attempt < 48; ++attempt)
+            {
+                const std::string q =
+                    (lex.qualifier.empty() || attempt >= 16)
+                        ? tongue_word(r, sky, 1 + attempt / 32)
+                        : lex.qualifier[static_cast<std::size_t>(r.pick(static_cast<int>(lex.qualifier.size())))];
+                name = q + " " + parent;
+                if (!taken(used, name))
+                    break;
+            }
+        }
+        else if (b.kind == added_body_kind::belt_asteroid)
+        {
+            // CATALOGUE: a coined word plus its index, after the reference's.
+            const std::string root = coin_unique(r, sky, 2, used);
+            char buf[64];
+            std::snprintf(buf, sizeof buf, "%s %d", root.c_str(), ++catalogue_index);
+            name = buf;
+        }
+        else
+        {
+            // A rock or a giant: MYTHOLOGICAL, one bare coined word.
+            name = coin_unique(r, sky, 2 + r.pick(2), used);
+        }
+        out[i] = name;
+        used.push_back(name);
+    }
     return out;
 }
