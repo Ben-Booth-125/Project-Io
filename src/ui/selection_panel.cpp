@@ -80,6 +80,7 @@
 #include "wing_card.hpp" // BL-1450: the wing card
 #include "ship_card.hpp" // BL-1534: the ship card
 #include "station_model.hpp" // BL-1810: the station drawn in the locator
+#include "ship_model.hpp"    // BL-1825: a selected ship drawn in the locator
 #include <cstdio>    // std::snprintf (tile coord caption + chart labels)
 #include <cfloat>    // FLT_MAX (net-profit PlotLines auto-scale)
 #include <cstring>   // std::strcmp (header title/kind de-dup)
@@ -5917,6 +5918,18 @@ void draw_selection_locator(world& w, ui_state& ui, ImVec2 origin, ImVec2 size)
             dl->PushClipRect(p, mx, true);
             station_model_last() = draw_station_model(dl, w, ui.selected_entity, p, sz,
                                                       station_model_turn(ImGui::GetTime()), own);
+            dl->PopClipRect();
+        }
+        else if (!ui.ground_neigh_req.valid && w.space_units.count(ui.selected_entity))
+        {
+            // BL-1825 (ship 3D models): a ship has no one tile either; the locator stands it
+            // up as its model, turning slowly - a fleet as its first three ships in
+            // formation, a ship's own card (opened from a fleet row) as that one ship.
+            const bool      own_card = ui.fleet.ship_card != null_entity && w.space_units.count(ui.fleet.ship_card);
+            const entity_id ship     = own_card ? ui.fleet.ship_card : ui.selected_entity;
+            dl->PushClipRect(p, mx, true);
+            ship_model_last() = draw_ship_locator_model(dl, w, ship, p, sz, station_model_turn(ImGui::GetTime()),
+                                                        /*group=*/!own_card);
             dl->PopClipRect();
         }
         dl->AddRect(p, mx, ui::style::rule, 3.0f);

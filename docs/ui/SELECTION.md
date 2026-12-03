@@ -777,6 +777,13 @@ A press on a fleet mark (`../military/SPACE_FLEETS.md`: one nation's units at on
 its rows selects that unit instead and opens **that ship's own card**. The hover card stays the shared
 space-unit summary.
 
+**The ship stands in 3D in the locator** (Ben, 2026-12-03: *"we should also render ships in 3D when
+very close, or when selected in the bottom left panel"*; BL-1825 (ship 3D models)), as a station does:
+a ship has no one tile, so the bottom-left tile draws its **hull's model** (RENDERING.md § The space
+rungs in 3D), turning slowly, once a minute. A fleet draws its first three ships, ascending id, in a
+small formation, the lead at the head; a ship's own card, opened from a fleet row, draws that one
+ship. A rival's ship draws the same: its hull is already on its mark. It is a view and takes no input.
+
 **The fleet card is the army group element's frame with an orders column** (Ben, 2026-12-02,
 NR-1282; BL-1794 (fleet selection element)). § The army group element is its model:
 

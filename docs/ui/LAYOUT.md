@@ -294,7 +294,8 @@ the selection** (`draw_selection_locator`): the selected tile, a building's or a
 market's capital, a nation's capital — the player's own capital at rest. It is the tile card's
 former first column, moved out so the Selection band has the width and the corner the comms dock
 left is not an empty tile. A selected **station** draws there as a small turning 3D model of its
-grid (`SELECTION.md` § The station element; BL-1810 (station 3D render)). Any other selection with
+grid (`SELECTION.md` § The station element; BL-1810 (station 3D render)), and a selected **ship or
+fleet** as its ships' models (`SELECTION.md` § The space-unit element; BL-1825 (ship 3D models)). Any other selection with
 no one tile (a convoy, a deposit, a plate, a front) leaves it dark; a battle's card shows the battle's ground there. It is a plan view: the canvas's
 3D buildings appear in it seen from above (`SELECTION.md` § the tile element, Preview).
 

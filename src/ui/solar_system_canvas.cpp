@@ -222,11 +222,16 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
             placed[id] = { screen_of(id),
                            drawn_r(id) };
         }
-        fleet_marks = layout_solar_fleets(w, placed);
+        // BL-1825 (ship 3D models): past close, a fleet mark gives way to its ships' models.
+        const float model_r = zoom >= close_zoom
+            ? k_solar_fleet_model_r * std::clamp(std::sqrt(zoom / close_zoom), 1.0f, 2.0f)
+            : 0.0f;
+        fleet_marks = layout_solar_fleets(w, placed, model_r);
         state.solar_fleets_drawn.clear();
         for (const circum_fleet_mark& f : fleet_marks)
             state.solar_fleets_drawn.push_back({ f.lead, f.owner, f.hull, f.count, f.in_transit,
-                                                 f.pos.x, f.pos.y, f.r, f.node, f.share });
+                                                 f.pos.x, f.pos.y, f.r, f.node, f.share,
+                                                 f.model ? f.hull_n : 0 });
     }
     int hovered_fleet = -1;
     if (input_enabled && !fleet_marks.empty())
@@ -471,7 +476,7 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
                                                  fleet_marks, origin, size);
     }
     // BL-1609: the fleets, over the bodies and lanes.
-    draw_circum_fleets(dl, fleet_marks, hovered_fleet_id, state.selected_entity);
+    draw_circum_fleets(dl, fleet_marks, hovered_fleet_id, state.selected_entity, 1.5707963f - cam.tilt);
 
     if (!input_enabled)
         return;

@@ -92,6 +92,7 @@
 #include "ui/route_paint.hpp"       // BL-1394: k_route_rail, the one tile-field rung
 #include "ui/station_model.hpp"     // BL-1810: the station model the locator draws
 #include "ui/space_camera.hpp"      // BL-1823: centre_space rebuilds the rung camera
+#include "ui/ship_model.hpp"        // BL-1825: the ship model the locator draws
 #include "world/stance.hpp"
 #include "world/survey_system.hpp"
 #include "world/stockpile_budget.hpp" // BL-1042: the budget this search-less path states
@@ -4936,6 +4937,32 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         }
         return out;
     });
+    // BL-1825 (ship 3D models): the ship model as the locator LAST DREW it - the unit, the
+    // lead model's hull, the models stood up, the faces painted and the turn. Only what the
+    // tile draws. `ship_hull_models()`: each hull's model signature, as station_module_models.
+    v.set_function("ship_model", [](sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        const ui::ship_model_drawn& d = ui::ship_model_last();
+        sol::table out = lua.create_table();
+        out["unit"]  = static_cast<unsigned>(d.unit);
+        out["hull"]  = d.hull >= 0 ? std::string(ui::space_hull_label(d.hull)) : std::string();
+        out["ships"] = d.ships;
+        out["faces"] = d.faces;
+        out["turn"]  = d.turn;
+        return out;
+    });
+    v.set_function("ship_hull_models", [](sol::this_state ts) -> sol::table {
+        sol::state_view lua(ts);
+        sol::table out = lua.create_table();
+        for (int h = 0; h < static_cast<int>(space_hull_count); ++h)
+        {
+            sol::table row = lua.create_table();
+            row["hull"]      = std::string(ui::space_hull_label(h));
+            row["signature"] = ui::ship_hull_signature(h);
+            out[h + 1] = row;
+        }
+        return out;
+    });
     // BL-1609 (fleet UI): each fleet mark as the Circumplanetary rung LAST DREW it -
     // its lead unit, owner, hull, count, whether it travels, its screen centre and
     // radius, the node it sits at (or is bound for) and, travelling, its share of the
@@ -4956,6 +4983,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             row["r"]          = f.r;
             row["node"]       = f.node;
             row["share"]      = f.share;
+            row["models"]     = f.models; // BL-1825: ships drawn as models (0: the glyph)
             out[i++] = row;
         }
         return out;

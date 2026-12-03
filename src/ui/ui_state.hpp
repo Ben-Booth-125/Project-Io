@@ -2578,6 +2578,7 @@ struct ui_state
         float       x = 0.0f, y = 0.0f, r = 0.0f;
         std::string node;
         float       share = 0.0f;
+        int         models = 0; ///< BL-1825: ships drawn as models (0: the glyph mark).
     };
     std::vector<fleet_drawn> circum_fleets_drawn;
     std::vector<fleet_drawn> solar_fleets_drawn;

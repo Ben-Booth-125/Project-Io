@@ -1146,6 +1146,21 @@ each rung draws; this section holds the mechanism both share.
   the camera is plain arithmetic. Both run on any renderer, so `--verify` captures exactly what
   play draws. With no renderer to hold a texture, a body falls back to a flat disc of its
   surface's mean colour at the same brightness.
+- **Close in, ships draw as 3D models** (Ben, 2026-12-03: *"we should also render ships in 3D
+  when very close"*; BL-1825 (ship 3D models)). Past a rung's close zoom a fleet mark gives way to
+  its ships' models: the first three of its group, ascending id, in a small formation (the lead at
+  the head, two behind), the count as the mark's badge. Each hull has its own low-poly model -
+  a **Hauler** a spine of owner-coloured containers behind a cab, a **Lander** a squat octagonal
+  body on four splayed feet, a **Tug** a stubby body on a big drive with a claw forward, a
+  **Frigate** a slim dart with owner-coloured fins and one turret, a **Cruiser** a broad hull with
+  a prow, a superstructure and two turrets - each drive's nozzle lit. They are seen from the rung
+  camera's elevation (90° less its tilt), a travelling group heading along its run, one at a node
+  on a fixed three-quarter heading. The models fill a circle that grows with the square root of
+  the zoom over close, up to 2x (Circumplanetary 26 px to 52, Solar 12 to 24), and that circle
+  is the mark's: what a press, a hover or a right-click takes is unchanged in kind. The ship
+  models and the station model are built by one renderer: boxes and n-sided frustums, flat-shaded
+  under one light, back faces dropped, painted far to near on the draw list - so they draw on
+  every renderer, `--verify`'s included.
 - **Nothing in world/\* reads any of it.**
 
 ---

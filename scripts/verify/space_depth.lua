@@ -111,6 +111,52 @@ end
 verify.mouse(-1, -1)
 verify.frames(2)
 
+-- ── BL-1825 (ship 3D models): close in, a fleet mark gives way to its ships' models ──
+local function my_fleet()
+    for _, f in ipairs(verify.circum_fleets()) do
+        if f.owner == me then return f end
+    end
+    return nil
+end
+local far_mark = my_fleet()
+verify.expect(far_mark ~= nil and far_mark.models == 0, "short of close, the fleet draws as its glyph mark")
+local cz = verify.space_view("circum").close_zoom
+if far_mark ~= nil then
+    verify.centre_space("circum", far_mark.x, far_mark.y, cz * 2.0)
+end
+verify.frames(2)
+local near_mark = my_fleet()
+verify.expect(near_mark ~= nil and near_mark.models >= 1,
+    "past close, the fleet draws as its ships' models (" .. tostring(near_mark and near_mark.models) .. ")")
+if near_mark ~= nil then
+    print(string.format("space_depth: close-in fleet %s x%d, %d models, r %.1f at (%.0f,%.0f)",
+        near_mark.hull, near_mark.count, near_mark.models, near_mark.r, near_mark.x, near_mark.y))
+    verify.click(near_mark.x, near_mark.y)
+    verify.frames(3)
+    verify.expect(verify.circum_selected() == near_mark.lead, "a press on the ships' models selects the fleet")
+    verify.mouse(-1, -1)
+    verify.frames(2)
+    local sm = verify.ship_model()
+    print(string.format("space_depth: locator ship model unit %d hull %s ships %d faces %d",
+        sm.unit, sm.hull, sm.ships, sm.faces))
+    verify.expect(sm.unit == near_mark.lead and sm.ships >= 1 and sm.faces >= 6,
+        "the locator stands the selected fleet up as its ships' models")
+    verify.capture("space_depth_circum_ship_models")
+    verify.frames(30)
+    verify.expect(math.abs(verify.ship_model().turn - sm.turn) > 1e-4, "the locator's ship model turns")
+end
+-- Every hull has a model of its own.
+local sigs = verify.ship_hull_models()
+local distinct = true
+for i = 1, #sigs do
+    for j = i + 1, #sigs do
+        if math.abs(sigs[i].signature - sigs[j].signature) < 1e-3 then distinct = false end
+    end
+end
+verify.expect(#sigs == 5 and distinct, "each of the five hulls has its own model")
+verify.clear_selection()
+verify.frames(1)
+
 -- ── Solar ──
 verify.set_space_zoom("circum", 1.0)
 verify.command("ascend")
@@ -138,6 +184,12 @@ verify.frames(2)
 local smax = verify.space_view("solar")
 print(string.format("space_depth: solar home r %.1f at zoom 1, %.1f at the ceiling", home_r(s1), home_r(smax)))
 verify.expect(home_r(smax) > home_r(s1) * 1.5, "solar: the home world grows past close")
+-- BL-1825: past the Solar rung's close framing, the player's fleets draw as models too.
+local solar_models = 0
+for _, f in ipairs(verify.solar_fleets()) do
+    if f.owner == me then solar_models = solar_models + f.models end
+end
+verify.expect(solar_models >= 1, "solar: past close, the player's fleets draw as their ships' models")
 verify.capture("space_depth_solar_ceiling")
 verify.set_space_zoom("solar", 1.0)
 verify.frames(1)

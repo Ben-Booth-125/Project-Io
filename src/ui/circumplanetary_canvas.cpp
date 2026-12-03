@@ -193,7 +193,12 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         asset_marks = layout_circum_assets(w, node_marks);
         transit_marks = layout_circum_transits(w, node_marks, asset_marks);
         // BL-1609: fleets at and between the nodes, and the debris beside them.
-        fleet_marks  = layout_circum_fleets(w, node_marks);
+        // BL-1825 (ship 3D models): close in, a fleet mark gives way to its ships' models,
+        // their circle growing with the square root of the zoom past close, up to 2x.
+        const float model_r = zoom >= k_circum_close_zoom
+            ? k_circum_fleet_model_r * std::clamp(std::sqrt(zoom / k_circum_close_zoom), 1.0f, 2.0f)
+            : 0.0f;
+        fleet_marks  = layout_circum_fleets(w, node_marks, model_r);
         debris_marks = layout_circum_debris(w, node_marks);
 
         // BL-1809: everything was laid out on the flat plane (orbit points are plane
@@ -241,7 +246,8 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         state.circum_fleets_drawn.clear();
         for (const circum_fleet_mark& f : fleet_marks)
             state.circum_fleets_drawn.push_back({ f.lead, f.owner, f.hull, f.count, f.in_transit,
-                                                  f.pos.x, f.pos.y, f.r, f.node, f.share });
+                                                  f.pos.x, f.pos.y, f.r, f.node, f.share,
+                                                  f.model ? f.hull_n : 0 });
         state.circum_debris_drawn.clear();
         for (const circum_debris_mark& d : debris_marks)
             state.circum_debris_drawn.push_back({ orbital_node_display_name(w, d.node), d.level, d.pos.x, d.pos.y });
@@ -377,7 +383,7 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
                                                  node_marks, fleet_marks, origin, size);
     }
     // BL-1609: fleets and their transit segments, over everything at a node.
-    draw_circum_fleets(dl, fleet_marks, hovered_fleet_id, state.selected_entity);
+    draw_circum_fleets(dl, fleet_marks, hovered_fleet_id, state.selected_entity, 1.5707963f - cam.tilt);
 
     if (draw_labels)
     {
