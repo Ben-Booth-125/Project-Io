@@ -74,6 +74,16 @@ assert(verify.save("space_playtest.iosave"), "save failed")
 assert(verify.load("space_playtest.iosave"), "the save does not load back")
 print("space_playtest: saved space_playtest.iosave")
 
+-- The moon as the year left it: how many provinces the Landers prospected (BL-1798).
+verify.goto_surface(bp.body)
+verify.frames(3)
+local pm = verify.prospect_mask()
+print(string.format("space_playtest: %s - regions mapped %d/%d, provinces prospected %d/%d",
+                    tostring(bp.body), pm.mapped or 0, pm.total or 0, pm.prospected or 0, pm.provinces or 0))
+verify.capture("space_playtest_moon")
+verify.goto_surface("home")
+verify.frames(3)
+
 -- Two frames for the record: the home rung and the solar rung.
 verify.command("ascend")
 verify.frames(3)
