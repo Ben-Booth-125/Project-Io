@@ -1072,10 +1072,12 @@ space_raise_reading read_space_raise(const world& w, const recipe_registry& reg,
     return r;
 }
 
-/// Recruit's SPACE theatre (BL-1800): the places a space unit is raised - each of the
-/// nation's Launchpads, and each of its stations with a Shipyard - and under each the
-/// hulls it can raise, with the cost, the boost or material it needs, a Raise press
-/// greyed with its reason, and a door onto the space design canvas (BL-1799).
+/// Recruit's SPACE theatre (BL-1800; BL-1829, space recruit table): laid out as the land,
+/// air and sea theatres are - the raising-site picker first (each of the nation's
+/// Launchpads, and each of its stations with a Shipyard, as land picks a military base),
+/// then one row per hull raising at the chosen site (its name, build days and cost, and a
+/// Raise press greyed with its reason in the tooltip), then the hulls under construction
+/// with their days left (BL-1828), where land shows its mustering units.
 void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
 {
     military_ledger_state& m = s.military;
@@ -1096,22 +1098,7 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
     }
     ImGui::TextDisabled("Astronauts %d", w.nations.at(nation).astronauts);
 
-    // BL-1819 (space designer tidy): obsolete designs are hidden unless the player asks
-    // to see them - the land roster's idiom (BL-1437).
-    {
-        int hidden = 0;
-        for (std::size_t hi = 0; hi < space_hull_count; ++hi)
-            if (const space_design_label* l = space_design_label_of(w, nation, static_cast<space_hull>(hi));
-                l != nullptr && l->obsolete)
-                ++hidden;
-        m.space_obsolete_hidden = hidden;
-        char label[64];
-        std::snprintf(label, sizeof label, "Show obsolete (%d)##space", hidden);
-        ImGui::Checkbox(label, &m.show_obsolete_space);
-        m.space_show_obsolete_x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
-        m.space_show_obsolete_y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
-    }
-
+    // ── Sites ── (as land's "Raise at" base picker)
     struct site { entity_id id = null_entity; bool station = false; int yards = 0, working = 0; };
     std::vector<site> sites;
     for (const auto& [bid, bc] : w.buildings) // ascending
@@ -1143,84 +1130,141 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
         sites.push_back({sid, true, yards, working});
     }
     m.space_sites = static_cast<int>(sites.size());
+    const auto site_name = [&](entity_id id) -> std::string {
+        if (const auto bit = w.buildings.find(id); bit != w.buildings.end())
+        {
+            std::string n = "Launchpad - " + place_of(w, bit->second.tile);
+            if (const auto tit = w.tiles.find(bit->second.tile); tit != w.tiles.end())
+                if (const auto bod = w.bodies.find(tit->second.body); bod != w.bodies.end())
+                    n += ", " + bod->second.name;
+            return n;
+        }
+        if (const auto sit = w.stations.find(id); sit != w.stations.end())
+            return "Station - " + orbital_node_display_name(w, sit->second.node);
+        return "a lost site";
+    };
     if (sites.empty())
     {
+        m.space_site = null_entity;
         ImGui::TextUnformatted("No Launchpad or Shipyard");
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("A space unit is raised at a Launchpad, or at a station with a Shipyard.");
-        return;
+        ImGui::Separator();
+    }
+    else
+    {
+        if (std::none_of(sites.begin(), sites.end(), [&](const site& st) { return st.id == m.space_site; }))
+            m.space_site = sites.front().id;
+        chrome::label("Raise at"); // as land's base picker
+        for (const site& st : sites)
+        {
+            ImGui::PushID(static_cast<int>(st.id) + 0xA0000);
+            char label[240];
+            if (!st.station)
+                std::snprintf(label, sizeof label, "%s  -  boost %.0f banked", site_name(st.id).c_str(),
+                              static_cast<double>(space_pad_boost(w, st.id)));
+            else
+                std::snprintf(label, sizeof label, "%s  -  Shipyard %d of %d working", site_name(st.id).c_str(),
+                              st.working, st.yards);
+            // A target selector (exempt from the toggle rule, as the base pickers are).
+            if (ImGui::Selectable(label, m.space_site == st.id))
+                m.space_site = st.id;
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", st.station ? "A Shipyard raises any hull, docked here; no climb to pay."
+                                                   : "A pad raises a hull that launches from a surface, into this "
+                                                     "body's low orbit; the climb spends the pad's boost.");
+            m.space_site_rows.push_back({st.id, st.station,
+                                         (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f,
+                                         (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f});
+            ImGui::PopID();
+        }
+        ImGui::Separator();
     }
 
-    const float btn_w = ImGui::CalcTextSize("Raise").x + ImGui::GetStyle().FramePadding.x * 2.0f;
-    const float des_w = ImGui::CalcTextSize("Design").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+    // ── The hulls ── one line each, as the land roster: name, build days, cost, Raise.
+    const site* chosen = nullptr;
     for (const site& st : sites)
+        if (st.id == m.space_site)
+            chosen = &st;
+    if (chosen != nullptr)
     {
-        ImGui::PushID(static_cast<int>(st.id) + 0xA0000);
+        // BL-1819 (space designer tidy): obsolete designs are hidden unless the player
+        // asks to see them - the land roster's idiom (BL-1437).
+        {
+            int hidden = 0;
+            for (std::size_t hi = 0; hi < space_hull_count; ++hi)
+                if (const space_design_label* l = space_design_label_of(w, nation, static_cast<space_hull>(hi));
+                    l != nullptr && l->obsolete)
+                    ++hidden;
+            m.space_obsolete_hidden = hidden;
+            char label[64];
+            std::snprintf(label, sizeof label, "Show obsolete (%d)##space", hidden);
+            ImGui::Checkbox(label, &m.show_obsolete_space);
+            m.space_show_obsolete_x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
+            m.space_show_obsolete_y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+        }
         entity_id body = null_entity;
-        if (!st.station)
-        {
-            const building_component& b = w.buildings.at(st.id);
-            if (const auto tit = w.tiles.find(b.tile); tit != w.tiles.end())
+        if (!chosen->station)
+            if (const auto tit = w.tiles.find(w.buildings.at(chosen->id).tile); tit != w.tiles.end())
                 body = tit->second.body;
-            const auto bit = w.bodies.find(body);
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Launchpad - %s%s%s",
-                               place_of(w, b.tile).c_str(), bit != w.bodies.end() ? ", " : "",
-                               bit != w.bodies.end() ? bit->second.name.c_str() : "");
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("A pad raises a hull that launches from a surface, into this body's low orbit; "
-                                  "the climb spends the pad's boost.");
-            ImGui::TextDisabled("Boost banked %.0f", static_cast<double>(space_pad_boost(w, st.id)));
-        }
-        else
-        {
-            const space_station& stn = w.stations.at(st.id);
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Station - %s",
-                               orbital_node_display_name(w, stn.node).c_str());
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("A Shipyard raises any hull, docked here; no climb to pay.");
-            ImGui::TextDisabled("Shipyard: %d of %d working", st.working, st.yards);
-        }
-        ImGui::Indent();
+        const float btn_w = ImGui::CalcTextSize("Raise").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+        const float gap_x = ImGui::GetStyle().ItemSpacing.x;
         for (std::size_t hi = 0; hi < space_hull_count; ++hi)
         {
             const space_hull h = static_cast<space_hull>(hi);
-            if (!st.station && !hulls[hi].surface_launch)
-                continue; // a pad raises only the hulls a surface may launch
             const space_design_label* lab = space_design_label_of(w, nation, h);
             const bool obsolete = lab != nullptr && lab->obsolete; // BL-1819
             if (obsolete && !m.show_obsolete_space)
                 continue;
             ImGui::PushID(static_cast<int>(hi));
-            const space_raise_reading rr = read_space_raise(w, reg, nation, h, st.station ? null_entity : st.id,
-                                                            st.working);
+            const space_raise_reading rr = read_space_raise(w, reg, nation, h, chosen->station ? null_entity : chosen->id,
+                                                            chosen->working);
             const bool  enabled = rr.reason.empty() && !s.spectating;
+            const int   days    = space_hull_build_days(h);
             const float line_x  = ImGui::GetCursorPosX();
             const float avail_w = ImGui::GetContentRegionAvail().x;
-            {
-                // BL-1819: a design's name and its obsolete mark can outrun the room before
-                // the buttons, so the title wraps short of them rather than under them.
-                const std::string title = space_design_title(w, nation, static_cast<int>(hi));
-                ImGui::PushTextWrapPos(line_x + avail_w - btn_w - des_w - 2.0f * ImGui::GetStyle().ItemSpacing.x);
-                if (obsolete) ImGui::TextDisabled("%s (obsolete)", title.c_str());
-                else          ImGui::TextUnformatted(title.c_str());
-                ImGui::PopTextWrapPos();
-            }
-            // The door onto the space design canvas (a toggle: lit while open on this hull).
-            ImGui::SameLine(line_x + avail_w - btn_w - des_w - ImGui::GetStyle().ItemSpacing.x);
-            const bool open = space_designer_open_on(s, static_cast<int>(hi));
-            if (open)
-                ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-            if (ImGui::Button("Design", {des_w, 0.0f}))
-                toggle_space_designer(s, static_cast<int>(hi));
-            if (open)
-                ImGui::PopStyleColor();
+
+            const std::string title = space_design_title(w, nation, static_cast<int>(hi));
+            if (obsolete)                    ImGui::TextDisabled("%s (obsolete)", title.c_str());
+            else if (rr.reason.empty())      ImGui::TextUnformatted(title.c_str());
+            else                             ImGui::TextDisabled("%s", title.c_str());
+            const ImVec2 name_c = {(ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f,
+                                   (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f};
             if (ImGui::IsItemHovered())
             {
-                if (open) ImGui::SetTooltip("Close the space design canvas.");
-                else      ImGui::SetTooltip("Open the %s on the space design canvas.", hulls[hi].name);
+                const space_design* d = space_unit_design_of(w, nation, h);
+                ImGui::BeginTooltip();
+                ImGui::Text("%s", hulls[hi].name);
+                if (d != nullptr)
+                {
+                    const space_design_stats ds = evaluate_space_design(h, *d);
+                    ImGui::TextDisabled("Delta-v %.1f, cargo %.0f, firepower %.0f, armour %.0f, hull %.0f",
+                                        static_cast<double>(ds.dv_capacity), static_cast<double>(ds.cargo),
+                                        static_cast<double>(ds.firepower), static_cast<double>(ds.armour),
+                                        static_cast<double>(ds.hull_points));
+                }
+                ImGui::TextDisabled("Under construction %d days before it joins.", days);
+                ImGui::EndTooltip();
             }
-            const ImVec2 des_c = {(ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f,
-                                  (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f};
+            // The right edge, as the land row: the build days and the cost, then Raise.
+            char days_s[32];
+            std::snprintf(days_s, sizeof days_s, "%d d", days);
+            const std::string price_s = rr.price > 0.0f ? fmt::credits(rr.price) : std::string("-");
+            const float days_w  = ImGui::CalcTextSize(days_s).x;
+            const float price_w = ImGui::CalcTextSize(price_s.c_str()).x;
+            const float price_x = line_x + avail_w - btn_w - price_w - gap_x;
+            const float days_x  = price_x - days_w - 2.0f * gap_x;
+            const bool  inline_figs = ImGui::CalcTextSize(title.c_str()).x + gap_x <= days_x - line_x;
+            if (inline_figs)
+            {
+                ImGui::SameLine(days_x);
+                ImGui::TextDisabled("%s", days_s);
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Under construction %d days at the site before it joins.", days);
+                ImGui::SameLine(price_x);
+                if (enabled) ImGui::TextUnformatted(price_s.c_str());
+                else         ImGui::TextDisabled("%s", price_s.c_str());
+            }
             ImGui::SameLine(line_x + avail_w - btn_w);
             ImGui::BeginDisabled(!enabled);
             if (ImGui::Button("Raise", {btn_w, 0.0f}) && enabled)
@@ -1229,34 +1273,38 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
                 c.nation = nation;
                 c.verb   = static_cast<uint8_t>(space_verb::raise_unit);
                 c.cls    = static_cast<uint8_t>(hi);
-                if (st.station)
-                    c.subject = st.id;
+                if (chosen->station)
+                    c.subject = chosen->id;
                 else
                     c.node_body = body;
                 s.space.pending.push_back(c);
                 s.space.message.clear();
-                m.space_raise_site = st.id;
+                m.space_raise_site = chosen->id;
                 m.space_raise_hull = static_cast<int>(hi);
             }
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
             {
                 ImGui::BeginTooltip();
-                if (refused && m.space_raise_site == st.id && m.space_raise_hull == static_cast<int>(hi))
+                if (refused && m.space_raise_site == chosen->id && m.space_raise_hull == static_cast<int>(hi))
                     ImGui::TextUnformatted(s.space.message.c_str());
                 if (!rr.reason.empty())
                     ImGui::TextUnformatted(rr.reason.c_str());
                 else if (s.spectating)
                     ImGui::TextUnformatted("A spectator issues nothing.");
                 else
-                    ImGui::Text("Raise a %s here for %s.", hulls[hi].name, fmt::credits(rr.price).c_str());
+                    ImGui::Text("Raise a %s here for %s; it joins after %d days.", hulls[hi].name,
+                                fmt::credits(rr.price).c_str(), days);
+                if (!chosen->station && rr.price > 0.0f)
+                    ImGui::TextDisabled("The climb spends %.0f boost of the %.0f banked.",
+                                        static_cast<double>(rr.boost), static_cast<double>(rr.banked));
                 bool any = rr.tank > 0.0f;
                 for (std::size_t g = 0; g < resource_count; ++g)
                     any = any || rr.goods[g] > 0.0f;
                 if (any)
                 {
                     ImGui::Separator();
-                    ImGui::TextDisabled("Bought off the shelf:");
+                    ImGui::TextDisabled(chosen->station ? "Bought off the home shelf:" : "Bought off the shelf:");
                     for (std::size_t g = 0; g < resource_count; ++g)
                         if (rr.goods[g] > 0.0f)
                             ImGui::Text("  %.0f %s", static_cast<double>(rr.goods[g]),
@@ -1268,40 +1316,57 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
                 }
                 ImGui::EndTooltip();
             }
-            const ImVec2 raise_c = {(ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f,
-                                    (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f};
-            // The row's figures: the cost, then the boost (a pad) or the material (a yard).
-            if (rr.price > 0.0f)
-            {
-                if (!st.station)
-                    ImGui::TextDisabled("%s, boost %.0f of %.0f banked", fmt::credits(rr.price).c_str(),
-                                        static_cast<double>(rr.boost), static_cast<double>(rr.banked));
-                else
-                    ImGui::TextDisabled("%s, kit and %.0f propellant off the home shelf",
-                                        fmt::credits(rr.price).c_str(), static_cast<double>(rr.tank));
-            }
-            if (!rr.reason.empty())
-                ImGui::TextDisabled("%s", rr.reason.c_str());
             military_ledger_state::drawn_space_raise dr;
-            dr.site       = st.id;
-            dr.at_station = st.station;
+            dr.site       = chosen->id;
+            dr.at_station = chosen->station;
             dr.hull       = static_cast<int>(hi);
-            dr.x          = raise_c.x;
-            dr.y          = raise_c.y;
-            dr.design_x   = des_c.x;
-            dr.design_y   = des_c.y;
+            dr.x          = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
+            dr.y          = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+            dr.name_x     = name_c.x;
+            dr.name_y     = name_c.y;
             dr.enabled    = enabled;
             dr.price      = rr.price;
             dr.boost      = rr.boost;
+            dr.build_days = days;
             dr.reason     = rr.reason;
             dr.obsolete   = obsolete;
             m.space_raises.push_back(dr);
+            // A long name pushes the figures under it, as the sea rows do.
+            if (!inline_figs)
+                ImGui::TextDisabled("%s, %s", days_s, price_s.c_str());
+            ImGui::Spacing();
             ImGui::PopID();
         }
-        ImGui::Unindent();
-        ImGui::Spacing();
+    }
+
+    // ── Under construction ── (BL-1828: as land's "Mustering" queue)
+    ImGui::Separator();
+    chrome::label("Under construction");
+    int shown = 0;
+    for (const auto& [uid, o] : w.space_raises) // ascending unit id
+    {
+        if (o.unit.owner != nation)
+            continue;
+        ++shown;
+        ImGui::PushID(static_cast<int>(uid) + 0xB0000);
+        ImGui::Text("%s", space_design_title(w, nation, static_cast<int>(o.unit.hull)).c_str());
+        const ImVec2 c = {(ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f,
+                          (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f};
+        ImGui::SameLine();
+        ImGui::TextDisabled("at %s", site_name(o.site).c_str());
+        const int   total = std::max(1, static_cast<int>(o.days_total));
+        const int   left  = std::max(0, static_cast<int>(o.days_left));
+        const float frac  = std::clamp(static_cast<float>(total - left) / static_cast<float>(total), 0.0f, 1.0f);
+        const bool  waiting = left == 0; // built: the day step holds it only for a blockade
+        char overlay[64];
+        if (waiting) std::snprintf(overlay, sizeof overlay, "built - the orbit is blockaded");
+        else         std::snprintf(overlay, sizeof overlay, "%d d left", left);
+        ImGui::ProgressBar(frac, ImVec2{-1.0f, 0.0f}, overlay);
+        m.space_building.push_back({uid, static_cast<int>(o.unit.hull), o.site, left, total, waiting, c.x, c.y});
         ImGui::PopID();
     }
+    if (shown == 0)
+        ImGui::TextDisabled("Nothing under construction.");
 }
 
 /// The SEA theatre of Design: the four ship classes, each opening the designer on its own
@@ -1557,6 +1622,8 @@ void draw_military_ledger(const world& w, const recipe_registry& reg, ui_state& 
     m.ship_rows.clear();
     m.sea_class_rows.clear();
     m.space_raises.clear(); // BL-1800
+    m.space_site_rows.clear(); // BL-1829
+    m.space_building.clear();  // BL-1828
     m.space_sites = 0;
     m.queue_rows = 0;
 

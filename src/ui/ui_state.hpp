@@ -545,22 +545,46 @@ struct military_ledger_state
     /// `raise_unit` on `space.pending`; app writes the answer to `space.message`.
     entity_id space_raise_site = null_entity;
     int       space_raise_hull = -1;
-    /// Published each frame the Space tab draws: one row per (site, hull) - the site
-    /// is a Launchpad building (`at_station` false) or a station (true); `x`/`y` the
-    /// Raise press, `design_x`/`design_y` the row's door onto the space design canvas.
+    /// BL-1829 (space recruit table): the raising site the player picked - a Launchpad
+    /// building or a station with a Shipyard; the rows raise there. Null = the first.
+    entity_id space_site = null_entity;
+    /// BL-1829: the site picker's rows as drawn - each press picks that site.
+    struct drawn_space_site
+    {
+        entity_id id = null_entity;
+        bool      at_station = false;
+        float     x = -1.0f, y = -1.0f;
+    };
+    std::vector<drawn_space_site> space_site_rows;
+    /// Published each frame the Space tab draws: one row per hull at the CHOSEN site
+    /// (BL-1829) - the site is a Launchpad building (`at_station` false) or a station
+    /// (true); `x`/`y` the Raise press, `name_x`/`name_y` the row's name.
     struct drawn_space_raise
     {
         entity_id   site = null_entity;
         bool        at_station = false;
         int         hull = 0;
-        float       x = -1.0f, y = -1.0f, design_x = -1.0f, design_y = -1.0f;
+        float       x = -1.0f, y = -1.0f, name_x = -1.0f, name_y = -1.0f;
         bool        enabled = false;
         float       price = 0.0f;       ///< Credits for the kit and a full tank; 0 when unpriced.
         float       boost = 0.0f;       ///< A pad: the climb's boost; 0 at a station.
+        int         build_days = 0;     ///< BL-1828: the days it is under construction.
         std::string reason;             ///< Why Raise is off; empty when live.
         bool        obsolete = false;   ///< BL-1819: the hull's design is marked obsolete (shown on request).
     };
     std::vector<drawn_space_raise> space_raises;
+    /// BL-1828/BL-1829: the player's hulls under construction as drawn ("Under
+    /// construction", where land shows its mustering units), ascending unit id.
+    struct drawn_space_building
+    {
+        entity_id unit = null_entity;
+        int       hull = 0;
+        entity_id site = null_entity;
+        int       days_left = 0, days_total = 0;
+        bool      waiting = false; ///< Built, held by a blockade of its body.
+        float     x = -1.0f, y = -1.0f;
+    };
+    std::vector<drawn_space_building> space_building;
     /// BL-1819: Recruit Space's "Show obsolete (n)" - shown, how many hulls it hides, where.
     bool  show_obsolete_space = false;
     int   space_obsolete_hidden = 0;

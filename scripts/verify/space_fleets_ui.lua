@@ -418,17 +418,28 @@ if led.open and led.tab_recruit_x > 0 then
                 r.hull, r.enabled and "live" or "off", r.reason))
             verify.expect(r.enabled or r.reason ~= "", "a greyed Raise names its reason")
         end
-        if #led.space_raises > 0 then
-            local r = led.space_raises[1]
-            verify.click(r.design_x, r.design_y)
-            verify.frames(2)
-            local d = verify.space_designs()
-            verify.expect(d.open_hull == r.hull, "a row's Design press opens the space design canvas on its hull")
-            verify.click(r.design_x, r.design_y)
-            verify.frames(2)
-            d = verify.space_designs()
-            verify.expect(d.open_hull == -1, "re-pressing it closes the canvas (the toggle rule)")
+        -- BL-1829 (space recruit table): the land table's layout - a raising-site picker
+        -- that lists the staged pad, one row per hull at the chosen site with its build
+        -- days, and no Design press on a row (the designer opens from the Design tab).
+        local pad_row = nil
+        for _, sr in ipairs(led.space_site_rows) do
+            print(string.format("  site row %-6d %s (%.0f,%.0f)", sr.site, sr.at_station and "station" or "pad", sr.x, sr.y))
+            if sr.site == recruit_pad and not sr.at_station then pad_row = sr end
         end
+        verify.expect(pad_row ~= nil, "the site picker lists the staged Launchpad")
+        if pad_row ~= nil then
+            verify.click(pad_row.x, pad_row.y)
+            verify.frames(2)
+            led = verify.military_ledger()
+            verify.expect(led.space_site == recruit_pad, "pressing a site row picks it")
+        end
+        local designs = 0
+        for _, r in ipairs(led.space_raises) do
+            if r.design_x ~= nil then designs = designs + 1 end
+            verify.expect(r.site == led.space_site, "every row raises at the chosen site")
+            verify.expect((r.build_days or 0) > 0, "every row prints its build days")
+        end
+        verify.expect(designs == 0, "no row carries a Design press")
         verify.capture("space_fleets_recruit")
     end
 end

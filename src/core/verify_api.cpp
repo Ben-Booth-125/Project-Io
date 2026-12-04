@@ -3630,12 +3630,36 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         {
             sol::table e = st.create_table();
             e["site"] = static_cast<unsigned>(r.site); e["at_station"] = r.at_station; e["hull"] = r.hull;
-            e["x"] = r.x; e["y"] = r.y; e["design_x"] = r.design_x; e["design_y"] = r.design_y;
+            e["x"] = r.x; e["y"] = r.y; e["name_x"] = r.name_x; e["name_y"] = r.name_y;
             e["enabled"] = r.enabled; e["price"] = r.price; e["boost"] = r.boost; e["reason"] = r.reason;
             e["obsolete"] = r.obsolete; // BL-1819
+            e["build_days"] = r.build_days; // BL-1828: the days the row prints
             sp[++k] = e;
         }
         out["space_raises"] = sp;
+        // BL-1829: the raising-site picker as drawn - each row's press, and the chosen site.
+        sol::table ss = st.create_table();
+        k = 0;
+        for (const auto& r : m.space_site_rows)
+        {
+            sol::table e = st.create_table();
+            e["site"] = static_cast<unsigned>(r.id); e["at_station"] = r.at_station; e["x"] = r.x; e["y"] = r.y;
+            ss[++k] = e;
+        }
+        out["space_site_rows"] = ss;
+        out["space_site"] = static_cast<unsigned>(m.space_site);
+        // BL-1828: the "Under construction" rows as drawn - each hull's days left of its total.
+        sol::table sb = st.create_table();
+        k = 0;
+        for (const auto& r : m.space_building)
+        {
+            sol::table e = st.create_table();
+            e["unit"] = static_cast<unsigned>(r.unit); e["hull"] = r.hull; e["site"] = static_cast<unsigned>(r.site);
+            e["days_left"] = r.days_left; e["days_total"] = r.days_total; e["waiting"] = r.waiting;
+            e["x"] = r.x; e["y"] = r.y;
+            sb[++k] = e;
+        }
+        out["space_building"] = sb;
         // BL-1819: Recruit Space's "Show obsolete (n)" checkbox as drawn.
         out["space_show_obsolete"]   = m.show_obsolete_space;
         out["space_obsolete_hidden"] = m.space_obsolete_hidden;
