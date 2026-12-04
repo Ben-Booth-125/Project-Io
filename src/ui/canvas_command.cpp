@@ -20,7 +20,7 @@ constexpr float zoom_step = 1.1f;
 // Number of overlay_mode values, for wrap-around lens cycling. Derived from the
 // enum's `count` sentinel, so a new lens is reachable without touching a literal
 // here: a hand-kept count went stale twice (10 when industry landed, 13 when
-// BL-226's continent insert left supply_routes beyond the cycle).
+// BL-226's continent insert left the since-retired supply_routes beyond the cycle).
 constexpr int overlay_mode_count = static_cast<int>(overlay_mode::count);
 
 /// Pointers to the pan/zoom fields of whichever rung is currently primary, so the
@@ -145,7 +145,7 @@ void apply_canvas_command(const world& w, ui_state& ui, canvas_command cmd)
                 *current_rung(ui).zoom /= zoom_step;
             break;
 
-        // BL-1406: the cycle steps over a retired slot (overlay_is_retired) —
+        // BL-1406 / BL-1831: the cycle steps over a retired slot (overlay_is_retired) —
         // the slot survives only so a saved integer keeps its meaning.
         case canvas_command::lens_next:
             do

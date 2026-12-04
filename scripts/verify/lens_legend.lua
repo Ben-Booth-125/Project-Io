@@ -91,10 +91,6 @@ verify.click(header_x, market_header_y)
 verify.frames(2)
 verify.capture("legend_market_expanded")
 
-verify.set_overlay("reach")
-verify.frames(2)
-verify.capture("legend_reach")
-
 verify.set_overlay("none")
 verify.frames(2)
 verify.capture("legend_cleared")

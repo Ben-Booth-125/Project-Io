@@ -181,7 +181,7 @@ fare stays on the canvas; the labour read is a roll-up on the
     Supply is the traffic*. Placing it directly after Market keeps the commercial run of the rail
     together (Market, Convoys) while giving the logistics read its own door and its
     own lens: a tab strip can arm only one lens, and the old third tab always got the price wash
-    when it wanted `supply_routes`. It draws `icons::convoy`, the marker the canvas already uses
+    when it wanted a convoy lens; it arms `trade_flow`. It draws `icons::convoy`, the marker the canvas already uses
     for cargo in transit, so slot and canvas share a silhouette. Design: `docs/ui/ledgers/convoys.md`.
   — **Budget** (slot 2): the full **Budget-system** surface — income vs expenditure broken down
     (sales, input purchases, maintenance, wages) **plus budget allocation** across research /

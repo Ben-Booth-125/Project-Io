@@ -570,7 +570,6 @@ ImU32 mean_colour(const ImU32* c, int n)
 ///     defect — so these reduce per PROVINCE instead (see the uniform pass), not
 ///     per vertex.
 ///   - Population draws a per-tile DOT, not a fill, so there is no fill to blend.
-///   - Reach and Supply-routes are body-level and paint no tile fill at all.
 bool lens_blend_mode(overlay_mode m)
 {
     // BL-532 (Ben, 2026-08-22): "lenses should not revert to render each tile in
@@ -590,8 +589,8 @@ bool lens_blend_mode(overlay_mode m)
     // reduced per province and filled it flat (see the uniform pass), so they
     // ALREADY kept the province view that the ruling asks for — vertex-blending
     // them on top would spread one works' value onto the empty ground beside it,
-    // which is the one defect the province grain exists to remove. Population,
-    // Opportunity, Reach and Supply-routes paint no tile fill to blend at all.
+    // which is the one defect the province grain exists to remove. Population
+    // and Opportunity (since retired) paint no tile fill to blend at all.
     switch (m)
     {
         case overlay_mode::none:
@@ -952,7 +951,7 @@ struct key_row
 };
 
 /// Shared chrome for a count-driven, potentially-overflowing lens key (BL-163/164):
-/// the Country, Market, Reach and Supply-routes legends, whose row list grows with the
+/// the Market legend and its kin, whose row list grows with the
 /// world. A header bar over a bounded, smoothly-scrolling body of rows, plus an
 /// optional good-selector combo (Market). Must run inside the ImGui frame -- it opens
 /// child windows, like draw_lens_resource_combo. @p combo_state != nullptr draws the
@@ -1730,71 +1729,6 @@ void draw_scarcity_key(ImDrawList* dl, ui_state& state)
                       presentation_of(state.lens_resource).colour);
     dl->AddText({x + 14.0f, y}, IM_COL32(235, 235, 235, 255), // fit-exempt: legend box sized to its measured entries (container 2)
                 presentation_of(state.lens_resource).name);
-}
-
-/// Recency-tier colour shared by the Reach and Supply-routes keys, mirroring the
-/// activity-fog convention (DISCOVERY.md, BL-089): fresh reads green, gone-cold
-/// reads greyed. (No `visible` case here — a trade_route-only reach has no live
-/// convoy/ownership signal to promote it past `known`.)
-ImU32 reach_tier_colour(activity_vis tier)
-{
-    return (tier == activity_vis::known) ? palette::activity_known : palette::activity_stale;
-}
-
-/// A body this canvas's active body is connected to via a player `trade_route`,
-/// tiered by recency. Shared shape for the Reach lens's pre-pass and key.
-struct reach_link { entity_id other_body; activity_vis tier; };
-
-/// One aggregated player trade lane touching the active body. Shared shape for
-/// the Supply-routes lens's pre-pass and key.
-struct supply_edge { entity_id other_body; int convoy_count; activity_vis tier; };
-
-/// On-canvas legend for the Reach lens (BL-011): this canvas only ever shows the
-/// active body's tile grid (never other bodies), so the "highlight the connected
-/// bodies" the design calls for reads here as a list of the active body's own
-/// connections (name + recency tier) — the body-marker glow the design describes
-/// belongs on the Solar canvas, out of this lens work's file scope.
-void draw_reach_key(const world& w, const std::vector<reach_link>& links, ui_state& state)
-{
-    std::vector<key_row> rows;
-    rows.reserve(links.size());
-    for (const reach_link& link : links)
-    {
-        const auto  it   = w.bodies.find(link.other_body);
-        const char* name = (it != w.bodies.end()) ? it->second.name.c_str() : "unknown body";
-        const ImU32 c    = reach_tier_colour(link.tier);
-        rows.push_back({ c, c, name, key_marker::dot, 0.0f });
-    }
-    draw_scroll_list_key("##lens_key_reach",
-                         "Reach (your trade network)", rows,
-                         "no routes from this body", nullptr, state);
-}
-
-/// On-canvas legend for the Supply-routes lens (BL-014): one row per aggregated
-/// lane touching the active body — a thickness bar log-scaled from convoy_count
-/// stands in for the edge-thickness encoding the design specifies for the
-/// (out-of-scope-here) Solar-canvas graph rendering, and colour is the shared
-/// recency tier.
-void draw_supply_routes_key(const world& w, const std::vector<supply_edge>& edges,
-                            ui_state& state)
-{
-    std::vector<key_row> rows;
-    rows.reserve(edges.size());
-    for (const supply_edge& edge : edges)
-    {
-        const auto  it   = w.bodies.find(edge.other_body);
-        const char* name = (it != w.bodies.end()) ? it->second.name.c_str() : "unknown body";
-        const ImU32 c    = reach_tier_colour(edge.tier);
-        // Log-scaled thickness (BL-014, settled): a bare completion reads as a thin
-        // sliver; heavy repeat traffic saturates toward the bar's full length rather
-        // than dominating the row linearly. Expressed as a [0,1] fraction of bar_max
-        // (37 = bar_max 40 − base 3) so the shared renderer paints the bar.
-        const float frac = std::clamp(6.0f * std::log(1.0f + static_cast<float>(edge.convoy_count)) / 37.0f,
-                                      0.0f, 1.0f);
-        rows.push_back({ c, c, name, key_marker::bar, frac });
-    }
-    draw_scroll_list_key("##lens_key_supply",
-                         "Supply routes", rows, "no lanes from this body", nullptr, state);
 }
 
 /// --- Trade-flow lens (BL-1222; LENSES.md § Trade-flow lens) -------------------
@@ -3898,52 +3832,6 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         if (plates && plates->plate_id.size() !=
                 static_cast<std::size_t>(body.grid_width) * static_cast<std::size_t>(body.grid_height))
             plates = nullptr;
-    }
-
-    // Reach lens pre-pass (BL-011): `trade_route` is body-level, not per-tile, and
-    // this canvas only ever shows the *active* body's tile grid (never other
-    // bodies), so the "body-to-body highlight" the design calls for reads here as
-    // a per-body connectivity readout for the active body — every other endpoint
-    // it is connected to, tiered by recency. Player's own routes only, per the
-    // competitor-visibility rule (rival lanes stay private). No falloff/distance
-    // model: trade_route carries none to derive one from.
-    std::vector<reach_link> reach_links;
-    if (state.overlay == overlay_mode::reach)
-    {
-        for (const trade_route& route : w.trade_routes)
-        {
-            if (route.corp != player_owner && route.corp != w.player_entity) // BL-1406
-                continue;
-            entity_id other = null_entity;
-            if (route.body_a == state.active_body)      other = route.body_b;
-            else if (route.body_b == state.active_body) other = route.body_a;
-            else                                        continue;
-            const bool fresh = (w.current_day_tick - route.last_tick) <= route_fresh_ticks_default;
-            reach_links.push_back({other, fresh ? activity_vis::known : activity_vis::known_stale});
-        }
-    }
-
-    // Supply-routes lens pre-pass (BL-014): one aggregated edge per unordered
-    // (body_a, body_b) pair touching the active body, built from `w.trade_routes`
-    // at render time (not per-frame convoy positions). `trade_route` is already
-    // upserted per (pair, corp), so filtering to the player's corp yields at most
-    // one entry per pair directly — no further aggregation needed. Thickness is
-    // log-scaled convoy_count; colour/alpha is the same recency tier as Reach.
-    std::vector<supply_edge> supply_edges;
-    if (state.overlay == overlay_mode::supply_routes)
-    {
-        for (const trade_route& route : w.trade_routes)
-        {
-            if (route.corp != player_owner && route.corp != w.player_entity) // BL-1406
-                continue;
-            entity_id other = null_entity;
-            if (route.body_a == state.active_body)      other = route.body_b;
-            else if (route.body_b == state.active_body) other = route.body_a;
-            else                                        continue;
-            const bool fresh = (w.current_day_tick - route.last_tick) <= route_fresh_ticks_default;
-            supply_edges.push_back({other, route.convoy_count,
-                                    fresh ? activity_vis::known : activity_vis::known_stale});
-        }
     }
 
     // Intra-body vision — the moving convoy beam (BL-152/154). Permanent vision
@@ -9602,10 +9490,6 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         if (tw > 0.0f)
             draw_logistics_network_toggle(state, tat, tw);
     }
-    else if (state.overlay == overlay_mode::reach)
-        draw_reach_key(w, reach_links, state);
-    else if (state.overlay == overlay_mode::supply_routes)
-        draw_supply_routes_key(w, supply_edges, state);
     else if (state.overlay == overlay_mode::trade_flow)
         draw_trade_flow_key(dl, state, tf_max_rate, static_cast<int>(tf_arrows.size()),
                             static_cast<int>(tf_markers.size()));

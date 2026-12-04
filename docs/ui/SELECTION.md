@@ -1364,7 +1364,7 @@ validates the structure also routes it.
 | **Nations** | the **nation** whose territory is under the pointer | wherever a press on its border band goes — the same `structure_kind::nation` selection |
 | **Population** | nothing — inert | — |
 | **Logistics** | **the ground** for the hover card; a press selects **the tile** | the Selection band's tile card |
-| **Supply** / **Supply-routes** / **Reach** | body-to-body; no Planetary structure | — |
+| **Supply** | body-to-body; no Planetary structure | — |
 
 **A tile group was the owner lenses' structure.** Under the retired Corporation and Company lenses,
 hovering one tile of an owner's holdings lit all of them at once and a click opened that owner's

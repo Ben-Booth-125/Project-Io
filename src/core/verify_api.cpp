@@ -156,9 +156,9 @@ overlay_mode overlay_from_name(const std::string& s)
     if (s == "scarcity")    return overlay_mode::scarcity;
     // "industry" is GONE (BL-1488, Ben 2026-11-04) by the same rule: the lens
     // retired, so the name takes the unknown-name fallback.
-    if (s == "reach")       return overlay_mode::reach;
+    // "reach" and "supply_routes" are GONE (BL-1831, Ben 2026-12-03, NR-1300) by
+    // the same rule: both lenses retired, so the names take the fallback.
     if (s == "continent")   return overlay_mode::continent;
-    if (s == "supply_routes") return overlay_mode::supply_routes;
     // The lens is named Logistics (Ben, 2026-10-24); "throughput" stays an alias so an
     // older script still arms it. The enum keeps its old identifier.
     if (s == "logistics")   return overlay_mode::throughput;
@@ -171,9 +171,10 @@ overlay_mode overlay_from_name(const std::string& s)
 }
 
 /// The inverse of `overlay_from_name` — the SCRIPT's name for a lens, not the
-/// display name. `overlay_mode_short_name` returns "Supply routes" for the lens a
-/// script arms as "supply_routes", so a check comparing against that would be
-/// comparing two different vocabularies and would never match.
+/// display name. `overlay_mode_short_name` returns "Logistics" for the lens a
+/// script arms as "logistics" or "throughput", and "Supply" for "supply", so a
+/// check comparing against those display names would be comparing two different
+/// vocabularies and would never match.
 const char* overlay_script_name(overlay_mode m)
 {
     switch (m)
@@ -183,9 +184,7 @@ const char* overlay_script_name(overlay_mode m)
         case overlay_mode::resource:      return "resource";
         case overlay_mode::population:    return "population";
         case overlay_mode::scarcity:      return "scarcity";
-        case overlay_mode::reach:         return "reach";
         case overlay_mode::continent:     return "continent";
-        case overlay_mode::supply_routes: return "supply_routes";
         case overlay_mode::throughput:    return "logistics";
         case overlay_mode::trade_flow:    return "trade_flow";
         case overlay_mode::nations:       return "nations";
@@ -3068,7 +3067,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         else if (name == "tile")         m_ui.show_tile_ledger = open;
         else if (name == "market")       m_ui.show_market_ledger = open;
         // Convoys ledger (BL-689) — nav slot 6. Opening it through the rail arms
-        // `supply_routes`; this hook deliberately does NOT, so a script can
+        // `trade_flow`; this hook deliberately does NOT, so a script can
         // capture the ledger against whatever lens it chose. A check that wants
         // the pairing asserts it through the rail press instead.
         else if (name == "convoys")      m_ui.show_convoys_ledger = open;
@@ -6274,7 +6273,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     });
 
     // The current lens, by the name `set_overlay` accepts — so a script can
-    // assert the Convoys ledger armed `supply_routes` when its rail slot was
+    // assert the Convoys ledger armed `trade_flow` when its rail slot was
     // pressed (convoys.md § 3).
     v.set_function("overlay_name", [this]() {
         return std::string{overlay_script_name(m_ui.overlay)};

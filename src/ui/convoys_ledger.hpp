@@ -20,7 +20,7 @@ namespace ui {
 /// while a convoy is cargo in transit and belongs to `SUPPLY.md` — "Logistics is
 /// the road, Supply is the traffic". A tab strip can arm only one lens, so
 /// opening the Market ledger for a logistics read armed the price wash; its own
-/// slot arms `supply_routes`, the literal map twin of this list.
+/// slot arms `trade_flow` (BL-1729), the lens where convoys draw.
 ///
 /// NO BODY/MARKET SELECTORS, deliberately. A convoy is a route between two places
 /// and is not scoped by the market you happen to be looking at — part of why the

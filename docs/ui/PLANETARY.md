@@ -259,8 +259,6 @@ lens by lens; `lens_blend_mode` in `body_surface_canvas.cpp` is this table's exe
 | **Production** | sparse, per producing tile | **Refusal — stays flat per tile** | The question is "where is output concentrated?" and the building's tile *is* the answer. A province-uniform block would claim the whole province produces. |
 | **Population** | per-tile **dot mark**, no fill | **N/A — mark, not fill** | Nothing to blend; the dot stays per tile. |
 | **Opportunity** | per-catchment **dot mark**, no fill | **N/A — mark, not fill** | As Population. |
-| **Reach** | body-level | **N/A — paints no tile fill** | The readout is per connected body, not per tile. |
-| **Supply-routes** | body-level edges | **N/A — paints no tile fill** | Aggregated body-pair edges. |
 | **Supply** | per-tile convoy glyph, no fill | **N/A — glyph, not fill** | As Population. |
 
 No lens carries a computed per-province reduction; each is a blend, a refusal
@@ -427,8 +425,8 @@ a filled five-point star with the family's dark outline ([ICONS.md](ICONS.md) §
   widest rung and capped at **14 px** (the player's at 1.3× that) so it never swallows the city it
   marks at the close rungs.
 - **Which views:** the plain canvas, and every lens whose subject is not the ground itself —
-  Logistics, Market, Scarcity, Trade-flow, Supply-routes, Nations (and Supply and Reach,
-  which keep the plain canvas's chrome). **Hidden** under **Resource, Continent and Population**,
+  Logistics, Market, Scarcity, Trade-flow, Nations (and Supply, which keeps the plain canvas's
+  chrome). **Hidden** under **Resource, Continent and Population**,
   where a political mark competes with the field the lens is about.
 - **Fogs:** the survey mask owns it (no star on unsurveyed ground); it is not vision-fogged — a
   public mark, as the Logistics lens's source ring is.

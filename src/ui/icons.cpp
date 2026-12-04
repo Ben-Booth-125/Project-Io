@@ -1567,39 +1567,6 @@ void company(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
     dl->AddRectFilled({ centre.x - cw, band - cw }, { centre.x + cw, band + cw }, outline);
 }
 
-void reach(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
-{
-    // A broadcast mark: source dot bottom-left, two arcs widening to the upper
-    // right. Arcs swept a quarter-turn, from straight up to straight right of the
-    // source, so the whole mark sits inside the glyph square.
-    const ImVec2 src = { centre.x - r * 0.75f, centre.y + r * 0.75f };
-    const float  t   = std::max(1.5f, r * 0.22f);
-    dl->AddCircleFilled(src, std::max(1.5f, r * 0.26f), colour);
-    for (const float rad : { r * 0.85f, r * 1.50f })
-    {
-        dl->PathArcTo(src, rad, -3.14159265f * 0.5f, 0.0f, 12);
-        dl->PathStroke(colour, 0, t);
-    }
-}
-
-void supply_routes(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
-{
-    // A lane graph: three nodes, three edges of unequal weight — the lens's own
-    // log-scaled thickness encoding, in miniature.
-    const ImVec2 a = { centre.x - r * 0.88f, centre.y + r * 0.68f }; // left
-    const ImVec2 b = { centre.x + r * 0.02f, centre.y - r * 0.86f }; // top
-    const ImVec2 c = { centre.x + r * 0.90f, centre.y + r * 0.46f }; // right
-    dl->AddLine(a, c, colour, std::max(2.5f, r * 0.38f)); // the heavy lane
-    dl->AddLine(b, c, colour, std::max(1.5f, r * 0.22f)); // medium
-    dl->AddLine(a, b, colour, 1.0f);                       // light
-    const float nr = std::max(2.0f, r * 0.34f);
-    for (const ImVec2& p : { a, b, c })
-    {
-        dl->AddCircleFilled(p, nr, colour);
-        dl->AddCircle(p, nr, outline, 0, 1.0f);
-    }
-}
-
 void survey_lens(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour)
 {
     // A part-known body: the rim, and three quarters of the disc filled from

@@ -48,7 +48,8 @@ by the cycle without a literal being kept in step by hand.
 | `trade_flow` | Planetary paths of the player's shipments along the routes they ride (roads, sea lanes, rail), with direction chevrons and a head at the destination + a marker on each short market coloured by why the player's surplus did not go there + class key |
 | `survey` | Circumplanetary and Solar: each body with ground **washed by the player's mapped and prospected shares**, tagged with them + caption |
 
-The Industry lens is retired (Ben, 2026-11-04): it was not informative.
+The Industry lens is retired (Ben, 2026-11-04): it was not informative. The Reach and
+Supply-routes lenses are retired (Ben, 2026-12-03, NR-1300) (§ Reach and Supply-routes lenses — retired).
 
 Identity colours live in `presentation.hpp`.
 
@@ -119,8 +120,8 @@ surface. Supply spans the ladder, because logistics cross every rung. **The spac
 lenses, Supply routes and Survey** (Ben, 2026-12-03; BL-1808 (space lens roster)): *"currently I
 don't think markets and market scarcity make sense in space. Supply routes could be good, to save
 from keeping convoys always-on. Reach is interesting but we don't do anything with that mechanic
-yet."* Market, Scarcity and Reach keep their Planetary reads and draw nothing in space.
-Supply-routes' standing lanes are a Solar read, and they draw under Supply routes there, beside the
+yet."* Market and Scarcity keep their Planetary reads and draw nothing in space; Reach has since
+retired (Ben, 2026-12-03, NR-1300). The standing lanes are a Solar read, and they draw under Supply routes there, beside the
 convoys that carve them, so one press answers what moves and where it has moved. Survey is a
 space-only read: what the player knows of each body's ground is a per-body fact, and on the
 Planetary rung the survey mask already draws it per tile ([DISCOVERY.md](DISCOVERY.md)).
@@ -206,8 +207,8 @@ Every legend is keyed off the active `overlay_mode` and drawn in
 `body_surface_canvas.cpp`, before the input early-out so it shows in headless
 captures too. Two shapes share the one region:
 
-- **Count-driven keys** — Market, Reach, Supply-routes, whose row list
-  grows with the world (markets / lanes present) — share
+- **Count-driven keys** — Market and Nations, whose row list
+  grows with the world (markets / nations present) — share
   `draw_scroll_list_key`. They are a **dropdown, collapsed by default**
   (`ui_state::lens_key_open`; one flag serves every legend, since a lens draws at
   most one), so a lens switch never throws a forty-row list across the column
@@ -350,8 +351,9 @@ dispatches convoys into `w.convoys` each tick, and the lens draws them:
 - **Planetary** — a convoy glyph on the active body's tiles while a player convoy
   touches it (`supply_active` in `body_surface_canvas.cpp`).
 
-The *aggregated* lane graph — the standing lanes convoys carve — is the Supply-routes lens's
-Planetary key; on the Solar rung it draws under this lens (§ Supply-routes lens).
+The *aggregated* lane graph — the standing lanes convoys carve — draws under this lens on the
+Solar rung. It has no Planetary key: the Supply-routes lens that listed it there is retired
+(Ben, 2026-12-03, NR-1300) (§ Reach and Supply-routes lenses — retired).
 
 **On the space strips it is Supply routes** (Ben, 2026-12-03; BL-1808 (space lens roster)), its
 tooltip's name, and it is the only place space traffic draws: the Solar canvas's trade corridors and
@@ -827,7 +829,7 @@ Circumplanetary and Solar strips, and in the keyboard lens-cycle.
 ## Trade-flow lens
 
 **Intent.** Where is my surplus going, and why is it not going where it is short? Supply
-shows convoys in flight and Supply-routes the lanes they carved; Trade-flow shows the
+shows convoys in flight and the lanes they carved; Trade-flow shows the
 **decision** behind them — what the player's dispatcher sent this pass, to where, at what
 landed price, and what it refused. Owned by BL-1222 (trade-flow lens). Ruled by Ben
 (2026-10-07, the lens form): a player lens over the player's own flows; the whole-world
@@ -918,7 +920,8 @@ identifier `throughput`, and a script may arm it as `logistics` or `throughput`.
 Points reach, and does each road carry what is asked of it? Owned by BL-606 (throughput
 lens), the surface half of [LOGISTICS.md](../economy/LOGISTICS.md) § Logistic Points, whose
 ruling is that the lens is **Reach with a magnitude** — an extension of an existing surface
-rather than a new one. Its companion duty is the same section's *"surfacing is
+rather than a new one. (The Reach lens it extended is retired (Ben, 2026-12-03, NR-1300); Logistics carries the
+reach question on its own.) Its companion duty is the same section's *"surfacing is
 non-optional"*: a cap nobody can see is silent interdiction again.
 
 **Data definition (Ben, 2026-10-16).** The lens is **player-facing**: it shows the

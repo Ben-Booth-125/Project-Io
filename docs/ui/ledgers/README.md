@@ -38,7 +38,7 @@ authority; `backlog.json` is authority once items are minted, and the subject's 
 | [balance.md](balance.md) | Treasury | Treasury / Cashflow / Assets (proposed) | **none** (money has no map field) |
 | [acquisitions.md](acquisitions.md) | **Retired** with the buyout (Ben, 2026-10-23) — the doc is a record | — | — |
 | [market.md](market.md) | Goods | Goods (the flattened price table) / Trades | `market`, fixed |
-| [convoys.md](convoys.md) | Convoys in flight | one flat view (Routes and History proposed, neither backed by a store) | `supply_routes` |
+| [convoys.md](convoys.md) | Convoys in flight | one flat view (Routes and History proposed, neither backed by a store) | `trade_flow` |
 | [construction.md](construction.md) | Buildings | Buildings (estate by type) / Construction (queue + site ledger + build bar) | **the placement lens** while a building is chosen on the Construction view — a mode of the build flow, not an `overlay_mode` |
 | [selection.md](selection.md) | — (polymorphic by kind) | tile / province / body / building / unit / battle / market / nation | contextual (none) |
 | [tile_ledger.md](tile_ledger.md) | last-left view | Story / Chain / Ages / Tectonics | none |

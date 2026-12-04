@@ -48,7 +48,7 @@ end
 
 -- The retired space lenses: no marks, no caption, on either rung.
 local function retired_draw_nothing(rung)
-    for _, name in ipairs({ "market", "scarcity", "reach", "supply_routes" }) do
+    for _, name in ipairs({ "market", "scarcity" }) do -- Reach, Supply-routes retired (BL-1831)
         local l = arm(name)
         verify.expect(l.marks == 0 and l.caption == "",
                       name .. " draws nothing on the " .. rung .. " rung (it left the space strip)")

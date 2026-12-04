@@ -320,31 +320,6 @@ void no_logistics(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
 /// @param colour Fill colour of the case and stroke of the handle.
 void company(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
 
-/// Draw the **Reach** lens glyph (BL-1225) — a **broadcast mark**: a source dot in
-/// the lower-left corner with two concentric arcs spreading toward the upper
-/// right. The lens answers "which bodies do my trade routes reach", i.e. how far
-/// the player's commerce carries from home; the widening arcs are the plainest
-/// drawing of "carries this far". Distinct from `convoy` (a chevron, which it
-/// borrowed) and from the Supply-routes node graph beside it on the Solar strip.
-///
-/// @param dl     Draw list to render into.
-/// @param centre Glyph centre, screen pixels.
-/// @param r      Half-extent of the glyph, screen pixels.
-/// @param colour Fill of the source dot and stroke of the arcs.
-void reach(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
-
-/// Draw the **Supply-routes** lens glyph (BL-1225) — a **lane graph**: three
-/// outlined nodes joined by three edges of different stroke weights. The lens is
-/// the standing lane graph with log-scaled thickness, so the unequal edges are the
-/// lens's own encoding in miniature. Distinct from `supply` (two plain parallels,
-/// which it borrowed and which is its Solar-strip neighbour) and from `reach`.
-///
-/// @param dl     Draw list to render into.
-/// @param centre Glyph centre, screen pixels.
-/// @param r      Half-extent of the glyph, screen pixels.
-/// @param colour Stroke of the edges and fill of the nodes.
-void supply_routes(ImDrawList* dl, ImVec2 centre, float r, ImU32 colour);
-
 /// Draw the **Survey** lens glyph (BL-1808, space lens roster) — a **part-known
 /// body**: an outlined disc with three quarters of it filled from 12 o'clock, the
 /// lens's own mapped-share wash in miniature. Distinct from `survey_badge` (a
