@@ -2895,6 +2895,26 @@
    "source": "BL-1823..1826 lane (closer zoom, ship and module models), 2026-12-03",
    "what": "verify.space_view gains zoom_max and close_zoom; fleet rows gain models; verify.station_model gains kinds; new reads verify.station_module_models(), verify.ship_model(), verify.ship_hull_models() (what is drawn, or per-model signatures); new STAGING call verify.centre_space(rung, x, y[, zoom]) writes pan and zoom only. All report only what is drawn.",
    "why_it_matters": "Same family as the thirteenth grant you gave today; a verify read is still a widening, so it is yours to confirm. On yes, I add them to the grant's text."
+  },
+  {
+   "id": "NR-1312",
+   "title": "A trade's Hauler still appears at once: delay it too?",
+   "raised": "2026-12-04",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1828/1829 lane (space raise build time, recruit table), 2026-12-04",
+   "what": "Raising by order now takes build time (Hauler 90, Lander 135, Tug 90, Frigate 180, Cruiser 360 days; anchored to land's 90/135/180 and sea's 360). The convoy system still readies a Hauler on the spot when a trade needs one. SPACE_FLEETS.md now says a trade's Hauler is readied, not raised by order.",
+   "why_it_matters": "Delaying convoy Haulers would move trade and the economy (a world-mover). Confirm the sentence, or file it as work."
+  },
+  {
+   "id": "NR-1313",
+   "title": "Space build times, no upkeep while building, a Cruiser greyed at a pad",
+   "raised": "2026-12-04",
+   "kind": "decision",
+   "status": "open",
+   "source": "BL-1828/1829 lane (space raise build time, recruit table), 2026-12-04",
+   "what": "Build days per hull as in NR-1312. No upkeep is charged while a hull builds (land's muster queue charges none). A hull whose site is lost first is dropped and its crew return; the goods stay spent. A pad-built hull on a blockaded body waits until the orbit opens. A Cruiser at a pad stays listed, greyed 'Built at a Shipyard only.' A rival counts a hull under construction as held. Save v110 adds the raise queue.",
+   "why_it_matters": "Calibrations and edge rules taken on your behalf."
   }
  ]
 }

@@ -5259,7 +5259,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round four, 2026-12-03)",
    "category": "Military",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/military/SPACE_FLEETS.md",
    "id": "BL-1828",
@@ -5269,7 +5269,8 @@
    "files": [
     "docs/military/SPACE_FLEETS.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round four, click 3): 'raise should take time to construct the ship.' A raised hull is under construction at its site for a build time before it joins, as land units muster; the time follows the hull."
+   "design": "Ben, 2026-12-03 (space playtest round four, click 3): 'raise should take time to construct the ship.' A raised hull is under construction at its site for a build time before it joins, as land units muster; the time follows the hull.",
+   "delivered": "2026-12-04"
   },
   {
    "glyph": "○",
@@ -5281,7 +5282,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round four, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/ledgers/military.md",
    "id": "BL-1829",
@@ -5291,7 +5292,8 @@
    "files": [
     "docs/ui/ledgers/military.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round four, click 3): 'it should use the same format as land air and sea for the table of options (with no \"Design\" button). Also we need to select the site we are launching from when raising, similar to the land selecting a military base.' The space Recruit view uses the other domains' option table; the player picks the raising site (a pad, or a station with a Shipyard) the way land picks a military base."
+   "design": "Ben, 2026-12-03 (space playtest round four, click 3): 'it should use the same format as land air and sea for the table of options (with no \"Design\" button). Also we need to select the site we are launching from when raising, similar to the land selecting a military base.' The space Recruit view uses the other domains' option table; the player picks the raising site (a pad, or a station with a Shipyard) the way land picks a military base.",
+   "delivered": "2026-12-04"
   },
   {
    "glyph": "○",
