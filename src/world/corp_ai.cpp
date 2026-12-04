@@ -6318,16 +6318,20 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                                 }
                             }
                         };
-                        push_sites(own_tiles, site_kind::own_unroaded);
-                        push_sites(neutral_tiles, site_kind::neutral);
+                        // K = 0 disables the ranking, so there is no list a road could open
+                        // a site onto: propose nothing unroaded.
+                        // NEUTRAL deposits are counted, not proposed: a road whose only return
+                        // is a site on ground it would claim is a new reason to claim, which
+                        // the section 11 claim grant does not cover. Raised (NR-1318), not
+                        // assumed.
+                        if (top_k > 0)
+                            push_sites(own_tiles, site_kind::own_unroaded);
                         if (rt != nullptr)
                         {
                             rt->unroaded_own     += static_cast<int>(own_tiles.size());
                             rt->unroaded_neutral += static_cast<int>(neutral_tiles.size());
                         }
                     }
-                // One building walk for every placement read below; nothing here writes one.
-                const province_ceiling_scope road_scope(w);
 
                 for (const road_site& rs : road_sites)
                 {
