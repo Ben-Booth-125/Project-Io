@@ -200,7 +200,12 @@ with a reroll option, rendering the correct number of planets for the selected o
   (orbits, kinds, masses — no grid and no world build), named as the world will name them. Giants
   draw larger and banded; a body's moons stack above it; the belt is a band with its notable
   asteroids as dots and one caption counting them. Orbits are spaced on a log scale, so an
-  Expansive system's giants and its inner rocks both read.
+  Expansive system's giants and its inner rocks both read — but **no two bodies touch** (Ben,
+  2026-12-04: *"space out the planets more, currently they overlap somewhat"*): the bodies keep
+  their outward order, each neighbour stands at least far enough off that neither discs nor
+  labels meet, and only the width left over is shared out by the log scale. Where one row of
+  labels cannot fit, the labels alternate between two rows, the lower one on a faint leader.
+  The belt takes a slot of its own in the order, its dots spread evenly across it.
 - **New Game's setup round carries a Reroll**, above Back and Begin. New Game draws no Life round,
   so this is its one way to another world: the press draws a new seed, **still hidden**, and the
   pane redraws. The new seed is a pure step of the old, so a scripted reroll lands on the same

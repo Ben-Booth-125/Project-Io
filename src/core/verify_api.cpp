@@ -33,6 +33,7 @@
 
 #include "ui/pinned_panel.hpp"   // BL-1737: is_pinned - verify.army_groups
 #include "ui/canvas_command.hpp"
+#include "ui/generation_preview.hpp" // BL-1834: system_preview_last - verify.wizard_system
 #include "ui/construction_panel.hpp"
 #include "ui/construction_sites.hpp" // the site finder (Ben, 2026-10-25): construction_sites.lua
 #include "ui/selection_panel.hpp"
@@ -2339,6 +2340,28 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             presses[s + 1] = p;
         }
         out["presses"] = presses;
+        // BL-1834 (wizard preview spacing): every disc the pane painted (x, y, r) and
+        // every label's box (x0, y0, x1, y1), screen px -- drawn geometry only.
+        const ui::system_preview_drawn& last = ui::system_preview_last();
+        sol::table discs = st.create_table();
+        for (std::size_t i = 0; i < last.discs.size(); ++i)
+        {
+            sol::table d = st.create_table();
+            d["x"] = last.discs[i].x;
+            d["y"] = last.discs[i].y;
+            d["r"] = last.discs[i].r;
+            discs[i + 1] = d;
+        }
+        out["discs"] = discs;
+        sol::table boxes = st.create_table();
+        for (std::size_t i = 0; i < last.label_boxes.size(); ++i)
+        {
+            const auto& b = last.label_boxes[i];
+            sol::table t = st.create_table();
+            t["x0"] = b.x0; t["y0"] = b.y0; t["x1"] = b.x1; t["y1"] = b.y1;
+            boxes[i + 1] = t;
+        }
+        out["label_boxes"] = boxes;
         return out;
     });
 

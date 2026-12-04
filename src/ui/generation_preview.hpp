@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // ---------------------------------------------------------------------------
 // Generation preview pane — the System round's drawing of the system
@@ -52,7 +53,17 @@ struct system_preview_drawn
     int         bodies = 0;
     int         belt_dots = 0;
     std::string labels;
+    /// BL-1834 (wizard preview spacing): every disc painted (planet, moon, belt
+    /// dot; x, y, r screen px) and every label's box (x0, y0, x1, y1 screen px),
+    /// so a check can see that no two touch. Drawn geometry only.
+    struct disc { float x, y, r; };
+    struct box  { float x0, y0, x1, y1; };
+    std::vector<disc> discs;
+    std::vector<box>  label_boxes;
 };
+
+/// What the last `draw_system_preview` drew (`verify.wizard_system()`).
+system_preview_drawn& system_preview_last();
 
 // The wizard's packed homeworld raster: one byte per tile, `substrate << 4 |
 // cover` (BL-519). The maps read the substrate alone, for the land mask
