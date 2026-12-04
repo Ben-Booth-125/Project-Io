@@ -20,6 +20,8 @@
 --   S9. The System size row lives here, not on the menu (BL-1827; Ben,
 --       2026-12-03): Standard selected; a press on each radio selects it, and
 --       the pane draws 5 / 12 / 20 bodies, the star included (captures).
+--   S11. At each preset no two of the preview's discs or labels touch, and every
+--       body but the star is a disc (BL-1834; Ben, 2026-12-04).
 --   S10. Reroll draws another system: the labelled names change, the preset
 --       and its body count do not (capture).
 --
@@ -99,6 +101,47 @@ for _, s in ipairs({ 1, 3, 2 }) do
                   "S9: " .. names[s] .. " draws " .. want[s] .. " bodies, the star included (drew "
                   .. now.bodies .. ": " .. now.labels .. "; belt " .. now.belt_dots .. ")")
     verify.capture("setup_09_size_" .. names[s])
+    -- S11 (BL-1834; Ben, 2026-12-04): no two of the pane's discs or labels touch.
+    local discs, boxes = now.discs, now.label_boxes
+    local clashes = {}
+    local function joined()
+        local s = ""
+        for k, c in ipairs(clashes) do s = s .. (k > 1 and "; " or "") .. c end
+        return s
+    end
+    for i = 1, #discs do
+        for j = i + 1, #discs do
+            local a, b = discs[i], discs[j]
+            local d = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
+            if d < a.r + b.r then
+                clashes[#clashes + 1] = string.format("disc (%.0f,%.0f) x disc (%.0f,%.0f)", a.x, a.y, b.x, b.y)
+            end
+        end
+    end
+    local function box_hit(a, b)
+        return a.x0 < b.x1 and b.x0 < a.x1 and a.y0 < b.y1 and b.y0 < a.y1
+    end
+    for i = 1, #boxes do
+        for j = i + 1, #boxes do
+            if box_hit(boxes[i], boxes[j]) then
+                clashes[#clashes + 1] = string.format("label (%.0f,%.0f) x label (%.0f,%.0f)",
+                    boxes[i].x0, boxes[i].y0, boxes[j].x0, boxes[j].y0)
+            end
+        end
+    end
+    for _, d in ipairs(discs) do
+        local db = { x0 = d.x - d.r, y0 = d.y - d.r, x1 = d.x + d.r, y1 = d.y + d.r }
+        for _, b in ipairs(boxes) do
+            if box_hit(db, b) then
+                clashes[#clashes + 1] = string.format("disc (%.0f,%.0f) x label (%.0f,%.0f)", d.x, d.y, b.x0, b.y0)
+            end
+        end
+    end
+    print(string.format("setup_round: %s draws %d discs, %d labels, %d clashes",
+        names[s], #discs, #boxes, #clashes))
+    verify.expect(#discs == want[s] - 1 and #clashes == 0,
+                  "S11: " .. names[s] .. ": no two discs or labels touch ("
+                  .. #discs .. " discs; " .. joined() .. ")")
 end
 
 -- S10 -- Reroll draws another system: the names the pane labels change, the

@@ -2162,6 +2162,7 @@ void app::draw_generation_screen()
     m_wiz_preview_bodies = 0;
     m_wiz_preview_belt   = 0;
     m_wiz_preview_labels.clear();
+    ui::system_preview_last() = {};
 
     // Recompute only when a control moved. Resolution plus the chain is cheap but
     // not free, and a cached preview keeps the charts still while the player reads

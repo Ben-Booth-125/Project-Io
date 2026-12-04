@@ -129,8 +129,8 @@ of them. What is particular to this rung:
 - **The view comes close** (Ben, 2026-12-03; BL-1823, space zoom closer): the wheel's
   ceiling is zoom 16 - or the ~0.3 AU framing, `max_moon_au / 0.15`, where that is deeper -
   so the player can sit beside a ship on the anchor's low orbit. Zoom 4 and closer is
-  **close**: a fleet mark gives way to its ships' models (RENDERING.md § The space rungs in
-  3D) and the engine bed is heard (SOUND.md § The engine bed).
+  **close**: a fleet mark gives way to its ships' models, which grow with the zoom from there
+  (Ben, 2026-12-04; RENDERING.md § The space rungs in 3D) and the engine bed is heard (SOUND.md § The engine bed).
 
 ---
 
