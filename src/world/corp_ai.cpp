@@ -6175,6 +6175,10 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         // tile.
         {
             const float reach_budget = reg.construction().max_logistics_reach;
+            // BL-1837: observability only (nation_build_tally::road_trace); read by no logic.
+            nation_build_tally::road_trace* rt =
+                (actor.is_nation && proc_trace_armed()) ? &nation_build_tally_log()[actor.id].road : nullptr;
+            if (rt != nullptr) ++rt->evals;
             if (reach_budget >= 0.0f)
             {
                 const building_economics& ex = reg.economics(building_type::extraction_site);
@@ -6189,19 +6193,20 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     // stack) — only the REACH half is this block's concern,
                     // so it asks the question both ways: viable without the
                     // budget, refused with it.
+                    if (rt != nullptr) ++rt->sites;
                     if (!placement_rules::can_place_in_world(w, s.tile, building_type::extraction_site,
                                                               s.target))
-                        continue;
+                    { if (rt != nullptr) ++rt->unplaceable; continue; }
                     if (placement_rules::can_place_in_world(w, s.tile, building_type::extraction_site,
                                                              s.target, reach_budget, corp))
-                        continue; // already reachable — nothing here for a road to fix
+                    { if (rt != nullptr) ++rt->reachable; continue; } // already reachable — nothing here for a road to fix
 
                     const entity_id body = tile_body(w, s.tile);
                     if (body == null_entity)
                         continue;
                     body_reach_field(w, body); // warm before tile_reach_cost, as the muster-base block does
                     if (tile_reach_cost(w, s.tile) < 0.0f)
-                        continue; // reach field not computed for this body — skip, do not guess
+                    { if (rt != nullptr) ++rt->no_field; continue; } // reach field not computed for this body — skip, do not guess
 
                     const tile_component& tc  = w.tiles.at(s.tile);
                     const std::size_t     ri  = static_cast<std::size_t>(s.target);
@@ -6219,7 +6224,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     const float revenue = ex.base_rate * rich * wf * (1.0f - tc.hazard_level) * stack * price;
                     const float net     = revenue - ex.maintenance - ex.base_wage * wf;
                     if (net <= best_net)
-                        continue; // never extend toward a loss, and keep only the single best
+                    { if (rt != nullptr) ++rt->net; continue; } // never extend toward a loss, and keep only the single best
 
                     // A ROAD IS LAID FROM A ROAD (BL-1348), SO THE CANDIDATE NAMES A
                     // TILE THAT CARRIES ONE. Before BL-1348 this named the unreached site
@@ -6279,10 +6284,11 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         }
                     }
                     if (cand_from == null_entity)
-                        continue; // nothing legal to lay toward this site
+                    { if (rt != nullptr) ++rt->no_from; continue; } // nothing legal to lay toward this site
                     if (!placement_rules::can_place_road(w, cand_from, static_cast<int>(cand_side),
                                                          cand_tier, corp))
-                        continue; // the door would refuse it: not a candidate
+                    { if (rt != nullptr) ++rt->door; continue; } // the door would refuse it: not a candidate
+                    if (rt != nullptr) ++rt->kept;
 
                     best_net  = net;
                     best_tile = cand_from;
@@ -6321,6 +6327,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         c.reason = corp_decision_reason::best_build;
                         c.bucket = bucket_for_reason(c.reason);
                         cands.push_back(c);
+                        if (rt != nullptr) { ++rt->cands; rt->score += c.score; rt->spend += c.spend; }
                     }
 
                     // ANCHOR candidate: only where the road above can never be
@@ -7665,6 +7672,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     ++((floor_money - spent_now - c.spend <= required_floor) ? bt->floor_gated : bt->room_gated);
                 if (bt != nullptr && is_build)
                     bt->spend_gated += c.spend;
+                if (bt != nullptr && c.cmd.verb == corp_verb::place_road) ++bt->road.gated; // BL-1837
                 forgo(c); // could not afford it — foregone in the strongest sense
 
                 // ...and, for a survey, asked of the home nation instead. The
@@ -7694,7 +7702,13 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             const entity_id log_body = resolve_command_body(w, c.cmd);
 
             entity_id built = null_entity;
-            if (apply_corp_command(w, reg, c.cmd, &built) != corp_command_result::applied)
+            const corp_command_result applied_as = apply_corp_command(w, reg, c.cmd, &built);
+            if (bt != nullptr && c.cmd.verb == corp_verb::place_road) // BL-1837: observability only
+            {
+                if (applied_as == corp_command_result::applied) ++bt->road.applied;
+                else { ++bt->road.refused; ++bt->road.refused_by[static_cast<int>(applied_as)]; }
+            }
+            if (applied_as != corp_command_result::applied)
             {
                 // A SEAM REFUSAL IS NOT A FOREGONE OPTION, and this line is
                 // BL-696's actual cause (it called forgo(c) until 2026-08-31).

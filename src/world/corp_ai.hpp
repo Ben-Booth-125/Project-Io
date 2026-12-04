@@ -484,6 +484,15 @@ struct nation_build_tally
         std::map<int, int> shorts; ///< the first input that failed, by resource id
     };
     std::map<int, proc_trace> by_product;
+    /// BL-1837 (observability only): the road block's funnel, one count per site visit at
+    /// the stage that dropped it, and what became of the road candidate it emitted.
+    struct road_trace
+    {
+        int evals = 0, sites = 0, unplaceable = 0, reachable = 0, no_field = 0, net = 0,
+            no_from = 0, door = 0, kept = 0, cands = 0, gated = 0, applied = 0, refused = 0;
+        double score = 0.0, spend = 0.0;
+        std::map<int, int> refused_by; ///< corp_command_result -> count
+    } road;
 };
 /// NR-1229: arms the processor trace above. Off unless a harness sets it.
 bool& proc_trace_armed();
