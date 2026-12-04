@@ -26,7 +26,12 @@ constexpr uint8_t k_warships  = (1u << 3) | (1u << 4); // frigate, cruiser
 constexpr uint8_t k_carriers  = (1u << 0) | (1u << 1); // hauler, lander
 constexpr uint8_t k_tug_only  = (1u << 2);
 
-constexpr space_good g(rt r, float q) { return {r, q}; }
+/// BL-1838 (space hulls cost triple; Ben, 2026-12-04): every hull's and item's goods
+/// are three times the first cut's, so a space unit costs three times as much and
+/// draws three times the goods off the shelf. The tables below keep the first cut's
+/// figures; this scale is the one place the cost is set.
+constexpr float k_space_goods_scale = 3.0f;
+constexpr space_good g(rt r, float q) { return {r, q * k_space_goods_scale}; }
 constexpr space_good none() { return {rt::spacecraft_components, 0.0f}; }
 
 /// THE HULL TABLE (first cut, in-band; see the report). Mass in mass units, hull

@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*177 entries — 85 open, 92 resolved.*
+*178 entries — 86 open, 92 resolved.*
 
 ---
 
@@ -894,14 +894,14 @@ The claim now applies to every builder (place_road's player-only gate removed). 
 ### NR-1310 — Closer zoom, ship-model threshold and engine range: the values chosen
 *decision · raised 2026-12-03 · from BL-1823..1826 lane (closer zoom, ship and module models), 2026-12-03*
 
-Circumplanetary ceiling 16 (was 2.0 on the home planet), close zoom 4, body growth sqrt(zoom) capped 4x (was 2.5x). Solar ceiling a 0.1 AU framing (zoom 73 on the verify world, was 20), close zoom a 1 AU framing; Solar bodies now grow past close, up to 3x (new). Tilt holds 50 deg past zoom 2.8. Ship models replace the fleet mark past each rung's close zoom (26-52 px Circumplanetary, 12-24 px Solar; up to three ships in formation with a count badge). Engine bed measured against the close zoom: full at 0.7, silent at 1.0 (was 0.6/1.6), so it is silent until you pass close.
+Circumplanetary ceiling 16 (was 2.0 on the home planet), close zoom 4, body growth sqrt(zoom) capped 4x (was 2.5x). Solar ceiling a 0.1 AU framing (zoom 73 on the verify world, was 20), close zoom a 1 AU framing; Solar bodies now grow past close, up to 3x (new). Tilt holds 50 deg past zoom 2.8. Ship models replace the fleet mark past each rung's close zoom (26-52 px Circumplanetary, 12-24 px Solar; up to three ships in formation with a count badge). Engine bed measured against the close zoom: full at 0.7, silent at 1.0 (was 0.6/1.6), so it is silent until you pass close. Also (2026-12-04, BL-1835, ship model grows with zoom): the ship model's radius grows linearly with zoom from close (Circumplanetary 26 px, Solar 12 px), capped at 0.12 of the canvas short edge; the mark-to-model switch still steps 13 -> 26 px.
 
 **Why it matters.** Feel calls to judge in the live app.
 
 ### NR-1311 — Verify reads added for ship and module models, the wizard preview and the rover journey row: inside the thirteenth grant?
 *question · raised 2026-12-03 · from BL-1823..1826 lane (closer zoom, ship and module models), 2026-12-03*
 
-verify.space_view gains zoom_max and close_zoom; fleet rows gain models; verify.station_model gains kinds; new reads verify.station_module_models(), verify.ship_model(), verify.ship_hull_models() (what is drawn, or per-model signatures); new STAGING call verify.centre_space(rung, x, y[, zoom]) writes pan and zoom only. All report only what is drawn. Also (2026-12-04): verify.wizard_system() reports what the setup round's system preview draws - the chosen size, the body count and each drawn body - and never the seed (BL-1827, system size in wizard); verify.convoy_journeys() reports what each Convoys journey row draws - what, from, to, share, days left, bar text - and no id or position (BL-1830, rover journey progress).
+verify.space_view gains zoom_max and close_zoom; fleet rows gain models; verify.station_model gains kinds; new reads verify.station_module_models(), verify.ship_model(), verify.ship_hull_models() (what is drawn, or per-model signatures); new STAGING call verify.centre_space(rung, x, y[, zoom]) writes pan and zoom only. All report only what is drawn. Also (2026-12-04): verify.wizard_system() reports what the setup round's system preview draws - the chosen size, the body count and each drawn body - and never the seed (BL-1827, system size in wizard); verify.convoy_journeys() reports what each Convoys journey row draws - what, from, to, share, days left, bar text - and no id or position (BL-1830, rover journey progress). Also (2026-12-04, BL-1834, wizard preview spacing): verify.wizard_system() gains discs {x,y,r} and label_boxes {x0,y0,x1,y1}, screen px of what the preview draws, never the seed. Also (2026-12-04, BL-1836, prospecting body map): verify.space_ledger() gains prospect_combo_x/y (the combo's screen point), prospect_body_count, prospect_chosen (a body name), prospect_map_drawn/prospected/provinces (counts only) and a chosen flag per prospect row; a row's x/y is now its open-combo item point. No tile or province position.
 
 **Why it matters.** Same family as the thirteenth grant you gave today; a verify read is still a widening, so it is yours to confirm. On yes, I add them to the grant's text.
 
@@ -932,6 +932,13 @@ The size row sits on New Game's setup round, Standard primed on first entry; the
 Rovers in flight get a row at the head of the Convoys ledger: route, a progress bar with the days left, launch cost paid. No button - no verb holds or recalls a rover. Journey rows count in days while cargo rows count in months, so one list mixes units. Crewed missions also travel but have no row yet.
 
 **Why it matters.** The mixed units and the crewed-mission gap are your calls.
+
+### NR-1316 — Rivals lay no roads: the road scorer never sees ground a road would open
+*question · raised 2026-12-04 · from BL-1837 (rival roads investigate), 2026-12-04; harness tools/verify/rival_road_census on branch worktree-agent-ab511df5050c0554f*
+
+Six seeds, 60 months: 0 rival road lays, 0 road candidates in ~222,600 site visits. Cause 1: the site ranking drops every tile without a road (corp_ai.cpp:1379, since a building there is refused), and the road block only looks through that list (:6186), so its neighbour-crossing branch is dead. Cause 2: the road block keeps a site only when the REACH budget is what refuses it (:6192), but the live refusal for a remote deposit is 'no road reaches this tile' (placement_rules.cpp:796). Also latent: place_road has no family in family_of (falls to dials, can be capped) and its spend omits the steel place_road charges. 1,575-4,553 unroaded own deposit tiles per seed are one legal crossing from the nation's network. No rival tile on any seed borders neutral land, so the BL-1832 claim cannot fire on the home body at all (answers NR-1309's '0 claims').
+
+**Why it matters.** Fix option A - give the road block the unroaded own deposits, keep a site whose only refusal is needs-road or reach, give place_road the build family (or its own, one per evaluation) and price its steel - fits the existing section 11 roads grant (BL-599) and moves the world: every hash, golden and fingerprint. Option D leaves rivals expanding only where generation laid roads. Your call.
 
 ---
 

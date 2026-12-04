@@ -39,7 +39,8 @@ on the tug. A design's stats are its class's plus its items': mass, Δv capacity
 firepower, armour, hull points.
 
 **Kit is goods.** Raising a space unit buys its hull's and items' goods off the shelf, as a land hire
-does; a crewed hull also draws astronauts (`../economy/SPACE_ASSETS.md` § Astronauts). **A warship's
+does, and **a space unit is dear**: every hull and item takes three times its first-cut goods, so a
+fleet is a standing call on the space economy (Ben, 2026-12-04; BL-1838, space hulls cost triple); a crewed hull also draws astronauts (`../economy/SPACE_ASSETS.md` § Astronauts). **A warship's
 armament is raised with ordnance**, so a shelf without ordnance raises no Frigate or Cruiser; the
 ship's card lists each module it is fitted with and that module's kit (`../ui/SELECTION.md` § The
 space-unit element).
