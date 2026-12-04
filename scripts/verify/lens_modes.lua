@@ -18,13 +18,8 @@ verify.capture("lens_market")
 verify.set_overlay("supply")
 verify.capture("lens_supply")
 
--- Off-strip lenses (BL-011/BL-014) — selectable by name since the lens-cycle
--- count fix; both read the player's trade_routes for the active body.
-verify.set_overlay("reach")
-verify.capture("lens_reach")
-
-verify.set_overlay("supply_routes")
-verify.capture("lens_supply_routes")
+-- The Reach and Supply-routes lenses retired (BL-1831, Ben 2026-12-03, NR-1300);
+-- their names now take set_overlay's unknown-name fallback.
 
 verify.set_overlay("resource")
 verify.set_lens_resource("iron_ore")
@@ -103,7 +98,7 @@ print(string.format("[lens_modes] wash framing (%d,%d), %d buildings within 5 ti
 
 local wash_lenses = { "none", "nations", "market", "continent", "resource",
                       "population", "scarcity", "logistics", "supply",
-                      "reach", "supply_routes", "trade_flow" }
+                      "trade_flow" }
 verify.set_lens_resource("iron_ore")
 verify.toggle_lens_resource("coal")     -- a split tile shows its wedges as washes
 for _, k in ipairs({ 2, 3 }) do

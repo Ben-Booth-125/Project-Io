@@ -779,7 +779,7 @@
    "preconditions": [
     "The app is in-game and no ImGui text field has keyboard focus."
    ],
-   "expected_output": "The overlay lens advances to the next mode in cycle order. The keyboard cycle covers the FULL lens roster, including the off-bar lenses (Scarcity, Reach, Supply-routes, Trade-flow) the minimap bar has no room for — cycling is the only way to reach those. The active lens re-skins the canvas per that lens's semantics (owned elsewhere) and highlights its glyph on the minimap bar when it is an on-bar lens. Selection, view framing, and sim speed are untouched.",
+   "expected_output": "The overlay lens advances to the next mode in cycle order. The keyboard cycle covers the FULL live lens roster on every rung, including lenses the current rung's strip does not carry; retired lens slots (Corporation, Company, Industry, Reach, Supply-routes) are stepped over. The active lens re-skins the canvas per that lens's semantics (owned elsewhere) and highlights its glyph on the minimap bar when it is an on-bar lens. Selection, view framing, and sim speed are untouched.",
    "reason_to_select": "Walk the lens family in order — including the keyboard-only lenses — to change which question the map is answering."
   },
   {
@@ -1017,7 +1017,7 @@
    "preconditions": [
     "A bar lens must currently be active — with no lens active there is no highlighted glyph and this press does not exist.",
     "Selecting a different lens is an ordinary switch, not a clear; only re-clicking the active one clears.",
-    "Every built lens has a glyph on at least one rung's strip (Ben, 2026-10-07). The minimap lens strip is keyed on the canvas rung (LENSES.md § The strip rotates with the rung): Planetary carries Resource, Market, Scarcity, Population, Continent, Logistics, Trade flow, Nations; Circumplanetary Market, Scarcity, Supply; Solar Supply, Reach, Supply-routes. Opportunity, Production, Country, Corporation, Company and Industry were strip lenses until retired; a press on any of them no longer exists."
+    "Every built lens has a glyph on at least one rung's strip (Ben, 2026-10-07). The minimap lens strip is keyed on the canvas rung (LENSES.md § The strip rotates with the rung): Planetary carries Resource, Market, Scarcity, Population, Continent, Logistics, Trade flow, Nations; Circumplanetary and Solar Supply, Survey. Opportunity, Production, Country, Corporation, Company, Industry, Reach and Supply-routes (the last two Ben, 2026-12-03, NR-1300) were strip lenses until retired; a press on any of them no longer exists."
    ],
    "expected_output": "The canvas returns to plain terrain (overlay_mode::none) — the state the campaign opens in. All lens tints, marks, and keys disappear. Always-on chrome survives, now at FULL strength rather than the 0.45 a lens attenuates it to (BL-520): the substrate grain and cover pattern that texture the ground, selection outlines and unit markers are not lens-dependent. The plain canvas does NOT mark the player's own buildings (Ben, 2026-10-24): no identity wash and no outline - the home-cluster ring draws under a lens only. EVERY NATION'S CAPITAL carries a filled five-point star in its nation's identity colour, the player's 1.3x larger inside a pale ring (Ben, 2026-10-25; PLANETARY.md § The capital star) - the star also shows under every lens except Resource, Continent and Population. No HQ star and no market-centre marker draw on this canvas (Ben, 2026-10-10: 'We should remove the HQ glyph and market center glyphs'). Pointer clicks revert to resolving the lowest drawn entity (marker, else tile), routing to the Tile Ledger.",
    "reason_to_select": "Return to the unskinned terrain read — when the current lens's tint is obscuring terrain, markers, or colours you need, or when a plain click should select the thing under the pointer rather than the lens's unit of meaning."
@@ -1072,15 +1072,15 @@
    "id": "lens.key_toggle",
    "family": "lens",
    "surface": "The lens chrome region's header bar — the minimap's header, top right (BL-602). The bar carries a caret, the key's title, and its row count, e.g. '^ Countries (44)'. Its foot rests on the minimap's top edge and stays there whether the list is open or shut.",
-   "press": "Single left-click anywhere on the header bar. Only the four COUNT-DRIVEN keys have one — Country, Market, Reach and Supply-routes, whose row list grows with the world. The fixed-height gradient keys (Resource, Scarcity, Population, Continent) have nothing to overflow and draw open, so they carry no toggle.",
+   "press": "Single left-click anywhere on the header bar. Only the COUNT-DRIVEN keys have one — Market and Nations, whose row list grows with the world. The fixed-height gradient keys (Resource, Scarcity, Population, Continent) have nothing to overflow and draw open, so they carry no toggle.",
    "args": [],
    "preconditions": [
-    "One of Country, Market, Reach or Supply-routes must be active — with no lens, or with a gradient-key lens, there is no header bar to press.",
+    "Market or Nations must be active — with no lens, or with a gradient-key lens, there is no header bar to press.",
     "Collapsed by default on every lens switch, so changing lens never throws a forty-row list across the column.",
     "Toggle rule: the bar shows its own open/shut state, so pressing it while open closes it."
    ],
    "expected_output": "The row list opens UPWARD out of the minimap's header, filling the right chrome column and stopping one margin below the time panel; a list longer than that space scrolls inside the box (wheel or drag) rather than overrunning it. Long labels wrap rather than widening the box. The header bar itself does not move — that is why the body grows upward from it — so the second press lands on the same pixels as the first. The press does NOT reach the canvas behind the region: the selection is unchanged by opening or closing a key.",
-   "reason_to_select": "Read the lens's colour code by name — which nation is which tint, which market is which catchment, which bodies your lanes reach. The collapsed header already reports how many rows are hiding, so open it when the count itself is not the answer you wanted."
+   "reason_to_select": "Read the lens's colour code by name — which nation is which tint, which market is which catchment. The collapsed header already reports how many rows are hiding, so open it when the count itself is not the answer you wanted."
   },
   {
    "id": "lens.market",
@@ -1114,20 +1114,6 @@
    ],
    "expected_output": "Every buildable tile gets a small per-tile red-to-green value mark keyed by workforce efficiency — the same habitability-to-labour curve the economy applies (full 1.0x efficiency at habitability >= 0.6, ramping down to 0.5x at habitability 0). Tiles keep their terrain hue; the marks carry the signal. A gradient key labelled 'Workforce efficiency' labels the bar's ends 'low' and 'high' (the underlying curve spans 0.5x to 1.0x, but the key does not print the numbers). Note: this is the labour consequence, not raw habitability, and not population density (that lives on the population-centre markers). Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.",
    "reason_to_select": "Where does labour run at full efficiency? Site buildings where the marks read green (habitability >= 0.6 = full workforce), because the same wages buy less output on the red end. The siting complement to Resource's material read."
-  },
-  {
-   "id": "lens.reach",
-   "family": "lens",
-   "surface": "No strip slot: reached by the keyboard lens-cycle (L / Shift+L). Its broadcast glyph (icons::reach) left the Circumplanetary and Solar strips with BL-1808 (space lens roster).",
-   "press": "Cycle with L / Shift+L until the lens reads Reach.",
-   "args": [],
-   "preconditions": [
-    "Planetary only: the trade-network key. On the Circumplanetary and Solar rungs it draws nothing (Ben, 2026-12-03: 'Reach is interesting but we don't do anything with that mechanic yet'; BL-1808).",
-    "Shows the player's own trade routes only (competitor-visibility rule).",
-    "Re-clicking while active clears the lens (see lens.clear); the keyboard cycle (L / Shift+L) also reaches it from any rung."
-   ],
-   "expected_output": "Circumplanetary and Solar: nothing. Planetary: no tile re-skin; a connection-list key headed 'Reach (your trade network)' opens upward out of the minimap's header at top right (the lens chrome region), collapsed by default: one row per body the active body is routed to, name plus a recency dot - fresh routes green, gone-cold routes grey. An unrouted body honestly reads 'no routes from this body'. National borders are NOT drawn while any lens is active (2026-08-28).",
-   "reason_to_select": "Which bodies does my trade network touch from here? The Planetary connection list of the active body's routes by recency."
   },
   {
    "id": "lens.resource",
@@ -1201,20 +1187,6 @@
    ],
    "expected_output": "Solar: a route line per player convoy in transit between bodies, with a dot at its share of the way, and every standing lane of the player's as the trade corridor plus a line weighted by its convoys (log-scaled, capped), fresh lanes blue, cold ones grey, the convoy count tagged at the midpoint. Circumplanetary: a convoy-count badge beside each body's label. On both space rungs, every player space convoy (a Hauler carrying a trade): the lane it flies between its home low orbit and its destination's, a chevron toward where it goes (fainter flying home empty), and its fleet mark ringed with a cargo tag. On the Circumplanetary and Solar rungs the lens names what it shows in a caption at the canvas's left edge headed 'Supply routes', counting space convoys (and on Solar convoys between bodies and standing lanes), saying so honestly when there is nothing (LENSES.md § The space rungs' answers). Planetary: a convoy glyph on the active body's tiles while a player convoy touches them. Lines and badges use a single neutral logistics hue — flow, not ownership. Tiles are not re-tinted; supply annotates, it does not re-skin terrain. The throughput scale-key is still owed. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.",
    "reason_to_select": "Where are my goods moving right now, and along which standing lanes? Verify dispatched convoys are actually in flight and see the live shape of your logistics; on the Solar rung the carved lanes and their traffic weight draw beside them. In space this is the one view of traffic: the canvases do not draw convoys without it."
-  },
-  {
-   "id": "lens.supply_routes",
-   "family": "lens",
-   "surface": "No strip slot: reached by the keyboard lens-cycle (L / Shift+L). Its glyph (icons::supply_routes, three nodes joined by edges of unequal weight) left the Solar strip with BL-1808 (space lens roster).",
-   "press": "Cycle with L / Shift+L until the lens reads Supply routes (lane graph).",
-   "args": [],
-   "preconditions": [
-    "In-game on a canvas.",
-    "Planetary lane-list key only; player routes only. On the Solar and Circumplanetary rungs it draws nothing: the standing lanes draw under lens.supply there (Ben, 2026-12-03; BL-1808).",
-    "Arming it again by the cycle steps on to the next lens; lens.clear (0) clears it."
-   ],
-   "expected_output": "Solar and Circumplanetary: nothing (the lanes draw under lens.supply). Planetary, no tile re-skin: A lane-list key: one row per standing trade lane touching the active body (one entry per body pair), with a log-scaled thickness bar from that lane's cumulative convoy count (a single completion reads as a thin sliver; heavy repeat traffic saturates rather than growing linearly) and the same recency-tier colouring as Reach. Terrain texture (BL-520) survives this lens at 0.45 strength, with each mark's ink derived from the tile's own lens-tinted fill — so it reads as shading on the lens colour, never as a second, competing colour. National borders are NOT drawn while any lens is active (2026-08-28) — the inset border stroke is suppressed, and the border's click corridor goes with it. The plain canvas is the only place the national read appears.",
-   "reason_to_select": "Which standing lanes touch this body, and how heavily? The Planetary per-body read of the carved trade lanes and their traffic weight; on the Solar rung arm lens.supply instead."
   },
   {
    "id": "lens.throughput",

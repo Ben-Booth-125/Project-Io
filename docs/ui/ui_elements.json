@@ -21,7 +21,7 @@
   "(backlog.json's job). It answers 'what is this thing and how deep does it nest.'",
   "",
   "FIELDS.",
-  "  id                   — UI-XXX, zero-padded 3 digits. STABLE, NOT DENSE (changed 2026-08-27):\n                         a retired surface leaves its number behind rather than renumbering the\n                         file, because Sprint 21 works off these ids across several sessions and a\n                         shifting id is worse than a gap. Vacant today: 011, 031, 035, 036, 058, 077, 087.",
+  "  id                   — UI-XXX, zero-padded 3 digits. STABLE, NOT DENSE (changed 2026-08-27):\n                         a retired surface leaves its number behind rather than renumbering the\n                         file, because Sprint 21 works off these ids across several sessions and a\n                         shifting id is worse than a gap. Vacant today: 011, 031, 035, 036, 041, 042, 058, 077, 087.",
   "  name                 — short human name for the element.",
   "  kind                 — canvas | panel | ledger | element | sub-element | control | view.",
   "                         canvas = one of the three primary spatial views (Solar/Circum/Planetary).",
@@ -55,7 +55,8 @@
   "names the same src/ui files this catalogue's `source` field names — the two should never",
   "disagree about which files back a given surface.",
   "REFRESHED 2026-08-27 (Sprint 21, UI visibility, wave 0), against the code rather than the docs. The 2026-07-31 snapshot had drifted four weeks. THREE elements were retired in code and still listed: UI-031 Country lens (BL-601, dissolved into the always-on border band, now UI-096) and UI-035 Opportunity / UI-036 Production (BL-604, their read already carried between Scarcity and Industry). Their numbers are left vacant per the id rule above. SIXTEEN surfaces were added (UI-096..UI-111), thirteen of which already carried a verify check the catalogue had no element for. ONE row named the wrong rail slot: UI-078 has moved off slot 1 to slot 8, a built panel standing in for an unbuilt surface under that unbuilt surface's own label.",
-  "RETIRED 2026-08-29: UI-088 (Economy panel) with its two views UI-089 and UI-090. The surface it catalogued no longer exists - each of its three views is answered better by another element, and two of them disclosed rival figures the competitor-visibility rule forbids. Their numbers are left vacant per the id rule above."
+  "RETIRED 2026-08-29: UI-088 (Economy panel) with its two views UI-089 and UI-090. The surface it catalogued no longer exists - each of its three views is answered better by another element, and two of them disclosed rival figures the competitor-visibility rule forbids. Their numbers are left vacant per the id rule above.",
+  "RETIRED 2026-12-03: UI-041 (Reach lens) and UI-042 (Supply-routes lens), BL-1831 (Ben, NR-1300: \"Retire them.\"). Their enum slots survive only for old saves; the standing lanes draw under the Supply lens on Solar. Their numbers are left vacant per the id rule above."
  ],
  "elements": [
   {
@@ -539,7 +540,7 @@
     "src/ui/ui_state.hpp",
     "src/ui/overlay.cpp"
    ],
-   "summary": "The overlay_mode family of data layers the player can arm over the canvases, one active at a time; the lens also decides which entity a click/hover resolves to and which ledger it routes to. The Corporation and Company lenses retired with the firms (BL-1406): their enum slots survive only for old saves, never drawn and skipped by the cycle; 'who owns what' is the Nations lens. The Industry lens retired the same way (Ben, 2026-11-04: not informative).",
+   "summary": "The overlay_mode family of data layers the player can arm over the canvases, one active at a time; the lens also decides which entity a click/hover resolves to and which ledger it routes to. The Corporation and Company lenses retired with the firms (BL-1406): their enum slots survive only for old saves, never drawn and skipped by the cycle; 'who owns what' is the Nations lens. The Industry lens retired the same way (Ben, 2026-11-04: not informative), and so did Reach and Supply-routes (Ben, 2026-12-03, NR-1300).",
    "interesting_question": "The campaign deliberately opens with no lens armed ('a click only updates the Selection element and never re-skins the canvas'), reversing an earlier Corporation-default — why prefer an unskinned canvas at session start over a helpful default?",
    "resolution": "Recorded as a reversal from playtesting, not a first design: LENSES.md notes this 'reverses BL-013's Corporation-default, 2026-06-30' with no further rationale text quoted beyond the player choosing a lens deliberately.",
    "checks": [
@@ -651,41 +652,6 @@
     "supply_lens",
     "lens_modes",
     "icon_silhouettes",
-    "lens_strip_and_fields"
-   ]
-  },
-  {
-   "id": "UI-041",
-   "name": "Reach lens",
-   "kind": "sub-element",
-   "parent": "UI-029",
-   "source": [
-    "docs/ui/LENSES.md § Reach lens"
-   ],
-   "summary": "A connection-list key on the Planetary rung (body name + recency dot) reading the active body's own trade-route endpoints; the design-called-for Solar body-marker glow is owed. Keyboard-cycle only, off the bar.",
-   "interesting_question": "The lens is fundamentally about a body-level relationship (this body ↔ that body), yet its only built surface is Planetary, which can only ever show the active body's own grid — is a connection-list the right substitute for a spatial 'glow the connected bodies' read?",
-   "resolution": "Named as a stand-in, not a final answer: LENSES.md states the connection-list key 'lands here' specifically because the Planetary canvas 'only ever shows the active body's grid,' with the intended Solar-canvas glow still owed.",
-   "checks": [
-    "lens_modes",
-    "lens_legend",
-    "province_render",
-    "lens_strip_and_fields"
-   ]
-  },
-  {
-   "id": "UI-042",
-   "name": "Supply-routes lens",
-   "kind": "sub-element",
-   "parent": "UI-029",
-   "source": [
-    "docs/ui/LENSES.md § Supply-routes lens"
-   ],
-   "summary": "Aggregated lane graph — one edge per body-pair, log-scaled thickness from convoy_count, recency-tier colour — the standing-lane counterpart to Supply's in-flight convoys.",
-   "interesting_question": "This is the one fully-built lens the player currently cannot reach at all — no bar glyph and the keyboard cycle skips it.",
-   "resolution": "Confirmed broken access, cited above (UI-027's finding): LENSES.md's roster explicitly flags 'Currently unreachable by the keyboard cycle — the stale overlay_mode_count.'",
-   "checks": [
-    "lens_modes",
-    "province_render",
     "lens_strip_and_fields"
    ]
   },

@@ -40,7 +40,7 @@ constexpr auto max_canvas      = canvas_level::planetary;
 // one before it. Accepting `count` would hand the canvas a lens it cannot draw.
 //
 // DERIVED, NOT HAND-KEPT, and the bug that forced the change is worth recording:
-// this read `overlay_mode::supply_routes` while TWO lenses had since been appended
+// this read `overlay_mode::supply_routes` (since retired, BL-1831) while TWO lenses had since been appended
 // after it (throughput, then company). A save written with either of them active
 // wrote a byte the loader's range check rejected -- and `r_enum` failing fails the
 // whole envelope, so the campaign simply would not reopen. Silent, total, and

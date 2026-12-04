@@ -85,12 +85,6 @@ verify.capture("province_lens_population")
 verify.set_overlay("scarcity")     -- no reduction needed (catchment)
 verify.capture("province_lens_scarcity")
 
-verify.set_overlay("reach")        -- N/A: body-level, paints no tile fill
-verify.capture("province_lens_reach")
-
-verify.set_overlay("supply_routes")-- N/A: body-level edges
-verify.capture("province_lens_supply_routes")
-
 verify.set_overlay("supply")       -- N/A: per-tile glyph, not a fill
 verify.capture("province_lens_supply")
 

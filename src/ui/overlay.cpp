@@ -28,8 +28,6 @@ void draw_lens_icon(ImDrawList* dl, overlay_mode m, ImVec2 rect_min, ImVec2 rect
         case overlay_mode::continent:   icons::continent  (dl, centre, r, colour); break;
         // Every lens carries its OWN glyph (Ben, 2026-10-07; LENSES.md § The strip
         // rotates with the rung): none borrows another lens's mark.
-        case overlay_mode::reach:         icons::reach(dl, centre, r, colour); break;
-        case overlay_mode::supply_routes: icons::supply_routes(dl, centre, r, colour); break;
         case overlay_mode::throughput:    icons::throughput(dl, centre, r, colour); break;
         case overlay_mode::trade_flow:    icons::trade_flow(dl, centre, r, colour); break;
         // The shield the retired Country lens wore: the glyph meant "national
@@ -52,8 +50,6 @@ const char* overlay_mode_name(overlay_mode m)
         case overlay_mode::population:  return "Workforce efficiency";
         case overlay_mode::scarcity:    return "Market scarcity";
         case overlay_mode::continent:   return "Continents (tectonic plates)";
-        case overlay_mode::reach:         return "Reach (commercial connectivity)";
-        case overlay_mode::supply_routes: return "Supply-routes graph";
         // BL-1353 (Ben, 2026-10-16: "we can drop the '(active logistics points)'
         // taglines"). The quantity it was explaining does not exist any more either:
         // active LP was the retired per-anchor model (BL-1352).
@@ -75,8 +71,6 @@ const char* overlay_mode_short_name(overlay_mode m)
         case overlay_mode::population:  return "Population";
         case overlay_mode::scarcity:    return "Scarcity";
         case overlay_mode::continent:   return "Continent";
-        case overlay_mode::reach:         return "Reach";
-        case overlay_mode::supply_routes: return "Supply routes";
         case overlay_mode::throughput:    return "Logistics";
         case overlay_mode::trade_flow:    return "Trade flow";
         case overlay_mode::nations:       return "Nations";
@@ -106,8 +100,9 @@ void draw_overlay_controls(ui_state& ui, float x, float top_y, float w)
     //
     // Keying on the rung dissolves it, because no rung wants all twelve. Each row
     // below is LENSES.md's own per-rung representation table, read straight off:
-    // a lens appears where it draws something. Supply, Reach and Supply-routes are
-    // body-to-body reads whose home is Solar; Market and Scarcity carry a
+    // a lens appears where it draws something. Supply is a body-to-body read
+    // whose home is Solar (Reach and Supply-routes, its siblings, retired with
+    // BL-1831, Ben 2026-12-03); Market and Scarcity carry a
     // per-body mark at Circumplanetary; the sub-body lenses are Planetary-only
     // because their unit of meaning is a tile, a deposit or a plate.
     //

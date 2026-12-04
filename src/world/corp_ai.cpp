@@ -6297,8 +6297,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     // the tile AND the side it crosses — resolved above as the one legal
                     // crossing toward the site (BL-1348/BL-1357), never a guess left to
                     // the auto-pick. That discounts the edge (road_edge_discount), which
-                    // feeds directly into body_reach_field's Dijkstra — the same mechanism
-                    // the Reach lens reads. The scorer picks a crossing and a tier; the
+                    // feeds directly into body_reach_field's Dijkstra. The scorer picks a
+                    // crossing and a tier; the
                     // laying is the verb's, not a plan.
                     {
                         const road_economics& rex = reg.road_econ(best_tier);

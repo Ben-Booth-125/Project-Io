@@ -179,9 +179,9 @@ disagree, the dictionary is right.
 
 ### 3.3 Lenses
 
-Lenses tint the map to show one quantity. On the bar are **Country, Resource,
-Market, Population, Opportunity, Production, Continent** — and four more are reachable only by
-cycling: **Scarcity, Reach, Supply-routes**.
+Lenses tint the map to show one quantity. The bar shows the lenses that draw something at the
+current zoom: on a planet **Resource, Market, Scarcity, Population, Continent, Logistics, Trade
+flow, Nations**; in space **Supply routes** and **Survey**. The cycle keys reach every lens.
 
 | Action | Control |
 |---|---|

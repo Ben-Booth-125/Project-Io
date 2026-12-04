@@ -230,10 +230,6 @@
    "Minimap lens bar, Planetary rung, slot 7 (the small figure glyph: round head over tapered torso)"
   ],
   [
-   "lens.reach",
-   "No strip slot: reached by the keyboard lens-cycle (L / Shift+L). Its broadcast glyph (icons::reach) left the Circumplanetary and Solar strips with BL-1808 (space lens roster)."
-  ],
-  [
    "lens.resource",
    "Minimap lens bar, slot 3 (the three-stacked-strata glyph)"
   ],
@@ -248,10 +244,6 @@
   [
    "lens.supply",
    "Minimap lens strip — Circumplanetary rung slot 1 and Solar rung slot 1 — the two-parallel-lines glyph (icons::supply); its tooltip reads 'Supply routes'."
-  ],
-  [
-   "lens.supply_routes",
-   "No strip slot: reached by the keyboard lens-cycle (L / Shift+L). Its glyph (icons::supply_routes, three nodes joined by edges of unequal weight) left the Solar strip with BL-1808 (space lens roster)."
   ],
   [
    "lens.throughput",

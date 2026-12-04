@@ -71,9 +71,14 @@ enum class overlay_mode
     // informative"): the Industry lens RETIRED. Slot kept for the same save
     // reason as BL-1406's — the view bindings hold the enum's integer.
     retired_industry_, ///< RETIRED (BL-1488). Never a live lens.
-    reach,       ///< Body-level commercial reach: bodies connected via the corp's trade_route entries, tiered by recency. BL-011. See LENSES.md § Reach lens.
+    // BL-1831 (Ben, 2026-12-03, NR-1300: "Retire them."): the Reach and
+    // Supply-routes lenses RETIRED (LENSES.md § Reach and Supply-routes lenses —
+    // retired). Both slots are KEPT for the BL-1406 save reason: the view
+    // bindings hold the enum's integer, so deleting either would re-point
+    // continent, throughput and every lens after them in an old save.
+    retired_reach_, ///< RETIRED (BL-1831). Never a live lens.
     continent,   ///< Tectonic plates from the Continents/Drift pass: per-plate tint + boundary emphasis, read from the generation report. BL-226. See LENSES.md § Continent lens.
-    supply_routes, ///< Aggregated trade_route graph: one edge per body pair, thickness from log-scaled convoy_count, colour from recency tier. BL-014. See LENSES.md § Supply-routes lens.
+    retired_supply_routes_, ///< RETIRED (BL-1831). Never a live lens.
     throughput,    ///< Active Logistic Points: the reach envelope (served / beyond reach) plus a per-anchor LP magnitude disc. BL-598. See LENSES.md § Throughput lens.
     // Ben, 2026-08-28: corporation and company are now DIFFERENT WORDS (GLOSSARY.md).
     // A corporation is a named operating firm — the player and its rivals; a company
@@ -98,13 +103,14 @@ enum class overlay_mode
     count,         ///< Sentinel — keep last. The lens-cycle wrap (canvas_command.cpp) derives its modulus from this, so a new lens above is reachable without touching a hand-kept count.
 };
 
-/// BL-1406 / BL-1488: true for a lens slot kept only so a saved integer keeps its meaning.
+/// BL-1406 / BL-1488 / BL-1831: true for a lens slot kept only so a saved integer keeps its meaning.
 /// A retired slot is never drawn; the cycle steps over it and a load maps it to
 /// `overlay_mode::none`.
 constexpr bool overlay_is_retired(overlay_mode m)
 {
     return m == overlay_mode::retired_corporation_ || m == overlay_mode::retired_company_
-        || m == overlay_mode::retired_industry_;
+        || m == overlay_mode::retired_industry_
+        || m == overlay_mode::retired_reach_ || m == overlay_mode::retired_supply_routes_;
 }
 
 /// A selectable on-canvas marker registered each frame by the Planetary canvas
@@ -1772,9 +1778,9 @@ struct ui_state
     /// flattening deleted that strip, and it left rather than being re-homed
     /// because it was never a market question: a convoy is cargo in transit and
     /// belongs to `SUPPLY.md`, not to the doc that owns clearing and the order
-    /// book. Its own slot also lets it arm `supply_routes` on open — the lane
-    /// overlay is the literal map twin of the list, and a tab strip could never
-    /// give it that, since opening the Market ledger armed the price wash.
+    /// book. Its own slot also lets it arm `trade_flow` on open (BL-1729) — the
+    /// lens where convoys draw, and a tab strip could never give it that, since
+    /// opening the Market ledger armed the price wash.
     bool show_convoys_ledger = false;
 
     /// Whether the Military ledger is open — nav-rail slot 7 (Ben, 2026-10-27),

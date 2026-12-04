@@ -1,4 +1,4 @@
--- The Convoys ledger (BL-689): rail slot 6, one flat view, arms supply_routes.
+-- The Convoys ledger (BL-689): rail slot 6, one flat view, arms trade_flow (BL-1729).
 --
 -- IT PRESSES THE RAIL SLOT rather than calling show_panel, and that is the point
 -- of the check. `shell_pass` opens ledgers BY NAME, so it cannot see a
@@ -16,7 +16,7 @@ verify.goto_surface("home")
 verify.econ_step(16)
 verify.frames(2)
 
--- A lens that is NOT supply_routes, so "opening it armed the lane overlay" is a
+-- A lens that is NOT trade_flow, so "opening it armed the lane overlay" is a
 -- real transition and not the state we happened to start in.
 verify.set_overlay("market")
 verify.frames(2)
@@ -33,11 +33,12 @@ if x ~= nil then
         "pressing rail slot 6 opens the Convoys ledger (opened: " ..
         tostring(open_panel()) .. ")")
 
-    -- 2. IT ARMS `supply_routes` ON OPEN (convoys.md § 3). This is the pairing a
+    -- 2. IT ARMS `trade_flow` ON OPEN (convoys.md § 3; BL-1729, Ben 2026-11-22 —
+    --    it armed the since-retired supply_routes lens before). This is the pairing a
     --    tab strip could never give it: hosting Convoys in the Market ledger
     --    armed the price wash instead, because a strip arms one lens for all tabs.
-    verify.expect(verify.overlay_name() == "supply_routes",
-        "opening Convoys arms the supply-routes lens (armed: " ..
+    verify.expect(verify.overlay_name() == "trade_flow",
+        "opening Convoys arms the trade-flow lens (armed: " ..
         verify.overlay_name() .. ")")
 
     verify.capture("convoys_ledger")

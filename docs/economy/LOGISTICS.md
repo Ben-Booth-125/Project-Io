@@ -1273,8 +1273,9 @@ LP is what makes that priority explicit, and it is the strongest argument for it
   on its own, with nobody to tell, so a whole refusal there would be exactly the silent
   interdiction this rule forbids; its shipment sends what the anchor admits instead (`SUPPLY.md`
   § A shipment).
-- **Throughput is a lens**, extending Reach. The Reach lens shows a binary field; throughput is
-  that field with a magnitude, so it is a small step from an existing surface rather than a new one.
+- **Throughput is a lens**, extending Reach. The Reach lens showed a binary field; throughput is
+  that field with a magnitude, so it was a small step from an existing surface rather than a new
+  one. The Reach lens itself is retired (Ben, 2026-12-03, NR-1300).
   **It reads in absolute points (Ben, 2026-10-24)** and is named the **Logistics** lens: each
   road of the nation coloured by what its chain could deliver there over the requests routed
   through it, the supplied and requested points on every tile, and the nation's pool
@@ -1304,7 +1305,7 @@ LP is what makes that priority explicit, and it is the strongest argument for it
 | What a trade ships | `src/world/trade.{hpp,cpp}` |
 | Placement's reach refusal | `src/world/placement_rules.cpp` |
 | A marching unit spending the same cost | `src/world/economy_system.cpp` § `run_unit_march` |
-| The Reach lens | `docs/ui/LENSES.md` |
+| The Logistics lens | `docs/ui/LENSES.md` |
 
 **Related authorities.** [`SUPPLY.md`](SUPPLY.md) (convoys — the flow on this network),
 [`../military/MILITARY.md`](../military/MILITARY.md) (BL-325 ruling 3 in its military reading),
