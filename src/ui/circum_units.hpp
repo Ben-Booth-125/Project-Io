@@ -8,6 +8,7 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <utility>
@@ -109,6 +110,21 @@ inline constexpr float k_circum_fleet_model_r = 26.0f;
 /// The Solar mark's radius and its model circle's.
 inline constexpr float k_solar_fleet_mark_r  = 6.5f;
 inline constexpr float k_solar_fleet_model_r = 12.0f;
+/// BL-1835 (ship model grows with zoom; Ben, 2026-12-04): the cap on a model circle's
+/// radius, as a share of the canvas's short edge, so a formation stays well inside it.
+inline constexpr float k_fleet_model_cap_share = 0.12f;
+
+/// The model circle's radius, px, at rung zoom @p zoom (0 short of @p close_zoom, where
+/// the fleet draws as its mark). From its hand-off size @p base_r at close it grows in
+/// proportion to the zoom - as the distances around it do - up to the cap,
+/// k_fleet_model_cap_share of @p short_edge (never below @p base_r). Continuous at close.
+inline float fleet_model_radius(float base_r, float zoom, float close_zoom, float short_edge)
+{
+    if (zoom < close_zoom || close_zoom <= 0.0f)
+        return 0.0f;
+    const float cap = std::max(base_r, k_fleet_model_cap_share * short_edge);
+    return std::min(base_r * (zoom / close_zoom), cap);
+}
 
 /// The fleet mark under @p mouse, or −1. Nearest centre wins.
 int hit_circum_fleet(const std::vector<circum_fleet_mark>& marks, ImVec2 mouse);

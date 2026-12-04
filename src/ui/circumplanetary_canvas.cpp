@@ -194,10 +194,10 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         transit_marks = layout_circum_transits(w, node_marks, asset_marks);
         // BL-1609: fleets at and between the nodes, and the debris beside them.
         // BL-1825 (ship 3D models): close in, a fleet mark gives way to its ships' models,
-        // their circle growing with the square root of the zoom past close, up to 2x.
-        const float model_r = zoom >= k_circum_close_zoom
-            ? k_circum_fleet_model_r * std::clamp(std::sqrt(zoom / k_circum_close_zoom), 1.0f, 2.0f)
-            : 0.0f;
+        // their circle growing in proportion to the zoom past close, capped by the
+        // canvas's short edge (BL-1835, fleet_model_radius).
+        const float model_r = fleet_model_radius(k_circum_fleet_model_r, zoom, k_circum_close_zoom,
+                                                 std::min(size.x, size.y));
         fleet_marks  = layout_circum_fleets(w, node_marks, model_r);
         debris_marks = layout_circum_debris(w, node_marks);
 
