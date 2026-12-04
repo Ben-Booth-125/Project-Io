@@ -139,12 +139,36 @@ do
             verify.click(l.tabs[5].x, l.tabs[5].y); verify.mouse(-1, -1); verify.frames(3)
         end
         l = verify.space_ledger()
-        for _, r in ipairs(l.prospect_rows) do
-            print(string.format("space_playtest: prospecting %s - provinces %d/%d, rovers %d, landers %d, rate %d | %s | %s | %s",
-                r.body, r.prospected, r.provinces, r.rovers, r.landers, r.rate, r.state_text, r.action_text, r.wait_text))
-            verify.expect(r.state_text ~= "", "every Prospecting row says who prospects there, or that none does")
+        -- BL-1836 (prospecting body map): the combo offers every mapped body; the
+        -- chosen one draws its map and says who prospects there. Step through each
+        -- body by the combo and check the map follows.
+        print(string.format("space_playtest: prospect combo offers %d bodies, chosen %s",
+            l.prospect_body_count, tostring(l.prospect_chosen)))
+        local names = {}
+        for _, r in ipairs(l.prospect_rows) do names[#names + 1] = r.body end
+        for i, name in ipairs(names) do
+            if l.prospect_chosen ~= name and l.prospect_combo_x >= 0 then
+                verify.click(l.prospect_combo_x, l.prospect_combo_y); verify.mouse(-1, -1); verify.frames(3)
+                l = verify.space_ledger()
+                for _, r in ipairs(l.prospect_rows) do
+                    if r.body == name and r.x >= 0 then verify.click(r.x, r.y); verify.mouse(-1, -1); verify.frames(3) end
+                end
+                l = verify.space_ledger()
+            end
+            verify.expect(l.prospect_chosen == name, "the combo chooses " .. name)
+            for _, r in ipairs(l.prospect_rows) do
+                if r.chosen then
+                    print(string.format("space_playtest: prospecting %s - provinces %d/%d, map %d/%d, rovers %d, landers %d, rate %d | %s | %s | %s",
+                        r.body, r.prospected, r.provinces, l.prospect_map_prospected, l.prospect_map_provinces,
+                        r.rovers, r.landers, r.rate, r.state_text, r.action_text, r.wait_text))
+                    verify.expect(r.state_text ~= "", "the chosen body says who prospects there, or that none does")
+                    verify.expect(l.prospect_map_drawn and l.prospect_map_prospected == r.prospected
+                                  and l.prospect_map_provinces == r.provinces,
+                        "the map follows the chosen body: " .. name)
+                end
+            end
+            verify.capture("space_playtest_prospecting_" .. i)
         end
-        verify.capture("space_playtest_prospecting")
         if l.open then verify.click(px, py); verify.mouse(-1, -1); verify.frames(2) end
     end
 end

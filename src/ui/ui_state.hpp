@@ -838,9 +838,25 @@ struct space_ledger_state
         /// when none does, and the mapping wait when mapped ground is all prospected.
         int   rovers = 0, landers = 0, rate = 0;
         std::string state_text, action_text, wait_text;
+        /// BL-1836 (prospecting body map): the row is the body the combo has chosen -
+        /// the one whose map and lines the view draws. `x`/`y` is that body's combo
+        /// item while the combo is open (-1 when it is shut).
+        bool  chosen = false;
         float x = -1.0f, y = -1.0f;
     };
+    /// One entry per body the combo offers (the bodies the nation has mapped ground on),
+    /// ascending body id; only the chosen one draws its map and lines.
     std::vector<drawn_prospect> prospect_rows;
+    /// BL-1836 (prospecting body map): the body the Prospecting view shows. A SELECTOR
+    /// (exempt from the toggle rule): it switches the view's target. null, or a body
+    /// the combo no longer offers, falls back to the first body offered.
+    entity_id prospect_body = null_entity;
+    /// Published each frame the view draws: the combo's press (x < 0 = absent), and the
+    /// map as drawn - whether it drew, and the chosen body's prospected and total
+    /// provinces it drew. Counts only; no province or tile position.
+    float prospect_combo_x = -1.0f, prospect_combo_y = -1.0f;
+    bool  prospect_map_drawn = false;
+    int   prospect_map_prospected = 0, prospect_map_provinces = 0;
     struct drawn_press { float x = -1.0f, y = -1.0f; bool enabled = false; std::string reason; int id = 0; };
     std::vector<drawn_press> class_presses;  ///< id = class index.
     std::vector<drawn_press> role_presses;   ///< id = role.

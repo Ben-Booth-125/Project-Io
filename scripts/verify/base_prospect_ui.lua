@@ -17,6 +17,29 @@
 -- Found base armed and a site chosen, the moon after the founding, and the home
 -- Lander's card with Embark colonists armed.
 
+-- BL-1836 (prospecting body map): the Prospecting view shows one body, chosen in
+-- its combo. Choose @p name through the combo (open it, press the body's item) and
+-- return the ledger read after.
+local function choose_prospect_body(name)
+    local l = verify.space_ledger()
+    if l.prospect_chosen ~= name and l.prospect_combo_x >= 0 then
+        verify.click(l.prospect_combo_x, l.prospect_combo_y); verify.mouse(-1, -1); verify.frames(3)
+        l = verify.space_ledger()
+        for _, r in ipairs(l.prospect_rows) do
+            if r.body == name and r.x >= 0 then
+                verify.click(r.x, r.y); verify.mouse(-1, -1); verify.frames(3)
+            end
+        end
+        l = verify.space_ledger()
+    end
+    print(string.format("base_prospect_ui: combo offers %d bodies, chosen %s; map drawn=%s %d/%d provinces",
+        l.prospect_body_count, l.prospect_chosen, tostring(l.prospect_map_drawn),
+        l.prospect_map_prospected, l.prospect_map_provinces))
+    verify.expect(l.prospect_chosen == name, "the Prospecting combo chooses " .. name)
+    verify.expect(l.prospect_map_drawn, "the chosen body's prospecting map is drawn")
+    return l
+end
+
 verify.goto_surface("home")
 verify.frames(2)
 local staged = verify.base_prospect_fixture()
@@ -55,10 +78,11 @@ do
         if l.tabs[5] and l.tabs[5].x >= 0 and l.view ~= 4 then
             verify.click(l.tabs[5].x, l.tabs[5].y); verify.mouse(-1, -1); verify.frames(3)
         end
-        l = verify.space_ledger()
+        l = choose_prospect_body(staged.body)
         local row = nil
         for _, r in ipairs(l.prospect_rows) do if r.body == staged.body then row = r end end
-        verify.expect(row ~= nil, "Prospecting lists the moon before any prospect")
+        verify.expect(row ~= nil, "Prospecting offers the moon before any prospect")
+        verify.expect(l.prospect_map_prospected == 0, "the map draws no prospected province before any prospect")
         if row ~= nil then
             print(string.format("base_prospect_ui: prospectors rovers %d, landers %d, rate %d | %s | %s | %s",
                 row.rovers, row.landers, row.rate, row.state_text, row.action_text, row.wait_text))
@@ -115,7 +139,7 @@ if sx then
     verify.expect(tab ~= nil and tab.x >= 0, "the Space ledger draws a Prospecting tab")
     if tab ~= nil and tab.x >= 0 then
         verify.click(tab.x, tab.y); verify.mouse(-1, -1); verify.frames(3)
-        led = verify.space_ledger()
+        led = choose_prospect_body(staged.body)
         local row = nil
         for _, r in ipairs(led.prospect_rows) do
             print(string.format("  prospecting %-20s provinces %d/%d, regions %d/%d, sites %d, found: %s",
@@ -123,6 +147,9 @@ if sx then
             if r.body == staged.body then row = r end
         end
         verify.expect(led.view == 4 and row ~= nil, "Prospecting lists the moon")
+        verify.expect(row ~= nil and led.prospect_map_provinces == row.provinces
+                      and led.prospect_map_prospected == row.provinces,
+            "the map draws every one of the moon's provinces prospected")
         verify.expect(row ~= nil and row.provinces > 0 and row.prospected == row.provinces,
             "the moon's row reads every province prospected")
         verify.expect(row ~= nil and row.sites > 0, "the moon's row counts provinces open to a base")

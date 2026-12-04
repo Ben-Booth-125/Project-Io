@@ -9,7 +9,9 @@
 #include "ui_scale.hpp"
 #include "presentation.hpp"
 #include "chrome_type.hpp" // BL-1781: labels, table headers, figure cells (STYLE.md § 4)
-#include "view_nav.hpp"             // BL-1798: a Prospecting row opens its body's surface
+#include "view_nav.hpp"             // BL-1798: the Prospecting map opens its body's surface
+#include "hex_render.hpp"           // BL-1836: terrain_colour, the Prospecting map
+#include "style.hpp"                // BL-1836: the map's ground and rule
 
 #include "world/nation_tech.hpp"    // nation_has_mechanic — the module, role and upgrade keys
 #include "world/orbital_graph.hpp"
@@ -18,6 +20,7 @@
 #include "world/space_tech_keys.hpp"
 #include "world/stations.hpp"
 #include "world/survey_system.hpp"  // BL-1798: survey_province_counts, the Prospecting view
+#include "world/province.hpp"       // BL-1836: province_display_name, the map's hover
 
 #include <imgui.h>
 
@@ -1359,16 +1362,181 @@ void draw_crew(const world& w, const recipe_registry& reg, entity_id nation, spa
     ImGui::TextWrapped("In space: %d aboard, %d needed; %d on the ground", aboard, needed, m.crew.pool);
 }
 
-/// BL-1798 (prospecting rework; ledgers/space.md, the Prospecting view; DISCOVERY.md
-/// § Mapping, then prospecting): "What have I prospected, and where can I found a
-/// base?" One row per body the player's nation has mapped ground on, ascending body
-/// id: the provinces prospected of the body's total and the regions mapped, the
-/// goods its prospected provinces hold, what prospects there now, and how many
-/// candidate sites a base could take (offworld_base_candidates). A row press is a
-/// door, not a toggle: it opens that body's surface canvas, where the deposits read.
+/// BL-1836 (prospecting body map; ledgers/space.md § The Prospecting view): the chosen
+/// body's flat map, built from the province partition and the nation's prospected
+/// set. A UI-side cache of a pure read: rebuilt when the body, its province total or
+/// its prospected count changes (the prospected set only grows, so the count keys it).
+struct prospect_map_cache
+{
+    entity_id body = null_entity;
+    entity_id nation = null_entity;
+    int prospected = -1, total = -1;
+    int gw = 0, gh = 0;
+    std::vector<ImU32>    colour; ///< Per cell, raster order: the terrain colour where prospected, 0 elsewhere.
+    std::vector<uint32_t> pid;    ///< Per cell: the province, 0 for none.
+    /// Province borders touching prospected ground, in cell units: (x0, y0, x1, y1).
+    std::vector<ImVec4>   borders;
+    int drawn_prospected = 0, drawn_total = 0;
+};
+
+const prospect_map_cache& prospect_map_for(const world& w, entity_id nation, entity_id body,
+                                           const survey_province_tally& pt)
+{
+    static prospect_map_cache c;
+    if (c.body == body && c.nation == nation && c.prospected == pt.prospected && c.total == pt.total)
+        return c;
+    c = prospect_map_cache{};
+    c.body = body;
+    c.nation = nation;
+    c.prospected = pt.prospected;
+    c.total = pt.total;
+    const auto bit = w.bodies.find(body);
+    if (bit == w.bodies.end() || bit->second.grid_width <= 0 || bit->second.grid_height <= 0)
+        return c;
+    c.gw = bit->second.grid_width;
+    c.gh = bit->second.grid_height;
+    const std::size_t cells = static_cast<std::size_t>(c.gw) * static_cast<std::size_t>(c.gh);
+    c.colour.assign(cells, 0u);
+    c.pid.assign(cells, 0u);
+    for (const province& pr : w.provinces.provinces)
+    {
+        if (pr.body != body)
+            continue;
+        ++c.drawn_total;
+        const bool known = survey_province_prospected(w, nation, body, pr.id);
+        if (known)
+            ++c.drawn_prospected;
+        for (const entity_id t : pr.tiles)
+        {
+            const auto tit = w.tiles.find(t);
+            if (tit == w.tiles.end())
+                continue;
+            const tile_component& tc = tit->second;
+            if (tc.grid_x < 0 || tc.grid_y < 0 || tc.grid_x >= c.gw || tc.grid_y >= c.gh)
+                continue;
+            const std::size_t i = static_cast<std::size_t>(tc.grid_y) * c.gw + tc.grid_x;
+            c.pid[i] = pr.id;
+            if (known)
+                c.colour[i] = terrain_colour(tc.substrate, tc.cover, tc.cover_density);
+        }
+    }
+    for (int y = 0; y < c.gh; ++y)
+        for (int x = 0; x < c.gw; ++x)
+        {
+            const std::size_t i = static_cast<std::size_t>(y) * c.gw + x;
+            if (x + 1 < c.gw)
+            {
+                const std::size_t j = i + 1;
+                if (c.pid[i] != c.pid[j] && (c.colour[i] != 0u || c.colour[j] != 0u))
+                    c.borders.push_back({static_cast<float>(x + 1), static_cast<float>(y),
+                                         static_cast<float>(x + 1), static_cast<float>(y + 1)});
+            }
+            if (y + 1 < c.gh)
+            {
+                const std::size_t j = i + static_cast<std::size_t>(c.gw);
+                if (c.pid[i] != c.pid[j] && (c.colour[i] != 0u || c.colour[j] != 0u))
+                    c.borders.push_back({static_cast<float>(x), static_cast<float>(y + 1),
+                                         static_cast<float>(x + 1), static_cast<float>(y + 1)});
+            }
+        }
+    return c;
+}
+
+/// Draw the chosen body's map at the cursor, fit to the column width and keeping
+/// the body's aspect; a press opens the body's surface (a door, not a toggle).
+void draw_prospect_map(const world& w, ui_state& s, entity_id body, const std::string& body_name,
+                       const prospect_map_cache& c)
+{
+    space_ledger_state& m = s.space;
+    if (c.gw <= 0 || c.gh <= 0)
+        return;
+    const float avail = std::max(ImGui::GetContentRegionAvail().x, ui::px(60.0f));
+    float mw = avail;
+    float mh = mw * static_cast<float>(c.gh) / static_cast<float>(c.gw);
+    const float cap = ui::px(260.0f);
+    if (mh > cap)
+    {
+        mw *= cap / mh;
+        mh = cap;
+    }
+    const ImVec2 cur = ImGui::GetCursorScreenPos();
+    const ImVec2 o{std::floor(cur.x + (avail - mw) * 0.5f), std::floor(cur.y)};
+    ImGui::SetCursorScreenPos(o);
+    const bool pressed = ImGui::InvisibleButton("##prospect_map", {mw, mh});
+    const bool hovered = ImGui::IsItemHovered();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float cw = mw / static_cast<float>(c.gw);
+    const float ch = mh / static_cast<float>(c.gh);
+    // Unprospected ground stays dark: only the body's extent reads.
+    dl->AddRectFilled(o, {o.x + mw, o.y + mh}, style::bezel_lo);
+    for (int y = 0; y < c.gh; ++y)
+    {
+        int x = 0;
+        while (x < c.gw)
+        {
+            const ImU32 col = c.colour[static_cast<std::size_t>(y) * c.gw + x];
+            int end = x + 1;
+            while (end < c.gw && c.colour[static_cast<std::size_t>(y) * c.gw + end] == col)
+                ++end;
+            if (col != 0u)
+                dl->AddRectFilled({o.x + x * cw, o.y + y * ch}, {o.x + end * cw, o.y + (y + 1) * ch}, col);
+            x = end;
+        }
+    }
+    // Borders soft enough that a small body's many provinces still read as ground.
+    const ImU32 border = IM_COL32(10, 10, 14, 130);
+    for (const ImVec4& b : c.borders)
+        dl->AddLine({o.x + b.x * cw, o.y + b.y * ch}, {o.x + b.z * cw, o.y + b.w * ch}, border, 1.0f);
+    dl->AddRect(o, {o.x + mw, o.y + mh}, style::rule);
+    if (c.drawn_prospected == 0)
+    {
+        // An empty map says why it is empty, rather than reading as a failed draw.
+        const char* note = "Nothing prospected yet";
+        const ImVec2 ts = ImGui::CalcTextSize(note);
+        dl->AddText({o.x + (mw - ts.x) * 0.5f, o.y + (mh - ts.y) * 0.5f}, style::faint, note);
+    }
+    m.prospect_map_drawn = true;
+    m.prospect_map_prospected = c.drawn_prospected;
+    m.prospect_map_provinces = c.drawn_total;
+    if (hovered)
+    {
+        const ImVec2 mp = ImGui::GetIO().MousePos;
+        const int cx = std::clamp(static_cast<int>((mp.x - o.x) / cw), 0, c.gw - 1);
+        const int cy = std::clamp(static_cast<int>((mp.y - o.y) / ch), 0, c.gh - 1);
+        const std::size_t i = static_cast<std::size_t>(cy) * c.gw + cx;
+        if (c.colour[i] != 0u && c.pid[i] != 0u)
+            ImGui::SetTooltip("%s\nPress to open %s's surface.",
+                              province_display_name(w, c.pid[i]).c_str(), body_name.c_str());
+        else
+            ImGui::SetTooltip("Not prospected.\nPress to open %s's surface.", body_name.c_str());
+    }
+    if (pressed)
+        focus_on_surface(w, s, body);
+}
+
+/// BL-1798 (prospecting rework) and BL-1836 (prospecting body map; ledgers/space.md,
+/// the Prospecting view; DISCOVERY.md § Mapping, then prospecting): "What have I
+/// prospected, and where can I found a base?" A combo of every body the player's
+/// nation has mapped ground on, ascending body id - a SELECTOR, exempt from the
+/// toggle rule - then the chosen body's flat map, its prospected provinces in their
+/// terrain colours and the rest dark, and under it the body's lines: provinces
+/// prospected of the total, the regions mapped, the goods its prospected provinces
+/// hold, what prospects there now, and how many candidate sites a base could take
+/// (offworld_base_candidates). A press on the map opens that body's surface canvas.
 void draw_prospecting(const world& w, entity_id nation, ui_state& s)
 {
     space_ledger_state& m = s.space;
+    // Every body offered, with its read (the combo labels print the counts).
+    struct body_read
+    {
+        survey_province_tally pt;
+        const body_survey_knowledge* k = nullptr;
+        int landers = 0, rovers = 0, satellites = 0, rate = 0;
+    };
+    std::vector<body_read> reads;
+    const space_effects_params sep{};
+    const int per_prospector = std::max(0, sep.prospect_provinces_per_month);
+    const int per_sat = std::max(0, sep.prospect_per_survey_satellite);
     for (const auto& [key, k] : w.survey_knowledge) // ascending (nation, body)
     {
         if (key.first != nation)
@@ -1377,134 +1545,171 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
         const auto bit = w.bodies.find(body);
         if (bit == w.bodies.end())
             continue;
-        const survey_province_tally pt = survey_province_counts(w, nation, body);
-
-        // The goods the prospected provinces hold, in resource order.
-        std::vector<bool> found(resource_count, false);
-        for (const uint32_t pid : k.provinces)
-            if (const province* pr = w.provinces.find(pid); pr != nullptr && pr->body == body)
-                for (const entity_id t : pr->tiles)
-                    if (const auto tit = w.tiles.find(t); tit != w.tiles.end())
-                        for (std::size_t r = 0; r < resource_count; ++r)
-                            if (tit->second.resource_deposit[r] > 0.0f)
-                                found[r] = true;
-        std::string goods;
-        for (std::size_t r = 0; r < resource_count; ++r)
-            if (found[r])
-                goods += std::string(goods.empty() ? "" : ", ") + presentation_of(static_cast<resource_type>(r)).name;
-
+        body_read br;
+        br.pt = survey_province_counts(w, nation, body);
+        br.k = &k;
         // What prospects there now: the nation's landed Landers and active rovers - the
         // prospectors run_space_effects walks (space_effects.cpp, step 6).
         // BL-1815 / BL-1820: the count and the rate are the rule's own read
         // (space_prospect_rate: prospectors plus the body's Survey satellites, a month),
         // never a number written into the row.
-        const space_effects_params sep{};
         const space_prospect_rate_info pri = space_prospect_rate(w, nation, body, sep);
-        const int landers = pri.landers, rovers = pri.rovers;
-        const int ground = landers + rovers;
-        const int per_prospector = std::max(0, sep.prospect_provinces_per_month);
-        const int per_sat = std::max(0, sep.prospect_per_survey_satellite);
-        const int rate = pri.rate;
-        const int sites = static_cast<int>(offworld_base_candidates(w, nation, body).size());
+        br.landers = pri.landers;
+        br.rovers = pri.rovers;
+        br.satellites = pri.satellites;
+        br.rate = pri.rate;
 
         space_ledger_state::drawn_prospect row;
         row.body       = body;
         row.body_name  = bit->second.name;
-        row.prospected = pt.prospected;
-        row.provinces  = pt.total;
+        row.prospected = br.pt.prospected;
+        row.provinces  = br.pt.total;
         row.mapped     = k.regions_mapped;
         row.regions    = k.regions_total;
-        row.goods      = goods;
-        row.sites      = sites;
-        row.rovers     = rovers;
-        row.landers    = landers;
-        row.rate       = rate;
-
-        char label[160];
-        if (pt.total > 0)
-            std::snprintf(label, sizeof label, "%s - provinces prospected %d / %d##prospect_%u",
-                          bit->second.name.c_str(), pt.prospected, pt.total, static_cast<unsigned>(body));
-        else
-            std::snprintf(label, sizeof label, "%s - nothing prospected yet##prospect_%u",
-                          bit->second.name.c_str(), static_cast<unsigned>(body));
-        if (ImGui::Selectable(label, false))
-            focus_on_surface(w, s, body);
-        centre_of_last_item(row.x, row.y);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Open %s's surface.", bit->second.name.c_str());
-        ImGui::Indent();
-        ImGui::TextDisabled("Mapped %d / %d regions from orbit", k.regions_mapped, k.regions_total);
-        ImGui::TextWrapped("Found: %s", goods.empty() ? (pt.prospected > 0 ? "no deposits" : "-") : goods.c_str());
-        // BL-1815 (ledgers/space.md § Prospecting: how, and who): who prospects here and
-        // at what rate; with none, what to send and where it comes from.
-        const bool done = pt.total > 0 && pt.prospected >= pt.total;
-        if (done)
-            row.state_text = "Every province prospected.";
-        else
-        {
-            if (ground > 0)
-            {
-                char who[200];
-                const std::string sats = pri.satellites > 0 && per_sat > 0
-                    ? std::string(", ") + std::to_string(pri.satellites)
-                          + (pri.satellites == 1 ? " Survey satellite" : " Survey satellites")
-                    : std::string();
-                std::snprintf(who, sizeof who, "Prospecting: %s%s%s%s - %d province%s a month",
-                              rovers > 0 ? (std::to_string(rovers) + (rovers == 1 ? " rover" : " rovers")).c_str() : "",
-                              rovers > 0 && landers > 0 ? ", " : "",
-                              landers > 0 ? (std::to_string(landers) + (landers == 1 ? " Lander" : " Landers")).c_str() : "",
-                              sats.c_str(), rate, rate == 1 ? "" : "s");
-                row.state_text = who;
-            }
-            else
-            {
-                row.state_text = "Nothing prospects here.";
-                row.action_text = "Send a rover: Launch view, class Rover, to this body's surface. "
-                                  "Or land a Lander: raise one at a Launchpad (Military ledger, Recruit, Space), "
-                                  "then move it to this surface.";
-            }
-            if (pt.total > 0 && pt.prospected >= pt.mapped)
-                row.wait_text = "Prospecting waits for mapping: a Survey satellite at this body, "
-                                "or an Observatory with it in coverage, maps more.";
-        }
-        // Wrapped: the ledger is narrow, and the rate is the half of the line that matters.
-        ImGui::PushStyleColor(ImGuiCol_Text, (done || ground > 0)
-            ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)
-            : ImGui::ColorConvertU32ToFloat4(palette::station_idle));
-        ImGui::TextWrapped("%s", row.state_text.c_str());
-        ImGui::PopStyleColor();
-        if (ground > 0 && ImGui::IsItemHovered())
-            ImGui::SetTooltip("Each active rover and each landed Lander prospects %d province%s a month;\n"
-                              "each Survey satellite at this body adds %d a month while one is on the ground.\n"
-                              "Each province is drawn at random from the mapped ground.",
-                              per_prospector, per_prospector == 1 ? "" : "s", per_sat);
-        if (!row.action_text.empty())
-        {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::TextWrapped("%s", row.action_text.c_str());
-            ImGui::PopStyleColor();
-        }
-        if (!row.wait_text.empty())
-        {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::TextWrapped("%s", row.wait_text.c_str());
-            ImGui::PopStyleColor();
-        }
-        if (sites > 0)
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::positive),
-                               "%d province%s open to a base", sites, sites == 1 ? "" : "s");
-        else
-        {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::TextWrapped("No fully prospected, unclaimed province yet.");
-            ImGui::PopStyleColor();
-        }
-        ImGui::Unindent();
-        ImGui::Spacing();
+        row.rovers     = br.rovers;
+        row.landers    = br.landers;
+        row.rate       = br.rate;
         m.prospect_rows.push_back(std::move(row));
+        reads.push_back(br);
     }
     if (m.prospect_rows.empty())
+    {
         ImGui::TextDisabled("Nothing mapped off the home world yet. A Survey satellite or an Observatory maps it.");
+        return;
+    }
+
+    // The chosen body: the last choice while the combo still offers it, else the first.
+    std::size_t ci = 0;
+    for (std::size_t i = 0; i < m.prospect_rows.size(); ++i)
+        if (m.prospect_rows[i].body == m.prospect_body)
+            ci = i;
+    m.prospect_body = m.prospect_rows[ci].body;
+
+    ImGui::SetNextItemWidth(-1.0f);
+    const bool combo_open = ImGui::BeginCombo("##prospect_body", m.prospect_rows[ci].body_name.c_str());
+    centre_of_last_item(m.prospect_combo_x, m.prospect_combo_y);
+    if (ImGui::IsItemHovered() && !combo_open)
+        ImGui::SetTooltip("Choose a body to see what is prospected there.");
+    if (combo_open)
+    {
+        for (std::size_t i = 0; i < m.prospect_rows.size(); ++i)
+        {
+            auto& r = m.prospect_rows[i];
+            char label[160];
+            if (r.provinces > 0)
+                std::snprintf(label, sizeof label, "%s - %d of %d provinces prospected##prospect_%u",
+                              r.body_name.c_str(), r.prospected, r.provinces, static_cast<unsigned>(r.body));
+            else
+                std::snprintf(label, sizeof label, "%s - nothing prospected yet##prospect_%u",
+                              r.body_name.c_str(), static_cast<unsigned>(r.body));
+            if (ImGui::Selectable(label, i == ci))
+                m.prospect_body = r.body; // a selector: the lit row stays lit
+            centre_of_last_item(r.x, r.y);
+        }
+        ImGui::EndCombo();
+    }
+    // A pick this frame draws from the next; the read below follows the one drawn.
+    space_ledger_state::drawn_prospect& row = m.prospect_rows[ci];
+    const body_read& br = reads[ci];
+    row.chosen = true;
+    const entity_id body = row.body;
+    const survey_province_tally& pt = br.pt;
+    const body_survey_knowledge& k = *br.k;
+
+    ImGui::Spacing();
+    draw_prospect_map(w, s, body, row.body_name, prospect_map_for(w, nation, body, pt));
+    ImGui::Spacing();
+
+    // The goods the prospected provinces hold, in resource order.
+    std::vector<bool> found(resource_count, false);
+    for (const uint32_t pid : k.provinces)
+        if (const province* pr = w.provinces.find(pid); pr != nullptr && pr->body == body)
+            for (const entity_id t : pr->tiles)
+                if (const auto tit = w.tiles.find(t); tit != w.tiles.end())
+                    for (std::size_t r = 0; r < resource_count; ++r)
+                        if (tit->second.resource_deposit[r] > 0.0f)
+                            found[r] = true;
+    std::string goods;
+    for (std::size_t r = 0; r < resource_count; ++r)
+        if (found[r])
+            goods += std::string(goods.empty() ? "" : ", ") + presentation_of(static_cast<resource_type>(r)).name;
+    const int landers = br.landers, rovers = br.rovers;
+    const int ground = landers + rovers;
+    const int rate = br.rate;
+    const int sites = static_cast<int>(offworld_base_candidates(w, nation, body).size());
+    row.goods = goods;
+    row.sites = sites;
+
+    if (pt.total > 0)
+        ImGui::Text("%d of %d provinces prospected", pt.prospected, pt.total);
+    else
+        ImGui::Text("Nothing prospected yet");
+    ImGui::TextDisabled("Mapped %d / %d regions from orbit", k.regions_mapped, k.regions_total);
+    ImGui::TextWrapped("Found: %s", goods.empty() ? (pt.prospected > 0 ? "no deposits" : "-") : goods.c_str());
+    // BL-1815 (ledgers/space.md § Prospecting: how, and who): who prospects here and
+    // at what rate; with none, what to send and where it comes from.
+    const bool done = pt.total > 0 && pt.prospected >= pt.total;
+    if (done)
+        row.state_text = "Every province prospected.";
+    else
+    {
+        if (ground > 0)
+        {
+            char who[200];
+            const std::string sats = br.satellites > 0 && per_sat > 0
+                ? std::string(", ") + std::to_string(br.satellites)
+                      + (br.satellites == 1 ? " Survey satellite" : " Survey satellites")
+                : std::string();
+            std::snprintf(who, sizeof who, "Prospecting: %s%s%s%s - %d province%s a month",
+                          rovers > 0 ? (std::to_string(rovers) + (rovers == 1 ? " rover" : " rovers")).c_str() : "",
+                          rovers > 0 && landers > 0 ? ", " : "",
+                          landers > 0 ? (std::to_string(landers) + (landers == 1 ? " Lander" : " Landers")).c_str() : "",
+                          sats.c_str(), rate, rate == 1 ? "" : "s");
+            row.state_text = who;
+        }
+        else
+        {
+            row.state_text = "Nothing prospects here.";
+            row.action_text = "Send a rover: Launch view, class Rover, to this body's surface. "
+                              "Or land a Lander: raise one at a Launchpad (Military ledger, Recruit, Space), "
+                              "then move it to this surface.";
+        }
+        if (pt.total > 0 && pt.prospected >= pt.mapped)
+            row.wait_text = "Prospecting waits for mapping: a Survey satellite at this body, "
+                            "or an Observatory with it in coverage, maps more.";
+    }
+    // Wrapped: the ledger is narrow, and the rate is the half of the line that matters.
+    ImGui::PushStyleColor(ImGuiCol_Text, (done || ground > 0)
+        ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)
+        : ImGui::ColorConvertU32ToFloat4(palette::station_idle));
+    ImGui::TextWrapped("%s", row.state_text.c_str());
+    ImGui::PopStyleColor();
+    if (ground > 0 && ImGui::IsItemHovered())
+        ImGui::SetTooltip("Each active rover and each landed Lander prospects %d province%s a month;\n"
+                          "each Survey satellite at this body adds %d a month while one is on the ground.\n"
+                          "Each province is drawn at random from the mapped ground.",
+                          per_prospector, per_prospector == 1 ? "" : "s", per_sat);
+    if (!row.action_text.empty())
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("%s", row.action_text.c_str());
+        ImGui::PopStyleColor();
+    }
+    if (!row.wait_text.empty())
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("%s", row.wait_text.c_str());
+        ImGui::PopStyleColor();
+    }
+    if (sites > 0)
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::positive),
+                           "%d province%s open to a base", sites, sites == 1 ? "" : "s");
+    else
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("No fully prospected, unclaimed province yet.");
+        ImGui::PopStyleColor();
+    }
 }
 
 } // namespace
@@ -1691,6 +1896,9 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
     for (int i = 0; i < space_ledger_state::k_tab_count; ++i)
         m.tab_x[i] = m.tab_y[i] = -1.0f;
     m.prospect_rows.clear(); // BL-1798
+    m.prospect_combo_x = m.prospect_combo_y = -1.0f; // BL-1836
+    m.prospect_map_drawn = false;
+    m.prospect_map_prospected = m.prospect_map_provinces = 0;
     m.class_presses.clear();
     m.role_presses.clear();
     m.node_rows.clear();
