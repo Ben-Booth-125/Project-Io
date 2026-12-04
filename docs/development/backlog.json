@@ -5325,7 +5325,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round four, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/LENSES.md",
    "id": "BL-1831",
@@ -5335,7 +5335,8 @@
    "files": [
     "docs/ui/LENSES.md"
    ],
-   "design": "Ben, 2026-12-03, NR-1300: 'Retire them.' Remove overlay_mode::reach and overlay_mode::supply_routes, their glyphs, keys and keyboard-cycle places; Supply routes keeps drawing the standing lanes. LENSES.md § Reach and Supply-routes lenses — retired. ACTIONS.json, ICONS.md and the verify scripts that press them follow."
+   "design": "Ben, 2026-12-03, NR-1300: 'Retire them.' Remove overlay_mode::reach and overlay_mode::supply_routes, their glyphs, keys and keyboard-cycle places; Supply routes keeps drawing the standing lanes. LENSES.md § Reach and Supply-routes lenses — retired. ACTIONS.json, ICONS.md and the verify scripts that press them follow.",
+   "delivered": "2026-12-04"
   },
   {
    "glyph": "○",
