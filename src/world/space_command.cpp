@@ -207,8 +207,8 @@ space_command_outcome execute(world& w, const recipe_registry& reg, const space_
             const space_unit_params up = unit_params(reg);
             const space_hull h = static_cast<space_hull>(c.cls);
             return from_unit_op(c.subject != null_entity
-                                    ? raise_space_unit_at_shipyard(w, up, stp, c.nation, h, c.subject)
-                                    : raise_space_unit_at_pad(w, up, c.nation, h, c.node_body),
+                                    ? order_space_raise_at_shipyard(w, up, stp, c.nation, h, c.subject)
+                                    : order_space_raise_at_pad(w, up, c.nation, h, c.node_body),
                                 null_entity);
         }
         case space_verb::move_unit:

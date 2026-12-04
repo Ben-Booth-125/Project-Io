@@ -156,3 +156,84 @@ verify.capture("space_playtest_circum")
 verify.command("ascend")
 verify.frames(3)
 verify.capture("space_playtest_solar")
+
+-- BL-1828 (SPACE_RAISE_BUILD_TIME) and BL-1829 (SPACE_RECRUIT_TABLE): a Raise from Recruit >
+-- Space puts the hull UNDER CONSTRUCTION at the chosen site with its days left; it joins the
+-- home low orbit only once its build days have run. Runs after the save, so the save is the
+-- year's as before.
+do
+    verify.goto_surface("home")
+    verify.command("ascend")
+    verify.frames(3)
+    local me = fl.player or 0
+    local function own_units()
+        local n = 0
+        for _, f in ipairs(verify.circum_fleets()) do
+            if f.owner == me and not f.in_transit then n = n + 1 * f.count end
+        end
+        return n
+    end
+    local before = own_units()
+    local sx, sy = verify.nav_slot(7)
+    if sx then verify.click(sx, sy); verify.mouse(-1, -1); verify.frames(3) end
+    local led = verify.military_ledger()
+    if led.open and led.view ~= 0 then
+        verify.click(led.tab_recruit_x, led.tab_recruit_y); verify.frames(2)
+        led = verify.military_ledger()
+    end
+    for _, t in ipairs(led.theatre_tabs) do
+        if t.tab == 0 and t.theatre == "space" then verify.click(t.x, t.y); verify.frames(2) end
+    end
+    led = verify.military_ledger()
+    local pads = 0
+    for _, sr in ipairs(led.space_site_rows) do if not sr.at_station then pads = pads + 1 end end
+    print(string.format("space_playtest: Recruit Space - %d sites (%d pads), chosen %d, %d rows",
+        #led.space_site_rows, pads, led.space_site, #led.space_raises))
+    verify.expect(pads > 0, "the site picker lists the home Launchpad")
+    -- The shortest live raise at a pad (a Hauler where one is live).
+    local pick = nil
+    for _, r in ipairs(led.space_raises) do
+        verify.expect(r.design_x == nil, "no Recruit row carries a Design press")
+        if r.enabled and not r.at_station and (pick == nil or r.build_days < pick.build_days) then pick = r end
+    end
+    if pick == nil then
+        print("space_playtest: no live pad raise; the build-time leg is skipped")
+    else
+        verify.click(pick.x, pick.y)
+        verify.mouse(-1, -1)
+        verify.frames(3)
+        led = verify.military_ledger()
+        print(string.format("space_playtest: raised hull %d - %s", pick.hull, led.space_message))
+        verify.expect(string.find(led.space_message, "under construction", 1, true) ~= nil,
+            "the Raise answers that the hull is under construction")
+        local row = nil
+        for _, b in ipairs(led.space_building) do
+            print(string.format("space_playtest: under construction unit %d hull %d at %d - %d of %d days left%s",
+                b.unit, b.hull, b.site, b.days_left, b.days_total, b.waiting and " (waiting)" or ""))
+            if b.hull == pick.hull and b.site == pick.site then row = b end
+        end
+        verify.expect(row ~= nil and row.days_left == pick.build_days and row.days_total == pick.build_days,
+            "the hull shows under construction at its site with its build days left")
+        verify.expect(own_units() == before, "the hull has not joined the orbit yet")
+        verify.capture("space_playtest_under_construction")
+        if row ~= nil then
+            verify.day_step(row.days_left - 1)
+            verify.frames(2)
+            led = verify.military_ledger()
+            local still = nil
+            for _, b in ipairs(led.space_building) do if b.unit == row.unit then still = b end end
+            verify.expect(still ~= nil and still.days_left == 1, "a day before its build ends it is still under construction")
+            verify.day_step(1)
+            verify.frames(2)
+            led = verify.military_ledger()
+            still = nil
+            for _, b in ipairs(led.space_building) do if b.unit == row.unit then still = b end end
+            verify.expect(still == nil, "on its last build day the hull leaves the construction list")
+        end
+        if led.open and sx then verify.click(sx, sy); verify.mouse(-1, -1); verify.frames(2) end
+        local after = own_units()
+        print(string.format("space_playtest: own units in the home rung %d -> %d", before, after))
+        verify.expect(after == before + 1, "the built hull joined the home low orbit")
+        verify.capture("space_playtest_joined")
+    end
+end

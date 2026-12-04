@@ -4020,7 +4020,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** Open a hull's design to trade reach against payload and armour before raising a ship.
 
-### `ledger.space_design_canvas` — The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row or a Recruit Space row's Design press. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node.
+### `ledger.space_design_canvas` — The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node.
 
 **Press.** Press a slot box: a TOGGLE that opens that slot's module list (the lit box folds it). Press a module row: fits it in the hull's draft (a one-of-n selector; the fitted row does nothing; a module not researched is disabled and names the node that opens it). Hover a module row: the stats strip previews the design with it fitted. Type in the name field: the design's name (at most 32 characters; blank = no name, the design reads as its hull). Save design queues set_unit_design through apply_space_command (verb 13, cls = the hull, design = an item per slot, name = the field's text; a name over 32 bytes or with a control byte is rejected_invalid). Revert drops the hull's draft and the edited name. The return control, Escape, the opening press again, or closing the Military ledger closes the canvas.
 
@@ -4032,7 +4032,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 | `module` | `a catalogue item id that fits the slot and the hull` | The module row pressed. |
 
 **Valid when:**
-- The canvas is open (a Design Space row, or a Recruit Space row's Design press).
+- The canvas is open (a Design Space row).
 - A module row: the nation holds the module's research key; a spectator picks nothing.
 - Save design: every slot holds a module, the nation holds the hull's key and every module's key, and the draft or the name differs from the saved design (refused whole otherwise: rejected_tech_locked / rejected_invalid). Disabled with its reason as the tooltip.
 
@@ -4040,25 +4040,25 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** Trade reach against payload and armour before raising a ship: read the delta-v empty and laden as the parts change.
 
-### `ledger.military_space_raise` — Military ledger (nav rail slot 7), Recruit tab, Space theatre: a heading per place a space unit is raised - 'Launchpad - <place>, <body>' with 'Boost banked N', then 'Station - <node>' with 'Shipyard: N of M working' - and under each a row per hull it can raise (a pad: Hauler, Lander, Tug, Frigate; a Shipyard: all five), each with a Design press, a Raise press, the cost and the boost against the pad's bank (a pad) or the propellant off the home shelf (a Shipyard), and the reason when Raise is greyed. 'No Launchpad or Shipyard' when there is none. BL-1819: a row reads its design's title ('Frigate: Lancer'); a 'Show obsolete (n)' checkbox heads the tab, n = hulls whose design is marked obsolete; unticked (the default), an obsolete design's rows are hidden; ticked, they show dimmed as '<title> (obsolete)' and can still be raised.
+### `ledger.military_space_raise` — Military ledger (nav rail slot 7), Recruit tab, Space theatre, laid out as the land, air and sea theatres (BL-1829): 'Astronauts N'; the site picker 'Raise at' - one selectable row per completed Launchpad the nation holds ('Launchpad - <place>, <body>  -  boost N banked') then per station of the nation's with a Shipyard ('Station - <node>  -  Shipyard N of M working'), the chosen one lit; a 'Show obsolete (n)' checkbox (BL-1819); then one line per hull raising at the chosen site - its design's title ('Frigate: Lancer'), its build days ('90 d'), its cost, and Raise at the right edge (no Design press); a hull the site cannot raise (a Cruiser at a pad) stays listed, greyed. Under them 'Under construction' (BL-1828): each of the nation's hulls being built - its title, 'at <site>', and a progress bar '<N> d left' ('built - the orbit is blockaded' when held), or 'Nothing under construction.'. 'No Launchpad or Shipyard' when there is no site. Unticked Show obsolete (the default) hides an obsolete design's rows; ticked, they show dimmed as '<title> (obsolete)' and can still be raised.
 
-**Press.** Press Raise on a row: queues raise_unit through apply_space_command (verb 14, cls = the hull; at a pad node_body = the pad's body; at a Shipyard subject = the station). Hover Raise: what the raise buys off the shelf (kit goods, a full tank of propellant) and the crew it draws, or why it is off. Press Design: a TOGGLE opening the space design canvas on that hull (ledger.space_design_canvas).
+**Press.** Press a site row: picks the site the rows raise at (a target selector, exempt from the toggle rule; pressing the chosen row keeps it). Press Raise on a hull row: queues raise_unit through apply_space_command (verb 14, cls = the hull; at a pad node_body = the pad's body; at a Shipyard subject = the station). Hover the hull's name: its design's delta-v, cargo, firepower, armour and hull points, and its build days. Hover Raise: the boost the climb spends against the banked (a pad), what the raise buys off the shelf (kit goods, a full tank of propellant) and the crew it draws, or why it is off.
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `site` | `a Launchpad building id or a station id` | The heading the row sits under. |
-| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull raised. |
+| `site` | `a Launchpad building id or a station id` | The site row pressed; the hull rows raise there. |
+| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull raised. Build days: Hauler 90, Lander 135, Tug 90, Frigate 180, Cruiser 360. |
 
 **Valid when:**
-- The Military ledger is open on Recruit, Space theatre.
+- The Military ledger is open on Recruit, Space theatre, with a site chosen (the first by default).
 - The hull has a saved design and the nation holds its research and every module's (else 'No saved design' / 'Not researched: <node>').
-- A pad: the hull launches from a surface; the pad is the body's working (staffed, not idled) pad; the body is not blockaded; the pad has banked the climb's boost.
+- A pad: the hull launches from a surface (else 'Built at a Shipyard only.'); the pad is the body's working (staffed, not idled) pad; the body is not blockaded; the pad has banked the climb's boost.
 - A Shipyard: at least one of the station's Shipyards is working.
 - The shelf sells the kit and a full tank (a pad: the pad's market; a Shipyard: the home shelf), the treasury pays, and the astronaut pool holds the crew. Each failing check greys Raise with its reason.
 
-**Expected output.** The unit is raised to the hull's saved design: at a pad, idle in the body's low orbit with a full tank, the climb's boost spent off the pad; at a Shipyard, docked at the station. The kit and the tank are bought off the shelf, the crew drawn from the pool. The tab's result line reads 'Raise: done.'; a refusal is the pressed row's Raise tooltip.
+**Expected output.** BL-1828: the raise is checked and paid whole now - kit and tank off the shelf, the climb's boost off the pad, the crew drawn from the pool - and the hull is UNDER CONSTRUCTION at the site for its build days: it shows under 'Under construction' with its days left, and is no unit yet (not drawn, not orderable, no upkeep). The tab's result line reads 'Raise: under construction, joins in N days.'; a refusal is the pressed row's Raise tooltip. On its last build day it joins to the hull's saved design: at a pad, idle in the body's low orbit with a full tank; at a Shipyard, docked at the station. A pad-built hull whose body is blockaded that day waits, built, until the orbit opens; a site lost first drops it and returns its crew to the pool.
 
-**Reason to select.** Put a hauler, lander, tug or warship into space where it is cheapest to raise: a moon's pad climbs for a fraction of the home world's boost.
+**Reason to select.** Put a hauler, lander, tug or warship into space where it is cheapest to raise: a moon's pad climbs for a fraction of the home world's boost. Order warships ahead of need: a Frigate takes 180 days, a Cruiser 360.
 
 ### `ledger.military_sea_raise` — Military ledger, Recruit, Sea tab: one row per ship type with its price and a Raise press, under the port picker.
 

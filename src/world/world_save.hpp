@@ -971,7 +971,26 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// at its default (no name and not obsolete). Refused whole otherwise. v108 is a STRICT
 /// PREFIX of v109 and is read too (`k_world_save_version_pre_design_labels`), as a world in
 /// which no design is named or obsolete (v107 and older as well).
-inline constexpr uint32_t world_save_version = 109;
+/// **110 (Ben, 2026-12-03; BL-1828 (space raise build time); SPACE_FLEETS.md § Raising and
+/// launching) - SPACE HULLS UNDER CONSTRUCTION.** Appended last, after v109's design labels,
+/// after a u32 count: every `world::space_raises` order, ascending unit id, as (id, owner, u8
+/// hull, 6 x u8 design, u8 state, node body, u8 node kind, station, f32 propellant, f32 hull
+/// points, i32 crew, f32 upkeep, site, i32 days left, i32 days total) - 53 bytes. Untrusted:
+/// ids strictly ascending, none a live space unit's id; the owner a nation of the stream; the
+/// design valid for its hull; the state idle (a pad raise: the node a body's low orbit, no
+/// station, the site non-null) or docked (a yard raise: the station a station of the stream,
+/// the owner's, at the node, and the site that station); propellant in [0, tank], hull points
+/// in (0, max], crew in [0, the pool cap], upkeep finite and >= 0; days total in [1, 3650] and
+/// days left in [0, days total]. Refused whole otherwise. v109 is a STRICT PREFIX of v110 and
+/// is read too (`k_world_save_version_pre_space_raises`), as a world with nothing under
+/// construction (v108 and older as well).
+inline constexpr uint32_t world_save_version = 110;
+
+/// BL-1828: the first version carrying the space raise queue section (see above).
+inline constexpr uint32_t k_world_save_version_space_raises = 110;
+
+/// BL-1828: v109, a strict prefix of v110.
+inline constexpr uint32_t k_world_save_version_pre_space_raises = k_world_save_version_space_raises - 1;
 
 /// BL-1819: the first version carrying the space design labels section (see above).
 inline constexpr uint32_t k_world_save_version_design_labels = 109;
@@ -1424,6 +1443,8 @@ inline constexpr bool world_stream_has_space_books(uint32_t v) { return v >= k_w
 inline constexpr bool world_stream_has_province_prospects(uint32_t v) { return v >= k_world_save_version_province_prospects && !world_stream_is_space_line(v); }
 /// BL-1819: the space design labels section.
 inline constexpr bool world_stream_has_design_labels(uint32_t v) { return v >= k_world_save_version_design_labels && !world_stream_is_space_line(v); }
+/// BL-1828: the space raise queue section.
+inline constexpr bool world_stream_has_space_raises(uint32_t v) { return v >= k_world_save_version_space_raises && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1803,6 +1824,12 @@ void write_world_snapshot_pre_design_labels(const world& w, std::ostream& out);
 
 /// BL-1819: the v109 section's bytes (4 + per nation 8 + per label 6 + its name).
 std::size_t world_save_design_labels_section_bytes(const world& w);
+
+/// BL-1828, VERIFICATION ONLY: the v109 stream shape - no space raise queue section.
+void write_world_snapshot_pre_space_raises(const world& w, std::ostream& out);
+
+/// BL-1828: the v110 section's bytes (4 + 53 per hull under construction).
+std::size_t world_save_space_raises_section_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit

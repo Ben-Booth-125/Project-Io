@@ -120,25 +120,34 @@ at a **Launchpad**, or at a station with a **Shipyard**. The Shipyard is a mid-g
 takes its material from space (`../../economy/SPACE_ASSETS.md` § Space stations). A raised unit is
 ordered from the space-unit card (`../SELECTION.md` § The space-unit element).
 
-- **The candidates, one heading each**: every completed Launchpad the nation holds (its place and
-  body, and the boost it has banked), then every station of the nation's with a Shipyard (its node,
-  and how many of its Shipyards are working). The tab's count is the hulls.
-- **Under each candidate, the hulls it can raise.** A pad lists the hulls a surface may launch; a
-  Shipyard lists every hull. A row is the hull's name, a **Design** press — the door onto the space
-  design canvas on that hull, lit while the canvas is open there and a toggle — and a **Raise**
-  press. Under it, the raise's cost in credits and what else it takes: at a pad, the climb's boost
-  against what the pad has banked; at a Shipyard, the propellant for a full tank, the kit coming
-  off the home shelf.
+**It takes the land, air and sea layout** (Ben, 2026-12-03; BL-1829 (space recruit table)): a site
+picker, one option table, then the hulls under construction.
+
+- **The site picker — "Raise at"**, as land picks a military base: every completed Launchpad the
+  nation holds (its place and body, and the boost it has banked), then every station of the
+  nation's with a Shipyard (its node, and how many of its Shipyards are working). One is chosen; a
+  press picks another. It is a target selector, exempt from the toggle rule, as the base pickers
+  are. The tab's count is the hulls.
+- **The option table: one line per hull**, raising at the chosen site — the hull's name (the saved
+  design's when it has one), its **build days**, its cost in credits, and **Raise** at the right
+  edge, as a land row reads. **No Design press**: a design is opened from the Design tab. A hull
+  the site cannot raise (a Cruiser at a pad) stays listed, greyed with its reason, as a land row
+  not fieldable is. The row's figures (Δv, cargo, firepower, armour, hull points) are the name's
+  hover.
 - **A greyed Raise carries its reason**, in the verb's own order: no saved design, the hull or a
   module not researched (naming the node), the pad not the body's working pad, the body
   blockaded, a good the shelf cannot sell, too little boost banked, the treasury short, too few
-  astronauts. Hovering Raise lists what the raise buys off the shelf and the crew it draws. A
-  refusal from the seam is the pressed row's tooltip; a raise taken is the tab's result line.
+  astronauts. Hovering Raise lists the boost the climb spends against the banked, what the raise
+  buys off the shelf (at a Shipyard, the home shelf) and the crew it draws. A refusal from the seam
+  is the pressed row's tooltip; a raise taken is the tab's result line, which names its build days.
+- **Under construction** — where land shows its mustering units: each of the nation's hulls being
+  built, its site, and a bar of its days left (`../../military/SPACE_FLEETS.md` § Raising and
+  launching). A hull built but held by a blockade reads so.
 - **No candidate** → the tab says **"No Launchpad or Shipyard"**, why as its tooltip.
 
 **Space units are designed on a dedicated design canvas** (Ben, 2026-12-02; BL-1799 (space design
-canvas)). It opens from the Recruit Space tab, from the Design Space tab, and from wherever a unit
-can be raised: a pad, or a station with a Shipyard. § The space design canvas below is its design.
+canvas)). It opens from the Design Space tab, and from wherever a unit can be raised: a pad, or a
+station with a Shipyard. § The space design canvas below is its design.
 
 **A wing is ordered from the canvas.** With a wing selected, right-clicking a province assigns the
 wing there on its current mission; a province out of range is refused with its distance and the
@@ -236,8 +245,8 @@ this kind of unit carrying, and what can it carry instead?"
 
 A **full-canvas takeover** (`../DRILL_THROUGH.md`, the full-canvas rung), the rung the designer
 above takes, keyed by space hull. It answers "what is this hull carrying, how far will it go, and
-what can it carry instead?" It opens from a Design Space row, a Recruit Space row's Design press,
-and the space surfaces where a unit is raised (a pad, a station with a Shipyard). The press that
+what can it carry instead?" It opens from a Design Space row and the space surfaces where a unit
+is raised (a pad, a station with a Shipyard). The press that
 opened it closes it; so do its return control, Escape and the ledger's close.
 
 - **No hull picker** (Ben, 2026-12-03; BL-1819 (space designer tidy)): the Design Space rows

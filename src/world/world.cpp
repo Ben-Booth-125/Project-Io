@@ -1268,6 +1268,33 @@ uint64_t world::state_hash(int tick) const
                 }
             }
         }
+        // BL-1828: the hulls under construction - folded only when non-empty, so a
+        // world that never ordered a raise hashes as before.
+        if (!space_raises.empty())
+        {
+            fnv1a_u32(h, 0xB01Du); // tag
+            fnv1a_u32(h, static_cast<uint32_t>(space_raises.size()));
+            for (const auto& [uid, o] : space_raises)
+            {
+                const space_unit& u = o.unit;
+                fnv1a_u32(h, uid);
+                fnv1a_u32(h, u.owner);
+                fnv1a_u32(h, static_cast<uint32_t>(u.hull));
+                for (const uint8_t it : u.design)
+                    fnv1a_u32(h, it);
+                fnv1a_u32(h, static_cast<uint32_t>(u.state));
+                fnv1a_u32(h, u.node.body);
+                fnv1a_u32(h, static_cast<uint32_t>(u.node.kind));
+                fnv1a_u32(h, u.station);
+                fnv1a_f32(h, u.propellant);
+                fnv1a_f32(h, u.hull_points);
+                fnv1a_i32(h, u.crew);
+                fnv1a_f32(h, u.upkeep);
+                fnv1a_u32(h, o.site);
+                fnv1a_i32(h, o.days_left);
+                fnv1a_i32(h, o.days_total);
+            }
+        }
         // BL-1597: the space battles and their id counter — folded only when either
         // is non-empty, so a world that never fought in space hashes as before.
         if (!space_battles.empty() || next_space_battle_id != 0)
