@@ -727,11 +727,20 @@ private:
     float           m_wiz_charts_content_h = 0.0f;
     float           m_wiz_btn_xy[6] = {-1, -1, -1, -1, -1, -1}; ///< Reroll, Back, Next centres (verify)
     world_params    m_pending_world_params; ///< Edited by the New World menu and then by the wizard; consumed by start_new_game (BL-114/167).
-    /// BL-1822: the main menu's System size selection, as `system_size` (0
-    /// Compact, 1 Standard, 2 Expansive). Standard is selected (STARTUP.md §
-    /// Main menu); New Game hands it to the pending params. The programmatic
-    /// default (`world_params::system_size`) stays Compact.
-    int             m_menu_system_size = 1;
+    /// BL-1827: the System size row lives on the setup round New Game opens
+    /// (STARTUP.md § Rounds), editing `m_pending_world_params.system_size`
+    /// directly. The first entry selects Standard; a choice survives a trip
+    /// back to the menu. The programmatic default (`world_params::system_size`)
+    /// stays Compact.
+    bool            m_system_size_primed = false;
+    /// The setup round's System size radios, (x, y) per preset as last drawn;
+    /// -1 where not drawn this frame. For verify.wizard_system.
+    float           m_wiz_size_xy[6] = {-1, -1, -1, -1, -1, -1};
+    /// What the System / setup round's preview last drew (BL-1827): bodies
+    /// painted, the star included; belt dots; the body names it labelled.
+    int             m_wiz_preview_bodies = 0;
+    int             m_wiz_preview_belt   = 0;
+    std::string     m_wiz_preview_labels;
     world_params    m_active_world_params;  ///< The descriptor the live world was built from; shown as the "seed used".
 
     /// BL-705: the `--epoch <year>` override, and whether one was given.

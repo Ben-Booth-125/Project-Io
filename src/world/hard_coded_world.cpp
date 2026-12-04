@@ -3822,7 +3822,7 @@ void run_tail(generation_cursor& c)
     // body entity drawn over it, carrying a small tile grid (no water) so it is
     // explorable like the planets. See backlog.json (asteroid belt) and SOLAR.md.
     // -----------------------------------------------------------------------
-    w.belt = asteroid_belt{ /*inner_radius_au=*/2.10f, /*outer_radius_au=*/3.30f };
+    w.belt = asteroid_belt{ /*inner_radius_au=*/k_belt_inner_au, /*outer_radius_au=*/k_belt_outer_au };
 
     struct notable_asteroid
     {

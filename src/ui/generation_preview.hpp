@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 // ---------------------------------------------------------------------------
 // Generation preview pane — the System round's drawing of the system
@@ -32,6 +33,25 @@ struct preview_body
     float                    parent_orbit_au = 0.0f; ///< >0: a moon; drawn beside its primary.
     bool                     is_home         = false;
     const planetology_state* state           = nullptr;
+    /// BL-1827: a body the system-size preset adds (system_composition.hpp)
+    /// carries no chain run, so it draws by its kind: `kind_label` is the
+    /// caption in place of the archetype, `colour` its disc. Ignored where
+    /// `state` is set.
+    const char*              kind_label      = nullptr;
+    uint32_t                 colour          = 0;
+    bool                     giant           = false; ///< Drawn larger than any rock.
+    bool                     belt            = false; ///< A notable asteroid: a dot on the belt, no own label.
+    int                      moon_index      = 0;     ///< 0-based among its primary's moons.
+};
+
+/// What the last `draw_system_preview` drew: the bodies painted, the star
+/// included, and every body name it labelled, joined by ", ". The New Game
+/// screen's verify read reports these and nothing else.
+struct system_preview_drawn
+{
+    int         bodies = 0;
+    int         belt_dots = 0;
+    std::string labels;
 };
 
 // The wizard's packed homeworld raster: one byte per tile, `substrate << 4 |
@@ -51,7 +71,9 @@ inline terrain_substrate preview_substrate(uint8_t packed)
 
 /// Paint the System round's drawing of the system into the current window's
 /// remaining content region. Pure draw-list painting; no widgets, no state.
-void draw_system_preview(const preview_body* bodies, std::size_t count,
-                         const planetology_params& params);
+/// The belt's bounds, when the preview should draw it (inner < outer).
+system_preview_drawn draw_system_preview(const preview_body* bodies, std::size_t count,
+                                         const planetology_params& params,
+                                         float belt_inner_au = 0.0f, float belt_outer_au = 0.0f);
 
 } // namespace ui

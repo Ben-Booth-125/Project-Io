@@ -51,9 +51,10 @@ verify.expect(s == "generating" and round == 1 and quick,
 verify.capture("quick_start_00b_setup")
 
 -- Q1b -- a press a third of the way along the Total slider (Quick Start's
--- setup round draws it at y~170, x 248..720 at 1920x1080).
+-- setup round draws it at y~179, x 248..720 at 1920x1080, below the System size
+-- row, BL-1827).
 local t0, m0 = verify.wizard_targets()
-verify.click(400, 170)
+verify.click(400, 179)
 verify.frames(3)
 local total, majors = verify.wizard_targets()
 verify.expect(total ~= t0 and total >= majors and total <= 40 and majors == m0,

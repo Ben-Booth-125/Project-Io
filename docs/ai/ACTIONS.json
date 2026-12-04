@@ -24,6 +24,7 @@
   "",
   "THE PRE-GAME WIZARD IS OUT OF SCOPE (Ben, 2026-09-09, ruling on NR-804). The startup wizard - its rounds, per-round Reroll, Next and Begin - gets no entries here and no startup.* family. The dictionary exists for an agent playing the game, and nobody plays the wizard; a startup family would be inventory with no reader. The \"any control change updates its entry\" rule above does not reach it. Stated rather than left silent because the silence is what made it a question.",
   "THE MENU'S SEED AND RESOURCES ENTRIES ARE RETIRED (BL-1279, 2026-10-13). chrome.menu_set_seed, chrome.menu_roll_seed, chrome.menu_copy_seed and chrome.menu_set_abundance named controls that moved from the main menu to the wizard's setup round with the nation targets (STARTUP.md section Rounds, Ben 2026-10-11). The pre-game wizard is out of scope here (the ruling above), so they are removed rather than re-homed, and no entry is added for the setup round's controls.",
+  "THE MENU'S SYSTEM SIZE ENTRY IS RETIRED (BL-1827, 2026-12-03). chrome.menu_system_size named the Compact / Standard / Expansive row, which moved from the main menu to the setup round New Game opens, beside a drawing of the system the preset builds and a Reroll (STARTUP.md section Rounds, Ben 2026-12-03). The pre-game wizard is out of scope here, so the entry is removed rather than re-homed, as the seed and resources entries were.",
   "THE SATELLITE MOVE ENTRY IS RETIRED (BL-1787, 2026-12-02). gameplay.space_move_satellite is removed: a satellite holds the orbit it is launched to and is never moved (SPACE_ASSETS.md section Satellites; Ben, 2026-12-02). The seam keeps verb 10 (append-only, saved) and refuses it whole, satellite = rejected_fixed_orbit; no agent should issue it."
  ],
  "entries": [
@@ -2122,20 +2123,8 @@
    "preconditions": [
     "App is on the main menu screen."
    ],
-   "expected_output": "Opens the New World wizard on its setup round alone (STARTUP.md section Rounds, Ben 2026-10-13): the nation targets and the abundance, which the main menu no longer carries. The seed is drawn hidden (no entry, Roll or Copy; Ben, 2026-10-15). The setup round's Begin then builds the world straight through with no other wizard round drawn: the loading bar (app_screen::building) while the cold build runs (make_hard_coded_world, then finish_campaign_world, the same calls the wizard's Begin makes), then the nation selection screen (app_screen::choosing_seat), where the player picks a major nation. The same settings give the same world the wizard would have built. Back on that round returns to the menu.",
+   "expected_output": "Opens the New World wizard on its setup round alone (STARTUP.md section Rounds, Ben 2026-10-13): the system size (Compact / Standard / Expansive, Standard selected; Ben, 2026-12-03), the nation targets and the abundance, which the main menu no longer carries, beside a drawing of the system the preset builds. The seed is drawn hidden (no entry, Roll or Copy; Ben, 2026-10-15); the round's Reroll draws another one. The setup round's Begin then builds the world straight through with no other wizard round drawn: the loading bar (app_screen::building) while the cold build runs (make_hard_coded_world, then finish_campaign_world, the same calls the wizard's Begin makes), then the nation selection screen (app_screen::choosing_seat), where the player picks a major nation. The same settings give the same world the wizard would have built. Back on that round returns to the menu.",
    "reason_to_select": "To start play on chosen settings without walking the wizard's rounds; the seat is still chosen."
-  },
-  {
-   "id": "chrome.menu_system_size",
-   "family": "chrome",
-   "surface": "Main menu, New World section, the System size row above New Game",
-   "press": "Click Compact, Standard or Expansive.",
-   "args": [],
-   "preconditions": [
-    "App is on the main menu screen."
-   ],
-   "expected_output": "Selects the system size the next New Game builds (Standard is selected when the menu opens; PLANETOLOGY.md section The system's size). Compact is the reference system (5 bodies, 4 with ground); Standard adds a cold outer rock and its moon, two more notable asteroids and a gas giant with two landable moons (12 bodies, 10 with ground); Expansive adds two more asteroids, a second gas giant with three moons and an ice giant with one (20 bodies, 16 with ground). The hover names each preset's body count. The preset fixes how many bodies of each class there are; the seed rolls what they are. Gas and ice giants are orbit-only: they carry orbits, slots and moons, and no ground.",
-   "reason_to_select": "A larger system gives more ground and more of space to reach for a longer campaign, at the cost of generation time; Compact is the quickest world."
   },
   {
    "id": "chrome.menu_load",

@@ -4,8 +4,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace ui {
 
@@ -82,65 +84,156 @@ void label_centred(ImDrawList* dl, ImVec2 at, const char* text, ImU32 col)
 // ---------------------------------------------------------------------------
 void paint_system(ImDrawList* dl, ImVec2 p0, ImVec2 sz,
                   const preview_body* bodies, std::size_t count,
-                  const planetology_params& params)
+                  const planetology_params& params,
+                  float belt_inner_au, float belt_outer_au,
+                  system_preview_drawn& drawn)
 {
-    const float cy = p0.y + sz.y * 0.45f;
+    const float cy   = p0.y + sz.y * 0.45f;
+    const float line = ImGui::GetTextLineHeight();
 
     // The star at the left edge; size and colour from its mass.
     const ImU32 sc     = star_colour(params.star_mass);
-    const float star_r = sz.y * (0.085f + 0.05f * (params.star_mass - 0.6f));
+    // Capped by the pane's width (BL-1827): a tall pane drew a star that ate
+    // the room an Expansive system's inner bodies need.
+    const float star_r = std::min(sz.y * (0.085f + 0.05f * (params.star_mass - 0.6f)),
+                                  sz.x * (0.075f + 0.04f * (params.star_mass - 0.6f)));
     const ImVec2 star_c{p0.x + star_r * 0.4f, cy};
     dl->AddCircleFilled(star_c, star_r * 1.35f, (sc & 0x00FFFFFF) | (22u << 24));
     dl->AddCircleFilled(star_c, star_r, sc);
+    drawn.bodies = 1; // the star
 
-    // Orbit positions: sqrt spacing so the inner system does not crush together.
-    float max_au = 1.0f;
+    // ORBIT POSITIONS ON A LOG SCALE (BL-1827). An Expansive system runs from
+    // the inner rock at ~0.4 AU to an ice giant past 15 AU; on the old sqrt
+    // scale the homeworld and the outer rock beyond it drew ~40 px apart. The
+    // log scale gives each step outward the same share of the width.
+    const bool has_belt = belt_outer_au > belt_inner_au && belt_inner_au > 0.0f;
+    float min_au = 1.0e9f, max_au = 0.0f;
     for (std::size_t i = 0; i < count; ++i)
+    {
+        if (bodies[i].orbit_au <= 0.0f) continue;
+        min_au = std::min(min_au, bodies[i].orbit_au);
         max_au = std::max(max_au, bodies[i].orbit_au);
+    }
+    if (has_belt)
+        max_au = std::max(max_au, belt_outer_au);
+    if (max_au <= 0.0f) { min_au = 1.0f; max_au = 1.0f; }
+    const float span = std::log(std::max(max_au / min_au, 1.0001f));
     const float x_lo = p0.x + star_r * 1.4f + 24.0f;
-    const float x_hi = p0.x + sz.x - 80.0f;
+    const float x_hi = p0.x + sz.x - 110.0f;
     const auto orbit_x = [&](float au) {
-        return x_lo + (x_hi - x_lo) * std::sqrt(au / max_au);
+        const float t = std::log(std::max(au, min_au) / min_au) / span;
+        return x_lo + (x_hi - x_lo) * std::clamp(t, 0.0f, 1.0f);
     };
 
+    // The belt: a faint band across its bounds, its notable asteroids as dots
+    // inside it, and one caption under it. A label per asteroid would stack
+    // five catalogue names into the band's width.
+    if (has_belt)
+    {
+        const float bx0 = orbit_x(belt_inner_au), bx1 = orbit_x(belt_outer_au);
+        dl->AddRectFilled({bx0, cy - 26.0f}, {bx1, cy + 26.0f}, IM_COL32(150, 140, 120, 18), 6.0f);
+    }
+
+    auto add_label = [&](const char* name) {
+        if (name == nullptr || name[0] == '\0') return;
+        if (!drawn.labels.empty()) drawn.labels += ", ";
+        drawn.labels += name;
+    };
+
+    int belt_seen = 0;
+    // Each moon's disc-and-label box, so a moon whose primary sits close to
+    // another's (the homeworld and the outer rock) rises clear of it.
+    std::vector<ImVec4> moon_boxes;
     for (std::size_t i = 0; i < count; ++i)
     {
         const preview_body& b = bodies[i];
-        if (!b.state) continue;
+        if (!b.state && !b.kind_label) continue;
         const bool  moon = b.parent_orbit_au > 0.0f;
         const float x    = orbit_x(b.orbit_au);
-        const float r    = std::clamp(6.0f + 10.0f * std::cbrt(b.mass_earths), 4.0f, 20.0f)
-                               * (moon ? 0.7f : 1.0f);
+        const ImU32 bc   = b.state ? archetype_colour(*b.state) : static_cast<ImU32>(b.colour);
+        const char* kind = b.state ? archetype_name(b.state->archetype) : b.kind_label;
+        ++drawn.bodies;
 
-        // A moon rides above its primary (which shares its orbit_au), on a small
-        // orbit ring of its own; a planet sits on the ecliptic line with a faint
-        // arc of its solar track.
-        const float y = moon ? cy - 46.0f : cy;
-        if (moon)
-            dl->AddCircle({x, cy}, 46.0f, IM_COL32(120, 128, 145, 55), 0, 1.0f);
-        else
+        if (b.belt)
         {
-            dl->PathArcTo({star_c.x, cy}, x - star_c.x, -0.35f, 0.35f, 24);
-            dl->PathStroke(IM_COL32(120, 128, 145, 40), 0, 1.0f);
+            // Spread vertically by order so neighbours never sit on one point.
+            static constexpr float k_jitter[5] = { -14.0f, 10.0f, -4.0f, 18.0f, -20.0f };
+            const float y = cy + k_jitter[belt_seen % 5];
+            dl->AddCircleFilled({x, y}, 3.5f, bc);
+            ++belt_seen;
+            ++drawn.belt_dots;
+            continue;
         }
 
-        const ImU32 bc = archetype_colour(*b.state);
-        dl->AddCircleFilled({x, y}, r, bc);
+        float r = std::clamp(6.0f + 10.0f * std::cbrt(b.mass_earths), 4.0f, 20.0f);
+        if (b.giant)
+            r = 18.0f + 2.5f * std::cbrt(b.mass_earths / 15.0f);
+        if (moon)
+            r *= 0.7f;
 
+        if (moon)
+        {
+            // A moon rides above its primary (which shares its orbit_au), one
+            // step further up per moon, tethered to it by a faint line; its
+            // name and kind read to its right so a giant's moons stack cleanly.
+            const float pitch = std::max(36.0f, 2.0f * line + 6.0f);
+            const float text_w = std::max(ImGui::CalcTextSize(b.name).x,
+                                          ImGui::CalcTextSize(kind).x);
+            const float x0 = x - r - 2.0f, x1 = x + r + 6.0f + text_w;
+            float y = cy - 46.0f - pitch * static_cast<float>(b.moon_index);
+            for (int lift = 0; lift < 8; ++lift)
+            {
+                const float y0 = y - std::max(r, line) - 2.0f, y1 = y + std::max(r, line) + 2.0f;
+                bool clear = true;
+                for (const ImVec4& q : moon_boxes)
+                    if (x0 < q.z && q.x < x1 && y0 < q.w && q.y < y1) { clear = false; break; }
+                if (clear) break;
+                y -= pitch;
+            }
+            moon_boxes.push_back({x0, y - std::max(r, line) - 2.0f, x1, y + std::max(r, line) + 2.0f});
+            dl->AddLine({x, cy - 12.0f}, {x, y + r}, IM_COL32(120, 128, 145, 55), 1.0f);
+            dl->AddCircleFilled({x, y}, r, bc);
+            if (b.state && b.state->profile.atmosphere >= atmosphere_class::moderate)
+                dl->AddCircle({x, y}, r + 2.5f, (bc & 0x00FFFFFF) | (90u << 24), 0, 1.5f);
+            const float lx = x + r + 6.0f;
+            dl->AddText({lx, y - line}, col_dim, b.name); // fit-exempt: free-floating canvas label, sized to its own text, no bounding box to overflow
+            dl->AddText({lx, y}, col_dim, kind);          // fit-exempt: free-floating canvas label, sized to its own text, no bounding box to overflow
+            add_label(b.name);
+            continue;
+        }
+
+        // A planet sits on the ecliptic line with a faint arc of its solar track.
+        dl->PathArcTo({star_c.x, cy}, x - star_c.x, -0.35f, 0.35f, 24);
+        dl->PathStroke(IM_COL32(120, 128, 145, 40), 0, 1.0f);
+        dl->AddCircleFilled({x, cy}, r, bc);
+        if (b.giant)
+        {
+            // Two darker bands, so a giant reads as gas rather than a big rock.
+            const ImU32 band = lerp_col(bc, IM_COL32(40, 40, 50, 255), 0.35f);
+            dl->AddLine({x - r * 0.85f, cy - r * 0.3f}, {x + r * 0.85f, cy - r * 0.3f}, band, 2.0f);
+            dl->AddLine({x - r * 0.9f, cy + r * 0.25f}, {x + r * 0.9f, cy + r * 0.25f}, band, 2.0f);
+        }
         // Thin atmosphere rim where there is one to see.
-        if (b.state->profile.atmosphere >= atmosphere_class::moderate)
-            dl->AddCircle({x, y}, r + 2.5f, (bc & 0x00FFFFFF) | (90u << 24), 0, 1.5f);
-
+        if (b.state && b.state->profile.atmosphere >= atmosphere_class::moderate)
+            dl->AddCircle({x, cy}, r + 2.5f, (bc & 0x00FFFFFF) | (90u << 24), 0, 1.5f);
         if (b.is_home)
-            dl->AddCircle({x, y}, r + 6.0f, IM_COL32(225, 230, 240, 200), 0, 2.0f);
+            dl->AddCircle({x, cy}, r + 6.0f, IM_COL32(225, 230, 240, 200), 0, 2.0f);
 
-        // Moon labels stack upward so they never collide with the primary's.
-        const float ly = moon ? y - r - 10.0f - 2.0f * ImGui::GetTextLineHeight()
-                              : y + r + 10.0f;
+        const float ly = cy + r + 10.0f;
         label_centred(dl, {x, ly}, b.name,
                       b.is_home ? IM_COL32(225, 230, 240, 255) : col_dim);
-        label_centred(dl, {x, ly + ImGui::GetTextLineHeight()},
-                      archetype_name(b.state->archetype), col_dim);
+        label_centred(dl, {x, ly + line}, kind, col_dim);
+        add_label(b.name);
+    }
+
+    if (has_belt && drawn.belt_dots > 0)
+    {
+        char cap[64];
+        std::snprintf(cap, sizeof cap, "Belt: %d notable asteroid%s", drawn.belt_dots,
+                      drawn.belt_dots == 1 ? "" : "s");
+        label_centred(dl, {(orbit_x(belt_inner_au) + orbit_x(belt_outer_au)) * 0.5f,
+                           cy + 34.0f + 2.0f * line},
+                      cap, col_dim);
     }
 
     // Metallicity as the nebula's dust: a faint speckle field, denser when rich.
@@ -155,20 +248,23 @@ void paint_system(ImDrawList* dl, ImVec2 p0, ImVec2 sz,
 
 } // namespace
 
-void draw_system_preview(const preview_body* bodies, std::size_t count,
-                         const planetology_params& params)
+system_preview_drawn draw_system_preview(const preview_body* bodies, std::size_t count,
+                                         const planetology_params& params,
+                                         float belt_inner_au, float belt_outer_au)
 {
-    if (!bodies || count == 0) return;
+    system_preview_drawn drawn;
+    if (!bodies || count == 0) return drawn;
 
     ImDrawList*  dl = ImGui::GetWindowDrawList();
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
     const ImVec2 sz = ImGui::GetContentRegionAvail();
-    if (sz.x < 50.0f || sz.y < 50.0f) return;
+    if (sz.x < 50.0f || sz.y < 50.0f) return drawn;
 
     dl->PushClipRect(p0, {p0.x + sz.x, p0.y + sz.y}, true);
-    paint_system(dl, p0, sz, bodies, count, params);
+    paint_system(dl, p0, sz, bodies, count, params, belt_inner_au, belt_outer_au, drawn);
     dl->PopClipRect();
     ImGui::Dummy(sz);
+    return drawn;
 }
 
 } // namespace ui

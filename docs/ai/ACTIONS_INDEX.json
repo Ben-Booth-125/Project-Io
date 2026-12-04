@@ -494,10 +494,6 @@
    "Main menu, primary button column, above Load"
   ],
   [
-   "chrome.menu_system_size",
-   "Main menu, New World section, the System size row above New Game"
-  ],
-  [
    "chrome.menu_load",
    "Main menu, primary button column, between New Game and Quit"
   ],
