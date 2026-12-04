@@ -58,12 +58,13 @@ end
 -- developer tail rather than inserted, its removal renumbers nothing — every
 -- slot below is unchanged, which is what this map now asserts (BL-693).
 -- Slot 5 (Acquisitions) RETIRED and everything below moved up one (Ben,
--- 2026-10-24: "retire rail slot 5, and move everything up"). Diplomacy (8) is
--- reserved again since BL-1406 and Corp. Strategy (7) always was, so they open
--- nothing and are not in this map.
+-- 2026-10-24: "retire rail slot 5, and move everything up"). Military (7) took
+-- Corp. Strategy's slot, Diplomacy (8) went live, and Space was inserted at 9,
+-- which moved History and the developer tail down one (MENU.md's slot table).
 local expected = { [3] = "construction", [5] = "market",
-                   [9] = "tile", [10] = "generation_ledger",
-                   [11] = "decisions", [12] = "strategy" }
+                   [7] = "military", [8] = "diplomacy", [9] = "space",
+                   [10] = "tile", [11] = "generation_ledger",
+                   [12] = "decisions", [13] = "strategy" }
 for slot, want in pairs(expected) do
     local sx, sy = verify.nav_slot(slot)
     verify.expect(sx ~= nil, "nav rail slot " .. slot .. " was drawn")

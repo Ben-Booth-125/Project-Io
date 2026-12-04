@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**109 surfaces** — 6 settled, 103 awaiting Ben's wording.
+**110 surfaces** — 6 settled, 104 awaiting Ben's wording.
 
 ---
 

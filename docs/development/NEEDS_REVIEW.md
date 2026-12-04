@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*175 entries — 83 open, 92 resolved.*
+*177 entries — 85 open, 92 resolved.*
 
 ---
 
@@ -898,10 +898,10 @@ Circumplanetary ceiling 16 (was 2.0 on the home planet), close zoom 4, body grow
 
 **Why it matters.** Feel calls to judge in the live app.
 
-### NR-1311 — Verify reads added for ship and module models: inside the thirteenth grant?
+### NR-1311 — Verify reads added for ship and module models, the wizard preview and the rover journey row: inside the thirteenth grant?
 *question · raised 2026-12-03 · from BL-1823..1826 lane (closer zoom, ship and module models), 2026-12-03*
 
-verify.space_view gains zoom_max and close_zoom; fleet rows gain models; verify.station_model gains kinds; new reads verify.station_module_models(), verify.ship_model(), verify.ship_hull_models() (what is drawn, or per-model signatures); new STAGING call verify.centre_space(rung, x, y[, zoom]) writes pan and zoom only. All report only what is drawn.
+verify.space_view gains zoom_max and close_zoom; fleet rows gain models; verify.station_model gains kinds; new reads verify.station_module_models(), verify.ship_model(), verify.ship_hull_models() (what is drawn, or per-model signatures); new STAGING call verify.centre_space(rung, x, y[, zoom]) writes pan and zoom only. All report only what is drawn. Also (2026-12-04): verify.wizard_system() reports what the setup round's system preview draws - the chosen size, the body count and each drawn body - and never the seed (BL-1827, system size in wizard); verify.convoy_journeys() reports what each Convoys journey row draws - what, from, to, share, days left, bar text - and no id or position (BL-1830, rover journey progress).
 
 **Why it matters.** Same family as the thirteenth grant you gave today; a verify read is still a widening, so it is yours to confirm. On yes, I add them to the grant's text.
 
@@ -918,6 +918,20 @@ Raising by order now takes build time (Hauler 90, Lander 135, Tug 90, Frigate 18
 Build days per hull as in NR-1312. No upkeep is charged while a hull builds (land's muster queue charges none). A hull whose site is lost first is dropped and its crew return; the goods stay spent. A pad-built hull on a blockaded body waits until the orbit opens. A Cruiser at a pad stays listed, greyed 'Built at a Shipyard only.' A rival counts a hull under construction as held. Save v110 adds the raise queue.
 
 **Why it matters.** Calibrations and edge rules taken on your behalf.
+
+### NR-1314 — System size on the setup round: Reroll's reach, orbit spacing, the preview
+*decision · raised 2026-12-04 · from BL-1827 lane (system size in wizard), 2026-12-04*
+
+The size row sits on New Game's setup round, Standard primed on first entry; the main menu no longer carries it. Reroll draws the next seed (one splitmix32 step from the current one) and keeps the size; it sits on New Game's setup round only, not Quick Start's. The preview draws the bodies the chosen preset will add, from the same plan generation uses, with orbits on a log scale so 5, 12 and 20 bodies all fit; the belt bounds are now shared constants. A Debug cold build of a Standard system needs a 3300 s verify budget.
+
+**Why it matters.** Placement and reach calls taken on your behalf; say if Reroll belongs on Quick Start too.
+
+### NR-1315 — Rover journey row: days, not months, beside the convoys
+*decision · raised 2026-12-04 · from BL-1830 lane (rover journey progress), 2026-12-04*
+
+Rovers in flight get a row at the head of the Convoys ledger: route, a progress bar with the days left, launch cost paid. No button - no verb holds or recalls a rover. Journey rows count in days while cargo rows count in months, so one list mixes units. Crewed missions also travel but have no row yet.
+
+**Why it matters.** The mixed units and the crewed-mission gap are your calls.
 
 ---
 

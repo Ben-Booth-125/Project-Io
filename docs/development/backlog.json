@@ -5237,7 +5237,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round four, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/STARTUP.md",
    "id": "BL-1827",
@@ -5247,7 +5247,8 @@
    "files": [
     "docs/ui/STARTUP.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round four, click 1): 'We should move the Compact / Standard / Expansive options to the menu after New Game, with a reroll option, rendering the correct number of planets for the selected option.' The size row leaves the main menu for the next screen; a Reroll draws a new seed; the screen draws the system the choice will build, its body count matching the preset (BL-1822, solar system size)."
+   "design": "Ben, 2026-12-03 (space playtest round four, click 1): 'We should move the Compact / Standard / Expansive options to the menu after New Game, with a reroll option, rendering the correct number of planets for the selected option.' The size row leaves the main menu for the next screen; a Reroll draws a new seed; the screen draws the system the choice will build, its body count matching the preset (BL-1822, solar system size).",
+   "delivered": "2026-12-04"
   },
   {
    "glyph": "○",
@@ -5305,7 +5306,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round four, 2026-12-03)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/ledgers/convoys.md",
    "id": "BL-1830",
@@ -5315,7 +5316,8 @@
    "files": [
     "docs/ui/ledgers/convoys.md"
    ],
-   "design": "Ben, 2026-12-03 (space playtest round four): 'We should show the progress of the journey for rovers day by day in the supply routes ledger, the same as cargo later on.' Read as the Convoys ledger (it opens the Supply routes lens): a rover in transit gets a row with its progress advancing each day, the form space cargo will use later."
+   "design": "Ben, 2026-12-03 (space playtest round four): 'We should show the progress of the journey for rovers day by day in the supply routes ledger, the same as cargo later on.' Read as the Convoys ledger (it opens the Supply routes lens): a rover in transit gets a row with its progress advancing each day, the form space cargo will use later.",
+   "delivered": "2026-12-04"
   },
   {
    "glyph": "○",
@@ -5362,6 +5364,29 @@
    ],
    "design": "Ben, 2026-12-03, NR-1301: 'Grant it.' The AI_OPPONENT.md § 11 grant: a rival's scored road may land on a neutral tile and claims it under BL-1816 (neutral road claim)'s per-tile rule; no crossing laid for the claim alone. A world-mover: measure before and after.",
    "delivered": "2026-12-03"
+  },
+  {
+   "glyph": "○",
+   "sprint": 71,
+   "version_goal": null,
+   "written": "2026-12-04",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (sprint 71 merge verify, 2026-12-04)",
+   "category": "UI",
+   "status": "open",
+   "priority": "B",
+   "authority_doc": "docs/ui/ledgers/military.md",
+   "id": "BL-1833",
+   "short_name": "MILITARY_LEDGER_RAISE_CHECK",
+   "difficulty": 1,
+   "title": "military_ledger.lua's Raise-press check finds no Raise row and fails silently",
+   "files": [
+    "scripts/verify/military_ledger.lua",
+    "src/ui/military_ledger.cpp"
+   ],
+   "design": "Found 2026-12-04 at the sprint 71 merge. military_ledger.lua section 4 prints 'FAIL no live Raise press even with the loan': the read reports 0 land Raise rows though the roster draws 7. Likely cause: obsolete land rows are hidden by default (Recruit's Show obsolete, 2026-10-27), so the verify world's Land tab draws no Raise row. The script's fail() prints instead of asserting, so the run reads 0 failures. Fix: make fail() a verify.expect, and aim the press at a row the tab actually draws (tick Show obsolete or pick a modern row). Predates sprint 71."
   }
  ]
 }

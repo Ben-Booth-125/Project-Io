@@ -1,6 +1,9 @@
 -- Quick Start on the main menu; loading bars in a top band (Ben, 2026-10-08).
 --
---   ProjectIo --verify scripts/verify/quick_start.lua
+--   ProjectIo --verify scripts/verify/quick_start.lua --verify-budget 3300
+--
+-- The budget: a Debug cold build of a Standard system runs past the default
+-- 600 s watchdog once the wizard builds the system size it shows (BL-1827).
 --
 -- STARTUP.md § Main menu and § Rounds. Claims, each driven by a REAL PRESS:
 --
