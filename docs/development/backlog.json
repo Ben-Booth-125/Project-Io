@@ -5398,7 +5398,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round five, 2026-12-04)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/STARTUP.md",
    "id": "BL-1834",
@@ -5409,7 +5409,8 @@
     "src/ui/generation_preview.cpp",
     "docs/ui/STARTUP.md"
    ],
-   "design": "Ben, 2026-12-04 (space playtest round five, click 2): 'We need to space out the planets more, currently they overlap somewhat.' The setup round's system preview (BL-1827, system size in wizard) draws bodies on a log-scale orbit axis; at Standard and Expansive neighbouring bodies overlap. Space them so no two discs or labels touch at any preset, keeping outward order."
+   "design": "Ben, 2026-12-04 (space playtest round five, click 2): 'We need to space out the planets more, currently they overlap somewhat.' The setup round's system preview (BL-1827, system size in wizard) draws bodies on a log-scale orbit axis; at Standard and Expansive neighbouring bodies overlap. Space them so no two discs or labels touch at any preset, keeping outward order.",
+   "delivered": "2026-12-04"
   },
   {
    "glyph": "○",
@@ -5421,7 +5422,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round five, 2026-12-04)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/RENDERING.md",
    "id": "BL-1835",
@@ -5432,7 +5433,8 @@
     "src/ui/ship_model.cpp",
     "docs/ui/RENDERING.md"
    ],
-   "design": "Ben, 2026-12-04 (space playtest round five, click 5): '3D model looks good, perhaps it should grow with zoom in.' Past the close-zoom mark the ship model (BL-1825, ship 3D models) holds a fixed screen size; scale it with zoom from the hand-off size, capped so it stays inside the canvas."
+   "design": "Ben, 2026-12-04 (space playtest round five, click 5): '3D model looks good, perhaps it should grow with zoom in.' Past the close-zoom mark the ship model (BL-1825, ship 3D models) holds a fixed screen size; scale it with zoom from the hand-off size, capped so it stays inside the canvas.",
+   "delivered": "2026-12-04"
   },
   {
    "glyph": "○",
@@ -5444,7 +5446,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round five, 2026-12-04)",
    "category": "UI",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/ui/ledgers/space.md",
    "id": "BL-1836",
@@ -5456,7 +5458,8 @@
     "docs/ui/ledgers/space.md",
     "docs/economy/SPACE_ASSETS.md"
    ],
-   "design": "Ben, 2026-12-04 (space playtest round five, click 11): 'Let's rework the prospecting tab. We should show a dropdown of each body that can be prospected, and when selected, we should bring up a 2D map of that body, with prospected areas only.' Replaces the per-body row list (BL-1815, prospecting tab actions): a combo of every prospectable body; under it a flat map of the chosen body where prospected provinces draw and unprospected ground stays blank. The prospector line (who works it, the rate, what to send) stays under the map. A UI read of the body's provinces, not a Lua read of tiles."
+   "design": "Ben, 2026-12-04 (space playtest round five, click 11): 'Let's rework the prospecting tab. We should show a dropdown of each body that can be prospected, and when selected, we should bring up a 2D map of that body, with prospected areas only.' Replaces the per-body row list (BL-1815, prospecting tab actions): a combo of every prospectable body; under it a flat map of the chosen body where prospected provinces draw and unprospected ground stays blank. The prospector line (who works it, the rate, what to send) stays under the map. A UI read of the body's provinces, not a Lua read of tiles.",
+   "delivered": "2026-12-04"
   },
   {
    "glyph": "○",
@@ -5492,7 +5495,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round five, 2026-12-04)",
    "category": "Military",
-   "status": "open",
+   "status": "delivered",
    "priority": "B",
    "authority_doc": "docs/military/SPACE_FLEETS.md",
    "id": "BL-1838",
@@ -5503,7 +5506,8 @@
     "src/world/space_units.cpp",
     "docs/military/SPACE_FLEETS.md"
    ],
-   "design": "Ben, 2026-12-04 (space playtest round five): 'I think space ships should be more expensive. Perhaps 3x more expensive across the board.' A hull's raise cost is its goods (and its items' goods) at market price. Two readings: triple the goods per hull and item (raises demand for spacecraft components too), or a 3x credit multiplier on the priced goods (demand unchanged). Ben picks; then re-pin any check that quotes a price."
+   "design": "Ben, 2026-12-04 (space playtest round five): 'I think space ships should be more expensive. Perhaps 3x more expensive across the board.' A hull's raise cost is its goods (and its items' goods) at market price. Two readings: triple the goods per hull and item (raises demand for spacecraft components too), or a 3x credit multiplier on the priced goods (demand unchanged). Ben picks; then re-pin any check that quotes a price.",
+   "delivered": "2026-12-04"
   }
  ]
 }
