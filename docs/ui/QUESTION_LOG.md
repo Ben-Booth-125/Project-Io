@@ -172,6 +172,14 @@ alphabetical order.
 
 *Demanded by BL-1534, BL-1529 · `src/ui/convoys_ledger.cpp`, `src/core/session_history.cpp` · id `convoys_lost`*
 
+### Convoys ledger - space journey rows
+
+**Answers:** Where is my rover on its way to another body, and how many days until it lands?
+
+**Because:** Ben, 2026-12-03 (space playtest round four): 'show the progress of the journey for rovers day by day in the supply routes ledger, the same as cargo later on.' A rover's launch to another body takes months, and nothing listed it while it travelled: the Space ledger's Assets view and the canvases show where it is going, not how far along it is. A player waiting on a rover to start prospecting needs the day it lands to plan around. The row is the general space journey form - from, to, share, days left, cost - so space cargo reuses it rather than earning a second surface.
+
+*Demanded by BL-1830 (rover journey progress) · `src/ui/convoys_ledger.cpp`, `src/ui/space_journey.cpp` · id `convoys_space_journeys`*
+
 ### AI decision feed
 
 **Answers:** What did the rival corporations just decide, and how close was the call?

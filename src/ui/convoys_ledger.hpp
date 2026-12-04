@@ -22,6 +22,10 @@ namespace ui {
 /// opening the Market ledger for a logistics read armed the price wash; its own
 /// slot arms `trade_flow` (BL-1729), the lens where convoys draw.
 ///
+/// SPACE JOURNEYS (BL-1830, rover journey progress). Above the convoys, each of the
+/// nation's rovers in transit draws a space journey row (space_journey.hpp): from
+/// body -> to body, the share travelled and the days left, read day by day.
+///
 /// NO BODY/MARKET SELECTORS, deliberately. A convoy is a route between two places
 /// and is not scoped by the market you happen to be looking at — part of why the
 /// tab sat oddly beside two market-scoped views. The list spans the whole corp.

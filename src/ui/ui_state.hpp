@@ -1847,6 +1847,15 @@ struct ui_state
     missile_ui_state      missile;      ///< BL-1431: the missile section of a launcher's or an air defence unit's card.
     std::vector<convoy_loss> convoy_losses; ///< BL-1534: cargo lost or taken lately, newest last.
     int                      convoy_loss_rows = 0; ///< BL-1534: "Lost" rows the Convoys ledger drew this frame.
+    /// BL-1830 (rover journey progress): the space journey rows the Convoys ledger drew
+    /// this frame, as drawn — the verify read's source. Cleared each draw.
+    struct convoy_journey_drawn
+    {
+        std::string what, from, to, overlay;
+        float       share     = 0.0f;
+        int         days_left = 0;
+    };
+    std::vector<convoy_journey_drawn> convoy_journeys;
 
 
     // THE CONTRACTS LEDGER'S VIEW STATE IS GONE (BL-693). The mercenary
