@@ -291,6 +291,27 @@ if #l.pad_rows == 2 then
     press(l.tabs[5].x, l.tabs[5].y)
     l = led()
     check(l.view == 4, "Prospecting view")
+    -- BL-1836 (prospecting body map): a body combo heads the view; choose the moon
+    -- through it (open the combo, press the moon's item) and the map follows.
+    check(l.prospect_combo_x >= 0, "the Prospecting view draws its body combo")
+    print(string.format("space_ledger: prospect combo offers %d bodies, chosen %s; map drawn=%s %d/%d provinces",
+        l.prospect_body_count, l.prospect_chosen, tostring(l.prospect_map_drawn),
+        l.prospect_map_prospected, l.prospect_map_provinces))
+    -- Always through the combo, even with the moon already chosen: pressing the
+    -- chosen body keeps it chosen (a selector, exempt from the toggle rule).
+    if l.prospect_combo_x >= 0 then
+        press(l.prospect_combo_x, l.prospect_combo_y)
+        l = led()
+        local item = nil
+        for _, r in ipairs(l.prospect_rows) do
+            if r.body == moon_row.name and r.x >= 0 then item = r end
+        end
+        check(item ~= nil, "the open combo offers the moon as an item")
+        if item then press(item.x, item.y) end
+        l = led()
+    end
+    check(l.prospect_chosen == moon_row.name, "the combo has the moon chosen: " .. tostring(l.prospect_chosen))
+    check(l.prospect_map_drawn, "the chosen body's map is drawn")
     local mrow = nil
     for _, r in ipairs(l.prospect_rows) do
         print(string.format("space_ledger: prospecting %s - regions %d/%d, provinces %d/%d, rovers %d, landers %d, rate %d | %s | %s | %s",
@@ -298,7 +319,12 @@ if #l.pad_rows == 2 then
             r.state_text, r.action_text, r.wait_text))
         if r.body == moon_row.name then mrow = r end
     end
-    check(mrow ~= nil, "the mapped moon has a Prospecting row")
+    check(mrow ~= nil, "the mapped moon is offered in the Prospecting combo")
+    if mrow then
+        check(l.prospect_map_prospected == mrow.prospected and l.prospect_map_provinces == mrow.provinces,
+            string.format("the map draws the moon's provinces: %d/%d against %d/%d",
+                l.prospect_map_prospected, l.prospect_map_provinces, mrow.prospected, mrow.provinces))
+    end
     if mrow then
         check(mrow.rovers == 0 and mrow.landers == 0 and mrow.state_text == "Nothing prospects here.",
             "no prospector on the moon: " .. mrow.state_text)

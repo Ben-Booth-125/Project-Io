@@ -17,7 +17,7 @@
 | **Launch** (default) | What can I launch, to where, and what will it cost? The view heads with the launch pad's boost — *Boost b / cap (+r a day)*, banked against the cap and the daily intake — under the pad selector when the nation holds more than one working pad (§ Choosing the pad). A class picker (satellite with its role, station core, crewed mission, rover), a destination picker listing orbital nodes with their free slots, the boost a launch there needs and the path's thrust cost, and the quote: the boost the launch spends against what the chosen pad has banked, credits, travel days, crew drawn. Refused launches say why. |
 | **Assets** | What do I have up there? One row per satellite, station and mission: class, role, node, state (in transit / active / decaying), upkeep, and whether its node is in comms coverage. |
 | **Stations** | Which stations do I hold? An inventory: a row selects that station, and the Selection element manages it. |
-| **Prospecting** | What have I prospected, and where can I found a base? (Ben, 2026-12-02; BL-1798 (prospecting rework)) |
+| **Prospecting** | What have I prospected, and where can I found a base? A body combo and the chosen body's map of its prospected provinces (§ The Prospecting view). (Ben, 2026-12-02; BL-1798 (prospecting rework); Ben, 2026-12-04; BL-1836 (prospecting body map)) |
 | **Crew** | How many astronauts do I hold, how fast are they trained, and where are they? |
 
 **The Stations view selects; it does not manage** (Ben, 2026-12-02; BL-1792 (station selection
@@ -27,23 +27,39 @@ element)). The grid, the module list, the budgets and the templates are the Sele
 **A Prospecting tab joins the strip** (Ben, 2026-12-02). Prospecting comes before founding, and the
 province is its unit (`../DISCOVERY.md` § Mapping, then prospecting).
 
+## The Prospecting view
+
+**One body at a time, chosen in a dropdown, drawn as a map** (Ben, 2026-12-04; BL-1836
+(prospecting body map)). The view heads with a **body combo**: every body the nation has mapped
+ground on, ascending, each item reading *<body> - p of n provinces prospected*. It is a selector
+(the toggle rule's exemption): it switches the view's target, the choice holds across frames, and a
+body the combo no longer offers falls back to the first.
+
+- **The map.** Under the combo, the chosen body is drawn flat, fit to the column's width and
+  keeping its aspect. Its **prospected provinces** draw in their ground's terrain colours, with the
+  province borders over them; **unprospected ground stays dark** - mapped or not, it shows only the
+  body's extent. Prospecting is about which provinces are known, so the map shows exactly those.
+  Hovering a prospected province names it; a press on the map opens the body's surface canvas (a
+  door, not a toggle), where the deposits read.
+- **Under the map, the body's lines:** *p of n provinces prospected*, the regions mapped from
+  orbit, the goods its prospected provinces hold, the prospectors line below, and the provinces open
+  to a base.
+
 ## Prospecting: how, and who
 
-**Each body row says what is prospecting there, and how to start** (Ben, 2026-12-03; BL-1815
-(prospecting tab actions)). A row is one body the nation has mapped ground on: its provinces
-prospected of the total, the regions mapped from orbit, the goods found, and the provinces open to
-a base. Under those, it answers "how do I prospect here?":
+**The chosen body says what is prospecting there, and how to start** (Ben, 2026-12-03; BL-1815
+(prospecting tab actions)). Under its map, the chosen body answers "how do I prospect here?":
 
 - **Its prospectors, named.** The nation's active rovers and landed Landers on the body's surface,
   by kind and count — *Prospecting: 1 rover, 2 Landers* — and the rate the nation prospects at there,
   *n provinces a month*, the Survey satellites' share included and named when there is one. The rate
-  is read from the prospecting rule, never written into the row, so it follows the rule when the
+  is read from the prospecting rule, never written into the view, so it follows the rule when the
   rule moves.
 - **None there: what to send, and where it comes from.** A rover is launched from this ledger's
   Launch view (class Rover, the body's surface as its destination). A Lander is raised at a
   Launchpad on the Military ledger's Recruit Space tab, then moved to the body's surface from its
-  card. The row says both.
-- **Ground left, but not mapped.** When every mapped province is prospected, the row says
+  card. The view says both.
+- **Ground left, but not mapped.** When every mapped province is prospected, the view says
   prospecting waits for mapping and names what maps: a Survey satellite at one of the body's nodes,
   or an Observatory with the body in coverage. Its prospectors are still named.
 - **Done.** A body with every province prospected says so, and names no action.

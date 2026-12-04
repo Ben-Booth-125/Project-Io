@@ -934,6 +934,10 @@
    "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), the Launch / Assets / Stations / Prospecting / Crew tab strip."
   ],
   [
+   "ledger.space_prospect_body",
+   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md § The Prospecting view), the body combo heading the Prospecting tab."
+  ],
+  [
    "ledger.space_launch",
    "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the pad selector (BL-1807; drawn when the nation holds two or more working pads), the boost header ('Boost b / cap  (+r a day)': what the chosen pad has banked, its cap and its daily intake; 'Boost - no staffed Launchpad on this body.' without one), the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press."
   ],

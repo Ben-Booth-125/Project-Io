@@ -3314,10 +3314,27 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 // BL-1815: the prospectors line, the action and the wait, as the row prints them.
                 e["rovers"] = p.rovers; e["landers"] = p.landers; e["rate"] = p.rate;
                 e["state_text"] = p.state_text; e["action_text"] = p.action_text; e["wait_text"] = p.wait_text;
+                // BL-1836 (prospecting body map): whether this is the combo's chosen body,
+                // and its combo item's press while the combo is open (-1 when shut).
+                e["chosen"] = p.chosen;
                 e["x"] = p.x; e["y"] = p.y;
                 rows[++r] = e;
             }
             out["prospect_rows"] = rows;
+            // BL-1836: the body combo's press, the bodies it offers, the chosen body,
+            // and the map's drawn prospected / total province COUNTS - no position on
+            // the map, no province or tile.
+            out["prospect_combo_x"] = m.prospect_combo_x;
+            out["prospect_combo_y"] = m.prospect_combo_y;
+            out["prospect_body_count"] = static_cast<int>(m.prospect_rows.size());
+            std::string chosen;
+            for (const auto& p : m.prospect_rows)
+                if (p.chosen)
+                    chosen = p.body_name;
+            out["prospect_chosen"] = chosen;
+            out["prospect_map_drawn"] = m.prospect_map_drawn;
+            out["prospect_map_prospected"] = m.prospect_map_prospected;
+            out["prospect_map_provinces"] = m.prospect_map_provinces;
         }
         out["launch_class"]  = m.launch_class;
         out["launch_role"]   = m.launch_role;
