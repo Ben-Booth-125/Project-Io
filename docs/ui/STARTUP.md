@@ -68,9 +68,9 @@ settings hub. **It offers Load (Ben, 2026-11-05)**, because Exit to Menu must no
 - **Resources** — abundance radio: Sparse / Lean / Standard (Standard is the
   Earth-like ceiling, GENERATION_STRATEGY.md § The resource ceiling). **Moved to the setup round
   with the seed (Ben, 2026-10-11).**
-- **System size** — Compact / Standard / Expansive, Standard selected (Ben, 2026-12-03); the
-  composition comes from the seed (`PLANETOLOGY.md` § The system's size). The hover names each
-  preset's body count. The nation targets are set on the setup round, not here (§ Rounds).
+- **System size** — **not on the menu (Ben, 2026-12-03; BL-1827, system size in wizard)**: it is
+  set on the setup round New Game opens, beside a drawing of the system it builds (§ Rounds). The
+  menu sets no world input.
 - **New Game**; **Load**; **Options** (the Options window, `MENU.md`, so the volume is set before play); **Quit**. **Quick Start is the only way into a new world, and its press
   is labelled New Game (Ben, 2026-11-18)**: the menu carries no press into the round-by-round
   wizard, so no player walks the wizard's rounds.
@@ -186,6 +186,26 @@ each pass round's, stay where they are. The order is System, setup, Life, then t
 **Quick Start opens the setup round alone, then builds straight through (Ben, 2026-10-13)**: the one
 place the world-wide inputs are set stays the only place, and Quick Start still skips every other
 round.
+
+**The system size is set here, looking at the system (Ben, 2026-12-03; BL-1827, system size in
+wizard).** *"We should move the Compact / Standard / Expansive options to the menu after New Game,
+with a reroll option, rendering the correct number of planets for the selected option."*
+- **The row** — Compact / Standard / Expansive, **Standard selected** on the first entry; a choice
+  survives a trip back to the menu. The composition comes from the seed
+  (`../generation/PLANETOLOGY.md` § The system's size); the hover names each preset's body count.
+  It heads the round's column, above the nation targets.
+- **The pane draws the system the preset builds** for the current seed: the star, every body on its
+  orbit, and the count is the preset's — 5, 12 or 20, the star included. The reference bodies draw
+  off the chain's preview, as on round 1; the added bodies draw off the composition's own roster
+  (orbits, kinds, masses — no grid and no world build), named as the world will name them. Giants
+  draw larger and banded; a body's moons stack above it; the belt is a band with its notable
+  asteroids as dots and one caption counting them. Orbits are spaced on a log scale, so an
+  Expansive system's giants and its inner rocks both read.
+- **New Game's setup round carries a Reroll**, above Back and Begin. New Game draws no Life round,
+  so this is its one way to another world: the press draws a new seed, **still hidden**, and the
+  pane redraws. The new seed is a pure step of the old, so a scripted reroll lands on the same
+  world every run; the only entropy stays the first entry's roll. The full wizard's setup round
+  keeps no Reroll: its seed is round 1's input, and rounds are causal downward.
 
 **INHERITANCE IS NOT A ROUND (Ben, 2026-09-09; held 2026-09-24).** The third planetology round —
 *Inheritance*, which asked what the era before you already took — is retired and is not revived:

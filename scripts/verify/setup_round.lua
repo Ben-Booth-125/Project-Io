@@ -17,6 +17,11 @@
 --   S4. An illegal pair is refused whole (total > 40, majors > 6, majors >
 --       total, zero) and moves nothing; a legal one lands.
 --   S8. Back on Quick Start's setup round returns to the menu.
+--   S9. The System size row lives here, not on the menu (BL-1827; Ben,
+--       2026-12-03): Standard selected; a press on each radio selects it, and
+--       the pane draws 5 / 12 / 20 bodies, the star included (captures).
+--   S10. Reroll draws another system: the labelled names change, the preset
+--       and its body count do not (capture).
 --
 -- Quick Start's build straight through to the seat, and the census of the
 -- world it lands on, are quick_start.lua's (slow: the cold build).
@@ -31,6 +36,11 @@ local function press(which)
     local _, _, bx, by, nx, ny = verify.wizard_buttons()
     if which == "back" then verify.click(bx, by) else verify.click(nx, ny) end
 end
+
+-- S1b -- the menu carries no System size row (BL-1827): no radio is drawn.
+local msys = verify.wizard_system()
+verify.expect(msys.presses[1].x < 0 and msys.presses[2].x < 0 and msys.presses[3].x < 0,
+              "S1b: the main menu draws no System size row")
 
 -- S6 -- Quick Start opens the setup round alone.
 local qp = verify.escape_menu().main_quick_start
@@ -65,6 +75,45 @@ verify.frames(3)
 verify.capture("setup_04_targets_40_1")
 verify.wizard_set_targets(30, 4)
 verify.frames(3)
+
+-- S9 -- THE SYSTEM SIZE ROW (BL-1827; Ben, 2026-12-03). It lives on the screen
+-- New Game opens, Standard selected, and the pane draws the system the preset
+-- builds: 5 / 12 / 20 bodies, the star included. Each preset is reached by a
+-- press on its radio as drawn.
+local sys = verify.wizard_system()
+verify.expect(sys.size == 1, "S9: the System size opens on Standard (got " .. sys.size .. ")")
+for s = 1, 3 do
+    verify.expect(sys.presses[s].x >= 0,
+                  "S9: the setup round draws System size radio " .. s)
+end
+local want = { 5, 12, 20 }
+local names = { "compact", "standard", "expansive" }
+for _, s in ipairs({ 1, 3, 2 }) do
+    local p = verify.wizard_system().presses[s]
+    verify.click(p.x, p.y)
+    verify.frames(3)
+    local now = verify.wizard_system()
+    verify.expect(now.size == s - 1,
+                  "S9: a press on radio " .. s .. " selects it (size " .. now.size .. ")")
+    verify.expect(now.bodies == want[s],
+                  "S9: " .. names[s] .. " draws " .. want[s] .. " bodies, the star included (drew "
+                  .. now.bodies .. ": " .. now.labels .. "; belt " .. now.belt_dots .. ")")
+    verify.capture("setup_09_size_" .. names[s])
+end
+
+-- S10 -- Reroll draws another system: the names the pane labels change, the
+-- preset and its body count do not.
+local rx, ry = verify.wizard_buttons()
+verify.expect(rx >= 0, "S10: New Game's setup round draws a Reroll")
+local before = verify.wizard_system()
+verify.click(rx, ry)
+verify.frames(4)
+local after = verify.wizard_system()
+verify.expect(after.labels ~= before.labels,
+              "S10: Reroll draws another system (" .. before.labels .. " -> " .. after.labels .. ")")
+verify.expect(after.size == before.size and after.bodies == before.bodies,
+              "S10: Reroll keeps the preset and its count (" .. after.bodies .. " bodies)")
+verify.capture("setup_10_rerolled")
 
 -- S8 -- Back returns to the menu.
 press("back")

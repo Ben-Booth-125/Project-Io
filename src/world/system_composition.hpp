@@ -40,6 +40,12 @@ enum class system_size : uint8_t
 };
 inline constexpr int system_size_count = 3;
 
+/// The asteroid belt's bounds, AU from the star. The world build lays the belt
+/// here and passes these bounds to `plan_added_bodies`; the New Game screen's
+/// preview passes the same two, so the drawing and the world cannot disagree.
+inline constexpr float k_belt_inner_au = 2.10f;
+inline constexpr float k_belt_outer_au = 3.30f;
+
 /// A stored int as a preset. Out of range reads as Compact; the save loader
 /// refuses an out-of-range value before it gets here.
 system_size system_size_from_int(int v);

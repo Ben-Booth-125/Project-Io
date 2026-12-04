@@ -54,6 +54,17 @@ struct wizard_slot
 
 namespace {
 
+/// BL-1827: the seed New Game's Reroll moves to — one splitmix32 step of the
+/// current seed. Pure, so a scripted reroll lands on the same world every run;
+/// the only entropy is still the first entry's roll.
+uint32_t next_reroll_seed(uint32_t seed)
+{
+    uint32_t z = seed + 0x9E3779B9u;
+    z = (z ^ (z >> 16)) * 0x85EBCA6Bu;
+    z = (z ^ (z >> 13)) * 0xC2B2AE35u;
+    return z ^ (z >> 16);
+}
+
 /// A FAITHFUL COPY of @p src (BL-1034: the world iterates as its original;
 /// every other cursor member is a value), rebound to its own report and to no
 /// sink. world_cursor_equivalence proves a stage run on such a copy builds
@@ -221,6 +232,16 @@ void app::prime_wizard_setup()
         }
     }
 
+    // THE SYSTEM SIZE OPENS ON STANDARD (BL-1827; Ben, 2026-12-03; STARTUP.md
+    // § Rounds): selected once, on the first entry, so a preset the player
+    // chose survives a trip back to the menu and in again. Set here rather
+    // than in `world_params`, whose default stays Compact for every harness.
+    if (!m_system_size_primed)
+    {
+        m_system_size_primed = true;
+        wp.system_size = static_cast<int>(system_size::standard);
+    }
+
     // THE WIZARD ALWAYS SETS BOTH NATION TARGETS (BL-1279; STARTUP.md
     // § Rounds; NATION_GENERATION.md § The nation count is a target). A field
     // left 0 (unset) takes the wizard's default; a value the player already
@@ -244,8 +265,6 @@ void app::open_quick_start()
     m_wiz_dirty       = true;
     m_screen          = app_screen::generating;
     m_pending_world_params.prehistory_years = 400;
-    // BL-1822: the menu's System size travels with New Game.
-    m_pending_world_params.system_size = m_menu_system_size;
 }
 
 bool app::draw_wizard_setup_controls()
@@ -264,6 +283,34 @@ bool app::draw_wizard_setup_controls()
     }
     bool changed = false;
     const float w = ImGui::GetContentRegionAvail().x;
+
+    // ── SYSTEM SIZE (BL-1827; Ben, 2026-12-03; STARTUP.md § Rounds,
+    //    PLANETOLOGY.md § The system's size). Moved here from the main menu:
+    //    the pane beside this column draws the system the preset builds for
+    //    this seed, so the choice is made looking at its result. The preset
+    //    fixes the count of each body class; the seed rolls what they are.
+    //    The hover names each preset's body count, counted off the roster. ──
+    ImGui::SeparatorText("System size");
+    for (int s = 0; s < system_size_count; ++s)
+    {
+        if (s > 0)
+            ImGui::SameLine();
+        const system_size sz = system_size_from_int(s);
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        ImGui::PushID(s);
+        if (ImGui::RadioButton(system_size_name(sz), wp.system_size == s) && wp.system_size != s)
+        {
+            wp.system_size = s;
+            changed = true;
+        }
+        ImGui::PopID();
+        m_wiz_size_xy[s * 2]     = at.x + ImGui::GetFrameHeight() * 0.5f;
+        m_wiz_size_xy[s * 2 + 1] = at.y + ImGui::GetFrameHeight() * 0.5f;
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s: %d bodies, %d with ground to land on.",
+                              system_size_name(sz), system_size_body_count(sz),
+                              system_size_landable_count(sz));
+    }
 
     // ── The nation targets (NATION_GENERATION.md § The nation count is a
     //    target): both always hit, by the history's own verbs. ──
@@ -1734,25 +1781,9 @@ void app::draw_main_menu()
         // and New Game and Quick Start both pass through it. The seed's
         // once-only roll moved with it (`prime_wizard_setup`).
 
-        // SYSTEM SIZE (BL-1822; STARTUP.md § Main menu, PLANETOLOGY.md § The
-        // system's size): three presets, Standard selected. The preset fixes the
-        // count of each body class; the seed rolls what they are. The hover
-        // names each preset's body count, counted off the roster itself.
-        ImGui::TextUnformatted("System size");
-        for (int s = 0; s < system_size_count; ++s)
-        {
-            if (s > 0)
-                ImGui::SameLine();
-            const system_size sz = system_size_from_int(s);
-            ImGui::PushID(s);
-            if (ImGui::RadioButton(system_size_name(sz), m_menu_system_size == s))
-                m_menu_system_size = s;
-            ImGui::PopID();
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("%s: %d bodies, %d with ground to land on.",
-                                  system_size_name(sz), system_size_body_count(sz),
-                                  system_size_landable_count(sz));
-        }
+        // THE SYSTEM SIZE MOVED TO THE SETUP ROUND TOO (BL-1827; Ben,
+        // 2026-12-03): New Game opens it beside a drawing of the system the
+        // preset builds, with a Reroll. The menu sets no world input.
 
         ImGui::Dummy(ui::px(0.0f, 12.0f));
 
@@ -1972,7 +2003,7 @@ wizard_round_head wizard_round_head_at(int r)
     // BL-1279: THE SETUP ROUND (STARTUP.md § Rounds, Ben 2026-10-10/11) --
     // the inputs that shape the whole world rather than one round's subject.
     if (r == setup_round)
-        return { "Setup", "How many nations will this world hold, and how rich is it?" };
+        return { "Setup", "How big a system, how many nations, and how rich a world?" };
     static const wizard_round_head passes[pass_rounds] = {
         // THE ROUNDS ARE NOT CONTINUOUS (Ben, 2026-09-09). Round 4 used to fuse
         // the peopling of the world with the empires that followed, and that cut
@@ -2124,6 +2155,13 @@ void app::draw_generation_screen()
     if (m_wiz_round >= wizard_round_count) m_wiz_round = wizard_round_count - 1;
     // BL-1279: Quick Start draws the setup round alone (STARTUP.md § Rounds).
     if (m_wiz_quick_start) m_wiz_round = wizard_setup_round;
+    // BL-1827: what this frame draws of the System size row and the system
+    // preview is written below as it is drawn; nothing stands from a frame
+    // that did not draw it.
+    for (float& v : m_wiz_size_xy) v = -1.0f;
+    m_wiz_preview_bodies = 0;
+    m_wiz_preview_belt   = 0;
+    m_wiz_preview_labels.clear();
 
     // Recompute only when a control moved. Resolution plus the chain is cheap but
     // not free, and a cached preview keeps the charts still while the player reads
@@ -2950,7 +2988,7 @@ void app::draw_generation_screen()
         // anchor, so they are where the buttons are actually drawn).
         {
             const ImVec2 p0 = ImGui::GetCursorScreenPos();
-            const bool has_reroll = !culture_round && !setup_round;
+            const bool has_reroll = !culture_round && (!setup_round || m_wiz_quick_start);
             m_wiz_btn_xy[0] = has_reroll ? p0.x + bar_w * 0.5f : -1.0f;
             m_wiz_btn_xy[1] = has_reroll ? p0.y + ui::px(17.0f) : -1.0f;
         }
@@ -2960,10 +2998,28 @@ void app::draw_generation_screen()
             dim_text("These peoples follow the ground. Reroll the Life round to change them.");
             ImGui::SetCursorPosY(row_y + ui::px(34.0f) + style.ItemSpacing.y);
         }
-        // BL-1279: THE SETUP ROUND CARRIES NO REROLL EITHER. It draws nothing:
-        // the seed is hidden, and the Life round's Reroll is how a player asks
-        // for another world (Ben, 2026-10-15). The row holds its height, as
-        // Culture's.
+        // NEW GAME'S SETUP ROUND REROLLS THE SYSTEM (BL-1827; Ben, 2026-12-03).
+        // New Game draws no Life round, so this is the one place its player
+        // can ask for another world: the press draws a new seed, still hidden,
+        // and the pane redraws the system the preset builds on it. The new
+        // seed is a pure step of the old (`next_reroll_seed`), so a scripted
+        // run rerolls to the same world every time; the entropy stays where
+        // it was, in the first entry's roll (`prime_wizard_setup`).
+        else if (setup_round && m_wiz_quick_start)
+        {
+            if (ImGui::Button("Reroll##wizroll", {bar_w, ui::px(34.0f)}))
+            {
+                m_pending_world_params.seed = next_reroll_seed(m_pending_world_params.seed);
+                m_wiz_dirty = true;
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Draw another system, and the world it will build.");
+        }
+        // BL-1279: THE FULL WIZARD'S SETUP ROUND CARRIES NO REROLL. It draws
+        // nothing: the seed is hidden, and the Life round's Reroll is how a
+        // player asks for another world (Ben, 2026-10-15). The row holds its
+        // height, as Culture's. A seed moved here would move the System round
+        // above it, and rounds are causal downward.
         else if (setup_round)
         {
             const float row_y = ImGui::GetCursorPosY();
@@ -3233,18 +3289,81 @@ void app::draw_generation_screen()
             // body yet (STARTUP.md § The Life map). Round 2, Setup, keeps it
             // (BL-1279): nothing is built before Life, and a new seed is seen
             // here at once.
+            //
+            // BL-1827: AND THE BODIES THE SYSTEM SIZE ADDS. The setup round's
+            // System size row is chosen looking at this pane, so it draws every
+            // body the preset builds for this seed: the reference bodies off the
+            // chain, and the added ones off the composition's own roster
+            // (`plan_added_bodies` -- pure in the preset, the seed and the
+            // resolved system, and cheap: orbits and physiques, no grid, no
+            // tile). Their names are the world's own (`generate_added_body_names`).
+            const uint32_t seed    = m_pending_world_params.seed;
+            const float    home_au = m_wiz_resolved.home_orbit_au > 0.0f
+                                         ? m_wiz_resolved.home_orbit_au : 1.0f;
+            const std::vector<added_body> added = plan_added_bodies(
+                system_size_from_int(m_pending_world_params.system_size), seed,
+                m_wiz_resolved.params, home_au, k_belt_inner_au, k_belt_outer_au);
+            const std::vector<std::string> added_names =
+                generate_added_body_names(seed, m_wiz_names, added);
+
             std::vector<ui::preview_body> pv;
-            pv.reserve(static_cast<std::size_t>(n_bodies));
+            pv.reserve(static_cast<std::size_t>(n_bodies) + added.size());
             for (int i = 0; i < n_bodies; ++i)
             {
                 // BL-1638: the generated size, the one the world will build.
-                const body_inputs bi = generated_prototype_body(i, m_pending_world_params.seed);
-                pv.push_back(ui::preview_body{
+                const body_inputs bi = generated_prototype_body(i, seed);
+                ui::preview_body b{
                     m_wiz_names.bodies[static_cast<std::size_t>(i)].c_str(), // BL-257
                     bi.orbit_au, bi.mass_earths, bi.parent_orbit_au,
-                    bi.is_homeworld, &m_wiz_preview[static_cast<std::size_t>(i)] });
+                    bi.is_homeworld, &m_wiz_preview[static_cast<std::size_t>(i)] };
+                // The homeworld and its moon sit on the derived orbit the
+                // added bodies are placed against, not the authored 1 AU.
+                if (bi.is_homeworld || (bi.parent_orbit_au > 0.0f && bi.orbit_au == 1.0f))
+                    b.orbit_au = home_au;
+                b.belt = bi.mass_kind == body_mass_kind::core_fragment
+                      || bi.mass_kind == body_mass_kind::asteroid;
+                pv.push_back(b);
             }
-            ui::draw_system_preview(pv.data(), pv.size(), m_wiz_resolved.params);
+            std::vector<int> moons_of(added.size(), 0);
+            for (std::size_t k = 0; k < added.size(); ++k)
+            {
+                const added_body& a = added[k];
+                ui::preview_body b;
+                b.name        = added_names[k].c_str();
+                b.mass_earths = a.mass_earths;
+                b.orbit_au    = a.orbit_au;
+                switch (a.kind)
+                {
+                case added_body_kind::outer_rock:
+                    b.kind_label = "Rock";      b.colour = IM_COL32(150, 135, 115, 255); break;
+                case added_body_kind::rock_moon:
+                case added_body_kind::giant_moon:
+                    b.kind_label = "Moon";      b.colour = IM_COL32(170, 172, 180, 255); break;
+                case added_body_kind::belt_asteroid:
+                    b.kind_label = "Asteroid";  b.colour = IM_COL32(150, 140, 120, 255);
+                    b.belt = true; break;
+                case added_body_kind::gas_giant:
+                    b.kind_label = "Gas giant"; b.colour = IM_COL32(205, 170, 120, 255);
+                    b.giant = true; break;
+                case added_body_kind::ice_giant:
+                    b.kind_label = "Ice giant"; b.colour = IM_COL32(140, 195, 215, 255);
+                    b.giant = true; break;
+                }
+                if (a.parent >= 0)
+                {
+                    // A moon draws at its primary's orbit, one step up per moon.
+                    const std::size_t pi = static_cast<std::size_t>(a.parent);
+                    b.orbit_au        = added[pi].orbit_au;
+                    b.parent_orbit_au = a.orbit_au > 0.0f ? a.orbit_au : 0.2f;
+                    b.moon_index      = moons_of[pi]++;
+                }
+                pv.push_back(b);
+            }
+            const ui::system_preview_drawn drawn = ui::draw_system_preview(
+                pv.data(), pv.size(), m_wiz_resolved.params, k_belt_inner_au, k_belt_outer_au);
+            m_wiz_preview_bodies = drawn.bodies;
+            m_wiz_preview_belt   = drawn.belt_dots;
+            m_wiz_preview_labels = drawn.labels;
         }
         else
         {

@@ -2317,6 +2317,29 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("wizard_round", [this]() {
         return std::make_tuple(m_wiz_round, wizard_round_count, m_wiz_quick_start);
     });
+    // BL-1827 -- THE SETUP ROUND'S SYSTEM SIZE AND ITS PREVIEW, as drawn: the
+    // selected preset (0 Compact, 1 Standard, 2 Expansive), each radio's press
+    // point (x = -1 where not drawn this frame), and what the pane drew -- the
+    // bodies painted (the star included), the belt's dots, and the names it
+    // labelled. All of it is on screen; the seed is not, and is not reported.
+    v.set_function("wizard_system", [this]() {
+        sol::state& st = m_lua.state();
+        sol::table out = st.create_table();
+        out["size"]      = m_pending_world_params.system_size;
+        out["bodies"]    = m_wiz_preview_bodies;
+        out["belt_dots"] = m_wiz_preview_belt;
+        out["labels"]    = m_wiz_preview_labels;
+        sol::table presses = st.create_table();
+        for (int s = 0; s < 3; ++s)
+        {
+            sol::table p = st.create_table();
+            p["x"] = m_wiz_size_xy[s * 2];
+            p["y"] = m_wiz_size_xy[s * 2 + 1];
+            presses[s + 1] = p;
+        }
+        out["presses"] = presses;
+        return out;
+    });
 
     // BL-1279 -- THE SETUP ROUND'S NATION TARGETS. `wizard_targets` reads the
     // pending pair the wizard will build with (0 = unset). `wizard_set_targets`
