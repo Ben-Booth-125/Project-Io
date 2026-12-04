@@ -31,6 +31,34 @@ already paid. Held convoys and stalled convoys say so on the bar rather than in 
 **Lost** heading, each cargo of the player's that was cut, raided or refused stays for a few ticks,
 newest first: what it was, and who took it, "an unseen raider" where the owner has not found the ship.
 
+### Space journeys
+**A rover travelling to another body is in flight, and the ledger shows its journey day by day**
+(Ben, 2026-12-03; BL-1830, rover journey progress: *"show the progress of the journey for rovers
+day by day … the same as cargo later on"*). Each of the nation's rovers in transit gets a row at
+the head of the list: **Rover**, then *from body → to body (Space)* on a wrapping route line, a
+progress bar at its share of the journey carrying the **days left**, and the launch cost already
+paid. It leaves the list the day the rover lands. The heading count, *N in flight*, counts it.
+
+The row reads to the day without a field of its own. A space transit is written in econ ticks
+([`SPACE_ASSETS.md`](../../economy/SPACE_ASSETS.md) § The orbital graph): it departs at the tick
+last stepped and lands at the month's close that reaches its arrival tick, so its journey is
+(arrival − departure) months — at least one. The world's day cursor inside the running month
+turns that into days:
+
+- **journey** = (arrival tick − departure tick) × days per tick;
+- **travelled** = (ticks stepped since departure) × days per tick + days of this month passed;
+- **days left** = journey − travelled; the bar's share = travelled ÷ journey.
+
+This is the share the Circumplanetary canvas draws a transit at, counted in days. The day a launch
+left within its month is not recorded, so the month counts from its first day: a row may open a few
+days along, never behind. Its days left reach zero on the day its last month closes, and the
+rover lands at that close; should the row be drawn at zero, the bar reads *lands today*.
+
+**It is a form, not a rover feature.** The row is a *space journey*: what travels, between which
+bodies, how far along, how many days remain, what sending it cost. Rovers are its first filler;
+space cargo fills the same row from its own store and draws it the same way. It has no press: a
+rover in transit has no verb to hold or recall it.
+
 **Cross-cutting selector (NOT a view, toggle-exempt):** none at first. The Market ledger's Body
 and Market combos do **not** come with it: a convoy is a route between two places and is not
 scoped by the market you are looking at, which is part of why the tab sat oddly there.
@@ -45,7 +73,9 @@ ledger **disarms** it, as the Market ledger's does (Ben, 2026-10-13; LENSES.md �
 
 ## 4. Data sources
 The convoy list (`SUPPLY.md`: cargo, dispatch, cost, arrival), `price_convoy_leg` /
-`commit_convoy` for the cost figures, and `LOGISTICS.md` traversal cost for the route. All world
+`commit_convoy` for the cost figures, and `LOGISTICS.md` traversal cost for the route. A space
+journey row reads the space asset store (`SPACE_ASSETS.md`: transit origin, departure and arrival
+ticks, launch cost) and the world's day cursor. All world
 state; no new plumbing for the surface itself.
 
 ## 5. Close / toggle semantics

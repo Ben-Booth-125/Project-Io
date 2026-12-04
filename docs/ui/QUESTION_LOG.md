@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**108 surfaces** — 6 settled, 102 awaiting Ben's wording.
+**109 surfaces** — 6 settled, 103 awaiting Ben's wording.
 
 ---
 
@@ -171,6 +171,14 @@ alphabetical order.
 **Because:** LOGISTICS.md § 7: a convoy cut or raided used to vanish from the rows with no cause, and this is the most consequential thing that can happen to a player's economy without a press. The words are the Field channel's, so the two surfaces cannot disagree, and an unseen raider stays unnamed.
 
 *Demanded by BL-1534, BL-1529 · `src/ui/convoys_ledger.cpp`, `src/core/session_history.cpp` · id `convoys_lost`*
+
+### Convoys ledger - space journey rows
+
+**Answers:** Where is my rover on its way to another body, and how many days until it lands?
+
+**Because:** Ben, 2026-12-03 (space playtest round four): 'show the progress of the journey for rovers day by day in the supply routes ledger, the same as cargo later on.' A rover's launch to another body takes months, and nothing listed it while it travelled: the Space ledger's Assets view and the canvases show where it is going, not how far along it is. A player waiting on a rover to start prospecting needs the day it lands to plan around. The row is the general space journey form - from, to, share, days left, cost - so space cargo reuses it rather than earning a second surface.
+
+*Demanded by BL-1830 (rover journey progress) · `src/ui/convoys_ledger.cpp`, `src/ui/space_journey.cpp` · id `convoys_space_journeys`*
 
 ### AI decision feed
 

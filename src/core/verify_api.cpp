@@ -8461,6 +8461,28 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         return out;
     });
 
+    // BL-1830 (rover journey progress): the space journey rows the Convoys ledger
+    // drew this frame, in its order, as {what, from, to, share, days_left, overlay}.
+    // What the row draws and nothing else: no id, no position. Empty when the
+    // ledger is closed. Verify-only, behind --verify.
+    v.set_function("convoy_journeys", [this]() {
+        sol::state& st  = m_lua.state();
+        sol::table  out = st.create_table();
+        int n = 0;
+        for (const auto& d : m_ui.convoy_journeys)
+        {
+            sol::table row = st.create_table();
+            row["what"]      = d.what;
+            row["from"]      = d.from;
+            row["to"]        = d.to;
+            row["share"]     = d.share;
+            row["days_left"] = d.days_left;
+            row["overlay"]   = d.overlay;
+            out[++n] = row;
+        }
+        return out;
+    });
+
     // Convoy `id`'s lane AS THE CANVAS DREW IT: the convoy beam the Planetary
     // canvas's vision pass built this frame (`ui_state::convoy_beams`, from
     // convoy_route_tiles) whose path equals the convoy's route, and the head the

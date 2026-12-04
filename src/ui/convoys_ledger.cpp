@@ -3,6 +3,7 @@
 #include "foldout_column.hpp"
 #include "market_ledger.hpp" // market_city_name — the endpoints' city identity
 #include "presentation.hpp"
+#include "space_journey.hpp" // BL-1830: the space journey row
 #include "text_fit.hpp"
 
 #include <imgui.h>
@@ -76,6 +77,7 @@ void cargo_qty_text(char* out, std::size_t n, float qty)
 
 void draw_convoys_ledger(const world& w, ui_state& s, bool& open)
 {
+    s.convoy_journeys.clear(); // BL-1830: only what this frame draws
     if (!open)
         return;
 
@@ -134,18 +136,38 @@ void draw_convoys_ledger(const world& w, ui_state& s, bool& open)
         }
     }
 
-    if (rows.empty())
+    // BL-1830 (rover journey progress; convoys.md § Space journeys): the nation's rovers
+    // travelling to another body, read day by day. They head the list: a space journey
+    // runs months where a convoy runs days, and the row has no press to sit beside.
+    const std::vector<space_journey_row> journeys =
+        space_asset_journeys(w, player_nation(w), space_asset_class::rover);
+
+    if (rows.empty() && journeys.empty())
     {
         ImGui::TextDisabled("Nothing in flight.");
         ui::foldout_end();
         return;
     }
 
-    ImGui::TextDisabled("%d in flight", static_cast<int>(rows.size()));
+    ImGui::TextDisabled("%d in flight", static_cast<int>(rows.size() + journeys.size()));
     ImGui::Separator();
     ImGui::Spacing();
 
     const float avail = ImGui::GetContentRegionAvail().x;
+
+    for (const space_journey_row& j : journeys)
+    {
+        ImGui::PushID("journey");
+        ImGui::PushID(static_cast<int>(j.id));
+        ui_state::convoy_journey_drawn d;
+        draw_space_journey_row(j, avail, &d.overlay);
+        d.what = j.what; d.from = j.from; d.to = j.to;
+        d.share = j.share; d.days_left = j.days_left;
+        s.convoy_journeys.push_back(std::move(d));
+        ImGui::Separator();
+        ImGui::PopID();
+        ImGui::PopID();
+    }
 
     for (const convoy_component* cp : rows)
     {
