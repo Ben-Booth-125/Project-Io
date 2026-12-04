@@ -2106,6 +2106,18 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
 
   (rival directed dispatch).
 
+  *What half (1) scores (Ben, 2026-12-04; BL-1837, rival roads investigate).* A rival's road
+  candidate is ONE legal crossing toward ONE extraction site on its own ground, the site its
+  road would open: a deposit tile no road reaches yet, whose only placement refusal is the
+  missing road (or the reach budget), and which would then rank among the sites of its good the
+  build scorer is shown; or a roaded site beyond its reach. The crossing runs from
+  a tile of its own that already carries a road, into the site or along it, through the road
+  verb's own gate, scored by the site's estimated net and priced at what the verb charges
+  (credits and goods). At most one road an evaluation. A site more than one crossing from the
+  rival's road is not proposed: a chain is only ever the product of repeated scoring, never a
+  route held. A neutral deposit tile next to the rival's road is weighed the same way, on its
+  site's net alone, never for the claim.
+
 
   *Current reading (Ben, 2026-10-10, the shelf economy).* Half (1) stands. Half (2) has no
   subject: the corporation convoy and its directed dispatch retired with corporation pools, and

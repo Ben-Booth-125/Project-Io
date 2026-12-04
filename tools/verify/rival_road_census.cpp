@@ -21,6 +21,18 @@
 // The player is seated but never acts in a harness, so its column reads what
 // generation laid and nothing else.
 //
+// FIX A (BL-1837, Ben 2026-12-04) adds, per seed:
+//   HOME   per nation: road lays, road tiles start->end, extraction sites standing at
+//          the end on tiles that carried no road at the seat (ground a road opened),
+//          neutral tiles claimed, treasury at the seat / minimum / end, the funnel's
+//          unroaded-site counts, which refusal each kept site carried, and the
+//          deposits passed over for ranking below the build list (below_rank).
+//   BODY   per nation and per NON-HOME body it touches: tiles held start->end, bases,
+//          road tiles start->end, road candidates and lays there, neutral tiles
+//          claimed there, and the road net's components there with how many join a
+//          building or a centre (whether its off-world roads join anything).
+//   An "OFFWORLD seed=N none" line says plainly when no rival holds off-world ground.
+//
 // Usage: build_gen/verify/rival_road_census.exe [--seeds a,b] [--months N]
 // Build: bash tools/verify/build_lua_harness.sh rival_road_census
 // ---------------------------------------------------------------------------
@@ -39,9 +51,11 @@
 #include "world/recipe_registry.hpp"
 #include "world/spawn_seat.hpp"
 #include "world/survey_system.hpp"
+#include "world/space_assets.hpp"
 #include "world/world.hpp"
 
 #include <algorithm>
+#include <set>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -162,6 +176,35 @@ int run(std::uint32_t seed, int months)
     std::sort(ids.begin(), ids.end());
     std::map<entity_id, road_count> at_seat;
     for (const entity_id nid : ids) at_seat[nid] = own_roads(w, w.nations.at(nid));
+    // Fix A: the seat's road set and owner map, to read what a road opened and claimed.
+    std::set<entity_id> roaded0;
+    std::map<entity_id, entity_id> owner0; // tile -> nation (held tiles only)
+    for (const auto& [tid, tc] : w.tiles)
+    {
+        if (tile_has_road(tc)) roaded0.insert(tid);
+        const entity_id h = w.tile_controller(tid);
+        if (h != null_entity) owner0[tid] = h;
+    }
+    using body_map = std::map<entity_id, std::pair<int, int>>; // body -> {tiles, road tiles}
+    const auto body_rows = [&](entity_id nid) {
+        body_map r;
+        for (const entity_id tid : w.nations.at(nid).tiles)
+        {
+            const auto t = w.tiles.find(tid);
+            if (t == w.tiles.end()) continue;
+            auto& row = r[t->second.body];
+            ++row.first;
+            if (tile_has_road(t->second)) ++row.second;
+        }
+        return r;
+    };
+    std::map<entity_id, body_map> body0;
+    std::map<entity_id, float> treasury0, treasury_min;
+    for (const entity_id nid : ids)
+    {
+        body0[nid] = body_rows(nid);
+        treasury0[nid] = treasury_min[nid] = w.nations.at(nid).treasury;
+    }
     int neutral_road_tiles0 = 0;
     for (const auto& [tid, tc] : w.tiles)
         if (tile_has_road(tc) && w.tile_controller(tid) == null_entity) ++neutral_road_tiles0;
@@ -181,12 +224,16 @@ int run(std::uint32_t seed, int months)
         for (const agency_event& ev : r.report.agency_events)
             if (ev.what == agency_event::kind::road_placed) ++lays[ev.corp];
         for (const entity_id c : r.report.corps_evaluated) ++evaluated[c];
+        for (const entity_id nid : ids)
+            if (const auto nit = w.nations.find(nid); nit != w.nations.end())
+                treasury_min[nid] = std::min(treasury_min[nid], nit->second.treasury);
     }
     proc_trace_armed() = false;
 
     int neutral_road_tiles1 = 0;
     for (const auto& [tid, tc] : w.tiles)
         if (tile_has_road(tc) && w.tile_controller(tid) == null_entity) ++neutral_road_tiles1;
+    int rivals_offworld = 0;
     std::printf("# seed %u: %d months, player nation %u, neutral road tiles %d -> %d\n", seed, months,
                 static_cast<unsigned>(seat.seated), neutral_road_tiles0, neutral_road_tiles1);
 
@@ -218,9 +265,114 @@ int run(std::uint32_t seed, int months)
                         bt->second.floor_gated, bt->second.room_gated, bt->second.refused);
         }
         const reach_row rr = reach_census(w, nid, n);
-        std::printf("REACH seed=%u nation=%u own_unroaded_deposit_tiles=%d own_one_crossing=%d neutral_deposit_one_crossing=%d\n",
-                    seed, static_cast<unsigned>(nid), rr.own_unroaded_dep, rr.own_one_step, rr.neutral_land_adjacent, rr.neutral_dep_adjacent, rr.neutral_dep_one_step);
+        std::printf("REACH seed=%u nation=%u own_unroaded_deposit_tiles=%d own_one_crossing=%d neutral_land_adjacent=%d"
+                    " neutral_deposit_adjacent=%d neutral_deposit_one_crossing=%d\n",
+                    seed, static_cast<unsigned>(nid), rr.own_unroaded_dep, rr.own_one_step, rr.neutral_land_adjacent,
+                    rr.neutral_dep_adjacent, rr.neutral_dep_one_step);
+
+        // ---- Fix A: HOME and per-BODY rows ----
+        const entity_id home = space_home_body_of(w, nid);
+        int opened_sites_home = 0, opened_sites_off = 0;
+        for (const auto& [bid, bc] : w.buildings)
+        {
+            if (bc.type != building_type::extraction_site || bc.decommissioned) continue;
+            if (owner_nation_of(w, bid) != nid || roaded0.count(bc.tile) != 0) continue;
+            const auto t = w.tiles.find(bc.tile);
+            if (t == w.tiles.end()) continue;
+            ++(t->second.body == home ? opened_sites_home : opened_sites_off);
+        }
+        std::map<entity_id, int> claimed_by_body;
+        for (const entity_id tid : n.tiles)
+            if (owner0.count(tid) == 0)
+                if (const auto t = w.tiles.find(tid); t != w.tiles.end()) ++claimed_by_body[t->second.body];
+        const auto pick = [](const body_map& m, entity_id b) {
+            const auto it = m.find(b);
+            return it != m.end() ? it->second : std::pair<int, int>{0, 0};
+        };
+        const auto get = [](const std::map<entity_id, int>& m, entity_id b) {
+            const auto it = m.find(b);
+            return it != m.end() ? it->second : 0;
+        };
+        const body_map rows1 = body_rows(nid);
+        const auto home0 = pick(body0[nid], home), home1 = pick(rows1, home);
+        const nation_build_tally::road_trace* rtp =
+            bt != nation_build_tally_log().end() ? &bt->second.road : nullptr;
+        static const std::map<entity_id, int> k_empty;
+        const auto& cbb = rtp ? rtp->cands_by_body : k_empty;
+        const auto& abb = rtp ? rtp->applied_by_body : k_empty;
+        std::printf("HOME seed=%u nation=%u player=%d major=%d lays=%d road_tiles=%d->%d cands=%d"
+                    " opened_sites=%d claimed=%d treasury=%.0f min=%.0f end=%.0f unroaded_own=%d"
+                    " unroaded_neutral=%d kept_needs_road=%d kept_reach=%d below_rank=%d\n",
+                    seed, static_cast<unsigned>(nid), nid == seat.seated ? 1 : 0, n.is_major ? 1 : 0,
+                    get(abb, home), home0.second, home1.second, get(cbb, home), opened_sites_home,
+                    get(claimed_by_body, home), treasury0[nid], treasury_min[nid], n.treasury,
+                    rtp ? rtp->unroaded_own : 0, rtp ? rtp->unroaded_neutral : 0,
+                    rtp ? rtp->kept_needs_road : 0, rtp ? rtp->kept_reach : 0, rtp ? rtp->below_rank : 0);
+
+        // Every non-home body the nation held at the seat or holds now, or proposed a road on.
+        std::set<entity_id> bodies;
+        for (const auto& kv : body0[nid]) bodies.insert(kv.first);
+        for (const auto& kv : rows1) bodies.insert(kv.first);
+        for (const auto& kv : cbb) bodies.insert(kv.first);
+        bodies.erase(home);
+        for (const entity_id body : bodies)
+        {
+            const auto a = pick(body0[nid], body), z = pick(rows1, body);
+            int bases = 0;
+            for (const auto& [cid, ob] : w.offworld_bases)
+            {
+                (void)ob;
+                const auto ct = w.population_centre_tile.find(cid);
+                if (ct == w.population_centre_tile.end()) continue;
+                const auto t = w.tiles.find(ct->second);
+                if (t != w.tiles.end() && t->second.body == body && w.tile_controller(ct->second) == nid) ++bases;
+            }
+            // Road components on this body over the nation's roaded tiles, joined by roaded
+            // edges; "joined" counts those holding a building or a centre.
+            std::set<entity_id> roaded;
+            for (const entity_id tid : n.tiles)
+                if (const auto t = w.tiles.find(tid);
+                    t != w.tiles.end() && t->second.body == body && tile_has_road(t->second))
+                    roaded.insert(tid);
+            std::set<entity_id> anchor;
+            for (const auto& [bid, bc] : w.buildings) { (void)bid; if (roaded.count(bc.tile)) anchor.insert(bc.tile); }
+            for (const auto& [cid, ct] : w.population_centre_tile) { (void)cid; if (roaded.count(ct)) anchor.insert(ct); }
+            int comps = 0, joined = 0;
+            std::set<entity_id> seen;
+            for (const entity_id start : roaded)
+            {
+                if (seen.count(start)) continue;
+                ++comps;
+                bool j = false;
+                std::vector<entity_id> stack{start};
+                seen.insert(start);
+                while (!stack.empty())
+                {
+                    const entity_id cur = stack.back();
+                    stack.pop_back();
+                    if (anchor.count(cur)) j = true;
+                    const tile_component& tc = w.tiles.at(cur);
+                    for (int sd = 0; sd < 6; ++sd)
+                    {
+                        if (road_tier_on_side(tc, sd) == 0) continue;
+                        const entity_id nb = road_edge_neighbour(w, cur, sd);
+                        if (nb == null_entity || !roaded.count(nb) || seen.count(nb)) continue;
+                        seen.insert(nb);
+                        stack.push_back(nb);
+                    }
+                }
+                if (j) ++joined;
+            }
+            std::printf("BODY seed=%u nation=%u body=%u tiles=%d->%d bases=%d road_tiles=%d->%d cands=%d lays=%d"
+                        " claimed=%d opened_sites_offworld=%d road_components=%d joined=%d\n",
+                        seed, static_cast<unsigned>(nid), static_cast<unsigned>(body), a.first, z.first, bases,
+                        a.second, z.second, get(cbb, body), get(abb, body), get(claimed_by_body, body),
+                        opened_sites_off, comps, joined);
+            if (nid != seat.seated && z.first > 0) ++rivals_offworld;
+        }
     }
+    if (rivals_offworld == 0)
+        std::printf("OFFWORLD seed=%u none: no rival holds ground off its home body at month %d\n", seed, months);
     std::fflush(stdout);
     return 0;
 }

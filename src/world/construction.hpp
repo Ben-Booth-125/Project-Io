@@ -270,6 +270,12 @@ construction_result place_road(world& w, const recipe_registry& reg,
                                entity_id corp, entity_id tile, std::uint8_t tier = 1,
                                std::uint8_t side = k_road_side_auto);
 
+/// What `place_road` charges to lay a crossing of @p tier out of @p tile: the tier's
+/// credit cost plus its goods at the tile's local market price (the live price, else
+/// the base price; nothing for a tile with no market). One function for the verb and
+/// for a scorer pricing the lay (BL-1837), so the two cannot drift.
+float road_lay_cost(const world& w, const recipe_registry& reg, entity_id tile, std::uint8_t tier);
+
 // ===== THE BUILD QUEUE (Ben, 2026-11-25; PRODUCTION.md § The build queue) =====
 // A tile builds one site at a time; an order given while the site builds WAITS in
 // `world::build_queue` and starts the day the tile is free. The flat build cost leaves the

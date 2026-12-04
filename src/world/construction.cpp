@@ -701,6 +701,30 @@ bool demolish_building(world& w, entity_id corp, entity_id building)
     return demolish_state_building(w, corp, building);
 }
 
+float road_lay_cost(const world& w, const recipe_registry& reg, entity_id tile, std::uint8_t tier)
+{
+    const road_economics& re = reg.road_econ(tier);
+    const market_component* mkt = nullptr;
+    {
+        const entity_id mid = market_for_tile(w, tile);
+        if (mid != null_entity)
+        {
+            const auto mit = w.markets.find(mid);
+            if (mit != w.markets.end())
+                mkt = &mit->second;
+        }
+    }
+    float material_cost = 0.0f;
+    for (std::size_t r = 0; r < resource_count; ++r)
+    {
+        if (re.resource_build_cost[r] <= 0.0f)
+            continue;
+        const float p = mkt ? (mkt->price[r] > 0.0f ? mkt->price[r] : mkt->base_price[r]) : 0.0f;
+        material_cost += re.resource_build_cost[r] * p;
+    }
+    return re.build_cost + material_cost;
+}
+
 construction_result place_road(world& w, const recipe_registry& reg,
                                entity_id corp, entity_id tile, std::uint8_t tier,
                                std::uint8_t side)
@@ -742,30 +766,9 @@ construction_result place_road(world& w, const recipe_registry& reg,
         return construction_result::invalid_tile;
     }
 
-    const road_economics&  re = reg.road_econ(tier);
-
     // Material cost priced from the tile's local market, mirroring construct_building — but
     // debited up front in one shot (a road is instant, not a durative pay-as-you-build).
-    const market_component* mkt = nullptr;
-    {
-        const entity_id mid = market_for_tile(w, tile);
-        if (mid != null_entity)
-        {
-            const auto mit = w.markets.find(mid);
-            if (mit != w.markets.end())
-                mkt = &mit->second;
-        }
-    }
-    float material_cost = 0.0f;
-    for (std::size_t r = 0; r < resource_count; ++r)
-    {
-        if (re.resource_build_cost[r] <= 0.0f)
-            continue;
-        const float p = mkt ? (mkt->price[r] > 0.0f ? mkt->price[r] : mkt->base_price[r]) : 0.0f;
-        material_cost += re.resource_build_cost[r] * p;
-    }
-
-    const float total_cost = re.build_cost + material_cost;
+    const float total_cost = road_lay_cost(w, reg, tile, tier);
     // A corporation's room is its balance (the comparison it always made); a
     // nation's is its UNCOMMITTED treasury, never below zero — a nation never
     // runs into debt (BL-1402).

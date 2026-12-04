@@ -591,7 +591,8 @@ placement_result can_place_site(const tile_component& tc, building_type type, re
 placement_result can_place_in_world(const world& w, entity_id tile_id,
                                     building_type type, resource_type target,
                                     float max_reach, entity_id corp,
-                                    placement_gate gate, bool queueing)
+                                    placement_gate gate, bool queueing,
+                                    bool assume_road)
 {
     const auto tc_it = w.tiles.find(tile_id);
     if (tc_it == w.tiles.end())
@@ -793,7 +794,8 @@ placement_result can_place_in_world(const world& w, entity_id tile_id,
     // same rule at their own end rather than exempted here: the road passes lay a crossing
     // to every site generation stamps (`lay_site_roads`, road_generation.hpp), so the 1960
     // world holds no building this would have refused.
-    if (!rig && !tile_has_road(tc_it->second)) // BL-1522: a rig stands on water, fed by its port
+    // BL-1837: `assume_road` asks the rest of the check as if a road had arrived.
+    if (!rig && !assume_road && !tile_has_road(tc_it->second)) // BL-1522: a rig stands on water, fed by its port
         return placement_reason::needs_road;
 
     // ONE SITE PER TILE (Ben, 2026-10-26: "To slow the pace of the game down, we need

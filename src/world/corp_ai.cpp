@@ -363,10 +363,14 @@ enum class candidate_family : uint8_t
     hire,      ///< `hire_unit` — one per evaluation.
     trade,     ///< manual trades (BL-1267) — `max_trades` pins/unpins per evaluation; the reserve is free.
     dispatch,  ///< directed convoys — `max_dispatches` per evaluation.
+    /// `place_road` (BL-1837) — one per evaluation. Its subject is a tile's crossing,
+    /// never a building, so it takes no dial slot and records no building cooldown;
+    /// its own cap of one keeps a rival from out-laying the player by frequency.
+    road,
 };
 
 inline constexpr std::size_t candidate_family_count =
-    static_cast<std::size_t>(candidate_family::dispatch) + 1;
+    static_cast<std::size_t>(candidate_family::road) + 1;
 
 /// The family a command competes in. `dial` is the default arm deliberately:
 /// it is the "acts on one of my own buildings" case, which is what every verb
@@ -388,6 +392,7 @@ candidate_family family_of(const corp_command& cmd)
         case corp_verb::clear_trade:
         case corp_verb::set_trade_reserve: return candidate_family::trade;
         case corp_verb::dispatch_convoy:   return candidate_family::dispatch;
+        case corp_verb::place_road:        return candidate_family::road; // BL-1837
         default:                           return candidate_family::dial;
     }
 }
@@ -6187,19 +6192,203 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 float        best_net  = 0.0f;
                 std::uint8_t best_tier = 1;
                 std::uint8_t best_side = k_road_side_auto; // BL-1340: the crossing to raise
+
+                // THE SITES A ROAD WOULD OPEN (BL-1837 fix A; Ben, 2026-12-04; AI_OPPONENT.md
+                // § 11, rival roads). `ranked_sites` carries only ROADED tiles -
+                // rank_extraction_sites drops the roadless before its sort, and the build
+                // block must go on seeing exactly that list - so a deposit no road reached was
+                // never shown to this block, and every rival laid no road at all (0 lays, 0
+                // candidates in ~222,600 site visits over six seeds). So the block reads a
+                // list of its own beside the ranked one: the actor's OWN deposit tiles no road
+                // reaches yet, and the NEUTRAL deposit tiles a crossing from its road would
+                // claim (the neutral-claim grant, § 11 - weighed on the site's net alone, never
+                // for the claim). Each is named only where it lies ONE crossing from a roaded
+                // tile of the actor's own: a deposit further out is not proposed, since getting
+                // there is a walk, and a walk is a plan. Own tiles in ascending id, then
+                // neutral tiles in ascending id, every extractable deposit on each in
+                // k_extractable order; survey fog as rank_extraction_sites reads it.
+                enum class site_kind : std::uint8_t { ranked, own_unroaded, neutral };
+                struct road_site { extraction_site s; site_kind kind; };
+                std::vector<road_site> road_sites;
+                road_sites.reserve(ranked_sites.size());
                 for (const extraction_site& s : ranked_sites)
+                    road_sites.push_back({s, site_kind::ranked});
+                if (actor.is_nation && actor.home_nation != null_entity)
+                    if (const auto hn = w.nations.find(actor.home_nation); hn != w.nations.end())
+                    {
+                        const auto visible = [&](const tile_component& t) {
+                            const auto bit = w.bodies.find(t.body);
+                            return bit != w.bodies.end()
+                                && survey_tile_visible(bit->second.survey, bit->second.grid_width,
+                                                       bit->second.grid_height, t.grid_x, t.grid_y);
+                        };
+                        const auto has_deposit = [](const tile_component& t) {
+                            for (const resource_type r : placement_rules::k_extractable)
+                                if (t.resource_deposit[static_cast<std::size_t>(r)] > 0.0f)
+                                    return true;
+                            return false;
+                        };
+                        const auto roaded_neighbour = [&](entity_id tid, const tile_component& t) {
+                            for (int sd = 0; sd < 6; ++sd)
+                            {
+                                if (!road_side_is_crossable(sd, t.grid_y))
+                                    continue;
+                                const auto nit = w.tiles.find(road_edge_neighbour(w, tid, sd));
+                                if (nit != w.tiles.end() && tile_has_road(nit->second))
+                                    return true;
+                            }
+                            return false;
+                        };
+                        std::vector<entity_id> own_tiles, neutral_tiles;
+                        for (const entity_id tid : hn->second.tiles)
+                        {
+                            const auto tit = w.tiles.find(tid);
+                            if (tit == w.tiles.end())
+                                continue;
+                            const tile_component& t = tit->second;
+                            if (!tile_has_road(t))
+                            {
+                                if (!placement_rules::is_water_tile(t.substrate) && has_deposit(t)
+                                    && roaded_neighbour(tid, t) && visible(t))
+                                    own_tiles.push_back(tid);
+                                continue;
+                            }
+                            // A roaded tile of its own: the unroaded neutral deposits beside it
+                            // that a crossing would claim (construction.cpp's place_road rule:
+                            // no holder for the tile, none for its province).
+                            for (int sd = 0; sd < 6; ++sd)
+                            {
+                                if (!road_side_is_crossable(sd, t.grid_y))
+                                    continue;
+                                const entity_id nb = road_edge_neighbour(w, tid, sd);
+                                const auto nit = w.tiles.find(nb);
+                                if (nit == w.tiles.end() || tile_has_road(nit->second))
+                                    continue;
+                                const tile_component& nt = nit->second;
+                                if (placement_rules::is_water_tile(nt.substrate) || !has_deposit(nt)
+                                    || w.tile_controller(nb) != null_entity || !visible(nt))
+                                    continue;
+                                const uint32_t pid = w.provinces.province_of(nb);
+                                if (pid != 0 && province_holder_for(w, pid) != null_entity)
+                                    continue;
+                                neutral_tiles.push_back(nb);
+                            }
+                        }
+                        std::sort(own_tiles.begin(), own_tiles.end());
+                        own_tiles.erase(std::unique(own_tiles.begin(), own_tiles.end()), own_tiles.end());
+                        std::sort(neutral_tiles.begin(), neutral_tiles.end());
+                        neutral_tiles.erase(std::unique(neutral_tiles.begin(), neutral_tiles.end()),
+                                            neutral_tiles.end());
+                        // A ROAD ONLY TO A SITE THE BUILD BLOCK WOULD THEN BE SHOWN. Once
+                        // roaded, a deposit joins the build block's list only if
+                        // rank_extraction_sites keeps it: K per (nation, resource), by
+                        // suitability (richness x terrain affinity x demand weight). A road to
+                        // a deposit that ranks below the K this nation already holds open
+                        // opens nothing the scorer will ever look at, so it is not proposed.
+                        // Read from the ranked list itself, deposit sites only (a Well ranks
+                        // on its own key): fewer than K of a resource means any site enters.
+                        const std::size_t top_k =
+                            static_cast<std::size_t>(std::max(0, p.top_k_sites_per_resource));
+                        std::array<std::size_t, resource_count> ranked_n{};
+                        std::array<float, resource_count>       ranked_min{};
+                        for (const extraction_site& s : ranked_sites)
+                        {
+                            const std::size_t ri = static_cast<std::size_t>(s.target);
+                            if (!(w.tiles.at(s.tile).resource_deposit[ri] > 0.0f))
+                                continue;
+                            ranked_min[ri] = (ranked_n[ri] == 0) ? s.suitability
+                                                                 : std::min(ranked_min[ri], s.suitability);
+                            ++ranked_n[ri];
+                        }
+                        const auto push_sites = [&](const std::vector<entity_id>& tiles, site_kind kind) {
+                            for (const entity_id tid : tiles)
+                            {
+                                const tile_component& t = w.tiles.at(tid);
+                                const float affinity = (t.landform == terrain_landform::mountain
+                                                        || t.landform == terrain_landform::canyon) ? 1.15f : 1.0f;
+                                for (const resource_type r : placement_rules::k_extractable)
+                                {
+                                    const std::size_t ri = static_cast<std::size_t>(r);
+                                    if (!(t.resource_deposit[ri] > 0.0f))
+                                        continue;
+                                    const float suit = t.resource_deposit[ri] * affinity * demand_weight[ri];
+                                    if (ranked_n[ri] >= top_k && !(suit > ranked_min[ri]))
+                                    { if (rt != nullptr) ++rt->below_rank; continue; }
+                                    road_sites.push_back({{tid, suit, r, actor.home_nation}, kind});
+                                }
+                            }
+                        };
+                        push_sites(own_tiles, site_kind::own_unroaded);
+                        push_sites(neutral_tiles, site_kind::neutral);
+                        if (rt != nullptr)
+                        {
+                            rt->unroaded_own     += static_cast<int>(own_tiles.size());
+                            rt->unroaded_neutral += static_cast<int>(neutral_tiles.size());
+                        }
+                    }
+                // One building walk for every placement read below; nothing here writes one.
+                const province_ceiling_scope road_scope(w);
+
+                for (const road_site& rs : road_sites)
                 {
-                    // Tile-level placement must still hold (terrain, tech,
-                    // stack) — only the REACH half is this block's concern,
-                    // so it asks the question both ways: viable without the
-                    // budget, refused with it.
+                    const extraction_site& s = rs.s;
                     if (rt != nullptr) ++rt->sites;
-                    if (!placement_rules::can_place_in_world(w, s.tile, building_type::extraction_site,
-                                                              s.target))
-                    { if (rt != nullptr) ++rt->unplaceable; continue; }
-                    if (placement_rules::can_place_in_world(w, s.tile, building_type::extraction_site,
-                                                             s.target, reach_budget, corp))
-                    { if (rt != nullptr) ++rt->reachable; continue; } // already reachable — nothing here for a road to fix
+                    // The refusal a road answers: out of reach (a roaded site) or no road.
+                    placement_rules::placement_reason kept_as = placement_rules::placement_reason::out_of_logistics_range;
+                    if (rs.kind == site_kind::ranked)
+                    {
+                        // Tile-level placement must still hold (terrain, tech,
+                        // stack) — only the REACH half is this block's concern,
+                        // so it asks the question both ways: viable without the
+                        // budget, refused with it.
+                        if (!placement_rules::can_place_in_world(w, s.tile, building_type::extraction_site,
+                                                                  s.target))
+                        { if (rt != nullptr) ++rt->unplaceable; continue; }
+                        if (placement_rules::can_place_in_world(w, s.tile, building_type::extraction_site,
+                                                                 s.target, reach_budget, corp))
+                        { if (rt != nullptr) ++rt->reachable; continue; } // already reachable — nothing here for a road to fix
+                    }
+                    else
+                    {
+                        // An unroaded site is kept only where the ROAD is what it lacks:
+                        // asked as if a road had arrived (`assume_road`), every other rule
+                        // must pass - slot, stack, province ceiling, tech - and the real
+                        // refusal must be the road's or the reach budget's.
+                        const entity_id sb = tile_body(w, s.tile);
+                        if (sb == null_entity)
+                            continue;
+                        body_reach_field(w, sb); // warm, so the reach rule is asked, not skipped
+                        if (rs.kind == site_kind::own_unroaded)
+                        {
+                            if (!placement_rules::can_place_in_world(w, s.tile, building_type::extraction_site,
+                                                                      s.target, -1.0f, corp, {}, false,
+                                                                      /*assume_road=*/true))
+                            { if (rt != nullptr) ++rt->unplaceable; continue; }
+                            const placement_rules::placement_result real = placement_rules::can_place_in_world(
+                                w, s.tile, building_type::extraction_site, s.target, reach_budget, corp);
+                            if (real)
+                            { if (rt != nullptr) ++rt->reachable; continue; }
+                            if (real.reason != placement_rules::placement_reason::needs_road
+                                && real.reason != placement_rules::placement_reason::out_of_logistics_range)
+                            { if (rt != nullptr) ++rt->unplaceable; continue; }
+                            kept_as = real.reason;
+                        }
+                        else
+                        {
+                            // NEUTRAL: refused as this actor only for being no one's ground
+                            // (the tech gates ahead of that rule passed), and placeable once
+                            // the claim and the road arrive.
+                            if (placement_rules::can_place_in_world(w, s.tile, building_type::extraction_site,
+                                                                     s.target, -1.0f, corp).reason
+                                != placement_rules::placement_reason::not_own_ground)
+                            { if (rt != nullptr) ++rt->unplaceable; continue; }
+                            if (!placement_rules::can_place_in_world(w, s.tile, building_type::extraction_site,
+                                                                      s.target, -1.0f, null_entity, {}, false,
+                                                                      /*assume_road=*/true))
+                            { if (rt != nullptr) ++rt->unplaceable; continue; }
+                            kept_as = placement_rules::placement_reason::needs_road;
+                        }
+                    }
 
                     const entity_id body = tile_body(w, s.tile);
                     if (body == null_entity)
@@ -6266,6 +6455,9 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     }
                     else
                     {
+                        // BL-1837: the FIRST side, in index order, whose crossing the door
+                        // admits - a roaded neighbour on another nation's ground is passed
+                        // over for the next side rather than dropping the site.
                         for (int sd = 0; sd < 6 && cand_from == null_entity; ++sd)
                         {
                             if (!road_side_is_crossable(sd, tc.grid_y))
@@ -6277,10 +6469,13 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                             const int back = road_side_between(w, nb, s.tile);
                             if (back < 0)
                                 continue;
+                            const std::uint8_t tier = std::min<std::uint8_t>(
+                                3, static_cast<std::uint8_t>(road_tier_on_side(nit->second, back) + 1));
+                            if (!placement_rules::can_place_road(w, nb, back, tier, corp))
+                                continue;
                             cand_from = nb;
                             cand_side = static_cast<std::uint8_t>(back);
-                            cand_tier = std::min<std::uint8_t>(
-                                3, static_cast<std::uint8_t>(road_tier_on_side(nit->second, back) + 1));
+                            cand_tier = tier;
                         }
                     }
                     if (cand_from == null_entity)
@@ -6288,7 +6483,12 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     if (!placement_rules::can_place_road(w, cand_from, static_cast<int>(cand_side),
                                                          cand_tier, corp))
                     { if (rt != nullptr) ++rt->door; continue; } // the door would refuse it: not a candidate
-                    if (rt != nullptr) ++rt->kept;
+                    if (rt != nullptr)
+                    {
+                        ++rt->kept;
+                        ++(kept_as == placement_rules::placement_reason::needs_road ? rt->kept_needs_road
+                                                                                    : rt->kept_reach);
+                    }
 
                     best_net  = net;
                     best_tile = cand_from;
@@ -6323,11 +6523,14 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         // made a road outscore the site it exists to reach by two
                         // orders of magnitude.
                         c.score  = 0.3f * best_net / std::max(1.0f, rex.build_cost) * jitter;
-                        c.spend  = std::max(1.0f, rex.build_cost);
+                        // BL-1837: the spend is what `place_road` charges - the tier's
+                        // credits AND its goods at the local price (a Track is steel too) -
+                        // so the solvency gate cannot admit a lay the verb then refuses.
+                        c.spend  = std::max(1.0f, road_lay_cost(w, reg, best_tile, best_tier));
                         c.reason = corp_decision_reason::best_build;
                         c.bucket = bucket_for_reason(c.reason);
                         cands.push_back(c);
-                        if (rt != nullptr) { ++rt->cands; rt->score += c.score; rt->spend += c.spend; }
+                        if (rt != nullptr) { ++rt->cands; rt->score += c.score; rt->spend += c.spend; ++rt->cands_by_body[best_body]; }
                     }
 
                     // ANCHOR candidate: only where the road above can never be
@@ -7391,7 +7594,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         std::sort(cands.begin(), cands.end(), candidate_before);
 
         // ---- Greedy selection under the action budget + solvency gate -------
-        int   builds = 0, dials = 0, surveys = 0, hires = 0, trades = 0, dispatches = 0;
+        int   builds = 0, dials = 0, surveys = 0, hires = 0, trades = 0, dispatches = 0, roads = 0;
         bool  eval_dirty = false; // BL-1651: a build landed since the reach index was last refreshed
         // BL-1651: observability only (nation_build_tally_log, corp_ai.hpp).
         nation_build_tally* bt = actor.is_nation ? &nation_build_tally_log()[actor.id] : nullptr;
@@ -7550,6 +7753,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             const bool is_trade    = (fam == candidate_family::trade);
             const bool is_dispatch = (fam == candidate_family::dispatch);
             const bool is_dial     = (fam == candidate_family::dial);
+            const bool is_road     = (fam == candidate_family::road); // BL-1837
             if (bt != nullptr && is_build) ++bt->cands;
             // Every `continue` below is a FOREGONE candidate, and each one calls
             // forgo() so it can compete to be the decision log's runner-up.
@@ -7610,6 +7814,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             // by pure frequency, and the enumeration above already keeps only
             // its single best-scoring opportunity.
             if (is_dispatch && dispatches >= p.max_dispatches) { forgo(c); continue; }
+            // BL-1837: one road an evaluation, its own budget (a crossing is no dial).
+            if (is_road && roads >= 1) { forgo(c); continue; }
             // One touch per building per evaluation: a second dial on a
             // building already commanded this eval is contradictory.
             if (is_dial && std::find(touched_this_eval.begin(), touched_this_eval.end(),
@@ -7705,7 +7911,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             const corp_command_result applied_as = apply_corp_command(w, reg, c.cmd, &built);
             if (bt != nullptr && c.cmd.verb == corp_verb::place_road) // BL-1837: observability only
             {
-                if (applied_as == corp_command_result::applied) ++bt->road.applied;
+                if (applied_as == corp_command_result::applied) { ++bt->road.applied; ++bt->road.applied_by_body[tile_body(w, c.cmd.tile)]; }
                 else { ++bt->road.refused; ++bt->road.refused_by[static_cast<int>(applied_as)]; }
             }
             if (applied_as != corp_command_result::applied)
@@ -7866,6 +8072,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             if (is_hire)   ++hires;
             if (is_trade && !is_reserve) ++trades;
             if (is_dispatch) ++dispatches;
+            if (is_road)     ++roads;
 
             // Cooldown on the touched building (anti-thrash). A trade command's
             // subject is a body, so it records no touch — the anti-duplicate rule
@@ -7873,7 +8080,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             // subject is a market, for the identical reason — nothing here to
             // cool down, and the enumeration's own single-best-candidate cap is
             // what stops it thrashing.
-            if (!is_trade && !is_dispatch)
+            // BL-1837: a road's subject is a crossing, not a building - no touch either.
+            if (!is_trade && !is_dispatch && !is_road)
             {
                 const entity_id touched = is_build ? built : c.cmd.subject;
                 if (const auto tb = w.buildings.find(touched); tb != w.buildings.end())

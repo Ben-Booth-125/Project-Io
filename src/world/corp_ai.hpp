@@ -492,6 +492,13 @@ struct nation_build_tally
             no_from = 0, door = 0, kept = 0, cands = 0, gated = 0, applied = 0, refused = 0;
         double score = 0.0, spend = 0.0;
         std::map<int, int> refused_by; ///< corp_command_result -> count
+        /// Fix A: sites the unroaded list offered (own / neutral ground), and which
+        /// refusal each kept site carried (needs_road or out of reach).
+        int unroaded_own = 0, unroaded_neutral = 0, kept_needs_road = 0, kept_reach = 0;
+        int below_rank = 0; ///< unroaded deposits passed over: they would not enter the build list
+
+        /// Per body (tile's body id): candidates emitted, and lays the verb applied.
+        std::map<entity_id, int> cands_by_body, applied_by_body;
     } road;
 };
 /// NR-1229: arms the processor trace above. Off unless a harness sets it.
