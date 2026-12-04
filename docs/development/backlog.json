@@ -5387,6 +5387,123 @@
     "src/ui/military_ledger.cpp"
    ],
    "design": "Found 2026-12-04 at the sprint 71 merge. military_ledger.lua section 4 prints 'FAIL no live Raise press even with the loan': the read reports 0 land Raise rows though the roster draws 7. Likely cause: obsolete land rows are hidden by default (Recruit's Show obsolete, 2026-10-27), so the verify world's Land tab draws no Raise row. The script's fail() prints instead of asserting, so the run reads 0 failures. Fix: make fail() a verify.expect, and aim the press at a row the tab actually draws (tick Show obsolete or pick a modern row). Predates sprint 71."
+  },
+  {
+   "glyph": "○",
+   "sprint": 72,
+   "version_goal": null,
+   "written": "2026-12-04",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (Ben's space playtest round five, 2026-12-04)",
+   "category": "UI",
+   "status": "open",
+   "priority": "B",
+   "authority_doc": "docs/ui/STARTUP.md",
+   "id": "BL-1834",
+   "short_name": "WIZARD_PREVIEW_SPACING",
+   "difficulty": 1,
+   "title": "The New Game system preview spaces its bodies so none overlap",
+   "files": [
+    "src/ui/generation_preview.cpp",
+    "docs/ui/STARTUP.md"
+   ],
+   "design": "Ben, 2026-12-04 (space playtest round five, click 2): 'We need to space out the planets more, currently they overlap somewhat.' The setup round's system preview (BL-1827, system size in wizard) draws bodies on a log-scale orbit axis; at Standard and Expansive neighbouring bodies overlap. Space them so no two discs or labels touch at any preset, keeping outward order."
+  },
+  {
+   "glyph": "○",
+   "sprint": 72,
+   "version_goal": null,
+   "written": "2026-12-04",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (Ben's space playtest round five, 2026-12-04)",
+   "category": "UI",
+   "status": "open",
+   "priority": "B",
+   "authority_doc": "docs/ui/RENDERING.md",
+   "id": "BL-1835",
+   "short_name": "SHIP_MODEL_GROWS_WITH_ZOOM",
+   "difficulty": 1,
+   "title": "A ship's 3D model grows as the camera zooms in",
+   "files": [
+    "src/ui/ship_model.cpp",
+    "docs/ui/RENDERING.md"
+   ],
+   "design": "Ben, 2026-12-04 (space playtest round five, click 5): '3D model looks good, perhaps it should grow with zoom in.' Past the close-zoom mark the ship model (BL-1825, ship 3D models) holds a fixed screen size; scale it with zoom from the hand-off size, capped so it stays inside the canvas."
+  },
+  {
+   "glyph": "○",
+   "sprint": 72,
+   "version_goal": null,
+   "written": "2026-12-04",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (Ben's space playtest round five, 2026-12-04)",
+   "category": "UI",
+   "status": "open",
+   "priority": "B",
+   "authority_doc": "docs/ui/ledgers/space.md",
+   "id": "BL-1836",
+   "short_name": "PROSPECTING_BODY_MAP",
+   "difficulty": 3,
+   "title": "The Prospecting tab picks a body from a dropdown and draws its 2D map, prospected provinces only",
+   "files": [
+    "src/ui/space_ledger.cpp",
+    "docs/ui/ledgers/space.md",
+    "docs/economy/SPACE_ASSETS.md"
+   ],
+   "design": "Ben, 2026-12-04 (space playtest round five, click 11): 'Let's rework the prospecting tab. We should show a dropdown of each body that can be prospected, and when selected, we should bring up a 2D map of that body, with prospected areas only.' Replaces the per-body row list (BL-1815, prospecting tab actions): a combo of every prospectable body; under it a flat map of the chosen body where prospected provinces draw and unprospected ground stays blank. The prospector line (who works it, the rate, what to send) stays under the map. A UI read of the body's provinces, not a Lua read of tiles."
+  },
+  {
+   "glyph": "○",
+   "sprint": 72,
+   "version_goal": null,
+   "written": "2026-12-04",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (Ben's space playtest round five, 2026-12-04)",
+   "category": "Economy",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "id": "BL-1837",
+   "short_name": "RIVAL_ROADS_INVESTIGATE",
+   "difficulty": 2,
+   "title": "Investigate why rival nations build no roads",
+   "files": [
+    "src/world/corp_ai.cpp",
+    "docs/ai/AI_OPPONENT.md",
+    "docs/economy/LOGISTICS.md"
+   ],
+   "design": "Ben, 2026-12-04 (space playtest round five, click 13): 'Let's investigate why rivals don't build roads.' Under the BL-1832 (rival road claim) grant no rival road landed on neutral ground in six seeds (NR-1309). First measure whether rivals lay roads at all: per seed, crossings laid by each rival over the first years, the road scorer's candidates and their scores against the action threshold, and what refuses them. Report the cause before any change; a fix that moves the world is measured before and after."
+  },
+  {
+   "glyph": "○",
+   "sprint": 72,
+   "version_goal": null,
+   "written": "2026-12-04",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (Ben's space playtest round five, 2026-12-04)",
+   "category": "Military",
+   "status": "open",
+   "priority": "B",
+   "authority_doc": "docs/military/SPACE_FLEETS.md",
+   "id": "BL-1838",
+   "short_name": "SPACE_HULLS_COST_TRIPLE",
+   "difficulty": 1,
+   "title": "Space units cost three times as much",
+   "files": [
+    "src/world/space_units.cpp",
+    "docs/military/SPACE_FLEETS.md"
+   ],
+   "design": "Ben, 2026-12-04 (space playtest round five): 'I think space ships should be more expensive. Perhaps 3x more expensive across the board.' A hull's raise cost is its goods (and its items' goods) at market price. Two readings: triple the goods per hull and item (raises demand for spacecraft components too), or a 3x credit multiplier on the priced goods (demand unchanged). Ben picks; then re-pin any check that quotes a price."
   }
  ]
 }

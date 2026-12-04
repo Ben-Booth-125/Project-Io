@@ -67,4 +67,11 @@ It is a Compact world: the save script builds through code, not the New Game scr
 
 ## Notes
 
-(Space for Ben's findings.)
+Ben, 2026-12-04. Everything else passed.
+
+- **Click 2:** the preview's bodies overlap → BL-1834 (wizard preview spacing).
+- **Click 5:** the ship model should grow with zoom → BL-1835 (ship model grows with zoom).
+- **Click 11:** rework Prospecting as a body dropdown plus a 2D map of prospected ground → BL-1836
+  (prospecting body map).
+- **Click 13:** investigate why rivals build no roads → BL-1837 (rival roads investigate).
+- **Separately:** space units should cost about 3× → BL-1838 (space hulls cost triple).
