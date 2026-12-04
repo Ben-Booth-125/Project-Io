@@ -424,12 +424,19 @@ inline constexpr const char* k_offshore_mechanic = "offshore_drilling";
 ///                   site), and the tile's stack and the province's ceiling count every
 ///                   order already queued, so "up to the tile's room" holds the orders
 ///                   too. False (the default) is the placement check unchanged.
+/// @param assume_road  BL-1837 (rival roads to unroaded deposits): asks the check AS IF
+///                   the tile carried a road - the needs_road rule is passed and every
+///                   other rule asked as usual - so a caller weighing whether ONE road
+///                   crossing into the tile would open it can tell "only the road is
+///                   missing" from every other refusal. False (the default) is the
+///                   placement check unchanged.
 placement_result can_place_in_world(const world& w, entity_id tile_id,
                                     building_type type, resource_type target,
                                     float max_reach = -1.0f,
                                     entity_id corp = null_entity,
                                     placement_gate gate = {},
-                                    bool queueing = false);
+                                    bool queueing = false,
+                                    bool assume_road = false);
 
 // ---------------------------------------------------------------------------
 // Building stacks (Ben's 2026-07-22 call: "buildings can be stacked, so you can

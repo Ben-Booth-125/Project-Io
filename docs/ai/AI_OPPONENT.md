@@ -2112,6 +2112,18 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   every convoy is a trade's shipment (`docs/economy/SUPPLY.md` § A shipment). A rival moves goods
   between markets through the 2026-10-10 trade grant below, not through a directed convoy.
 
+  *What half (1) scores (Ben, 2026-12-04; BL-1837, rival roads investigate).* A rival's road
+  candidate is ONE legal crossing toward ONE extraction site on its own ground, the site its
+  road would open: a deposit tile no road reaches yet, whose only placement refusal is the
+  missing road (or the reach budget), and which would then rank among the sites of its good the
+  build scorer is shown; or a roaded site beyond its reach. The crossing runs from
+  a tile of its own that already carries a road, into the site or along it, through the road
+  verb's own gate, scored by the site's estimated net and priced at what the verb charges
+  (credits and goods). At most one road an evaluation. A site more than one crossing from the
+  rival's road is not proposed: a chain is only ever the product of repeated scoring, never a
+  route held. A deposit on neutral ground is not a road candidate: a road laid for a site the
+  claim alone would open is a road laid for the claim.
+
 
 
 
