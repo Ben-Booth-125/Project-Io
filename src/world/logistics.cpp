@@ -1550,9 +1550,7 @@ namespace {
 using reach_queue = std::priority_queue<pq_entry, std::vector<pq_entry>, std::greater<pq_entry>>;
 
 /// The reach field's Dijkstra loop, run from whatever @p open holds over @p cost.
-/// body_reach_field runs it from the anchor seeds; a road lay runs it again from the
-/// two ends of the crossing it lowered (repair_reach_after_road). ONE loop, so the
-/// two can never price a hop differently.
+/// body_reach_field runs it from the anchor seeds.
 void reach_settle(world& w, const std::vector<entity_id>& grid, int gw, int gh,
                   std::vector<float>& cost, reach_queue& open)
 {
@@ -2859,76 +2857,6 @@ bool flood_unmoved_by_crossing(const logistics_flood_field& f, bool leg, leg_dom
     return quiet(tile_old) && quiet(tile_new);
 }
 
-/// The reach field after a lay, REPAIRED IN PLACE. Unlike a flood field it stores a
-/// distance and nothing else, and a distance has no ties to break. With every hop
-/// non-negative and float addition monotone, Dijkstra's label at a cell is EXACTLY the
-/// least, over every path from an anchor, of that path's left-to-right float sum - a
-/// property of the graph, not of the order anything was popped in. The lay only lowers
-/// the crossing, so every old label is still some path's sum in the new graph (no less
-/// than the new least). Re-running the builder's own loop (reach_settle) from the
-/// crossing's two ends re-relaxes every hop out of every label that falls, so at the
-/// end no hop offers any cell less than its label, and by induction along any path no
-/// path's sum is below it. Both bounds meet: the rebuild's field, bit for bit. A hop
-/// that ROSE (it cannot: tiers only rise, and a roaded edge prices its water node as the
-/// cheaper bridge deck) or an anchor set that moved under the cached field
-/// (reach_anchors_unmoved) breaks the first bound, so the caller drops the field then.
-void repair_reach_after_road(world& w, std::vector<float>& cost, const std::vector<entity_id>& grid,
-                             int gw, int gh, int ia, int ib)
-{
-    reach_queue open;
-    if (cost[static_cast<std::size_t>(ia)] < std::numeric_limits<float>::infinity())
-        open.push(pq_entry{ cost[static_cast<std::size_t>(ia)], ia % gw, ia / gw });
-    if (cost[static_cast<std::size_t>(ib)] < std::numeric_limits<float>::infinity())
-        open.push(pq_entry{ cost[static_cast<std::size_t>(ib)], ib % gw, ib / gw });
-    reach_settle(w, grid, gw, gh, cost, open);
-}
-
-/// Did the lay leave every cardinal hop between the two cells no dearer, as the reach
-/// field prices it (river unread)? The repair above rests on it.
-template <class TileOld, class TileNew>
-bool reach_hops_not_raised(int gw, int gh, const TileOld& tile_old, const TileNew& tile_new,
-                           int ia, int ib)
-{
-    bool ok = true;
-    const auto check = [&](int from, int to) {
-        const int row = from / gw, col = from % gw;
-        const int dr[4] = { -1, 1, 0, 0 };
-        const int dc[4] = { 0, 0, -1, 1 };
-        for (int d = 0; d < 4; ++d)
-        {
-            const int nrow = row + dr[d];
-            if (nrow < 0 || nrow >= gh || raster_idx(col + dc[d], nrow, gw) != to)
-                continue;
-            const int side = hex_side_for_offset(-dc[d], -dr[d], (nrow & 1) != 0);
-            const float before = edge_traversal_cost(*tile_old(to), *tile_old(from), side, false);
-            const float after  = edge_traversal_cost(*tile_new(to), *tile_new(from), side, false);
-            if (after > before)
-                ok = false;
-        }
-    };
-    check(ia, ib);
-    check(ib, ia);
-    return ok;
-}
-
-/// Was @p cost built over the anchors that stand now? The field holds 0 at exactly
-/// its anchor cells (every hop is positive), so its anchor set is read off it and
-/// compared with collect_anchor_tile_set. The repair rests on the anchors being the
-/// same: a lay moves none, but a field cached across some other change that did would
-/// be rebuilt by a full clear, so here too.
-bool reach_anchors_unmoved(const world& w, const std::vector<float>& cost,
-                           const std::vector<entity_id>& grid)
-{
-    const std::unordered_set<entity_id> anchors = collect_anchor_tile_set(w);
-    for (std::size_t i = 0; i < cost.size() && i < grid.size(); ++i)
-    {
-        const bool is_anchor = grid[i] != null_entity && anchors.count(grid[i]) != 0;
-        if (is_anchor != (cost[i] == 0.0f))
-            return false;
-    }
-    return true;
-}
-
 void (*g_road_lay_audit_hook)(world&) = nullptr;
 
 } // namespace
@@ -3050,20 +2978,11 @@ void invalidate_logistics_caches_after_road(world& w, entity_id tile_a, entity_i
     w.lane_path_cache.clear();
     w.lane_flood_fields.clear();
 
-    // ---- The reach field: repaired in place (repair_reach_after_road).
-    if (const auto rit = w.body_reach_cost.find(body); rit != w.body_reach_cost.end())
-    {
-        if (rit->second.size() != total)
-        {
-            if (!rit->second.empty())
-                w.body_reach_cost.erase(rit);
-        }
-        else if (!reach_hops_not_raised(gw, gh, tile_old, tile_new, ia, ib)
-                 || !reach_anchors_unmoved(w, rit->second, grid))
-            w.body_reach_cost.erase(rit);
-        else
-            repair_reach_after_road(w, rit->second, grid, gw, gh, ia, ib);
-    }
+    // ---- The reach field: CLEARED, every body, as the full clear does. tile_reach_cost
+    // reads a field's ABSENCE (-1, not computed) and several callers read it without
+    // warming first, so a repaired field would answer where the old clear left -1 and
+    // move the world (cold review, 2026-12-05). The rebuild is cheap (~3 s in 60 months).
+    w.body_reach_cost.clear();
 
     // ---- The nearest-anchor field: a lexicographic label whose tie-breaks are not a
     // fixed point (build_lp_anchor_field), so this body's is dropped.

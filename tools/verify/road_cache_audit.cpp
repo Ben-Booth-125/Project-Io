@@ -3,7 +3,7 @@
 // rebuild at every lay.
 //
 // GATES. place_road no longer drops every logistics cache: it keeps what one crossing
-// provably cannot move and repairs the reach field in place
+// provably cannot move and clears the reach fields as before
 // (invalidate_logistics_caches_after_road, logistics.hpp). This harness drives the
 // rival_road_census loop (build_app_start_world, the validation settle, seat the
 // player, then run_settle_tick a month at a time, nobody spectating) with a hook armed

@@ -423,12 +423,12 @@ void rewarm_flood_fields(world& w);
 ///     reads the crossing's new price, and DROPPED otherwise — a field's next hop breaks
 ///     cost ties by heap order, which no repair can reproduce;
 ///   - a pair path stands exactly as long as its destination's field;
-///   - the reach field is REPAIRED in place (a distance alone: no ties to break),
-///     unless its anchor set is not the one standing (then dropped, as a clear would);
+///   - the reach field is CLEARED on every body, as a full clear does: tile_reach_cost
+///     answers -1 for a field that is absent, and callers read that without warming;
 ///   - the power grid is kept unless a land end takes its first road;
 ///   - the warring lanes and the body's nearest-anchor field are dropped;
 ///   - the port set, the rail networks and the ports' sea fields read no road: kept.
-/// Fields on other bodies are untouched. The dropped fields the sim had asked for are
+/// Flood fields on other bodies are untouched. The dropped fields the sim had asked for are
 /// rebuilt at once on worker threads (rewarm_flood_fields). Anything unexpected (an end
 /// off the grid, two bodies) falls back to invalidate_logistics_caches. The market
 /// catchment is the other reader of roads; its rebuild repairs in place on its own
