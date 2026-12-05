@@ -5471,7 +5471,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round five, 2026-12-04)",
    "category": "Economy",
-   "status": "open",
+   "status": "delivered",
    "priority": "A",
    "authority_doc": "docs/economy/LOGISTICS.md",
    "id": "BL-1837",
@@ -5483,7 +5483,8 @@
     "docs/ai/AI_OPPONENT.md",
     "docs/economy/LOGISTICS.md"
    ],
-   "design": "Ben, 2026-12-04 (space playtest round five, click 13): 'Let's investigate why rivals don't build roads.' Under the BL-1832 (rival road claim) grant no rival road landed on neutral ground in six seeds (NR-1309). First measure whether rivals lay roads at all: per seed, crossings laid by each rival over the first years, the road scorer's candidates and their scores against the action threshold, and what refuses them. Report the cause before any change; a fix that moves the world is measured before and after."
+   "design": "Ben, 2026-12-04 (space playtest round five, click 13): 'Let's investigate why rivals don't build roads.' Under the BL-1832 (rival road claim) grant no rival road landed on neutral ground in six seeds (NR-1309). First measure whether rivals lay roads at all: per seed, crossings laid by each rival over the first years, the road scorer's candidates and their scores against the action threshold, and what refuses them. Report the cause before any change; a fix that moves the world is measured before and after.",
+   "delivered": "2026-12-05"
   },
   {
    "glyph": "○",

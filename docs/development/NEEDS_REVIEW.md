@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*178 entries — 86 open, 92 resolved.*
+*180 entries — 87 open, 93 resolved.*
 
 ---
 
@@ -933,12 +933,34 @@ Rovers in flight get a row at the head of the Convoys ledger: route, a progress 
 
 **Why it matters.** The mixed units and the crewed-mission gap are your calls.
 
-### NR-1316 — Rivals lay no roads: the road scorer never sees ground a road would open
-*question · raised 2026-12-04 · from BL-1837 (rival roads investigate), 2026-12-04; harness tools/verify/rival_road_census on branch worktree-agent-ab511df5050c0554f*
+### NR-1317 — Rival roads lay only toward a deposit the build block would rank
+*novel-work · raised 2026-12-04 · from BL-1837 (rival roads investigate), fix A lane, 2026-12-04*
 
-Six seeds, 60 months: 0 rival road lays, 0 road candidates in ~222,600 site visits. Cause 1: the site ranking drops every tile without a road (corp_ai.cpp:1379, since a building there is refused), and the road block only looks through that list (:6186), so its neighbour-crossing branch is dead. Cause 2: the road block keeps a site only when the REACH budget is what refuses it (:6192), but the live refusal for a remote deposit is 'no road reaches this tile' (placement_rules.cpp:796). Also latent: place_road has no family in family_of (falls to dials, can be capped) and its spend omits the steel place_road charges. 1,575-4,553 unroaded own deposit tiles per seed are one legal crossing from the nation's network. No rival tile on any seed borders neutral land, so the BL-1832 claim cannot fire on the home body at all (answers NR-1309's '0 claims').
+Fix A as briefed laid 158-465 roads per seed in 60 months and opened only 1-6 sites; the census ran 2-7x slower, since every lay clears the logistics caches. The lane added one gate beyond the brief: a road is proposed only toward a deposit that rank_extraction_sites would keep once roaded. Gated: 42-123 lays, 6-13 sites opened per seed, about 1.5-2x the old runtime. A filter, not a planner. Off the home body: no rival holds any ground in any run, so the moon cannot be measured yet.
 
-**Why it matters.** Fix option A - give the road block the unroaded own deposits, keep a site whose only refusal is needs-road or reach, give place_road the build family (or its own, one per evaluation) and price its steel - fits the existing section 11 roads grant (BL-599) and moves the world: every hash, golden and fingerprint. Option D leaves rivals expanding only where generation laid roads. Your call.
+**Why it matters.** A new scoring filter you did not ask for, inside the BL-599 roads grant as read. Even gated, only ~10% of lays open a built site in 60 months.
+
+- Keep the gate (as merged)
+- Drop it: fix A as briefed, more roads, slower
+- A different gate, e.g. the build block's glut and demand checks on the road's net
+
+> **Recommendation:** Keep the gate.
+
+*Files: `src/world/corp_ai.cpp`*
+
+### NR-1318 — May a rival lay a road toward a deposit on neutral ground?
+*question · raised 2026-12-04 · from BL-1837 (rival roads investigate), cold review of fix A, 2026-12-04*
+
+Fix A as built also proposed neutral deposit tiles beside a rival's road, which place_road would then claim. The cold review held this is a new widening: the section 11 claim grant (BL-1832, rival road claim) admits a claim only on a road laid for reasons the scorer already scores, and before fix A the scorer scored no neutral tile. Merged with neutral sites counted, not proposed. No rival on the six home-body seeds borders neutral land, so nothing moves either way today; it would matter off-world.
+
+**Why it matters.** Without it, rivals only claim neutral ground by passing over it; with it, a deposit on unheld ground draws a road and a claim. A new grant is yours to give.
+
+- Leave neutral deposits out (as merged)
+- Grant it: a rival may lay one crossing toward a neutral deposit, scored on that site's net
+
+> **Recommendation:** Leave it out until a rival reaches another body, then decide with a measurement.
+
+*Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
 
 ---
 
@@ -2164,4 +2186,13 @@ With the moon at 148 provinces fully prospected by the fixture, the Lander card'
 **Why it matters.** A layout move on a surface you have clicked before; overturn if you want it back under the list with a shorter list.
 
 > **RESOLVED.** Ben, 2026-12-03: the calls in the review queue look good - stands as taken.
+
+### NR-1316 — Rivals lay no roads: the road scorer never sees ground a road would open
+*question · raised 2026-12-04 · from BL-1837 (rival roads investigate), 2026-12-04; harness tools/verify/rival_road_census on branch worktree-agent-ab511df5050c0554f*
+
+Six seeds, 60 months: 0 rival road lays, 0 road candidates in ~222,600 site visits. Cause 1: the site ranking drops every tile without a road (corp_ai.cpp:1379, since a building there is refused), and the road block only looks through that list (:6186), so its neighbour-crossing branch is dead. Cause 2: the road block keeps a site only when the REACH budget is what refuses it (:6192), but the live refusal for a remote deposit is 'no road reaches this tile' (placement_rules.cpp:796). Also latent: place_road has no family in family_of (falls to dials, can be capped) and its spend omits the steel place_road charges. 1,575-4,553 unroaded own deposit tiles per seed are one legal crossing from the nation's network. No rival tile on any seed borders neutral land, so the BL-1832 claim cannot fire on the home body at all (answers NR-1309's '0 claims').
+
+**Why it matters.** Fix option A - give the road block the unroaded own deposits, keep a site whose only refusal is needs-road or reach, give place_road the build family (or its own, one per evaluation) and price its steel - fits the existing section 11 roads grant (BL-599) and moves the world: every hash, golden and fingerprint. Option D leaves rivals expanding only where generation laid roads. Your call.
+
+> **RESOLVED.** Ben, 2026-12-04: build fix A, and measure the moon too.
 

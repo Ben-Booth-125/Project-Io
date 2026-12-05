@@ -1,12 +1,12 @@
-# Space playtest — round five click list (2026-12-04)
+# Space playtest — round six click list (2026-12-04)
 
-A draft, not authority. Round five checks round four's ten items (BL-1823..1832). Calls taken on
-your behalf are in NEEDS_REVIEW (NR-1309..1315).
+A draft, not authority. Round six checks round five's five items (BL-1834..1838). Calls taken on
+your behalf are in NEEDS_REVIEW (NR-1309..1317).
 
 ## The save
 
 `space_playtest.iosave` in the repo root, written by `scripts/verify/space_playtest.lua` on this
-build (save v110, which adds the space raise queue; older saves still load).
+build (save v110).
 
 ```powershell
 .\build_rel\ProjectIo.exe --load space_playtest.iosave
@@ -17,61 +17,41 @@ It is a Compact world: the save script builds through code, not the New Game scr
 
 ## A — New Game
 
-1. The main menu no longer carries the size row. Press **New Game**: the setup screen shows
-   **System size** Compact / Standard / Expansive, Standard chosen (BL-1827, system size in
-   wizard).
-2. Beside it a drawing of the system: 5, 12 or 20 bodies as you switch the size. **Reroll** draws
-   a new seed and keeps the size. Reroll is on New Game only, not Quick Start (NR-1314).
+1. Press **New Game** and switch System size to Expansive: the preview's 20 bodies no longer
+   overlap, and their labels sit on two rows (BL-1834, wizard preview spacing).
 
-## B — The 3D space canvases
+## B — The 3D ship model
 
-3. **Circumplanetary**: zoom in much further than before, to 16× (it was 4×). Bodies stop
-   growing at 4× their size (BL-1823, space zoom closer).
-4. **Solar**: zoom in until about a tenth of an AU fills the screen.
-5. Zoom right in on one of your ships: past the close-zoom mark the fleet mark gives way to the
-   ship's 3D model. Press a ship or fleet: its model turns in the bottom-left panel (BL-1825, ship
-   3D models).
-6. Press the station: each module draws its own model — tanks, shipyard frame, habitat ring,
-   panels and so on — not plain blocks (BL-1826, station module models).
-7. With sound on, the engine hum is now a close-in sound: full only at close zoom near a moving
-   ship, silent a little further out (BL-1824, engine sound closer).
+2. Zoom in on one of your ships past the close-zoom mark: the 3D model now grows as you zoom
+   further, up to about an eighth of the screen (BL-1835, ship model grows with zoom).
 
-## C — Raising space units
+## C — Prospecting
 
-8. Military → Recruit → **Space**: the same table as Land, Air and Sea — one line per hull with
-   build days, cost and Raise, no Design button (BL-1829, space recruit table).
-9. **Raise at**: pick the launch site — a working pad, or a station with a Shipyard — as Land
-   picks a military base. A Cruiser at a pad stays listed, greyed "Built at a Shipyard only."
-10. Raise a Hauler: it appears under **Under construction** with its days left and joins after
-    90 days (BL-1828, space raise build time). Frigate 180 days, Cruiser 360 (NR-1313).
+3. Space ledger → **Prospecting**: a dropdown of every body that can be prospected. Pick one: a
+   flat map of that body draws, showing only the provinces already prospected, in terrain colour
+   (BL-1836, prospecting body map).
+4. Pick a **second** body in the dropdown: the map changes to that body. No script has pressed
+   this; it is yours to try.
 
-## D — Rover journeys
+## D — Cost
 
-11. Space ledger → Launch a rover to the moon. Open **Convoys**: a Rover row heads the list, with
-    the route, a bar and the days left, e.g. "11%  80 days". It moves each day and goes when the
-    rover lands (BL-1830, rover journey progress). Rovers count days; cargo counts months
-    (NR-1315).
+5. Military → Recruit → **Space**: every hull costs three times its old goods; a Hauler's line
+   shows the tripled figures (BL-1838, space hulls cost triple).
 
-## E — Lenses and roads
+## E — Rival roads
 
-12. The **Reach** and **Supply-routes** lenses are gone, from the keys and the keyboard cycle too
-    (BL-1831, retire Reach and Supply routes). Supply routes still draws the standing lanes.
-13. Rival roads may now claim neutral ground (BL-1832, rival road claim). In six seeds no rival
-    road chose to, so you will likely not see one (NR-1309).
+6. Look over a rival's ground near its network: rivals now lay roads to deposits one crossing
+   from a road (BL-1837, rival roads investigate). Seed 0 lays about 120 in 60 months. No rival
+   holds ground off its home body, so you will see none on the moon (NR-1317). Rivals do not
+   lay roads toward neutral deposits; that waits on your call (NR-1318).
 
 ## F — Known, not in this build
 
 - A trade's Hauler still appears at once; only raises wait (NR-1312).
 - No door to the design canvas from the pad card or station yet (BL-1805, space design doors).
 - Space plants may sit idle at base prices (BL-1803, space goods margin).
+- The Military ledger's Raise check prints a failure on every run (BL-1833).
 
 ## Notes
 
-Ben, 2026-12-04. Everything else passed.
-
-- **Click 2:** the preview's bodies overlap → BL-1834 (wizard preview spacing).
-- **Click 5:** the ship model should grow with zoom → BL-1835 (ship model grows with zoom).
-- **Click 11:** rework Prospecting as a body dropdown plus a 2D map of prospected ground → BL-1836
-  (prospecting body map).
-- **Click 13:** investigate why rivals build no roads → BL-1837 (rival roads investigate).
-- **Separately:** space units should cost about 3× → BL-1838 (space hulls cost triple).
+Round five, Ben, 2026-12-04: everything else passed; the five items above came from it.
