@@ -145,36 +145,6 @@ if near_mark ~= nil then
     verify.frames(30)
     verify.expect(math.abs(verify.ship_model().turn - sm.turn) > 1e-4, "the locator's ship model turns")
 end
--- BL-1835 (ship model grows with zoom; Ben, 2026-12-04): past close the model circle
--- grows in proportion to the zoom over close, continuous at close (no pop), capped at
--- 0.12 of the canvas's short edge.
-local function model_r_at(z)
-    local m = my_fleet()
-    if m == nil then return nil end
-    verify.centre_space("circum", m.x, m.y, z)
-    verify.frames(2)
-    m = my_fleet()
-    if m == nil or m.models < 1 then return nil end
-    return m.r
-end
-if near_mark ~= nil then
-    local zmax = verify.space_view("circum").zoom_max
-    local r_hand = model_r_at(cz)
-    local r_just = model_r_at(cz * 1.01)
-    local r_2x   = model_r_at(cz * 2.0)
-    local r_max  = model_r_at(zmax)
-    print(string.format("space_depth: model r %.1f at close, %.1f at 1.01x, %.1f at 2x, %.1f at the ceiling (%.1f)",
-        r_hand or -1, r_just or -1, r_2x or -1, r_max or -1, zmax))
-    verify.expect(r_hand ~= nil and r_just ~= nil and r_2x ~= nil and r_max ~= nil,
-        "the fleet draws as its models at close, 2x close and the ceiling")
-    if r_hand and r_just and r_2x and r_max then
-        verify.expect(r_just >= r_hand and r_just <= r_hand * 1.02,
-            "the model is continuous at close: no pop just past the hand-off")
-        verify.expect(r_2x > r_hand * 1.5, "the model grows with the zoom past close")
-        verify.expect(r_max >= r_2x, "the model keeps growing (or holds at its cap) to the ceiling")
-    end
-    verify.capture("space_depth_circum_ship_model_ceiling")
-end
 -- Every hull has a model of its own.
 local sigs = verify.ship_hull_models()
 local distinct = true
@@ -221,25 +191,5 @@ for _, f in ipairs(verify.solar_fleets()) do
 end
 verify.expect(solar_models >= 1, "solar: past close, the player's fleets draw as their ships' models")
 verify.capture("space_depth_solar_ceiling")
--- BL-1835: the Solar model circle grows with the zoom too - larger at the ceiling than
--- just past close.
-local function my_solar_model_r()
-    for _, f in ipairs(verify.solar_fleets()) do
-        if f.owner == me and f.models >= 1 then return f.r end
-    end
-    return nil
-end
-local sr_ceiling = my_solar_model_r()
-local hx2, hy2 = nil, nil
-for _, b in ipairs(verify.space_view("solar").bodies) do
-    if b.id == smax.home then hx2, hy2 = b.x, b.y end
-end
-if hx2 ~= nil then verify.centre_space("solar", hx2, hy2, s4.close_zoom * 1.01) end
-verify.frames(2)
-local sr_close = my_solar_model_r()
-print(string.format("space_depth: solar model r %.1f just past close, %.1f at the ceiling",
-    sr_close or -1, sr_ceiling or -1))
-verify.expect(sr_close ~= nil and sr_ceiling ~= nil and sr_ceiling > sr_close * 1.5,
-    "solar: the model grows with the zoom past close")
 verify.set_space_zoom("solar", 1.0)
 verify.frames(1)

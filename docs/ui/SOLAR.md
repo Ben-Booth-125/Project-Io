@@ -123,8 +123,7 @@ them. What is particular to this rung:
   ceiling frames **0.1 AU** across the canvas's short edge (never less deep than 20x the
   auto-fit). A framing of **1 AU** across and closer is **close**: each body grows with the
   square root of the zoom over that point, up to 3x; a fleet mark gives way to
-  its ships' models, which grow with the zoom from there (Ben, 2026-12-04; RENDERING.md
-  § The space rungs in 3D) and the engine bed is heard
+  its ships' models (RENDERING.md § The space rungs in 3D) and the engine bed is heard
   (SOUND.md § The engine bed).
 
 ---

@@ -3301,7 +3301,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         }
         out["tabs"] = tabs;
         // BL-1798 (prospecting rework): the Prospecting view as drawn - one row per body
-        // the player has mapped ground on (provinces revealed / total, goods found,
+        // that can be prospected, mapped or not (provinces revealed / total, goods found,
         // candidate sites). Counts and names only: what the rows print.
         {
             sol::table rows = st.create_table();

@@ -5422,7 +5422,7 @@
    "requires": [],
    "author": "Claude (Ben's space playtest round five, 2026-12-04)",
    "category": "UI",
-   "status": "delivered",
+   "status": "cancelled",
    "priority": "B",
    "authority_doc": "docs/ui/RENDERING.md",
    "id": "BL-1835",
@@ -5433,8 +5433,8 @@
     "src/ui/ship_model.cpp",
     "docs/ui/RENDERING.md"
    ],
-   "design": "Ben, 2026-12-04 (space playtest round five, click 5): '3D model looks good, perhaps it should grow with zoom in.' Past the close-zoom mark the ship model (BL-1825, ship 3D models) holds a fixed screen size; scale it with zoom from the hand-off size, capped so it stays inside the canvas.",
-   "delivered": "2026-12-04"
+   "design": "Ben, 2026-12-04 (space playtest round five, click 5): '3D model looks good, perhaps it should grow with zoom in.' Past the close-zoom mark the ship model (BL-1825, ship 3D models) holds a fixed screen size; scale it with zoom from the hand-off size, capped so it stays inside the canvas. Rolled back (Ben, 2026-12-05, round six click 2): \"roll this back\", it looked a little off; the square-root growth capped at 2x is restored.",
+   "cancelled": "2026-12-05"
   },
   {
    "glyph": "○",

@@ -30,10 +30,12 @@ province is its unit (`../DISCOVERY.md` § Mapping, then prospecting).
 ## The Prospecting view
 
 **One body at a time, chosen in a dropdown, drawn as a map** (Ben, 2026-12-04; BL-1836
-(prospecting body map)). The view heads with a **body combo**: every body the nation has mapped
-ground on, ascending, each item reading *<body> - p of n provinces prospected*. It is a selector
+(prospecting body map)). The view heads with a **body combo**: every body that can be prospected -
+any body with ground other than the home world, mapped or not (Ben, 2026-12-05) - ascending, each
+item reading *<body> - p of n provinces prospected*. An unmapped body draws dark and its lines say
+what maps it. It is a selector
 (the toggle rule's exemption): it switches the view's target, the choice holds across frames, and a
-body the combo no longer offers falls back to the first.
+body the combo no longer offers falls back to the first body with mapped ground, else the first.
 
 - **The map.** Under the combo, the chosen body is drawn flat, fit to the column's width and
   keeping its aspect. Its **prospected provinces** draw in their ground's terrain colours, with the

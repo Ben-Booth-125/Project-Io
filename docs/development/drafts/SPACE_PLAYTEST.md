@@ -55,3 +55,10 @@ It is a Compact world: the save script builds through code, not the New Game scr
 ## Notes
 
 Round five, Ben, 2026-12-04: everything else passed; the five items above came from it.
+
+Round six, Ben, 2026-12-05: clicks 1, 3, 5 and 6 passed.
+
+- **Click 2:** the in-step growth looked a little off → rolled back to the round-four square-root
+  growth capped at 2× (BL-1835, ship model grows with zoom, cancelled).
+- **Click 4:** only the moon appeared → the dropdown listed mapped bodies only; it now lists every
+  body that can be prospected, mapped or not (a fix to BL-1836, prospecting body map).

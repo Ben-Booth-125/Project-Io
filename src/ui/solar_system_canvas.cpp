@@ -223,8 +223,9 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
                            drawn_r(id) };
         }
         // BL-1825 (ship 3D models): past close, a fleet mark gives way to its ships' models.
-        // BL-1835: growing in proportion to the zoom past close, capped by the short edge.
-        const float model_r = fleet_model_radius(k_solar_fleet_model_r, zoom, close_zoom, min_dim);
+        const float model_r = zoom >= close_zoom
+            ? k_solar_fleet_model_r * std::clamp(std::sqrt(zoom / close_zoom), 1.0f, 2.0f)
+            : 0.0f;
         fleet_marks = layout_solar_fleets(w, placed, model_r);
         state.solar_fleets_drawn.clear();
         for (const circum_fleet_mark& f : fleet_marks)

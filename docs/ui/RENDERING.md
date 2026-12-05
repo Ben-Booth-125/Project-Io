@@ -1155,11 +1155,8 @@ each rung draws; this section holds the mechanism both share.
   **Frigate** a slim dart with owner-coloured fins and one turret, a **Cruiser** a broad hull with
   a prow, a superstructure and two turrets - each drive's nozzle lit. They are seen from the rung
   camera's elevation (90° less its tilt), a travelling group heading along its run, one at a node
-  on a fixed three-quarter heading. The models fill a circle that **grows with the zoom** (Ben,
-  2026-12-04: *"perhaps it should grow with zoom in"*; BL-1835 (ship model grows with zoom)):
-  from its hand-off size at close (Circumplanetary 26 px, Solar 12) it scales in proportion to
-  the zoom over close - as the distances around it do, so there is no pop past close - capped at
-  0.12 of the canvas's short edge so a formation stays well inside the canvas. That circle
+  on a fixed three-quarter heading. The models fill a circle that grows with the square root of
+  the zoom over close, up to 2x (Circumplanetary 26 px to 52, Solar 12 to 24), and that circle
   is the mark's: what a press, a hover or a right-click takes is unchanged in kind. The ship
   models and the station model are built by one renderer: boxes and n-sided frustums, flat-shaded
   under one light, back faces dropped, painted far to near on the draw list - so they draw on

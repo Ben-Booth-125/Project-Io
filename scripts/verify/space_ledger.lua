@@ -333,6 +333,31 @@ if #l.pad_rows == 2 then
             "the row says what to send and where it comes from: " .. mrow.action_text)
     end
     verify.capture("space_ledger_prospecting_none")
+
+    -- Ben, 2026-12-05 (round six, click 4): the combo offers every body that can be
+    -- prospected, mapped or not - not only the mapped moon - and picking a second body
+    -- switches the map to it.
+    check(l.prospect_body_count > 1,
+        "the combo offers more than the mapped moon: " .. tostring(l.prospect_body_count) .. " bodies")
+    if l.prospect_body_count > 1 and l.prospect_combo_x >= 0 then
+        press(l.prospect_combo_x, l.prospect_combo_y)
+        l = led()
+        local other = nil
+        for _, r in ipairs(l.prospect_rows) do
+            if other == nil and r.body ~= moon_row.name and r.x >= 0 then other = r end
+        end
+        check(other ~= nil, "the open combo offers a body other than the moon")
+        if other then
+            press(other.x, other.y)
+            l = led()
+            check(l.prospect_chosen == other.body,
+                "picking a second body chooses it: " .. tostring(l.prospect_chosen))
+            check(l.prospect_map_drawn, "the second body's map is drawn")
+            print(string.format("space_ledger: second body %s, map %d/%d provinces",
+                other.body, l.prospect_map_prospected, l.prospect_map_provinces))
+            verify.capture("space_ledger_prospecting_second_body")
+        end
+    end
 end
 
 -- BL-1810 (station 3D render): with the ledger closed, the selected station stands in the

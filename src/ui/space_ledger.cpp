@@ -1516,8 +1516,8 @@ void draw_prospect_map(const world& w, ui_state& s, entity_id body, const std::s
 
 /// BL-1798 (prospecting rework) and BL-1836 (prospecting body map; ledgers/space.md,
 /// the Prospecting view; DISCOVERY.md § Mapping, then prospecting): "What have I
-/// prospected, and where can I found a base?" A combo of every body the player's
-/// nation has mapped ground on, ascending body id - a SELECTOR, exempt from the
+/// prospected, and where can I found a base?" A combo of every body prospecting
+/// applies to, mapped or not (Ben, 2026-12-05), ascending body id - a SELECTOR, exempt from the
 /// toggle rule - then the chosen body's flat map, its prospected provinces in their
 /// terrain colours and the rest dark, and under it the body's lines: provinces
 /// prospected of the total, the regions mapped, the goods its prospected provinces
@@ -1530,24 +1530,30 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
     struct body_read
     {
         survey_province_tally pt;
-        const body_survey_knowledge* k = nullptr;
+        body_survey_knowledge k; // a copy: an unmapped body has no stored entry
         int landers = 0, rovers = 0, satellites = 0, rate = 0;
     };
     std::vector<body_read> reads;
     const space_effects_params sep{};
     const int per_prospector = std::max(0, sep.prospect_provinces_per_month);
     const int per_sat = std::max(0, sep.prospect_per_survey_satellite);
-    for (const auto& [key, k] : w.survey_knowledge) // ascending (nation, body)
+    // Every body prospecting applies to (survey_knowledge_applies: not the home world,
+    // not the star, a surface), mapped or not, ascending body id (Ben, 2026-12-05).
+    std::vector<entity_id> offered;
+    for (const auto& [id, b] : w.bodies)
+        if (survey_knowledge_applies(w, id))
+            offered.push_back(id);
+    std::sort(offered.begin(), offered.end());
+    for (const entity_id body : offered)
     {
-        if (key.first != nation)
-            continue;
-        const entity_id body = key.second;
         const auto bit = w.bodies.find(body);
-        if (bit == w.bodies.end())
-            continue;
         body_read br;
         br.pt = survey_province_counts(w, nation, body);
-        br.k = &k;
+        if (const body_survey_knowledge* stored = survey_knowledge_of(w, nation, body))
+            br.k = *stored;
+        else
+            br.k.regions_total = survey_region_count(bit->second.grid_width, bit->second.grid_height);
+        const body_survey_knowledge& k = br.k;
         // What prospects there now: the nation's landed Landers and active rovers - the
         // prospectors run_space_effects walks (space_effects.cpp, step 6).
         // BL-1815 / BL-1820: the count and the rate are the rule's own read
@@ -1574,15 +1580,21 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
     }
     if (m.prospect_rows.empty())
     {
-        ImGui::TextDisabled("Nothing mapped off the home world yet. A Survey satellite or an Observatory maps it.");
+        ImGui::TextDisabled("No body off the home world has ground to prospect.");
         return;
     }
 
-    // The chosen body: the last choice while the combo still offers it, else the first.
+    // The chosen body: the last choice while the combo still offers it, else the first
+    // body with mapped ground, else the first.
     std::size_t ci = 0;
+    bool kept = false;
     for (std::size_t i = 0; i < m.prospect_rows.size(); ++i)
         if (m.prospect_rows[i].body == m.prospect_body)
-            ci = i;
+        { ci = i; kept = true; }
+    if (!kept)
+        for (std::size_t i = 0; i < m.prospect_rows.size(); ++i)
+            if (m.prospect_rows[i].mapped > 0)
+            { ci = i; break; }
     m.prospect_body = m.prospect_rows[ci].body;
 
     ImGui::SetNextItemWidth(-1.0f);
@@ -1614,7 +1626,7 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
     row.chosen = true;
     const entity_id body = row.body;
     const survey_province_tally& pt = br.pt;
-    const body_survey_knowledge& k = *br.k;
+    const body_survey_knowledge& k = br.k;
 
     ImGui::Spacing();
     draw_prospect_map(w, s, body, row.body_name, prospect_map_for(w, nation, body, pt));
