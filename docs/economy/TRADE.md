@@ -21,8 +21,7 @@ travels as a convoy (`SUPPLY.md`).
 
 A **Planetary Marketplace** is a building a nation owns, on its own ground. It makes **trade points** for its
 owner each tick, at its staffed rate, as a processor makes goods. Trade points are a **rate**,
-not a stock: made and spent within the tick, never banked — the Logistic Points rule
-(`LOGISTICS.md` § Logistic Points), applied to an owner's capacity.
+not a stock: made and spent within the tick, never banked.
 
 **A building on a market centre makes trade points and pull (Ben, 2026-10-16).** A building family
 unlocked from the tech tree stands **on a market centre** and does two things at once: it makes
@@ -48,9 +47,14 @@ any other upkeep (`PRODUCTION.md`); the goods and amounts are authored in data. 
 whose upkeep goes unmet makes no trade points that tick.
 
 **Trade points are separate from Logistic Points (Ben, 2026-10-10).** Trade points are how much
-an *owner* can move; Logistic Points are how much can move *through a place*. A shipment spends
-its owner's trade points and still draws the Logistic Points of the place it leaves
-(`LOGISTICS.md` § How a tile's points get to it). Neither replaces the other.
+an *owner* can move; Logistic Points are a **cost** in credits, not a capacity (Ben, 2026-12-06).
+A shipment spends its owner's trade points and pays the Logistic Point bill, its source market's
+centre standing as the producing tile (`LOGISTICS.md` § Logistic Points). Neither replaces the
+other.
+
+**Trade points survive, with a change to how their upkeep is handled (Ben, 2026-12-06).** Ben keeps
+them for now, to be revisited beside the Logistic Point cost.
+Open: what the change to trade point upkeep is.
 
 ## Trade capacity
 
@@ -65,7 +69,9 @@ with P trade points*. Each tick it ships up to `P × capacity(R)` units:
 
 1. **It buys** at A's shelf, at A's posted price, as any buyer does — the fair-price ceiling
    reads it like any other bid (Ben, 2026-10-10; `MARKETS.md`).
-2. **It pays the haul**, priced by the network from A to B (`LOGISTICS.md` § 1), and the goods
+2. **It pays the haul**, priced by the network from A to B (`LOGISTICS.md` § 1, and § Logistic
+   Points: a **road trade**, or a **rail trade** between stations its two markets reach by road),
+   and the goods
    travel as a convoy for the leg's travel time (`SUPPLY.md`), seen and interdicted along their
    lane.
 3. **It sells** on landing at B, onto B's shelf, at B's clearing price — landing is selling, as

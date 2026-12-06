@@ -1,6 +1,7 @@
 # Project Io — Markets
 
-> **Settles:** where a market centre is and what it covers · the shelf: who stocks it, who draws
+> **Settles:** where a market centre is and what it covers · how a market is founded and closed,
+> and what sets how many there are · the shelf: who stocks it, who draws
 > on it, and at what price · how a market clears · how a price resolves and what bounds it · where
 > a demand want comes from · what a market does when it cannot clear.
 > **Not here:** how goods move from one market to another (TRADE) · the money loop the proceeds
@@ -59,6 +60,11 @@ resource-indexed per-tick arrays — `supply`, `demand`, `price`, `base_price` �
 `inventory` (§ Real market inventory). Generation seeds markets **only on the home body**; every
 other body's markets emerge at runtime (§ Spontaneous market emergence).
 
+**Market centres are distributed; the economy does not centralise at the capital (Ben,
+2026-12-06).** A nation trades through many centres across its ground, each the market its nearby
+buildings haul to and from (`LOGISTICS.md` § Logistic Points). How many a nation keeps is the
+player's to change, by founding and closing them (§ Markets are founded and closed).
+
 Seeding is population-anchored but **resource-carved** (BL-096, market resource generation):
 markets anchor to population-centre tiles, and how finely a nation's territory fractures into
 markets follows its tradeable-resource concentration — a resource-rich nation admits smaller
@@ -78,8 +84,12 @@ template base price for every good, the endemic field where it applies — and t
 **capital premium** over all of it: a capital is where a realm's court, treasury and demand
 concentrate, so goods cost more there. An unpriced market is not a neutral default: a good with no
 base price is never listed, so stock in its catchment could never be sold. Owner: BL-1066 (the
-player cannot build). A capital's market can still die by the causes below: one standing inside a
-larger market's reach folds into it like any other market, and the absorber keeps its own prices.
+player cannot build).
+
+**A major nation's capital always holds a market, on its own tile, and it never folds or closes
+(Ben, 2026-12-06).** The rule is for majors only: a minor's capital market can still die by the
+causes below, folding into a larger market whose reach holds it, the absorber keeping its own
+prices.
 
 **A market also emerges where trade CONCENTRATED, not from population alone** (Ben, 2026-09-03,
 the eight-phase reorder point 4: *"markets should begin to emerge towards the end of this
@@ -115,7 +125,8 @@ to another, idle and unbuilt. Three in-world causes remove them, and none is a c
 2. **Gravity fold.** A market inside a larger market's reach folds into it: trade goes where it
    concentrates. "Larger" is catchment population; "reach" is a traversal cost, calibrated so a
    1960 world carries roughly **20–40 markets**, each serving a region of cities rather than one
-   apiece (Ben, 2026-10-03: the per-city phrasing dropped; capitals fold like any market). That aim
+   apiece (Ben, 2026-10-03: the per-city phrasing dropped). A major's capital market never folds
+   and is never absorbed (Ben, 2026-12-06); every other capital folds like any market. That aim
    sets the constant, measured on the curated seeds; the rule never enforces a count. The walk is
    largest first, on catchments read once before any fold: each market still standing absorbs every
    smaller one whose centre lies within reach of it (the cost of travel toward the larger), and a
@@ -139,7 +150,9 @@ search, which scores the carve's markets, still runs after the carve.
 it is most **attracted** to: the market whose **logistics cost to its centre, divided by that
 centre's pull**, is lowest (`market_for_tile`). Ties go to the lowest market id. It replaces the
 straight-line rule — nearest `centre_tile` by grid distance on the cylinder — which could not see a
-road, a technology or a building, so no market's reach ever changed.
+road, a technology or a building, so no market's reach ever changed. **A tile's market may be any
+nation's (Ben, 2026-12-06),** and its haul to that centre is billed by `LOGISTICS.md` § Logistic
+Points, which holds the open question of how a tile picks among several centres.
 
 **The cost** is the traversal cost LOGISTICS.md § 1 owns, so roads shorten it and terrain lengthens
 it. A tile with no road of its own costs the network cost of the nearest roaded tile plus the
@@ -175,16 +188,45 @@ output lands on that market's shelf and its inputs and upkeep are bought there
 (`PRODUCTION.md` § Output and the shelf), and goods a trade delivers land and sell at the market
 they were delivered to (`TRADE.md` § A trade).
 
-## A market centre can be built (Ben, 2026-10-16)
+## Markets are founded and closed (Ben, 2026-12-06)
 
-**The player may construct a market centre**, and so may a rival nation. It is deliberately
-**expensive in materials** rather than gated behind anything cleverer: the cost is the whole
-constraint, so the decision is *can I afford to pull this ground toward me* and nothing else.
+**A market can be founded and closed in play.** Owner: BL-1841 (markets found and close). The
+ruling widens the 2026-10-16 one, under which
+a market centre could be built and never removed.
 
-Its purpose is the one Ben named: **fewer of a nation's tiles pulled toward a neighbour's market.**
-A new centre inside its own ground wins the tiles around it on cost, and wins them more easily for
-the nation that holds them (§ Its own nation pulls harder). It is the constructive answer to a
-border that leaks catchment, where the pull modifiers are the incremental one.
+**Founding needs a Town and materials.** A market centre is founded on a population centre of
+**Town** size or larger (scale 2+), and costs materials. It is deliberately **expensive in
+materials** rather than gated behind anything cleverer (Ben, 2026-10-16): the cost is the whole
+constraint. The player may found one, and so may a rival nation (Ben, 2026-10-16).
+
+**Closing merges a market into a neighbour.** It is the gravity fold of § Market centres and
+seeding, made a play verb: the closed market's catchment passes to the neighbour that absorbs it.
+**A major nation's capital market is never closed** (§ Market centres and seeding).
+
+**Its purpose, as founded (Ben, 2026-10-16): fewer of a nation's tiles pulled toward a neighbour's
+market.** A new centre inside its own ground wins the tiles around it on cost, and wins them more
+easily for the nation that holds them (§ Its own nation pulls harder). It is the constructive
+answer to a border that leaks catchment, where the pull modifiers are the incremental one.
+
+### How many markets: the tradeoff is natural
+
+**No force is added to set the count (Ben, 2026-12-06: "natural as you described").** The forces
+already in the economy decide it:
+
+| | Fewer, larger markets | More, smaller markets |
+|---|---|---|
+| Haul to the centre | **longer** — a larger Logistic Point bill (`LOGISTICS.md` § Logistic Points) | **short** |
+| Shelf | **deeper**: one pooled shelf for a wide catchment | **thin**: each shelf holds what its few buildings make |
+| Price | **steadier**: one large shelf absorbs a glut or a shortfall | **sharper swings**: a small shelf moves on every landing |
+| Goods between your own markets | none to move | they pay **loading and unloading twice**, plus a **trade leg** |
+
+So a player founds a market where the haul is dear and closes one where the shelf is too thin to
+hold a price, and neither choice is free.
+
+Open: what closing does to the closed centre's shelf stock and the trades set to or from it.
+Open: whose markets a nation may close — its own only, or any centre on its ground.
+Open: whether a rival nation closes markets. That is a new widening of the AI grant, raised
+rather than assumed (`../ai/AI_OPPONENT.md` § 11).
 
 ## Spontaneous market emergence
 
@@ -197,9 +239,9 @@ independent (`docs/ui/DISCOVERY.md`). **Any** nation can cause one; the player d
 of a rival-created market for free — it enters at the activity fog's Unknown tier like any other
 undiscovered activity. Exactly **one market per body** off-world (population-anchored carving does
 not apply — an outpost has no population to anchor to); the home body's own carved multi-market
-seeding is separate. **In play** a market never disappears — nothing in the tick removes an entry
-from `world::markets` (the folds of § Market centres run in generation and history only); an
-outpost whose last building is decommissioned goes dormant (clears nothing,
+seeding is separate. **Off-world, a market never disappears in play** — the tick removes no
+outpost's entry from `world::markets`, and closing a market (§ Markets are founded and closed)
+merges it into a neighbour, which an outpost's one-market body does not have; an outpost whose last building is decommissioned goes dormant (clears nothing,
 per the ordinary zero-supply/zero-demand case), which the activity fog's Stale tier models. The
 design is BL-263 (spontaneous market emergence).
 

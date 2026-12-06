@@ -916,181 +916,57 @@ rung), and in the keyboard lens-cycle.
 the hover card and this section all say **Logistics** now. Its `overlay_mode` value keeps the
 identifier `throughput`, and a script may arm it as `logistics` or `throughput`.
 
-**Intent.** Read the map as a *capacity surface*: where do the player nation's Logistic
-Points reach, and does each road carry what is asked of it? Owned by BL-606 (throughput
-lens), the surface half of [LOGISTICS.md](../economy/LOGISTICS.md) § Logistic Points, whose
-ruling is that the lens is **Reach with a magnitude** — an extension of an existing surface
-rather than a new one. (The Reach lens it extended is retired (Ben, 2026-12-03, NR-1300); Logistics carries the
-reach question on its own.) Its companion duty is the same section's *"surfacing is
-non-optional"*: a cap nobody can see is silent interdiction again.
+**Intent.** Read the map as a *cost surface*: where do the player nation's truck depots and
+stations cut the haul to a market centre, and how deeply? Owned by BL-606 (throughput lens), the
+surface half of [LOGISTICS.md](../economy/LOGISTICS.md) § Logistic Points. Logistic Points are a
+cost, not a capacity (Ben, 2026-12-06), so the lens shows **coverage**, not supply against demand.
+Its companion duty is that section's rule that the bill is **surfaced**: a cost nobody can see is a
+silent tax. (The Reach lens it once extended is retired (Ben, 2026-12-03, NR-1300); Logistics
+carries the reach question on its own.)
 
 **Data definition (Ben, 2026-10-16).** The lens is **player-facing**: it shows the
-player's own nation's network and points, and nothing else. A rival's sources, roads and
+player's own nation's network and stations, and nothing else. A rival's depots, roads and
 ground are not coloured, numbered or hovered — not shaded zero, but left as they are, because
 a neighbour's logistics is not a value of zero, it is not the subject (`DISCOVERY.md`
-§ Competitor visibility). Every figure the lens shows is in **Logistic Points per tick**,
-absolute (Ben, 2026-10-24: *"absolute numbers rather than a percentage … both the amount
-generated, and the amount consumed"*).
+§ Competitor visibility).
 
 **The ground is not tinted** (Ben, 2026-10-24: remove the colour gradient from tiles).
 Neither the vector fill nor the wash over the baked ground carries a Logistics colour. The
-lens's read is the **road colour** and the **numbers**; the ground under them is the plain
-canvas's.
+lens's read is the **road colour**; the ground under it is the plain canvas's.
+
+**The roads carry truck-depot coverage, greener for more (Ben, 2026-12-06).** Every road tile of
+the player's nation within a truck depot's 6-tile radius along the roads is coloured by the
+coverage there: the **summed** efficiency bonus of every depot that reaches it, so a stack reads
+greener than one depot alone. A route's cut is set by its **weakest** covered road tile
+(`LOGISTICS.md` § Logistic Points), so a pale stretch on a route shows where every haul through it
+loses its cut. The road keeps its **tier** — width and the 1 : 1.5 : 2 weights, and
+the tier's opacity ladder — only its colour is the lens's. Roads that are not the player nation's
+keep their ordinary colour.
+
+Open: the coverage ramp's stops, and how a road no depot covers and a road at the 25% floor read.
 
 **A unit off the road is joined to it by a dashed line (Ben, 2026-10-29).** Each of the player
-nation's units that stands off its network draws a **dashed line** from the road tile where its
-supply is paid — the closest road its network reaches, within 8 tiles ([LOGISTICS.md](../economy/LOGISTICS.md)
-§ A unit draws off the road) — to the unit. **The dash is coloured by the share of its request the
-unit was granted, linearly (Ben, 2026-10-29)**: all of it green, half yellow, none red — the road
-ramp's colours on a straight scale, since a grant can never exceed its request and the log2 ramp
-would never show a fed unit green. A
-unit more than 8 tiles from any road draws nothing; its dash runs to the nearest road its
-network reaches and is drawn **red**, the gap itself made visible. A unit on a road draws no
-dash: its request is the road's own. The dashes are the player's units only, as every figure
-here is. **A past-its-roads dash has its own rhythm**, short and close-set where a dash within 8
-tiles is long, so a unit starved at its road (red, long) never reads as one with no road at all
-(red, short). **Geometry and colour come from one moment:** a dash is coloured by the share its
-last supply draw was granted only while the road it would be paid at now is the road that draw
-was paid at; once the unit has moved to another, the dash forecasts, coloured by that road's
-cover now. The key carries both dashes — *unit off road: share of supply granted* and *unit past
-its roads* — so a green dash is never read as the road ramp's 2x.
+nation's units that stands off its network draws a **dashed line** from the nearest road of its
+network, where its haul is paid from — within **6 tiles** ([LOGISTICS.md](../economy/LOGISTICS.md)
+§ A unit pays its haul from the nearest road) — to the unit. A unit more than 6 tiles from any road
+suffers supply shortages; its dash runs to the nearest road its network reaches and is drawn
+**red**, short and close-set, the gap itself made visible. A unit on a road draws no dash. The
+dashes are the player's units only, as every figure here is.
 
-**The roads carry the colour: supplied over requested, by the routed flow** (Ben,
-2026-10-24). Every road tile of the player's nation is coloured by the flow routed through
-it along the chains of `LOGISTICS.md` § How a tile's points get to it:
+Open: what colours a dash within the 6 tiles, now that no share of a request is granted.
 
-- **Requested** is the total need of every producing building whose routed request crosses
-  that road tile on its way back to the nation's capital — the buildings on the tile itself
-  and every building downstream whose route passes through it.
-- **Supplied** is what the chain **could deliver** there: every source whose walk crosses
-  the road tile — a building's walk back to its source, or a source's link back toward the
-  capital — counted **once** at that tile however many requests brought it, its points made
-  this tick × its reach at the tile, summed. **A source also supplies the tile it stands on,
-  and stacked sources supply together** (Ben, 2026-10-26): every connected source standing on
-  the tile counts there at full reach whether or not a request's nearest-first route picked
-  it, and wherever one depot of a stack carries a request, every depot of that stack's network
-  on its tile carries it too. Supply can therefore exceed the request, which
-  is what the scale below needs; what the resolver actually **granted** those requests is
-  kept beside it on the hover card.
-- A request is routed as the resolver routes it: its qualifying sources, nearest first,
-  topped up until covered. Each source it draws on carries a share of it — its reach there,
-  the last one cut to what covers the request — and that share of the need lies on every
-  tile from the building back to the source, and on along that source's chain to the
-  capital, once per share. A building no source qualifies for lays its request
-  on its own tile, with nothing supplied.
-- **The colour is the ratio supplied / requested on a log2 scale**: **2 or more is full
-  green**, **1 is yellow**, **0.5 or less is full red** (Ben, 2026-10-26: *"use red for the
-  extreme"*), interpolated on log2 between the three stops — so a link short by half or more
-  reads as the alarm it is, and a link exactly covered reads amber, not as a shortfall.
-  The ramp is for links that **carry** a routed request; a link no request crosses is not on
-  it at all (Reach is kept apart from traffic, below).
-- The road keeps its **tier** — width and the 1 : 1.5 : 2 weights, and the tier's opacity
-  ladder — only its colour is the lens's. Roads that are not the player nation's keep their
-  ordinary colour.
+**The marks** are that nation's **truck depots, railway stations and ports**, each drawn as a ring
+on its tile. **A city is not a station** — it cuts nothing — nor is one on ground no nation holds,
+nor one on a neighbour's.
 
-**Two numbers on every link that carries traffic, stacked** (Ben, 2026-10-24). Wherever the rung
-gives the text room (a drawn radius of **20 px** or more), each **link** cell of the player's chain
-— a road tile, a rail leg's track, a sea leg's water — that a routed request crosses carries
-**supplied** above **requested**, both LP/tick: the routed flow above — the pair the link's colour
-is the ratio of. A **connected, idle** link carries **one** figure, what could reach it, in the idle
-steel; a road **not tied to the capital** carries none. **A tile off the network carries no
-numbers** (Ben, 2026-10-24: the network is the roads and the rail); its hover card still explains
-it. Below 20 px the digits do not fit and the link colour carries the read alone.
+**The hover card** over a player road names the depots that cover it and their summed bonus, and
+the transport cost left after the cut, as a share of its base (`TOOLTIP.md` § Ground).
 
-**Every link of the chain** (Ben, 2026-10-25: *"a lens that shows each chain link"*, and *"points on
-lanes and rail"*). A railway station's points run **station to station** and a port's run across
-**water**, so the routed flow names only a rail or sea link's two ends: two groups of the nation a
-line or a crossing joins used to read as cut apart. The lens draws every link of the chain the
-resolver routes on (`LOGISTICS.md` § How a tile's points get to it):
+**Why the road and not the ground.** A depot's cut travels along roads, measured along the
+network, never across open ground, so coverage is a property of the road. Tinting the ground would
+claim a cut where no road carries it.
 
-- **Road walks** are the roads themselves, as above.
-- **A rail leg** runs along the **track**, station to station (`rail_leg_path`), and every track
-  tile on it carries the leg's colour and numbers.
-- **A sea leg** runs down the port's own field, from the far end to the port — a port's points
-  ride the **lanes** (`lp_lane_walk`, `LOGISTICS.md` § One pool), so the leg is the run of lane
-  tiles between the two ports, on the sea or a lake alike — and every lane tile on it carries the
-  leg's colour and numbers.
-- A leg's figures are its own: **requested** and **granted** are the routed shares whose path to the
-  capital runs through that link (each request routed as the resolver routes it, its shares laid up
-  its sources' paths), and **supplied** is the carrying source's points × its reach across the leg.
-  Where legs share a tile their shares add.
-- Each leg is stroked along its run over a dark casing — a Highway's weight on rail, a lane's on the
-  sea — following the painted track's or lane's own path (below, "The highlight rides the paint").
-  Track off the player's chain is its painted bed alone.
-
-**One colour per tile, both networks added together** (Ben, 2026-10-26: *"go with one colour per
-tile, showing both networks added together"*). A tile that carries a road **and** a rail or sea leg
-is one tile of the lens, not two links drawn over each other:
-
-- Its **supplied** is the road's routed flow's supplied plus each leg's, and its **requested** the
-  road's plus each leg's; the tile carries that one summed pair as its label.
-- It takes **one colour** from that summed ratio, on the same red / yellow / green log2 ramp.
-- Its state is the combined tile's: **carrying** beats **connected, idle** beats **not tied to the
-  capital** — a tile either network carries traffic across is carrying.
-- Everything drawn on it — the road's curve, the track, the leg's stroke, a lane — takes that one
-  colour. A leg is stroked tile by tile, each tile's stretch from the midpoint it shares with the
-  tile before to the one it shares with the tile after, so its colour steps at tile edges exactly
-  where a road's does.
-- A leg's share is **not** added again at its own **end** on a road whose routed flow already names
-  it: a rail or sea link's routed share lies on its two end tiles (a station's points run point to
-  point), so there the road's figure already holds the leg's traffic, and adding it would count one
-  request twice.
-- The hover card names both networks (*road + rail, granted G*; *Road + rail, idle*), so the pair is
-  never read as one network's.
-- A rail line between two connected stations that the chain did not join by is still a leg —
-  **connected, idle**.
-
-**Reach is kept apart from traffic** (Ben, 2026-10-25: *"an unused road between them reads 0,0"*).
-Each link cell of the player's chain is in one of three states, and only the first is on the ramp:
-
-- **Carrying** — a routed request crosses it: the ramp, two numbers.
-- **Connected, idle** — on the chain, nothing routed across it. For a road: a connected source of
-  the nation reaches the tile (`lp_route_to`'s `reached` — the same qualifying-source test routing
-  runs). For a leg: it is one of the chain's links. Drawn in a pale **steel** `(204, 214, 230)`, one
-  number (what reaches it), and the hover card says *Connected, idle*.
-- **Not tied to the capital** — a road of the nation no connected source reaches. A dull **umber**
-  `(118, 104, 92)`, darker than the plain canvas's sand, no number; the card says why (*Not tied to
-  the capital* or *No source reaches here*).
-
-The key carries both off-ramp states as swatches under the ramp.
-
-**The hover card** over the player's own ground shows the same pair stacked — *Supplied N
-LP/tick* over *Requested M LP/tick*; on a road *Available N LP/tick* over *Requested M
-LP/tick*, then *granted G* — then what the tile's buildings consumed, then the why:
-the network that reaches it best, its cost to the nearest source, and full reach or fade
-(`TOOLTIP.md` § Ground).
-
-**The marks** are that nation's **sources** — each running truck depot, railway station
-and port with the points it actually makes, upkeep folded in, read off the economy step's
-own resolve. **A city is not a source** (`LOGISTICS.md` § Logistic Points, "Cities make
-none"), nor is one on ground no nation holds, nor one on a neighbour's.
-
-**The key** carries the road ramp (red *0.5x* → yellow *1x* → green *2x+*, captioned "supplied /
-requested"),
-the source ring drawn exactly as the map draws it beside the largest source's rate, and the
-nation's arithmetic, absolute: what its connected sources **generated** this tick and how
-many; what its buildings **consumed** — production's grants, the units' supply grants and what
-shipments drew — with what is left **unused**; and what production **needs** at its run,
-whatever reaches it. A nation with no connected source still shows its ramp and its
-arithmetic, with *No connected source here*, so "generated 0 against a need" reads as the
-shortfall it is. A seat with no nation says so instead. No tagline — the lens is named for
-what it shows.
-
-**Why the road and not the ground.** The ground tint answered *how many points reach here*,
-which the numbers already say exactly; it buried the network under a wash. The question a
-player acts on is **where the network is short** — which road is asked to carry more than
-its chain delivers — and that is a property of the road and the requests routed along it,
-not of the tile alone. A request is drawn back along the same per-source fields the resolver
-routed it on, so the colour and the economy cannot disagree about which road carried it.
-
-**What the field used to be.** The lens first shaded the *reach cost* — the weighted
-distance to the nearest supply anchor — because a per-tile points figure could not vary
-while every anchor made the same authored rate; BL-1309 ended that condition, the lens then
-shaded the absolute points reaching each tile, and the ground tint has now retired outright
-(above). `tools/verify/throughput_field_census.cpp` remains the record of the reach-cost
-ramp's measurement.
-
-**Rung.** Planetary only — sources, roads and requests are per-tile. Guarded behind
+**Rung.** Planetary only — depots, stations and roads are per-tile. Guarded behind
 `overlay_mode::throughput` in [`body_surface_canvas.cpp`](../../src/ui/body_surface_canvas.cpp).
 The drawn road network is this lens's at every rung (RENDERING.md § Roads and sea lanes).
 **A Rail / Road toggle in the key** (Ben, 2026-11-22: *"a toggleable 'Rail / Road' option, so it's
@@ -1098,52 +974,43 @@ easier to see railways"*). Under the key's title a three-way toggle — **Both �
 every arming of the lens opens on **Both**. It is a toggle: pressing the active Rail or Road returns
 to Both.
 
-- **Both** is the lens as this section describes it, a tile carrying two networks summed.
-- **Rail** shows only the rail legs and their track and the railway stations' rings; **Road** only
-  the roads, the truck depots' rings and the units' off-road dashes.
-- **Sea legs and ports show in every view.**
-- **Each view carries its own network's figures**, not the summed tile: under Rail a track tile's
-  pair is the rail legs' own, and under Road a road tile's pair is its routed flow alone. "One colour
-  per tile, both networks added together" is the Both view's rule.
-- Only the highlight, the numbers and the rings filter; the painted ground is the same in every view,
-  and the key's arithmetic stays the nation's whole.
+- **Both** is the lens as this section describes it.
+- **Rail** shows only the track and the railway stations' rings; **Road** only the roads, the truck
+  depots' rings and the units' off-road dashes.
+- **Sea lanes and ports show in every view.**
+- Only the highlight and the rings filter; the painted ground is the same in every view.
 
 **The highlight rides the paint** (Ben, 2026-11-22: *"keep the drawn road, but make sure to paint
 the logistics highlighted roads directly on top of drawn roads, with the same deviations"*). The
-painted roads, rail beds and lane wakes stay on the ground under this lens. Each link of the
-player's chain is stroked **on top of its own paint, along the same path** — the crossing points,
-the bows round hills and clusters, the spurs to a forecourt — because the stroke reads the route
-pieces the bake painted (RENDERING.md § Roads and sea lanes, "The Logistics lens paints on the
+painted roads, rail beds and lane wakes stay on the ground under this lens. Each covered road of
+the player's nation is stroked **on top of its own paint, along the same path** — the crossing
+points, the bows round hills and clusters, the spurs to a forecourt — because the stroke reads the
+route pieces the bake painted (RENDERING.md § Roads and sea lanes, "The Logistics lens paints on the
 painted road", owns the mechanism). One path source, so no road is seen twice and arming the lens
-re-bakes nothing. A road, line or lane off the player's chain shows its paint only. The capital
-star shows under this lens (PLANETARY.md § The capital star).
+re-bakes nothing. A road, line or lane the lens does not colour shows its paint only.
 
 **Colour.**
 
-- **Link carrying traffic:** red `(226, 72, 58)` at `t = 0` → yellow `(236, 206, 60)` at
-  `t = 0.5` → green `(84, 214, 104)` at `t = 1`, on `t = (log2(supplied / requested) + 1) / 2`,
-  clamped to [0, 1]; a road keeps its tier's alpha.
-- **Connected, idle:** steel `(204, 214, 230)`. **Not tied to the capital:** umber `(118, 104, 92)`.
+- **Covered road:** a green ramp, deeper for a larger summed bonus; a road keeps its tier's alpha.
+  The stops are open (above).
 - **Rail track** (every track tile; the lens draws it): ballast `(92, 86, 80)`.
-- **Source:** a **ring** on the source tile, its thickness carrying that source's share of
-  the body's largest, in a hot near-white cyan over a dark backing. A ring rather than a disc
-  because every source tile already carries a structure — a filled mark is hidden by it.
+- **Station:** a **ring** on the depot, station or port tile, in a hot near-white cyan over a dark
+  backing. A ring rather than a disc because every station tile already carries a structure — a
+  filled mark is hidden by it.
 
-**Fogs.** The road colour and the numbers follow the road and marker conventions: the
-survey mask owns them; the source ring is as public as the structure beside it.
+**Fogs.** The road colour follows the road and marker conventions: the survey mask owns it; the
+station ring is as public as the structure beside it.
 
 **Glyph / access.** On the Planetary strip with its own glyph (`icons::throughput`, a truck).
 
-**Determinism.** Everything the lens shows is rebuilt from the tick's own resolve by
-`update_body_throughput` (`body_surface_canvas.hpp`) — non-const, for the same reason
-`update_body_vision` is: the draw holds a `const world&` and must not be what populates a
-cache. The routed flow (`lp_route_flow`) is a pure read summed in ascending building id,
-held across frames only until the tick, the buildings or the network move. Nothing is
-persisted and the simulation reads none of it.
+**Determinism.** Everything the lens shows is rebuilt by `update_body_throughput`
+(`body_surface_canvas.hpp`) — non-const, for the same reason `update_body_vision` is: the draw holds
+a `const world&` and must not be what populates a cache. Coverage is a pure read of the standing
+depots and the road network, summed in ascending building id, held across frames only until the
+buildings or the network move. Nothing is persisted and the simulation reads none of it.
 
 **Interaction notes.** Planetary-only, single-select, no selector. Verified by
-`scripts/verify/logistics_lens.lua` and `scripts/verify/logistics_chain.lua` (the chain's links,
-reach apart from traffic, the highlight on the paint and the capital star).
+`scripts/verify/logistics_lens.lua` and `scripts/verify/logistics_chain.lua`.
 
 ## Placement-suitability surface *(not a strip lens)*
 
@@ -1195,9 +1062,9 @@ a ledger row does.
 - **A site** — the player's own ground, and the Build door would accept the chosen building there:
   `placement_rules::can_place_in_world` with the player's actor, the recipe's air, and the treasury
   against `construction_capex`. Composited 30 % toward `palette::site_valid` (green).
-- **A site with no Logistic Points operating** — a site whose routed cover is zero
-  (`lp_route_to(...).cover == 0`: no source reaches it, or one does and is not tied to the capital).
-  Composited 40 % toward `palette::site_no_logistics` (amber), and, where the tile is drawn at 8 px
+- **A site no truck depot or station covers** — a site that would pay its whole transport cost,
+  uncut (`LOGISTICS.md` § Logistic Points; a delegated reading of Ben's 2026-12-06 ruling, which
+  retired the routed cover this class once read). Composited 40 % toward `palette::site_no_logistics` (amber), and, where the tile is drawn at 8 px
   radius or more, the **no-logistics flag** (`icons::no_logistics`, the struck truck) at its centre,
   so colour is never the only channel. Below that size the wash carries it alone.
 - **Everything else** — not the player's ground, or the door would refuse it there (including a

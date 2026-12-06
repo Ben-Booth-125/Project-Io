@@ -39,6 +39,15 @@ Price volatility and trade margins increase with tier. Raw materials are abundan
 
 Ambient and habitability resources exist at the edges of the market. They are worth producing and trading, but rarely the primary profit driver. Their value is to ensure every tile is economically meaningful in some way and that population welfare has a supply chain behind it.
 
+### Haul weight (Ben, 2026-12-06)
+
+**Every good carries a haul weight**, the multiplier on its Logistic Point bill per unit moved
+(`LOGISTICS.md` § Logistic Points, *The bill*). Bulk goods are heavy — ore, coal, stone and grain
+pay the most per tile — and value-dense goods light, so hauling costs what it would in the world
+and a high-volume extraction site feels its distance to market. Goods are rebalanced against it.
+
+Open: each good's haul weight.
+
 ### Origin — what put it in the ground
 
 The tiers and tracks above both group resources by **what they are for**. Neither answers the

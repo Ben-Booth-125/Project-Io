@@ -2,8 +2,8 @@
 
 > **Settles:** what it costs to cross a tile and which path is taken · how far a placement may
 > reach · where roads come from and who may extend them · how physical scale becomes travel
-> time and how long a leg takes · what can cut a route · what caps how much may be in motion at
-> once.
+> time and how long a leg takes · what can cut a route · what it costs to move a building's cargo
+> to and from its market centre, and what cuts that cost.
 > **Not here:** what ships and who decides — the trade (TRADE) · the convoy itself — its cargo,
 > cost and arrival (SUPPLY) · what the cargo is worth at either end (MARKETS) · what the ground is
 > made of (TILES).
@@ -57,9 +57,10 @@ the map is not automatically sitable. Placement stops being a lookup.
 **What it opens:** distant markets (arbitrage is *source price + haulage < destination price*),
 distant deposits, and — under the one-network ruling — the ability to put an army anywhere at all.
 
-**What it caps you at:** reach says *can this be reached*; **Logistic Points** say *how much can
-move*. Reach is the door; throughput is the ceiling that makes the chain continue rather than
-plateau.
+**What it charges you:** reach says *can this be reached*; **Logistic Points** say *what moving
+it costs*. Every cargo between a building and its market centre pays a bill that grows with
+distance, and depots and stations cut it (Ben, 2026-12-06). Reach is the door; the haul bill is
+the slope that makes the chain continue rather than plateau.
 
 ---
 
@@ -191,8 +192,9 @@ whole while placement stays honest about the road.
 
 **The leg is three a step, times the ground it crosses (Ben, 2026-10-23, NR-1050).** Each step costs
 **3.0 × the tile's own traversal weight**, so open water and mountain push a market's edge back as
-they lengthen every other walk. The leg prices **market attraction only**: it moves no Logistic
-Points. Off the networks, points supply **units** alone (§ Logistic Points).
+they lengthen every other walk. **The same walk is a building's effective distance to its market
+centre (Ben, 2026-12-06):** a tile needs no road to produce, and a road only shortens the haul, by
+its tier, so the Logistic Point bill reads this distance (§ Logistic Points).
 
 ### 4. Roads — an edge between two tiles, generated then extended by hand
 
@@ -243,7 +245,7 @@ stored. Should movement itself ever go six-ways, this paragraph is what changes,
 
 **What the ladder means now.** A tier is a property of a crossing, so *"this tile has a Highway"* is
 no longer a thing the world can say. Every reading that used to count roaded **tiles** — the
-Logistic Point pool, network upkeep, the reach field, the interdiction surfaces — counts roaded
+Logistic Point haul distance, network upkeep, the reach field, the interdiction surfaces — counts roaded
 **edges**, each edge once: a traversal from either side finds the same tier, so a count that walked
 both tiles of every edge would double it.
 
@@ -293,10 +295,11 @@ the rule would have refused. The alternative — exempting what generation laid 
 opening world the one place the rule does not hold.
 
 **A site's road joins its own nation's network, before the sources are seeded (Ben, 2026-10-24).**
-Logistic Points travel only along roaded edges (§ Logistic Points), so a road that touches a site
-serves it only if it belongs to the network the nation's points are laid out on: the road
-component, over the nation's own ground and the bridges its roads carry, that holds its capital.
-Generation joins each site to the nearest land tile of that component by a Track laid over the
+The join was laid so a site sat on the road component, over the nation's own ground and the
+bridges its roads carry, that holds its capital. Open: whether generation still joins every site
+to its capital's component, now that a road shortens a haul to the market centre rather than
+carrying points from the capital (Ben, 2026-12-06; § Logistic Points, *What generation must
+provide*). Generation joins each site to the nearest land tile of that component by a Track laid over the
 nation's own ground — never across a neighbour's tiles, and reusing the roads that already shorten
 the way. Water is crossed only as a bridge within the bridge cap, landing on the nation's own land:
 a nation is one territory across a short strait (`../generation/NATION_GENERATION.md` § Pass 2e),
@@ -305,8 +308,8 @@ already roaded but stranded on a fragment the capital's network does not reach i
 way. The join runs after the last stamper and before the Logistic Point seeding, because the
 seeding covers only what a road reaches. A site with no such route to its capital — ground open
 sea, a strait wider than the cap, or a neighbour cuts off — is counted, not forced: it keeps the nearest-road rule
-above, and the seeding's port link (§ Logistic Points, *Every overseas building group gets a port
-link*) or a later road serves it.
+above, and a port link from the seeding (§ Logistic Points, *What generation must provide*) or a
+later road serves it.
 
 **Pathfinding is unchanged in shape.** A* still walks 4-cardinal neighbours over the body grid and
 still derives the hex side of each step (`hex_side_for_offset`), the two diagonal sides the
@@ -631,8 +634,7 @@ land at one end, the lower seat tile is its seat.
 **Every port lays lanes (Ben, 2026-10-25: "when a new port is built, it should be able to spawn
 new sea lanes … new ports form connections as sea lanes to each other port within 50 tiles").** The
 colonial record is not the only writer of a lane. A standing port is joined by a lane to **every other
-standing port within fifty water tiles** — a port's full-strength reach (§ Logistic Points) is the
-limit, so a port lays no lane to a port it could not reach at full strength. The fifty is measured
+standing port within fifty water tiles**, and to no port further off. The fifty is measured
 as the port's own water distance — the walk a port's reach was measured by before lanes carried it:
 from the port tile onto water, across any water on all six hex sides, a landing on the far shore,
 one per step — never as a straight line, so a headland between two ports is walked round. Each pair
@@ -653,10 +655,8 @@ is unchanged; only a port lays a lane on a lake. A pair no water joins lays noth
 
 - **Who is joined: every port, whoever holds it** (a delegated reading, 2026-10-25). The rule says
   "each other port", and a lane is geography — water a convoy can follow, read by every traveller
-  through § 1 — so it joins a nation's port to a neighbour's as readily as to its own. What a lane
-  does *not* do is put a foreign port on anyone's chain: Logistic Points still flow only along the
-  chain to one nation's own capital (§ How a tile's points get to it), and a source counts there only
-  on its own nation's ground.
+  through § 1 — so it joins a nation's port to a neighbour's as readily as to its own. A haul
+  across it is billed as any port route is (§ Logistic Points, *Rail: a hub at each end*).
 - **When.** A port standing at the fold lays its lanes as the Logistic Point seeding opens, every
   port in ascending id and each pair once, lower id first; a port the seeding lands (a bridge, a port
   link) lays its lanes as it is placed. In play, a port lays its lanes **the day it completes**.
@@ -673,15 +673,14 @@ roads do not (§ 4a), but the sea is not a roadbed.
 ### 4c. Railways — a network of its own, entered at stations (Ben, 2026-10-13)
 
 A railway is **not a road rung**. It is a network of its own: track laid tile to tile, and goods
-**board and leave only at a station**. A haul by rail is three legs — road (or ground) to the
-nearest station, rail between stations, road from the far station — and the rail leg is priced far
-below any road. A line with no station touching it carries nothing; a station with no line is a
-building that moves nothing.
+**board and leave only at a station**. **A station is a hub (Ben, 2026-12-06):** a route runs
+road → station → rail → station → road, and the rail leg is priced far below any road
+(§ Logistic Points, *Rail: a hub at each end*). A line with
+no station touching it carries nothing; a station with no line is a building that moves nothing.
 
 - **The price** of a rail leg is set **by measurement against the haulage readings**: cheap enough
-  that long land hauls shift onto rail where a line serves them, not so cheap that every short haul
-  detours to a station. Short hauls stay on the road because the two station legs cost them more
-  than the rail saves.
+  that long land hauls shift onto rail where a line serves them. Rail's cut on the Logistic Point
+  bill is § Logistic Points'.
 - **Stations** are tile buildings (`PRODUCTION.md` § Infrastructure buildings): on a city tile
   touching a rail line, zero staff, a build cost and upkeep — the port's shape on land.
 - **Ownership:** track and stations are the nation's, like every building on its ground, in a
@@ -820,479 +819,162 @@ prototype, by design (`TECH_FOUNDATIONS.md` § Prototype scope).
 
 ## Logistic Points
 
-**Trade capacity is raised so goods move between markets (Ben, 2026-10-14).** Measured: most
-processors that starve have their input on another market's shelf on the same body, refused by the
-Logistic Point cap, and some Marketplaces earn no trade points because their upkeep goes unpaid.
-Capacity rises, and a Marketplace's upkeep is met, so the trade the economy needs can flow.
+**Logistic Points are a cost, not a capacity (Ben, 2026-12-06, the design form).** Moving cargo
+between a building and its market centre costs credits, and that bill is what Logistic Points now
+name. Nothing is rationed: a building that can pay its bill produces in full, and a far one pays
+more than a near one. The ruling replaces three standing ones: the per-nation pool of points made
+by depots and consumed by production (2026-10-14); every chain anchored at the capital
+(2026-10-21); and *"distance orders the queue, never raises the bill"* (the old constraint 3).
 
-### One pool, made by buildings, consumed by production (Ben, 2026-10-14) — supersedes the bifold split below
+### The bill
 
-The player is a nation, so Logistic Points are **one resource held by each nation** — not split
-into passive and active. What follows replaces the bifold model, the city generation and the
-"ambient vs owned" table below; that text stands as history.
+- **Currency: credits, and a sink.** The bill is paid out of the economy, to nobody. It is the
+  owner's: every building is its nation's, so the nation's treasury pays.
+- **Basis: cargo quantity, weighted by the good.** Every good carries a **haul weight**: bulk
+  goods are heavy to move and value-dense goods light, so a ton of ore pays more per tile than a
+  crate of electronics.
+- **What pays:** a building's **outputs** moving from its tile to its market centre, and its
+  **inputs** moving from the centre to it.
+- **The shape:** an upfront **loading/unloading** cost, plus a **transport** cost **linear in
+  effective distance** to the market centre, at a small rate.
 
-- **Made only by buildings, each on its own network.** A **truck depot** makes points carried
-  along **roads** (further on higher road tiers); a **railway station** along **rail**; a **port**
-  over **sea**. Cities make none. Any nation may build them, on its own ground (Ben, 2026-10-23).
-- **Reach fades with distance, and a better road reaches further (Ben, 2026-10-16).** A source's
-  points reach **full strength** out to a threshold along its own network and then **fade to zero at
-  double that distance**, so a nation needs several sources to cover its ground. The threshold is
-  the **road tier's**, which is what makes an upgrade worth paying for: **Track 6 tiles, Road 8,
-  Highway 10** at full strength, nothing left by 12, 16 and 20. **The network is the roads and the
-  rail (Ben, 2026-10-24):** a depot's points travel only along roaded edges and never step off them,
-  so no tile a road or a line does not lead to is reached. Off the networks, only units are
-  supplied (NR-1050).
-- **A port stretches fifty tiles over water (Ben, 2026-10-21).** A port's points reach **full
-  strength across 50 water tiles** and fade to zero at double, 100 — the road's rule, at sea's
-  scale. Water is where points travel furthest: a port carries the chain to a coast a road could
-  never reach, which is what lets an island nation's network be one network. **Points ride the
-  lanes (Ben, 2026-10-25: the network is the roads and the rail, and every port lays a lane to every
-  port within fifty — § 4b).** A port's points travel only along **lanes** — on the sea, and on a
-  lake where ports lay one (Ben, 2026-10-25, NR-1061) — from the port tile
-  onto a lane beside it, along laned water a tile at a time (all six hex sides, one per step), and
-  they **land only on a port tile** where a lane ends beside it — the coastal road that port stands
-  on. The fifty and the hundred are counted along the lanes. Open water no lane crosses carries
-  nothing, and a coast with no port on it is not landed on, so a port's points reach another port
-  and nothing else at sea; the ground behind each port is the depots'. Because every pair of ports
-  within fifty is laned, a port still reaches every port it reached across open water, at about the
-  same distance. The port itself remains the landing: a port joins the chain through a connected
-  depot whose road reach covers its tile, or through a connected port its lanes land on. *Delegated
-  reading (2026-10-25) of the two rulings together:* points live on network tiles, and on the
-  water the lane is the network tile, so the port's reach is the lane network rather than the any-water
-  walk it replaces. Superseded: the any-water walk that landed on every shore (BL-1396, Ben
-  2026-10-21); a port still covers a lake (NR-1061), now by the lanes it lays over it. It survives only as the **measure** of the fifty that decides
-  which ports are laned, and of the reach generation's port link reads.
-- **Rail reaches twenty tiles and supplies only what it connects to (Ben, 2026-10-16).** A station's
-  points carry **20 tiles** along the line at full strength and fade to zero at double, **40** — the
-  road's rule (Ben, 2026-10-23, NR-1056) — and they are delivered at **the tile the line connects
-  to** — never to the country the line passes through. So rail is a link between places rather than
-  a blanket over ground, which is what makes it the **inter-market** carrier, and it is the same rule
-  goods already obey: they board and leave only at stations (§ 4c).
-- **Production consumes them.** A producing building needs Logistic Points to produce and uses them
-  up each tick; short of its need it produces **in proportion** (half the points, half the output).
-- **The nation's pool serves its own buildings only.** Every building on a nation's ground is that
-  nation's (Ben, 2026-10-23), so it draws on **that nation's** pool, and every source on its ground
-  adds to it once it is connected to the capital (§ How a tile's points get to it). **The share
-  rule has no classes:** the state / champion / other-firms split retires with the corporations
-  (Ben, 2026-10-23), so there is nothing to share points among. The share is mechanical, never a
-  scored choice: every claim is met while points suffice, and when they fall short every claim is
-  **one queue**, served in the routed order of § How a tile's points get to it (Ben, 2026-10-20).
-- **A source's points dim with its upkeep (Ben, 2026-10-14).** A depot, station or port makes points in
-  proportion to the upkeep goods it actually receives — half its stone, half its points — never
-  zeroed by a shortfall.
-- **Trade points stay separate** (`TRADE.md`): how much an owner can ship, beside the capacity to
-  move and produce.
+```
+bill             = quantity × haul_weight × (loading + rate × effective_distance × transport_factor)
+transport_factor = the weakest link's max(0.25, 1 / (1 + sum of efficiency bonuses))
+```
 
-#### Where generation puts the sources — the capital is the peak (Ben, 2026-10-18)
+**Hauling must cost what it costs in the world (Ben, 2026-12-06).** Goods are rebalanced so the
+bill is realistic: high-volume buildings — bulk extraction such as ore, coal, stone and grain — pay
+a larger bill than a works whose cargo is small and dear. The haul weight is how; the rebalance is
+part of the cost model's delivery, and `RESOURCES.md` carries the weight per good.
 
-**A nation's logistics field peaks at its capital and thins outward, and buildings further out are
-what extend it.** Generation seeds the sources hierarchically rather than evenly: the strongest
-source stands at the **capital**, lesser ones at the nation's other **market centres**, and the
-periphery is left uncovered on purpose — ground a player or a rival covers later by building a depot,
-a station or a port where it is wanted. The field is therefore a slope away from the capital, not a
-blanket, and an outlying depot reads as a deliberate reach into thin ground.
+Open: the loading cost and the per-tile rate, as numbers.
+Open: each good's haul weight.
+Open: whether upkeep goods and construction materials bought on the shelf pay the bill as inputs.
+Open: what happens to a building whose nation cannot pay its bill this tick.
 
-**Logistics serves the armies from generation (Ben, 2026-10-29).** The seeding counts every
-garrison post standing as it runs — the capital's and each border post facing a neighbour — as a
-request beside the producing buildings, so the sources it stands reach those posts within the 8-tile
-off-road draw (§ A unit draws off the road). A major's fixed army is posted after the seeding, by the
-same post rules but not always on the same tiles, so the seeding's service does not bind where that
-army stands. At the handoff each garrison is posted where the network feeds it whole (`../military/MILITARY.md` § Nation garrisons), so a post the chain reaches
-only at its fade gives way to the nearest ground it reaches in full. A nation opens with its army fed;
-where it marches next is the player's to supply.
+### The owning market: any nation's, nearer by road
 
-Three things follow, and each is a check rather than a preference:
+**A producing tile is served by a market centre of any nation (Ben, 2026-12-06).** Ben: *"Any
+nation. Road tiles are not mandatory, instead they reduce distance to the centre (tiered)."* A tile
+needs no road to produce. Its **effective distance** is its walk to the centre: the network cost
+of § 1 where it is roaded, and the off-road leg of § 3b to the nearest roaded tile where it is not.
+A road shortens that walk by its tier, so a better road is a smaller bill.
 
-- **Every capital holds a source.** A nation whose capital makes no points has no centre for its
-  chain to be anchored to (§ How a tile's points get to it), so a capital with no source is a
-  generation defect, not a poor nation. **The capital's source runs free (Ben, 2026-10-29,
-  overturning the 2026-10-22 dark exception):** the one source standing on a nation's capital carries
-  no upkeep bill and the funding gate never idles it, so a capital is never dark however poor its
-  nation. Every other source, a second depot stacked on the capital included, is billed as before.
-  It counts toward the capital tile's stack cap like any building (`PRODUCTION.md`, Ben,
-  2026-11-05), so what generation lays before it leaves it room.
-- **The capital is the peak of its own nation's field.** No other tile of that nation may hold more
-  points than its capital at generation. A later build may overtake it — that is the player's doing
-  and is allowed — but the world does not start that way.
-- **Ground is uncovered, and consumers are not.** A nation's ground is mostly outside any source's
-  reach at the start; what must be covered is what **consumes** points. Uncovered ground is the
-  room the logistics game is played in, so a sweep reporting most ground uncovered is reporting the
-  intended world.
+Open: how a tile picks among several market centres. Nearest by effective distance is the obvious
+reading; `MARKETS.md` § Catchment is an attraction (cost over pull, own nation ×1.2) is the
+standing rule for which market a tile clears in.
+Open: the road-tier distance factors — whether § 1's `1 / (1 + 0.5 × tier)` is the factor, or the
+bill takes a ladder of its own.
 
-**Read under routing, the peak is the capital's full cover (decided 2026-10-22, NR-1063).** A
-tile's points arrive as a share of its request, and that share is at most all of it (§ How a tile's
-points get to it), so no tile can hold more than a capital its sources reach at full strength. The
-second check is therefore that every capital is covered at full strength, which a source standing
-on it guarantees.
+### Depots cover roads; the weakest link sets the cut
 
-**The order generation seeds in (BL-1367).** First a source on every capital, the nation's — a
-minor's too (Ben, 2026-10-22; `../politics/NATIONS.md` § What a nation owns); then
-each of the nation's other market centres, covered at full strength by the chain laid out from the
-capital; then the consumers. A centre is the anchor every shipment leaving its market draws at, so
-an uncovered centre is a market that cannot trade. A source must also be paid for, from the
-nation's treasury, nodes first (`../generation/NATION_GENERATION.md` § Pass 7, "No capital starts
-dark"). The firms that once topped a short nation's node bill up retire (Ben, 2026-10-23), but
-what they held is now the nation's: every building and balance on its ground is its own, so the
-opening node bill is paid from that whole treasury, and "no capital starts dark" stands. The
-capital's own source carries no bill and the funding gate never idles it (above, "The capital's
-source runs free"), so no capital is dark however short its treasury. The coverage census (`lp_coverage_census`) checks the three
-rules on every curated seed, reads them through the funding gate, reports dark capitals, and fails
-when a capital holds no source or a consumer is uncovered for a reason the seeding did not count.
+**A truck depot covers the road tiles within 6 of it along the road (Ben, 2026-12-06).** The
+radius is flat — 6, whatever the road tier — and measured along the road network, never across
+open ground. A truck depot (Ben's "truck station") adds **+50%** transport efficiency to every road
+tile it covers. Depots stand and stack **on road tiles**, not on the producing tile.
 
-**The chain is laid outward from the capital (BL-1356).** A depot covers a consumer only where it is
-connected to its nation's capital (§ How a tile's points get to it), so generation reaches an
-outlying consumer by laying depots outward: where one tile both carries the consumer at full
-strength and touches the chain, one depot there; otherwise a depot on the chain's edge nearest the
-consumer, joining the chain and carrying it closer, until the consumer is covered. The chain is
-steered by the walk over the nation's own dry ground, not by straight-line distance, so it never
-heads for ground it could not reach. Ground near on the grid can be far by road, and points travel
-only along roads: where that walk leads the chain onto a road that does not lead on to the
-consumer, the chain is steered by the road walk from the consumer instead, and it stops only where
-no tile it touches is any closer along the road either.
+**Each road tile carries the summed bonus of every depot that covers it.** Bonuses stack by adding,
+then dividing: the tile's transport factor is one over one plus the summed bonuses. Three depots
+covering a tile, +150%, leave 1 / 2.5; a stacked +200% leaves a third. **A floor holds:** no stack
+takes a tile's factor below **25%** of the base. The loading cost is never cut.
 
-**Ground cut off by water is bridged by sea (Ben, 2026-10-21).** Where a consumer's ground is
-cut off from the capital by water, generation lands a **port** on that ground's coast where the
-chain's sea reach covers it — from a connected port already in reach, or else from a new port on
-the capital's shore nearest the island by sea, with the road chain laid out to it first — and lays
-the road chain on from the island port. Each port it lands lays its lanes as it stands (§ 4b), so
-the two ports of a bridge are joined by a lane, and a bridge is placed only across water within a
-port's **full** reach of fifty: beyond that no lane is laid, and a port there would deliver nothing. A bridge is measured over water only — a route that would
-cross land between its ends is not a strait — and an island already bridged is a home shore for
-the next one out. One bridge per island serves every consumer on it. Where no water route within
-a port's reach joins the ground to the chain, the consumer is left uncovered and the seeding counts
-it rather than placing a source that would deliver nothing.
+**A route's cut is its weakest road tile's (Ben, 2026-12-06: "having a robust network is still
+important").** A producing tile's transport cost is set by the **least-covered** road tile on its
+route to the market centre, never by a sum or a mean along it. One uncovered stretch costs the
+whole haul its cut, so a network is worth exactly its thinnest link.
 
-**Every overseas building group gets a port link (Ben, 2026-10-25: "Generate port links for
-nations").** A nation's buildings on ground its capital's road network cannot reach — water wider
-than the bridge cap lies between — are joined to it by a **port link**: a port on each coast, joined
-by sea, and **each port roaded into the network on its own coast**. Points travel only along roads
-and rail, so a port no road reaches is a port no depot's points reach, and the link would carry
-nothing. The home port's road joins the capital's network (or, island-hopping, the network of an
-island linked before); the overseas port's road joins the network its buildings stand on. Both are
-laid the way a site's road is — a Track over the nation's own ground, a bridge only within the cap
-— and the shore tile chosen for each port is the one nearest the other coast by sea that such a
-road can reach. A building on the linked ground standing on a road fragment the port's road misses
-is joined to the port's network the same way. Through the link, those buildings draw Logistic
-Points from the capital's chain. The ports are the nation's own buildings on its own ground. The
-bridge cap is unchanged: the link is how a nation crosses water a bridge may not span. Ground with
-no coast, or no own-ground road to one, gets no link and is counted.
+**Each has several levels, and each is clearly worth building.** A depot or station is an
+investment that pays back in a smaller bill, never a gate the economy waits on.
 
-**Depots stack where the need warrants, the capital first (Ben, 2026-10-26: "allow multiple levels
-of logistics hubs from generation, especially at the capital").** Several truck depots may
-stand on one tile, each a source of its own adding its points to the pool; stacked depots share
-one field, so wherever routing carries one of them, the points of all of them pass. After the
-rules above have placed one source per place, generation reads the requests routed across the
-capital — what the Logistics lens reads as *requested* — against what the chain makes available
-there, and stands as many more depots on the capital as the shortfall takes, one per depot's points.
-It then does the same at each market centre already holding a connected depot. Two limits bind it,
-and neither is a target: the tile's **stack cap** (the non-extraction cap every building obeys —
-a city tile takes twelve), and the nation's **funding** — a stacked depot is stood only while the
-treasury still carries the nation's whole first-tick state bill with the depot added, so the funding
-gate funds the depot and idles nothing it funded before (nodes are paid first, so a depot the bill
-could not carry would idle a producer instead). A capital the treasury cannot stack is left with
-the depot it has.
+Open: how many levels a truck depot and a railway station each have, and each level's bonus.
+Open: whether a tile's off-road leg (§ 3b) counts as an uncovered link of its route.
 
-How many sources, at what tier, and how the lesser centres are ranked are **in-band calibration**:
-chosen against these three rules, logged, and re-measured by the coverage census rather than fixed
-here.
+### Rail: a hub at each end
 
-#### How a tile's points get to it (Ben, 2026-10-16)
+**A railway station is a hub (Ben, 2026-12-06).** A tile is road-connected to a market through
+**road → station → rail → station → road**: a road reaching the station at each end of a rail link
+gives the producing tile a road to both ends of it. Each length of a route is road or rail, never
+both at once.
 
-**Every tile asks for what it needs, and the answer is routed.** A tile's request is the sum of its
-buildings' needs. It is filled over **one path** — the best path from a source, never two paths at
-once — and a path is a connection along a network, land or sea.
+**Rail's cut applies on the rail leg.** A railway station adds **+400%**, so the rail leg's factor is
+a fifth of the base, held at the 25% floor. The road legs either side take the weakest-link rule
+above.
 
-**A tile must be connected to its nation's capital, not merely near a source.** A source that
-reaches the tile fills part of its request only if that source is itself connected **back to the
-capital** — so points arrive along a chain the capital anchors, and a depot dropped in isolation
-supplies nothing. This is what makes an outlying depot an *extension* of a network rather than an
-island. (Ben, 2026-10-21: "Logistics should centre on the capital for all." It replaces the
-market centre as the anchor; see the first of the four rules below.)
+**Trades pay the same bill, the market centre standing as the producing tile.** A trade's cargo
+leaving a centre pays as a building's output leaving its tile. There are **road trades** and **rail
+trades**; a rail trade runs between stations its two markets reach by road, the hub rule above.
 
-**Occupied ground is the occupier's network (Ben, 2026-11-28).** A tile taken at war is the
-occupier's for the war (`../military/MILITARY.md` § Occupation), so its roads join the occupier's
-chain back to its capital, a source captured there runs for the occupier, and a hub the occupier builds
-there extends the chain further. The rightful owner's points stop at the front: none of its sources
-reaches ground another nation holds.
+**Ports work like rail.** A port route needs a **port at both ends**, takes a **large** cut, and
+runs along the **sea lanes** that join them (§ 4b).
 
-**A request may be split across sources, in distance order.** Where the nearest source cannot fill
-it, the remainder comes from the next nearest that both reaches the tile and extends the chain, and
-so on. It supersedes the older "a draw lands on an anchor" rule in the superseded half below, which
-allowed exactly one.
+Open: whether a route takes the cheaper of road and rail by itself, or is chosen.
+Open: whether the two road legs of a rail route share one weakest link or take one each.
+Open: the port's cut, as a number.
+Open: whether a port is a hub as a railway station is — the reading that keeps `SUPPLY.md`'s land
+→ port → sea → port → land legs — or must stand at both markets.
+Open: whether a trade's bill replaces `SUPPLY.md` § Logistical cost (its per-mode rates, port
+handling and node discount) or is charged beside it. Charged beside it, distance would be billed
+twice.
 
-**The four mechanism rules (Ben, 2026-10-20, the routing form).** Owned by BL-1356 (routed
-requests) and BL-1361 (a shipment draws points).
+### A unit pays its haul from the nearest road
 
-- **Connected back means a chain to the capital (Ben, 2026-10-20 the chain; 2026-10-21 the
-  capital).** A source fills part of a tile's request only if it is **connected** to the capital
-  of the nation whose ground the tile is (`nation_component::capital_tile`): its own reach, on its
-  own network, touches the capital, or touches the tile of a source that is itself connected —
-  and so on outward. **A link counts in either direction (Ben, 2026-10-21, NR-1058):** a source
-  also joins when a connected source's reach touches *its* tile, so a station a connected road depot
-  covers is on the chain, though a station's own field holds only other stations.
-  Every nation's network centres on its capital, whatever market a tile
-  clears in. A depot dropped in isolation, touching neither the capital nor the chain, supplies
-  nothing; a depot that extends the chain extends the network. Ground whose nation has no capital
-  on this body has nothing to be connected back to here, so every source passes the test there.
-  *Two same-day readings were measured and replaced.* A **direct** rule (a source's own reach had
-  to touch the anchor) left about a quarter of generated consumers unreachable by any depot, and G1
-  fell from 96.0 to 71.2. A chain anchored at **the tile's market centre** still stranded about a
-  sixth, almost all of them (171 of 173) in markets centred on another nation's ground, where a
-  nation's own depots cannot stand. Generation lays depots outward along the chain to every consumer
-  it can reach (§ Where generation puts the sources).
-- **One nation pool, of CONNECTED sources; routing decides who qualifies and in what order.**
-  Points stay one stock per nation, and **only a source on the chain adds to it (Ben, 2026-10-21,
-  NR-1057)**: a depot with no chain back to the capital makes nothing anyone can draw, so it is
-  worthless until connected — what "supplies nothing" means, read strictly. Ground whose nation has
-  no capital on that body passes every source, as above. Routing does not give a source its own
-  budget; it decides **how much** of a request may
-  be granted and **when** the request is served. Every request is one queue: the share rule has no
-  classes (Ben, 2026-10-23).
-- **The fade caps a source's share, and the next source tops it up.** The qualifying sources
-  that reach a tile are taken nearest first; each can carry its reach × the request (full reach,
-  all of it; halfway down the fade, half), and the next one tops up the remainder, until the
-  request is covered or the sources run out. A tile's cap is therefore its qualifying reaches
-  summed, at most its whole request.
-- **After the units' supply, production claims before trade.** A unit's supply claims first
-  (NR-917, above); production is served next, in queue order; a shipment draws what production
-  left.
+**A unit pays the haul cost of its supplies from the nearest road (Ben, 2026-12-06).** Food,
+ammunition, and the recruits and equipment that refill it pay the bill by quantity, as any cargo
+does. **A unit may stand up to 6 tiles from a road** of its nation's network; beyond that it
+suffers supply shortages (`../military/MILITARY.md` § Carried supplies). The 6 replaces the
+8-tile off-road draw.
 
-**Distance orders the queue; it never raises the bill.** When a nation's points fall short of what
-its ground asks for, requests **inside the falloff range are served first**, then the ones beyond
-it. What a building draws does not grow with its distance: a far building costs the same points as a
-near one and simply waits behind it. This keeps the settled rule intact — *the draw is what moves,
-not how far*, distance priced in credits and only in credits (§ Three rules that are settled,
-constraint 3), the rule NR-620 measured at a 73% collapse in convoy traffic when a distance draw
-was tried.
+**Movement pays nothing.** A march is paid in days (`../military/MILITARY.md` § Marching).
 
-**A unit's supply draws on the pool, and claims first (Ben, 2026-10-28, overturning the
-2026-10-16 march draw).** Movement draws no points: a march is paid in days
-(`../military/MILITARY.md` § Marching). What draws is a unit's **supply** — food, ammunition, the
-weaponry lost to attrition and the recruits and equipment that refill it — requested once a month
-**from where the unit stands** and served by the routed cover of the closest road its network
-reaches — its own tile when it stands on the network, otherwise the paying road below — like any
-building's request. Guns, butter and freight still compete in one currency. **The supply draw claims before the
-others** — Ben's 2026-09-24 ruling (NR-917), kept with its original subject: the front is supplied,
-and the trade and the factories behind it wait. A campaign visibly starving its own industry is the
-intended, legible cost of keeping an army in the field.
+**Guns and butter compete in credits.** With nothing rationed, there is no queue for an army's
+supply to jump: the front and the factories behind it both pay, out of one treasury. A campaign
+that starves its industry now does so by draining that treasury.
 
-**A lane lands no points on a hostile port (Ben, 2026-11-05; `../military/MILITARY.md` § Sea, landings).** A nation's lane lands no points on a port held by a nation hostile to it, declared either way, so an army that has landed must take a port, and a port it occupies serves it as its own.
+**Occupied ground is the occupier's road (Ben, 2026-11-28).** A tile taken at war is the
+occupier's for the war (`../military/MILITARY.md` § Occupation), so its roads serve the occupier's
+units, and a depot it builds there cuts the occupier's bill.
 
-**A rig is supplied through its own port (Ben, 2026-11-10).** An offshore Oil Platform stands on
-shelf sea (`TILES.md` § Water kinds), where no road runs and no lane lands. **Ports are its only
-gateway.** Its request is **paid at a port**: the nearest standing port on its own nation's ground
-within **6 water tiles** of the rig, by the any-water walk (six sides, a landing on the shore ending
-it), ties to the lowest tile id. It is then routed there as that port tile's own request would be,
-so the rig gets the port tile's routed cover and waits in the queue at the port's distance. A port
-that is still building, decommissioned or closed is no gateway; nor is another nation's port, a
-friend's included. A rig with no own port in reach is **unsupplied**: its cover is 0 and it
-produces nothing. It is still **placeable**, as a land building on a road no source covers is; the
-Build door and the site reads show it uncovered (`lp_coverage_at`). The port is its gateway for
-**supply only**. A rig's output does not pass through the port: it clears in the market of the
-coast it lies off, its own tile's market (`PRODUCTION.md` § Extraction buildings). The Logistics
-lens draws a rig's flow at its supplying port, the tile cover is routed at.
+**A lane gives no route into a hostile port (Ben, 2026-11-05; `../military/MILITARY.md` § Sea,
+landings).** An army that has landed must take a port; a port it occupies serves it as its own.
 
-*Why six (in-band, 2026-11-10).* Six is the Track's full-strength reach on land, the shortest reach
-any source carries in full. A rig is a short service run from its port, not a voyage: fifty, a
-port's lane reach, would let one port feed a whole sea's shelf, and the port would stop being a
-decision. At six, a rig is a reason to build a port where the oil is.
+Open: whether a unit's haul is billed from the nearest road tile to the unit, or from its market
+centre to the unit by way of that road.
+Open: what now triggers a rival at war to lay stations behind its armies — the grant in
+`../ai/AI_OPPONENT.md` § 11 ("AI lays stations to feed its armies at war") was written for a unit
+short of full cover.
+Open: how an offshore rig is billed. The 2026-11-10 rule made its own port within 6 water tiles its
+only gateway, and that rule was written for cover it can no longer lack.
 
-**A unit draws off the road, up to 8 tiles from it (Ben, 2026-10-29).** A unit need not stand on
-the network to be supplied. Its request is **paid at the closest road** of its nation's network —
-the nearest tile within **8 tiles** of the unit that the network reaches, by steps over crossable
-land, ties to the lowest tile id — and is served by *that* tile's routed cover. The points are
-**spent per item resupplied**: the request is the quantity of goods the unit's resupply needs, as
-a shipment's draw is its cargo, so a full unit near a road draws little and a depleted one draws a
-lot. A unit more than 8 tiles from any road of its network draws nothing — it is past its roads,
-and unfed (`../military/MILITARY.md` § Carried supplies). The Logistics lens draws the off-road
-leg as a dashed line from that road tile to the unit (`../ui/LENSES.md` § Logistics lens).
+### The risk to measure
 
-**A rival at war lays stations behind its armies (Ben, 2026-11-28).** A non-player nation at war
-whose land army stands short of full cover on ground it holds — its own, or ground it occupies —
-lays the hub chain to it, by the rule every chain is laid by: as far as the build door admits
-each time, while its treasury holds that stretch's price, extending as those stations stand. So a
-push that takes ground is followed by the stations that keep it fed. The
-grant and its limits are `../ai/AI_OPPONENT.md` § 11, "AI lays stations to feed its armies at war".
+**Pricing distance once collapsed traffic.** NR-620 measured a 73% fall in convoy traffic when a
+distance draw was tried, while every golden held steady. The ruling prices distance anyway; the
+risk is **measured**, not a reason to refuse. The rate is small for this reason, and every cut
+reads the haulage measure against its baseline before and after (goldens cannot see trade).
 
-**A shipment draws points again (Ben, 2026-10-16).** The cap retired in BL-1309's cut is
-reinstated: a shipment draws **by cargo value**.
-**Points are drawn by value (Ben, 2026-11-07).** A shipment's draw is its cargo's authored base
-value — units times the good's base price at the market it leaves — over one constant, the value a
-point carries (`economy.trade.lp_value_per_point` in data). A unit draw charged a cartload of coal
-eight times the points of the same credits of steel, so the cap fell hardest on the bulk raws trade
-exists to move. The constant is set so the majors' summed shipment draw at the opening's fifth
-year, holding the cargo they shipped under the unit rule, is what that cargo drew by the unit
-(Ben, 2026-11-08). A unit's supplies still draw by quantity (above): this rule
-is the shipment's alone. Where there is no value to divide, the draw falls back to one point a
-unit: a good whose base price at the market it leaves is 0, and every good in a world whose
-constant is 0 or not authored.
-**A shipment pays where it leaves (Ben, 2026-11-07).** A shipment draws its Logistic Points at the
-market it leaves — its anchor, the source market's centre — and nowhere along the way; distance does
-not enter the draw. This replaces the 2026-10-23 reading (NR-1060) that a shipment paid the points
-of its route all the way to the market it trades with. What a market's logistics constrains is what
-can leave it: a market whose centre no source reaches ships nothing, however near its buyer. A
-trade is a standing route with nobody to tell, so it is never refused whole: its shipment sends
-what the anchor admits, exactly as `SUPPLY.md` § A shipment already rules.
+### Rules a cut keeps
 
-**Under routing, the anchor is a request like any other (decided 2026-10-22, NR-1062).** The
-anchor is the source market's **centre tile**. A shipment leaving it draws on the pool of the
-nation whose ground that tile is, from what the units' supply and production left there, and the centre's
-routed cover caps its share as it caps any tile's request: where the qualifying sources reach the
-centre at half strength, a cargo carries half. A centre on nobody's ground, or one no connected
-source reaches, admits nothing — the trade waits until a source is built there, which is what makes
-a market's logistics a constraint on its trading. There is no share class to draw on (the pool
-serves the nation's own buildings only, above). Space legs have no tile path and draw nothing.
-- Rail and stations: a nation builds them only on its own ground (§ 4c).
+1. **It is built with its consumer, in the same batch.** A bill computed and never paid — or paid and
+   never felt — is the write-only accumulator `military_points` was deleted for.
+2. **No inertness proof the sequencing cannot deliver.** A change to the bill moves every economy
+   reading; it is measured, not proved byte-identical.
+3. **A rival must be able to build the cut.** The rival scorer builds depots and stations as the
+   player does, so the bill is not an asymmetric tax.
+4. **One currency.** Credits; no reserved military share and no second budget.
+5. **Order-independent and deterministic.** The bill is a pure function of the tile, its market
+   centre, the network and the stations standing, summed in ascending building id.
+6. **Surfaced.** A bill nobody can see is a silent tax: the Logistics lens and the building's cards
+   show it.
 
-BL-596 (LP active march) and BL-597 (LP passive convoys) own the build, BL-606 (throughput lens; the Logistics lens)
-the surface — all 2026-08-24, replacing the purged BL-464 umbrella. Ben, 2026-08-18: *"Let's begin codifying Logistic Points
-in this sprint. It's an important layer for military and goods transport."* The reasoning below has
-survived two rulings and two rejected first cuts, and is recorded so the next cut starts from it.
+### What generation must provide
 
-### What it is
+A data contract, not a design. Generation hands play a world in which **every major nation's
+capital tile holds its market centre**, and the opening's **roads, depots and stations are laid for
+the bill** rather than for a pool anchored at the capital. The capital-peak seeding, the chain laid
+outward from the capital, the port links laid to carry points and the depots stacked against a
+shortfall were each laid to serve the pool; which the bill still wants is the delivery's to decide.
 
-**A per-tick RATE, not a stock** (Ben, ruling on NR-343, 2026-08-20). Regenerated throughput, used
-or wasted each tick, never banked; **what carries over is the goods it moved, never the points.**
-LP is the pipe; the tanks are separate.
-
-**And it is BIFOLD** (Ben, 2026-08-22, design register):
-
-> *"Let's go with city generation, but only because cities have to affect automatic trading. LP
-> should be bifold then, passive and active. Militaries can only use active LP, and what's more, it
-> should cost actual money to resolve LP usage."*
-
-| | **Passive LP** | **Active LP** |
-|---|---|---|
-| Serves | trade — every trade's shipment, manual or auto, capped where it leaves | movement a player or rival **directs** |
-| Drawn by | the goods a trade ships | **militaries draw active only** |
-| Owned? | ambient — the network's | **owned**, and not a rival's to use |
-
-**Cities generate it.** That answers two constraints at once: a node-generated rate is real from
-turn one because cities are generated in the hundreds, where no corp is seeded a depot; and a city is
-a spatial locus — LP is *"how much can move through HERE"*, never a per-corp haul allowance.
-
-**The split is what stops free-riding.** Ben, on whether rivals should build depots: *"the passive /
-active split explains how we would be unable to use rival active LP."* Ambient throughput serves
-everyone; directed throughput is yours. It also dissolves the asymmetry of a rival paying LP it
-cannot generate, since the half that serves trade is not owned by anybody.
-
-**Trade points are not Logistic Points (Ben, 2026-10-10).** Trade points are how much an *owner*
-can move, made by its Planetary Marketplaces and Ports (`TRADE.md`); passive LP is how much can move
-*through a place*. A shipment spends its owner's trade points and still pays Logistic Points at
-its source market's centre, on a leg within a body (`SUPPLY.md` § A shipment).
-Neither replaces the other.
-
-### Active use costs credits — and that is not a reversal of "a cap, not a price"
-
-> *"It should cost actual money to resolve LP usage. This can be in the form of moving units, or
-> supplying items."*
-
-The cap/price split holds. What changes is **which side of the game pays**. A convoy pays credits
-per unit-distance. An army in the field is **priced in credits by active LP** — so keeping an army
-supplied is not free, which was never a decision anyone made. Since 2026-10-28 the active draw is a
-unit's monthly supply at its tile, not its march (§ A unit's supply draws on the pool).
-
-So: **passive LP caps trade, which is already priced; active LP caps force, which this ruling
-prices.** Read that way it is a widening of the existing rule rather than an exception to it. The
-credit cost of active resolution is argued against BL-543's (value anchor) unit-cost anchor rather
-than guessed.
-
-Three consequences, all in Io's favour: a rate crosses no tick boundary, so it needs no `state_hash`
-entry and no serialisation; a stock that accumulates while never binding is the `military_points`
-failure with extra steps; and it removes the question of where LP lives between ticks, because it
-does not live between ticks.
-
-### Three rules that are settled
-
-**1. LP is a CAP, not a price.** The convoy already charges distance in credits. Adding LP as a
-second price would double-charge distance and move every economy golden. **Credits stay the price;
-LP decides whether the leg is admissible at all.** A draw measured in *distance* breaks this rule
-however it is dressed up — see constraint 3 for the settled formula, and NR-620 for what it cost
-to learn: a distance draw cut real convoy traffic by 73% while every golden held steady.
-
-**2. Adopt the node half; refuse the link half.** The reference system runs two currencies —
-throughput from nodes, and distance from links. **Io already owns the link half, twice over:**
-`road_traversal_multiplier` is distance-per-tile under another name, and `body_reach_field` is the
-free-distance envelope expressed as a cost field. Importing a second parallel distance budget is
-what BL-325 ruling 3 forbids outright.
-
-**3. It lands with its consumer, in the same batch.** Non-negotiable. `military_points` was deleted
-for being a write-only accumulator and five resources were deleted for the same reason. **A
-Logistic Point generated and never spent — or spent and never felt — is the identical defect with a
-new name.**
-
-### Seven constraints a cut must satisfy
-
-Each rejected an earlier cut. Two are structural.
-
-1. **Do not promise an inertness proof the sequencing cannot deliver.** Two-pass allocation
-   reorders float subtractions on a hashed field, so a "rate-zero, byte-identical" commit cannot
-   pass *at any rate*. The pattern BL-409 and BL-454 used does not transfer, and pretending it does
-   is how a golden gets blessed dishonestly.
-2. **LP must have a spatial locus.** A rate justified as *"how much can move through HERE"* and
-   then pooled per `(corp, body)` is a per-corp haul allowance — **the exact abstraction
-   `military_points` was deleted for.** Cities are the locus. A draw lands on an anchor at the
-   least traversal cost from its origin, with a fixed choice among exact ties (the lower anchor
-   tile id wherever the costs can tell them apart); one multi-source field per body answers that
-   for every tile at once, so the answer depends on the body's tiles and anchors and on nothing a
-   cache happens to hold.
-3. **Specify the LP cost formula before the allocation sort key**, which is a function of it. If
-   cost is proportional to distance, LP *is* haulage cost again; if flat, the sort degenerates.
-   **A shipment's draw is its cargo's base value over the value a point carries (Ben, 2026-11-07,
-   replacing the 2026-08-25 cargo-quantity rule).** **A unit's draw is its supplies' quantity (Ben,
-   2026-10-28, replacing "a march draw is its march points")** — the exchange rate kept as settled
-   for supplies (Ben, 2026-10-23, NR-1049). Freight is charged by what it is worth, so a cheap bulk
-   raw does not pay a dense product's points for the same credits.
-   **For a shipment, distance does not count (Ben, 2026-11-07):** it pays where it leaves
-   (§ A shipment draws points again), so the draw is decided by what the cargo is, never by how far
-   it goes.
-4. **The base allowance must not be the whole mechanic.** No corp is seeded a depot, so "your own
-   nodes decide how much you may move" is fictional; city generation is what makes the rate real.
-5. **A rival must be able to build the generator.** `corp_ai.cpp`'s scorer carries `place_road`
-   and a port / truck-depot build candidate (Ben, 2026-08-22: yes, and before LP lands; BL-599
-   (rival roads and depots) is the scorer's road/anchor item), so the rate is not an asymmetric tax
-   on rivals.
-6. **No reserved military share.** Two budgets means guns and butter stop competing, which is the
-   whole point of one rate.
-7. **No one-way ratchet.** A `supply_decay_permille` with zero recovery is a stock, not a rate.
-
-### The finding worth keeping above all the others
-
-> **Goods-vs-force priority is otherwise decided invisibly, by tick phase order.** Convoys claim
-> before armies on every code path. So *"the army goes unsupplied"* is an **inherited default nobody
-> chose** — not a design.
-
-LP is what makes that priority explicit, and it is the strongest argument for it.
-
-### Refusal, surface and determinism (Ben, 2026-08-22, design register)
-
-- **A leg over the cap fails — refused outright, and the player is told why.** A refused leg is
-  legible; a queued one is not. The cost is that LP reads as a wall, which is the honest trade.
-  **Surfacing is non-optional** — a refusal nobody sees is silent interdiction again.
-  **The rule covers COMMANDED legs (Ben, 2026-10-05, NR-969):** a leg somebody named for this
-  tick — a march, until movement stopped drawing points (Ben, 2026-10-28) — is refused whole and told. A trade is a standing route that ships every tick
-  on its own, with nobody to tell, so a whole refusal there would be exactly the silent
-  interdiction this rule forbids; its shipment sends what the anchor admits instead (`SUPPLY.md`
-  § A shipment).
-- **Throughput is a lens**, extending Reach. The Reach lens showed a binary field; throughput is
-  that field with a magnitude, so it was a small step from an existing surface rather than a new
-  one. The Reach lens itself is retired (Ben, 2026-12-03, NR-1300).
-  **It reads in absolute points (Ben, 2026-10-24)** and is named the **Logistics** lens: each
-  road of the nation coloured by what its chain could deliver there over the requests routed
-  through it, the supplied and requested points on every tile, and the nation's pool
-  generated beside what it consumed — never a share, and no ground tint (`docs/ui/LENSES.md`
-  § Logistics lens).
-- **Allocation under contention is order-independent** — a deterministic priority rule over a
-  sorted set, never first-come by iteration order.
-- **Active lands first (Ben, 2026-08-24, the Sprint 18 design form)** — the priced march is the
-  first consumer; passive convoy admissibility follows in the same sprint, each half landing with
-  its consumer (settled rule 3, applied per half). Rates for both halves are first-cut in the
-  landing items, argued against BL-543's (value anchor) unit-cost anchor and flagged for tuning
-  rather than ruled ahead (NR-600).
-- **Armies claim first (Ben, 2026-09-24, NR-917).** Within a tick an army's supply draws Logistic
-  Points before the trade pass does, so when an anchor is contended the front is supplied and the trade
-  waits. That is a chosen priority, not a phase-order accident: an army's supply is the more urgent
-  draw, and starving trade to feed a war is a legible cost a player can read and plan around.
 
 ---
 
@@ -1314,7 +996,8 @@ LP is what makes that priority explicit, and it is the strongest argument for it
 (stance and friendship, which are interdiction's two predicates), [`PRODUCTION.md`](PRODUCTION.md)
 (§ Logistics and transport capacity, which this document supersedes).
 
-**Owning items.** BL-596 / BL-597 (LP active march / passive convoys) — throughput; BL-606
+**Owning items.** BL-1842 (road to centre) — the owning market and the rail hub; BL-1843 (LP cost
+model) — Logistic Points as a bill. BL-596 / BL-597 (LP active march / passive convoys) — throughput; BL-606
 (throughput lens; the Logistics lens) — its lens. BL-458 (interdiction) — the cut network.
 BL-608 (sea port gate) — the sea endpoint gate (BL-188's archived coastal-trade prose is
 reference). BL-452 (convoy verbs) and BL-453 (convoys ledger) — the

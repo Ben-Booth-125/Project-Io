@@ -540,6 +540,88 @@
     "src/world/world_save.cpp"
    ],
    "design": "Ben, 2026-12-06: \"Let's change migration to just own nation. Also change it to monthly, it must've been left as quarterly as an error.\" POPULATION.md § Migration carries the ruling. WORK in run_population_migration (economy_system.cpp ~3795): (1) the flow runs between a nation's own centres on a body only - no inter-nation flow at any stance, no qualification transfer (a nation-grain fraction is unchanged by moves inside it); stateless centres neither send nor receive. (2) It runs every month: the quarterly gate (BL-1642) retires; a centre's sub-one-person monthly share is carried per centre to the next month (a persistent field, with its save/load path and a world_save_version bump), so the calendar rate is unchanged and small centres are not silenced. (3) Attractiveness reads the clearing wage of the centre's own province once BL-1745 (labour per province) lands; until then the (nation, body) wage. A world-mover: measure with market_viability, opening_parity and world_determinism; report movement, no re-pin without Ben."
+  },
+  {
+   "glyph": "○",
+   "sprint": 75,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-06",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (design form, 2026-12-06); filed by Claude",
+   "category": "Economy",
+   "status": "designed",
+   "priority": "A",
+   "authority_doc": "docs/economy/MARKETS.md",
+   "id": "BL-1841",
+   "short_name": "MARKETS_FOUND_AND_CLOSE",
+   "difficulty": 3,
+   "title": "Markets are founded and closed in play; a major capital always holds a market",
+   "files": [
+    "src/world/market_clearing.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/components.hpp",
+    "src/world/world_save.cpp"
+   ],
+   "design": "Ben, 2026-12-06 (design form): market centres are distributed; the economy no longer centralises at the capital. MARKETS.md § Markets are founded and closed and § Market centres and seeding carry the design. WORK: (1) a found-market verb: on a population centre of Town size or larger (scale 2+), priced in materials, for the player and (per the 2026-10-16 ruling) a rival nation; (2) a close-market verb that runs the gravity fold of § Market centres as a play verb, the closed catchment passing to the absorbing neighbour; (3) a major nation's capital always holds a market on its own tile, majors only, never folded by generation and never closable in play; (4) no extra force sets the count - the tradeoff (haul length vs shelf depth and price steadiness, double loading plus a trade leg between own markets) comes from the cost model. Open questions in MARKETS.md (closing's effect on shelf stock and trades, whose markets a nation may close, whether a rival closes - a new AI widening, raised not assumed) are Ben's before build. Verbs update docs/ai/ACTIONS.json. Save-format seam: a closed market's state must round-trip. A world-mover: measure market_viability and opening_parity; no re-pin without Ben."
+  },
+  {
+   "glyph": "○",
+   "sprint": 75,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-06",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1841"
+   ],
+   "author": "Ben (design form, 2026-12-06); filed by Claude",
+   "category": "Economy",
+   "status": "designed",
+   "priority": "A",
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "id": "BL-1842",
+   "short_name": "ROAD_TO_CENTRE",
+   "difficulty": 3,
+   "title": "Owning market: any nation's centre, distance reduced by road tier; rail stations and ports are hubs",
+   "files": [
+    "src/world/logistics.cpp",
+    "src/world/logistics.hpp",
+    "src/world/market_clearing.cpp",
+    "src/world/supply_system.cpp"
+   ],
+   "design": "Ben, 2026-12-06 (design form, amended same day): LOGISTICS.md § Logistic Points, 'The owning market' and 'Rail: a hub at each end', carry the design. WORK: (1) a producing tile is served by a market centre of ANY nation; roads are not required to produce - a road reduces the effective distance to the centre by its tier (network cost where roaded, the § 3b off-road leg where not); (2) effective distance is a per-tile read the cost model (the next item) bills; (3) a railway station is a hub: a tile reaches a market by road -> station -> rail -> station -> road, each length road or rail; a rail trade runs between stations its two markets reach by road; ports work like rail (a port at both ends, sea lanes between). Open in LOGISTICS.md and Ben's before build: how a tile picks among several centres (nearest by effective distance vs the standing catchment attraction), the road-tier distance factors, whether a route takes the cheaper of road and rail itself, whether a port is a hub. Retires the capital-anchored chain (2026-10-21) from the routing code. Determinism: a pure function of tiles, centres and the network."
+  },
+  {
+   "glyph": "○",
+   "sprint": 75,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-06",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1842"
+   ],
+   "author": "Ben (design form, 2026-12-06); filed by Claude",
+   "category": "Economy",
+   "status": "designed",
+   "priority": "A",
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "id": "BL-1843",
+   "short_name": "LP_COST_MODEL",
+   "difficulty": 5,
+   "title": "Logistic Points become a credit cost: weakest-link depot cover, rail cut, 25% floor, haul weights, 6-tile army supply, lens, generation",
+   "files": [
+    "src/world/logistic_points.cpp",
+    "src/world/logistic_points.hpp",
+    "src/world/economy_system.cpp",
+    "src/world/supply_system.cpp",
+    "src/ui/body_surface_canvas.cpp",
+    "src/world/finish_campaign_world.cpp",
+    "scripts/economy.lua"
+   ],
+   "design": "Ben, 2026-12-06 (design form, amended same day): LOGISTICS.md § Logistic Points carries the design; it replaces the per-nation capacity pool (2026-10-14), the capital anchor (2026-10-21) and constraint 3 (distance never raises the bill). WORK: (1) the bill, in credits, a sink, paid by the owning nation: quantity x haul_weight x (loading + rate x effective_distance x transport_factor), for a building's outputs to its market centre and inputs from it; trades pay it with the source centre standing as the producing tile; (2) a truck depot stands on a road tile and covers road tiles within 6 along the road with +50%; each road tile carries the summed bonus; factor = max(0.25, 1/(1+sum)); a route's cut is its WEAKEST covered road tile (Ben: \"having a robust network is still important\"); a railway station gives +400% on the rail leg; depots and stations have several levels; (3) per-good haul weights (bulk heavy: ore, coal, stone, grain) and the goods rebalance so hauling costs are realistic (RESOURCES.md § Haul weight); (4) army supply: a unit pays the haul of its supplies from the nearest road, and stands up to 6 tiles from a road before supply shortages (replaces 8); movement pays nothing; (5) the Logistics lens shows depot coverage on roads, greener for more (stacked) - LENSES.md § Logistics lens; (6) generation provides every major capital's market on its tile and an opening road/depot/station layout fitted to the bill (LOGISTICS.md § What generation must provide). Many Opens in LOGISTICS.md (loading cost, rate, haul weights, level values, port cut, whether the bill replaces SUPPLY.md's haul cost or is charged beside it, unpayable bills, rig billing, AI station-laying trigger) are Ben's before build. RISK to measure, not a reason to refuse: NR-620 saw convoy traffic fall 73% when distance was priced - read haulage_measure against its baseline before and after (goldens cannot see trade). Save-format and determinism seam; Full mode; world-mover: market_viability, opening_parity, world_determinism; no re-pin without Ben."
   }
  ]
 }
