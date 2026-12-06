@@ -3221,7 +3221,7 @@
     "src/world/economy_system.cpp",
     "tools/verify/market_viability.cpp"
    ],
-   "resolution": "Ben, 2026-12-06: A - siting reads the province pool. Written in POPULATION.md § the pool's rules; work filed as BL-1844 (siting reads province pool); re-read market_viability after it."
+   "resolution": "Ben, 2026-12-06, overturning his form answer A the same day: \"Accept, re-pin\" (option B - keep no crossing, accept the drop as the honest cost, re-pin G1 and G1t50). BL-1844 (siting reads province pool) cancelled; POPULATION.md now says the border's cost is accepted. The re-pin of market_viability's two floors (to 83.7 and 81.9) awaits Ben's direct confirmation in the sprint 75 session."
   }
  ]
 }
