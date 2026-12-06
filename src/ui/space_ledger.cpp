@@ -19,6 +19,7 @@
 #include "world/space_effects.hpp"  // BL-1815: the prospecting rate, read from the rule's dials
 #include "world/space_tech_keys.hpp"
 #include "world/stations.hpp"
+#include "core/sim_loop.hpp"        // the days in an econ tick: the countdown counts days
 #include "world/survey_system.hpp"  // BL-1798: survey_province_counts, the Prospecting view
 #include "world/province.hpp"       // BL-1836: province_display_name, the map's hover
 
@@ -957,6 +958,35 @@ void draw_station_grid(const world& w, entity_id nation, const space_station& st
                     kind = ait->second.module == k_no_station_module ? -1 : ait->second.module;
             d.kind  = kind;
             d.state = (b == nullptr || !d.held) ? "" : slot_state_of(*b, a);
+            // A module on its way, or refitting: the days until it works (Ben, 2026-12-06).
+            // In transit it works once it and the core are both in place; a refit at its
+            // done tick. Both land on an econ step, which fires every econ_tick_days, so
+            // the days left are the whole steps to go (the next one at the soonest)
+            // less the days the current one has run.
+            if (d.state == "not_ready" || d.state == "refitting")
+                if (const auto ait = w.space_assets.find(a); ait != w.space_assets.end())
+                {
+                    const space_asset& ma = ait->second;
+                    int ready = -1;
+                    if (d.state == "refitting")
+                        ready = ma.refit_done_tick;
+                    else
+                    {
+                        const auto cit = w.space_assets.find(st.id);
+                        const bool mod_moving  = ma.state == space_asset_state::in_transit;
+                        const bool core_moving = cit != w.space_assets.end()
+                                              && cit->second.state == space_asset_state::in_transit;
+                        if (mod_moving || core_moving)
+                            ready = std::max(mod_moving ? ma.arrival_tick : 0,
+                                             core_moving ? cit->second.arrival_tick : 0);
+                    }
+                    if (ready >= 0)
+                    {
+                        const int steps = ready - w.current_econ_tick;
+                        const int into  = std::max(0, w.current_day_tick) % sim_loop::econ_tick_days;
+                        d.days_left = std::max(1, std::max(1, steps) * sim_loop::econ_tick_days - into);
+                    }
+                }
             m.slots.push_back(d);
 
             // Fill: empty, module, core. A stopped or idle module is outlined in its
@@ -995,6 +1025,19 @@ void draw_station_grid(const world& w, entity_id nation, const space_station& st
                                 tag);
                 }
             }
+            // The countdown: how long until a module in transit or refitting works,
+            // drawn along the foot of its slot.
+            if (d.days_left >= 0)
+            {
+                char eta[16];
+                if (d.days_left == 0)
+                    std::snprintf(eta, sizeof(eta), "<1 d");
+                else
+                    std::snprintf(eta, sizeof(eta), "%d d", d.days_left);
+                const ImVec2 es = ImGui::CalcTextSize(eta);
+                if (es.x <= cell - 2.0f && es.y * 2.0f <= cell)
+                    dl->AddText({d.x - es.x * 0.5f, p1.y - es.y - 1.0f}, palette::station_eta, eta); // fit-exempt: checked against the cell above
+            }
             if (ImGui::IsItemHovered())
             {
                 ImGui::BeginTooltip();
@@ -1007,6 +1050,10 @@ void draw_station_grid(const world& w, entity_id nation, const space_station& st
                     else if (d.state == "idle_edge") ImGui::TextUnformatted("Idle - needs an edge slot.");
                     else if (d.state == "refitting") ImGui::TextUnformatted("Refitting.");
                     else if (d.state == "not_ready") ImGui::TextUnformatted("In transit.");
+                    if (d.days_left == 0)
+                        ImGui::TextDisabled("Works today.");
+                    else if (d.days_left > 0)
+                        ImGui::TextDisabled("Works in %d day%s.", d.days_left, d.days_left == 1 ? "" : "s");
                     else if (d.state == "working")   ImGui::TextUnformatted("Working.");
                 }
                 else if (d.held)

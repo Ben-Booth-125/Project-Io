@@ -720,7 +720,10 @@ it. The Space ledger's Stations view is an inventory whose rows select a station
 
 - **The grid is drawn as it is**: 5 × 3 at first, the core in the centre slot, every other slot
   empty or holding a module. **Edge slots are marked**; a Dock or Shipyard offered for an inner slot
-  is greyed with the reason. An enclosed edge module shows *idle — needs an edge slot*.
+  is greyed with the reason. An enclosed edge module shows *idle — needs an edge slot*. **A module
+  on its way carries a countdown** (Ben, 2026-12-06): a module in transit, or refitting, reads the
+  days until it works along the foot of its slot (*42 d*, *<1 d* on its last day), and its hover
+  says *Works in 42 days*. In transit it works once it and the core are both in place.
 - **The module list** holds every module research has unlocked, each with its power, crew and life
   support. Choosing one for an empty slot quotes and launches it; a filled slot offers remove or
   move.

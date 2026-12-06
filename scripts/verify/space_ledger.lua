@@ -166,6 +166,9 @@ if power then press(power.x, power.y) end
 l = led()
 check(l.message == "Fit module: done.", "Fit module: " .. l.message)
 check(l.slots[2].kind == 2, "the grid read changed: slot 1 holds Power (kind " .. l.slots[2].kind .. ")")
+-- The module is on its way: its slot counts the months until it works (Ben, 2026-12-06).
+verify.frames(2)
+verify.capture("space_ledger_module_in_transit")
 verify.econ_step(1) -- the module arrives
 verify.frames(3)
 l = led()

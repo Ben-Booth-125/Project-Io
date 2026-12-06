@@ -2232,7 +2232,7 @@
     "docs/economy/SPACE_ASSETS.md § Space stations",
     "src/ui/space_ledger.cpp"
    ],
-   "summary": "The Stations view's grid drawn as it is (5x3, 7x5, 9x7), core at the centre, edge slots outlined, stopped modules red, idle edge modules amber; the power, crew room, life support and crew budgets above it as supply / demand; an empty slot's researched module list, a filled slot's Remove and Move; templates (save, apply, delete); Upgrade with the truss launch's cost.",
+   "summary": "The Stations view's grid drawn as it is (5x3, 7x5, 9x7), core at the centre, edge slots outlined, stopped modules red, idle edge modules amber, a module in transit or refitting with its days-to-work along the slot foot; the power, crew room, life support and crew budgets above it as supply / demand; an empty slot's researched module list, a filled slot's Remove and Move; templates (save, apply, delete); Upgrade with the truss launch's cost.",
    "interesting_question": "A module fitted into a slot is in transit for a quarter or more. Should the budget count it?",
    "resolution": "No: the budget is evaluate_station_budget's, which counts only modules in place; an in-transit module draws dim in its slot so the fit is visible before it counts.",
    "checks": [

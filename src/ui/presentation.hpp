@@ -182,6 +182,7 @@ inline constexpr ImU32 station_core    = IM_COL32(120, 190, 255, 255); ///< The 
 inline constexpr ImU32 station_edge    = IM_COL32(150, 156, 170, 255); ///< An edge slot's outer mark.
 inline constexpr ImU32 station_stopped = IM_COL32(216, 100,  96, 255); ///< Stopped by a shortfall.
 inline constexpr ImU32 station_idle    = IM_COL32(236, 168,  56, 255); ///< Idle: needs an edge slot.
+inline constexpr ImU32 station_eta     = IM_COL32(255, 214, 120, 255); ///< A module on its way: the months until it works.
 
 // --- the 3D models (station_model, ship_model; RENDERING.md § The space rungs in 3D) ---
 // The hull metal every model is built of, and each station module kind's ACCENT - the

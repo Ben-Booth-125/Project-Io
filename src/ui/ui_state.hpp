@@ -908,6 +908,7 @@ struct space_ledger_state
         bool  core = false, edge = false;
         bool  held = false;       ///< A module (not the core) holds the slot.
         std::string state;        ///< "", "working", "stopped", "idle_edge", "refitting", "not_ready".
+        int   days_left = -1;     ///< A module in transit or refitting: days until it works (0 = today); -1 none.
         float x = -1.0f, y = -1.0f;
     };
     std::vector<drawn_slot>  slots;          ///< The designer grid, slot order.
