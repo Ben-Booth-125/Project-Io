@@ -51,6 +51,13 @@ bool space_designer_open_on(const ui_state& s, int hull);
 /// The hull the canvas is open on, or -1.
 int space_designer_open_hull(const ui_state& s);
 
+/// BL-1805 (space design doors): the door onto the canvas from a site where a unit is
+/// raised (military.md § The space design canvas) - a Launchpad's card (@p at_pad) or a
+/// station with a Shipyard. A toggle: open, it closes the canvas; shut, it opens it on
+/// the first hull the site can raise (a pad: the first surface-launch hull; a Shipyard:
+/// the first hull). The hull is switched from the Design Space rows.
+void draw_space_design_door(ui_state& s, bool at_pad);
+
 /// The far-space research node whose advantage carries mechanic @p key ("" when
 /// none does): what a greyed module or hull names as its gate.
 std::string space_research_node_for(std::string_view key);
