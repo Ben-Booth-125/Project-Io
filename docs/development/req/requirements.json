@@ -9619,7 +9619,7 @@
    "difficulty": 3,
    "importance": "B",
    "evaluated_difficulty": 3,
-   "status": "in-progress",
+   "status": "complete",
    "written": "2026-12-06",
    "requirements": [
     {
@@ -9682,9 +9682,11 @@
      "id": "R9",
      "text": "BL-1727: the Selection element shows a province's labour - supplied by source centre, allocated by building type with an idle segment, and the most short-staffed building - read from the per-province pool.",
      "kind": "visual",
-     "status": "pending"
+     "status": "complete",
+     "evidence": "Live click 2026-12-06, release build_rel at fbdb0e842, seed default New Game, Mem Dekhakha: own province card draws 'Labour 6.6k supplied', the supplied bar split Thimne / Zemmane, the allocated bar Food Processor / Steel Mill / Copper Refinery / Farm / Other, and 'Short: Thimne Farm II -0.5k'; every segment hovered and answered (Thimne 4.2k workers supplied; Zemmane 2.4k; Food Processor x5 2.5k of 2.5k wanted; Copper Refinery x2 1.0k of 1.0k; Farm x2 0.5k of 1.0k; Other: 3 types 1.1k). No idle segment, correctly: demand exceeds supply. A rival province (Likhi, 16.6k supplied) draws the supplied bar and 'Allocation private.' only."
     }
-   ]
+   ],
+   "resolved": "2026-12-06"
   }
  ]
 }
