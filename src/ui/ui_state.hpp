@@ -2490,6 +2490,22 @@ struct ui_state
         float       capacity_x = -1.0f, capacity_y = -1.0f; ///< The capacity bar's centre.
         float       population_x = -1.0f, population_y = -1.0f; ///< The population figure's centre.
         std::vector<std::string> province_rows;             ///< Resource names, table order.
+        /// BL-1727 (labour pool legible): the province card's two labour bars as drawn -
+        /// the headline, each segment's label, figure and centre, and the short-staffed
+        /// line. `labour_drawn` is false when no pool reading exists (just after a load).
+        struct labour_segment
+        {
+            std::string label;
+            std::string figure;   ///< Workers, as drawn ("7.1k").
+            float       x = -1.0f, y = -1.0f;
+        };
+        bool        labour_drawn = false;
+        bool        labour_private = false;              ///< A rival's allocation was withheld.
+        std::string labour_headline;                     ///< "Labour 12.4k supplied".
+        std::vector<labour_segment> labour_supplied;     ///< Bar 1, by population centre.
+        std::vector<labour_segment> labour_allocated;    ///< Bar 2, by building type, then idle.
+        std::string labour_short;                        ///< The short-staffed line, "" when not drawn.
+        std::string labour_hover;                        ///< The hovered segment's tooltip text, "" when none.
         std::vector<tile_card_button> buttons;
         float       preview_w = 0.0f, province_w = 0.0f, tile_w = 0.0f, actions_w = 0.0f, height = 0.0f;
         /// BL-1354: the Logistics section's figures as drawn - what a source here makes,

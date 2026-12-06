@@ -156,6 +156,16 @@ inline constexpr ImU32 war_goal_chosen    = IM_COL32(232,  84,  72, 255); ///< A
 inline constexpr ImU32 sentiment_alarm = IM_COL32(240, 160,  60, 255); ///< Alarm above zero.
 inline constexpr ImU32 sentiment_track = IM_COL32( 60,  64,  74, 255); ///< A bar's empty track and centre tick.
 
+// --- the province card's labour bars (BL-1727; SELECTION.md § The tile element's layout) ---
+// Supplied: one segment per population centre, two blues alternating so neighbours part.
+// Allocated: one segment per building type (top four, then "other"), four ambers and a
+// grey for "other"; idle is the empty track. Mid-tones, so ink text reads on every one.
+inline constexpr ImU32 labour_source[2] = { IM_COL32( 64, 112, 160, 255), IM_COL32( 44,  84, 124, 255) };
+inline constexpr ImU32 labour_use[5]    = { IM_COL32(164, 110,  44, 255), IM_COL32(132,  92,  40, 255),
+                                            IM_COL32(150, 124,  60, 255), IM_COL32(116,  80,  48, 255),
+                                            IM_COL32( 96,  98, 106, 255) };
+inline constexpr ImU32 labour_idle      = sentiment_track; ///< Supplied, drawn by no building.
+
 // --- the placement lens (Ben, 2026-10-25; LENSES.md § The placement lens) ---
 // A site the chosen building may take, a site with no Logistic Points operating
 // (amber: it will build, but it will not run until a source reaches it), and the
