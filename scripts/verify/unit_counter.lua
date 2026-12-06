@@ -19,7 +19,6 @@
 
 verify.goto_surface("home")
 
-local VERB_HIRE_UNIT = 8 -- corp_verb::hire_unit
 
 local function player_units()
     local out = {}
@@ -100,13 +99,12 @@ local function hire_at(tile)
     verify.grant_stock("iron_ore", 50)
     verify.grant_stock("agricultural_produce", 50)
     verify.grant_stock("coal", 50)
-    local last = "none"
-    for row = 0, 15 do
-        last = verify.corp_command{ verb = VERB_HIRE_UNIT, tile = tile, unit_type = row }
-        if last == "applied" then break end
-    end
+    -- lib.lua's hire_onto_base: a hire spends its class's establishment in recruits
+    -- (BL-1748), which the base makes a quarter at a time, so it waits for them.
+    local r, why = hire_onto_base(tile)
     verify.set_balance(verify.player_balance() - LOAN)
-    return last
+    if r ~= "applied" then return r .. " (" .. why .. ")" end
+    return r
 end
 
 local tile = base_tile()
@@ -121,12 +119,15 @@ if tile == nil then
     tile = base_tile()
 end
 assert(tile, "no completed player military base to hire at")
+local units_before = player_unit_count()
 local r1 = hire_at(tile)
 local r2 = hire_at(tile)
 print("unit_counter: hires at the base: " .. tostring(r1) .. ", " .. tostring(r2))
 -- BL-1435: a hire QUEUES at the base and becomes a unit when its muster completes
--- (90-180 days, one or two ticks), so step until both have landed.
-verify.econ_step(2)
+-- (90-180 days; a tick is a month), so step until both have landed (lib.lua).
+local hired = (r1 == "applied" and 1 or 0) + (r2 == "applied" and 1 or 0)
+local units_after = await_musters(units_before + hired)
+print("unit_counter: player units " .. units_before .. " -> " .. units_after)
 
 -- The tile holding the most player units.
 local stack, best = nil, 0
