@@ -9615,7 +9615,7 @@
   },
   {
    "brief": "sprint-75-economy",
-   "title": "Sprint 75 - the economy holds (v0.5.0): BL-1839, BL-1649, BL-1636, BL-1714/BL-1561, BL-1648, BL-1673",
+   "title": "Sprint 75 - the economy holds (v0.5.0): BL-1839, BL-1649, BL-1636, BL-1714/BL-1561, BL-1648, BL-1673, BL-1840, BL-1745, BL-1727",
    "difficulty": 3,
    "importance": "B",
    "evaluated_difficulty": 3,
@@ -9659,6 +9659,26 @@
      "id": "R6",
      "text": "BL-1673: the startup switch read on and off (space_launch_census --startups, market_viability, world_determinism) and filed for Ben's go; the switch ships off.",
      "kind": "headless",
+     "status": "pending"
+    },
+    {
+     "id": "R7",
+     "text": "BL-1840: run_population_migration moves heads only between one nation's own centres on a body, never across a border, never from or to a stateless centre; it runs every month and carries each donor's sub-head share as a saved field (save v111).",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "population_dynamics M1-M4 PASS (no border crossing, no qualification move, stateless inert, first head in month 4 at 100 heads, heads conserved, carry < 1 head); save_roundtrip PV PASS (v111 round-trips, v110 prefix reads carry 0, bad carry refused whole) and SAVE ROUND TRIP OK; prospecting_harness and space_units_harness PASS with the tail sums updated. The 3 P-row failures are pre-existing on main."
+    },
+    {
+     "id": "R8",
+     "text": "BL-1745: the ordinary labour pool is per (owner nation, province); a building in a province holding none of its owner's centres gets no labour; the building-count share retires; the clearing wage migration reads is per province. Measured first: buildings in centreless provinces across the library seeds.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "province_centre_census over the 16 library seeds: 0 of 8,975 buildings stand in a centreless province. population_dynamics L1 PASS (staffed with an owner centre, 0 labour without, rival centre gives nothing, province rows report). population_mvp and econ_harness fail exactly main's pre-existing rows (8 and 18), none new."
+    },
+    {
+     "id": "R9",
+     "text": "BL-1727: the Selection element shows a province's labour - supplied by source centre, allocated by building type with an idle segment, and the most short-staffed building - read from the per-province pool.",
+     "kind": "visual",
      "status": "pending"
     }
    ]

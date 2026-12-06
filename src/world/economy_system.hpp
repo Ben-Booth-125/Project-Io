@@ -305,6 +305,15 @@ struct shelf_ration_row
     float         run      = 0.0f;
 };
 
+/// BL-1745: one province's ordinary labour pool for one owner nation, one tick.
+struct province_labour_row
+{
+    entity_id body    = null_entity;
+    float     supply  = 0.0f; ///< Labour units the owner's centres in the province give.
+    float     demand  = 0.0f; ///< Labour units the owner's producing buildings there want.
+    float     granted = 0.0f; ///< min(supply, demand).
+};
+
 /// BL-1209 — the phase's own check of the invariant, report-only: after the
 /// top-up, how many admitted draws on a contended shelf could STILL run more off
 /// what the shelves hold (must be 0), and how many top-ups the phase took.
@@ -477,6 +486,14 @@ struct economy_report
     /// is contended and allocation ran by offered wage
     /// (docs/economy/POPULATION.md § Contention).
     std::map<std::pair<entity_id, entity_id>, float> workforce_contention;
+
+    /// BL-1745 (labour per province; POPULATION.md § The labour pool): per (owner
+    /// nation, province) - province 0 for ground in no province, and for a body no
+    /// centre reaches - the ordinary pool this tick: its supply (the labour of the
+    /// owner's centres standing in the province), its demand and what was granted, in
+    /// labour units. The pool `workforce_contention` aggregates per body. Derived each
+    /// tick, never saved.
+    std::map<std::pair<entity_id, uint32_t>, province_labour_row> province_labour;
 
     /// BL-614 (wage competition): per BUILDING, the labour-allocation factor
     /// applied this tick — the fraction of `workforce_assigned` the pool
@@ -779,7 +796,7 @@ struct migration_tick
 ///
 /// PER (BODY, NATION): migration stays inside the nation (Ben, 2026-12-06). A
 /// nation's centres on one body are snapshotted in ascending id, each with an
-/// attractiveness `habitability + wage_weight x clearing_wage(nation, body)` (the
+/// attractiveness `habitability + wage_weight x clearing_wage(nation, province)` (the
 /// wage term is the allocation-weighted mean OFFERED wage the BL-614 wage pass
 /// granted labour at; 0 where no labour cleared). Every centre below the group's
 /// mean attractiveness adds `pop x rate_permille / 1000` heads to its emigrant pool,
@@ -797,8 +814,9 @@ struct migration_tick
 /// Deterministic: sorted groups, sorted centres, integer head arithmetic, all
 /// float accumulation in fixed order, no RNG anywhere.
 ///
-/// @param clearing_wage Per (nation, body): the allocation-weighted mean paid
-///        wage from this tick's wage pass. run_economy_step computes and
+/// @param clearing_wage Per (nation, province) since BL-1745 (labour per province):
+///        the allocation-weighted mean paid wage from this tick's wage pass; a
+///        centre reads its own province's. run_economy_step computes and
 ///        passes its own; a harness may hand-build one.
 migration_tick run_population_migration(world& w, const recipe_registry& reg,
     const std::map<std::pair<entity_id, entity_id>, float>& clearing_wage);

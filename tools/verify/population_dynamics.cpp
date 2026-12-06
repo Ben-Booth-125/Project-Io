@@ -392,8 +392,8 @@ static void test_migration_own_nation()
         f.w.tile_to_nation[f.tile_ids[0]] = n_lo;
         f.w.tile_to_nation[f.tile_ids[1]] = n_hi;
         std::map<std::pair<entity_id, entity_id>, float> wages;
-        wages[{ n_lo, f.body }] = 1.0f;
-        wages[{ n_hi, f.body }] = 30.0f;
+        wages[{ n_lo, 0u }] = 1.0f; // BL-1745: (nation, province); no province here
+        wages[{ n_hi, 0u }] = 30.0f;
         int moved = 0;
         for (int t = 0; t < 24; ++t)
             moved += run_population_migration(f.w, reg, wages).moved;
@@ -414,7 +414,7 @@ static void test_migration_own_nation()
         // centres apart: drive the pull with habitability instead and the wage as a
         // flat term, which must not move anyone on its own.
         std::map<std::pair<entity_id, entity_id>, float> wages;
-        wages[{ n, f.body }] = 5.0f;
+        wages[{ n, 0u }] = 5.0f;
         int moved = 0;
         for (int t = 0; t < 12; ++t)
             moved += run_population_migration(f.w, reg, wages).moved;
@@ -465,6 +465,62 @@ static void test_migration_own_nation()
 }
 
 // ---------------------------------------------------------------------------
+// L1 (BL-1745, labour per province; Ben 2026-12-06) — a province's pool is its owner's
+// centres in it; a building in a province with no centre gets no labour; labour does not
+// cross the border; a rival's centre in the province gives the owner nothing.
+// ---------------------------------------------------------------------------
+static void test_labour_per_province()
+{
+    std::printf("--- L1: the labour pool is the province ---\n");
+    fixture f(4);
+    const entity_id centre = f.add_centre(0, 3, 400, 0.9f);   // province 101, nation A
+    const entity_id rival  = f.add_centre(3, 3, 400, 0.9f);   // province 202, nation B
+    (void)centre; (void)rival;
+    const entity_id na = f.w.create_entity(), nb = f.w.create_entity();
+    nation_component a{}; a.name = "Aland"; a.treasury = 1.0e9f;
+    nation_component b{}; b.name = "Bland"; b.treasury = 1.0e9f;
+    f.w.nations[na] = a;
+    f.w.nations[nb] = b;
+    f.w.tile_to_nation[f.tile_ids[0]] = na;
+    f.w.tile_to_nation[f.tile_ids[1]] = na;
+    f.w.tile_to_nation[f.tile_ids[2]] = na;
+    f.w.tile_to_nation[f.tile_ids[3]] = nb;
+    f.w.provinces.tile_province[f.tile_ids[0]] = 101;
+    f.w.provinces.tile_province[f.tile_ids[1]] = 101;
+    f.w.provinces.tile_province[f.tile_ids[2]] = 202;
+    f.w.provinces.tile_province[f.tile_ids[3]] = 202;
+    auto add_site = [&](int tile) {
+        const entity_id id = f.w.create_entity();
+        building_component bc{};
+        bc.tile               = f.tile_ids[static_cast<std::size_t>(tile)];
+        bc.type               = building_type::extraction_site;
+        bc.workforce_assigned = 1.0f;
+        f.w.buildings[id] = bc;
+        f.w.nations.at(na).state_assets.push_back(id);
+        return id;
+    };
+    const entity_id staffed = add_site(1); // province 101: A's centre stands there
+    const entity_id dark    = add_site(2); // province 202: only B's centre stands there
+    recipe_registry reg;
+    const economy_report rep = run_economy_step(f.w, reg);
+    const auto lab = [&](entity_id id) {
+        const auto it = rep.building_labour.find(id);
+        return it != rep.building_labour.end() ? it->second : -1.0f;
+    };
+    const auto row = [&](uint32_t p) {
+        const auto it = rep.province_labour.find({ na, p });
+        return it != rep.province_labour.end() ? it->second : province_labour_row{};
+    };
+    check(lab(staffed) > 0.0f, "L1 a building in a province holding its owner's centre is staffed",
+          lab(staffed), 1.0);
+    check(lab(dark) == 0.0f,
+          "L1 a building in a province with none of its owner's centres gets no labour (no border crossing, a rival's centre gives nothing)",
+          lab(dark), 0.0);
+    check(row(101).supply > 0.0f && row(202).supply == 0.0f && row(202).demand > 0.0f,
+          "L1 the province rows report the owner's supply per province", row(202).supply, 0.0);
+}
+
+// ---------------------------------------------------------------------------
 int main()
 {
     test_promotion();
@@ -473,6 +529,7 @@ int main()
     test_resettle();
     test_migration_direction();
     test_migration_own_nation();
+    test_labour_per_province();
 
     if (g_failures == 0)
         std::printf("\nALL PASS (%d assertions)\n", g_passes);

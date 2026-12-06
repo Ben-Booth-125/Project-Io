@@ -3031,6 +3031,23 @@
    "resolution": null
   },
   {
+   "id": "NR-1321",
+   "title": "Labour per province: four edge cases settled while building it",
+   "raised": "2026-12-06",
+   "kind": "decision-taken",
+   "status": "open",
+   "source": "Sprint 75, BL-1745 (labour per province), 2026-12-06",
+   "what": "Measured first, as you asked. Across the 16 library seeds, 0 of 8,975 generated buildings stand in a province with no centre, so I built without stopping. Four edge cases your ruling did not cover: (1) A body with no population centre at all keeps its authored workforce_supply figure, as ONE pool for the owner on that body. Harness fixtures and bodies the centre model does not reach depend on this. (2) Ground in no province (province 0) is one pool per (owner, body). (3) A centre on an unclaimed tile supplies nobody, because a pool is its owner nation's. Before, it fed every nation on the body through the building-count share. (4) Owner means the building's economic owner: its nation's centres in the province staff it, and a rival nation's centre in the same province gives it nothing. The per-body figure the economy panel, the budget and trade read (workforce_contention) is kept as granted ÷ demand over the owner's province pools. A new per-province report row (supply, demand, granted) is there for the labour bars of BL-1727 (labour pool legible).",
+   "why_it_matters": "Each of these changes who staffs what on ground your ruling did not name. (3) can idle buildings that were staffed by stateless centres.",
+   "options": [],
+   "recommendation": "Keep all four.",
+   "files": [
+    "src/world/economy_system.cpp",
+    "src/world/economy_system.hpp"
+   ],
+   "resolution": null
+  },
+  {
    "id": "NR-1322",
    "title": "Monthly in-nation migration: heads split by largest remainder, and two dials left unread",
    "raised": "2026-12-06",

@@ -38,6 +38,7 @@
 #include <memory>
 #include <cmath>
 #include <limits>
+#include <tuple>
 #include <map>
 #include <string>
 #include <unordered_map>
@@ -2403,15 +2404,20 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // refuses the quote / accept / cancel verbs, so no contract can exist).
     phase_stamp(2); // credits+contracts (cooldowns, research, education, procurement)
 
-    // BL-042: Derive per-body workforce supply from population centres. LABOUR FOLLOWS
+    // BL-042: Derive workforce supply from population centres. LABOUR FOLLOWS
     // THE PEOPLE (Ben, 2026-11-25): a centre supplies a fixed share of its own heads
     // (centre_labour_units), in units of a thousand workers - no longer a table by scale.
-    std::map<entity_id, float> pop_supply_by_body;
     // BL-613: the same labour, attributed to the NATION whose tile the centre
     // stands on — the base the qualified pool below is a fraction of. A centre
     // on an unclaimed tile contributes to no nation's qualified pool (it still
     // contributes to the body total above).
     std::map<std::pair<entity_id, entity_id>, float> pop_supply_by_body_nation; // (body, nation)
+    // BL-1745 (labour per province; Ben, 2026-12-06; POPULATION.md § The labour pool): the
+    // ORDINARY pool's supply, per (nation, body, province) - the centres standing in the
+    // province on that nation's tiles. A province's pool is its owner nation's; labour
+    // does not cross a province border. A tile in no province reads province 0, one pool
+    // per (nation, body).
+    std::map<std::tuple<entity_id, entity_id, uint32_t>, float> pop_supply_by_pool;
     // BL-041: Habitability cap — weighted mean habitability of population centres per body.
     // weight = centre scale; cap = min(1, mean_hab / 0.6); default 1.0 (uncapped) when no centres.
     std::map<entity_id, float> hab_weighted_sum;
@@ -2437,9 +2443,12 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             continue;
         const int   sc     = std::clamp(pcc.scale, 1, 5);
         const float labour = centre_labour_units(pcc);
-        pop_supply_by_body[tc_it->second.body] += labour;
         if (const auto tn = w.tile_to_nation.find(tile_it->second); tn != w.tile_to_nation.end())
+        {
             pop_supply_by_body_nation[{tc_it->second.body, tn->second}] += labour;
+            pop_supply_by_pool[{ tn->second, tc_it->second.body,
+                                 w.provinces.province_of(tile_it->second) }] += labour;
+        }
         const entity_id body = tc_it->second.body;
         const float weight = static_cast<float>(sc);
         // BL-1601: a fed base's life support makes up its body's shortfall.
@@ -2454,30 +2463,12 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
         const float mean_hab = hab_weighted_sum.at(body) / wit->second;
         return std::min(1.0f, mean_hab / 0.6f);
     };
-    // Building counts per (corp, body) for apportionment. Integer counts commute
-    // exactly, so the unordered corporations walk is safe here.
-    // BL-1296: every ECONOMIC OWNER — corporations and the nations holding
-    // state industry (economic_owner_ids) — ascending id. With no state
-    // industry anywhere this is exactly the sorted corporation list it replaced.
-    // A state building the treasury idled this tick is skipped by every walk
-    // below: it staffs, draws and produces nothing.
+    // BL-1296: every ECONOMIC OWNER - corporations and the nations holding
+    // state industry (economic_owner_ids) - ascending id. A state building the
+    // treasury idled this tick is skipped by every walk below: it staffs, draws
+    // and produces nothing. BL-1745: the building-count share between nations that
+    // used to be counted here is retired - a province's pool is its owner nation's.
     std::vector<entity_id> corp_ids = economic_owner_ids(w);
-    std::map<std::pair<entity_id, entity_id>, int> bldg_count_by_corp_body;
-    std::map<entity_id, int>                        bldg_count_by_body;
-    for (const entity_id corp : corp_ids)
-    {
-        for (const entity_id bid : *assets_of(w, corp))
-        {
-            const auto bit = w.buildings.find(bid);
-            if (bit == w.buildings.end() || bit->second.state_idle)
-                continue;
-            const entity_id body = building_body(w, bit->second);
-            if (body == null_entity)
-                continue;
-            ++bldg_count_by_corp_body[{corp, body}];
-            ++bldg_count_by_body[body];
-        }
-    }
 
     // Visit owners in ascending id order for deterministic output (`corp_ids`,
     // built above — corporations and state-holding nations, BL-1296).
@@ -2511,16 +2502,23 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     struct labour_claim
     {
         entity_id body;
+        uint32_t  province; ///< BL-1745: the pool's province (0 = none; and 0 on a centreless body).
         entity_id id;
         entity_id nation; ///< BL-617: tile_to_nation of the building's tile (null = stateless).
         float     demand;
         float     offered;
     };
-    std::vector<std::pair<entity_id, float>> demand_by_body;
+    struct pool_demand
+    {
+        entity_id body;
+        uint32_t  province;
+        float     demand;
+    };
+    std::vector<pool_demand>                 demand_by_body;
     std::vector<labour_claim>                claims;
     std::vector<const labour_claim*>         pool_claims;
     // BL-617: the CLEARING-WAGE signal the migration pass reads — per
-    // (nation, body), Σ(granted labour × offered wage) and Σ(granted labour),
+    // (nation, province) since BL-1745, Σ(granted labour × offered wage) and Σ(granted labour),
     // accumulated as each pool clears below. Sorted-corp walk, keyed map slots:
     // the float accumulation order is fixed.
     std::map<std::pair<entity_id, entity_id>, std::pair<float, float>> wage_signal_acc;
@@ -2557,34 +2555,54 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             const auto  tn  = w.tile_to_nation.find(b.tile);
             const entity_id claim_nation =
                 (tn != w.tile_to_nation.end()) ? tn->second : null_entity;
-            claims.push_back({ body, building_id, claim_nation, add,
+            // BL-1745: the pool is the building's province. A body with no centre at all
+            // keeps its authored workforce_supply figure as ONE pool (province 0) - the
+            // centre model does not reach it, so there is no province labour to read.
+            const uint32_t province = (hab_weight_total.count(body) != 0)
+                                          ? w.provinces.province_of(b.tile) : 0u;
+            claims.push_back({ body, province, building_id, claim_nation, add,
                                reg.economics(b.type).base_wage * (1.0f + b.wage_bid) });
             const auto  it  = std::find_if(demand_by_body.begin(), demand_by_body.end(),
-                                           [body](const std::pair<entity_id, float>& e) {
-                                               return e.first == body;
+                                           [body, province](const pool_demand& e) {
+                                               return e.body == body && e.province == province;
                                            });
-            if (it != demand_by_body.end()) it->second += add;
-            else                            demand_by_body.emplace_back(body, add);
+            if (it != demand_by_body.end()) it->demand += add;
+            else                            demand_by_body.push_back({ body, province, add });
         }
 
-        for (const auto& [body, demand] : demand_by_body)
+        // The (corp, body) reporting aggregate: granted over demand across the owner's
+        // province pools on the body (BL-1745).
+        std::vector<std::pair<entity_id, std::pair<float, float>>> body_grant; // body -> (granted, demand)
+        auto note_grant = [&](entity_id body, float granted, float demand) {
+            const auto it = std::find_if(body_grant.begin(), body_grant.end(),
+                                         [body](const auto& e) { return e.first == body; });
+            if (it != body_grant.end()) { it->second.first += granted; it->second.second += demand; }
+            else                        body_grant.push_back({ body, { granted, demand } });
+        };
+
+        for (const pool_demand& pd : demand_by_body)
         {
-            const float pop_total = [&]() -> float {
-                const auto it = pop_supply_by_body.find(body);
-                return (it != pop_supply_by_body.end()) ? it->second : 0.0f;
+            const entity_id body     = pd.body;
+            const uint32_t  province = pd.province;
+            const float     demand   = pd.demand;
+            // BL-1745: the province's labour, its owner nation's - the centres standing in
+            // it on this owner's tiles. None there: no labour (POPULATION.md § The labour
+            // pool). A body with no centre at all reads its authored figure (above).
+            const float supply = [&]() -> float {
+                if (hab_weight_total.count(body) == 0)
+                    return w.workforce_supply(corp, body);
+                const auto it = pop_supply_by_pool.find({ corp, body, province });
+                return (it != pop_supply_by_pool.end()) ? it->second : 0.0f;
             }();
-            const int corp_bldgs  = [&]() -> int {
-                const auto it = bldg_count_by_corp_body.find({corp, body});
-                return (it != bldg_count_by_corp_body.end()) ? it->second : 0;
-            }();
-            const int total_bldgs = [&]() -> int {
-                const auto it = bldg_count_by_body.find(body);
-                return (it != bldg_count_by_body.end()) ? it->second : 0;
-            }();
-            const float share  = (total_bldgs > 0) ? static_cast<float>(corp_bldgs) / static_cast<float>(total_bldgs) : 1.0f;
-            const float supply = (pop_total > 0.0f) ? pop_total * share : w.workforce_supply(corp, body);
             const float scalar = (demand > supply && demand > 0.0f) ? supply / demand : 1.0f;
-            report.workforce_contention[std::make_pair(corp, body)] = scalar;
+            note_grant(body, std::min(demand, supply), demand);
+            {
+                province_labour_row& row = report.province_labour[{ corp, province }];
+                row.body = body;
+                row.supply += supply;
+                row.demand += demand;
+                row.granted += std::min(demand, supply);
+            }
 
             // BL-614: clear the pool building by building. Uncontended, every
             // claim is granted in full — the factor is 1.0, exactly the scalar
@@ -2593,10 +2611,10 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             if (scalar >= 1.0f)
             {
                 for (const labour_claim& c : claims)
-                    if (c.body == body)
+                    if (c.body == body && c.province == province)
                     {
                         report.building_labour[c.id] = 1.0f;
-                        auto& acc = wage_signal_acc[{ c.nation, body }];
+                        auto& acc = wage_signal_acc[{ c.nation, province }];
                         acc.first  += c.demand * c.offered; // fully granted
                         acc.second += c.demand;
                     }
@@ -2610,7 +2628,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             // averaging the moment anything bids.
             pool_claims.clear();
             for (const labour_claim& c : claims)
-                if (c.body == body)
+                if (c.body == body && c.province == province)
                     pool_claims.push_back(&c);
             std::sort(pool_claims.begin(), pool_claims.end(),
                       [](const labour_claim* a, const labour_claim* b) {
@@ -2624,11 +2642,14 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 report.building_labour[c->id] =
                     (c->demand > 0.0f) ? alloc / c->demand : 1.0f;
                 remaining -= alloc;
-                auto& acc = wage_signal_acc[{ c->nation, body }];
+                auto& acc = wage_signal_acc[{ c->nation, province }];
                 acc.first  += alloc * c->offered; // paid at the offered rate (BL-614)
                 acc.second += alloc;
             }
         }
+        for (const auto& [body, gd] : body_grant)
+            report.workforce_contention[std::make_pair(corp, body)] =
+                (gd.second > 0.0f && gd.first < gd.second) ? gd.first / gd.second : 1.0f;
     }
 
     // ── Pass 1b (BL-613): the QUALIFIED pool, per (nation, body).
@@ -3848,7 +3869,8 @@ migration_tick run_population_migration(world& w, const recipe_registry& reg,
                 continue; // stateless: outside every nation's migration
             const entity_id body   = tc_it->second.body;
             const entity_id nation = tn->second;
-            const auto wit = clearing_wage.find({ nation, body });
+            // BL-1745: the clearing wage of the centre's own province.
+            const auto wit = clearing_wage.find({ nation, w.provinces.province_of(tit->second) });
             const float wage = (wit != clearing_wage.end()) ? wit->second : 0.0f;
             groups[{ body, nation }].push_back({ cid,
                                                  pcc.population,
