@@ -3234,6 +3234,18 @@
    "options": "A) The floor binds road legs only; rail and sea legs take 1/(1+sum) with no floor, so each station level still returns something, less each time. B) Rail keeps the 25% floor and the station's base drops, e.g. +100% a level, so level 3 reaches the floor. C) A separate, lower floor for rail, e.g. 10%. D) As written: one station level is the useful one.",
    "recommendation": "A: it keeps the ruled +400% a level and the diminishing returns Ben named, with no new number. Calibration reads it either way.",
    "blocks": "Only BL-1843 (LP cost model), which builds after BL-1841 and BL-1842."
+  },
+  {
+   "id": "NR-1353",
+   "title": "Seed 7: five consumers on a full two-tile island no port can reach",
+   "raised": "2026-12-06",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1845 (seeding bridges islands), commit 936c7cec3",
+   "what": "The seeding now hops a stranded island home through the nation's own cut-off ground. Seed 2 passes lp_pool_harness M (11 cut off -> 0). Seed 7 goes 7 -> 5: those five consumers stand on tiles (14,1) and (14,2), a two-tile island inside the nation's own sea. Both tiles are at the building cap of 2 (processors, plus an extraction site on the second), and generation keeps the cap with no exemptions (BL-1500 ruling), so no port can stand there.",
+   "options": "A) Industry generation leaves a slot for a port when it places buildings on an island too small to share. B) A port does not count against the building cap, as extraction sites do not (a rule change). C) A full island is a named exception at the gate.",
+   "recommendation": "A: it keeps both rules and puts the fix where the crowding is made. It touches industry generation, outside BL-1845's files, so it would be a follow-up slice.",
+   "blocks": "BL-1845's R7 (lp_pool M on all 16 seeds) on seed 7 only; 15 of 16 seeds pass."
   }
  ]
 }

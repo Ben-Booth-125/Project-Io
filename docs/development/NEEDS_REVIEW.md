@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*192 entries — 90 open, 102 resolved.*
+*193 entries — 91 open, 102 resolved.*
 
 ---
 
@@ -1020,6 +1020,13 @@ SIBLING DOCS still asserting the overturned claims, not edited in this pass: GLO
 Ben ruled unlimited levels: a truck depot +50% a level, a railway station +400% a level, with diminishing returns from the add-then-divide rule. But the floor holds every tile's factor at 25% of the base or above. A level-1 station's +400% gives 1/(1+4) = 20%, already under the floor, so the rail leg sits at 25% from level 1. Levels 2 and up (+800%, +1200%) cut nothing at all, and only buy their building-cap cost. Depots reach the floor at +300%, their sixth level stacked on one tile.
 
 > **Recommendation:** A: it keeps the ruled +400% a level and the diminishing returns Ben named, with no new number. Calibration reads it either way.
+
+### NR-1353 — Seed 7: five consumers on a full two-tile island no port can reach
+*question · raised 2026-12-06 · from BL-1845 (seeding bridges islands), commit 936c7cec3*
+
+The seeding now hops a stranded island home through the nation's own cut-off ground. Seed 2 passes lp_pool_harness M (11 cut off -> 0). Seed 7 goes 7 -> 5: those five consumers stand on tiles (14,1) and (14,2), a two-tile island inside the nation's own sea. Both tiles are at the building cap of 2 (processors, plus an extraction site on the second), and generation keeps the cap with no exemptions (BL-1500 ruling), so no port can stand there.
+
+> **Recommendation:** A: it keeps both rules and puts the fix where the crowding is made. It touches industry generation, outside BL-1845's files, so it would be a follow-up slice.
 
 ---
 
