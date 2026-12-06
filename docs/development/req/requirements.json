@@ -9647,19 +9647,22 @@
      "id": "R4",
      "text": "BL-1714 / BL-1561: research pacing re-measured on main (nation_tech_harness R0g-i, pooled R0 over the 16 library seeds) and the reading brought to Ben; R0g never weakened.",
      "kind": "headless",
-     "status": "pending"
+     "status": "complete",
+     "evidence": "Pooled R0 (nation_tech_pool.js, 16 seeds, 577 nations): 100% reach DG-PR-EX-A in 96 quarters, median 16, p10 14 - in band; nation_tech_harness on main 76/0 with R0g-i PASS. Filed NR-1347."
     },
     {
      "id": "R5",
      "text": "BL-1648: NATION_GENERATION.md states the cut window as the code runs it (48 monthly ticks); the minors' cut read with treasury_census and opening_parity; any lever is earning, never a mint.",
      "kind": "headless",
-     "status": "pending"
+     "status": "complete",
+     "evidence": "Wording reconciled (a2da0bb10). treasury_census 16 seeds: minors under 1 cr after finish 204/483 main, 211/483 branch; lever unbuilt, filed NR-1350 with options."
     },
     {
      "id": "R6",
      "text": "BL-1673: the startup switch read on and off (space_launch_census --startups, market_viability, world_determinism) and filed for Ben's go; the switch ships off.",
      "kind": "headless",
-     "status": "pending"
+     "status": "complete",
+     "evidence": "world_determinism ALL PASS both ways (digests = main); space_launch_census seed 0 first launch 2000->1997, by 2015 5->7; market_viability G1 83.7->83.9. Ships off. Filed NR-1348."
     },
     {
      "id": "R7",
@@ -9673,7 +9676,7 @@
      "text": "BL-1745: the ordinary labour pool is per (owner nation, province); a building in a province holding none of its owner's centres gets no labour; the building-count share retires; the clearing wage migration reads is per province. Measured first: buildings in centreless provinces across the library seeds.",
      "kind": "headless",
      "status": "complete",
-     "evidence": "province_centre_census over the 16 library seeds: 0 of 8,975 buildings stand in a centreless province. population_dynamics L1 PASS (staffed with an owner centre, 0 labour without, rival centre gives nothing, province rows report). population_mvp and econ_harness fail exactly main's pre-existing rows (8 and 18), none new."
+     "evidence": "province_centre_census over the 16 library seeds: 0 of 8,975 buildings stand in a centreless province. population_dynamics L1 PASS (staffed with an owner centre, 0 labour without, rival centre gives nothing, province rows report). population_mvp and econ_harness fail exactly main's pre-existing rows (8 and 18), none new. Movement (2026-12-06, bisected): market_viability G1 88.7 -> 83.7, G1t50 85.2 -> 81.9 - below target; filed NR-1351, nothing re-pinned."
     },
     {
      "id": "R9",
