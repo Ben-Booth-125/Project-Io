@@ -46,7 +46,8 @@ Ambient and habitability resources exist at the edges of the market. They are wo
 pay the most per tile — and value-dense goods light, so hauling costs what it would in the world
 and a high-volume extraction site feels its distance to market. Goods are rebalanced against it.
 
-Open: each good's haul weight.
+**The weights are calibrated (Ben, 2026-12-06, sprint 76 form):** set against `market_viability` and `haulage_measure` with
+the cost model, and reported; Ben rules on the reading.
 
 ### Origin — what put it in the ground
 

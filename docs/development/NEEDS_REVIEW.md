@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*191 entries — 89 open, 102 resolved.*
+*192 entries — 90 open, 102 resolved.*
 
 ---
 
@@ -1013,6 +1013,13 @@ SIBLING DOCS still asserting the overturned claims, not edited in this pass: GLO
 > **Recommendation:** Answer (1)-(3) first, so BL-1841 can start. For the rest, my readings are: (4) the attraction rule, since it already decides which market a tile clears in. (5) reuse § 1's factor. (7) the cheaper route by itself. (9) the port as a hub. (17) the bill replaces the old cost, never charged beside it. Sweep the sibling docs as part of BL-1841.
 
 *Files: `docs/economy/LOGISTICS.md`, `docs/economy/MARKETS.md`, `docs/economy/SUPPLY.md`, `docs/economy/TRADE.md`, `docs/economy/RESOURCES.md`, `docs/ui/LENSES.md`*
+
+### NR-1352 — Station levels above the first cut nothing: +400% already meets the 25% floor
+*question · raised 2026-12-06 · from Sprint 76 form (Ben, 2026-12-06), levels call on BL-1843 (LP cost model)*
+
+Ben ruled unlimited levels: a truck depot +50% a level, a railway station +400% a level, with diminishing returns from the add-then-divide rule. But the floor holds every tile's factor at 25% of the base or above. A level-1 station's +400% gives 1/(1+4) = 20%, already under the floor, so the rail leg sits at 25% from level 1. Levels 2 and up (+800%, +1200%) cut nothing at all, and only buy their building-cap cost. Depots reach the floor at +300%, their sixth level stacked on one tile.
+
+> **Recommendation:** A: it keeps the ruled +400% a level and the diminishing returns Ben named, with no new number. Calibration reads it either way.
 
 ---
 

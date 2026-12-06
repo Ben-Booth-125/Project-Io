@@ -848,10 +848,15 @@ bill is realistic: high-volume buildings — bulk extraction such as ore, coal, 
 a larger bill than a works whose cargo is small and dear. The haul weight is how; the rebalance is
 part of the cost model's delivery, and `RESOURCES.md` carries the weight per good.
 
-Open: the loading cost and the per-tile rate, as numbers.
-Open: each good's haul weight.
-Open: whether upkeep goods and construction materials bought on the shelf pay the bill as inputs.
-Open: what happens to a building whose nation cannot pay its bill this tick.
+**The numbers are calibrated, not ruled (Ben, 2026-12-06, sprint 76 form).** The loading cost, the per-tile rate, each good's
+haul weight and the port's cut are set against `market_viability` and `haulage_measure` and the
+reading is reported; Ben rules on the reading, not the constants.
+
+**Only production cargo pays (Ben, 2026-12-06, sprint 76 form).** A building's outputs and the inputs its recipe consumes pay the
+bill; upkeep goods and construction materials bought on the shelf do not.
+
+**A building whose nation cannot pay its bill this tick idles (Ben, 2026-12-06, sprint 76 form).** Nothing moves for it that
+tick, and its card says why: the cause is visible, never a silent shortfall.
 
 ### The owning market: any nation's, nearer by road
 
@@ -861,11 +866,13 @@ needs no road to produce. Its **effective distance** is its walk to the centre: 
 of § 1 where it is roaded, and the off-road leg of § 3b to the nearest roaded tile where it is not.
 A road shortens that walk by its tier, so a better road is a smaller bill.
 
-Open: how a tile picks among several market centres. Nearest by effective distance is the obvious
-reading; `MARKETS.md` § Catchment is an attraction (cost over pull, own nation ×1.2) is the
-standing rule for which market a tile clears in.
-Open: the road-tier distance factors — whether § 1's `1 / (1 + 0.5 × tier)` is the factor, or the
-bill takes a ladder of its own.
+**A tile picks its centre by the catchment attraction (Ben, 2026-12-06, sprint 76 form).** `MARKETS.md` § Catchment is an
+attraction — cost over pull, own nation ×1.2 — decides which centre serves a tile, with the
+effective distance standing as the cost. One rule picks the market a tile clears in and the one it
+hauls to.
+
+**The road-tier factor is § 1's (Ben, 2026-12-06, sprint 76 form).** A roaded edge counts `1 / (1 + 0.5 × tier)` of its
+traversal weight in the effective distance; the bill takes no ladder of its own.
 
 ### Depots cover roads; the weakest link sets the cut
 
@@ -887,8 +894,13 @@ whole haul its cut, so a network is worth exactly its thinnest link.
 **Each has several levels, and each is clearly worth building.** A depot or station is an
 investment that pays back in a smaller bill, never a gate the economy waits on.
 
-Open: how many levels a truck depot and a railway station each have, and each level's bonus.
-Open: whether a tile's off-road leg (§ 3b) counts as an uncovered link of its route.
+**Levels are unlimited (Ben, 2026-12-06, sprint 76 form).** Ben: *"Unlimited levels, competes with building cap and gives
+diminishing returns regardless."* A truck depot's levels give +50%, +100%, +150% and on, +50% a
+level; a railway station's +400%, +800%, +1200% and on, +400% a level. Each level takes its place
+under the building cap, and the add-then-divide rule returns less for every level stacked.
+
+**The off-road leg is an uncovered link (Ben, 2026-12-06, sprint 76 form).** A tile with no road to its door carries factor 1
+on its route, so its haul takes no depot cut: a robust network reaches the producing tile.
 
 ### Rail: a hub at each end
 
@@ -908,14 +920,18 @@ trades**; a rail trade runs between stations its two markets reach by road, the 
 **Ports work like rail.** A port route needs a **port at both ends**, takes a **large** cut, and
 runs along the **sea lanes** that join them (§ 4b).
 
-Open: whether a route takes the cheaper of road and rail by itself, or is chosen.
-Open: whether the two road legs of a rail route share one weakest link or take one each.
-Open: the port's cut, as a number.
-Open: whether a port is a hub as a railway station is — the reading that keeps `SUPPLY.md`'s land
-→ port → sea → port → land legs — or must stand at both markets.
-Open: whether a trade's bill replaces `SUPPLY.md` § Logistical cost (its per-mode rates, port
-handling and node discount) or is charged beside it. Charged beside it, distance would be billed
-twice.
+**A route takes the cheaper of road and rail by itself (Ben, 2026-12-06, sprint 76 form).** Nobody chooses a mode; the
+cheaper bill is the route.
+
+**Each road leg of a rail route takes its own weakest link (Ben, 2026-12-06, sprint 76 form).** The legs either side of the
+rail are cut separately, each by its least-covered road tile.
+
+**A port is a hub, as a railway station is (Ben, 2026-12-06, sprint 76 form).** A tile reaches a market by road → port → sea →
+port → road, keeping `SUPPLY.md`'s land → port → sea → port → land legs; the port need not stand
+at either market. Its cut is calibrated with the other numbers.
+
+**A trade's bill replaces `SUPPLY.md` § Logistical cost (Ben, 2026-12-06, sprint 76 form).** Its per-mode rates, port handling
+and node discount give way to this bill, so distance is billed once.
 
 ### A unit pays its haul from the nearest road
 
@@ -938,13 +954,16 @@ units, and a depot it builds there cuts the occupier's bill.
 **A lane gives no route into a hostile port (Ben, 2026-11-05; `../military/MILITARY.md` § Sea,
 landings).** An army that has landed must take a port; a port it occupies serves it as its own.
 
-Open: whether a unit's haul is billed from the nearest road tile to the unit, or from its market
-centre to the unit by way of that road.
-Open: what now triggers a rival at war to lay stations behind its armies — the grant in
-`../ai/AI_OPPONENT.md` § 11 ("AI lays stations to feed its armies at war") was written for a unit
-short of full cover.
-Open: how an offshore rig is billed. The 2026-11-10 rule made its own port within 6 water tiles its
-only gateway, and that rule was written for cover it can no longer lack.
+**A unit's haul is billed from its market centre, by way of the road (Ben, 2026-12-06, sprint 76 form).** Its supplies pay the
+whole walk — centre to the nearest road tile to the unit, then the off-road leg — so a front far
+from any market costs more to hold.
+
+**A rival at war lays stations when a front's supply bill passes a share of its income (Ben, 2026-12-06, sprint 76 form).** The
+trigger of the grant in `../ai/AI_OPPONENT.md` § 11 ("AI lays stations to feed its armies at war")
+becomes the bill, not cover; the share is calibrated.
+
+**An offshore rig bills through its own port, as a sea leg (Ben, 2026-12-06, sprint 76 form).** Its port within 6 water tiles
+stays its gateway, and its cargo pays rig → port by sea, then onward as any route.
 
 ### The risk to measure
 
