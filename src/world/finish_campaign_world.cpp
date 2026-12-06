@@ -538,8 +538,8 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     // BL-1382 economy follow-up (NATION_GENERATION.md § Pass 7, Ben 2026-10-19:
     // no major leaves generation on a zero treasury) -- THE FOUNDINGS KEEP THE
     // SETTLE AND A YEAR OF THE STATE BILL, counted from the opening (BL-1386:
-    // `k_state_founding_reserve_ticks`, the twelve settle ticks below plus
-    // four). After the seeding, so the bill counts the state
+    // `k_state_founding_reserve_ticks`, the settle's 36 monthly ticks below
+    // plus a year of 12 = 48). After the seeding, so the bill counts the state
     // hubs; then the seeding's reading is retaken at the funding gate, so the
     // printed coverage is what the first tick runs.
     out.reserve = reserve_state_first_tick(w, reg, out.state);
@@ -549,7 +549,7 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     stack_logistics_hubs(w, reg, out.lp, /*cap_majors=*/kit != nullptr && kit->logistics_capped());
     // BL-1452 (Ben, 2026-10-29; NATION_GENERATION.md, "A poor nation opens with fewer
     // state buildings"): after the reserve and the stacked hubs, before the gate's
-    // reading - a nation short of 16 ticks of its running bill opens with what its chest
+    // reading - a nation short of 48 ticks of its running bill opens with what its chest
     // can run, its capital's source first, so no capital starts dark.
     // BL-1473: the cut does not run on a major when a kit is laid -- its kit is sized to
     // its chest by construction (NATION_GENERATION.md § Pass 7).

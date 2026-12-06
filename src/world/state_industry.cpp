@@ -1236,7 +1236,7 @@ opening_state_cut_report size_opening_state_to_chest(world& w, const recipe_regi
         }
         // NOTHING IS MINTED, AND THE SIZING HOLDS: the treasury rose by no more than the
         // refunds, and what is kept (bar the track, which the cut does not touch) runs
-        // for 16 ticks on the chest - or nothing but the free source is left.
+        // for 48 ticks on the chest - or nothing but the free source is left.
         const float rise = w.nations.at(nid).treasury - treasury_before;
         rep.refunded += std::max(0.0f, rise);
         if (rise > owed_refund + 1.0e-3f)

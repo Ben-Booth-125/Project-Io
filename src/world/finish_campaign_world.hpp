@@ -113,7 +113,7 @@ struct finish_campaign_result
     state_handover_report   state;
     /// BL-1382 economy follow-up: what the foundings left short to keep each
     /// major's reserve, counted from the opening: the settle plus a year
-    /// (`k_state_founding_reserve_ticks` = 12 + 4 ticks) of the state bill
+    /// (`k_state_founding_reserve_ticks` = 36 + 12 = 48 monthly ticks) of the state bill
     /// (`reserve_state_first_tick`).
     state_reserve_report    reserve;
     rail_handover_report    rail;  ///< BL-1255: the rail handover at the fold

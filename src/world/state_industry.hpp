@@ -231,9 +231,9 @@ std::vector<entity_id> state_gate_would_idle(const world& w, const recipe_regist
 /// treasury short of the price "pays what it holds and the shortfall is
 /// reported, never minted". Ben's ruling narrows what it holds: a founding
 /// leaves the settle and A YEAR of the state bill in the chest, counted from
-/// the opening (Ben, 2026-10-19: twelve settle ticks plus four,
+/// the opening (Ben, 2026-10-19: the settle plus a year,
 /// `k_state_founding_reserve_ticks`), so the foundings may not take the
-/// treasury below sixteen times the first tick's state bill
+/// treasury below 48 times the first tick's state bill
 /// (`state_first_tick_bill`) — its hubs among it, which is why this runs after
 /// the Logistic Point seeding, once every state building stands. Where they
 /// did, the foundings' payments are reduced — the port's (paid last) first,
@@ -246,7 +246,7 @@ std::vector<entity_id> state_gate_would_idle(const world& w, const recipe_regist
 /// (NATION_GENERATION.md § Pass 7, Ben 2026-10-19): the settle the finish runs
 /// before the player's first tick (`k_campaign_settle_ticks`, campaign_settle.hpp
 /// -- read from there, never a second literal) plus a year, four quarterly
-/// ticks of the state bill. Twelve plus four: sixteen ticks.
+/// ticks of the state bill. Under the monthly tick (BL-1642): 36 + 12 = 48 ticks.
 inline constexpr int k_state_founding_year_ticks     = k_econ_ticks_per_year; // a year: 12 monthly ticks (BL-1642; was 4 quarters)
 inline constexpr int k_state_founding_reserve_ticks  = k_campaign_settle_ticks + k_state_founding_year_ticks;
 
@@ -268,7 +268,7 @@ void print_state_reserve(const state_reserve_report& r);
 /// foundings' reserve and the stacked hubs, a nation whose chest is still short of
 /// `k_state_founding_reserve_ticks` (16) ticks of its RUNNING BILL - its garrison's
 /// wage (the credit half of every unit's upkeep) plus its state bill
-/// (`state_first_tick_bill`) - opens with only what that chest can run for 16 ticks:
+/// (`state_first_tick_bill`) - opens with only what that chest can run for 48 ticks:
 /// a tick's allowance of chest / 16 less the garrison's wage, spent in this order:
 ///   1. the CAPITAL'S SOURCE (every Logistic Point source on the capital tile) stands
 ///      first, whatever it costs - so no capital starts dark;
@@ -283,7 +283,7 @@ void print_state_reserve(const state_reserve_report& r);
 /// dropped. Ascending nation id; deterministic.
 struct opening_state_cut_report
 {
-    int   nations_short = 0;  ///< nations under 16 ticks of their running bill
+    int   nations_short = 0;  ///< nations under 48 ticks of their running bill
     int   nations_cut   = 0;  ///< of them, a building left unbuilt
     int   unbuilt       = 0;  ///< state buildings left unbuilt
     int   unbuilt_nodes = 0;  ///< of them, network nodes (hubs, stations, ports)
@@ -292,7 +292,7 @@ struct opening_state_cut_report
     int   musters_dropped   = 0; ///< opening musters queued at a cut base
     float refunded      = 0.0f; ///< credits cut sites refunded (their paid flat cost)
     int   minted        = 0;    ///< nations whose treasury rose by more than the refunds (0 by construction)
-    int   still_short   = 0;    ///< nations still under 16 ticks of their kept bill with something kept (0 by construction)
+    int   still_short   = 0;    ///< nations still under 48 ticks of their kept bill with something kept (0 by construction)
     float bill_cut      = 0.0f; ///< their summed bounds: the running bill removed, a tick
     std::map<entity_id, int> per_nation; ///< nation -> buildings left unbuilt
     /// One military base the cut removed: whose, which, and where it stood. A record
