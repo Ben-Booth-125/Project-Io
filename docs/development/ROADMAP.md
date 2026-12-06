@@ -42,7 +42,7 @@ space programmes in the industrial arc: satellites, rovers, crewed lunar mission
 stations, with their launch and ground infrastructure (`../economy/SPACE_ASSETS.md`).
 
 **Space comes into the product (Ben, 2026-11-10).** The space game is no longer parked for DLC:
-near space is v0.4.0 and far space v0.5.0 (§ The industrial arc's milestones). The paragraph below
+near space is v0.4.0 and far space v0.6.0 (§ The industrial arc's milestones). The paragraph below
 keeps the parked bundle's record; only the playable space game leaves it.
 
 **Space — parked for DLC.** The AI opponent, the national private militia, politics + the Era →
@@ -76,15 +76,21 @@ player can feel, not a list of items.
 - **v0.4.0 — near space** (Ben, 2026-11-10). A nation reaches orbit and works the bodies near
   its home world: orbits, prospecting, modular stations, space units and the convoys between
   bodies and orbits (`../economy/SPACE_ASSETS.md`).
-- **v0.5.0 — far space** (Ben, 2026-11-10). The whole solar system with the next Eras'
-  technology: bases on other bodies run like the home world, and wars span every body a nation
-  holds.
-- **v0.6.0 — another pass on generation** (Ben, 2026-11-12, replacing the polish of
-  2026-11-10). Generation takes too long, and the world it hands over opens poorly balanced: the
-  pass makes generation fast and the opening balanced (`../generation/GENERATION_STRATEGY.md`).
+- **v0.5.0 — the economy holds** (Ben, 2026-12-06, inserted between near and far space). The
+  economy's open faults are fixed and its open calibrations ruled: labour is held per province
+  and the player can see where it comes from and goes, research paces inside its band, rivals
+  start the industries a deep chain needs, and Logistic Point seeding and coverage agree.
+- **v0.6.0 — far space** (Ben, 2026-11-10; renumbered from v0.5.0 on 2026-12-06). The whole
+  solar system with the next Eras' technology: bases on other bodies run like the home world, and
+  wars span every body a nation holds.
+- **v0.7.0 — another pass on generation** (Ben, 2026-11-12, replacing the polish of
+  2026-11-10; renumbered from v0.6.0 on 2026-12-06). Generation takes too long, and the world it
+  hands over opens poorly balanced: the pass makes generation fast and the opening balanced
+  (`../generation/GENERATION_STRATEGY.md`).
 
-**Speed over continuity (Ben, 2026-11-10).** v0.4.0 and v0.5.0 are expected to build quickly. A
-release between them need not keep continuity with the last: v0.6.0 is where it is restored.
+**Speed over continuity (Ben, 2026-11-10).** v0.4.0 and far space are expected to build quickly.
+A release between them need not keep continuity with the last: the generation pass is where it
+is restored.
 
 ---
 

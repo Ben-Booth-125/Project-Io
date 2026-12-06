@@ -78,7 +78,7 @@ how hard a manoeuvre is. It is derived from the bodies and never authored per li
   it is the larger member of; the smaller body's high orbit reaches its own pair's L1 and L2.
 - **L-point ↔ L-point** within a pair — cheap.
 - **Star–planet L1/L2 ↔ another planet's star–planet L1/L2** — the interplanetary transfer, its cost
-  growing with the difference in orbital radius. This is far space's link (v0.5.0).
+  growing with the difference in orbital radius. This is far space's link.
 
 **A path's cost is the sum of its links' costs**, found by the cheapest path through the graph. A
 launch from the home surface pays its whole path; a later move pays from where the asset sits.
