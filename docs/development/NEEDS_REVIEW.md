@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*191 entries — 97 open, 94 resolved.*
+*191 entries — 89 open, 102 resolved.*
 
 ---
 
@@ -962,31 +962,6 @@ Fix A as built also proposed neutral deposit tiles beside a rival's road, which 
 
 *Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
 
-### NR-1320 — LP seeding coverage: the M check now reads the seeding on its own world, and names every dark consumer's step
-*decision taken on your behalf · raised 2026-12-06 · from Sprint 75, BL-1636 (LP seeding coverage gap), 2026-12-06*
-
-lp_pool_harness M failed on seed 0: 3 consumers were dark at the gate. Seeding is not the cause. It reaches every consumer (0 dark when it ends, 0 counted unconnectable). Two ruled steps after it take the sources away. The kit's logistics cap leaves 2 dark on a major, and its own report says 2 buildings lose cover. The opening cut, stacked hubs and rail prune leave 1 dark on a minor that lost 4 buildings to the cut. I restated M in two parts. (1) Every consumer is reached when the seeding ends, read on that world. (2) Every consumer dark at the gate is attributed to the ruled step that took its source, and none to the seeding. The kit-cap count must not exceed what the kit itself reports. The finish pipeline and its harness mirror now record which consumers are dark after each step and print one line, '[lp] dark at the gate'.
-
-**Why it matters.** The check used to fail on darkness that two of your rulings cause on purpose: the kit cap ('cover never re-added', 2026-11-03) and the opening cut (2026-10-29). Reading it as a seeding defect would have pushed toward re-seeding after the cut, which overturns both.
-
-- Keep the restated M: seeding complete, dark consumers named against the cap and the cut
-- Re-seed after the cut so nothing is dark at the gate (overturns 'cover never re-added')
-
-> **Recommendation:** Keep the restated M. The distributed economy's cost model retires the capacity pool anyway, so this check is short-lived.
-
-*Files: `src/world/logistic_points.cpp`, `src/world/logistic_points.hpp`, `src/world/finish_campaign_world.cpp`, `tools/verify/harness_params.hpp`, `tools/verify/lp_pool_harness.cpp`*
-
-### NR-1321 — Labour per province: four edge cases settled while building it
-*decision taken on your behalf · raised 2026-12-06 · from Sprint 75, BL-1745 (labour per province), 2026-12-06*
-
-Measured first, as you asked. Across the 16 library seeds, 0 of 8,975 generated buildings stand in a province with no centre, so I built without stopping. Four edge cases your ruling did not cover: (1) A body with no population centre at all keeps its authored workforce_supply figure, as ONE pool for the owner on that body. Harness fixtures and bodies the centre model does not reach depend on this. (2) Ground in no province (province 0) is one pool per (owner, body). (3) A centre on an unclaimed tile supplies nobody, because a pool is its owner nation's. Before, it fed every nation on the body through the building-count share. (4) Owner means the building's economic owner: its nation's centres in the province staff it, and a rival nation's centre in the same province gives it nothing. The per-body figure the economy panel, the budget and trade read (workforce_contention) is kept as granted ÷ demand over the owner's province pools. A new per-province report row (supply, demand, granted) is there for the labour bars of BL-1727 (labour pool legible).
-
-**Why it matters.** Each of these changes who staffs what on ground your ruling did not name. (3) can idle buildings that were staffed by stateless centres.
-
-> **Recommendation:** Keep all four.
-
-*Files: `src/world/economy_system.cpp`, `src/world/economy_system.hpp`*
-
 ### NR-1322 — Monthly in-nation migration: heads split by largest remainder, and two dials left unread
 *decision taken on your behalf · raised 2026-12-06 · from Sprint 75, BL-1840 (migration own nation monthly), 2026-12-06*
 
@@ -1031,108 +1006,13 @@ BL-1843 (LP cost model):
 (21) What the change to trade point upkeep is.
 (22) The lens coverage ramp's stops, how an uncovered road and a road at the floor read, and what colours a dash within 6 tiles.
 
-SIBLING DOCS still asserting the overturned claims, not edited in this pass: GLOSSARY.md (Truck depot makes points; Trade points calls LP a cap), MILITARY.md (the LP share/pool and the 8-tile rule), PRODUCTION.md ('A building needs a road' against 'roads are not mandatory'), NATION_GENERATION.md, CORPORATION_GENERATION.md, AI_OPPONENT.md § One pool, ACTIONS.md, ui/ledgers/construction.md, SELECTION.md, TOOLTIP.md, SYSTEMS.md.
+SIBLING DOCS still asserting the overturned claims, not edited in this pass: GLOSSARY.md (Truck depot makes points; Trade points calls LP a cap), MILITARY.md (the LP share/pool and the 8-tile rule), PRODUCTION.md ('A building needs a road' against 'roads are not mandatory'), NATION_GENERATION.md, CORPORATION_GENERATION.md, AI_OPPONENT.md § One pool, ACTIONS.md, ui/ledgers/construction.md, SELECTION.md, TOOLTIP.md, SYSTEMS.md. RULED 2026-12-06 (Ben), (1)-(3): (1) a closed market's stock is lost, its trades cancelled, its tiles join the nearest markets; (2) own nation only; (3) granted - written in MARKETS.md and AI_OPPONENT.md § 11. (4)-(22) stay open.
 
 **Why it matters.** BL-1841 needs (1)-(3) before it builds, BL-1842 needs (4)-(10), BL-1843 needs (11)-(22). The sibling docs will contradict the ruling until they are swept. PRODUCTION.md's 'a building needs a road' is the sharpest case.
 
 > **Recommendation:** Answer (1)-(3) first, so BL-1841 can start. For the rest, my readings are: (4) the attraction rule, since it already decides which market a tile clears in. (5) reuse § 1's factor. (7) the cheaper route by itself. (9) the port as a hub. (17) the bill replaces the old cost, never charged beside it. Sweep the sibling docs as part of BL-1841.
 
 *Files: `docs/economy/LOGISTICS.md`, `docs/economy/MARKETS.md`, `docs/economy/SUPPLY.md`, `docs/economy/TRADE.md`, `docs/economy/RESOURCES.md`, `docs/ui/LENSES.md`*
-
-### NR-1324 — Labour bars: a new verify read needs your grant, and a rival's allocation is shown as private
-*question · raised 2026-12-06 · from Sprint 75, BL-1727 (labour pool legible), 2026-12-06*
-
-The province card now draws the two labour bars and the Short line. Two calls need you.
-
-(1) A new verify read. verify.tile_card gains labour_drawn, labour_private, labour_headline, labour_short, labour_hover and the two bars' segments: each segment's label, figure and screen position. It reports only what the card draws, the same shape as the ninth grant's recipe-card reads. Still, a new read is a new widening, so it is raised rather than assumed. Without it, scripts/verify/province_labour.lua cannot aim at a segment.
-
-(2) A rival's province shows its supplied bar and the words 'Allocation private.' What a rival's buildings draw is commercial activity, and the activity fog hides it.
-
-**Why it matters.** (1) The io-standing-rules grant register is where every verify read is recorded, and a read added without a grant is the quiet precedent the register exists to stop. (2) It decides what the player learns about a rival's industry from the card.
-
-- Grant the labour reads and keep the rival's allocation private
-- Grant the reads; show a rival's allocation too
-- Refuse the reads (the capture-only check stays)
-
-> **Recommendation:** Grant the reads, and keep a rival's allocation private.
-
-*Files: `src/core/verify_api.cpp`, `src/ui/selection_panel.cpp`, `scripts/verify/province_labour.lua`, `docs/ui/SELECTION.md`*
-
-### NR-1347 — Research pacing is back in band: close RESEARCH_PACING_REGRESSED and TECH_PACING_CALIBRATION?
-*question · raised 2026-12-06 · from Sprint 75, BL-1714 (research pacing regressed) and BL-1561 (tech pacing calibration), 2026-12-06*
-
-Re-measured on the sprint 75 branch. The pooled R0 sweep (node tools/verify/nation_tech_pool.js, 16 seeds, 577 nations): 577/577 reach DG-PR-EX-A within 96 quarters (100%); quarters to it p10 14, p50 16, p90 16. R0's thresholds are >= 90% in 96, median in [15, 21], p10 >= 12, so all three hold. nation_tech_harness on main (s75-base, single run) passes R0g, R0h and R0i, 76 passed, 0 failed. Research is flat (base 600 RP, economy 0 RP/credit), so this sprint's labour and migration changes cannot move it. Nodes held at the horizon, all nations: p10 14, p50 14, p90 18.
-
-**Why it matters.** BL-1714's symptom is answered by the research base 600 ruling, but its bisect of 6f433135..47bb959f (naming the mover) was never done. BL-1561's own target is about MAJORS' completed nodes (median 16-24, p10 >= 8). The pool reports all nations together (p50 14), so it does not settle that target.
-
-- A) Close both: R0g-i are the pacing contract and they hold.
-- B) Close BL-1714 (the regression is gone); keep BL-1561 open until the pool splits majors and reads their node median against 16-24.
-- C) Keep BL-1714 open for the bisect: name the commit that regressed pacing, even though the base change covers it.
-
-> **Recommendation:** B. The regression is gone, so a bisect would explain history without changing behaviour. The majors' node band has not been read.
-
-*Files: `tools/verify/nation_tech_pool.js`, `tools/verify/nation_tech_harness.cpp`*
-
-### NR-1348 — Industry startups switch: the reading, on vs off (it ships off)
-*question · raised 2026-12-06 · from Sprint 75, BL-1673 (industry startups), 2026-12-06*
-
-Measured on the sprint 75 branch, switch off vs --startups. world_determinism: ALL PASS both ways, with digests identical to main (D98358EC277316E4). space_launch_census seed 0: first rival launch 2000 -> 1997; launches by 2015 5 -> 7; staffed rival pads at 2015 8 -> 11; nations banked >= 75 at 2015 6 -> 9. market_viability pooled over 16 seeds (off -> on): G1 83.7 -> 83.9 (target 85); G1t50 81.9 -> 80.5 (target 84); G1b 1.6 -> 1.4; G2 139.1 -> 138.4; G3 99.8 -> 99.8. G1 and G1t50 fail both ways. world_determinism gained a --startups flag to take this reading (1e5823000).
-
-**Why it matters.** Switched on, the space race opens about three years earlier with more launches, and market viability is essentially unchanged. G1t50 drops 1.4 points. Whether to ship it on is Ben's call.
-
-- A) Ship it on in a later sprint: the space gain is real and the market cost is inside the noise.
-- B) Keep it off until G1 and G1t50 pass off; then re-read.
-- C) Retire the switch.
-
-> **Recommendation:** B. G1 fails either way, so judge the switch once the market baseline is in band.
-
-*Files: `tools/verify/world_determinism.cpp`, `tools/verify/space_launch_census.cpp`, `tools/verify/market_viability.cpp`*
-
-### NR-1349 — LP seeding: island consumers no hub can connect fail M on seeds 2 and 7
-*question · raised 2026-12-06 · from Sprint 75, BL-1636 (LP seeding coverage gap), all-seeds lp_pool_harness, 2026-12-06*
-
-lp_pool_harness over the 16 library seeds: 14 pass, seeds 2 and 7 fail M. On both, the seeding itself leaves consumers dark: seed 7 has 7 'no hub could connect, 7 of them cut off' (2 still dark when seeding ends); seed 2 has 11 cut off. These are consumers on islands no hub's network reaches. The old M (gate uncovered == 0) failed those seeds too, so the restated M (NR-1320) does not cause it; it names the cause. Everywhere else, every consumer dark at the gate is attributed to the kit cap or the cut, summing exactly (e.g. seed 54: 35 = 27 kit cap + 8 cut).
-
-**Why it matters.** M says the seeding reaches every consumer on a nation's ground. A consumer on an island with no port path breaks that by geography, not by a bug. Either the seeding must bridge it (a port), or M should exempt the counted-unconnectable. Exempting is a test change, so it is Ben's call.
-
-- A) Seeding work: place a port hub to bridge any island that holds a nation's consumer.
-- B) M exempts consumers the seeding counts unconnectable, and asserts that count is reported.
-- C) Leave M failing on 2 and 7 as a known-geography marker.
-
-> **Recommendation:** A. Ben prefers honest constraints over clamping, and a stranded building is a real defect for the player.
-
-*Files: `src/world/logistic_points.cpp`, `tools/verify/lp_pool_harness.cpp`*
-
-### NR-1350 — Minors open broke at the handoff: the reading for MINORS_OPEN_WHOLE, and which earning lever
-*question · raised 2026-12-06 · from Sprint 75, BL-1648 (minors open whole), treasury_census and opening_parity over 16 library seeds, 2026-12-06*
-
-treasury_census, 16 seeds, opening treasuries after finish. Main (f69142b00): 204 of 483 minors hold under 1 credit; 285 of 490 nations with a state bill are short of a year of it. Sprint 75 branch: 211 of 483 and 280 of 490. Per-seed minor medians run from -17 to 602 credits; every seed has minors in the red (min -95 to -891). After build (Pass 7) the same minors are solvent: only 0-6 per seed under 1 credit. The opening kit is identical on both trees. This sprint reconciled the wording only: the cut window is 48 monthly ticks (36 settle + 12), not sixteen (a2da0bb10). The earning lever is not built. opening_parity's minor medians agree: e.g. seed 0, minor treasury median 0, built median 8.
-
-**Why it matters.** The ruled lever is earning, never a mint, and there is more than one place it could live. Minors do bank across the spans; they lose it between build and the handoff, through the settle ticks' state bills and the opening cut. Which lever to pull changes the history, so it is Ben's call.
-
-- A) Earn more in the spans: raise the realm's endowment earn for minors in Exploration/Industrialisation, so their chests are larger going into the settle.
-- B) Cost less in the settle: minors' state bill during the 48 settle ticks scales with their earning, so the settle cannot drive a chest below its reserve.
-- C) Earn in the settle: minors' state buildings sell into the market during the settle ticks, so the chest refills as it pays.
-
-> **Recommendation:** C. It is the most legible: the chest falls because buildings pay wages and upkeep before they sell, and the fix is the economy running, not a new dial. It needs a reading first: where in the settle the minor chest goes negative.
-
-*Files: `src/world/finish_campaign_world.cpp`, `src/world/state_industry.cpp`, `tools/verify/treasury_census.cpp`, `tools/verify/opening_parity.cpp`*
-
-### NR-1351 — Labour per province fails the market viability gate: G1 88.7 to 83.7
-*question · raised 2026-12-06 · from Sprint 75, BL-1745 (labour per province), market_viability pooled over 16 seeds, bisected 2026-12-06*
-
-market_viability, 16 seeds pooled. Main (f69142b00): G1 88.5, G1t50 84.3, G1b 1.7, G2 150.3, G3 99.8 - all pass. After BL-1840 (migration own nation monthly, 697fef689): G1 88.7, G1t50 85.2, G1b 2.1, G2 147.0, G3 99.8 - all pass. After BL-1745 (d3d06cdb5) and on the branch tip: G1 83.7 (target 85), G1t50 81.9 (target 84), G1b 1.6, G2 139.1, G3 99.8 - G1 and G1t50 FAIL. The loss is not input starvation (G1b falls): processors idle for 'other' reasons rise from 211 to 270 at the handoff, and 93 fewer are built (1787 to 1694). The worst seeds: 7 (85.9 to 70.5), 17 (82.3 to 74.2), 60 (90.1 to 78.8, built 152 to 104), 63 (83.7 to 73.8), 27 (92.4 to 79.5). The census showed no building in a centreless province, so the loss is the border itself: a province's buildings can no longer draw on a neighbouring province's centre, and a stateless centre staffs nobody (NR-1321 (3)). world_determinism digests are unchanged, so its window does not reach the labour pass's effect. Nothing re-pinned.
-
-**Why it matters.** Ben ruled the design (labour does not cross a province border), and the gate he set for the economy now fails because of it. Either the world must adapt to the ruling, or the ruling bends.
-
-- A) Keep the ruling; make the world adapt: the AI and generation place processors where their own province's centre can staff them (placement reads the province pool, not the body's).
-- B) Keep the ruling; let migration answer the shortfall: the per-province clearing wage already draws people toward short provinces, so raise the in-nation migration rate and re-read.
-- C) Soften the ruling: a building may draw labour from an adjacent province of the same nation at a cost.
-- D) Accept the lower G1 and re-pin the target.
-
-> **Recommendation:** A, then re-read. A border-bound labour pool is only fair if siting knows about it. Before building, read the province labour rows on seeds 7, 17 and 60 to confirm the short provinces are where the idle processors stand.
-
-*Files: `src/world/economy_system.cpp`, `tools/verify/market_viability.cpp`*
 
 ---
 
@@ -2383,4 +2263,140 @@ Profiling showed the market catchment rebuild (market_clearing.cpp attraction_fi
 > **RESOLVED.** Ben, 2026-12-06: keep it - the catchment repair and its memory cost (about 10-60 MB per body) are acceptable.
 
 *Files: `src/world/market_clearing.cpp`, `src/world/components.hpp`*
+
+### NR-1320 — LP seeding coverage: the M check now reads the seeding on its own world, and names every dark consumer's step
+*decision taken on your behalf · raised 2026-12-06 · from Sprint 75, BL-1636 (LP seeding coverage gap), 2026-12-06*
+
+lp_pool_harness M failed on seed 0: 3 consumers were dark at the gate. Seeding is not the cause. It reaches every consumer (0 dark when it ends, 0 counted unconnectable). Two ruled steps after it take the sources away. The kit's logistics cap leaves 2 dark on a major, and its own report says 2 buildings lose cover. The opening cut, stacked hubs and rail prune leave 1 dark on a minor that lost 4 buildings to the cut. I restated M in two parts. (1) Every consumer is reached when the seeding ends, read on that world. (2) Every consumer dark at the gate is attributed to the ruled step that took its source, and none to the seeding. The kit-cap count must not exceed what the kit itself reports. The finish pipeline and its harness mirror now record which consumers are dark after each step and print one line, '[lp] dark at the gate'.
+
+**Why it matters.** The check used to fail on darkness that two of your rulings cause on purpose: the kit cap ('cover never re-added', 2026-11-03) and the opening cut (2026-10-29). Reading it as a seeding defect would have pushed toward re-seeding after the cut, which overturns both.
+
+- Keep the restated M: seeding complete, dark consumers named against the cap and the cut
+- Re-seed after the cut so nothing is dark at the gate (overturns 'cover never re-added')
+
+> **Recommendation:** Keep the restated M. The distributed economy's cost model retires the capacity pool anyway, so this check is short-lived.
+
+> **RESOLVED.** Ben, 2026-12-06: keep the restated M.
+
+*Files: `src/world/logistic_points.cpp`, `src/world/logistic_points.hpp`, `src/world/finish_campaign_world.cpp`, `tools/verify/harness_params.hpp`, `tools/verify/lp_pool_harness.cpp`*
+
+### NR-1321 — Labour per province: four edge cases settled while building it
+*decision taken on your behalf · raised 2026-12-06 · from Sprint 75, BL-1745 (labour per province), 2026-12-06*
+
+Measured first, as you asked. Across the 16 library seeds, 0 of 8,975 generated buildings stand in a province with no centre, so I built without stopping. Four edge cases your ruling did not cover: (1) A body with no population centre at all keeps its authored workforce_supply figure, as ONE pool for the owner on that body. Harness fixtures and bodies the centre model does not reach depend on this. (2) Ground in no province (province 0) is one pool per (owner, body). (3) A centre on an unclaimed tile supplies nobody, because a pool is its owner nation's. Before, it fed every nation on the body through the building-count share. (4) Owner means the building's economic owner: its nation's centres in the province staff it, and a rival nation's centre in the same province gives it nothing. The per-body figure the economy panel, the budget and trade read (workforce_contention) is kept as granted ÷ demand over the owner's province pools. A new per-province report row (supply, demand, granted) is there for the labour bars of BL-1727 (labour pool legible).
+
+**Why it matters.** Each of these changes who staffs what on ground your ruling did not name. (3) can idle buildings that were staffed by stateless centres.
+
+> **Recommendation:** Keep all four.
+
+> **RESOLVED.** Ben, 2026-12-06: keep all four edge cases.
+
+*Files: `src/world/economy_system.cpp`, `src/world/economy_system.hpp`*
+
+### NR-1324 — Labour bars: a new verify read needs your grant, and a rival's allocation is shown as private
+*question · raised 2026-12-06 · from Sprint 75, BL-1727 (labour pool legible), 2026-12-06*
+
+The province card now draws the two labour bars and the Short line. Two calls need you.
+
+(1) A new verify read. verify.tile_card gains labour_drawn, labour_private, labour_headline, labour_short, labour_hover and the two bars' segments: each segment's label, figure and screen position. It reports only what the card draws, the same shape as the ninth grant's recipe-card reads. Still, a new read is a new widening, so it is raised rather than assumed. Without it, scripts/verify/province_labour.lua cannot aim at a segment.
+
+(2) A rival's province shows its supplied bar and the words 'Allocation private.' What a rival's buildings draw is commercial activity, and the activity fog hides it.
+
+**Why it matters.** (1) The io-standing-rules grant register is where every verify read is recorded, and a read added without a grant is the quiet precedent the register exists to stop. (2) It decides what the player learns about a rival's industry from the card.
+
+- Grant the labour reads and keep the rival's allocation private
+- Grant the reads; show a rival's allocation too
+- Refuse the reads (the capture-only check stays)
+
+> **Recommendation:** Grant the reads, and keep a rival's allocation private.
+
+> **RESOLVED.** Ben, 2026-12-06: grant the labour reads; a rival's allocation stays private. Written as the fourteenth verify grant in io-standing-rules.md.
+
+*Files: `src/core/verify_api.cpp`, `src/ui/selection_panel.cpp`, `scripts/verify/province_labour.lua`, `docs/ui/SELECTION.md`*
+
+### NR-1347 — Research pacing is back in band: close RESEARCH_PACING_REGRESSED and TECH_PACING_CALIBRATION?
+*question · raised 2026-12-06 · from Sprint 75, BL-1714 (research pacing regressed) and BL-1561 (tech pacing calibration), 2026-12-06*
+
+Re-measured on the sprint 75 branch. The pooled R0 sweep (node tools/verify/nation_tech_pool.js, 16 seeds, 577 nations): 577/577 reach DG-PR-EX-A within 96 quarters (100%); quarters to it p10 14, p50 16, p90 16. R0's thresholds are >= 90% in 96, median in [15, 21], p10 >= 12, so all three hold. nation_tech_harness on main (s75-base, single run) passes R0g, R0h and R0i, 76 passed, 0 failed. Research is flat (base 600 RP, economy 0 RP/credit), so this sprint's labour and migration changes cannot move it. Nodes held at the horizon, all nations: p10 14, p50 14, p90 18.
+
+**Why it matters.** BL-1714's symptom is answered by the research base 600 ruling, but its bisect of 6f433135..47bb959f (naming the mover) was never done. BL-1561's own target is about MAJORS' completed nodes (median 16-24, p10 >= 8). The pool reports all nations together (p50 14), so it does not settle that target.
+
+- A) Close both: R0g-i are the pacing contract and they hold.
+- B) Close BL-1714 (the regression is gone); keep BL-1561 open until the pool splits majors and reads their node median against 16-24.
+- C) Keep BL-1714 open for the bisect: name the commit that regressed pacing, even though the base change covers it.
+
+> **Recommendation:** B. The regression is gone, so a bisect would explain history without changing behaviour. The majors' node band has not been read.
+
+> **RESOLVED.** Ben, 2026-12-06: A - close both BL-1714 and BL-1561.
+
+*Files: `tools/verify/nation_tech_pool.js`, `tools/verify/nation_tech_harness.cpp`*
+
+### NR-1348 — Industry startups switch: the reading, on vs off (it ships off)
+*question · raised 2026-12-06 · from Sprint 75, BL-1673 (industry startups), 2026-12-06*
+
+Measured on the sprint 75 branch, switch off vs --startups. world_determinism: ALL PASS both ways, with digests identical to main (D98358EC277316E4). space_launch_census seed 0: first rival launch 2000 -> 1997; launches by 2015 5 -> 7; staffed rival pads at 2015 8 -> 11; nations banked >= 75 at 2015 6 -> 9. market_viability pooled over 16 seeds (off -> on): G1 83.7 -> 83.9 (target 85); G1t50 81.9 -> 80.5 (target 84); G1b 1.6 -> 1.4; G2 139.1 -> 138.4; G3 99.8 -> 99.8. G1 and G1t50 fail both ways. world_determinism gained a --startups flag to take this reading (1e5823000).
+
+**Why it matters.** Switched on, the space race opens about three years earlier with more launches, and market viability is essentially unchanged. G1t50 drops 1.4 points. Whether to ship it on is Ben's call.
+
+- A) Ship it on in a later sprint: the space gain is real and the market cost is inside the noise.
+- B) Keep it off until G1 and G1t50 pass off; then re-read.
+- C) Retire the switch.
+
+> **Recommendation:** B. G1 fails either way, so judge the switch once the market baseline is in band.
+
+> **RESOLVED.** Ben, 2026-12-06: A - ship the startups switch on, in a later sprint. BL-1673 stays open for that.
+
+*Files: `tools/verify/world_determinism.cpp`, `tools/verify/space_launch_census.cpp`, `tools/verify/market_viability.cpp`*
+
+### NR-1349 — LP seeding: island consumers no hub can connect fail M on seeds 2 and 7
+*question · raised 2026-12-06 · from Sprint 75, BL-1636 (LP seeding coverage gap), all-seeds lp_pool_harness, 2026-12-06*
+
+lp_pool_harness over the 16 library seeds: 14 pass, seeds 2 and 7 fail M. On both, the seeding itself leaves consumers dark: seed 7 has 7 'no hub could connect, 7 of them cut off' (2 still dark when seeding ends); seed 2 has 11 cut off. These are consumers on islands no hub's network reaches. The old M (gate uncovered == 0) failed those seeds too, so the restated M (NR-1320) does not cause it; it names the cause. Everywhere else, every consumer dark at the gate is attributed to the kit cap or the cut, summing exactly (e.g. seed 54: 35 = 27 kit cap + 8 cut).
+
+**Why it matters.** M says the seeding reaches every consumer on a nation's ground. A consumer on an island with no port path breaks that by geography, not by a bug. Either the seeding must bridge it (a port), or M should exempt the counted-unconnectable. Exempting is a test change, so it is Ben's call.
+
+- A) Seeding work: place a port hub to bridge any island that holds a nation's consumer.
+- B) M exempts consumers the seeding counts unconnectable, and asserts that count is reported.
+- C) Leave M failing on 2 and 7 as a known-geography marker.
+
+> **Recommendation:** A. Ben prefers honest constraints over clamping, and a stranded building is a real defect for the player.
+
+> **RESOLVED.** Ben, 2026-12-06: A - the seeding bridges a stranded island with a port; no exemption. Written in LOGISTICS.md § What generation must provide; work filed as BL-1845 (seeding bridges islands).
+
+*Files: `src/world/logistic_points.cpp`, `tools/verify/lp_pool_harness.cpp`*
+
+### NR-1350 — Minors open broke at the handoff: the reading for MINORS_OPEN_WHOLE, and which earning lever
+*question · raised 2026-12-06 · from Sprint 75, BL-1648 (minors open whole), treasury_census and opening_parity over 16 library seeds, 2026-12-06*
+
+treasury_census, 16 seeds, opening treasuries after finish. Main (f69142b00): 204 of 483 minors hold under 1 credit; 285 of 490 nations with a state bill are short of a year of it. Sprint 75 branch: 211 of 483 and 280 of 490. Per-seed minor medians run from -17 to 602 credits; every seed has minors in the red (min -95 to -891). After build (Pass 7) the same minors are solvent: only 0-6 per seed under 1 credit. The opening kit is identical on both trees. This sprint reconciled the wording only: the cut window is 48 monthly ticks (36 settle + 12), not sixteen (a2da0bb10). The earning lever is not built. opening_parity's minor medians agree: e.g. seed 0, minor treasury median 0, built median 8.
+
+**Why it matters.** The ruled lever is earning, never a mint, and there is more than one place it could live. Minors do bank across the spans; they lose it between build and the handoff, through the settle ticks' state bills and the opening cut. Which lever to pull changes the history, so it is Ben's call.
+
+- A) Earn more in the spans: raise the realm's endowment earn for minors in Exploration/Industrialisation, so their chests are larger going into the settle.
+- B) Cost less in the settle: minors' state bill during the 48 settle ticks scales with their earning, so the settle cannot drive a chest below its reserve.
+- C) Earn in the settle: minors' state buildings sell into the market during the settle ticks, so the chest refills as it pays.
+
+> **Recommendation:** C. It is the most legible: the chest falls because buildings pay wages and upkeep before they sell, and the fix is the economy running, not a new dial. It needs a reading first: where in the settle the minor chest goes negative.
+
+> **RESOLVED.** Ben, 2026-12-06: C - state buildings sell what they make through the settle. Written in NATION_GENERATION.md § Pass 7; BL-1648 carries the work.
+
+*Files: `src/world/finish_campaign_world.cpp`, `src/world/state_industry.cpp`, `tools/verify/treasury_census.cpp`, `tools/verify/opening_parity.cpp`*
+
+### NR-1351 — Labour per province fails the market viability gate: G1 88.7 to 83.7
+*question · raised 2026-12-06 · from Sprint 75, BL-1745 (labour per province), market_viability pooled over 16 seeds, bisected 2026-12-06*
+
+market_viability, 16 seeds pooled. Main (f69142b00): G1 88.5, G1t50 84.3, G1b 1.7, G2 150.3, G3 99.8 - all pass. After BL-1840 (migration own nation monthly, 697fef689): G1 88.7, G1t50 85.2, G1b 2.1, G2 147.0, G3 99.8 - all pass. After BL-1745 (d3d06cdb5) and on the branch tip: G1 83.7 (target 85), G1t50 81.9 (target 84), G1b 1.6, G2 139.1, G3 99.8 - G1 and G1t50 FAIL. The loss is not input starvation (G1b falls): processors idle for 'other' reasons rise from 211 to 270 at the handoff, and 93 fewer are built (1787 to 1694). The worst seeds: 7 (85.9 to 70.5), 17 (82.3 to 74.2), 60 (90.1 to 78.8, built 152 to 104), 63 (83.7 to 73.8), 27 (92.4 to 79.5). The census showed no building in a centreless province, so the loss is the border itself: a province's buildings can no longer draw on a neighbouring province's centre, and a stateless centre staffs nobody (NR-1321 (3)). world_determinism digests are unchanged, so its window does not reach the labour pass's effect. Nothing re-pinned.
+
+**Why it matters.** Ben ruled the design (labour does not cross a province border), and the gate he set for the economy now fails because of it. Either the world must adapt to the ruling, or the ruling bends.
+
+- A) Keep the ruling; make the world adapt: the AI and generation place processors where their own province's centre can staff them (placement reads the province pool, not the body's).
+- B) Keep the ruling; let migration answer the shortfall: the per-province clearing wage already draws people toward short provinces, so raise the in-nation migration rate and re-read.
+- C) Soften the ruling: a building may draw labour from an adjacent province of the same nation at a cost.
+- D) Accept the lower G1 and re-pin the target.
+
+> **Recommendation:** A, then re-read. A border-bound labour pool is only fair if siting knows about it. Before building, read the province labour rows on seeds 7, 17 and 60 to confirm the short provinces are where the idle processors stand.
+
+> **RESOLVED.** Ben, 2026-12-06: A - siting reads the province pool. Written in POPULATION.md § the pool's rules; work filed as BL-1844 (siting reads province pool); re-read market_viability after it.
+
+*Files: `src/world/economy_system.cpp`, `tools/verify/market_viability.cpp`*
 

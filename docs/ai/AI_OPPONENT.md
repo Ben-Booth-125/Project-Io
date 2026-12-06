@@ -2691,3 +2691,12 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   tile and claims it under the same per-tile rule. **Not admitted:** a crossing laid for the claim
   alone; a claim of the player's or another nation's ground; a walk of claims planned ahead. Pure,
   seeded, deterministic, replayable, legal verbs only, never a planner.
+  **Rival nations close their markets — granted (Ben, 2026-12-06; NR-1323 (3); BL-1841, markets
+  found and close; `../economy/MARKETS.md` § How many markets).** A new subject: removing a market
+  centre, where a rival could found one but never close one. Raised with the distributed-economy
+  calls and granted: *"Grant it."* A rival nation's scorer may close a market centre of its own
+  through the verb the player uses, on the same terms the player meets (stock lost, trades
+  cancelled, the catchment re-joined to the nearest markets). **Not admitted:** closing the
+  player's or another nation's market; a major's capital market, which is never closed; a
+  sequence of closings planned ahead. Pure, seeded, deterministic, replayable, legal verbs only,
+  never a planner.

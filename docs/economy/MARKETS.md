@@ -223,10 +223,11 @@ already in the economy decide it:
 So a player founds a market where the haul is dear and closes one where the shelf is too thin to
 hold a price, and neither choice is free.
 
-Open: what closing does to the closed centre's shelf stock and the trades set to or from it.
-Open: whose markets a nation may close — its own only, or any centre on its ground.
-Open: whether a rival nation closes markets. That is a new widening of the AI grant, raised
-rather than assumed (`../ai/AI_OPPONENT.md` § 11).
+**Closing a market (Ben, 2026-12-06).** The closed centre's shelf stock is **lost**, and every
+trade set to or from it is **cancelled**. Its tiles join the **nearest** remaining markets. A
+nation closes **only its own** markets, never a centre of another nation standing on its ground.
+Rival nations close markets on the same terms (`../ai/AI_OPPONENT.md` § 11). A major's capital
+market is never closed.
 
 ## Spontaneous market emergence
 

@@ -678,7 +678,12 @@ first and the rest in the order the funding gate pays them, and leaving unbuilt 
 cannot carry. Nothing is minted; the nation is smaller, not richer. **The cut is the exception
 (Ben, 2026-11-12, naming minors too weak at the opening).** A minor opening smaller is the rare
 poor realm, not the common case: when the cut reaches most minors, the history left too little in
-their chests, and the fix is the earning lever above, never a mint or a granted reserve. **Military bases are cut like any
+their chests, and the fix is the earning lever above, never a mint or a granted reserve. **The
+lever is the settle's own selling (Ben, 2026-12-06, NR-1350).** A minor's chest is whole after
+the build and falls through the settle ticks, because its state buildings pay wages and upkeep
+before what they make is sold. Through the settle, a nation's state buildings sell what they make
+into their market, so the chest refills as it pays; the economy running is the lever, not a
+new dial. **Military bases are cut like any
 building (Ben, 2026-10-29)**, in the gate's order; a garrison whose base is cut keeps its men and
 stands with no recorded base. **A base is priced at its old upkeep in this sizing (Ben, 2026-11-01).**
 Bases carry no upkeep in play (`../military/MILITARY.md` § Recruits), so their running bill is

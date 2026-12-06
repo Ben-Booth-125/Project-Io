@@ -577,6 +577,10 @@ There is no rural labour: every unit of supply comes from a centre. The pool's r
 - **The qualified pool stays national** (§ Qualification): a nation's qualified share is drawn
   across its provinces, not held per province.
 - **The clearing wage is per province**, and it is the wage migration reads.
+- **Siting reads the province pool** (Ben, 2026-12-06, NR-1351). Because labour stops at the
+  border, whoever places a building — generation, a rival's scorer, the site finder — weighs the
+  spare labour of the province it stands in, not the body's. A processor is placed where its own
+  province can staff it.
 
 Workforce is a **pool**, not a per-building free parameter. The pool is held **per `(nation,
 body)`** (Ben, 2026-10-23, re-subjected from the corporation) because labour does not cross

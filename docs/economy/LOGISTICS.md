@@ -974,6 +974,9 @@ capital tile holds its market centre**, and the opening's **roads, depots and st
 the bill** rather than for a pool anchored at the capital. The capital-peak seeding, the chain laid
 outward from the capital, the port links laid to carry points and the depots stacked against a
 shortfall were each laid to serve the pool; which the bill still wants is the delivery's to decide.
+**No consumer is stranded by geography (Ben, 2026-12-06, NR-1349).** When a nation's building
+stands on an island no hub's network reaches, the seeding bridges it with a port. The fix is a
+port, not an exemption: the seeding's own count of consumers it cannot connect must be zero.
 
 
 ---
