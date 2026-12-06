@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*188 entries — 94 open, 94 resolved.*
+*188 entries — 93 open, 95 resolved.*
 
 ---
 
@@ -1022,21 +1022,6 @@ The row's done condition is met on the tree as it stands: Theim Mummeizai launch
 > **Recommendation:** A, with NR-1342 ruled first: a sustained launch demand is what keeps the component plants running.
 
 *Files: `src/world/space_assets.cpp`, `src/world/corp_ai.cpp`*
-
-### NR-1345 — Space design doors open on the site's first hull
-*decision taken on your behalf · raised 2026-12-06 · from Sprint 74, BL-1805 (space design doors), 2026-12-06*
-
-military.md names the doors but not the hull they open on. A Launchpad's card and a station with a Shipyard each carry a 'Design space units' line. Shut, it opens the canvas on the first hull the site can raise: the Hauler at a pad (the first surface-launch hull), the Hauler at a Shipyard (any hull). Open, it closes the canvas, whichever door opened it (the toggle rule). The hull is switched from the Military ledger's Design Space rows, since the canvas has no hull picker (BL-1819).
-
-**Why it matters.** A pad or yard door that lands on the Hauler every time may not be the hull the player wanted.
-
-- A) First hull the site can raise (taken)
-- B) The hull last designed, if the site can raise it
-- C) A small hull list on the door itself
-
-> **Recommendation:** A until play shows the need; B is a one-line follow-up.
-
-*Files: `src/ui/space_design_canvas.cpp`, `src/ui/selection_panel.cpp`, `src/ui/space_ledger.cpp`*
 
 ### NR-1343 — Survey probe retired: an older save's probe is recalled on load, no version bump
 *decision taken on your behalf · raised 2026-12-06 · from Sprint 74, BL-1639 (retire survey probe), 2026-12-06*
@@ -2316,4 +2301,21 @@ Profiling showed the market catchment rebuild (market_clearing.cpp attraction_fi
 > **RESOLVED.** Ben, 2026-12-06: keep it - the catchment repair and its memory cost (about 10-60 MB per body) are acceptable.
 
 *Files: `src/world/market_clearing.cpp`, `src/world/components.hpp`*
+
+### NR-1345 — Space design doors open on the site's first hull
+*decision taken on your behalf · raised 2026-12-06 · from Sprint 74, BL-1805 (space design doors), 2026-12-06*
+
+military.md names the doors but not the hull they open on. A Launchpad's card and a station with a Shipyard each carry a 'Design space units' line. Shut, it opens the canvas on the first hull the site can raise: the Hauler at a pad (the first surface-launch hull), the Hauler at a Shipyard (any hull). Open, it closes the canvas, whichever door opened it (the toggle rule). The hull is switched from the Military ledger's Design Space rows, since the canvas has no hull picker (BL-1819).
+
+**Why it matters.** A pad or yard door that lands on the Hauler every time may not be the hull the player wanted.
+
+- A) First hull the site can raise (taken)
+- B) The hull last designed, if the site can raise it
+- C) A small hull list on the door itself
+
+> **Recommendation:** A until play shows the need; B is a one-line follow-up.
+
+> **RESOLVED.** Ben, 2026-12-06 (live click): neither door is wanted - the pad card and the Shipyard station carry no design press; the canvas opens from the Design Space rows only. Both doors removed.
+
+*Files: `src/ui/space_design_canvas.cpp`, `src/ui/selection_panel.cpp`, `src/ui/space_ledger.cpp`*
 

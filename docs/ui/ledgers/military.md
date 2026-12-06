@@ -146,8 +146,8 @@ picker, one option table, then the hulls under construction.
 - **No candidate** → the tab says **"No Launchpad or Shipyard"**, why as its tooltip.
 
 **Space units are designed on a dedicated design canvas** (Ben, 2026-12-02; BL-1799 (space design
-canvas)). It opens from the Design Space tab, and from wherever a unit can be raised: a pad, or a
-station with a Shipyard. § The space design canvas below is its design.
+canvas)). It opens from the Design Space tab only: a pad and a Shipyard carry no door to it (Ben,
+2026-12-06). § The space design canvas below is its design.
 
 **A wing is ordered from the canvas.** With a wing selected, right-clicking a province assigns the
 wing there on its current mission; a province out of range is refused with its distance and the
@@ -245,8 +245,8 @@ this kind of unit carrying, and what can it carry instead?"
 
 A **full-canvas takeover** (`../DRILL_THROUGH.md`, the full-canvas rung), the rung the designer
 above takes, keyed by space hull. It answers "what is this hull carrying, how far will it go, and
-what can it carry instead?" It opens from a Design Space row and the space surfaces where a unit
-is raised (a pad, a station with a Shipyard). The press that
+what can it carry instead?" It opens from a Design Space row only; the pad card and a Shipyard
+station carry no door (Ben, 2026-12-06). The press that
 opened it closes it; so do its return control, Escape and the ledger's close.
 
 - **No hull picker** (Ben, 2026-12-03; BL-1819 (space designer tidy)): the Design Space rows

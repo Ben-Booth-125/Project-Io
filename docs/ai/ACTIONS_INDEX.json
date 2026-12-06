@@ -1155,11 +1155,7 @@
   ],
   [
    "ledger.space_design_canvas",
-   "The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row, a Launchpad's card or a station with a Shipyard (ledger.selection_space_design_door). No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node."
-  ],
-  [
-   "ledger.selection_space_design_door",
-   "The Selection band: the player's own Launchpad's building card (under its workforce row), and the own station element's third column (under its module list) when the station holds a Shipyard module. One line, 'Design space units', lit while the space design canvas is open."
+   "The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node."
   ],
   [
    "ledger.military_space_raise",

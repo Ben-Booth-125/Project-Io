@@ -441,7 +441,7 @@
    "requires": [],
    "author": "Claude (sprint 70 lanes, 2026-12-02)",
    "category": "UI",
-   "status": "complete",
+   "status": "cancelled",
    "priority": "B",
    "authority_doc": "docs/ui/ledgers/military.md",
    "id": "BL-1805",
@@ -453,7 +453,7 @@
     "src/ui/space_ledger.cpp"
    ],
    "design": "Found by BL-1799 (space design canvas): military.md names three doors onto the canvas; the Recruit Space rows and the Design tab are wired, the pad card and the station element are not. ui::toggle_space_designer(ui_state&, int hull) is ready.",
-   "resolution": "Built: a 'Design space units' toggle on the own Launchpad card and on an own station with a Shipyard module opens the space design canvas on the site's first hull (NR-1345); ACTIONS ledger.selection_space_design_door. Live click owed by Ben.",
+   "resolution": "Built, then removed on Ben's live click (2026-12-06): neither the pad card nor the Shipyard station needs a design door; the canvas opens from the Design Space rows only. military.md says so (NR-1345 resolved).",
    "completed": "2026-12-06"
   },
   {

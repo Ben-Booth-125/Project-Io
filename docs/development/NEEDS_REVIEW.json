@@ -3103,7 +3103,7 @@
    "title": "Space design doors open on the site's first hull",
    "raised": "2026-12-06",
    "kind": "decision-taken",
-   "status": "open",
+   "status": "resolved",
    "source": "Sprint 74, BL-1805 (space design doors), 2026-12-06",
    "what": "military.md names the doors but not the hull they open on. A Launchpad's card and a station with a Shipyard each carry a 'Design space units' line. Shut, it opens the canvas on the first hull the site can raise: the Hauler at a pad (the first surface-launch hull), the Hauler at a Shipyard (any hull). Open, it closes the canvas, whichever door opened it (the toggle rule). The hull is switched from the Military ledger's Design Space rows, since the canvas has no hull picker (BL-1819).",
    "why_it_matters": "A pad or yard door that lands on the Hauler every time may not be the hull the player wanted.",
@@ -3118,7 +3118,7 @@
     "src/ui/selection_panel.cpp",
     "src/ui/space_ledger.cpp"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-12-06 (live click): neither door is wanted - the pad card and the Shipyard station carry no design press; the canvas opens from the Design Space rows only. Both doors removed."
   },
   {
    "id": "NR-1343",

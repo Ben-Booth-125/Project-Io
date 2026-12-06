@@ -1861,21 +1861,7 @@ bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state
             [&] { draw_station_budgets(w, reg, me, st, b, levers, m); },
             [&] {
                 if (levers)
-                {
                     draw_station_modules(w, reg, me, st, m);
-                    // BL-1805 (space design doors): a station with a Shipyard raises space
-                    // units, so its element opens the space design canvas.
-                    const bool yard = std::any_of(st.slots.begin(), st.slots.end(), [&](entity_id a) {
-                        const auto ait = w.space_assets.find(a);
-                        return a != null_entity && ait != w.space_assets.end()
-                            && ait->second.module == static_cast<uint8_t>(station_module_kind::shipyard);
-                    });
-                    if (yard)
-                    {
-                        ImGui::Spacing();
-                        draw_space_design_door(ui, false);
-                    }
-                }
                 else
                     ImGui::TextDisabled("Spectating: no orders.");
             });

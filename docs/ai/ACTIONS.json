@@ -5330,8 +5330,8 @@
   {
    "id": "ledger.space_design_canvas",
    "family": "ledger",
-   "surface": "The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row, a Launchpad's card or a station with a Shipyard (ledger.selection_space_design_door). No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node.",
-   "press": "Press a slot box: a TOGGLE that opens that slot's module list (the lit box folds it). Press a module row: fits it in the hull's draft (a one-of-n selector; the fitted row does nothing; a module not researched is disabled and names the node that opens it). Hover a module row: the stats strip previews the design with it fitted. Type in the name field: the design's name (at most 32 characters; blank = no name, the design reads as its hull). Save design queues set_unit_design through apply_space_command (verb 13, cls = the hull, design = an item per slot, name = the field's text; a name over 32 bytes or with a control byte is rejected_invalid). Revert drops the hull's draft and the edited name. The return control, Escape, the opening press again (a door's press closes it whichever door opened it), or closing the Military ledger closes the canvas.",
+   "surface": "The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node.",
+   "press": "Press a slot box: a TOGGLE that opens that slot's module list (the lit box folds it). Press a module row: fits it in the hull's draft (a one-of-n selector; the fitted row does nothing; a module not researched is disabled and names the node that opens it). Hover a module row: the stats strip previews the design with it fitted. Type in the name field: the design's name (at most 32 characters; blank = no name, the design reads as its hull). Save design queues set_unit_design through apply_space_command (verb 13, cls = the hull, design = an item per slot, name = the field's text; a name over 32 bytes or with a control byte is rejected_invalid). Revert drops the hull's draft and the edited name. The return control, Escape, the opening press again, or closing the Military ledger closes the canvas.",
    "args": [
     {
      "name": "name",
@@ -5355,25 +5355,12 @@
     }
    ],
    "preconditions": [
-    "The canvas is open (a Design Space row, or the Design space units door on a pad card or a Shipyard station).",
+    "The canvas is open (a Design Space row).",
     "A module row: the nation holds the module's research key; a spectator picks nothing.",
     "Save design: every slot holds a module, the nation holds the hull's key and every module's key, and the draft or the name differs from the saved design (refused whole otherwise: rejected_tech_locked / rejected_invalid). Disabled with its reason as the tooltip."
    ],
    "expected_output": "A pick changes the hull's draft only: the slot box names the new module and is marked changed, and the stats strip reads the draft. Save makes the draft the hull's one saved design, under the field's name (the Design Space row and the Recruit Space row then read 'Hull: Name'): units raised from now take it; a unit keeps the design it was raised to. The seam's answer shows under Save. Leaving the canvas keeps the draft for the session.",
    "reason_to_select": "Trade reach against payload and armour before raising a ship: read the delta-v empty and laden as the parts change."
-  },
-  {
-   "id": "ledger.selection_space_design_door",
-   "family": "ledger",
-   "surface": "The Selection band: the player's own Launchpad's building card (under its workforce row), and the own station element's third column (under its module list) when the station holds a Shipyard module. One line, 'Design space units', lit while the space design canvas is open.",
-   "press": "Press it: a TOGGLE. Shut, it opens the space design canvas (ledger.space_design_canvas) on the first hull the site can raise - at a pad the first surface-launch hull (the Hauler), at a Shipyard the first hull. Open, it closes the canvas, whichever door opened it. The hull is switched from the Military ledger's Design Space rows.",
-   "args": [],
-   "preconditions": [
-    "A Launchpad of the player's nation is selected, or a station of the player's nation with a Shipyard module.",
-    "Not spectating (a spectator has no door)."
-   ],
-   "expected_output": "The canvas region shows the space design canvas, or closes it; no world change.",
-   "reason_to_select": "Shape the design of a ship from the place it will be raised, before raising it."
   },
   {
    "id": "ledger.military_space_raise",

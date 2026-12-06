@@ -188,33 +188,6 @@ void toggle_space_designer(ui_state& s, int hull)
     }
 }
 
-void draw_space_design_door(ui_state& s, bool at_pad)
-{
-    int first = -1;
-    for (std::size_t hi = 0; hi < space_hull_count; ++hi)
-        if (!at_pad || space_hull_table()[hi].surface_launch)
-        {
-            first = static_cast<int>(hi);
-            break;
-        }
-    if (first < 0)
-        return;
-    const bool open = space_designer_open_hull(s) >= 0;
-    if (ImGui::Selectable("Design space units", open))
-    {
-        if (open)
-            fold(s);
-        else
-            toggle_space_designer(s, first);
-    }
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", open ? "Close the space design canvas."
-                                : at_pad ? "Open the space design canvas on a hull this Launchpad can raise. "
-                                           "Switch hulls from the Military ledger's Design Space tab."
-                                         : "Open the space design canvas. A Shipyard raises any hull; "
-                                           "switch hulls from the Military ledger's Design Space tab.");
-}
-
 void draw_space_design_canvas(const world& w, const recipe_registry& reg, ui_state& s)
 {
     (void)reg;

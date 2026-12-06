@@ -13,7 +13,6 @@
 #include "circum_assets.hpp"   // BL-1590: the satellite/station card
 #include "circum_units.hpp"    // BL-1609: the space-unit card
 #include "space_ledger.hpp"     // BL-1792: the station element
-#include "space_design_canvas.hpp" // BL-1805: the pad card's door onto the space design canvas
 #include "construction_panel.hpp" // building_group_name - the aim of the open-in-ledger button
 #include "diplomacy_ledger.hpp"   // open_declaration - the front card's Answer door
 #include "world/war.hpp"          // war_between - the front card's unanswered war; at_war, truce_between
@@ -3929,13 +3928,6 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
         // magazine, targets and Fire, sits on its building card.
         if (b.type == building_type::missile_silo)
             draw_missile_section(w, reg, ui, bid);
-        // BL-1805 (space design doors): a pad raises space units, so its card opens
-        // the space design canvas (military.md § The space design canvas).
-        if (b.type == building_type::launchpad && !ui.spectating)
-        {
-            ImGui::Spacing();
-            draw_space_design_door(ui, true);
-        }
     }
 }
 

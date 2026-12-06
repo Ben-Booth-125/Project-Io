@@ -48,7 +48,7 @@ It is a Compact world: the save script builds through code, not the New Game scr
 ## F — Known, not in this build
 
 - A trade's Hauler still appears at once; only raises wait (NR-1312).
-- No door to the design canvas from the pad card or station yet (BL-1805, space design doors).
+- No door to the design canvas from the pad card or station: none wanted (Ben, 2026-12-06).
 - Space plants may sit idle at base prices (BL-1803, space goods margin).
 - The Military ledger's Raise check prints a failure on every run (BL-1833).
 
