@@ -68,45 +68,56 @@ verify.expect(d.selected_province == pid_direct and d.has_selection,
 -- C3 — a SECOND press on the same tile cycles the rung. This is the real
 -- evidence that press number two is a distinct press and not a repaint.
 --
--- IT HAS TO BE A BUILT TILE. The cycle is BATTLE > UNIT > BUILDING > TILE since
--- BL-598 dissolved the province rung, so on bare ground exactly ONE rung is live
--- and a repeat click honestly re-selects the same tile — no observable advance,
--- and nothing for this check to read. A tile carrying a building has two live
--- rungs, and the two are told apart by `selected_province`: the BUILDING rung
--- clears the mirror (a building card has no province section), the TILE rung
--- carries it. Zero vs non-zero is the whole assertion.
+-- THE FIRST PRESS LANDS ON THE TILE (SELECTION.md § Multi-building tiles, Ben
+-- 2026-10-13: a canvas press on a building selects the TILE, which opens on its
+-- building grid; the Building rung is reached by the repeat-click cycle, ledger
+-- rows and the grid). The cycle is BATTLE > UNIT > BUILDING > TILE (BL-598), and
+-- the first press seeds it at the TILE rung, so the repeat press advances to the
+-- next LIVE rung after the tile.
+--
+-- IT HAS TO BE A BUILT TILE, AND ONE NO UNIT STANDS ON. On bare ground exactly
+-- ONE rung is live and a repeat click honestly re-selects the same tile — nothing
+-- for this check to read. A built tile with no unit (and, at the opening, no
+-- battle) has exactly two live rungs, BUILDING and TILE, so the repeat press must
+-- land on the building. The two are told apart by the card's own word
+-- (`selection_kind`) and by the province mirror, which only the TILE rung carries.
+local occupied = {}
+for _, u in ipairs(verify.units()) do
+    if u.col ~= nil then occupied[u.col .. "," .. u.row] = true end
+end
 local built = nil
-for _, b in ipairs(verify.buildings()) do built = b; break end
-verify.expect(built ~= nil, "C3a a building exists on the home body to cycle on")
+for _, b in ipairs(verify.buildings()) do
+    if not occupied[b.x .. "," .. b.y] then built = b; break end
+end
+verify.expect(built ~= nil, "C3a a building with no unit on its tile exists on the home body to cycle on")
 
-verify.click_tile(built.x, built.y)          -- first press: the building marker
+verify.click_tile(built.x, built.y)          -- first press: the tile
 t = verify.pointer_target()
-print(string.format("C3 first press on a built tile: province=%d has_entity=%s",
-                    t.selected_province, tostring(t.has_selection)))
-verify.expect(t.selected_province == 0 and t.has_selection,
-              "C3b the first press resolved the BUILDING marker (no province mirror)")
+print(string.format("C3 first press on a built tile: kind=%s province=%d has_entity=%s",
+                    t.selection_kind, t.selected_province, tostring(t.has_selection)))
+verify.expect(t.selection_kind == "tile" and t.selected_province ~= 0,
+              "C3b the first press on a built tile selected the TILE (province mirror carried)")
 
 local bp = verify.tile_screen(built.x, built.y)
 verify.expect(bp.ok, "C3c tile_screen resolved the built tile's screen centre")
-verify.click(bp.x, bp.y)                     -- second press: advance to the tile
+verify.click(bp.x, bp.y)                     -- second press: advance to the building
 t = verify.pointer_target()
-print(string.format("C3 after repeat click: province=%d has_entity=%s",
-                    t.selected_province, tostring(t.has_selection)))
-verify.expect(t.selected_province ~= 0 and t.has_selection,
-              "C3d the repeat click advanced the cycle from building to tile")
+print(string.format("C3 after repeat click: kind=%s province=%d has_entity=%s",
+                    t.selection_kind, t.selected_province, tostring(t.has_selection)))
+verify.expect(t.selection_kind == "building" and t.selected_province == 0,
+              "C3d the repeat click advanced the cycle from the tile to the building")
 verify.capture("click_injection_02_cycle_advanced")
 
--- C4 — double_click delivers TWO presses, not one. From the tile rung two
--- advances wrap past the dead battle and unit rungs to the BUILDING and then on
--- to the TILE again, so the mirror must be non-zero after it. One press would
--- have left it on the building with the mirror cleared, so this distinguishes
--- the two.
+-- C4 — double_click delivers TWO presses, not one. From the BUILDING rung the
+-- first press advances to the TILE, and the second wraps past the dead battle and
+-- unit rungs back to the BUILDING. One press would have left the tile selected
+-- (kind "tile", mirror set), so this distinguishes the two.
 verify.double_click(bp.x, bp.y)
 t = verify.pointer_target()
-print(string.format("C4 after double click: province=%d has_entity=%s",
-                    t.selected_province, tostring(t.has_selection)))
-verify.expect(t.selected_province ~= 0 and t.has_selection,
-              "C4 double_click pressed twice (two rung advances, not one)")
+print(string.format("C4 after double click: kind=%s province=%d has_entity=%s",
+                    t.selection_kind, t.selected_province, tostring(t.has_selection)))
+verify.expect(t.selection_kind == "building" and t.selected_province == 0,
+              "C4 double_click pressed twice (building -> tile -> building, two rung advances)")
 verify.capture("click_injection_03_double_click")
 
 local p = bp

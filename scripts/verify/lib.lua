@@ -229,8 +229,6 @@ function place_near_player(max_ring)
 end
 
 function raise_player_force(corp)
-    local VERB_HIRE_UNIT = 8 -- corp_verb::hire_unit
-
     -- 0. The loan (step 3a below) is taken BEFORE the base is placed (BL-1319).
     --    construct_building's commitment gate wants the whole capex (300 flat +
     --    35 steel at the site multiplier, BL-1066) on hand to start the build, and
@@ -340,21 +338,82 @@ function raise_player_force(corp)
     verify.grant_stock("agricultural_produce", 50)
     verify.grant_stock("coal", 50)
 
+    local units_before = player_unit_count()
+    local r, why = hire_onto_base(base.tile)
+    verify.set_balance(verify.player_balance() - LOAN) -- repay, hired or not
+    if r == "applied" then
+        -- BL-1435: a hire QUEUES at the base and becomes a unit when its muster
+        -- completes, so step until it has.
+        await_musters(units_before + 1)
+        return player_unit(corp)
+    end
+    error("fixture placed a muster base at tile " .. tostring(base.tile)
+          .. " but no roster row could be hired onto it: " .. why)
+end
+
+-- The player's land units on the surface.
+function player_unit_count()
+    local n = 0
+    for _, u in ipairs(verify.units()) do
+        if u.player and u.col ~= nil then n = n + 1 end
+    end
+    return n
+end
+
+-- Step the economy until the player holds at least @p want land units, within
+-- @p max_months (default 8). A muster takes 90-180 DAYS (unit_roster.cpp
+-- muster_days_for) and an econ tick is a MONTH (BL-1642), so it lands in three to
+-- six ticks - not the "one or two" a quarter tick gave. Stepping to the landing
+-- rather than a fixed count keeps the fixture honest when either figure moves.
+-- Returns the count reached; a short count is the caller's to assert.
+function await_musters(want, max_months)
+    max_months = max_months or 8
+    local n = player_unit_count()
+    for _ = 1, max_months do
+        if n >= want then break end
+        verify.econ_step(1)
+        n = player_unit_count()
+    end
+    return n
+end
+
+-- Hire one land unit onto the player's base at @p tile through the real hire verb,
+-- trying each roster row and taking the first the authoritative gate accepts. The
+-- caller has already lent the credits and stocked the goods (raise_player_force).
+--
+-- A HIRE SPENDS ITS MEN (MILITARY.md § Recruits). The pools open empty and a base
+-- makes `land_per_base` recruits a QUARTER, granted a month at a time; since BL-1748 a
+-- hire musters its class's whole establishment (1000 recruits for a rifle unit), so a
+-- base that has just completed cannot yet field one: every row answers
+-- `rejected_no_recruits` (measured 2026-12-06, x16 on the unit_counter fixture). That
+-- is the rule working, not a fault, so the fixture WAITS for the recruits as a player
+-- would - one econ tick (a month) at a time, within a bound - rather than staging men
+-- the world never made. Any other refusal ends the wait: stepping cannot cure it.
+-- Returns "applied", or the last result and the joined reason tally.
+function hire_onto_base(tile, max_months)
+    local VERB_HIRE_UNIT = 8 -- corp_verb::hire_unit
+    max_months = max_months or 6
     local seen, order = {}, {}
-    for row = 0, 15 do
-        local r = verify.corp_command{ verb = VERB_HIRE_UNIT, tile = base.tile, unit_type = row }
-        if r == "applied" then
-            verify.set_balance(verify.player_balance() - LOAN) -- repay
-            -- BL-1435: a hire QUEUES at the base and becomes a unit when its muster
-            -- completes (90-180 days, one or two ticks), so step until it has.
-            verify.econ_step(2)
-            return player_unit(corp)
+    for month = 0, max_months do
+        local waiting = false
+        for row = 0, 15 do
+            local r = verify.corp_command{ verb = VERB_HIRE_UNIT, tile = tile, unit_type = row }
+            if r == "applied" then
+                if month > 0 then
+                    print("hire_onto_base: hired row " .. row .. " after " .. month
+                          .. " month(s) waiting for recruits")
+                end
+                return "applied", ""
+            end
+            if r == "rejected_no_recruits" then waiting = true end
+            -- Carry the REASONS into the failure. A bare "nothing worked" sent this
+            -- fixture round a second build+run cycle for want of one string, which is
+            -- the same economy NR-694 was about.
+            if not seen[r] then seen[r] = 0; order[#order + 1] = r end
+            seen[r] = seen[r] + 1
         end
-        -- Carry the REASONS into the failure. A bare "nothing worked" sent this
-        -- fixture round a second build+run cycle for want of one string, which is
-        -- the same economy NR-694 was about.
-        if not seen[r] then seen[r] = 0; order[#order + 1] = r end
-        seen[r] = seen[r] + 1
+        if not waiting or month == max_months then break end
+        verify.econ_step(1)
     end
     -- Joined by hand: the verify sandbox opens no `table` library (see
     -- tour_buildings, which sorts by hand for the same reason).
@@ -362,9 +421,7 @@ function raise_player_force(corp)
     for i, r in ipairs(order) do
         why = why .. (i > 1 and ", " or "") .. r .. " x" .. seen[r]
     end
-    verify.set_balance(verify.player_balance() - LOAN) -- no hire happened; repay the loan
-    error("fixture placed a muster base at tile " .. tostring(base.tile)
-          .. " but no roster row could be hired onto it: " .. why)
+    return "refused", why
 end
 
 -- THE FIXTURE NO LONGER STAGES CONTRACTS (BL-693). It used to inject four
