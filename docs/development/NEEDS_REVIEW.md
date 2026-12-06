@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*184 entries — 90 open, 94 resolved.*
+*185 entries — 91 open, 94 resolved.*
 
 ---
 
@@ -1008,6 +1008,20 @@ Found while re-aiming the moon-war harness. When Beta cedes its moon province mi
 > **Recommendation:** (a)1 and (b)1. Option (a)1 keeps the price rule whole and gives both routes a margin. Option (b)1 makes launches the standing buyer. No ruled range covers either figure, so nothing is built until Ben rules.
 
 *Files: `scripts/economy.lua`, `src/world/economy_system.cpp`, `tools/session/building_price_rule.lua`, `docs/economy/PRODUCTION.md`, `docs/economy/SPACE_ASSETS.md`*
+
+### NR-1346 — Launch goods supply closed on measurement: two rival launches before 2000, no code change
+*decision taken on your behalf · raised 2026-12-06 · from Sprint 74, BL-1630 (launch goods supply), spectate-headless seed 0 to 2000 on f69142b00 (state_hash EB7C0B239A851844)*
+
+The row's done condition is met on the tree as it stands: Theim Mummeizai launched in 1995 and Zeimmei Memhe by 1998 (4,400 each). Rocketry: 22 nations in 1970, all 41 by 1993. Pads: first 1975, 9 by 2000. Of the 8 padded rivals in 1999, two have launched, two are refused for boost (rejected_boost: Muassua Thuamesso, Toko Momeimo, treasuries 39k and 69k) and four for treasury (rejected_insufficient_treasury, treasuries 67 to 2,691). One second pad site stands at build rate 0 (245 days left). No agent term and no new force was added; BL-1673 (industry startups) is not needed for the condition.
+
+**Why it matters.** The walls NR-1229 measured (no Rocketry, no components) have moved since sprints 70-73, but boost still starves two rich pads and four rivals cannot pay a launch. Whether two launches is enough for v0.4.0 is your call.
+
+- A) Close the row as met; the boost wall at rich pads is BL-1803's question (NR-1342: pads buy only while banking)
+- B) Reopen it and work the boost wall at the two rich pads as an in-world force
+
+> **Recommendation:** A, with NR-1342 ruled first: a sustained launch demand is what keeps the component plants running.
+
+*Files: `src/world/space_assets.cpp`, `src/world/corp_ai.cpp`*
 
 ---
 

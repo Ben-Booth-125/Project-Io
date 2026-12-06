@@ -3077,6 +3077,26 @@
     "docs/economy/SPACE_ASSETS.md"
    ],
    "resolution": null
+  },
+  {
+   "id": "NR-1346",
+   "title": "Launch goods supply closed on measurement: two rival launches before 2000, no code change",
+   "raised": "2026-12-06",
+   "kind": "decision-taken",
+   "status": "open",
+   "source": "Sprint 74, BL-1630 (launch goods supply), spectate-headless seed 0 to 2000 on f69142b00 (state_hash EB7C0B239A851844)",
+   "what": "The row's done condition is met on the tree as it stands: Theim Mummeizai launched in 1995 and Zeimmei Memhe by 1998 (4,400 each). Rocketry: 22 nations in 1970, all 41 by 1993. Pads: first 1975, 9 by 2000. Of the 8 padded rivals in 1999, two have launched, two are refused for boost (rejected_boost: Muassua Thuamesso, Toko Momeimo, treasuries 39k and 69k) and four for treasury (rejected_insufficient_treasury, treasuries 67 to 2,691). One second pad site stands at build rate 0 (245 days left). No agent term and no new force was added; BL-1673 (industry startups) is not needed for the condition.",
+   "why_it_matters": "The walls NR-1229 measured (no Rocketry, no components) have moved since sprints 70-73, but boost still starves two rich pads and four rivals cannot pay a launch. Whether two launches is enough for v0.4.0 is your call.",
+   "options": [
+    "A) Close the row as met; the boost wall at rich pads is BL-1803's question (NR-1342: pads buy only while banking)",
+    "B) Reopen it and work the boost wall at the two rich pads as an in-world force"
+   ],
+   "recommendation": "A, with NR-1342 ruled first: a sustained launch demand is what keeps the component plants running.",
+   "files": [
+    "src/world/space_assets.cpp",
+    "src/world/corp_ai.cpp"
+   ],
+   "resolution": null
   }
  ]
 }

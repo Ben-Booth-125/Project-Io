@@ -85,7 +85,7 @@
    "design": "A verify script and a spectated run: do rivals reach the moons, close the propellant loop, found bases?"
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 74,
    "version_goal": "v0.4.0",
@@ -108,7 +108,9 @@
     "src/world/space_assets.cpp"
    ],
    "title": "Rivals with a staffed pad can buy a launch: spacecraft components and propellant reach the home shelf, and pads finish in reasonable time",
-   "design": "The BL-1615 spectate (seed 0 to 1995) ends with 4 staffed rival pads and 0 launches. Three padded nations are refused rejected_shelf: their home market holds no spacecraft_components or propellant lot (components_lump 25, propellant_lump 50), though treasuries are 50 to 88k. The plants exist (recipes spacecraft_components, spacecraft_components_heavy, propellant_atmospheric) but nothing builds them: no demand shows before a launch. Second gap: pads take 5 to 9 years, some sites at rate 0 for want of materials. Fix as an in-world force, not a term in the agent: the space programme demand must be visible to the nation build scorer (2026-10-23 grant, own ground only) so it builds the plants, or the launch buy must post a standing order the market and builders can see. Done when a spectated run shows rival launches before 2000. Ben, 2026-11-10: option D rejected (no pooling); B being measured; boost (BL-1637) built alongside."
+   "design": "The BL-1615 spectate (seed 0 to 1995) ends with 4 staffed rival pads and 0 launches. Three padded nations are refused rejected_shelf: their home market holds no spacecraft_components or propellant lot (components_lump 25, propellant_lump 50), though treasuries are 50 to 88k. The plants exist (recipes spacecraft_components, spacecraft_components_heavy, propellant_atmospheric) but nothing builds them: no demand shows before a launch. Second gap: pads take 5 to 9 years, some sites at rate 0 for want of materials. Fix as an in-world force, not a term in the agent: the space programme demand must be visible to the nation build scorer (2026-10-23 grant, own ground only) so it builds the plants, or the launch buy must post a standing order the market and builders can see. Done when a spectated run shows rival launches before 2000. Ben, 2026-11-10: option D rejected (no pooling); B being measured; boost (BL-1637) built alongside.",
+   "resolution": "Met on measurement, no code change (Ben may reopen: NR-1346). Seed 0 spectate to 2000 on f69142b00: rival launches 1995 and 1998; Rocketry 41/41 by 1993; 9 pads by 2000. Two rich pads still refused for boost, four rivals for treasury. BL-1673 not needed.",
+   "completed": "2026-12-06"
   },
   {
    "status": "designed",
