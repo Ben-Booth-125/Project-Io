@@ -437,8 +437,24 @@ std::vector<entity_id> attraction_field_reference(const world& w, entity_id body
 /// Each flood replays the reference Dijkstra exactly: the queue orders on (cost,
 /// tile id, cell), a step is skipped where the reference skips it, and the cost
 /// accumulates in the same float order, so the costs, and the field, are identical.
+///
+/// 3. THE COSTS KEPT, AND REPAIRED (a road lay). With @p keep, every centre's cost
+///    field and the step table they were built over are kept beside the raster. A
+///    rebuild then prices the step table afresh and compares it with the kept one,
+///    step by step - so it never trusts a log of what moved, only the tiles as they
+///    stand. Where no step rose (a road only ever lowers the crossings it lays) and the
+///    centres are the same, each kept cost field is repaired in place: the same
+///    Dijkstra, re-run from the cells whose steps fell. A cost here is a distance and
+///    nothing else, and Dijkstra's answer is the least left-to-right float sum over
+///    every path from the centre (float addition is monotone and a step is positive),
+///    which a field repaired from an upper bound reaches too: every label stays some
+///    path's sum, and every step out of a lowered cell is re-relaxed, so no path's sum
+///    stays below its label. So the repaired costs are the rebuild's, bit for bit, and
+///    the merge reads them as it always did. Any rise, or a different centre set,
+///    takes the full build.
 std::vector<entity_id> attraction_field(const world& w, entity_id body,
-                                        const std::vector<entity_id>& ms, int& gw, int& gh)
+                                        const std::vector<entity_id>& ms, int& gw, int& gh,
+                                        body_route_cache* keep = nullptr)
 {
     gw = gh = 0;
     const auto bit = w.bodies.find(body);
@@ -548,6 +564,50 @@ std::vector<entity_id> attraction_field(const world& w, entity_id body,
         add_job(fm.centre_tile, fm.into); // a fold's catchment passes to its absorber
     }
 
+    // 3. THE KEPT COSTS: repaired where every step is no dearer than the one they were
+    // built over and the centres are the same ones; otherwise built in full.
+    std::vector<std::pair<entity_id, int>> job_keys;
+    job_keys.reserve(jobs.size());
+    for (const centre_job& j : jobs)
+        job_keys.emplace_back(j.centre_tile, j.start_cell);
+    std::vector<int> seeds; // cells a step out of which fell, ascending
+    bool repair = keep != nullptr && keep->job_keys == job_keys && keep->costs.size() == jobs.size()
+               && keep->steps.size() == n && keep->to_cell.size() == n;
+    for (std::size_t j = 0; repair && j < keep->costs.size(); ++j)
+        if (keep->costs[j].size() != n)
+            repair = false;
+    for (std::size_t cell = 0; repair && cell < n; ++cell)
+    {
+        bool fell = false;
+        for (std::size_t k = 0; k < 4; ++k)
+        {
+            const float was = keep->steps[cell][k];
+            const float now = steps[cell][k];
+            const bool  was_on = was > 0.0f, now_on = now > 0.0f;
+            if (!was_on && !now_on)
+                continue;
+            if (was_on && (!now_on || now > was || keep->to_cell[cell][k] != to_cell[cell][k]))
+            {
+                repair = false; // a step rose, or vanished: the bound no longer holds
+                break;
+            }
+            if (!was_on || now < was)
+                fell = true;
+        }
+        if (fell)
+            seeds.push_back(static_cast<int>(cell));
+    }
+    std::vector<std::vector<float>> kept_costs;
+    if (keep != nullptr)
+    {
+        if (repair)
+            kept_costs = std::move(keep->costs);
+        else
+            kept_costs.assign(jobs.size(), std::vector<float>());
+        keep->costs.clear(); // until the build below completes
+        keep->job_keys.clear();
+    }
+
     // One partial field per thread; centres dealt by index. THE THREAD BUDGET: fields
     // built at once (the landscape search's scoring workers each build one) share the
     // machine's cores rather than each taking all of them. The count only moves wall
@@ -569,17 +629,34 @@ std::vector<entity_id> attraction_field(const world& w, entity_id body,
     const auto run = [&](std::size_t t) {
         std::vector<float>& best = part_best[t];
         std::vector<entity_id>& pout = part_out[t];
-        std::vector<float> cost(n);
+        std::vector<float> own_cost(keep != nullptr ? 0 : n);
         using entry = std::tuple<float, entity_id, int>; // cost, tile id (the tie), cell
         for (std::size_t j = t; j < jobs.size(); j += threads)
         {
             const centre_job& job = jobs[j];
-            std::fill(cost.begin(), cost.end(), std::numeric_limits<float>::infinity());
-            if (job.start_cell >= 0)
+            std::vector<float>& cost = (keep != nullptr) ? kept_costs[j] : own_cost;
+            std::priority_queue<entry, std::vector<entry>, std::greater<entry>> pq;
+            bool walk = false;
+            if (repair)
             {
-                cost[static_cast<std::size_t>(job.start_cell)] = 0.0f;
-                std::priority_queue<entry, std::vector<entry>, std::greater<entry>> pq;
-                pq.emplace(0.0f, job.centre_tile, job.start_cell);
+                // From every cell a step out of which fell, at its kept cost.
+                for (const int c : seeds)
+                    if (std::isfinite(cost[static_cast<std::size_t>(c)]))
+                        pq.emplace(cost[static_cast<std::size_t>(c)], raster[static_cast<std::size_t>(c)], c);
+                walk = true;
+            }
+            else
+            {
+                cost.assign(n, std::numeric_limits<float>::infinity());
+                if (job.start_cell >= 0)
+                {
+                    cost[static_cast<std::size_t>(job.start_cell)] = 0.0f;
+                    pq.emplace(0.0f, job.centre_tile, job.start_cell);
+                    walk = true;
+                }
+            }
+            if (walk)
+            {
                 while (!pq.empty())
                 {
                     const entry top = pq.top();
@@ -653,7 +730,15 @@ std::vector<entity_id> attraction_field(const world& w, entity_id body,
     }
     for (const std::exception_ptr& e : failed)
         if (e)
-            std::rethrow_exception(e);
+            std::rethrow_exception(e); // `keep` holds no costs: the next build is a full one
+
+    if (keep != nullptr)
+    {
+        keep->steps    = std::move(steps);
+        keep->to_cell  = std::move(to_cell);
+        keep->job_keys = std::move(job_keys);
+        keep->costs    = std::move(kept_costs);
+    }
 
     // The merge: the lexicographic minimum of the partials, cell by cell.
     std::vector<float> best(n, std::numeric_limits<float>::infinity());
@@ -780,7 +865,7 @@ entity_id market_for_tile(const world& w, entity_id tile)
     if (rc.route.empty() || rc.sig != sig)
     {
         int gw = 0, gh = 0;
-        rc.route = attraction_field(w, tc.body, ms, gw, gh);
+        rc.route = attraction_field(w, tc.body, ms, gw, gh, &rc); // repairs the kept costs
         rc.gw = gw;
         rc.gh = gh;
         rc.sig = sig;

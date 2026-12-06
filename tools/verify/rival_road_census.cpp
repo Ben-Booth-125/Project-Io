@@ -236,6 +236,10 @@ int run(std::uint32_t seed, int months)
     int rivals_offworld = 0;
     std::printf("# seed %u: %d months, player nation %u, neutral road tiles %d -> %d\n", seed, months,
                 static_cast<unsigned>(seat.seated), neutral_road_tiles0, neutral_road_tiles1);
+    // The world's state hash at the end: two builds that must not move the world (a
+    // pure performance change) compare here as well as row for row.
+    std::printf("# seed %u: state_hash=%016llx\n", seed,
+                static_cast<unsigned long long>(w.state_hash(first + months)));
 
     for (const entity_id nid : ids)
     {

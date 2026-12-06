@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -370,7 +371,8 @@ inline bool grid_good_crosses_markets(std::size_t r)
 /// field) became the tick — the AppHangB1 stall. The sim-rate call sites now
 /// gate on `building_affects_logistics`: only a port / inland hub can change
 /// the anchor set, and no building type changes traversal cost (that is
-/// road_level — place_road still clears unconditionally). Player-rate UI
+/// road_level — place_road clears only what its one crossing can move,
+/// invalidate_logistics_caches_after_road below). Player-rate UI
 /// sites keep the unconditional clear; over-clearing at click rate is free.
 inline void invalidate_logistics_caches(world& w)
 {
@@ -410,6 +412,48 @@ inline void invalidate_logistics_caches(world& w)
 /// fields the lazy path would build, bit for bit; only the work moves. Called by
 /// the strategic pass, whose first actor otherwise rebuilds them one at a time.
 void rewarm_flood_fields(world& w);
+
+/// THE ROAD LAY'S CLEAR (place_road). A lay raises the tier of ONE crossing, between
+/// @p tile_a and @p tile_b (both halves), and changes nothing else a logistics cache
+/// reads; @p old_a / @p old_b are the two tiles as they stood before it. Where
+/// invalidate_logistics_caches drops every cache in the world, this keeps every answer
+/// the lay provably cannot move and drops or repairs the rest, so a reader gets bit for
+/// bit what a full clear and a rebuild would give it (logistics.cpp § A road lay):
+///   - a flood field (unconfined or leg) is KEPT where the build that made it never
+///     reads the crossing's new price, and DROPPED otherwise — a field's next hop breaks
+///     cost ties by heap order, which no repair can reproduce;
+///   - a pair path stands exactly as long as its destination's field;
+///   - the reach field is CLEARED on every body, as a full clear does: tile_reach_cost
+///     answers -1 for a field that is absent, and callers read that without warming;
+///   - the power grid is kept unless a land end takes its first road;
+///   - the warring lanes and the body's nearest-anchor field are dropped;
+///   - the port set, the rail networks and the ports' sea fields read no road: kept.
+/// Flood fields on other bodies are untouched. The dropped fields the sim had asked for are
+/// rebuilt at once on worker threads (rewarm_flood_fields). Anything unexpected (an end
+/// off the grid, two bodies) falls back to invalidate_logistics_caches. The market
+/// catchment is the other reader of roads; its rebuild repairs in place on its own
+/// (market_clearing.cpp, attraction_field).
+void invalidate_logistics_caches_after_road(world& w, entity_id tile_a, entity_id tile_b,
+                                            const tile_component& old_a,
+                                            const tile_component& old_b);
+
+/// VERIFY ONLY (tools/verify/road_cache_audit.cpp): rebuild every cached flood field,
+/// pair path, reach field and the power grid from scratch and count those that differ
+/// from what the cache holds, bit for bit. Leaves the caches holding the same values.
+struct logistics_cache_audit_result
+{
+    int fields = 0, pairs = 0, reach_fields = 0, power_grids = 0;
+    int mismatches = 0;
+    /// The mismatches by family: unconfined fields, leg fields, pair paths, reach
+    /// fields, the power grid.
+    int bad_unconfined = 0, bad_leg = 0, bad_pairs = 0, bad_reach = 0, bad_power = 0;
+    std::string first_bad; ///< what the first mismatch was, for the harness's log
+};
+logistics_cache_audit_result audit_logistics_caches(world& w);
+
+/// VERIFY ONLY: a function invalidate_logistics_caches_after_road calls after every
+/// lay (null by default), so a harness can audit the caches at the moment a road lands.
+void set_logistics_road_lay_hook(void (*hook)(world&));
 
 /// True when a state change on this building TYPE can alter a cached logistics
 /// answer — i.e. it can appear in the anchor set (is_supply_anchor: completed,

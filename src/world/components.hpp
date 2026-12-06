@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 // ---------------------------------------------------------------------------
@@ -1836,6 +1837,13 @@ struct body_route_cache
     int                    gw  = 0;
     int                    gh  = 0;
     std::vector<entity_id> route;
+    /// What the raster was built from, kept so a rebuild after a road lay can repair
+    /// rather than redo it (market_clearing.cpp, attraction_field): the step table,
+    /// each centre's (tile, cell) and each centre's cost field. Derived like the rest.
+    std::vector<std::array<float, 4>>        steps;
+    std::vector<std::array<int, 4>>          to_cell;
+    std::vector<std::pair<entity_id, int>>   job_keys;
+    std::vector<std::vector<float>>          costs;
 };
 
 // THE ORDER BOOK RETIRED (BL-1265; MARKETS.md § The shelf economy, Ben

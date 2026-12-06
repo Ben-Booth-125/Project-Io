@@ -59,6 +59,16 @@ of one seed). Report-first — the road-less count is a number to watch, not a p
 after any change to `road_generation.cpp`, to nation/population placement, or to the logistics
 traversal costs the road MST is laid out against.
 
+`road_cache_audit` GATES the road lay's narrow cache clear (`invalidate_logistics_caches_after_road`,
+and the market catchment's in-place repair in `attraction_field`). It drives the
+`rival_road_census` loop with a hook armed on every road lay that rebuilds every cached flood field,
+pair path, reach field, power grid and catchment raster from scratch (the catchment against the serial
+reference) and counts any that differ bit for bit; it prints the end state hash, so a run with
+`--no-audit` must print the same one. Live Lua: `bash tools/verify/build_lua_harness.sh
+road_cache_audit`, then `build_gen/verify/road_cache_audit.exe --seeds 0,46 --months 60` (about ten
+minutes a seed). Re-run it after any change to what a flood, the reach field or the catchment reads,
+or to anything that mutates tiles or the anchor set without `invalidate_logistics_caches`.
+
 `sea_leg_census` (Sprint B2, the BL-188 un-parking decision) is the **sea-mode** instrument, and
 the counterpart to the road census above: where that one measures the land raster, this measures
 what `logistics_path::crosses_ocean` — a single boolean over the whole route — actually selects.

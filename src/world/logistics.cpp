@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <queue>
@@ -474,6 +475,25 @@ inline bool flood_edge_is_bridge(const tile_component& n_tc, int n_row, int i)
     return road_tier_on_side(n_tc, hex_side) > 0;
 }
 
+/// The tile of every raster cell of @p grid (nullptr for an absent cell or one the
+/// tile map does not hold), looked up once. A flood reads each cell's tile from
+/// several hops; reading it here instead moves no answer.
+std::vector<const tile_component*> flood_tile_raster(const world& w, const std::vector<entity_id>& grid,
+                                                     int total)
+{
+    std::vector<const tile_component*> cells(static_cast<std::size_t>(total), nullptr);
+    for (std::size_t i = 0; i < cells.size() && i < grid.size(); ++i)
+    {
+        const entity_id tid = grid[i];
+        if (tid == null_entity)
+            continue;
+        const auto tit = w.tiles.find(tid);
+        if (tit != w.tiles.end())
+            cells[i] = &tit->second;
+    }
+    return cells;
+}
+
 /// Fetch or build the COMPLETED flood field anchored at @p anchor_tile — the
 /// full Dijkstra the pair search used to run per endpoint pair, run once and
 /// kept on `world.logistics_flood_fields` (2026-08-25 warm-start stall).
@@ -502,12 +522,11 @@ logistics_flood_field build_unconfined_flood(const world& w, int gw, int gh,
     f.crossed.assign(static_cast<std::size_t>(total), 0);
     std::vector<char> settled(static_cast<std::size_t>(total), 0);
 
-    const auto tile_at = [&](int idx) -> const tile_component* {
-        const entity_id tid = grid[static_cast<std::size_t>(idx)];
-        if (tid == null_entity)
-            return nullptr;
-        const auto tit = w.tiles.find(tid);
-        return (tit != w.tiles.end()) ? &tit->second : nullptr;
+    // Each cell's tile looked up ONCE per build rather than once per hop: the same
+    // pointer the per-hop lookup returned, so the walk is unchanged.
+    const std::vector<const tile_component*> cells = flood_tile_raster(w, grid, total);
+    const auto tile_at = [&cells](int idx) -> const tile_component* {
+        return cells[static_cast<std::size_t>(idx)];
     };
 
     const int ac = anchor_tc.grid_x, ar = anchor_tc.grid_y;
@@ -981,12 +1000,11 @@ logistics_flood_field build_leg_flood(world& w, entity_id party, leg_domain doma
     f.crossed.assign(static_cast<std::size_t>(total), 0);
     std::vector<char> settled(static_cast<std::size_t>(total), 0);
 
-    const auto tile_at = [&](int idx) -> const tile_component* {
-        const entity_id tid = grid[static_cast<std::size_t>(idx)];
-        if (tid == null_entity)
-            return nullptr;
-        const auto tit = w.tiles.find(tid);
-        return (tit != w.tiles.end()) ? &tit->second : nullptr;
+    // Each cell's tile looked up ONCE per build rather than once per hop: the same
+    // pointer the per-hop lookup returned, so the walk is unchanged.
+    const std::vector<const tile_component*> cells = flood_tile_raster(w, grid, total);
+    const auto tile_at = [&cells](int idx) -> const tile_component* {
+        return cells[static_cast<std::size_t>(idx)];
     };
     // What counts as WATER for this domain. A land leg never enters water of any
     // kind; a sea leg sails the SEA only — ports gate on `is_coastal`, which reads
@@ -1527,49 +1545,15 @@ bool body_has_supply_anchor(const world& w, entity_id body)
     return false;
 }
 
-const std::vector<float>& body_reach_field(world& w, entity_id body)
+namespace {
+
+using reach_queue = std::priority_queue<pq_entry, std::vector<pq_entry>, std::greater<pq_entry>>;
+
+/// The reach field's Dijkstra loop, run from whatever @p open holds over @p cost.
+/// body_reach_field runs it from the anchor seeds.
+void reach_settle(world& w, const std::vector<entity_id>& grid, int gw, int gh,
+                  std::vector<float>& cost, reach_queue& open)
 {
-    if (const auto it = w.body_reach_cost.find(body); it != w.body_reach_cost.end())
-        return it->second;
-
-    constexpr float inf = std::numeric_limits<float>::infinity();
-    std::vector<float> cost;
-
-    const auto bit = w.bodies.find(body);
-    if (bit == w.bodies.end())
-        return w.body_reach_cost.emplace(body, std::move(cost)).first->second;
-
-    const int gw = bit->second.grid_width;
-    const int gh = bit->second.grid_height;
-    const std::vector<entity_id>& grid = body_tile_grid(w, body);
-    if (gw <= 0 || gh <= 0 || grid.empty())
-        return w.body_reach_cost.emplace(body, std::move(cost)).first->second;
-
-    const int total = gw * gh;
-    cost.assign(static_cast<std::size_t>(total), inf);
-
-    // Collect the anchor tile set ONCE, then seed by lookup. The seed loop used
-    // to call is_supply_anchor per grid cell, and that predicate walks every
-    // population centre and every building — O(tiles x (centres + buildings)),
-    // which the 0 CE world turned pathological: 45,240 cells x ~1,100 ancient-era
-    // centres was ~50M map probes per rebuild, and the rebuild fired every warm-
-    // start tick (2026-08-12, the AppHangB1 stall). Same predicate, same
-    // conditions, one linear pass — the seeded set is identical.
-    const std::unordered_set<entity_id> anchor_tiles = collect_anchor_tile_set(w);
-
-    // Seed every anchor at zero. RASTER ORDER, never tiles-map order — this runs
-    // inside a deterministic simulation and the seed order must not depend on
-    // hash-map iteration.
-    std::priority_queue<pq_entry, std::vector<pq_entry>, std::greater<pq_entry>> open;
-    for (int i = 0; i < total; ++i)
-    {
-        const entity_id tid = grid[static_cast<std::size_t>(i)];
-        if (tid == null_entity || anchor_tiles.find(tid) == anchor_tiles.end())
-            continue;
-        cost[static_cast<std::size_t>(i)] = 0.0f;
-        open.push(pq_entry{ 0.0f, i % gw, i / gw });
-    }
-
     // Multi-source Dijkstra over the same 4-cardinal, column-wrapping grid the
     // A* uses, with the same edge cost: `edge_traversal_cost`, the ONE hop price.
     // Sharing the cost function is the point: reach means "suppliable", not a second
@@ -1624,6 +1608,54 @@ const std::vector<float>& body_reach_field(world& w, entity_id body)
             }
         }
     }
+}
+
+} // namespace
+
+const std::vector<float>& body_reach_field(world& w, entity_id body)
+{
+    if (const auto it = w.body_reach_cost.find(body); it != w.body_reach_cost.end())
+        return it->second;
+
+    constexpr float inf = std::numeric_limits<float>::infinity();
+    std::vector<float> cost;
+
+    const auto bit = w.bodies.find(body);
+    if (bit == w.bodies.end())
+        return w.body_reach_cost.emplace(body, std::move(cost)).first->second;
+
+    const int gw = bit->second.grid_width;
+    const int gh = bit->second.grid_height;
+    const std::vector<entity_id>& grid = body_tile_grid(w, body);
+    if (gw <= 0 || gh <= 0 || grid.empty())
+        return w.body_reach_cost.emplace(body, std::move(cost)).first->second;
+
+    const int total = gw * gh;
+    cost.assign(static_cast<std::size_t>(total), inf);
+
+    // Collect the anchor tile set ONCE, then seed by lookup. The seed loop used
+    // to call is_supply_anchor per grid cell, and that predicate walks every
+    // population centre and every building — O(tiles x (centres + buildings)),
+    // which the 0 CE world turned pathological: 45,240 cells x ~1,100 ancient-era
+    // centres was ~50M map probes per rebuild, and the rebuild fired every warm-
+    // start tick (2026-08-12, the AppHangB1 stall). Same predicate, same
+    // conditions, one linear pass — the seeded set is identical.
+    const std::unordered_set<entity_id> anchor_tiles = collect_anchor_tile_set(w);
+
+    // Seed every anchor at zero. RASTER ORDER, never tiles-map order — this runs
+    // inside a deterministic simulation and the seed order must not depend on
+    // hash-map iteration.
+    reach_queue open;
+    for (int i = 0; i < total; ++i)
+    {
+        const entity_id tid = grid[static_cast<std::size_t>(i)];
+        if (tid == null_entity || anchor_tiles.find(tid) == anchor_tiles.end())
+            continue;
+        cost[static_cast<std::size_t>(i)] = 0.0f;
+        open.push(pq_entry{ 0.0f, i % gw, i / gw });
+    }
+
+    reach_settle(w, grid, gw, gh, cost, open);
 
     return w.body_reach_cost.emplace(body, std::move(cost)).first->second;
 }
@@ -2658,4 +2690,464 @@ float rail_travel_days(const world& w, entity_id body, float steps)
     if (km_per_tile <= 0.0f || !(steps > 0.0f))
         return 0.0f;
     return steps * km_per_tile / rail_km_per_day;
+}
+
+// ---------------------------------------------------------------------------
+// A road lay: the caches it can move, and only those (LOGISTICS.md § 4)
+// ---------------------------------------------------------------------------
+// place_road lowers the price of ONE crossing — both halves of one edge — and
+// touches no other tile, building or anchor. invalidate_logistics_caches drops
+// every logistics cache in the world for it; with rival nations laying roads
+// (BL-1837) that clear fired several times a month and every flood field the sim
+// reads was rebuilt behind it, serially. invalidate_logistics_caches_after_road
+// keeps every cached answer the lay provably cannot move, and drops or repairs
+// the rest, so what a reader gets is bit for bit what a full clear and a rebuild
+// would have given it. Nothing here is saved or hashed.
+
+namespace {
+
+/// Every relaxation the flood builder (build_unconfined_flood when @p leg is false,
+/// build_leg_flood with no party when true) makes OUT OF the settled cell @p c INTO
+/// the cell @p t, in the builder's own order, calling @p fn with the candidate
+/// distance it compares against t's label. The same gates and the same arithmetic
+/// as the builder's loop, over @p tile_at, so a caller can ask it of the tiles as
+/// they stand or as they stood before a lay. Called only when t is not yet settled
+/// at c's turn (the builder skips a settled target before any of this).
+template <class TileAt, class Fn>
+void flood_relaxations_into(const logistics_flood_field& f, bool leg, leg_domain domain,
+                            int gw, int gh, const TileAt& tile_at, int c, int t, Fn&& fn)
+{
+    const tile_component* cur_tc = tile_at(c);
+    if (!cur_tc)
+        return;
+    const int row = c / gw, col = c % gw;
+    const auto wet = [domain](const tile_component& tc) {
+        return domain == leg_domain::sea ? is_sea(tc.substrate) : is_water(tc.substrate);
+    };
+    const bool cur_water = leg && wet(*cur_tc);
+    if (leg && domain == leg_domain::sea && !cur_water && c != f.anchor_idx)
+        return; // the builder settles this cell but never expands it
+    const float d = f.dist[static_cast<std::size_t>(c)];
+    for (int i = 0; i < 4; ++i)
+    {
+        const int nr = row + k_flood_off_dr[i];
+        if (nr < 0 || nr >= gh)
+            continue;
+        const int nc = ((col + k_flood_off_dc[i]) % gw + gw) % gw;
+        if (raster_idx(nc, nr, gw) != t)
+            continue;
+        const tile_component* n_tc = tile_at(t);
+        if (!n_tc)
+            continue;
+        if (leg)
+        {
+            const bool n_water = wet(*n_tc);
+            if (domain == leg_domain::land && n_water && !flood_edge_is_bridge(*n_tc, nr, i))
+                continue;
+            if (domain == leg_domain::sea && !cur_water && !n_water)
+                continue;
+        }
+        const float edge = flood_edge_cost(*cur_tc, *n_tc, nr, i);
+        const float nd   = d + edge;
+        fn(nd);
+    }
+    if (leg && domain == leg_domain::sea)
+    {
+        const auto& off = hex_neighbors::offsets(row);
+        for (int side = 0; side < 6; ++side)
+        {
+            const int nr = row + off[side][1];
+            if (nr < 0 || nr >= gh)
+                continue;
+            const int nc = ((col + off[side][0]) % gw + gw) % gw;
+            if (raster_idx(nc, nr, gw) != t)
+                continue;
+            const tile_component* n_tc = tile_at(t);
+            if (!n_tc)
+                continue;
+            if (cur_water == wet(*n_tc))
+                continue;
+            const float edge = edge_traversal_cost(*n_tc, *cur_tc, (side + 3) % 6);
+            const float nd   = f.dist[static_cast<std::size_t>(c)] + edge;
+            fn(nd);
+        }
+    }
+}
+
+/// TRUE ONLY WHEN a rebuild of @p f after the lay would replay the build that made it,
+/// step for step — so the cached field IS the rebuild, came_from and its tie-breaks
+/// included. Cells @p ia and @p ib are the crossing's two ends; @p tile_old and
+/// @p tile_new read the tiles before and after the lay.
+///
+/// WHY THIS AND NOT A REPAIR. A flood field stores each cell's next hop, and where two
+/// neighbours offer a cell the same float cost the hop it keeps is whichever of them the
+/// builder's heap popped first — and the heap does not order equal keys stably, so ANY
+/// change to what was pushed can reorder ties anywhere downstream. A repaired field could
+/// hold a different (equally cheap) hop than a rebuild, and a path is its tiles. So a
+/// field is kept only where the lay changes nothing the builder did, and dropped
+/// otherwise (a rebuild then gives exactly what a full clear would have).
+///
+/// THE ARGUMENT. Nothing the builder does reads the crossing except the one relaxation
+/// across it: out of whichever end settles first (s) into the other (t) — the other way
+/// round, s is already settled and is skipped before the hop is priced. The builder pops
+/// in non-decreasing cost, so where dist[s] < dist[t] s settles first (t never settles
+/// if it was unreached). At s's turn t's label is at most m, the least candidate offered
+/// it by any neighbour u that settled before s — every u with dist[u] < dist[s] did. If
+/// the crossing's candidate is no less than m, before the lay and after it, the
+/// relaxation writes nothing and pushes nothing in either build, so the two builds
+/// are the same build. Ends at an equal finite distance are dropped (who settled first
+/// is the heap's call); two unreached ends never settle, so the crossing is never read.
+template <class TileOld, class TileNew>
+bool flood_unmoved_by_crossing(const logistics_flood_field& f, bool leg, leg_domain domain,
+                               int gw, int gh, const TileOld& tile_old, const TileNew& tile_new,
+                               int ia, int ib)
+{
+    const std::size_t total = static_cast<std::size_t>(gw) * static_cast<std::size_t>(gh);
+    if (f.dist.size() != total || ia < 0 || ib < 0
+        || static_cast<std::size_t>(ia) >= total || static_cast<std::size_t>(ib) >= total)
+        return false;
+    const float da = f.dist[static_cast<std::size_t>(ia)];
+    const float db = f.dist[static_cast<std::size_t>(ib)];
+    if (!(da < 1e30f) && !(db < 1e30f))
+        return true;
+    if (da == db)
+        return false;
+    const int s = (da < db) ? ia : ib;
+    const int t = (da < db) ? ib : ia;
+    const float ds = f.dist[static_cast<std::size_t>(s)];
+
+    // Every cell that can relax t: its cardinal and hex neighbours (a superset;
+    // flood_relaxations_into admits only the builder's own hops).
+    int cand[10];
+    int nc_count = 0;
+    {
+        const int row = t / gw, col = t % gw;
+        for (int i = 0; i < 4; ++i)
+        {
+            const int r = row + k_flood_off_dr[i];
+            if (r < 0 || r >= gh)
+                continue;
+            cand[nc_count++] = raster_idx(col + k_flood_off_dc[i], r, gw);
+        }
+        const auto& off = hex_neighbors::offsets(row);
+        for (int side = 0; side < 6; ++side)
+        {
+            const int r = row + off[side][1];
+            if (r < 0 || r >= gh)
+                continue;
+            cand[nc_count++] = raster_idx(col + off[side][0], r, gw);
+        }
+    }
+
+    const auto quiet = [&](const auto& tile_at) {
+        float m = 1e30f; // t's label before anything offers it one
+        for (int k = 0; k < nc_count; ++k)
+        {
+            const int u = cand[k];
+            if (u == s || !(f.dist[static_cast<std::size_t>(u)] < ds))
+                continue;
+            flood_relaxations_into(f, leg, domain, gw, gh, tile_at, u, t,
+                                   [&](float nd) { if (nd < m) m = nd; });
+        }
+        bool writes = false;
+        flood_relaxations_into(f, leg, domain, gw, gh, tile_at, s, t,
+                               [&](float nd) { if (nd < m) writes = true; });
+        return !writes;
+    };
+    return quiet(tile_old) && quiet(tile_new);
+}
+
+void (*g_road_lay_audit_hook)(world&) = nullptr;
+
+} // namespace
+
+void set_logistics_road_lay_hook(void (*hook)(world&))
+{
+    g_road_lay_audit_hook = hook;
+}
+
+void invalidate_logistics_caches_after_road(world& w, entity_id tile_a, entity_id tile_b,
+                                            const tile_component& old_a,
+                                            const tile_component& old_b)
+{
+    const auto ita = w.tiles.find(tile_a);
+    const auto itb = w.tiles.find(tile_b);
+    const auto bit = (ita != w.tiles.end()) ? w.bodies.find(ita->second.body) : w.bodies.end();
+    if (ita == w.tiles.end() || itb == w.tiles.end() || ita->second.body != itb->second.body
+        || bit == w.bodies.end())
+    {
+        invalidate_logistics_caches(w);
+        return;
+    }
+    const entity_id body = ita->second.body;
+    const int gw = bit->second.grid_width;
+    const int gh = bit->second.grid_height;
+    const std::vector<entity_id>& grid = body_tile_grid(w, body);
+    const std::size_t total = static_cast<std::size_t>(gw > 0 ? gw : 0) * static_cast<std::size_t>(gh > 0 ? gh : 0);
+    const tile_component& na = ita->second;
+    const tile_component& nb = itb->second;
+    const bool placed = gw > 0 && gh > 0 && grid.size() >= total
+                     && na.grid_y >= 0 && na.grid_y < gh && nb.grid_y >= 0 && nb.grid_y < gh
+                     && old_a.grid_x == na.grid_x && old_a.grid_y == na.grid_y
+                     && old_b.grid_x == nb.grid_x && old_b.grid_y == nb.grid_y;
+    const int ia = placed ? raster_idx(na.grid_x, na.grid_y, gw) : -1;
+    const int ib = placed ? raster_idx(nb.grid_x, nb.grid_y, gw) : -1;
+    if (!placed || ia == ib || grid[static_cast<std::size_t>(ia)] != tile_a
+        || grid[static_cast<std::size_t>(ib)] != tile_b)
+    {
+        invalidate_logistics_caches(w);
+        return;
+    }
+
+    // The tiles as they stand, and as they stood before the lay (only the crossing's
+    // two ends differ).
+    const auto tile_new = [&](int idx) -> const tile_component* {
+        const entity_id tid = grid[static_cast<std::size_t>(idx)];
+        if (tid == null_entity)
+            return nullptr;
+        const auto tit = w.tiles.find(tid);
+        return (tit != w.tiles.end()) ? &tit->second : nullptr;
+    };
+    const auto tile_old = [&](int idx) -> const tile_component* {
+        if (idx == ia) return &old_a;
+        if (idx == ib) return &old_b;
+        return tile_new(idx);
+    };
+
+    // ---- Flood fields: kept where the lay provably changes nothing; dropped otherwise.
+    std::vector<std::pair<entity_id, entity_id>>                dropped_u;
+    std::vector<std::tuple<entity_id, entity_id, std::uint8_t>> dropped_l;
+    for (auto it = w.logistics_flood_fields.begin(); it != w.logistics_flood_fields.end();)
+    {
+        if (it->first.first != body
+            || flood_unmoved_by_crossing(it->second, false, leg_domain{}, gw, gh, tile_old, tile_new, ia, ib))
+        {
+            ++it;
+            continue;
+        }
+        if (it->second.asked)
+            dropped_u.push_back(it->first);
+        it = w.logistics_flood_fields.erase(it);
+    }
+    for (auto it = w.leg_flood_fields.begin(); it != w.leg_flood_fields.end();)
+    {
+        if (std::get<0>(it->first) != body
+            || flood_unmoved_by_crossing(it->second, true, static_cast<leg_domain>(std::get<2>(it->first)),
+                                         gw, gh, tile_old, tile_new, ia, ib))
+        {
+            ++it;
+            continue;
+        }
+        if (it->second.asked)
+            dropped_l.push_back(it->first);
+        it = w.leg_flood_fields.erase(it);
+    }
+    // rewarm_flood_fields rebuilds what was dropped (it skips what still stands).
+    w.flood_rewarm_keys.insert(w.flood_rewarm_keys.end(), dropped_u.begin(), dropped_u.end());
+    w.leg_flood_rewarm_keys.insert(w.leg_flood_rewarm_keys.end(), dropped_l.begin(), dropped_l.end());
+    std::sort(w.flood_rewarm_keys.begin(), w.flood_rewarm_keys.end());
+    w.flood_rewarm_keys.erase(std::unique(w.flood_rewarm_keys.begin(), w.flood_rewarm_keys.end()),
+                              w.flood_rewarm_keys.end());
+    std::sort(w.leg_flood_rewarm_keys.begin(), w.leg_flood_rewarm_keys.end());
+    w.leg_flood_rewarm_keys.erase(std::unique(w.leg_flood_rewarm_keys.begin(), w.leg_flood_rewarm_keys.end()),
+                                  w.leg_flood_rewarm_keys.end());
+
+    // ---- Pair paths: a pair is read off its destination's field and nothing else, so
+    // it stands exactly as long as that field does. A same-tile or refused pair holds no
+    // field; one on this body is dropped too (its rebuild is the same trivial answer).
+    for (auto it = w.astar_cost_cache.begin(); it != w.astar_cost_cache.end();)
+    {
+        const auto& [pb, src, dst] = it->first;
+        (void)src;
+        if (pb == body && w.logistics_flood_fields.count(std::make_pair(pb, dst)) == 0)
+            it = w.astar_cost_cache.erase(it);
+        else
+            ++it;
+    }
+    for (auto it = w.leg_path_cache.begin(); it != w.leg_path_cache.end();)
+    {
+        const auto& [pb, src, dst, dom] = it->first;
+        (void)src;
+        if (pb == body && w.leg_flood_fields.count(std::make_tuple(pb, dst, dom)) == 0)
+            it = w.leg_path_cache.erase(it);
+        else
+            ++it;
+    }
+
+    // ---- The warring lanes (BL-1505): rebuilt only at war, and cheap; dropped whole.
+    w.lane_path_cache.clear();
+    w.lane_flood_fields.clear();
+
+    // ---- The reach field: CLEARED, every body, as the full clear does. tile_reach_cost
+    // reads a field's ABSENCE (-1, not computed) and several callers read it without
+    // warming first, so a repaired field would answer where the old clear left -1 and
+    // move the world (cold review, 2026-12-05). The rebuild is cheap (~3 s in 60 months).
+    w.body_reach_cost.clear();
+
+    // ---- The nearest-anchor field: a lexicographic label whose tie-breaks are not a
+    // fixed point (build_lp_anchor_field), so this body's is dropped.
+    w.lp_anchor_fields.erase(body);
+
+    // ---- The power grid reads only WHICH land tiles carry a road. A crossing between
+    // two tiles that already did (or a water end, which wires nothing) moves no grid.
+    const auto wires_nothing_new = [](const tile_component& before) {
+        return is_water(before.substrate) || tile_has_road(before);
+    };
+    if (!wires_nothing_new(old_a) || !wires_nothing_new(old_b))
+    {
+        w.power_grid_of_province.clear();
+        w.power_grid_built = false;
+    }
+
+    // ---- Untouched: the port set (buildings), the rail networks (track, stations,
+    // cuts) and the ports' sea fields (lanes and ports) read no road at all.
+
+    bump_logistics_cache_generation(w); // BL-1195: the UI's lane cache re-reads on this
+
+    // The dropped fields the sim was reading, rebuilt now on worker threads rather than
+    // one at a time by whoever asks next (rewarm_flood_fields: the same fields, bit for
+    // bit; only the wait moves).
+    rewarm_flood_fields(w);
+
+    if (g_road_lay_audit_hook != nullptr)
+        g_road_lay_audit_hook(w);
+}
+
+namespace {
+
+bool same_field(const logistics_flood_field& a, const logistics_flood_field& b)
+{
+    return a.anchor_idx == b.anchor_idx && a.dist.size() == b.dist.size()
+        && a.came_from == b.came_from && a.crossed == b.crossed
+        && (a.dist.empty()
+            || std::memcmp(a.dist.data(), b.dist.data(), a.dist.size() * sizeof(float)) == 0);
+}
+
+std::string field_diff(const char* kind, entity_id body, entity_id anchor, const logistics_flood_field& held,
+                       const logistics_flood_field& fresh)
+{
+    int dist = 0, hop = 0, crossed = 0;
+    for (std::size_t i = 0; i < held.dist.size() && i < fresh.dist.size(); ++i)
+    {
+        if (std::memcmp(&held.dist[i], &fresh.dist[i], sizeof(float)) != 0) ++dist;
+        if (held.came_from[i] != fresh.came_from[i]) ++hop;
+        if (held.crossed[i] != fresh.crossed[i]) ++crossed;
+    }
+    return std::string(kind) + " body " + std::to_string(body) + " anchor " + std::to_string(anchor)
+         + ": dist " + std::to_string(dist) + ", next hop " + std::to_string(hop) + ", crossed "
+         + std::to_string(crossed) + " cells differ";
+}
+
+bool same_path(const logistics_path& a, const logistics_path& b)
+{
+    return a.reachable == b.reachable && a.crosses_ocean == b.crosses_ocean && a.tiles == b.tiles
+        && std::memcmp(&a.cost, &b.cost, sizeof(float)) == 0;
+}
+
+} // namespace
+
+logistics_cache_audit_result audit_logistics_caches(world& w)
+{
+    logistics_cache_audit_result r;
+    const auto body_dims = [&](entity_id body, int& gw, int& gh) {
+        const auto bit = w.bodies.find(body);
+        if (bit == w.bodies.end()) return false;
+        gw = bit->second.grid_width;
+        gh = bit->second.grid_height;
+        return gw > 0 && gh > 0;
+    };
+    for (const auto& [key, f] : w.logistics_flood_fields)
+    {
+        int gw = 0, gh = 0;
+        const auto tit = w.tiles.find(key.second);
+        if (!body_dims(key.first, gw, gh) || tit == w.tiles.end()) { ++r.mismatches; continue; }
+        const logistics_flood_field fresh =
+            build_unconfined_flood(w, gw, gh, body_tile_grid(w, key.first), tit->second);
+        ++r.fields;
+        if (!same_field(f, fresh))
+        {
+            ++r.mismatches;
+            ++r.bad_unconfined;
+            if (r.first_bad.empty())
+                r.first_bad = field_diff("unconfined", key.first, key.second, f, fresh);
+        }
+    }
+    for (const auto& [key, f] : w.leg_flood_fields)
+    {
+        int gw = 0, gh = 0;
+        const auto tit = w.tiles.find(std::get<1>(key));
+        if (!body_dims(std::get<0>(key), gw, gh) || tit == w.tiles.end()) { ++r.mismatches; continue; }
+        const logistics_flood_field fresh =
+            build_leg_flood(w, null_entity, static_cast<leg_domain>(std::get<2>(key)), gw, gh,
+                            body_tile_grid(w, std::get<0>(key)), tit->second);
+        ++r.fields;
+        if (!same_field(f, fresh))
+        {
+            ++r.mismatches;
+            ++r.bad_leg;
+            if (r.first_bad.empty())
+                r.first_bad = field_diff(std::get<2>(key) == static_cast<std::uint8_t>(leg_domain::sea) ? "leg-sea" : "leg-land",
+                                         std::get<0>(key), std::get<1>(key), f, fresh);
+        }
+    }
+    // Pairs: each re-derived from scratch (its key dropped, asked again, compared, the
+    // fresh answer left standing — the same value).
+    {
+        std::vector<std::tuple<entity_id, entity_id, entity_id>> keys;
+        for (const auto& kv : w.astar_cost_cache) keys.push_back(kv.first);
+        for (const auto& k : keys)
+        {
+            const logistics_path held = w.astar_cost_cache.at(k);
+            w.astar_cost_cache.erase(k);
+            const logistics_path& fresh = intra_body_path(w, std::get<0>(k), std::get<1>(k), std::get<2>(k));
+            ++r.pairs;
+            if (!same_path(held, fresh)) { ++r.mismatches; ++r.bad_pairs; }
+        }
+        std::vector<std::tuple<entity_id, entity_id, entity_id, std::uint8_t>> lkeys;
+        for (const auto& kv : w.leg_path_cache) lkeys.push_back(kv.first);
+        for (const auto& k : lkeys)
+        {
+            const logistics_path held = w.leg_path_cache.at(k);
+            w.leg_path_cache.erase(k);
+            const logistics_path& fresh = intra_body_leg_path(w, std::get<0>(k), std::get<1>(k), std::get<2>(k),
+                                                              static_cast<leg_domain>(std::get<3>(k)));
+            ++r.pairs;
+            if (!same_path(held, fresh)) { ++r.mismatches; ++r.bad_pairs; }
+        }
+    }
+    // Reach fields: each rebuilt from scratch beside the held one.
+    {
+        std::vector<entity_id> bodies;
+        for (const auto& kv : w.body_reach_cost) bodies.push_back(kv.first);
+        std::sort(bodies.begin(), bodies.end());
+        for (const entity_id b : bodies)
+        {
+            const std::vector<float> held = w.body_reach_cost.at(b);
+            w.body_reach_cost.erase(b);
+            const std::vector<float>& fresh = body_reach_field(w, b);
+            ++r.reach_fields;
+            if (held.size() != fresh.size()
+                || (!held.empty() && std::memcmp(held.data(), fresh.data(), held.size() * sizeof(float)) != 0))
+            {
+                ++r.mismatches;
+                ++r.bad_reach;
+                if (r.first_bad.empty())
+                {
+                    int cells = 0;
+                    for (std::size_t i = 0; i < held.size() && i < fresh.size(); ++i)
+                        if (std::memcmp(&held[i], &fresh[i], sizeof(float)) != 0) ++cells;
+                    r.first_bad = "reach body " + std::to_string(b) + ": " + std::to_string(cells) + " cells differ";
+                }
+            }
+        }
+    }
+    // The power grid, where built.
+    if (w.power_grid_built)
+    {
+        const std::map<std::uint32_t, std::uint32_t> held = w.power_grid_of_province;
+        w.power_grid_built = false;
+        ++r.power_grids;
+        if (province_power_grid(w) != held) { ++r.mismatches; ++r.bad_power; }
+    }
+    return r;
 }

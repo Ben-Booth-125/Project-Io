@@ -802,6 +802,11 @@ construction_result place_road(world& w, const recipe_registry& reg,
     // costs are stale — world.hpp invalidation contract). The lay goes first so no float
     // ever makes the round trip out of the balance and back: a debit-then-refund is not
     // exactly the identity (review of 0831de6d).
+    // The crossing's far end and both tiles as they stand, for the cache clear below.
+    const entity_id far_end = road_edge_neighbour(w, tile, chosen);
+    const auto far_it = w.tiles.find(far_end);
+    const tile_component before_near = tile_it->second;
+    const tile_component before_far  = (far_it != w.tiles.end()) ? far_it->second : tile_component{};
     if (!lay_road_edge(w, tile, chosen, tier)) // BL-172: 1=Track, 2=Road, 3=Highway
         return construction_result::invalid_tile;
     if (claim_tile != null_entity)
@@ -820,7 +825,12 @@ construction_result place_road(world& w, const recipe_registry& reg,
     // ledger's construction line, so the treasury's fall is explained.
     if (nation_payer)
         w.state_ledger[corp].construction += total_cost;
-    invalidate_logistics_caches(w);
+    // Only the caches this one crossing can move (logistics.hpp,
+    // invalidate_logistics_caches_after_road): the rest stand, bit for bit as a rebuild.
+    if (far_it != w.tiles.end())
+        invalidate_logistics_caches_after_road(w, tile, far_end, before_near, before_far);
+    else
+        invalidate_logistics_caches(w);
 
     return construction_result::placed;
 }
