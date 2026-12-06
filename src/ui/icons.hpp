@@ -770,6 +770,7 @@ enum class stat_glyph : uint8_t
     range,        ///< Reach from the airbase: three quarter-rings from a corner point.
     supply,       ///< Upkeep met: the `supply` route pair.
     capacity,     ///< Land units a transport carries: two boxes on a deck line.
+    fuel,         ///< Carried fuel (BL-1679): a jerrycan - a slant-shouldered can, a spout, a cross.
 };
 
 /// Draw stat glyph @p which centred at @p centre, half-extent @p r, stroked in
