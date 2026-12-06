@@ -42,6 +42,7 @@
 #include "ui/ship_card.hpp"       // BL-1534: reset_ship_ui, ship_order_answer
 #include "ui/missile_panel.hpp"   // BL-1431: missile_order_answer
 #include "world/sea_combat.hpp"   // BL-1534: ship_crew, for the hire's refusal
+#include "world/carried_supplies.hpp" // BL-1679: unit_out_of_fuel, a refused march's reason
 #include "ui/market_ledger.hpp"
 #include "ui/fonts.hpp"
 #include "ui/style.hpp"          // BL-1781: the minimap chrome tokens
@@ -113,6 +114,19 @@
 
 static constexpr int window_w = 1720;
 static constexpr int window_h = 1080;
+
+// BL-1679 (MILITARY.md § Carried supplies): was a march refused (rejected_state) because the
+// unit's tank is empty? `march_check` reads refitting, a retreat and the surf before the
+// fuel, so this names the empty tank only when none of those refused it first.
+static bool march_refused_for_fuel(const world& w, entity_id unit)
+{
+    const auto it = w.units.find(unit);
+    if (it == w.units.end())
+        return false;
+    const unit_component& u = it->second;
+    return unit_out_of_fuel(u) && !unit_refitting(u) && !u.order.retreat
+        && u.landing_ship == null_entity;
+}
 
 // The play log's names for the two direct doors' results (core/play_log.hpp):
 // the enumerator's own spelling, so a refusal reads the same in every log.
@@ -3760,7 +3774,10 @@ void app::render()
                 // enemy — MILITARY.md § Marching's "walking away from contact is a
                 // priced withdrawal, never a march" (withdraw_from_battle is the
                 // card's separate press); a spent unit starts no fight.
-                m_ui.construction.last_message = "Can't march — already there, in a fight, refitting, or too spent to attack.";
+                // BL-1679: an empty tank says so (MILITARY.md § Carried supplies).
+                m_ui.construction.last_message = march_refused_for_fuel(m_world, cmd.subject)
+                    ? "Can't march — out of fuel. It moves again once fuel arrives."
+                    : "Can't march — already there, in a fight, refitting, or too spent to attack.";
                 break;
             case corp_command_result::rejected_terrain:
                 // BL-1455 (MILITARY.md § Terrain and the classes): the class's wall.
@@ -3797,7 +3814,7 @@ void app::render()
         std::string       declared_line;
         if (m_ui.pending_unit_order_declare != null_entity)
         {
-            bool any = false, walled = false;
+            bool any = false, walled = false, dry = false;
             for (const entity_id unit : m_ui.pending_unit_order_units)
             {
                 const corp_command_result cr =
@@ -3805,12 +3822,15 @@ void app::render()
                                 m_ui.pending_unit_order_declare, nullptr, &m_registry.military());
                 any    = any || cr == corp_command_result::applied;
                 walled = walled || cr == corp_command_result::rejected_terrain;
+                dry    = dry || (cr == corp_command_result::rejected_state
+                                 && march_refused_for_fuel(m_world, unit)); // BL-1679
             }
             if (!any)
             {
                 go = false;
                 m_ui.construction.last_message = walled
                     ? "Can't attack there — their class can't cross that ground without a road."
+                    : dry ? "Can't attack there — out of fuel."
                     : "Can't attack there.";
             }
         }
@@ -3863,7 +3883,7 @@ void app::render()
         }
         if (go)
         {
-            int marching = 0, refused = 0, walled = 0;
+            int marching = 0, refused = 0, walled = 0, dry = 0;
             for (const entity_id unit : m_ui.pending_unit_order_units)
             {
                 corp_command cmd;
@@ -3876,6 +3896,8 @@ void app::render()
                 const bool applied = mr == corp_command_result::applied;
                 (applied ? marching : refused) += 1;
                 walled += mr == corp_command_result::rejected_terrain ? 1 : 0; // BL-1455
+                dry    += mr == corp_command_result::rejected_state && march_refused_for_fuel(m_world, unit)
+                        ? 1 : 0; // BL-1679
                 // Unassign only once the march is accepted: a refused order leaves
                 // the unit on its front. Both land in this frame, before the next
                 // tick's front step could re-order it.
@@ -3897,14 +3919,20 @@ void app::render()
                 ? std::string(" — ") + (walled == refused && marching == 0 ? "" : std::to_string(walled) + " ")
                       + "can't cross that ground without a road"
                 : std::string();
+            // BL-1679: so does a refusal for an empty tank (MILITARY.md § Carried supplies).
+            const std::string fuel_note = dry > 0
+                ? std::string(walled > 0 ? "; " : " — ") + (dry == refused && marching == 0 ? "" : std::to_string(dry) + " ")
+                      + "out of fuel"
+                : std::string();
+            const std::string notes = wall_note + fuel_note;
             if (marching == 0)
                 m_ui.construction.last_message = std::string(m_ui.pending_unit_order_attack
-                    ? "Can't attack there" : "Can't march there") + (walled > 0 ? wall_note : ".");
+                    ? "Can't attack there" : "Can't march there") + (notes.empty() ? "." : notes);
             else if (refused == 0)
                 m_ui.construction.last_message = std::to_string(marching) + verb;
             else
                 m_ui.construction.last_message = std::to_string(marching) + verb + ", "
-                                               + std::to_string(refused) + " refused" + wall_note;
+                                               + std::to_string(refused) + " refused" + notes;
         }
         m_ui.pending_unit_order_units.clear(); // consume the request
         m_ui.pending_unit_order_tile     = null_entity;

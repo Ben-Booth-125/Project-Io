@@ -394,6 +394,7 @@ canvas, so the outline rule does not apply.
 | Range | `range` | A point at the lower left with three month-rings out from it | The activity pulse's full concentric rings |
 | Supply (a wing's) | `supply` | The `supply` route pair (§ 1), reused | — |
 | Capacity (a transport's) | `capacity` | Two boxes on a deck line: what it carries, not how much it holds of a stock | — |
+| Fuel (a fuelled vehicle's) | `fuel` | A jerrycan: a can with its upper left shoulder cut away, a spout rising from the cut, a cross on its face | Equipment's helmet: square-cornered, not a dome |
 
 ### 3. Map-lens glyphs — the overlay control strip
 
