@@ -939,6 +939,23 @@ mis-route a card.
 
 An ocean or otherwise unpartitioned tile has no province. It still selects as a tile, with the
 province-grain sections saying so and falling back to the tile's own figures where one exists.
+
+#### The province card's labour bars (Ben, 2026-11-22; BL-1727 (labour pool legible))
+
+Above the province's resource table, the card answers *where does this province's labour come
+from, and where does it go?* — the pool being the province, its owner nation's (POPULATION.md
+§ The labour pool). Two stacked bars and one line:
+
+- **Supplied** — the owner's labour in the province, split by the population centre it comes from.
+  There is no rural segment: the model has no rural labour.
+- **Allocated** — what the province's buildings draw, by building type: the top four and *other*,
+  with an **idle** segment for supply nobody draws.
+- **Short:** the most short-staffed building and its shortfall.
+
+Figures are in workers (`12.4k`), never labour units. Hovering a segment names it and gives its
+figure (TOOLTIP.md). A rival's province shows its supplied bar only, with *Allocation private*:
+what a rival's buildings draw is commercial activity, behind the activity fog (DISCOVERY.md).
+No tile-card version: the province bars beside the tile card answer it.
 ### The battle element
 
 **A live battle selects ahead of everything else** (BL-469, battle card). `draw_battle_selection`

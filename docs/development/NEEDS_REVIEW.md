@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*185 entries — 91 open, 94 resolved.*
+*186 entries — 92 open, 94 resolved.*
 
 ---
 
@@ -1038,6 +1038,25 @@ SIBLING DOCS still asserting the overturned claims, not edited in this pass: GLO
 > **Recommendation:** Answer (1)-(3) first, so BL-1841 can start. For the rest, my readings are: (4) the attraction rule, since it already decides which market a tile clears in. (5) reuse § 1's factor. (7) the cheaper route by itself. (9) the port as a hub. (17) the bill replaces the old cost, never charged beside it. Sweep the sibling docs as part of BL-1841.
 
 *Files: `docs/economy/LOGISTICS.md`, `docs/economy/MARKETS.md`, `docs/economy/SUPPLY.md`, `docs/economy/TRADE.md`, `docs/economy/RESOURCES.md`, `docs/ui/LENSES.md`*
+
+### NR-1324 — Labour bars: a new verify read needs your grant, and a rival's allocation is shown as private
+*question · raised 2026-12-06 · from Sprint 75, BL-1727 (labour pool legible), 2026-12-06*
+
+The province card now draws the two labour bars and the Short line. Two calls need you.
+
+(1) A new verify read. verify.tile_card gains labour_drawn, labour_private, labour_headline, labour_short, labour_hover and the two bars' segments: each segment's label, figure and screen position. It reports only what the card draws, the same shape as the ninth grant's recipe-card reads. Still, a new read is a new widening, so it is raised rather than assumed. Without it, scripts/verify/province_labour.lua cannot aim at a segment.
+
+(2) A rival's province shows its supplied bar and the words 'Allocation private.' What a rival's buildings draw is commercial activity, and the activity fog hides it.
+
+**Why it matters.** (1) The io-standing-rules grant register is where every verify read is recorded, and a read added without a grant is the quiet precedent the register exists to stop. (2) It decides what the player learns about a rival's industry from the card.
+
+- Grant the labour reads and keep the rival's allocation private
+- Grant the reads; show a rival's allocation too
+- Refuse the reads (the capture-only check stays)
+
+> **Recommendation:** Grant the reads, and keep a rival's allocation private.
+
+*Files: `src/core/verify_api.cpp`, `src/ui/selection_panel.cpp`, `scripts/verify/province_labour.lua`, `docs/ui/SELECTION.md`*
 
 ---
 

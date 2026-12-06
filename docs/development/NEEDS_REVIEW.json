@@ -3090,6 +3090,29 @@
     "docs/ui/LENSES.md"
    ],
    "resolution": null
+  },
+  {
+   "id": "NR-1324",
+   "title": "Labour bars: a new verify read needs your grant, and a rival's allocation is shown as private",
+   "raised": "2026-12-06",
+   "kind": "question",
+   "status": "open",
+   "source": "Sprint 75, BL-1727 (labour pool legible), 2026-12-06",
+   "what": "The province card now draws the two labour bars and the Short line. Two calls need you.\n\n(1) A new verify read. verify.tile_card gains labour_drawn, labour_private, labour_headline, labour_short, labour_hover and the two bars' segments: each segment's label, figure and screen position. It reports only what the card draws, the same shape as the ninth grant's recipe-card reads. Still, a new read is a new widening, so it is raised rather than assumed. Without it, scripts/verify/province_labour.lua cannot aim at a segment.\n\n(2) A rival's province shows its supplied bar and the words 'Allocation private.' What a rival's buildings draw is commercial activity, and the activity fog hides it.",
+   "why_it_matters": "(1) The io-standing-rules grant register is where every verify read is recorded, and a read added without a grant is the quiet precedent the register exists to stop. (2) It decides what the player learns about a rival's industry from the card.",
+   "options": [
+    "Grant the labour reads and keep the rival's allocation private",
+    "Grant the reads; show a rival's allocation too",
+    "Refuse the reads (the capture-only check stays)"
+   ],
+   "recommendation": "Grant the reads, and keep a rival's allocation private.",
+   "files": [
+    "src/core/verify_api.cpp",
+    "src/ui/selection_panel.cpp",
+    "scripts/verify/province_labour.lua",
+    "docs/ui/SELECTION.md"
+   ],
+   "resolution": null
   }
  ]
 }
