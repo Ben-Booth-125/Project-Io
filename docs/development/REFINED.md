@@ -1,18 +1,18 @@
 # REFINED — active worklist
 
-## Sprint 75 (the economy holds, v0.5.0) — opened 2026-12-06
+## Sprint 76 (the distributed economy, v0.5.0) — opened 2026-12-06
 
-Ben, 2026-12-06: the economy version, between near and far space. Built on claude/sprint-75-economy-126487.
-Requirements: sprint-75-economy.
+Ben, 2026-12-06: close sprint 75, build the distributed economy in the same session, on
+claude/sprint-75-economy-126487. Calls ruled the same day (LOGISTICS.md; NR-1352 open). Requirements: sprint-76-economy.
 
-- [x] BL-1839 (centre founding stale reach): a founded centre clears the logistics caches (construction.cpp).
-- [ ] BL-1839: measured - world_determinism, road_cache_audit, before and after.
-- [x] BL-1649 (network upkeep fixture): the bill is right (edge rule); the fixture lays real edges; R9o added.
-- [ ] BL-1636 (LP seeding coverage gap): seeding and the gate read agree on lp_pool_harness M seed 0.
-- [ ] BL-1714 / BL-1561 (research pacing): re-measured on main with nation_tech_pool; reading to Ben.
-- [ ] BL-1648 (minors open whole): wording reconciled (48 ticks); the earning lever read and measured.
-- [ ] BL-1673 (industry startups): the reading taken with the switch on and off; filed for Ben's go.
-- HELD: BL-1745 (labour per province), BL-1727 (labour pool legible) - Ben's calls owed.
+- [ ] BL-1841 T1: a major's capital always holds a market on its own tile; twin and gravity folds never fold or absorb it.
+- [ ] BL-1841 T2: found_market verb - a Town+ centre on the actor's own ground with no market; materials off the shelves; priced as a carve market.
+- [ ] BL-1841 T3: close_market verb - own markets only, never a major's capital; stock lost, trades to/from cancelled, tiles re-route to the nearest markets; a refusal mutates nothing.
+- [ ] BL-1841 T4: founded and closed markets round-trip the save.
+- [ ] BL-1841 T5: ACTIONS.json entries; the market ledger's Found and Close controls; live click.
+- [ ] BL-1841 T6: measured before/after - market_viability, opening_parity, world_determinism.
+- [ ] BL-1845 (seeding bridges islands): a port bridges an unconnectable island; lp_pool_harness M passes all 16 seeds.
+- HELD: BL-1842 (road to centre) after BL-1841; BL-1843 (LP cost model) after BL-1842, NR-1352 open.
 
 ## BL-1773 (war stations) — opened 2026-11-28
 

@@ -9687,6 +9687,59 @@
     }
    ],
    "resolved": "2026-12-06"
+  },
+  {
+   "brief": "sprint-76-economy",
+   "title": "Sprint 76 - the distributed economy (v0.5.0): BL-1841, BL-1845, BL-1842, BL-1843",
+   "difficulty": 5,
+   "importance": "A",
+   "evaluated_difficulty": 5,
+   "status": "in-progress",
+   "written": "2026-12-06",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "BL-1841: every major nation's capital tile holds a market at the handoff on all 16 library seeds; no twin or gravity fold folds or absorbs one; the fold's conservation and catchment checks still pass.",
+     "kind": "headless",
+     "status": "pending"
+    },
+    {
+     "id": "R2",
+     "text": "BL-1841: found_market creates a priced market on a Town+ centre of the actor's own ground, buys its materials off the shelves, and re-routes the catchment; refused (mutating nothing) on a village, foreign ground, an existing centre, or short funds/materials; legal for a rival nation.",
+     "kind": "headless",
+     "status": "pending"
+    },
+    {
+     "id": "R3",
+     "text": "BL-1841: close_market erases the actor's own market, losing its stock and cancelling every trade to or from it, and its tiles route to the nearest remaining markets; refused (mutating nothing) on another nation's market and on a major's capital market.",
+     "kind": "headless",
+     "status": "pending"
+    },
+    {
+     "id": "R4",
+     "text": "BL-1841: a world with a founded and a closed market saves and loads to the same state hash.",
+     "kind": "headless",
+     "status": "pending"
+    },
+    {
+     "id": "R5",
+     "text": "BL-1841: the player founds and closes a market from the UI; both verbs are in ACTIONS.json; live click.",
+     "kind": "visual",
+     "status": "pending"
+    },
+    {
+     "id": "R6",
+     "text": "BL-1841: market_viability, opening_parity and world_determinism read before and after; movement reported, no re-pin without Ben.",
+     "kind": "headless",
+     "status": "pending"
+    },
+    {
+     "id": "R7",
+     "text": "BL-1845: lp_pool_harness M passes on all 16 library seeds with no exemption, a port bridging each stranded island; world_determinism byte-identical twice; market_viability read.",
+     "kind": "headless",
+     "status": "pending"
+    }
+   ]
   }
  ]
 }
