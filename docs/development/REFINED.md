@@ -1,5 +1,19 @@
 # REFINED — active worklist
 
+## Sprint 75 (the economy holds, v0.5.0) — opened 2026-12-06
+
+Ben, 2026-12-06: the economy version, between near and far space. Built on claude/sprint-75-economy-126487.
+Requirements: sprint-75-economy.
+
+- [x] BL-1839 (centre founding stale reach): a founded centre clears the logistics caches (construction.cpp).
+- [ ] BL-1839: measured - world_determinism, road_cache_audit, before and after.
+- [x] BL-1649 (network upkeep fixture): the bill is right (edge rule); the fixture lays real edges; R9o added.
+- [ ] BL-1636 (LP seeding coverage gap): seeding and the gate read agree on lp_pool_harness M seed 0.
+- [ ] BL-1714 / BL-1561 (research pacing): re-measured on main with nation_tech_pool; reading to Ben.
+- [ ] BL-1648 (minors open whole): wording reconciled (48 ticks); the earning lever read and measured.
+- [ ] BL-1673 (industry startups): the reading taken with the switch on and off; filed for Ben's go.
+- HELD: BL-1745 (labour per province), BL-1727 (labour pool legible) - Ben's calls owed.
+
 ## BL-1773 (war stations) — opened 2026-11-28
 
 Ben, 2026-11-28: the AI builds truck stations in wartime, so pushes into taken ground stay fed.

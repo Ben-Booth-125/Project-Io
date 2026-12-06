@@ -9612,6 +9612,54 @@
      "evidence": "git log --first-parent --no-merges since 2026-12-02 touches no src/world or sim file: UI-only diff, digests untouched by construction."
     }
    ]
+  },
+  {
+   "brief": "sprint-75-economy",
+   "title": "Sprint 75 - the economy holds (v0.5.0): BL-1839, BL-1649, BL-1636, BL-1714/BL-1561, BL-1648, BL-1673",
+   "difficulty": 3,
+   "importance": "B",
+   "evaluated_difficulty": 3,
+   "status": "in-progress",
+   "written": "2026-12-06",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "BL-1839: founding a population centre clears the logistics caches, so the reach field never answers from the anchor set before the founding; road_cache_audit finds no stale field and world_determinism stays byte-identical twice; movement reported.",
+     "kind": "headless",
+     "status": "pending"
+    },
+    {
+     "id": "R2",
+     "text": "BL-1649: nation_budget_harness R9 passes on a fixture whose roads are real mirrored edges, with the bill re-derived from the edge rule (LOGISTICS.md) and no check loosened; a frontier crossing bills its owned end.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "nation_budget_harness 76 passed, 0 failed on the branch (was 8 R9 failures on main at 6655ad6d): R9 fixture mirrored, R9a-m at the unchanged 16/8 bill, R9o new."
+    },
+    {
+     "id": "R3",
+     "text": "BL-1636: lp_pool_harness M seed 0 - every consumer on a nation's ground is reached at the gate, or the seeding report counts the one it could not reach; the seeding report and the gate read agree.",
+     "kind": "headless",
+     "status": "pending"
+    },
+    {
+     "id": "R4",
+     "text": "BL-1714 / BL-1561: research pacing re-measured on main (nation_tech_harness R0g-i, pooled R0 over the 16 library seeds) and the reading brought to Ben; R0g never weakened.",
+     "kind": "headless",
+     "status": "pending"
+    },
+    {
+     "id": "R5",
+     "text": "BL-1648: NATION_GENERATION.md states the cut window as the code runs it (48 monthly ticks); the minors' cut read with treasury_census and opening_parity; any lever is earning, never a mint.",
+     "kind": "headless",
+     "status": "pending"
+    },
+    {
+     "id": "R6",
+     "text": "BL-1673: the startup switch read on and off (space_launch_census --startups, market_viability, world_determinism) and filed for Ben's go; the switch ships off.",
+     "kind": "headless",
+     "status": "pending"
+    }
+   ]
   }
  ]
 }

@@ -182,14 +182,14 @@
    "design": "NATION_GENERATION.md § Pass 7, The cut is the exception (Ben, 2026-11-12). Seed 0 on main: the cut opened 22 of 41 nations smaller (40 state buildings unbuilt, 22 bases); seed 28: 10 of 21. The lever is the earning lever (realms bank more across the spans), never a mint. Note the doc still says sixteen ticks for the cut window while the code reads 48 (the monthly tick); reconcile the wording. Read with treasury_census and opening_parity's minor medians."
   },
   {
-   "glyph": "○",
+   "glyph": "✓",
    "sprint": 75,
    "version_goal": "v0.5.0",
    "written": "2026-11-13",
    "parked": false,
    "blocked_on": null,
    "requires": [],
-   "status": "proposed",
+   "status": "complete",
    "author": "main session (2026-11-13)",
    "id": "BL-1649",
    "short_name": "NETWORK_UPKEEP_FIXTURE",
@@ -202,7 +202,7 @@
     "tools/verify/nation_budget_harness.cpp",
     "src/world/network_upkeep.cpp"
    ],
-   "design": "Eight checks (R9a, b, c, h, j, k, l, m) fail on main at 6655ad6d, before any BL-1647 change: the derived bill is 38 stone / 19 timber, not the fixture's 16 / 8, and the roaded tile on unowned ground bills the nation holding the other end. Likely cause: the edge-counted road bill (count_road_edges_by_nation, BL-1340) replaced the per-tile count the fixture was written for. Read network_upkeep.cpp against LOGISTICS.md and decide which is right: re-derive the fixture's expected bill from the edge rule, or fix the bill. Never loosen a check to pass."
+   "design": "Eight checks (R9a, b, c, h, j, k, l, m) fail on main at 6655ad6d, before any BL-1647 change: the derived bill is 38 stone / 19 timber, not the fixture's 16 / 8, and the roaded tile on unowned ground bills the nation holding the other end. Likely cause: the edge-counted road bill (count_road_edges_by_nation, BL-1340) replaced the per-tile count the fixture was written for. Read network_upkeep.cpp against LOGISTICS.md and decide which is right: re-derive the fixture's expected bill from the edge rule, or fix the bill. Never loosen a check to pass. RESOLVED 2026-12-06 (sprint 75): the bill was right and the fixture wrong. network_upkeep.cpp bills through count_road_edges_by_nation, which is LOGISTICS.md's rule (a road is an edge, counted once; an edge with one end on unclaimed ground is the nation's at the other end; review of 0831de6d). The fixture painted every side of each tile (road_edges_on_every_side), six unmirrored half-edges a tile, so the counter billed three per tile: 38/19. It now lays real crossings through lay_road_edge (a four-tile wrap ring of Track, one Highway, one Road between unclaimed tiles) and asserts road_edges_mirrored; the 16/8 bill and every downstream figure stand unchanged. R9o added: a frontier crossing whose canonical half is unclaimed bills the owned end's nation (16/8 -> 18/9). LOGISTICS.md § 4a's 'road tile by level' wording restated as edges. nation_budget_harness 76/76."
   },
   {
    "glyph": "○",

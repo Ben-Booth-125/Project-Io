@@ -522,8 +522,9 @@ pays into, and it gives a nation its first failure state — BL-550 (national in
 **The tax buys materials — the Infrastructure demand channel** (BL-643, network upkeep draws;
 `src/world/network_upkeep.{hpp,cpp}`). Each economy tick a nation's network bills **stone and
 timber** at authored per-element rates (`economy.network_upkeep`, scripts/economy.lua): every road
-tile in its territory by level, plus every active port and truck depot standing on its ground. The
-bill is **geography, never population** — network size is derived from the world each tick, so the
+edge it holds by tier, each crossing once (an edge between two nations is one nation's; one with an
+end on unclaimed ground is the nation's at the other end; one between unclaimed tiles is nobody's),
+plus every active port and truck depot standing on its ground. The bill is **geography, never population** — network size is derived from the world each tick, so the
 channel scales exactly as MARKETS.md § Demand channels property 1 demands. The purchase is the
 state-purchase shape (NATIONS.md § A budget): bought off the market's shelf at its posted price,
 under the fair-price ceiling, and the goods **consumed** — repairs go into the roadbed.
