@@ -621,6 +621,13 @@ entity_id complete_centre_works(world& w, entity_id building)
                 w.population_centre_tile[cid] = tile;
                 w.population_centre_name[cid] = name_founded_centre(w, cid);
                 out = cid;
+                // BL-1839: a founded centre is a new SUPPLY ANCHOR (collect_anchor_tile_set
+                // reads every centre tile), so the reach field built before it lies about
+                // the province around it. world.hpp's contract: anything that moves the
+                // anchor set clears with the caches. Founding is rare (a village's worth of
+                // heads at a time), so the full clear costs nothing the sim notices, and
+                // every other cache rebuilds bit for bit; a promotion below moves no anchor.
+                invalidate_logistics_caches(w);
             }
         }
     }

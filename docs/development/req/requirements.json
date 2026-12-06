@@ -9626,7 +9626,8 @@
      "id": "R1",
      "text": "BL-1839: founding a population centre clears the logistics caches, so the reach field never answers from the anchor set before the founding; road_cache_audit finds no stale field and world_determinism stays byte-identical twice; movement reported.",
      "kind": "headless",
-     "status": "pending"
+     "status": "complete",
+     "evidence": "road_cache_audit seeds 0 and 46, 60 months: 0 mismatches, ALL PASS, state_hash 25944cac79996ee9 / 311b50153fba137e identical to main (f69142b00) - no movement; world_determinism ALL PASS, digests identical to main (D98358EC277316E4). The field counts drop (12944->12898, 8375->8322): the stale reach field is no longer reused."
     },
     {
      "id": "R2",
