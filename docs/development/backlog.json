@@ -332,9 +332,7 @@
    "version_goal": "v0.5.0",
    "written": "2026-11-22",
    "parked": false,
-   "blocked_on": [
-    "BL-1745"
-   ],
+   "blocked_on": null,
    "requires": [
     "BL-1745"
    ],
@@ -343,7 +341,7 @@
    "difficulty": 3,
    "files": [],
    "category": "UI",
-   "status": "design-owed",
+   "status": "designed",
    "authority_doc": "docs/economy/POPULATION.md",
    "id": "BL-1727",
    "short_name": "LABOUR_POOL_LEGIBLE",
@@ -365,12 +363,12 @@
     "src/world/economy_system.cpp"
    ],
    "category": "Economy",
-   "status": "design-owed",
+   "status": "designed",
    "authority_doc": "docs/economy/POPULATION.md",
    "id": "BL-1745",
    "short_name": "LABOUR_PER_PROVINCE",
    "title": "The labour pool is held per province, not per (nation, body)",
-   "design": "Ben, 2026-11-22 (lane H form, answering BL-1727 (labour pool legible)): \"Make labour per province\". Today the pool is per (nation, body): supply is every centre on the body at labour_by_scale 1/3/10/30/100, apportioned to a nation by its share of the body's BUILDING COUNT - so a rival's centres feed the player's pool, and no province has a pool of its own to show. WORK: the pool's grain becomes the province - supply from the centres standing in it, demand from the producing buildings standing in it, contention (wage order) cleared inside it. DESIGN OWED before build (Ben's calls): (1) does labour cross a province border at all - none, to neighbours, or along the road/logistics network at a cost (LOGISTICS.md); (2) what replaces the building-count share between nations when a province's ground is one nation's; (3) the qualified pool (BL-613) - per province too, or stays national; (4) what a province with buildings and no centre gets (today's workforce_supply fallback is per body). Determinism and save format: the report keys change (workforce_contention per province), and the clearing-wage signal migration reads (BL-617) moves with it. A world-mover: measure with market-viability and opening-parity before and after. POPULATION.md § The labour pool carries the ruling."
+   "design": "Ben, 2026-11-22 (lane H form, answering BL-1727 (labour pool legible)): \"Make labour per province\". Today the pool is per (nation, body): supply is every centre on the body at labour_by_scale 1/3/10/30/100, apportioned to a nation by its share of the body's BUILDING COUNT - so a rival's centres feed the player's pool, and no province has a pool of its own to show. WORK: the pool's grain becomes the province - supply from the centres standing in it, demand from the producing buildings standing in it, contention (wage order) cleared inside it. DESIGN OWED before build (Ben's calls): (1) does labour cross a province border at all - none, to neighbours, or along the road/logistics network at a cost (LOGISTICS.md); (2) what replaces the building-count share between nations when a province's ground is one nation's; (3) the qualified pool (BL-613) - per province too, or stays national; (4) what a province with buildings and no centre gets (today's workforce_supply fallback is per body). Determinism and save format: the report keys change (workforce_contention per province), and the clearing-wage signal migration reads (BL-617) moves with it. A world-mover: measure with market-viability and opening-parity before and after. POPULATION.md § The labour pool carries the ruling. CALLS TAKEN (Ben, 2026-12-06, form): labour does not cross a province border; a province's pool is its owner nation's (the building-count share retires); a province with buildings and no centre has no labour; the qualified pool stays national; the clearing wage is per province and is what migration reads. Written into POPULATION.md § The labour pool. Migration itself changes under BL-1840 (migration own nation monthly). FIRST: measure how many generated buildings stand in a province with no centre on the library seeds - they go idle under this rule; bring the count to Ben before building if it is large."
   },
   {
    "glyph": "○",
@@ -519,6 +517,29 @@
     "src/world/logistics.hpp"
    ],
    "design": "Found by the road-lay cache repair (2026-12-05). complete_centre_works (called from economy_system.cpp ~1883) founds a population centre, which adds a supply anchor, but calls no invalidate_logistics_caches, so body_reach_cost stays stale until the next full clear. Every road lay used to clear everything and hid it; the repair keeps the old answers exactly by dropping the reach field when the anchor set no longer matches its zero cells. The fix is a clear (or a reach repair) at centre founding, per world.hpp invalidation contract. It moves the world: measure and report, no re-bless without Ben."
+  },
+  {
+   "glyph": "○",
+   "sprint": 75,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-06",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (Ben, 2026-12-06, answering the labour-per-province form)",
+   "category": "Economy",
+   "status": "designed",
+   "priority": "B",
+   "authority_doc": "docs/economy/POPULATION.md",
+   "id": "BL-1840",
+   "short_name": "MIGRATION_OWN_NATION_MONTHLY",
+   "difficulty": 2,
+   "title": "Migration stays inside the nation and runs every month",
+   "files": [
+    "src/world/economy_system.cpp",
+    "src/world/world_save.cpp"
+   ],
+   "design": "Ben, 2026-12-06: \"Let's change migration to just own nation. Also change it to monthly, it must've been left as quarterly as an error.\" POPULATION.md § Migration carries the ruling. WORK in run_population_migration (economy_system.cpp ~3795): (1) the flow runs between a nation's own centres on a body only - no inter-nation flow at any stance, no qualification transfer (a nation-grain fraction is unchanged by moves inside it); stateless centres neither send nor receive. (2) It runs every month: the quarterly gate (BL-1642) retires; a centre's sub-one-person monthly share is carried per centre to the next month (a persistent field, with its save/load path and a world_save_version bump), so the calendar rate is unchanged and small centres are not silenced. (3) Attractiveness reads the clearing wage of the centre's own province once BL-1745 (labour per province) lands; until then the (nation, body) wage. A world-mover: measure with market_viability, opening_parity and world_determinism; report movement, no re-pin without Ben."
   }
  ]
 }

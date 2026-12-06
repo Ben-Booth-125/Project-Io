@@ -222,7 +222,7 @@
    "opened_date": "2026-12-06",
    "closed_date": null,
    "author": "Claude (Ben, 2026-12-06: group the open backlog into versions and open lanes)",
-   "status_line": "open: BL-1745 waits on four design calls; the rest can build",
+   "status_line": "open: labour calls ruled 2026-12-06; BL-1745 measures centre-less provinces first",
    "goal": "The economy's open faults fixed and its calibrations ruled: labour per province and legible, research inside its band, rivals start the industries a deep chain needs, Logistic Point seeding and coverage agree, the reach field never stale.",
    "planned": [
     "BL-1714 (RESEARCH_PACING_REGRESSED)",
@@ -233,7 +233,8 @@
     "BL-1649 (NETWORK_UPKEEP_FIXTURE)",
     "BL-1839 (CENTRE_FOUNDING_STALE_REACH)",
     "BL-1745 (LABOUR_PER_PROVINCE)",
-    "BL-1727 (LABOUR_POOL_LEGIBLE)"
+    "BL-1727 (LABOUR_POOL_LEGIBLE)",
+    "BL-1840 (MIGRATION_OWN_NATION_MONTHLY)"
    ],
    "notes": [
     "Inserted between near and far space (Ben, 2026-12-06); far space becomes v0.6.0, generation v0.7.0."

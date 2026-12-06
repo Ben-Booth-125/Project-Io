@@ -184,6 +184,7 @@ Takes the open tail of sprints 65 (near space), 67 (launch fix) and 70 (space yo
 - BL-1839 (CENTRE_FOUNDING_STALE_REACH)
 - BL-1745 (LABOUR_PER_PROVINCE)
 - BL-1727 (LABOUR_POOL_LEGIBLE)
+- BL-1840 (MIGRATION_OWN_NATION_MONTHLY)
 
 Inserted between near and far space (Ben, 2026-12-06); far space becomes v0.6.0, generation v0.7.0.
 
@@ -282,7 +283,7 @@ Inserted between near and far space (Ben, 2026-12-06); far space becomes v0.6.0,
 | 70 | Space you can play | open: designed from Ben's space playtest; four layout and rule calls (NR-1281..1284) gate the UI items; the fix round (BL-1785..1791) runs ahead of it |
 | 73 | Military close (v0.3.0) | open: three items left; cuts v0.3.0 |
 | 74 | Near space close (v0.4.0) | open: the near-space tail of sprints 65, 67 and 70; cuts v0.4.0 |
-| 75 | The economy holds (v0.5.0) | open: BL-1745 waits on four design calls; the rest can build |
+| 75 | The economy holds (v0.5.0) | open: labour calls ruled 2026-12-06; BL-1745 measures centre-less provinces first |
 
 **Next up.** SPRINT 61 CLOSED 2026-11-05 (no version cut). v0.3.0 needs the naval system and a playtest with a few wars. BL-1470 (sentiment contributors) passed its live click 2026-11-05; BL-1490 (province resource clip) waits on BL-1495 (UI scale down); BL-1494 (new-library tick-50 stall) leads the economy work. SPRINT 63 (UI, QOL and the opening) OPEN 2026-11-05: Ben's playtest list is filed; the payback census has read: research is the missing money and the door quotes mirages on scarce goods.
 

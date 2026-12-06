@@ -527,24 +527,31 @@ avoids per-centre bookkeeping the prototype does not need.
   polity crossing.
 - **Scales generated infrastructure.** A low-qualification nation generates fewer, lower-tier
   roads (`docs/economy/LOGISTICS.md` § Roads; BL-618, roads scale with qualification).
-- **Moves with people.** Migration carries qualification — brain drain is real (§ Migration).
+- **Stays with the nation.** Migration never crosses a border (§ Migration), so a nation's
+  fraction moves only by its own schooling and use.
 
 ## Migration
 
-**Population moves between centres, and between friendly nations** (Ben, 2026-08-25; BL-617,
-population migration). Growth is no longer purely local: each tick a deterministic, seeded flow
-moves heads from low- toward high-attractiveness centres, attractiveness read from habitability
-and the clearing wage. Between nations the flow is **stance-gated** (`docs/politics/RELATIONS.md`):
-friendly nations encourage it, hostile ones close it.
+**Population moves between a nation's own centres** (Ben, 2026-08-25; BL-617, population
+migration; **narrowed to the nation, Ben, 2026-12-06**). Growth is not purely local: each month a
+deterministic flow moves people from a nation's less attractive centres toward its more attractive
+ones on the same body, attractiveness read from habitability and the clearing wage of the centre's
+own province (§ The labour pool). **Migration never crosses a nation's border**, at any stance:
+people do not leave one nation for another. It is how labour reaches a short-staffed province —
+labour itself does not cross a province border (§ The labour pool), but a province that pays more
+draws people into its centres over the months.
 
-Migrants **carry qualification with them** — an emigrating qualified worker debits the origin
-nation's fraction and credits the destination's. Brain drain is therefore a real strategic
-weapon: high habitability and high wages drain a rival nation's qualified labour. Deterministic
-and replayable like every flow — no RNG in the gate path.
+**Migration runs every month** (Ben, 2026-12-06: the quarterly pass was an error). People move
+whole; a centre's monthly share below one person is carried to the next month, never dropped, so
+a small centre migrates at the same calendar rate as a large one.
+
+Qualification is a nation-grain fraction (§ Qualification), so migration inside one nation
+leaves it unchanged; there is no brain drain between nations.
 
 The strategic consequence, stated once: money stops being the only scarce input to growth.
 Qualified labour, habitability, and province-anchoring centres are each a **non-purchasable
-constraint**, and migration is the only lever that moves one of them.
+constraint**; migration moves people between a nation's own provinces, and a new centre is
+founded by a build (§ Promotion is a build).
 
 ## Workforce model
 
@@ -557,9 +564,19 @@ when it is scarce, and what it is paid.
 centres standing in it and drawn by the producing buildings standing in it, so the Selection
 band can say where a province's labour comes from and where it goes. The rule below — a pool per
 `(nation, body)`, shared between nations by building count — is the model this ruling replaces.
-How labour crosses a province border, what a province with buildings and no centre draws on, and
-whether the qualified pool follows are design-owed under BL-1745 (labour per province). There is
-no rural labour: every unit of supply comes from a centre.
+There is no rural labour: every unit of supply comes from a centre. The pool's rules (Ben,
+2026-12-06, BL-1745 (labour per province)):
+
+- **Labour does not cross a province border.** A province's buildings are staffed only by its
+  own centres; labour reaches a short-staffed province by people migrating into its centres
+  (§ Migration).
+- **A province's pool is its owner nation's.** Its centres' labour goes to that nation's buildings
+  in the province; the building-count share between nations retires.
+- **A province with buildings and no centre has no labour.** Its buildings stand idle until a
+  centre is founded there (§ Promotion is a build).
+- **The qualified pool stays national** (§ Qualification): a nation's qualified share is drawn
+  across its provinces, not held per province.
+- **The clearing wage is per province**, and it is the wage migration reads.
 
 Workforce is a **pool**, not a per-building free parameter. The pool is held **per `(nation,
 body)`** (Ben, 2026-10-23, re-subjected from the corporation) because labour does not cross
