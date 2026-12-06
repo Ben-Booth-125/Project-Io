@@ -244,6 +244,9 @@ const char* g_dump_processors = nullptr;
 /// player loss_streak` (born/done/decom_at: -1 at the build, settle step 0..11,
 /// play tick 12+k-1; -2 never). A pure reader.
 const char* g_dump_t50 = nullptr;
+/// BL-1844: when set, every processor at the handoff is appended as `seed bid state owner
+/// province supply demand granted building_grant effective_workforce` (-1 absent). A pure reader.
+const char* g_dump_labour = nullptr;
 entity_id   g_trace_proc = null_entity; ///< --trace-proc BID: one processor's settle, tick by tick
 std::vector<int> g_lg_ticks;  ///< L: the probe play ticks (set in main)
 
@@ -1336,6 +1339,35 @@ void run_seed(std::uint32_t seed, int ticks, seed_reading& r)
                  << (reg.get_recipe(b.recipe) ? reg.get_recipe(b.recipe)->name : std::string("?")) << '\n';
         }
     }
+    if (g_dump_labour != nullptr)
+    {
+        // BL-1844 (siting reads province pool): every processor at the handoff with
+        // its owner's province labour row, so a reader can say whether the idle ones
+        // stand where their own province cannot staff them. A pure reader.
+        std::ofstream dump(g_dump_labour, std::ios::app);
+        for (const auto& [bid, b] : w.buildings)
+        {
+            if (b.type != building_type::processing_facility) continue;
+            const building_report* row = row_of(last_settle, bid);
+            const proc_state s = classify(b, row, reg);
+            const entity_id owner = owner_nation_of(w, bid);
+            const uint32_t prov = w.provinces.province_of(b.tile);
+            float sup = -1.0f, dem = -1.0f, gra = -1.0f;
+            if (const auto pl = last_settle.province_labour.find({ owner, prov });
+                pl != last_settle.province_labour.end())
+            { sup = pl->second.supply; dem = pl->second.demand; gra = pl->second.granted; }
+            float grant = -1.0f;
+            if (const auto bl = last_settle.building_labour.find(bid); bl != last_settle.building_labour.end())
+                grant = bl->second;
+            dump << seed << ' ' << bid << ' ' << k_state_name[s] << ' ' << owner << ' ' << prov << ' '
+                 << sup << ' ' << dem << ' ' << gra << ' ' << grant << ' '
+                 << (row != nullptr ? row->effective_workforce : -1.0f) << ' ';
+            float lpf = -1.0f;
+            if (const auto lf = last_settle.logistic_points.fraction.find(bid); lf != last_settle.logistic_points.fraction.end())
+                lpf = lf->second;
+            dump << lpf << ' ' << b.workforce_assigned << ' ' << b.output_share_permille << '\n';
+        }
+    }
     {
         // G1b's WHY: every plant G1b counts, filed by the settle read that last
         // saw it starved (remember_starve), in ascending building id.
@@ -1902,6 +1934,7 @@ int main(int argc, char** argv)
         else if (!std::strcmp(argv[i], "--no-logistics")) g_logistics = false;
         else if (!std::strcmp(argv[i], "--dump-processors") && i + 1 < argc) g_dump_processors = argv[++i]; // BL-1287
         else if (!std::strcmp(argv[i], "--dump-t50") && i + 1 < argc) g_dump_t50 = argv[++i]; // BL-1442
+        else if (!std::strcmp(argv[i], "--dump-labour") && i + 1 < argc) g_dump_labour = argv[++i]; // BL-1844
         else if (!std::strcmp(argv[i], "--trace-proc") && i + 1 < argc) g_trace_proc = static_cast<entity_id>(std::strtoull(argv[++i], nullptr, 10));
         else if (!std::strcmp(argv[i], "--no-snap")) g_road_probe_no_snap = true; // BL-1252 measurement
         else if (!std::strcmp(argv[i], "--snap-run") && i + 1 < argc) g_road_probe_snap_run = std::atoi(argv[++i]); // BL-1252
