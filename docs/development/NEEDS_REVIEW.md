@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*181 entries — 87 open, 94 resolved.*
+*185 entries — 91 open, 94 resolved.*
 
 ---
 
@@ -961,6 +961,83 @@ Fix A as built also proposed neutral deposit tiles beside a rival's road, which 
 > **Recommendation:** Leave it out until a rival reaches another body, then decide with a measurement.
 
 *Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
+
+### NR-1320 — LP seeding coverage: the M check now reads the seeding on its own world, and names every dark consumer's step
+*decision taken on your behalf · raised 2026-12-06 · from Sprint 75, BL-1636 (LP seeding coverage gap), 2026-12-06*
+
+lp_pool_harness M failed on seed 0: 3 consumers were dark at the gate. Seeding is not the cause. It reaches every consumer (0 dark when it ends, 0 counted unconnectable). Two ruled steps after it take the sources away. The kit's logistics cap leaves 2 dark on a major, and its own report says 2 buildings lose cover. The opening cut, stacked hubs and rail prune leave 1 dark on a minor that lost 4 buildings to the cut. I restated M in two parts. (1) Every consumer is reached when the seeding ends, read on that world. (2) Every consumer dark at the gate is attributed to the ruled step that took its source, and none to the seeding. The kit-cap count must not exceed what the kit itself reports. The finish pipeline and its harness mirror now record which consumers are dark after each step and print one line, '[lp] dark at the gate'.
+
+**Why it matters.** The check used to fail on darkness that two of your rulings cause on purpose: the kit cap ('cover never re-added', 2026-11-03) and the opening cut (2026-10-29). Reading it as a seeding defect would have pushed toward re-seeding after the cut, which overturns both.
+
+- Keep the restated M: seeding complete, dark consumers named against the cap and the cut
+- Re-seed after the cut so nothing is dark at the gate (overturns 'cover never re-added')
+
+> **Recommendation:** Keep the restated M. The distributed economy's cost model retires the capacity pool anyway, so this check is short-lived.
+
+*Files: `src/world/logistic_points.cpp`, `src/world/logistic_points.hpp`, `src/world/finish_campaign_world.cpp`, `tools/verify/harness_params.hpp`, `tools/verify/lp_pool_harness.cpp`*
+
+### NR-1321 — Labour per province: four edge cases settled while building it
+*decision taken on your behalf · raised 2026-12-06 · from Sprint 75, BL-1745 (labour per province), 2026-12-06*
+
+Measured first, as you asked. Across the 16 library seeds, 0 of 8,975 generated buildings stand in a province with no centre, so I built without stopping. Four edge cases your ruling did not cover: (1) A body with no population centre at all keeps its authored workforce_supply figure, as ONE pool for the owner on that body. Harness fixtures and bodies the centre model does not reach depend on this. (2) Ground in no province (province 0) is one pool per (owner, body). (3) A centre on an unclaimed tile supplies nobody, because a pool is its owner nation's. Before, it fed every nation on the body through the building-count share. (4) Owner means the building's economic owner: its nation's centres in the province staff it, and a rival nation's centre in the same province gives it nothing. The per-body figure the economy panel, the budget and trade read (workforce_contention) is kept as granted ÷ demand over the owner's province pools. A new per-province report row (supply, demand, granted) is there for the labour bars of BL-1727 (labour pool legible).
+
+**Why it matters.** Each of these changes who staffs what on ground your ruling did not name. (3) can idle buildings that were staffed by stateless centres.
+
+> **Recommendation:** Keep all four.
+
+*Files: `src/world/economy_system.cpp`, `src/world/economy_system.hpp`*
+
+### NR-1322 — Monthly in-nation migration: heads split by largest remainder, and two dials left unread
+*decision taken on your behalf · raised 2026-12-06 · from Sprint 75, BL-1840 (migration own nation monthly), 2026-12-06*
+
+Migration now runs every month, inside each nation, with a per-centre carry. The carry is saved in a new trailing section, save v111 (reserved in save_version_reservations.jsonl). Three calls I took: (1) A donor's whole heads are split across receivers by largest remainder, so every head that leaves arrives somewhere. The old floor-per-receiver kept the remainder home, and a monthly pass would silence most flows that way. (2) The carry holds only the donor's fraction of a head. It is dropped when the pop-1 cap binds, and kept unchanged in a month the centre is not a donor. (3) The stance-gate and brain-drain dials (neutral_gate_permille, qualified_selectivity) are now unread. They stay in recipe_registry.hpp and the Lua loader, marked UNREAD in economy.lua, because this sprint may not stage recipe_registry.hpp.
+
+**Why it matters.** (1) changes how many heads move compared with a straight monthly port of the old arithmetic. (3) leaves two dead dials until someone removes them. Sprint 74 is also near the save format: v111 is reserved, but a merge must check that nothing else took 111.
+
+> **Recommendation:** Keep (1) and (2). Remove the two dials in a later pass that may touch recipe_registry.hpp.
+
+*Files: `src/world/economy_system.cpp`, `src/world/components.hpp`, `src/world/world_save.cpp`, `src/world/world_save.hpp`, `src/world/world.cpp`, `scripts/economy.lua`, `tools/verify/population_dynamics.cpp`, `tools/verify/save_roundtrip.cpp`*
+
+### NR-1323 — Distributed economy: 22 open calls the ruling left, grouped by item
+*question · raised 2026-12-06 · from Sprint 75, distributed-economy design (BL-1841 markets found and close, BL-1842 road to centre, BL-1843 LP cost model), 2026-12-06*
+
+Your ruling and its amendment are written into LOGISTICS.md, MARKETS.md, SUPPLY.md, TRADE.md, RESOURCES.md and LENSES.md. Each point it left open is an 'Open:' line in its section.
+
+BL-1841 (markets found and close):
+(1) What closing does to the closed centre's shelf stock and to trades set to or from it.
+(2) Whose markets a nation may close: its own only, or any centre on its ground.
+(3) Whether a rival nation closes markets. That would widen the AI grant, so it is raised here, not assumed.
+
+BL-1842 (road to centre):
+(4) How a tile picks among several centres: nearest by effective distance, or MARKETS.md's attraction rule (cost over pull, own nation x1.2).
+(5) The road-tier distance factor: reuse § 1's 1/(1 + 0.5 x tier), or a ladder of its own.
+(6) Whether a tile's off-road leg counts as an uncovered link.
+(7) Whether a route takes the cheaper of road and rail by itself, or the player chooses.
+(8) Whether a rail route's two road legs share one weakest link or take one each.
+(9) Whether a port is a hub, as a station is, or must stand at both markets.
+(10) Whether generation still joins every site to its capital's road component.
+
+BL-1843 (LP cost model):
+(11) The loading cost and the per-tile rate.
+(12) Each good's haul weight.
+(13) The depot and station level counts and each level's bonus.
+(14) The port's cut.
+(15) Whether upkeep goods and construction materials bought on the shelf pay the bill as inputs.
+(16) What happens to a building whose nation cannot pay this tick.
+(17) Whether a trade's bill replaces SUPPLY.md § Logistical cost or is charged beside it. Beside it, distance is billed twice.
+(18) Whether a unit's haul is billed from the nearest road tile to the unit, or from its market centre by way of that road.
+(19) What now triggers a rival at war to lay stations behind its armies. The AI_OPPONENT.md § 11 grant was written for a unit short of cover.
+(20) How an offshore rig is billed.
+(21) What the change to trade point upkeep is.
+(22) The lens coverage ramp's stops, how an uncovered road and a road at the floor read, and what colours a dash within 6 tiles.
+
+SIBLING DOCS still asserting the overturned claims, not edited in this pass: GLOSSARY.md (Truck depot makes points; Trade points calls LP a cap), MILITARY.md (the LP share/pool and the 8-tile rule), PRODUCTION.md ('A building needs a road' against 'roads are not mandatory'), NATION_GENERATION.md, CORPORATION_GENERATION.md, AI_OPPONENT.md § One pool, ACTIONS.md, ui/ledgers/construction.md, SELECTION.md, TOOLTIP.md, SYSTEMS.md.
+
+**Why it matters.** BL-1841 needs (1)-(3) before it builds, BL-1842 needs (4)-(10), BL-1843 needs (11)-(22). The sibling docs will contradict the ruling until they are swept. PRODUCTION.md's 'a building needs a road' is the sharpest case.
+
+> **Recommendation:** Answer (1)-(3) first, so BL-1841 can start. For the rest, my readings are: (4) the attraction rule, since it already decides which market a tile clears in. (5) reuse § 1's factor. (7) the cheaper route by itself. (9) the port as a hub. (17) the bill replaces the old cost, never charged beside it. Sweep the sibling docs as part of BL-1841.
+
+*Files: `docs/economy/LOGISTICS.md`, `docs/economy/MARKETS.md`, `docs/economy/SUPPLY.md`, `docs/economy/TRADE.md`, `docs/economy/RESOURCES.md`, `docs/ui/LENSES.md`*
 
 ---
 

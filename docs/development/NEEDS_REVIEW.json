@@ -3069,6 +3069,27 @@
     "tools/verify/save_roundtrip.cpp"
    ],
    "resolution": null
+  },
+  {
+   "id": "NR-1323",
+   "title": "Distributed economy: 22 open calls the ruling left, grouped by item",
+   "raised": "2026-12-06",
+   "kind": "question",
+   "status": "open",
+   "source": "Sprint 75, distributed-economy design (BL-1841 markets found and close, BL-1842 road to centre, BL-1843 LP cost model), 2026-12-06",
+   "what": "Your ruling and its amendment are written into LOGISTICS.md, MARKETS.md, SUPPLY.md, TRADE.md, RESOURCES.md and LENSES.md. Each point it left open is an 'Open:' line in its section.\n\nBL-1841 (markets found and close):\n(1) What closing does to the closed centre's shelf stock and to trades set to or from it.\n(2) Whose markets a nation may close: its own only, or any centre on its ground.\n(3) Whether a rival nation closes markets. That would widen the AI grant, so it is raised here, not assumed.\n\nBL-1842 (road to centre):\n(4) How a tile picks among several centres: nearest by effective distance, or MARKETS.md's attraction rule (cost over pull, own nation x1.2).\n(5) The road-tier distance factor: reuse § 1's 1/(1 + 0.5 x tier), or a ladder of its own.\n(6) Whether a tile's off-road leg counts as an uncovered link.\n(7) Whether a route takes the cheaper of road and rail by itself, or the player chooses.\n(8) Whether a rail route's two road legs share one weakest link or take one each.\n(9) Whether a port is a hub, as a station is, or must stand at both markets.\n(10) Whether generation still joins every site to its capital's road component.\n\nBL-1843 (LP cost model):\n(11) The loading cost and the per-tile rate.\n(12) Each good's haul weight.\n(13) The depot and station level counts and each level's bonus.\n(14) The port's cut.\n(15) Whether upkeep goods and construction materials bought on the shelf pay the bill as inputs.\n(16) What happens to a building whose nation cannot pay this tick.\n(17) Whether a trade's bill replaces SUPPLY.md § Logistical cost or is charged beside it. Beside it, distance is billed twice.\n(18) Whether a unit's haul is billed from the nearest road tile to the unit, or from its market centre by way of that road.\n(19) What now triggers a rival at war to lay stations behind its armies. The AI_OPPONENT.md § 11 grant was written for a unit short of cover.\n(20) How an offshore rig is billed.\n(21) What the change to trade point upkeep is.\n(22) The lens coverage ramp's stops, how an uncovered road and a road at the floor read, and what colours a dash within 6 tiles.\n\nSIBLING DOCS still asserting the overturned claims, not edited in this pass: GLOSSARY.md (Truck depot makes points; Trade points calls LP a cap), MILITARY.md (the LP share/pool and the 8-tile rule), PRODUCTION.md ('A building needs a road' against 'roads are not mandatory'), NATION_GENERATION.md, CORPORATION_GENERATION.md, AI_OPPONENT.md § One pool, ACTIONS.md, ui/ledgers/construction.md, SELECTION.md, TOOLTIP.md, SYSTEMS.md.",
+   "why_it_matters": "BL-1841 needs (1)-(3) before it builds, BL-1842 needs (4)-(10), BL-1843 needs (11)-(22). The sibling docs will contradict the ruling until they are swept. PRODUCTION.md's 'a building needs a road' is the sharpest case.",
+   "options": [],
+   "recommendation": "Answer (1)-(3) first, so BL-1841 can start. For the rest, my readings are: (4) the attraction rule, since it already decides which market a tile clears in. (5) reuse § 1's factor. (7) the cheaper route by itself. (9) the port as a hub. (17) the bill replaces the old cost, never charged beside it. Sweep the sibling docs as part of BL-1841.",
+   "files": [
+    "docs/economy/LOGISTICS.md",
+    "docs/economy/MARKETS.md",
+    "docs/economy/SUPPLY.md",
+    "docs/economy/TRADE.md",
+    "docs/economy/RESOURCES.md",
+    "docs/ui/LENSES.md"
+   ],
+   "resolution": null
   }
  ]
 }
