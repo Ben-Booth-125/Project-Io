@@ -23,6 +23,7 @@
 #include "foldout_column.hpp" // shell fold-out column host (shared with the ledgers)
 #include "fonts.hpp"          // font_title / font_label — the header's title and kind (BL-1781)
 #include "style.hpp"          // the chrome tokens (STYLE.md § 3)
+#include "hover_card.hpp"     // glyph_tooltip - the labour bars' hovers (BL-1727)
 #include "chrome_type.hpp"    // BL-1781: the cards' titles, labels, table headers (STYLE.md § 4)
 #include "format.hpp"         // fmt::credits — the god-view corp readout (BL-408)
 #include "hex_render.hpp"      // draw_tile_neighbourhood — the card's zoomed tile view
@@ -4187,6 +4188,255 @@ void draw_population_tooltip(const province_pop_table& pt)
     ImGui::EndTooltip();
 }
 
+// ── The province card's LABOUR BARS (BL-1727 (labour pool legible); Ben, 2026-11-22) ──
+//
+// Where a province's labour comes from and where it goes, above the resource table:
+// bar 1 "supplied", split by the population centre that supplies it; bar 2
+// "allocated", split by building type (the top four, then "other"), with the idle rest
+// as the empty track; one line under them naming the most short-staffed building.
+// Figures in WORKERS (k_workers_per_labour_unit), never units. No rural segment: the
+// model has none (POPULATION.md § The labour pool).
+//
+// Read off the tick's own report: the pool is `report.province_labour` for (owner
+// nation, province); a building's allocation is `report.building_labour[id]` x its
+// `workforce_assigned`. The pool is derived each tick and never saved, so right after a
+// load the report holds none and the bars draw nothing rather than a guess.
+
+struct labour_bar_seg
+{
+    std::string label;   ///< Drawn in the segment where it fits; the hover's first line.
+    std::string hover;   ///< The hover's text (glyph_tooltip tokens allowed).
+    float       units = 0.0f;
+    ImU32       colour = 0;
+};
+
+std::string labour_workers_text(float units)
+{
+    const double k = static_cast<double>(units) * k_workers_per_labour_unit / 1000.0;
+    char buf[32];
+    std::snprintf(buf, sizeof buf, k >= 100.0 ? "%.0fk" : "%.1fk", k);
+    return buf;
+}
+
+/// One stacked bar, @p total units across @p width; segments in order. Publishes each
+/// segment as drawn into @p out; the hovered segment opens its tooltip.
+void draw_labour_bar(const char* id, const std::vector<labour_bar_seg>& segs, float total, float width,
+                     std::vector<ui_state::tile_card_readout::labour_segment>& out, std::string& hover_out)
+{
+    const float  h  = ImGui::GetTextLineHeight();
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    ImGui::InvisibleButton(id, {std::max(1.0f, width), h});
+    const bool   hovered = ImGui::IsItemHovered();
+    const float  mx      = ImGui::GetIO().MousePos.x;
+    ImDrawList*  dl      = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p0, {p0.x + width, p0.y + h}, palette::labour_idle);
+    float x = p0.x;
+    for (const labour_bar_seg& s : segs)
+    {
+        const float sw = (total > 0.0f) ? width * std::clamp(s.units / total, 0.0f, 1.0f) : 0.0f;
+        const float x1 = std::min(p0.x + width, x + sw);
+        if (s.colour != palette::labour_idle)
+            dl->AddRectFilled({x, p0.y}, {x1, p0.y + h}, s.colour);
+        if (x > p0.x)
+            dl->AddLine({x, p0.y}, {x, p0.y + h}, ui::style::well); // the part between segments
+        const ImVec2 ts = ImGui::CalcTextSize(s.label.c_str());
+        if (ts.x + ui::px(4.0f) <= x1 - x)
+            dl->AddText({x + ui::px(2.0f), p0.y}, ui::style::ink, s.label.c_str());
+        out.push_back({ s.label, labour_workers_text(s.units), (x + x1) * 0.5f, p0.y + h * 0.5f });
+        if (hovered && mx >= x && mx < x1 && sw > 0.0f)
+        {
+            glyph_tooltip("%s", s.hover.c_str());
+            hover_out = s.hover;
+        }
+        x = x1;
+    }
+    dl->AddRect(p0, {p0.x + width, p0.y + h}, ui::style::rule);
+}
+
+void draw_province_labour(const world& w, const recipe_registry& reg, const economy_report& report,
+                          ui_state& ui, entity_id tile_id)
+{
+    auto& card = ui.tile_card;
+    const uint32_t pid = w.provinces.province_of(tile_id);
+    if (pid == 0 || report.province_labour.empty())
+        return; // no province, or no tick since the load: nothing true to draw
+
+    // The pool's owner: the selected tile's nation; on unowned ground in the province,
+    // the owner whose pool there is largest (a province is normally one nation's).
+    entity_id owner = null_entity;
+    if (const auto tn = w.tile_to_nation.find(tile_id); tn != w.tile_to_nation.end())
+        owner = tn->second;
+    if (owner == null_entity)
+    {
+        float best = -1.0f;
+        for (const auto& [key, row] : report.province_labour)
+            if (key.second == pid && row.supply + row.demand > best)
+            {
+                best  = row.supply + row.demand;
+                owner = key.first;
+            }
+    }
+    if (owner == null_entity)
+        return;
+    const bool mine = is_player_side(w, owner) || (ui.spectating && ui.god_view);
+
+    // Bar 1: the owner's centres standing in the province, by the economy's own
+    // centre_labour_units, largest first. A province with centres and no demand has no
+    // pool row this tick; its supply is still these centres, all of it idle.
+    struct source { std::string name; float units; entity_id id; };
+    std::vector<source> sources;
+    float supply = 0.0f;
+    for (const auto& [cid, pcc] : w.population_centres)
+    {
+        const auto tit = w.population_centre_tile.find(cid);
+        if (tit == w.population_centre_tile.end() || w.provinces.province_of(tit->second) != pid)
+            continue;
+        const auto tn = w.tile_to_nation.find(tit->second);
+        if (tn == w.tile_to_nation.end() || tn->second != owner)
+            continue;
+        const float u = centre_labour_units(pcc);
+        if (u <= 0.0f)
+            continue;
+        const auto nit = w.population_centre_name.find(cid);
+        sources.push_back({ (nit != w.population_centre_name.end() && !nit->second.empty()) ? nit->second
+                                                                                             : std::string("Unnamed"),
+                            u, cid });
+        supply += u;
+    }
+    std::sort(sources.begin(), sources.end(), [](const source& a, const source& b) {
+        if (a.units != b.units) return a.units > b.units;
+        return a.id < b.id;
+    });
+
+    // Bar 2: the owner's producing buildings in the province the pool cleared this tick.
+    struct use { std::string type; float units = 0.0f; float wanted = 0.0f; int count = 0; };
+    std::vector<use> uses;
+    float     allocated  = 0.0f;
+    entity_id short_id   = null_entity;
+    float     short_by   = 0.0f;
+    for (const auto& [bid, factor] : report.building_labour)
+    {
+        const auto bit = w.buildings.find(bid);
+        if (bit == w.buildings.end())
+            continue;
+        const building_component& b = bit->second;
+        if (w.provinces.province_of(b.tile) != pid)
+            continue;
+        const auto tn = w.tile_to_nation.find(b.tile);
+        if (tn == w.tile_to_nation.end() || tn->second != owner)
+            continue;
+        const float got = std::clamp(factor, 0.0f, 1.0f) * b.workforce_assigned;
+        const float gap = b.workforce_assigned - got;
+        if (gap > short_by + 1e-4f || (short_id != null_entity && gap > 1e-4f && std::abs(gap - short_by) <= 1e-4f && bid < short_id))
+        {
+            short_by = gap;
+            short_id = bid;
+        }
+        const std::string type = building_group_name(w, reg, b);
+        auto it = std::find_if(uses.begin(), uses.end(), [&](const use& u) { return u.type == type; });
+        if (it == uses.end()) { uses.push_back({ type }); it = uses.end() - 1; }
+        it->units  += got;
+        it->wanted += b.workforce_assigned;
+        ++it->count;
+        allocated += got;
+    }
+    if (sources.empty() && uses.empty())
+        return; // no labour here and none wanted: the card has nothing to say about it
+    std::sort(uses.begin(), uses.end(), [](const use& a, const use& b) {
+        if (a.units != b.units) return a.units > b.units;
+        return a.type < b.type;
+    });
+
+    card.labour_drawn = true;
+    const float width = ImGui::GetContentRegionAvail().x;
+
+    char head[96];
+    std::snprintf(head, sizeof head, "Labour %s supplied", labour_workers_text(supply).c_str());
+    card.labour_headline = head;
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ui::style::mute), "Labour");
+    ImGui::SameLine();
+    ImGui::Text("%s supplied", labour_workers_text(supply).c_str());
+
+    std::vector<labour_bar_seg> segs;
+    char tip[192];
+    for (std::size_t i = 0; i < sources.size(); ++i)
+    {
+        std::snprintf(tip, sizeof tip, "%s\n{lab} %s workers supplied", sources[i].name.c_str(),
+                      labour_workers_text(sources[i].units).c_str());
+        segs.push_back({ sources[i].name, tip, sources[i].units, palette::labour_source[i % 2] });
+    }
+    if (segs.empty())
+    {
+        ImGui::TextDisabled("No centre here supplies labour.");
+    }
+    else
+    {
+        draw_labour_bar("##labour_supplied", segs, supply, width, card.labour_supplied, card.labour_hover);
+    }
+
+    if (!mine)
+    {
+        card.labour_private = true;
+        ImGui::TextDisabled("Allocation private.");
+        return;
+    }
+
+    // The scale both bars share is the supply; were the buildings granted more than the
+    // centres give (they cannot be, by min(supply, demand)), the bar stretches to fit.
+    const float scale = std::max(supply, allocated);
+    segs.clear();
+    float other = 0.0f, other_wanted = 0.0f;
+    int   other_types = 0;
+    for (std::size_t i = 0; i < uses.size(); ++i)
+    {
+        if (i < 4)
+        {
+            std::snprintf(tip, sizeof tip, "%s x%d\n{lab} %s of %s workers wanted", uses[i].type.c_str(),
+                          uses[i].count, labour_workers_text(uses[i].units).c_str(),
+                          labour_workers_text(uses[i].wanted).c_str());
+            segs.push_back({ uses[i].type, tip, uses[i].units, palette::labour_use[i] });
+        }
+        else
+        {
+            other        += uses[i].units;
+            other_wanted += uses[i].wanted;
+            ++other_types;
+        }
+    }
+    if (other_types > 0)
+    {
+        std::snprintf(tip, sizeof tip, "Other: %d types\n{lab} %s of %s workers wanted", other_types,
+                      labour_workers_text(other).c_str(), labour_workers_text(other_wanted).c_str());
+        segs.push_back({ "Other", tip, other, palette::labour_use[4] });
+    }
+    const float idle = std::max(0.0f, supply - allocated);
+    if (idle > 1e-4f)
+    {
+        std::snprintf(tip, sizeof tip, "Idle\n{lab} %s workers unallocated", labour_workers_text(idle).c_str());
+        segs.push_back({ "idle", tip, idle, palette::labour_idle });
+    }
+    if (segs.empty())
+        ImGui::TextDisabled("No labour allocated.");
+    else
+        draw_labour_bar("##labour_allocated", segs, scale, width, card.labour_allocated, card.labour_hover);
+
+    // The most short-staffed building: the largest gap between what it wants and what
+    // it was granted.
+    if (short_id != null_entity && short_by * k_workers_per_labour_unit >= 1.0f)
+    {
+        char line[160];
+        std::snprintf(line, sizeof line, "Short: %s -%s", building_place_name(w, reg, short_id).c_str(),
+                      labour_workers_text(short_by).c_str());
+        card.labour_short = line;
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative), "%s", line);
+    }
+    else
+    {
+        card.labour_short = "No building short-staffed.";
+        ImGui::TextDisabled("%s", card.labour_short.c_str());
+    }
+}
+
 // The province card (round 2, Ben 2026-10-13): ONE header row — title, the
 // capacity bar narrowed to share it, the population figure right-aligned — then
 // the resource table taking the rest of the height and scrolling INSIDE itself.
@@ -4298,6 +4548,11 @@ void draw_province_card(const world& w, const recipe_registry& reg, const econom
         draw_capacity(std::max(ui::px(24.0f), right_x - row_x));
     }
     ImGui::Separator();
+
+    // ── BL-1727: the labour bars, above the resource table ──
+    draw_province_labour(w, reg, report, ui, tile_id);
+    if (ui.tile_card.labour_drawn)
+        ImGui::Separator();
 
     // ── The resource table: Built / Max / Resource, richest deposit first, ──
     // taking the rest of the card and scrolling inside its own rows.

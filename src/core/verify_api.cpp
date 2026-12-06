@@ -8851,6 +8851,30 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["lp_uses"]           = c.lp_uses;
         out["lp_need"]           = c.lp_need;
         out["lp_rivals_hidden"]  = c.lp_rivals_hidden;
+        // BL-1727 (labour pool legible): the province card's labour bars as drawn.
+        {
+            out["labour_drawn"]    = c.labour_drawn;
+            out["labour_private"]  = c.labour_private;
+            out["labour_headline"] = c.labour_headline;
+            out["labour_short"]    = c.labour_short;
+            out["labour_hover"]    = c.labour_hover;
+            const auto segs = [&st](const std::vector<ui_state::tile_card_readout::labour_segment>& v) {
+                sol::table t = st.create_table();
+                int k = 0;
+                for (const auto& s : v)
+                {
+                    sol::table e = st.create_table();
+                    e["label"]  = s.label;
+                    e["figure"] = s.figure;
+                    e["x"]      = s.x;
+                    e["y"]      = s.y;
+                    t[++k] = e;
+                }
+                return t;
+            };
+            out["labour_supplied"]  = segs(c.labour_supplied);
+            out["labour_allocated"] = segs(c.labour_allocated);
+        }
         sol::table rows = st.create_table();
         int n = 0;
         for (const std::string& r : c.province_rows)

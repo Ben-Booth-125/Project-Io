@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**110 surfaces** — 6 settled, 104 awaiting Ben's wording.
+**111 surfaces** — 6 settled, 105 awaiting Ben's wording.
 
 ---
 
@@ -489,6 +489,14 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 **Because:** A player deciding whether a locality is worth a mine asks about the locality, not one hex, and the data model holds population on centres, not tiles - so the province is the grain of the answer, with the selected tile serving only to name which province is meant. BL-598 had made the province readings SECTIONS of a paged tile accordion; Ben's 2026-10-13 tile pass (BL-1312 (tile card split)) gave them one titled card of their own beside the tile card, with no pager, because everything the province answers fits one card. The former Buildings and Deposits sections were two readings of the same rows, so they are one table - Built (extraction sites standing), Max (placement capacity, through the same can_place / stack_capacity the build button uses, so the table cannot disagree with it) and Resource (the summed deposit, a stock) - richest deposit first. Capacity became a BAR because standing-against-ceiling is a proportion, and its hover names WHERE the ceiling is granted - area, habitability, infrastructure and population with their shares, read from measure_province_sustain so the tooltip cannot disagree with the ceiling it explains. Ocean and unpartitioned ground says it has no province and falls back to the tile's own deposits. Round 2 (Ben, 2026-10-13): the card itself never scrolls - the header row carries the title, a narrowed capacity bar and the population figure at its right end, the list of population centres moved into that figure's hover, and the resource table takes the remaining height and scrolls inside its own rows, because the table is the part a player reads down and the centre list is the part they ask about.
 
 *Demanded by BL-511, BL-598, BL-1312 · `src/ui/selection_panel.cpp`, `src/world/province.hpp` · id `province_card`*
+
+### Selection band - the tile element's PROVINCE card: two stacked labour bars above the resource table (supplied, split by population centre; allocated, split by building type, top four plus other, with an idle segment), and one line under them naming the most short-staffed building; each segment's hover names it with its figure in workers
+
+**Answers:** Where does this province's labour come from, where does it go, and which building is short of it?
+
+**Because:** Ben's second playtest (2026-11-22): the labour pool was a single contention figure, so a short-staffed building could not be traced to the centres that should staff it or to the buildings drawing them away. The pool is per province (POPULATION.md § The labour pool), so the province card is its grain: bar 1 says which centres supply it, bar 2 says which building types take it and how much stands idle, and the short line names the one building to act on. Figures are in workers, never labour units. No rural segment, because the model has no rural labour; no tile-card version, because the province bars beside it are enough. A rival province shows its supply only - its allocation is a run rate the operational fog keeps private (DISCOVERY.md). Right after a load the pool is not yet derived, and the bars draw nothing rather than a guess.
+
+*Demanded by BL-1727, BL-1745 · `src/ui/selection_panel.cpp` · id `province_labour_bars`*
 
 ### Resource lens (Planetary canvas) — the washed-clear map, the toggled deposit set with split tiles, and its search-and-checklist key
 
