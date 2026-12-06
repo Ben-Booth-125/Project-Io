@@ -203,7 +203,6 @@ int main(int argc, char** argv)
         {
             const int day = k * 90;
             advance_orbits(w, 90.0);
-            advance_surveys(w, 90);
             w.current_day_tick = day;
             const settle_tick_result res =
                 run_settle_tick(w, reg, k_campaign_settle_ticks + (k - 1), day, /*spectating=*/red_case);

@@ -2814,15 +2814,9 @@ struct ui_state
     /// Building-placement interaction state (Layer 4 UI groundwork scaffold). See construction_state.
     construction_state construction;
 
-    /// Pending survey dispatch (BL-067). The Selection-panel Survey button sets this
-    /// to the body to survey; app::render executes dispatch_survey() and clears it,
-    /// mirroring the construction request seam. Keeps the survey mutation in app while
-    /// the UI surfaces hold a const world. null_entity = nothing pending.
-    entity_id pending_survey_dispatch = null_entity;
-
     /// Pending ledger commands (BL-293; the trade presses since BL-1269 —
     /// `set_trade`, `clear_trade`, `set_trade_reserve`). What lives here is the
-    /// REQUEST, for the reason `pending_survey_dispatch` above lives here — the
+    /// REQUEST, as the construction request seam is — the
     /// ledgers do not mutate the world, so they enqueue and `app::render` applies.
     ///
     /// Applied through `apply_corp_command`, the same seam the rival-corp AI

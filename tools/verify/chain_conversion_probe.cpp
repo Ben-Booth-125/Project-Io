@@ -279,7 +279,6 @@ int main(int argc, char** argv)
                 if (tc2.body == bid2) ++ntiles;
             const char* ph = bc2.survey.phase == survey_phase::surveyed ? "surveyed"
                            : bc2.survey.phase == survey_phase::hidden   ? "hidden"
-                           : bc2.survey.phase == survey_phase::in_transit ? "in_transit"
                                                                          : "scanning";
             std::printf("    body %-4llu grid %3dx%-3d tiles %6zu  phase %-11s regions_done %d/%d\n",
                         static_cast<unsigned long long>(bid2), bc2.grid_width, bc2.grid_height,

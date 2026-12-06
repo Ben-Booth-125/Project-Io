@@ -750,7 +750,6 @@ void run_seed(std::uint32_t seed, int ticks, int examples, bool dump, seed_out& 
     for (int k = 1; k <= ticks; ++k)
     {
         advance_orbits(w, static_cast<double>(k_days));
-        advance_surveys(w, k_days);
         w.current_day_tick = k * k_days;
         p.tick = k;
         settle_tick_result res = run_settle_tick(w, reg, k_campaign_settle_ticks + (k - 1), k * k_days, false, &hooks);

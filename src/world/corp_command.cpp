@@ -369,7 +369,7 @@ bool nation_self_shared_verb(corp_verb v)
         case corp_verb::unqueue_space_research: // BL-1613
         // BL-1407: the player IS its nation, so every verb the player sends is
         // sent as the nation. Each body below is keyed on the actor alone.
-        case corp_verb::survey:
+        // (BL-1639 (retire survey probe): `survey` left this list with the probe.)
         case corp_verb::hold_convoy:
         case corp_verb::disband_unit:
         case corp_verb::withdraw_from_battle:
@@ -1204,18 +1204,11 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
             return map_construction(place_road(w, reg, cmd.corp, cmd.tile, cmd.road_tier,
                                               cmd.road_side));
 
+        // BL-1639 (retire survey probe): the dispatched probe is retired; mapping
+        // then prospecting is the one route to a body's ground (DISCOVERY.md). The
+        // verb keeps its number (corp_verb is append-only) and refuses whole.
         case corp_verb::survey:
-        {
-            switch (dispatch_survey(w, cmd.subject, cmd.corp))
-            {
-                case survey_dispatch_result::success:            return corp_command_result::applied;
-                case survey_dispatch_result::insufficient_funds: return corp_command_result::rejected_funds;
-                case survey_dispatch_result::already_surveyed:
-                case survey_dispatch_result::in_progress:        return corp_command_result::rejected_state;
-                case survey_dispatch_result::invalid:            return corp_command_result::rejected_invalid;
-            }
             return corp_command_result::rejected_invalid;
-        }
 
         case corp_verb::hire_unit:
         {

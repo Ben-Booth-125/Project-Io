@@ -98,10 +98,11 @@ void run_nation_step(world& w, const recipe_registry& reg, economy_report& repor
     run_national_budget(w, w.nation_budgets, claims, &report.national_budget);
 
     // ---- 4. Dispatch the earmarks, in transfer order -----------------------
-    // A paid public_exploration transfer credited the corp exactly the survey
-    // cost; dispatch debits exactly that. If the survey cannot start, the
-    // nation did not buy anything, so the credit goes back — a corp never keeps
-    // an earmark it could not spend (NR-568: earmarked, not fungible).
+    // A paid public_exploration transfer bought a survey of its subject body.
+    // The dispatched survey probe is retired (BL-1639 (retire survey probe)), so
+    // no survey can start and the credit always goes back: a corp never keeps an
+    // earmark it could not spend (NR-568: earmarked, not fungible). No claimant
+    // files one since the survey candidate retired with the probe.
     for (const budget_transfer& t : report.national_budget.transfers)
     {
         if (t.credits <= 0.0f) continue;
@@ -114,9 +115,7 @@ void run_nation_step(world& w, const recipe_registry& reg, economy_report& repor
 
         if (t.line == budget_priority::public_exploration && t.subject != null_entity)
         {
-            const survey_dispatch_result r = dispatch_survey(w, t.subject, t.corp);
-            er.dispatched = (r == survey_dispatch_result::success);
-            if (!er.dispatched)
+            er.dispatched = false; // BL-1639: nothing to dispatch; the credit returns
             {
                 // Claw back: reverse the transfer in the same two places the
                 // pass wrote it, so the tick's books still balance.

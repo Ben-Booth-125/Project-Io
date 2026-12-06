@@ -234,6 +234,23 @@ void w_body(std::ostream& o, const body_component& b)
     w_int(o, b.survey.ticks_remaining);
 }
 
+// BL-1639 (retire survey probe): the dispatched probe is retired, and nothing
+// steps a probe's schedule. A stream written before it may hold a probe EN ROUTE
+// (phase byte 1, the retired `in_transit`), which reads as `hidden` - the probe is
+// recalled, nothing was revealed - or a probe SCANNING (`scanning` with a
+// schedule), which hands the body to the player's mapping mirror with what it had
+// revealed so far. No version bump: every stream this build writes is
+// byte-for-byte what it wrote before; only an older probe's state is read anew.
+void retire_survey_probe(survey_state& s)
+{
+    if (static_cast<uint8_t>(s.phase) == 1)
+        s = survey_state{};
+    else if (s.phase == survey_phase::scanning)
+        s.ticks_remaining = k_survey_ticks_orbit_mapped;
+    else if (s.phase == survey_phase::hidden || s.phase == survey_phase::surveyed)
+        s.ticks_remaining = 0;
+}
+
 bool r_body(std::istream& i, body_component& b)
 {
     return r_str(i, b.name) && r_enum(i, b.type, max_body_type) && r_id(i, b.parent)
@@ -243,7 +260,8 @@ bool r_body(std::istream& i, body_component& b)
         && r_int(i, b.grid_height) && r_f32(i, b.mass_earths)
         && r_enum(i, b.atmosphere, max_atmosphere) // world_save_version 41
         && r_enum(i, b.survey.phase, max_survey) && r_int(i, b.survey.regions_total)
-        && r_int(i, b.survey.regions_done) && r_int(i, b.survey.ticks_remaining);
+        && r_int(i, b.survey.regions_done) && r_int(i, b.survey.ticks_remaining)
+        && (retire_survey_probe(b.survey), true);
 }
 
 void w_building(std::ostream& o, const building_component& b)

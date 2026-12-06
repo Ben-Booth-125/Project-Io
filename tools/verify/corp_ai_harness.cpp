@@ -42,7 +42,7 @@
 #include "world/market_clearing.hpp"
 #include "world/nation_budget.hpp" // budget_claim (R6, Sprint N3 T5)
 #include "world/recipe_registry.hpp"
-#include "world/survey_system.hpp"  // survey_cost (R6)
+#include "world/survey_system.hpp"
 #include "world/unit_designs.hpp" // set_class_equipment_waived_for_harness
 #include "world/unit_roster.hpp"
 #include "world/war.hpp"   // BL-1773: war_record

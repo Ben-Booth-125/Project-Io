@@ -40,7 +40,7 @@ and so is the safety net.
 | `UI-145` Circumplanetary Canvas > Satellites and stations (Circumplanetary) | sub-element | `near_space_assets` | 28 | 0 | 4 |
 | `UI-017` Planetary Canvas > Road network render | sub-element | `roads` | 41 | 0 | 5 |
 | `UI-019` Planetary Canvas > Home-cluster ring | sub-element | `player_presence` | 2 | 0 | 1 |
-| `UI-021` Planetary Canvas > Survey region mask | sub-element | `survey`, `visibility`, `survey_dispatch`, `base_prospect_ui` | 48 | 0 | 18 |
+| `UI-021` Planetary Canvas > Survey region mask | sub-element | `survey`, `visibility`, `base_prospect_ui` | 48 | 0 | 20 |
 | `UI-022` Planetary Canvas > Activity/vision fog layers (permanent pockets, corridors, convoy beam) | sub-element | `commercial_fog`, `intrabody_fog`, `visibility`, `proximity_glimpse`, `sea_lane` | 25 | 0 | 0 |
 | `UI-027` Minimap > Lens mode bar | control | `lens_strip`, `lens_modes`, `lens_strip_and_fields` | 6 | 0 | 2 |
 | `UI-028` Minimap > Lens legend fold-out | sub-element | `lens_legend`, `lens_strip_and_fields` | 5 | 0 | 3 |
@@ -54,7 +54,7 @@ and so is the safety net.
 | `UI-044` Selection band > Active/Focus/Selection pointer-state model | sub-element | `click_injection`, `lens_structure_pivot`, `hover_freeze`, `lens_selection_paths`, `lens_one_tier`, `lens_strip_and_fields`, `lens_region_destinations` | 58 | 0 | 7 |
 | `UI-045` Selection band > Tile selection layout | sub-element | `selection_tile_layout`, `tile_card`, `ui_shell_fixture` | 56 | 1 | 4 |
 | `UI-117` Selection band > Water tile selection | sub-element | `water_tile_selection` | 1 | 0 | 1 |
-| `UI-046` Selection band > Body selection action/facts | sub-element | `descend_into_selection`, `selection_go_to`, `base_prospect_ui` | 44 | 0 | 18 |
+| `UI-046` Selection band > Body selection action/facts | sub-element | `descend_into_selection`, `selection_go_to`, `base_prospect_ui` | 48 | 0 | 20 |
 | `UI-047` Selection band > Building selection (expanded tile card) | sub-element | `building_element`, `tile_card`, `workforce_step`, `construction_ledger_tabs`, `building_management_shell`, `building_recipe_rows` | 145 | 2 | 11 |
 | `UI-048` Selection band > Tile selection layout > Tile construction ledger (build-here fold-out) | sub-element | `tile_build_ledger`, `tile_build_ledger_survives`, `drill_through_fold`, `construction_ledger_tabs`, `air_gate` | 57 | 1 | 7 |
 | `UI-049` Hover Card | element | `hover_freeze`, `sticky_card`, `border_band`, `lens_one_tier`, `lens_strip_and_fields` | 28 | 0 | 4 |
@@ -67,8 +67,8 @@ and so is the safety net.
 | `UI-080` Market Ledger | ledger | `market_ledger`, `lens_structure_pivot`, `goods_table`, `lens_ledger_pairs`, `market_names` | 44 | 1 | 8 |
 | `UI-081` Market Ledger > Goods table | view | `market_ledger`, `goods_table`, `item_glyphs`, `market_density` | 36 | 1 | 1 |
 | `UI-082` Market Ledger > Trades view | view | `trade_offers_sourced`, `market_ledger`, `trades_tab` | 61 | 1 | 2 |
-| `UI-091` Main Menu | view | `main_menu`, `planetology_generation`, `quick_start`, `setup_round`, `shell_pass` | 16 | 1 | 7 |
-| `UI-092` New World wizard | view | `history_lapse_press`, `planetology_generation`, `setup_round`, `wizard_fit` | 45 | 0 | 7 |
+| `UI-091` Main Menu | view | `main_menu`, `planetology_generation`, `quick_start`, `setup_round`, `shell_pass` | 25 | 1 | 9 |
+| `UI-092` New World wizard | view | `history_lapse_press`, `planetology_generation`, `setup_round`, `wizard_fit` | 54 | 0 | 9 |
 | `UI-093` New World wizard > Wizard planetology round (System or Life) | sub-element | `planetology_generation`, `life_to_people` | 9 | 1 | 0 |
 | `UI-096` Planetary Canvas > National border band | sub-element | `border_band` | 6 | 0 | 3 |
 | `UI-097` Planetary Canvas > Province render and selection | sub-element | `province_render`, `lens_structure_pivot` | 10 | 0 | 1 |
@@ -87,7 +87,7 @@ and so is the safety net.
 | `UI-119` New World wizard > Wizard lapse-round top-sixteen board (rounds 4 and 5) | sub-element | `history_lapse`, `history_lapse_press` | 38 | 1 | 4 |
 | `UI-120` New World wizard > Wizard pass round (one of three) | sub-element | `history_lapse_press` | 38 | 0 | 4 |
 | `UI-121` New World wizard > Wizard lapse-round legend (rounds 3-6) | sub-element | `round_legends`, `sea_lanes` | 5 | 0 | 0 |
-| `UI-122` New World wizard > Wizard setup round (round 2) | sub-element | `setup_round`, `quick_start` | 16 | 0 | 6 |
+| `UI-122` New World wizard > Wizard setup round (round 2) | sub-element | `setup_round`, `quick_start` | 25 | 0 | 8 |
 | `UI-124` Nation selection screen (Begin, before play) | view | `nation_select`, `seat_pick`, `quick_start` | 46 | 0 | 3 |
 | `UI-125` Nation selection screen (Begin, before play) > Nation card (seven parts) | sub-element | `nation_select` | 11 | 0 | 0 |
 | `UI-126` Construction Ledger > Rail rows | sub-element | `rail_construction`, `construction_folds` | 40 | 0 | 9 |
@@ -103,12 +103,12 @@ and so is the safety net.
 | `UI-146` Space ledger | ledger | `space_ledger` | 1 | 0 | 1 |
 | `UI-144` Selection band > Pin toggle | control | `pinned_panel` | 17 | 0 | 6 |
 | `UI-147` Space ledger > Station designer (Space ledger) | sub-element | `space_ledger` | 1 | 0 | 1 |
-| `UI-149` Circumplanetary Canvas > Space fleets (Circumplanetary) | sub-element | `space_fleets_ui` | 58 | 0 | 30 |
-| `UI-150` Solar Canvas > Space fleets (Solar) | sub-element | `space_fleets_ui` | 58 | 0 | 30 |
-| `UI-151` Selection band > Space-unit card (Selection) | sub-element | `space_fleets_ui` | 58 | 0 | 30 |
-| `UI-152` Unit designer > Space hull designer (Military ledger) | sub-element | `space_fleets_ui` | 58 | 0 | 30 |
-| `UI-153` Circumplanetary Canvas > Debris and storm marks (Circumplanetary) | sub-element | `space_fleets_ui` | 58 | 0 | 30 |
-| `UI-154` Selection band > Space-unit card (Selection) > Base orders on the space-unit card (Selection) | sub-element | `base_prospect_ui` | 44 | 0 | 18 |
+| `UI-149` Circumplanetary Canvas > Space fleets (Circumplanetary) | sub-element | `space_fleets_ui` | 61 | 0 | 29 |
+| `UI-150` Solar Canvas > Space fleets (Solar) | sub-element | `space_fleets_ui` | 61 | 0 | 29 |
+| `UI-151` Selection band > Space-unit card (Selection) | sub-element | `space_fleets_ui` | 61 | 0 | 29 |
+| `UI-152` Unit designer > Space hull designer (Military ledger) | sub-element | `space_fleets_ui` | 61 | 0 | 29 |
+| `UI-153` Circumplanetary Canvas > Debris and storm marks (Circumplanetary) | sub-element | `space_fleets_ui` | 61 | 0 | 29 |
+| `UI-154` Selection band > Space-unit card (Selection) > Base orders on the space-unit card (Selection) | sub-element | `base_prospect_ui` | 48 | 0 | 20 |
 
 ## CLIP-ONLY (12)
 
@@ -226,10 +226,11 @@ staleness detector — a non-empty list means the UI grew and the spine did not.
 - `round6_mid_tail` (2 captures, 11 expects) — BL-1084 (world built once and moved), the K4 cold review -- ROUND 6 WHILE ITS
 - `route_curves` (2 captures, 5 expects) — ROADS AS THINNER CURVES, SEA LANES ON THEIR SEA PATH (Ben, 2026-10-03, playing
 - `routes_and_splits` (10 captures, 16 expects) — BL-1092 -- ROUTES AND SPLITS ON THE MAP: the migration shows its roads
+- `rover_journey` (4 captures, 2 expects) — BL-1830 (rover journey progress; docs/ui/ledgers/convoys.md § Space journeys).
 - `settlement_bands` (2 captures, 0 expects) — BL-1711 (settlement size rendering) - RENDERING.md § Installations, the band table
-- `space_depth` (4 captures, 14 expects) — BL-1809 (space views depth): the Circumplanetary and Solar rungs drawn through one
+- `space_depth` (7 captures, 30 expects) — BL-1809 (space views depth): the Circumplanetary and Solar rungs drawn through one
 - `space_lenses` (9 captures, 20 expects) — BL-1808 (space lens roster), on BL-1796 (space lenses rework): the Circumplanetary
-- `space_playtest` (5 captures, 3 expects) — The space playtest save (Ben, 2026-12-02): a mock campaign around the year 2000 with
+- `space_playtest` (7 captures, 13 expects) — The space playtest save (Ben, 2026-12-02): a mock campaign around the year 2000 with
 - `tech_basin` (3 captures, 5 expects) — Verify the research canvases' terraced basin (BL-1784, docs/ui/STYLE.md § 6): each cost
 - `terrain_variants` (1 captures, 0 expects) — BL-1243 (terrain variant families) — RENDERING.md § Mountains, rivers and
 - `tooltip_symbols` (2 captures, 3 expects) — BL-1703 (terse tooltips): the hover card writes its quantities as symbols

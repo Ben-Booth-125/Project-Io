@@ -1000,11 +1000,15 @@ inline std::uint8_t max_road_tier(const tile_component& tc)
     return best;
 }
 
-/// Survey lifecycle of a body (BL-067, docs/ui/SOLAR.md § Survey badge).
-/// A body starts `hidden` — the player knows only its type, orbital position and
-/// grid size. Dispatching a survey moves it through `in_transit` (probe en route,
-/// nothing revealed) and `scanning` (regions revealed one at a time) to `surveyed`.
-enum class survey_phase : uint8_t { hidden, in_transit, scanning, surveyed };
+/// Survey lifecycle of a body (BL-067, docs/ui/SOLAR.md § Survey badge), the
+/// PLAYER'S view of it (survey_system.hpp § the player's mirror). A body starts
+/// `hidden` - the player knows only its type, orbital position and grid size -
+/// reads `scanning` while the player's nation maps and prospects it (regions
+/// revealed one at a time) and `surveyed` once every region is mapped and every
+/// province prospected. The values are the save's bytes: 1 was the retired survey
+/// probe's `in_transit` (BL-1639 (retire survey probe)), which a stream may still
+/// hold and the reader takes as `hidden` (world_save.cpp `r_body`).
+enum class survey_phase : uint8_t { hidden = 0, scanning = 2, surveyed = 3 };
 
 /// Per-body survey progress. Carried inline on `body_component` (bodies are few).
 /// The reveal is deterministic: `regions_total` partitions the grid by a fixed
@@ -1014,9 +1018,9 @@ enum class survey_phase : uint8_t { hidden, in_transit, scanning, surveyed };
 struct survey_state
 {
     survey_phase phase           = survey_phase::hidden;
-    int          regions_total   = 0;  ///< Computed at dispatch from the grid + super-cell size.
+    int          regions_total   = 0;  ///< The grid's survey regions (grid + super-cell size).
     int          regions_done    = 0;  ///< Regions revealed so far, in raster order.
-    int          ticks_remaining = 0;  ///< Days until the next phase / region boundary.
+    int          ticks_remaining = 0;  ///< `k_survey_ticks_orbit_mapped` while `scanning`, else 0 (no schedule runs since BL-1639).
 };
 
 /// BL-1600 — ONE NATION'S KNOWLEDGE OF ONE BODY off the home world
@@ -1101,7 +1105,7 @@ struct body_component
     atmosphere_class atmosphere = atmosphere_class::moderate;
 
     /// Survey progress (BL-067). `home_body` is seeded `surveyed`; all others open
-    /// `hidden` until the player dispatches a survey. Advanced by advance_surveys
+    /// `hidden` until the player's nation maps them. Written by the player's mirror
     /// (survey_system.hpp); read by the Solar/Planetary canvases and the Selection panel.
     survey_state survey;
 };

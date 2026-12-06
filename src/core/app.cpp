@@ -139,19 +139,6 @@ static const char* construction_result_name(construction_result r)
     return "result?";
 }
 
-static const char* survey_dispatch_result_name(survey_dispatch_result r)
-{
-    switch (r)
-    {
-        case survey_dispatch_result::success:            return "applied";
-        case survey_dispatch_result::insufficient_funds: return "insufficient_funds";
-        case survey_dispatch_result::already_surveyed:   return "already_surveyed";
-        case survey_dispatch_result::in_progress:        return "in_progress";
-        case survey_dispatch_result::invalid:            return "invalid";
-    }
-    return "result?";
-}
-
 // ---------------------------------------------------------------------------
 // Unified key-binding table (BL-062).
 // Every keyboard shortcut is defined once here.  handle_key_down loops over
@@ -643,17 +630,6 @@ int app::run(autostart_mode autostart)
         const double now_days = m_sim_loop.elapsed_days();
         advance_orbits(m_world, now_days - m_last_orbit_days);
         m_last_orbit_days = now_days;
-
-        // Advance in-progress surveys on whole-day boundaries (one sim tick = one
-        // day). Crossing whole days — rather than fractional per-frame deltas —
-        // keeps the region-reveal schedule deterministic and frame-rate-independent,
-        // mirroring the econ-tick crossing below. Freezes while paused.
-        const int survey_day = static_cast<int>(now_days);
-        if (survey_day > m_last_survey_day)
-        {
-            advance_surveys(m_world, survey_day - m_last_survey_day);
-            m_last_survey_day = survey_day;
-        }
 
         // Construction is measured in DAYS (Ben, 2026-10-24; PRODUCTION.md
         // § Construction is measured in days): sites advance by the day between
@@ -2109,7 +2085,6 @@ void app::finish_new_game()
         m_sim_loop = sim_loop();
         m_sim_loop.set_speed(speed);
         m_last_orbit_days = 0.0;
-        m_last_survey_day = 0;
     }
 
     open_play_log(std::string());
@@ -2347,9 +2322,8 @@ void app::setup_world(world_params params)
     setup_presentation(params);
 
     // Seed survey states (BL-067): home (and the star) open surveyed; every other
-    // body opens hidden until the player dispatches a survey.
+    // body opens hidden until the player's nation maps it.
     init_survey_states(m_world);
-    m_last_survey_day = 0;
 
     // BL-1452: THE VERIFY WORLD IS A LIVE WORLD. It runs no settle, so its first step
     // is a live one, as a loaded save resumes (`m_econ_steps = settle + env.econ_tick`)
@@ -2417,9 +2391,6 @@ void app::setup_presentation(const world_params& params)
     // null state — re-clicking the active lens clears back here. See LENSES.md.
     m_ui.overlay = overlay_mode::none;
 
-    // The survey day counter restarts with the view (the survey STATES are
-    // world state: `init_survey_states`, run once by whoever built the world).
-    m_last_survey_day = 0;
 }
 
 /// Frame-budget instrument (BL-249), shared by render()'s phase marks and the
@@ -2921,7 +2892,6 @@ void app::exit_to_menu()
     m_last_econ_tick  = 0;
     m_econ_steps      = 0;
     m_last_orbit_days = 0.0;
-    m_last_survey_day = 0;
     m_show_options    = false;
     m_show_help       = false;
     m_menu_was_open   = false;
@@ -3703,21 +3673,6 @@ void app::render()
     // (BL-343's law enact/repeal executor lived here until BL-480: a law has an
     // author, and enactment is the author nation's act — no player surface
     // enqueues a law flip any more.)
-
-    // Execute any survey dispatch queued this frame by the Selection-panel Survey
-    // button. Centralised here (like construction) so the const-world UI surfaces
-    // only enqueue; the balance debit + schedule arming happen once against app's
-    // mutable world. See survey_system.hpp / SOLAR.md § Survey.
-    if (m_ui.pending_survey_dispatch != null_entity)
-    {
-        // BL-1406: the player's actor pays — its nation's treasury once folded.
-        const survey_dispatch_result sr = dispatch_survey(m_world, m_ui.pending_survey_dispatch,
-                                                          player_actor(m_world));
-        if (sr != survey_dispatch_result::success) audio::note_ui("ui_refused"); // SOUND.md § 3
-        m_play_log.direct(m_world, "survey", survey_dispatch_result_name(sr), m_sim_loop.day_tick(),
-                          null_entity, m_ui.pending_survey_dispatch, -1, -1, 0);
-        m_ui.pending_survey_dispatch = null_entity; // consume the request
-    }
 
     // March / Halt / Disband (BL-575) — the unit card's three presses, all
     // routed through the SAME corp_verb seam corp_ai scores for rival units

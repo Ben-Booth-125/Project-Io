@@ -225,12 +225,13 @@ the walkthrough, and known friction. Requirement slugs are `req/requirements.jso
 ### `expand` — Expand & explore
 
 #### ● US-011 — Survey a new body and judge whether it's worth it
-> *As the player, I want to preview a survey's cost and time, dispatch it, and watch a body reveal
-> region by region, so that I can decide whether an unknown body is worth investing in before I commit.*
-- **Up:** Trade · Exploration, Budget
-- **Down:** Survey system ([DISCOVERY](../ui/DISCOVERY.md)); survey badge ([SOLAR](../ui/SOLAR.md)); cost/ETA + progress ([SELECTION](../ui/SELECTION.md)); masked regions ([PLANETARY](../ui/PLANETARY.md)) · **BL-067/099** · *`survey-system`*
-- **Walk:** select unsurveyed body → see only type/orbit/grid size → Survey section previews cost + ETA (scale with size + distance) → dispatch → credits debited upfront → transit reveals nothing, then scan reveals region by region → richness bands resolve.
-- **Friction:** cost is charged upfront before any reveal; the preview must make the gamble legible ("pay N now, first tiles in T ticks").
+> *As the player, I want to map a body from orbit and prospect it on the ground, and watch it reveal
+> region by region and province by province, so that I can decide whether an unknown body is worth
+> founding a base on before I commit.*
+- **Up:** Trade · Exploration, Space assets
+- **Down:** Geographic fog, mapping then prospecting ([DISCOVERY](../ui/DISCOVERY.md)); survey badge ([SOLAR](../ui/SOLAR.md)); how a body is mapped + mapping and prospecting progress ([SELECTION](../ui/SELECTION.md)); masked regions, hidden deposits ([PLANETARY](../ui/PLANETARY.md)) · BL-067, BL-099, BL-1639 (retire survey probe)
+- **Walk:** select unsurveyed body → see only type/orbit/grid size, and how a body is mapped → a Survey satellite at its node (or an Observatory's coverage) maps it region by region → a landed Lander or rover prospects it province by province, revealing richness bands → a fully prospected province can take a base.
+- **Friction:** nothing is paid up front — the cost is the satellite and the landing; the Survey section must say what is mapping and prospecting the body, and at what rate.
 
 ### `trade` — Move goods & read demand
 

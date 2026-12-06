@@ -105,7 +105,6 @@ int main(int argc, char* argv[])
         pt.add("clear_markets",         timed([&]{ flows = clear_markets(w, reg, report); }));
         pt.add("apply_budget",          timed([&]{ apply_budget(w, reg, flows, report.workforce_contention); }));
         pt.add("credit_arrived",        timed([&]{ credit_arrived_convoys(w, t); }));
-        pt.add("advance_surveys",       timed([&]{ advance_surveys(w, t); }));
     }
 
     const double total = std::chrono::duration<double, std::milli>(clock_t_::now() - t_all0).count();

@@ -1126,8 +1126,6 @@ void draw_resource_key(const world& w, ui_state& state)
     {
         if (pv.k != nullptr)
             prospect_stamp += static_cast<long long>(pv.k->provinces.size());
-        if (pv.probe && pv.s != nullptr)
-            prospect_stamp += 1000000LL * (1 + pv.s->regions_done);
     }
     static const world*               s_world = nullptr;
     static std::size_t                s_tiles = 0;
@@ -3084,8 +3082,6 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         {
             case survey_phase::hidden:
                 std::snprintf(survey_note, sizeof survey_note, "  -  UNSURVEYED"); break;
-            case survey_phase::in_transit:
-                std::snprintf(survey_note, sizeof survey_note, "  -  Survey en route"); break;
             case survey_phase::scanning:
                 std::snprintf(survey_note, sizeof survey_note, "  -  Surveying %d/%d",
                     body.survey.regions_done, body.survey.regions_total); break;
@@ -3093,7 +3089,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         }
         // BL-1610: a body the player maps from orbit and prospects on the ground
         // reads both steps' progress (DISCOVERY.md § Mapping, then prospecting).
-        if (!prospect.all && prospect.k != nullptr && !prospect.probe)
+        if (!prospect.all && prospect.k != nullptr)
         {
             // BL-1798: prospecting counts provinces; mapping counts regions.
             const survey_province_tally pt = survey_province_counts(w, player_nation(w), state.active_body);

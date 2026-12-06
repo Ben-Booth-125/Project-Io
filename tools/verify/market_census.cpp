@@ -1079,7 +1079,6 @@ seed_record run_seed(lua_state& lua, uint32_t seed, int live_ticks, bool travers
         {
             const int day = k * k_econ_tick_days;
             advance_orbits(w, static_cast<double>(k_econ_tick_days));
-            advance_surveys(w, k_econ_tick_days);
             w.current_day_tick = day;
             (void)run_settle_tick(w, out->reg, k_app_validation_ticks + (k - 1), day,
                                   /*spectating=*/false, &hooks);

@@ -29,8 +29,8 @@
 //     handoff cohort alive at the last tick (market_viability's G3).
 //
 // STEPPING mirrors market_viability (the app's order): the 12-tick settle
-// spectated at day 0, the seat, then play ticks with advance_orbits /
-// advance_surveys over 90 days each. Sample tick N = play tick N; 0 = handoff.
+// spectated at day 0, the seat, then play ticks with
+// advance_orbits over the month each. Sample tick N = play tick N; 0 = handoff.
 // A READER otherwise: it writes nothing the sim reads (except --scorer, which
 // warms the derived logistics-reach cache).
 //
@@ -324,7 +324,6 @@ int main(int argc, char** argv)
         {
             const int day = k * k_econ_tick_days;
             advance_orbits(w, static_cast<double>(k_econ_tick_days));
-            advance_surveys(w, k_econ_tick_days);
             w.current_day_tick = day;
             const std::size_t prev_total = w.exchanges.total;
             const settle_tick_result res =

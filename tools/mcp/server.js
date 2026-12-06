@@ -71,7 +71,7 @@ function resolveExe() {
 // corp_verb is append-only, so new verbs go on the end here too.
 const VERBS = [
   'build', 'demolish', 'set_recipe', 'set_workforce', 'idle', 'resume',
-  'place_road', 'survey',
+  'place_road', 'survey',                              // survey: retired (BL-1639), refused; keeps its index
   'hire_unit',                                         // BL-324
   'place_sell_order', 'remove_sell_order', 'set_workforce_auto', // BL-293
   'request_quote', 'accept_quote', 'cancel_contract',  // BL-350
@@ -265,7 +265,7 @@ const TOOLS = [
       properties: {
         corp: { type: 'integer', description: 'Acting corporation entity id. Pinned to the session actor (BL-387): unless the server was started with --as any, this is overridden by the actor and cannot name another corp.' },
         verb: { type: 'string', enum: VERBS },
-        subject: { type: 'integer', description: 'Building (demolish/set_recipe/set_workforce/idle/resume/set_workforce_auto), or body (survey / place_sell_order / request_quote) entity id. The unit for march_unit / halt_unit / disband_unit / refit_unit / assign_front.' },
+        subject: { type: 'integer', description: 'Building (demolish/set_recipe/set_workforce/idle/resume/set_workforce_auto), or body (place_sell_order / request_quote) entity id. The unit for march_unit / halt_unit / disband_unit / refit_unit / assign_front.' },
         tile: { type: 'integer', description: 'Target tile entity id (build / place_road / hire_unit muster tile). march_unit: the destination tile, where the march ends (2026-10-27). withdraw_from_battle: the defended tile of the battle. assign_front / set_front_order: names the actor\'s front by its key or any tile of its span (BL-1427); assign_front with 0 unassigns.' },
         type: { type: 'integer', description: 'building_type (build only): 0 none, 1 extraction_site, 2 processing_facility, 3 port, 4 launchpad, 5 inland_logistics_hub, 6 military_base, 7 research_institute, 8 schooling, 9 university, 10 planetary_marketplace, 11 railway_station (BL-1255: state industry only — with nation, by the seat).' },
         target: { type: 'integer', description: 'resource_type index — the extracted good (build), the good offered (place_sell_order), the good sought (request_quote) or the cargo (dispatch_convoy). See docs/economy/RESOURCES.md.' },
@@ -302,12 +302,12 @@ const TOOLS = [
   },
   {
     name: 'list_bodies',
-    description: 'List every body — entity id, name, and survey phase (hidden / in_transit / '
+    description: 'List every body — entity id, name, and the survey phase the player sees (hidden / '
       + 'scanning / surveyed) with its region progress. The sibling of list_corps, and needed '
-      + 'for the same reason: survey, place_sell_order and request_quote all take a BODY id as '
-      + 'their subject, and the blackboard keys its market facts by MARKET id, so nothing else '
-      + 'here yields one. NOTE: on a hidden body regions_total is 0 meaning NOT YET COMPUTED '
-      + '(the count is derived from the grid when a survey is dispatched), not "nothing to survey".',
+      + 'for the same reason: place_sell_order and request_quote take a BODY id as their '
+      + 'subject, and the blackboard keys its market facts by MARKET id, so nothing else here '
+      + 'yields one. NOTE: on a hidden body regions_total is 0 meaning NOT YET MAPPED, not '
+      + '"nothing to survey". The survey verb is retired (refused): a body is mapped from orbit.',
     inputSchema: { type: 'object', properties: {} },
   },
   {

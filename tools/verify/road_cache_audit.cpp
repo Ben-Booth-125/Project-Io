@@ -126,7 +126,6 @@ int run(std::uint32_t seed, int months, bool audit)
     {
         const int day = m * k_econ_tick_days;
         advance_orbits(w, static_cast<double>(k_econ_tick_days));
-        advance_surveys(w, k_econ_tick_days);
         w.current_day_tick = day;
         const settle_tick_result r = run_settle_tick(w, reg, first + (m - 1), day, /*spectating=*/false);
         for (const agency_event& ev : r.report.agency_events)

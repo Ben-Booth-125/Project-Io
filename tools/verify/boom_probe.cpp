@@ -385,7 +385,6 @@ int main(int argc, char** argv)
         for (int k = 1; k <= ticks; ++k)
         {
             advance_orbits(w, static_cast<double>(k_days));
-            advance_surveys(w, k_days);
             w.current_day_tick = k * k_days;
             c.tick = k;
             const settle_tick_result res =

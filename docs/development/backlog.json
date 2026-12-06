@@ -137,7 +137,7 @@
    "design": "lp_pool_harness \"M seed 0: every consumer on a nation's ground is reached after seeding\" passes at 61aaa8e7 (306 of 306) and fails from merge d9996661 BL-1473 (major opening kit): 7 of 290 uncovered then, 3 of 365 at the space branch tip, while the seeding log says \"0 no hub could connect, 0 cut off\". The retry loop (logistic_points.cpp ~2326) and the coverage read (lp_seed_read ~2555) disagree. Suspects: dcc117ee (own-market want, calibrated feed, logistics cap) and the kit logistics cap in opening_kit.cpp, which NR-1128 says keeps capital-stacked hubs out of the hub slots. Fix so seeding and coverage agree; a world-mover, so digests may move."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "version_goal": "v0.4.0",
    "written": "2026-11-10",
@@ -158,7 +158,9 @@
     "docs/ai/ACTIONS.json"
    ],
    "title": "Retire the dispatched survey probe: mapping then prospecting is the one route to a body's ground",
-   "design": "Ben, 2026-11-10 (NR-1179). The probe's dispatch verb, phases and UI retire; DISCOVERY.md's survey phases are rewritten around mapping and prospecting."
+   "design": "Ben, 2026-11-10 (NR-1179). The probe's dispatch verb, phases and UI retire; DISCOVERY.md's survey phases are rewritten around mapping and prospecting.",
+   "resolution": "Built: the survey probe's dispatch verb (refused, keeps its number), schedule, cost, UI, verify calls and AI candidate retired; DISCOVERY.md's survey phases rewritten around mapping then prospecting; siblings (SELECTION, GLOSSARY, SYSTEMS, NATIONS, PLANETARY, SOLAR, LENSES, US-011) aligned; ACTIONS gameplay.survey removed. Save format unchanged (NR-1343, a read-side normalisation); public_exploration line left without a purchase (NR-1344). World-neutral: seed 0 spectate hash equal at 1970.",
+   "completed": "2026-12-06"
   },
   {
    "glyph": "○",

@@ -1,7 +1,7 @@
 # Discovery & Intelligence
 
 > **Settles:** what the player is allowed to know and what must be earned · which
-> fogs are layered, what each governs, and at what grain · how a survey is paid for
+> fogs are layered, what each governs, and at what grain · how a body is mapped and prospected
 > and what it reveals · what is readable about a rival and what is only inferable
 > from the market · what a trade route contributes to what is known · how any of it
 > survives a save.
@@ -28,7 +28,7 @@ are doing. Two independent fogs govern this, plus one visibility rule:
 
 | Layer | Owns | Driver | Grain |
 |---|---|---|---|
-| **Geographic fog** (survey, BL-067) | a body's tile map + deposit bands | the player dispatches a paid survey | per-tile / per-region |
+| **Geographic fog** (survey, BL-067) | a body's tile map + deposit bands | the nation maps it from orbit, then prospects it on the ground | per-region (mapped) / per-province (prospected) |
 | **Activity fog** (commercial sphere, BL-089) | a body's Unknown/Known/Visible activity tier + coarse market pulse | the player's own trade routes + presence | per-body |
 | **Competitor visibility** (BL-068) | what is readable about *rivals* | structural (buildings) vs market (signals) | per-building / per-market |
 
@@ -44,25 +44,30 @@ apart (the survey badge sits at a body's upper-right; the activity badge at its 
 Authority for the mechanic: `src/world/survey_system.{hpp,cpp}`; the badge rendering is in
 [`SOLAR.md`](SOLAR.md), the region mask in [`PLANETARY.md`](PLANETARY.md).
 
-A body's `body_component::survey` moves through four phases:
+**Mapping then prospecting is the one route to a body's ground** (Ben, 2026-11-10, NR-1179;
+BL-1639 (retire survey probe)). Nothing is bought: no probe is dispatched, and there is no survey fee and
+no survey verb. A body is revealed by the nation's own satellites, stations, Landers and rovers
+(§ Mapping, then prospecting, below).
+
+The player's view of a body, `body_component::survey`, reads one of three phases:
 
 - **`hidden`** — the player knows only the body's *public* facts: type, orbital position, and grid
   size (an astronomy dot). No tiles, no deposits.
-- **`in_transit`** — a dispatched probe is en route; nothing is revealed yet.
-- **`scanning`** — the grid reveals region-by-region. The grid is partitioned into square
-  super-cells (`survey_super_cell = 8` tiles); regions reveal in raster (row-major) order, and a tile
-  is visible iff its region index `< regions_done`. Deterministic — a pure function of grid
-  dimensions, no RNG.
-- **`surveyed`** — the whole tile map and deposit profile are readable.
+- **`scanning`** — the player's nation is mapping and prospecting it. The grid is partitioned into
+  square super-cells (`survey_super_cell = 8` tiles); regions are mapped in raster (row-major)
+  order, and a tile's terrain is readable iff its region is mapped. Deposits are readable on a tile
+  only once its province is prospected. Deterministic — the partition is a pure function of grid
+  dimensions; the prospecting draw is seeded (below).
+- **`surveyed`** — every region is mapped and every province prospected: the whole tile map and
+  deposit profile are readable.
 
-`home_body` (and the star) begin `surveyed`; every other body begins `hidden`. Dispatch debits the
-survey **cost** upfront (scales with body size × distance from home) and arms a **schedule**
-(`transit_ticks` lead time + `scan_ticks` reveal time); `advance_surveys` crosses whole-day
-boundaries deterministically. Deposit richness is revealed at survey time as a **band** (rich /
-moderate / sparse); exact amounts confirm once an extraction site is placed.
+`home_body` (and the star) begin `surveyed`; every other body begins `hidden`. Deposit richness is
+revealed at prospecting as a **band** (rich / moderate / sparse); exact amounts confirm once an
+extraction site is placed.
 
-The exploration loop: spot a promising body by orbital position and type → spend to survey → decide
-whether the deposit profile justifies building.
+The exploration loop: spot a promising body by orbital position and type → put a Survey satellite
+over it, or bring it into an Observatory's coverage, to map it → land a Lander or a rover to
+prospect it → decide whether the deposit profile justifies founding a base and building.
 
 ### Mapping, then prospecting (Ben, 2026-11-10)
 
@@ -72,7 +77,7 @@ readable.
 
 - **Mapping is done from orbit**: by a Survey satellite at one of the body's nodes, or by a station
   Observatory with the body in its owner's comms coverage (`../economy/SPACE_ASSETS.md` § Satellites,
-  § Comms coverage). It runs region by region, in the same raster order as a scan.
+  § Comms coverage). It runs region by region, in raster order.
 - **Prospecting is done on the ground**: by a **rover** or a **Lander** at the body's surface
   (`../military/SPACE_FLEETS.md`). It prospects mapped ground only, one province at a time, drawn at random.
 
@@ -110,7 +115,6 @@ surveyed, as before.
   the month and how many provinces that nation has prospected there, so a replay draws the same
   provinces in the same order.
 - **The player's map.** The player's mapping and prospecting are what its Planetary canvas draws.
-  A body a dispatched probe (above) is already surveying is left to its probe.
 
 ---
 
@@ -340,7 +344,8 @@ brightest edge meeting there. Presentation only — no `world/*` change.
 
 ## Determinism, serialisation, scope
 
-- Everything here is **deterministic**: survey reveal is a pure function of grid dimensions; the
+- Everything here is **deterministic**: the mapping order is a pure function of grid dimensions,
+  and the prospecting draw is seeded from the world (§ Mapping, then prospecting); the
   activity tier is a pure function of routes + convoys + ownership + tick + the proximity-glimpse
   stamps (each written once at a discrete completion tick — no per-frame geometry, no reconstruction
   of past positions). No RNG, no Lua, no per-tile data exposed to Lua.
@@ -348,9 +353,11 @@ brightest edge meeting there. Presentation only — no `world/*` change.
   (`world.body_last_glimpse_tick`) are part of the flat-binary seam, read and written symmetrically
   (the world snapshot is BL-536, world snapshot save). Both are held in `world` maps, off
   `body_component` (the `corp_body_pools` rationale), to keep the body's flat-binary layout
-  untouched. Survey state rides on `body_component`. The activity tier and the market pulse are
+  untouched. The player's survey view rides on `body_component`; each nation's mapping and
+  prospecting record is `world::survey_knowledge`. The activity tier and the market pulse are
   derived, so they need no persistence.
-- **Verification:** headless — `tools/verify/survey_harness.cpp`, `visibility_harness.cpp`,
+- **Verification:** headless — `tools/verify/survey_harness.cpp`, `prospecting_harness.cpp`,
+  `visibility_harness.cpp`,
   `trade_routes_harness.cpp`, `commercial_fog_harness.cpp` (the last covering the glimpse
   geometry, tier, decay + determinism); visual — the `survey`, `visibility`, `commercial_fog`, and
   `proximity_glimpse` golden scripts under `scripts/verify/`.

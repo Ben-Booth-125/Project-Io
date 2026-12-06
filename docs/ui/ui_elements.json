@@ -402,13 +402,12 @@
     "docs/ui/DISCOVERY.md § Mapping, then prospecting",
     "src/ui/prospect_view.hpp"
    ],
-   "summary": "Unrevealed survey regions render as a flat dark locked fill with no lens tint, borders, markers, or hit-testing; regions reveal in deterministic raster order as scanning proceeds. Off the home world, mapped regions the player has not prospected draw their terrain under a slate wash and no deposits on any surface.",
+   "summary": "Unrevealed survey regions render as a flat dark locked fill with no lens tint, borders, markers, or hit-testing; regions reveal in deterministic raster order as the player's nation maps them. Off the home world, mapped regions the player has not prospected draw their terrain under a slate wash and no deposits on any surface.",
    "interesting_question": "n/a — a clean, deterministic mechanic with a direct visual rule.",
    "resolution": "n/a",
    "checks": [
     "survey",
     "visibility",
-    "survey_dispatch",
     "base_prospect_ui"
    ]
   },
@@ -742,7 +741,7 @@
     "docs/ui/SELECTION.md § The body element's action is the survey front door",
     "docs/ui/SELECTION.md § The body element's fact is its commercial activity pulse"
    ],
-   "summary": "A body's hero action switches on survey phase (Dispatch Survey → En route → Surveying k/N → Go to surface); its fact column shows the activity-fog commercial pulse, independent of survey state. A body mapped from orbit reads Mapped k/N and Prospected p/N, and what is prospecting there.",
+   "summary": "A body's hero action switches on survey phase (Unmapped, with how a body is mapped → mapping and prospecting progress → Go to surface); its fact column shows the activity-fog commercial pulse, independent of survey state. A body mapped from orbit reads Mapped k/N and Prospected p/N, and what is prospecting there.",
    "interesting_question": "n/a — the two fogs' independence is fully documented here already (see DISCOVERY.md entries above).",
    "resolution": "n/a",
    "checks": [

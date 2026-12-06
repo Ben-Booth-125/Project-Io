@@ -376,7 +376,6 @@ void run_seed(std::uint32_t seed, int play)
     for (int k = 1; k <= play; ++k)
     {
         advance_orbits(w, static_cast<double>(k_days));
-        advance_surveys(w, k_days);
         w.current_day_tick = k * k_days;
         pre_draw_snap snap;
         snap.corp = s;

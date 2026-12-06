@@ -343,7 +343,7 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
             resolve_highlight(id == state.selected_entity, this_hovered, /*pinned=*/false));
 
         // Survey badge (BL-067): mark each body's survey status at its upper-right.
-        // hidden → dimmed "?"; in_transit / scanning → magnifying glass + k∕N region
+        // hidden → dimmed "?"; scanning → magnifying glass + k∕N mapped-region
         // count; surveyed (home, star, completed) → no badge. The badge tracks the
         // live body position every frame.
         if (body.survey.phase != survey_phase::surveyed)
@@ -354,7 +354,7 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
             {
                 icons::unknown(dl, badge_pos, br, IM_COL32(190, 190, 200, 150));
             }
-            else // in_transit / scanning
+            else // scanning (mapped from orbit)
             {
                 icons::survey_badge(dl, badge_pos, br, IM_COL32(120, 215, 255, 230));
                 char prog[24];

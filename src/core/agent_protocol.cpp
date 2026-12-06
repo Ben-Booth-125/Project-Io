@@ -205,7 +205,6 @@ bool wire_nation_verb(corp_verb v)
         case corp_verb::set_army_group:     // BL-1737: the seat's own unit and group; new/leave rides `order=`
         case corp_verb::set_embargo:        // BL-1418: the actor's own embargo; on/off rides `order=`
         // BL-1407: every player verb is sent as the nation, these included.
-        case corp_verb::survey:
         case corp_verb::hold_convoy:
         case corp_verb::disband_unit:
         case corp_verb::withdraw_from_battle:
@@ -609,7 +608,6 @@ host_op service_line(const std::string& line, world& w, const recipe_registry& r
             switch (b.survey.phase)
             {
                 case survey_phase::hidden:     phase = "hidden";     break;
-                case survey_phase::in_transit: phase = "in_transit"; break;
                 case survey_phase::scanning:   phase = "scanning";   break;
                 case survey_phase::surveyed:   phase = "surveyed";   break;
             }

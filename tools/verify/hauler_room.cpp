@@ -85,7 +85,6 @@ void play_tick(world& w, const recipe_registry& reg, int k)
 {
     const int day = k * k_econ_tick_days;
     advance_orbits(w, static_cast<double>(k_econ_tick_days));
-    advance_surveys(w, k_econ_tick_days);
     w.current_day_tick = day;
     run_settle_tick(w, reg, k_campaign_settle_ticks + (k - 1), day, /*spectating=*/false);
 }
@@ -194,7 +193,6 @@ ship_tally run_and_count(world& w, const recipe_registry& reg, int ticks)
         tap.rows.clear();
         const int day = k * k_econ_tick_days;
         advance_orbits(w, static_cast<double>(k_econ_tick_days));
-        advance_surveys(w, k_econ_tick_days);
         w.current_day_tick = day;
         run_settle_tick(w, reg, k_campaign_settle_ticks + (k - 1), day, false, &hooks);
         // Arrivals this tick: pending convoys no longer on the books.

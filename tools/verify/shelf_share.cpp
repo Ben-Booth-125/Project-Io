@@ -90,7 +90,6 @@ settle_tick_result play_tick(world& w, const recipe_registry& reg, int k)
 {
     const int day = k * k_econ_tick_days;
     advance_orbits(w, static_cast<double>(k_econ_tick_days));
-    advance_surveys(w, k_econ_tick_days);
     w.current_day_tick = day;
     return run_settle_tick(w, reg, k_campaign_settle_ticks + (k - 1), day, /*spectating=*/false);
 }

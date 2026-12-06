@@ -11,7 +11,7 @@
 // exactly as the app's validation run steps it (`run_settle_tick`, econ steps
 // 0..11, day tick 0, spectating), then the seat (`seat_player_corporation` on
 // the winner's static score, app::seat_player), then PLAY ticks exactly as
-// `run_app_live_window` steps them (advance_orbits + advance_surveys over the
+// `run_app_live_window` steps them (advance_orbits over the
 // quarter's 90 days, the day tick mirrored, `run_settle_tick` at econ step
 // 12 + k - 1, day 90k, not spectating). The tick body is called directly
 // rather than through the helpers only because the instrument needs each
@@ -1474,7 +1474,6 @@ void run_seed(std::uint32_t seed, int ticks, seed_reading& r)
     {
         const int day = k * k_econ_tick_days;
         advance_orbits(w, static_cast<double>(k_econ_tick_days));
-        advance_surveys(w, k_econ_tick_days);
         w.current_day_tick = day;
         settle_tick_hooks hooks;
         if (k <= k_idle_market_ticks) { hooks.after_lap = tap_after_lap; hooks.ctx = &tap; }

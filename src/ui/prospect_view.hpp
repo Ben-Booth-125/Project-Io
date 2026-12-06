@@ -23,14 +23,12 @@
 // Readable when ANY of:
 //   - the body is the home world or the star (`survey_knowledge_applies` false),
 //     or its mirror reads `surveyed` (every region mapped and every province
-//     prospected, or a dispatched probe finished it), or the god view is up;
+//     prospected), or the god view is up;
 //   - the player nation's own record prospected the tile's province (a per-tile
 //     MASK built once per view from those provinces' tiles, so a per-tile loop
-//     is one array read);
-//   - a DISPATCHED PROBE is scanning the body (`scanning` with a real tick
-//     schedule, not `k_survey_ticks_orbit_mapped`) and has revealed the tile: a
-//     probe's survey has always revealed terrain and deposits together, and
-//     DISCOVERY.md leaves a body a probe is surveying to its probe.
+//     is one array read).
+// (The dispatched survey probe, which revealed terrain and deposits together,
+// is retired: BL-1639 (retire survey probe).)
 // Pure reads of the live world; nothing kept between frames.
 // ---------------------------------------------------------------------------
 
@@ -40,7 +38,6 @@ struct prospect_view
 {
     entity_id                    body  = null_entity;
     bool                         all   = true;    ///< Every tile's deposits are readable.
-    bool                         probe = false;   ///< A dispatched probe's scan reveals deposits with terrain.
     const body_survey_knowledge* k     = nullptr; ///< The player nation's record, or null.
     const survey_state*          s     = nullptr; ///< The body's mirror.
     int                          gw = 1, gh = 1;
@@ -57,9 +54,7 @@ struct prospect_view
             return false;
         const std::size_t i = static_cast<std::size_t>(row) * static_cast<std::size_t>(gw)
                             + static_cast<std::size_t>(col);
-        if (i < mask.size() && mask[i] != 0)
-            return true;
-        return probe && s != nullptr && survey_tile_visible(*s, gw, gh, col, row);
+        return i < mask.size() && mask[i] != 0;
     }
 };
 
@@ -78,8 +73,6 @@ inline prospect_view prospect_view_of(const world& w, entity_id body, bool god_v
     v.gh    = std::max(1, bit->second.grid_height);
     v.s     = &bit->second.survey;
     v.k     = survey_knowledge_of(w, player_nation(w), body);
-    v.probe = bit->second.survey.phase == survey_phase::scanning
-           && bit->second.survey.ticks_remaining != k_survey_ticks_orbit_mapped;
     if (v.k != nullptr && !v.k->provinces.empty())
     {
         v.mask.assign(static_cast<std::size_t>(v.gw) * static_cast<std::size_t>(v.gh), 0);

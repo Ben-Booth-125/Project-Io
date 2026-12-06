@@ -211,13 +211,6 @@ int run_serve(int ticks, long long as_corp, bool as_any)
                      &report.buildings,        // BL-343: law enforcement seam
                      &report.building_labour); // BL-614: wages on the per-building grant
         run_nation_step(w, reg, report, w.current_econ_tick); // Sprint N3: nations score, spend, dispatch
-        // Age any dispatched survey by the days this tick spans (app.cpp does the
-        // same on the day boundary). Without it the geographic fog never lifted
-        // here: `survey` was an applicable verb whose effect never arrived, so no
-        // tile ever became visible and `build` / `place_road` had no discoverable
-        // target on the one seam an out-of-process agent has. The agent could pay
-        // for discovery and then wait forever.
-        advance_surveys(w, sim_loop::econ_tick_days);
     };
 
     int tick = 0;
@@ -728,12 +721,11 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
     const auto t_run0 = decade_t0;
     for (int k = 1; k <= total_ticks; ++k)
     {
-        // The app's frame at a quarter boundary (app.cpp, run loop): orbits and
-        // surveys aged to the boundary day, the day mirrored onto the world,
-        // then step_economy's world half.
+        // The app's frame at a quarter boundary (app.cpp, run loop): orbits aged
+        // to the boundary day, the day mirrored onto the world, then
+        // step_economy's world half.
         const int day = k * sim_loop::econ_tick_days;
         advance_orbits(w, static_cast<double>(sim_loop::econ_tick_days));
-        advance_surveys(w, sim_loop::econ_tick_days);
         w.current_day_tick = day;
         const settle_tick_result tick =
             run_settle_tick(w, reg, first_live_step + (k - 1), day, /*spectating=*/true);

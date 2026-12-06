@@ -510,7 +510,6 @@ int main(int argc, char** argv)
     {
         const int day = k * 90;
         advance_orbits(w, 90.0);
-        advance_surveys(w, 90);
         w.current_day_tick = day;
         (void)run_settle_tick(w, start->reg, k_app_validation_ticks + (k - 1), day, /*spectating=*/false);
         live.observe(w);

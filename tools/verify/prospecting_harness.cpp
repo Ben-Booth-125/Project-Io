@@ -12,7 +12,7 @@
 //       in raster order; mapped whole in two quarters; nothing more after.
 //   M2  another nation's satellite never writes the player's per-body view.
 //   M3  the player's view mirrors its mapping: scanning, regions_done = mapped,
-//       no probe schedule (advance_surveys leaves it alone over 400 days).
+//       no probe schedule (the orbit-mapped marker in ticks_remaining).
 //   P1  prospecting is refused before mapping: a landed Lander on an unmapped
 //       moon prospects nothing and is counted refused; no record is made.
 //   P2  BL-1798 (prospecting rework): the first prospect partitions the moon (its
@@ -324,10 +324,6 @@ void rows_mapping()
     const survey_state& s = f.w.bodies.at(f.moon).survey;
     check(s.phase == survey_phase::scanning && s.regions_done == 8 && s.ticks_remaining == k_survey_ticks_orbit_mapped,
           "M3", fmt("the player's view mirrors it: scanning, %d of %d, no probe schedule", s.regions_done, s.regions_total));
-    advance_surveys(f.w, 400);
-    check(f.w.bodies.at(f.moon).survey.phase == survey_phase::scanning
-              && f.w.bodies.at(f.moon).survey.regions_done == 8, "M3b",
-          "advance_surveys leaves an orbit-mapped body alone over 400 days");
 
     fixture g; build(g);
     stage_sat(g.w, g.b, {g.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);

@@ -32,17 +32,19 @@ class recipe_registry;
 //     rest keep last quarter's weights. The map's emptiness is the inertness
 //     proof: no nation scored, nothing spent.
 //  2. GATHER. This tick's claims come off `economy_report::budget_claims`,
-//     emitted earlier in the same tick by corp_ai's cash gate — a rival that
-//     wanted to survey a body and could not afford to asks its home nation —
-//     PLUS the state's own purchase claims: `derive_space_programme_claims`
+//     emitted earlier in the same tick (corp_ai's cash-gated survey claim
+//     retired with the survey probe, BL-1639 (retire survey probe)) — PLUS the
+//     state's own purchase claims: `derive_space_programme_claims`
 //     (BL-644, space_programme.hpp) appends one earmarked claim per launch
 //     lot a nation's share can buy, payee = the supplier whose pool holds it.
 //  3. SPEND. `run_national_budget` — the pure pass over (weights, claims). Every
 //     credit out is a direct transfer to a named corporation; the treasury is
 //     never overdrawn; an earmarked claim is paid whole or not at all.
 //  4. DISPATCH THE EARMARK (Ben, 2026-08-23, NR-568). A paid `public_exploration`
-//     transfer names a body. The corp was credited exactly `survey_cost(body)`
-//     and `dispatch_survey` debits exactly that, the same tick — so the credit
+//     transfer names a body. The probe that spent it is retired (BL-1639), so
+//     every such earmark is now clawed back as below. Before: the corp was
+//     credited exactly the survey's cost and the dispatch debited exactly that,
+//     the same tick — so the credit
 //     never sits on the balance for the corp's next evaluation to spend on a
 //     build. Conservation holds by construction: credit in == cost out. The
 //     dispatch is attempted in transfer order (sorted corp, nation, line), and a
@@ -85,7 +87,7 @@ struct earmark_result
 };
 
 /// Run the nation step for one economy tick. Mutates nation treasuries, corp
-/// balances, the survey store (via `dispatch_survey`), supplier (corp, body)
+/// balances, supplier (corp, body)
 /// pools (the space programme's consumption, BL-644), `w.nation_budgets` and
 /// `w.nation_tech` (the research pass, BL-1273);
 /// nothing else. Appends to `report.national_budget`, `report.nation_scores`,

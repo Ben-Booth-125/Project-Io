@@ -813,7 +813,7 @@ descending to each body. Owned by BL-1808 (space lens roster); ruled by Ben, 202
 **Data.** The player nation's record in `world::survey_knowledge` (`survey_system.hpp`): the mapped
 share is regions mapped over the body's regions, the prospected share provinces prospected over its
 provinces (`survey_province_counts`). A body whose mirror reads `surveyed` — every region mapped and
-every province prospected, or a dispatched probe finished it — reads whole. The home world is known
+every province prospected — reads whole. The home world is known
 whole to every nation. A body with no ground (the star, a giant) draws nothing.
 
 **Surface.** Circumplanetary and Solar only (§ The space rungs' answers): a wash on each body, a

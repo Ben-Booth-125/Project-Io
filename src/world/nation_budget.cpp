@@ -27,9 +27,9 @@ using line_claims = std::array<std::vector<gathered_claim>, priority_count>;
 
 /// Whether `subject` is a thing the world holds, for the kind of subject `line`
 /// takes. Validated as the value that lands in the destination: a
-/// `public_exploration` credit is dispatched through `dispatch_survey(body)`,
-/// which returns `invalid` for a body `w.bodies` does not hold — so the claim
-/// is refused here, before any demand is counted on it. A `space_programme`
+/// `public_exploration` credit named a body to survey (the probe that spent it
+/// is retired, BL-1639 (retire survey probe), and the credit now returns), and
+/// a body `w.bodies` does not hold is refused here, before any demand is counted on it. A `space_programme`
 /// credit (BL-644) is settled against a (supplier, body) pool, so its subject
 /// is a body under the same existence check. Slice 2's `contracted_force`
 /// adds its own branch.

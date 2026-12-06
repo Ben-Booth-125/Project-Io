@@ -142,7 +142,6 @@ void run_seed(std::uint32_t seed, int last_tick)
     for (int step = k_campaign_settle_ticks, k = 1; step <= last_tick; ++step, ++k)
     {
         advance_orbits(w, static_cast<double>(k_days));
-        advance_surveys(w, k_days);
         w.current_day_tick = k * k_days;
         const settle_tick_result res = run_settle_tick(w, reg, step, k * k_days, /*spectating=*/false);
 

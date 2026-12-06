@@ -520,11 +520,11 @@ somebody else's machinery:
    never clamped onto a line nobody asked for, because the moment a claim arrives over `--serve`
    this is an untrusted input boundary.
 3. **Spend.** `run_national_budget` — the pure pass over (weights, claims).
-4. **Dispatch the earmark** (Ben, 2026-08-23, NR-568). A paid `public_exploration` claim names a
-   body, and `dispatch_survey` spends exactly `survey_cost(body)` of the line's share the same tick —
-   so the money never sits loose for the build scorer to spend. A dispatch that cannot proceed (the body was surveyed by someone else this
-   very tick) is recorded on the report as a failed earmark and its credit **clawed back** to the
-   treasury — a nation does not pay for a survey that did not start.
+4. **Settle the earmark** (Ben, 2026-08-23, NR-568). A paid `public_exploration` claim names a
+   body to survey. Nothing buys a survey — a body is mapped and prospected by space assets
+   (`../ui/DISCOVERY.md` § Geographic fog; BL-1639 (retire survey probe)) — so its credit is
+   **clawed back** to the treasury the same tick, recorded on the report as an unspent earmark: a
+   nation does not pay for a survey that did not start.
 
 **Research is the step's last move.** `advance_research` (`src/world/nation_tech.hpp`) runs after
 every other move in the step: the month's free RP accrue and the pool flows down the queue (`docs/economy/RESEARCH.md` § Research points).
@@ -554,8 +554,7 @@ seam as untrusted input (the standing rules' seam rule), and each has an entry i
 
 Three rules keep the budget honest, each a requirement row in `nation_budget_harness`:
 
-1. **Every credit out is paid to a named payee** — a market's shelf for goods, the research pool, or
-   the nation's own survey dispatch (Ben, 2026-10-23: the corporations the 2026-08-22 rule paid
+1. **Every credit out is paid to a named payee** — a market's shelf for goods or the research pool (Ben, 2026-10-23: the corporations the 2026-08-22 rule paid
    directly are retired). A budget line does not bid and does not clear — it debits the treasury and
    credits its payee in the same float, the same tick. `nation_budget_result::paid`, `national_budget_tick::total_transferred` and the
    treasury's delta are one accumulation, not three that agree approximately.

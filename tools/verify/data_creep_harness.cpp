@@ -570,7 +570,7 @@ int main(int argc, char* argv[])
                 " %d ticks\n", total_ticks);
     std::printf("Sequence per tick: [seed convoy] -> advance_orbits -> advance_convoys ->\n"
                 "                   credit_arrived_convoys -> run_economy_step -> dispatch_convoys ->\n"
-                "                   clear_markets -> apply_budget -> advance_surveys\n"
+                "                   clear_markets -> apply_budget\n"
                 "                   (mirrors main.cpp; the seed is the harness's own, BL-254)\n\n");
 
     std::printf("PLATEAU DEFINITION\n");
@@ -655,7 +655,6 @@ int main(int argc, char* argv[])
         run_trades(w, reg, rep); // BL-1266: the trade pass (was dispatch_convoys), before the clear
         auto flows = clear_markets(w, reg, rep);
         apply_budget(w, reg, flows, rep.workforce_contention, &rep.budgets);
-        advance_surveys(w, 1);
 
         max_convoys  = std::max(max_convoys,  static_cast<long long>(w.convoys.size()));
         max_routes   = std::max(max_routes,   static_cast<long long>(w.trade_routes.size()));

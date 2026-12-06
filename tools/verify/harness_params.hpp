@@ -837,11 +837,10 @@ inline void run_app_validation_settle(world& w, const recipe_registry& reg,
 ///     k x `econ_tick_days` (sim_loop.cpp on_sim_step), the frame mirrors that
 ///     day onto the world first (app.cpp:401), and credit_arrived_convoys reads
 ///     it (app.cpp:1309).
-///   * BETWEEN BOUNDARIES the frame loop writes the world twice: advance_orbits
-///     (app.cpp:385) and advance_surveys (app.cpp:395). The app spreads both over
-///     the quarter's frames; here each takes the quarter's 90 days in one call
-///     before the step. Surveys advance on whole days, so they land the same;
-///     the orbit angle is a float sum and may differ in its last bits from any
+///   * BETWEEN BOUNDARIES the frame loop writes the world once: advance_orbits
+///     (app.cpp:385; the survey probe's clock retired with it, BL-1639). The app
+///     spreads it over the month's frames; here it takes the month's days in one
+///     call before the step. The orbit angle is a float sum and may differ in its last bits from any
 ///     given frame split — which the app's own frame rate already varies.
 ///   * PHASE 5 IS THE APP'S LAP 5 (app.cpp:1315): compute_corp_standings
 ///     (app.cpp:1308, a const world and the tick's flows in, the UI cache out —
@@ -873,7 +872,6 @@ inline void run_app_live_window(world& w, const recipe_registry& reg, int first_
         const int day = k * k_econ_tick_days;
         const clk::time_point b0 = clk::now();
         advance_orbits(w, static_cast<double>(k_econ_tick_days));        // app.cpp:385
-        advance_surveys(w, k_econ_tick_days);                             // app.cpp:395
         w.current_day_tick = day;                                         // app.cpp:401
         // app.cpp's in_game frame loop -> app::step_economy's world half, which
         // IS `run_settle_tick` (BL-1085): the live tick state is the day tick and

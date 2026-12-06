@@ -61,7 +61,6 @@ int run(std::uint32_t seed, int quarters)
     {
         const int day = qtr * k_econ_tick_days;
         advance_orbits(w, static_cast<double>(k_econ_tick_days));
-        advance_surveys(w, k_econ_tick_days);
         w.current_day_tick = day;
         (void)run_settle_tick(w, reg, first + (qtr - 1), day, /*spectating=*/false);
 

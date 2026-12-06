@@ -6971,39 +6971,9 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         };
         emit_dials(*actor.assets, act_nation);
 
-        // ---- Survey candidates: paid discovery, bodies sorted ---------------
-        // BL-1401: a corporation's verb. The nation's door carries no survey
-        // (corp_command.cpp apply_state_command), and the grant admits no verb
-        // that exists only because the actor is now a nation.
-        if (!actor.is_nation)
-        {
-            std::vector<entity_id> body_ids;
-            for (const auto& [id, b] : w.bodies)
-                if (b.survey.phase == survey_phase::hidden && b.type != body_type::star)
-                    body_ids.push_back(id);
-            std::sort(body_ids.begin(), body_ids.end());
-            for (const entity_id body : body_ids)
-            {
-                const body_component& b = w.bodies.at(body);
-                const float cost = survey_cost(w, body);
-                if (cost <= 0.0f)
-                    continue;
-                const float area  = static_cast<float>(b.grid_width * b.grid_height);
-                const float score = (area / cost) * (0.05f / 3.0f) * // BL-1751: cost is in rescaled credits
-                                   
-                                    focus_weight(actor.focus, corp_verb::survey) * jitter;
-                if (score <= 0.0f)
-                    continue;
-                candidate c;
-                c.cmd.tick = tick; c.cmd.corp = corp;
-                c.cmd.verb = corp_verb::survey; c.cmd.subject = body;
-                c.score  = score;
-                c.spend  = cost;
-                c.reason = corp_decision_reason::survey_expand;
-                c.bucket = bucket_for_reason(c.reason);
-                cands.push_back(c);
-            }
-        }
+        // ---- Survey candidates: retired with the survey probe (BL-1639 (retire
+        // survey probe)); a nation maps and prospects a body with its satellites,
+        // stations and landers instead (DISCOVERY.md).
 
         // ---- Muster-base build candidate: BL-325 S2 made hire depend on a ---
         // completed military_base, but the ordinary build-candidate loop above
@@ -7619,20 +7589,6 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         float committed = 0.0f;
         std::vector<entity_id> touched_this_eval;
 
-        // The budget-claim producer (BL-537 / Sprint N3 T5). A survey this corp
-        // WANTED and could not afford is the one thing the national budget has a
-        // consumer for today: the corp asks its home nation to fund THAT survey
-        // in full — an earmarked claim on `public_exploration`, subject = the
-        // body (NR-568: the credit dispatches the named survey, it is not a
-        // top-up). At most ONE per corp per evaluation: the candidates are
-        // walked in score order, so the first cash-gated survey is the
-        // top-scoring one, and `run_national_budget` does not dedupe — without
-        // this latch a corp would file one claim per hidden body it could not
-        // afford, and the line would ration all of them against each other.
-        // The player corp never reaches this loop (the guard at the top), so it
-        // is never a claimant; accepted, NR-569c.
-        const entity_id home_nation = actor.home_nation;
-        bool            claimed     = false;
 
         // The decision log's runner-up (NR-232, 2026-08-14). It used to be
         // `cands[i + 1].score` — the next candidate in SORT order — which was
@@ -7885,23 +7841,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 if (bt != nullptr && c.cmd.verb == corp_verb::place_road) ++bt->road.gated; // BL-1837
                 forgo(c); // could not afford it — foregone in the strongest sense
 
-                // ...and, for a survey, asked of the home nation instead. The
-                // claim carries the FULL survey cost (`c.spend` IS
-                // `survey_cost(w, body)`, set where the candidate was scored)
-                // and the body as its earmark. A corp with no home nation has
-                // nobody to ask. Recorded on the report, not applied: the
-                // budget pass is the nation step's, after `apply_budget`.
-                if (is_survey && !claimed && home_nation != null_entity)
-                {
-                    budget_claim claim;
-                    claim.nation  = home_nation;
-                    claim.corp    = corp;
-                    claim.line    = budget_priority::public_exploration;
-                    claim.amount  = c.spend;
-                    claim.subject = c.cmd.subject;
-                    report.budget_claims.push_back(claim);
-                    claimed = true;
-                }
+                // (BL-1639 (retire survey probe): a cash-gated survey no longer asks
+                // its home nation to fund it; there is no survey to buy.)
                 continue;
             }
             } // the solvency gate (BL-1296, BL-1401)

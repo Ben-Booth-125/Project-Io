@@ -340,7 +340,6 @@ int main(int argc, char** argv)
         {
             const int day = k * k_econ_tick_days;
             advance_orbits(w, static_cast<double>(k_econ_tick_days));
-            advance_surveys(w, k_econ_tick_days);
             w.current_day_tick = day;
             lap_reader laps;
             laps.majors = &majors;

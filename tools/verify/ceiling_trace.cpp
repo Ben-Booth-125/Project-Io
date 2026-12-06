@@ -205,7 +205,6 @@ void run_seed(std::uint32_t seed, int ticks, int max_traces, pool_tally& T)
     for (int k = 1; k <= ticks; ++k)
     {
         advance_orbits(w, static_cast<double>(k_days));
-        advance_surveys(w, k_days);
         w.current_day_tick = k * k_days;
         p.cur = &hist[k];
         settle_tick_hooks hooks;

@@ -131,7 +131,6 @@ void run_seed(lua_state& lua, std::uint32_t seed)
     {
         const int day = live * 90;
         advance_orbits(w, 90.0);
-        advance_surveys(w, 90);
         w.current_day_tick = day;
         (void)run_settle_tick(w, reg, k_app_validation_ticks + (live - 1), day, /*spectating=*/false);
         // R4 — ONE SITE PER TILE (Ben, 2026-10-26): no tile holds two buildings under

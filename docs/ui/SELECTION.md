@@ -111,7 +111,7 @@ Each kind routes its 'go to' to the right place:
 | Selection kind | Action (hero) | Facts (muted) | 'Go to' target |
 |---|---|---|---|
 | **Tile** | Dedicated four-column band, no header row — § The tile element's layout. | | None on the band (no header row). A double-click or a pin's go-to centres the canvas on the tile (`focus_on_tile`). |
-| **Body** (planet/moon/asteroid/station/star) | Unsurveyed → **Dispatch Survey**. Surveyed → **Go to surface** (descends via `focus_on_entity`). The star carries neither. | **Commercial activity** pulse (activity fog) — see below. | Canvas: `focus_on_surface` — descend to the body's **Planetary tile surface**, the most informative rung. (Not `focus_on_body` / the orbital framing: landing on a sparse circumplanetary view reads as "nothing happened".) |
+| **Body** (planet/moon/asteroid/station/star) | Unsurveyed → its **Survey section** (how it is mapped, then mapping and prospecting progress; no press). Surveyed → **Go to surface** (descends via `focus_on_entity`). The star carries neither. | **Commercial activity** pulse (activity fog) — see below. | Canvas: `focus_on_surface` — descend to the body's **Planetary tile surface**, the most informative rung. (Not `focus_on_body` / the orbital framing: landing on a sparse circumplanetary view reads as "nothing happened".) |
 | **Building** (any) | The host tile's card with this stack expanded in place, no header row — § The building element's layout. Player-owned and rival buildings alike. | | None: the tile element draws no go-to. |
 | **Unit** | Dedicated three-column band — § The unit element's layout. | | Canvas: entity's position. |
 | **Front** (non-entity) | Its own card — § The front element. | | None: a front is selected from its line on the canvas. |
@@ -1146,22 +1146,18 @@ An unsurveyed **Body**'s hero action is its **Survey section** (the survey syste
 keyed on the body's survey phase (`draw_survey_section`, called from `draw_selection_action`).
 See [DISCOVERY.md](DISCOVERY.md) for the model authority (the geographic fog this section reads).
 
-- **`hidden`** — a **Dispatch Survey** button with a `cost cr · ETA days` preview (cost and ETA
-  derived from size + distance). Affordability-gated against the player nation's treasury;
-  disabled with an "Insufficient funds." reason when the player cannot pay.
-- **`in_transit`** — `En route — ETA <days> d`.
-- **`scanning`** — `Surveying <k>/<N> — ETA <days> d` under a dispatched probe. A body the player
-  maps from orbit instead (DISCOVERY.md § Mapping, then prospecting) reads the two steps:
+- **`hidden`** — `Unmapped.`, and how a body is mapped: a Survey satellite at one of its nodes,
+  or a station Observatory with it in comms coverage. No press: nothing is bought
+  (DISCOVERY.md § Geographic fog).
+- **`scanning`** — the player's nation maps it from orbit and prospects it on the ground
+  (DISCOVERY.md § Mapping, then prospecting); it reads the two steps:
   `Mapped <k>/<N> from orbit`, `Prospected <p>/<N> on the ground` (provinces), then what prospects
   it — the player's landed Landers and active rovers there — or that prospecting
   waits for mapping, or that nothing on the ground is prospecting yet.
 - **`surveyed`** — the hero action switches to **"Go to surface"**, which descends via
   `focus_on_entity` — surveying is done, the move now is to look.
 
-The Dispatch Survey button only **enqueues** `ui_state::pending_survey_dispatch`; the
-mutable-world pass in `app::render` performs the upfront debit and arms the schedule
-(`dispatch_survey`), exactly as construction requests are executed — the UI surfaces hold a
-`const world&`. The star carries neither the survey action nor the go-to-surface action.
+The star carries neither the survey action nor the go-to-surface action.
 
 ### The body element's fact is its commercial activity pulse
 

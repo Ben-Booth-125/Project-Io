@@ -404,40 +404,18 @@ async function main() {
       }
     }
 
-    // --- survey actually progresses ---------------------------------------
-    // `survey` was an applicable verb whose effect never arrived, because
-    // --serve never called advance_surveys. Dispatch one, tick, and assert the
-    // fact count moves — a survey that reveals nothing reveals the bug.
-    console.log('\n  -- a dispatched survey progresses across ticks --');
-    // This is the assertion the whole file exists for, so it has to be one the
-    // bug could actually fail. `advance_surveys` was missing from --serve's tick,
-    // and the symptom was NOT "fewer facts" — it was a survey that stayed frozen
-    // forever. So the check reads the survey's own progress counters out of
-    // BODIES before and after ticking, and requires them to MOVE. A fact-count
-    // comparison would pass whether or not the survey ever advanced.
-    const hidden = bodyRows.filter((b) => b.survey === 'hidden');
-    let surveyedId = null;
-    for (const b of hidden) {
-      const r = resultOf(await io.send(`COMMAND corp=${subject.id} verb=7 subject=${b.id}`));
-      if (r === 'applied') { surveyedId = b.id; break; }
-    }
-    check(hidden.length === 0 || surveyedId !== null,
-          'a survey can be dispatched on an unsurveyed body',
-          hidden.length === 0 ? 'no hidden body on this world — check is vacuous here, and says so'
-                              : `body ${surveyedId}`);
-
-    if (surveyedId !== null) {
-      const before = bodyRows.find((b) => b.id === surveyedId);
-      for (let i = 0; i < 6; ++i) await io.send('TICK');
-      const nowRows = (await io.send('BODIES'))
-        .filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
-      const now = nowRows.find((b) => b.id === surveyedId);
-      const moved = now && before &&
-        (now.survey !== before.survey || now.regions_done > before.regions_done);
-      check(!!moved,
-            'the dispatched survey ACTUALLY progresses when the world ticks',
-            `${before && before.survey}/${before && before.regions_done} -> `
-            + `${now && now.survey}/${now && now.regions_done}`);
+    // --- the survey verb is retired (BL-1639 (retire survey probe)) ---------
+    // The dispatched probe retired: mapping then prospecting is the one route
+    // to a body's ground. verb=7 keeps its number and is refused whole.
+    console.log('\n  -- the retired survey verb is refused --');
+    {
+      const hidden = bodyRows.filter((b) => b.survey === 'hidden');
+      if (hidden.length > 0) {
+        const before = await snapshot();
+        const r = resultOf(await io.send(`COMMAND corp=${subject.id} verb=7 subject=${hidden[0].id}`));
+        check(r !== 'applied', 'survey (verb 7) is refused', r);
+        check(await snapshot() === before, 'the refused survey performed nothing (state snapshot identical)');
+      }
     }
 
     // --- BL-387: `--as any` lifts the gate, and only on request ------------

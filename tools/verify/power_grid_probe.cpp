@@ -205,7 +205,6 @@ int main(int argc, char** argv)
         for (int k = 1; k <= ticks; ++k)
         {
             advance_orbits(w, static_cast<double>(k_days));
-            advance_surveys(w, k_days);
             w.current_day_tick = k * k_days;
             (void)run_settle_tick(w, reg, k_campaign_settle_ticks + (k - 1), k * k_days, false, nullptr);
         }

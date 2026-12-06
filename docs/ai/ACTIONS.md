@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*317 entries — 90 gameplay · 46 canvas · 15 lens · 119 ledger · 47 chrome.*
+*316 entries — 89 gameplay · 46 canvas · 15 lens · 119 ledger · 47 chrome.*
 
 ---
 
@@ -371,26 +371,6 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Expected output.** A Railway Station site joins the nation's state industry (zero staff, built pay-as-you-build from the treasury, maintenance once standing). Complete, it is where goods board and leave the rail network.
 
 **Reason to select.** A line with no station carries nothing: put a station at each city the line should serve.
-
-### `gameplay.survey` — The Survey section of the Selection band when an unsurveyed body is selected (the hero action for that selection kind; the star carries no survey).
-
-**Press.** Single-click the body on the Solar or Circumplanetary canvas, then click 'Dispatch Survey' — the button carries a 'cost cr - ETA d' preview derived from the body's size and distance.
-
-| Arg | Type | Meaning |
-|---|---|---|
-| `body` | `entity_id` | The body to survey. |
-
-**Valid when:**
-- BL-1406 (Ben, 2026-10-23: the player IS its nation; corporations and companies are retired - docs/CONCEPT.md § Player identity, docs/GLOSSARY.md): REFUSED ON THE WIRE (rejected_invalid, before the seam, mutating nothing) once the world is folded - which is every campaign start. It is a firm's verb and the seam admits no nation acting as itself on it; the seat corporation it would need holds nothing after the fold. An unfolded world (a fixture) keeps the corporation actor.
-- The acting corporation exists (rejected_no_corp otherwise).
-- The body exists and is not the star (rejected_invalid otherwise).
-- The body's survey phase is 'hidden' — a survey already in transit, scanning, or completed is refused (rejected_state).
-- The balance covers the survey cost (rejected_funds; the UI disables the button and prints 'Insufficient funds.').
-- BL-1406: the app's Dispatch Survey press is paid by the player's NATION (dispatch_survey's payer = player_actor) and enabled against the treasury's uncommitted part; only the wire verb is refused.
-
-**Expected output.** Enqueued on press; the app debits the FULL cost up front and arms the schedule. DURATIVE over days, not months: phase runs in_transit ('En route - ETA N d') then scanning region-by-region ('Surveying k/N - ETA N d') then surveyed. Each completed region reveals that region's tiles and deposit bands — the geographic fog lifts progressively, so partial results arrive before completion. Nothing is produced; the entire payoff is information. Rejected attempts change nothing.
-
-**Reason to select.** An unsurveyed body cannot be evaluated or built on — survey is the discovery spend that opens new deposits and expansion sites. The press when local tiles are saturating or the corp needs its next profitable resource base; the AI's own survey_expand fires on discovery spend within its solvency floor.
 
 ### `gameplay.dispatch_convoy` — RETIRED (BL-1266, 2026-10-10: trade is the only way goods move between markets (TRADE.md); a convoy is now the SHIPMENT of a trade, created by the trade pass, never dispatched on its own. The market Selection card's Dispatch convoy form is gone; the card's Trade section carries a "Trades" door onto the Market Ledger's Trades tab instead). No surface issues it: the press was removed from the UI with the system it drove. The corp_verb slot `dispatch_convoy` survives only because the verb enum is append-only (stored commands and wire callers agree on its numbering).
 
@@ -2003,7 +1983,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Expected output.** selected_entity becomes the target and the Selection band (fixed strip at the bottom of the screen) appears or re-points, showing that kind's action and facts; a new selection resets any drill-down stack in the band. Nothing else changes: same rung, same pan, same zoom, active_body untouched, no lens change, the canvas is not re-skinned. A single click never navigates. BATTLE GRAIN (BL-469): when a live battle stands in the clicked tile's province the Selection element shows the BATTLE instead — the phase word, per-unit strength bars for both sides, and the withdrawal price with its base / per-round / pursuit terms separated, plus the 'Break off' press (see gameplay.withdraw_from_battle). Which battle, when several stand in one province: the acting corp's own first, then sorted (tile, attacker, defender) order. REPEAT-CLICK CYCLE, NO LENS ONLY (Ben 2026-08-21; cut to FOUR rungs by BL-598 and confined to the plain canvas by BL-664): clicking the same spot again walks BATTLE > UNIT > BUILDING > TILE, skipping any rung with nothing on it. The FIRST click on a built hex selects the TILE (BL-1312 round 2), so a repeat click is what reaches the building rung; the tile card's own building buttons reach any building in one press. On bare ground with no unit, no building and no battle exactly one rung is live, so a repeat click re-selects the same tile. UNDER A LENS a repeat press re-resolves to the same structure — one tier, and it does not move. A LENS PRESS MAY ALSO OPEN A LEDGER, because the lens that resolves the structure also routes it: Resource and Market and Scarcity open the Market ledger, Continent the History ledger (the Corporation and Company lenses, which routed to the corporations table and the Company ledger, retired with the firms - BL-1406).
 
-**Reason to select.** Inspect a thing and surface its one primary move — Dispatch Survey on an unsurveyed body, a tile's building grid and Construct door — without losing your current framing.
+**Reason to select.** Inspect a thing and surface its one primary move — an unsurveyed body's Survey section (how it is mapped), a tile's building grid and Construct door — without losing your current framing.
 
 ### `canvas.speed_buttons` — The five buttons labelled I, II, III, IV, V beside the pause button in the time panel's control row.
 
@@ -3071,7 +3051,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Valid when:**
 - A body (not the star) is selected
-- The body is surveyed (an unsurveyed body shows Dispatch Survey instead - a world-mutating press owned by the survey family)
+- The body is surveyed (an unsurveyed body shows its Survey section instead: how it is mapped, then mapping and prospecting progress; no press)
 
 **Expected output.** Descends the canvas to the body's planetary tile surface (the most informative rung). Equivalent to the header's '>' for a body. No world change.
 
@@ -4799,7 +4779,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - Launch-time only; does not compose with the rendered entry paths. --epoch does not reach it (the default 1960 world).
 
-**Expected output.** Builds the world the app opens on (world_gen.lua's config, make_hard_coded_world, finish_campaign_world, the seat draw), then runs the app's live month — orbits and surveys aged 30 days, then run_settle_tick — with spectating true and nobody seated (AI_OPPONENT.md § 10i), uncapped, until the calendar reaches YEAR. Writes DIR/run_<seed>.json: one record per in-game year with each nation's treasury, population, corp sales, tech held and majors held, the final state_hash, and a separate timing object (wall seconds per decade). Prints one line per decade. Deterministic: two runs of one seed differ only inside timing.
+**Expected output.** Builds the world the app opens on (world_gen.lua's config, make_hard_coded_world, finish_campaign_world, the seat draw), then runs the app's live month — orbits aged 30 days, then run_settle_tick — with spectating true and nobody seated (AI_OPPONENT.md § 10i), uncapped, until the calendar reaches YEAR. Writes DIR/run_<seed>.json: one record per in-game year with each nation's treasury, population, corp sales, tech held and majors held, the final state_hash, and a separate timing object (wall seconds per decade). Prints one line per decade. Deterministic: two runs of one seed differ only inside timing.
 
 **Reason to select.** To run a spectated campaign to a horizon fast, for balance and pacing checks, without paying for rendering or the 16x speed cap.
 

@@ -3,7 +3,7 @@
 //
 // Builds the world as the app does (build_app_start_world), runs the 12-tick
 // settle, seats the player, then steps play ticks exactly as market_viability
-// does (advance_orbits / advance_surveys over 90 days, run_settle_tick). Each
+// does (advance_orbits over the month, run_settle_tick). Each
 // play tick it arms the economy step's phase clock (economy_system.hpp,
 // BL-1117 — steady-clock stamps nothing in world/* reads back) and sums every
 // phase. Prints the mean and max ms per tick of `corp_strategic` (where
@@ -69,7 +69,6 @@ int main(int argc, char** argv)
         for (int k = 1; k <= ticks; ++k)
         {
             advance_orbits(w, 90.0);
-            advance_surveys(w, 90);
             w.current_day_tick = k * 90;
             economy_step_phase_clock clock;
             economy_step_phase_clock_sink() = &clock;

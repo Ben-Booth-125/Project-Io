@@ -173,7 +173,7 @@ with the seed.
 ST-01 · deep_seam — economy · [engine]
 thesis:  own the richest ground before rivals know it is rich; sell raw, bank the rent.
 when:    surveyable regions remain (survey) · cash clears survey cost + reserve floor
-opening: gameplay.survey best-affinity region → gameplay.build extractors on top tile_deposit
+opening: map the best-affinity body (gameplay.space_launch, a Survey satellite) → gameplay.build extractors on top tile_deposit
          tiles → gameplay.place_sell_order at the nearest market
 posture: capex-lean, survey-led, alarm-neutral ⚠
 watch:   rival_building_type extractor beside an owned seam · price of the seam resource sliding

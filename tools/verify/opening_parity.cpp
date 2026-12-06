@@ -509,7 +509,6 @@ int main(int argc, char** argv)
             {
                 const int day = k * k_econ_tick_days;
                 advance_orbits(w, static_cast<double>(k_econ_tick_days));
-                advance_surveys(w, k_econ_tick_days);
                 w.current_day_tick = day;
                 // The first play tick is also read at the start of apply_budget (after lap 2, the
                 // clear): a return's net is the movement from there, and the movers before it in

@@ -153,7 +153,6 @@ seed_result run_seed(std::uint32_t seed, int last_tick, bool print_trace)
     for (int step = k_campaign_settle_ticks, k = 1; step <= last_tick; ++step, ++k)
     {
         advance_orbits(w, static_cast<double>(k_days));
-        advance_surveys(w, k_days);
         w.current_day_tick = k * k_days;
         (void)run_settle_tick(w, reg, step, k * k_days, /*spectating=*/false);
         r.at_war_max = std::max(r.at_war_max, nations_at_war(w));

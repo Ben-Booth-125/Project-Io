@@ -87,7 +87,6 @@ settle_tick_result live_quarter(world& w, const recipe_registry& reg, int k)
 {
     const int day = k * k_days;
     advance_orbits(w, static_cast<double>(k_days));
-    advance_surveys(w, k_days);
     w.current_day_tick = day;
     return run_settle_tick(w, reg, k_campaign_settle_ticks + (k - 1), day, /*spectating=*/false);
 }

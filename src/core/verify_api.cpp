@@ -728,7 +728,6 @@ void app::reset_verify_transients()
     m_building_rank_hist.clear();
     m_strategy_readout = {};
     m_last_orbit_days = 0.0;
-    m_last_survey_day = 0;
     // BL-521: the synthetic cursor is per-script state. Left held, a click at the
     // end of one script would still be pinning the pointer during the next one's
     // captures — exactly the cross-script leak the pristine restore exists to stop.
@@ -9091,41 +9090,9 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             corp_shelf_stock(m_world, m_world.player_entity, static_cast<std::size_t>(rt)));
     });
 
-    // --- US-011: survey dispatch --------------------------------------------
-    // Dispatch a survey of a named body through the SAME dispatch_survey path
-    // app::render runs when it consumes ui.pending_survey_dispatch (the Selection
-    // panel's Survey button only enqueues; the real debit + schedule live in
-    // dispatch_survey). Returns the survey_dispatch_result name ("success" debits
-    // the cost upfront and arms the schedule). Realises the dispatch half of US-011.
-    v.set_function("dispatch_survey_of", [this](const std::string& name) -> std::string {
-        const entity_id body = find_body(m_world, name);
-        if (body == null_entity) return std::string("invalid");
-        const survey_dispatch_result r = dispatch_survey(m_world, body);
-        const char* rn =
-            r == survey_dispatch_result::success             ? "success" :
-            r == survey_dispatch_result::insufficient_funds  ? "insufficient_funds" :
-            r == survey_dispatch_result::already_surveyed     ? "already_surveyed" :
-            r == survey_dispatch_result::in_progress          ? "in_progress" : "invalid";
-        SDL_Log("verify.dispatch_survey_of: %s -> %s", name.c_str(), rn);
-        return std::string(rn);
-    });
-
-    // Advance every in-progress survey by `days` via the real advance_surveys path
-    // (the same call app runs on day boundaries). Lets a script tick the survey clock
-    // deterministically and then assert the reveal advanced.
-    v.set_function("advance_survey_days", [this](int days) {
-        advance_surveys(m_world, days);
-    });
-
-    // Survey read accessors: the up-front cost preview, the player balance, and the
-    // count of regions revealed so far on a named body — so a survey script can assert
-    // BOTH that credits were debited (balance drop == cost) AND that reveal advanced
-    // (regions_done climbs after ticking). Returns -1 on a missing body/market.
-    v.set_function("survey_cost_of", [this](const std::string& name) -> double {
-        const entity_id body = find_body(m_world, name);
-        if (body == null_entity) return -1.0;
-        return static_cast<double>(survey_cost(m_world, body));
-    });
+    // Survey read accessor: the player balance; the regions revealed on a named body
+    // are `survey_regions_done` below. (BL-1639 (retire survey probe): the dispatch,
+    // its day clock and its cost preview retired with the probe.)
     v.set_function("player_balance", [this]() -> double {
         const auto it = m_world.nations.find(m_world.player_entity); // BL-1407: the treasury
         return it == m_world.nations.end() ? 0.0

@@ -528,7 +528,6 @@ void run_seed(std::uint32_t seed, seed_out& out)
     {
         const int day = k * k_econ_tick_days;
         advance_orbits(w, static_cast<double>(k_econ_tick_days));
-        advance_surveys(w, k_econ_tick_days);
         w.current_day_tick = day;
         p.armed = true;
         p.tick = k;

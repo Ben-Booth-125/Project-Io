@@ -74,10 +74,6 @@
    "Select a city tile (Planetary canvas click), then Construction ledger > Construction view > the tile's building list > Infrastructure fold > 'Railway Station' row > 'Build'. Also the command seam (--serve / MCP `issue_command` verb `build` with `type` 11 and `nation`)."
   ],
   [
-   "gameplay.survey",
-   "The Survey section of the Selection band when an unsurveyed body is selected (the hero action for that selection kind; the star carries no survey)."
-  ],
-  [
    "gameplay.dispatch_convoy",
    "RETIRED (BL-1266, 2026-10-10: trade is the only way goods move between markets (TRADE.md); a convoy is now the SHIPMENT of a trade, created by the trade pass, never dispatched on its own. The market Selection card's Dispatch convoy form is gone; the card's Trade section carries a \"Trades\" door onto the Market Ledger's Trades tab instead). No surface issues it: the press was removed from the UI with the system it drove. The corp_verb slot `dispatch_convoy` survives only because the verb enum is append-only (stored commands and wire callers agree on its numbering)."
   ],

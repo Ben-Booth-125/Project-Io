@@ -351,7 +351,6 @@ void run_seed(std::uint32_t seed, int ticks)
     {
         const int day = k * k_econ_tick_days;
         advance_orbits(w, static_cast<double>(k_econ_tick_days));
-        advance_surveys(w, k_econ_tick_days);
         w.current_day_tick = day;
         // a reading at tick k is the state run_construction reads on tick k
         // (verdicts from the lap-0 hook) against stall ages as of tick k-1's end

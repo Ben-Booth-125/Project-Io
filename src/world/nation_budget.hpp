@@ -71,8 +71,9 @@ struct world; // forward-declared; nation_budget.cpp reads it.
 //
 //  3a. EARMARKED CLAIMS ARE WHOLE OR NOTHING (Ben, 2026-08-23, NR-568). A claim
 //     that names a `subject` is not a request for credits; it is a request that
-//     ONE NAMED THING be paid for — today, the survey of a body, which
-//     `dispatch_survey` debits at its full cost in the same tick the credit
+//     ONE NAMED THING be paid for — the survey of a body (the probe that spent it
+//     is retired, BL-1639 (retire survey probe); the credit returns), which
+//     the dispatch debited at its full cost in the same tick the credit
 //     lands (Sprint N3 T6). Rule 3's pro-rata partial fill would leave such a
 //     corp holding a fraction of a survey: a credit that dispatches nothing,
 //     which is exactly the fungible top-up Ben ruled out. So an earmarked claim

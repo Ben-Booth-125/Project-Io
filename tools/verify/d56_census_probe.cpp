@@ -232,7 +232,6 @@ int main(int argc, char** argv)
         {
             const int day = k * k_econ_tick_days;
             advance_orbits(w, static_cast<double>(k_econ_tick_days));
-            advance_surveys(w, k_econ_tick_days);
             w.current_day_tick = day;
             settle_tick_result r = run_settle_tick(w, reg, k_campaign_settle_ticks + (k - 1), day, false);
             for (const convoy_component& c : w.convoys)

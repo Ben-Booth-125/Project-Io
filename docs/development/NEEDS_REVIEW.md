@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*186 entries — 92 open, 94 resolved.*
+*188 entries — 94 open, 94 resolved.*
 
 ---
 
@@ -1037,6 +1037,35 @@ military.md names the doors but not the hull they open on. A Launchpad's card an
 > **Recommendation:** A until play shows the need; B is a one-line follow-up.
 
 *Files: `src/ui/space_design_canvas.cpp`, `src/ui/selection_panel.cpp`, `src/ui/space_ledger.cpp`*
+
+### NR-1343 — Survey probe retired: an older save's probe is recalled on load, no version bump
+*decision taken on your behalf · raised 2026-12-06 · from Sprint 74, BL-1639 (retire survey probe), 2026-12-06*
+
+survey_phase keeps its save bytes (hidden 0, scanning 2, surveyed 3); 1 was the probe's in_transit. The body reader (world_save.cpp r_body) takes a stream's phase 1 as hidden (the probe is recalled, nothing revealed) and a probe mid-scan as mapped from orbit, kept at what it had revealed, so the player's mapping takes it over. Every stream this build writes is byte-for-byte what it wrote before, so world_save_version stays 110. A probe already finished keeps its body surveyed.
+
+**Why it matters.** A save with a probe in flight loses that probe and its fee without a word. The alternative is a v111 bump that refuses or converts older streams explicitly.
+
+- A) Keep it: a read-side normalisation, no bump (taken)
+- B) Bump to v111 and convert older streams in a versioned path
+
+> **Recommendation:** A. No probe can exist in a save this build writes, and the fee was spent when it was dispatched.
+
+*Files: `src/world/world_save.cpp`, `src/world/components.hpp`*
+
+### NR-1344 — The public exploration budget line buys nothing now
+*question · raised 2026-12-06 · from Sprint 74, BL-1639 (retire survey probe), 2026-12-06*
+
+NATIONS.md's public_exploration line was a state-funded survey: a claim named a body and the dispatch spent the credit. With the probe retired nothing buys a survey, so a paid earmark is clawed back the same tick. No claimant files one (the survey candidate retired with the probe, and it ran only for corporations, which are retired too). nation_ai still weights the line, and the nation budget panel still lists it.
+
+**Why it matters.** A line on the player's budget that can never spend reads as a broken control.
+
+- A) Retire the line: drop public_exploration from the budget's lines and the weight vector (a save-format and AI-weights change)
+- B) Repurpose it: the line funds the nation's Survey satellite launches and prospecting landings (new design, SPACE_ASSETS.md)
+- C) Leave it dormant until the space budget is designed
+
+> **Recommendation:** B if the space budget wants a home for survey spending; else A. C leaves a dead control on screen.
+
+*Files: `src/world/nation_step.cpp`, `src/world/nation_budget.hpp`, `src/world/nation_ai.cpp`, `docs/politics/NATIONS.md`*
 
 ---
 

@@ -17,7 +17,7 @@ struct military_capability_params; // recipe_registry.hpp (BL-1455: march_check'
 // The strategic AI never mutates the world directly: it emits corp_command
 // records that are applied at the tick boundary through apply_corp_command,
 // which dispatches to the *player-grade* validation seams (construct_building,
-// demolish_building, place_road, dispatch_survey, and the BL-079 component
+// demolish_building, place_road, and the BL-079 component
 // idioms for recipe/workforce/idle). No bypass, no cheats by construction.
 // The same record shape is the lockstep intent a networked player would send
 // (MULTIPLAYER_PRINCIPLES § Preserve now #2) and the contract an out-of-process
@@ -37,7 +37,7 @@ enum class corp_verb : uint8_t
     idle,          ///< building_component.decommissioned := true.
     resume,        ///< building_component.decommissioned := false.
     place_road,    ///< place_road(tile, side, tier) — a road is an edge (BL-1340).
-    survey,        ///< dispatch_survey(body) on behalf of the corp.
+    survey,        ///< RETIRED (BL-1639 (retire survey probe)): refused whole, rejected_invalid. Keeps its number.
     hire_unit,     ///< Raise a unit at a tile from the campaign roster (BL-324).
     // --- BL-293: the order book joins the seam (2026-08-07) ---
     // Appended AFTER hire_unit: the enum is serialised and append-only, and

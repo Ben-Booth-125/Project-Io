@@ -2064,7 +2064,6 @@ void rows_r5_live(std::uint32_t seed)
         ++live;
         day += 90;
         advance_orbits(w, 90.0);
-        advance_surveys(w, 90);
         w.current_day_tick = day;
         return run_settle_tick(w, reg, k_app_validation_ticks + (live - 1), day, /*spectating=*/false);
     };
@@ -2278,7 +2277,6 @@ seed_run run_seed(std::uint32_t seed, int quarters, const dial_override& ov)
         // can be read between quarters (its own loop numbers days from 1).
         const int day = qtr * k_econ_tick_days;
         advance_orbits(w, static_cast<double>(k_econ_tick_days));
-        advance_surveys(w, k_econ_tick_days);
         w.current_day_tick = day;
         const settle_tick_result res = run_settle_tick(w, reg, first + (qtr - 1), day, /*spectating=*/false);
         if (qtr <= 20)
@@ -2543,7 +2541,6 @@ age_run run_age(std::uint32_t seed, int years, const dial_override& ov)
         const double      per = 1.0 / std::min(40, quarters - static_cast<int>(d) * 40);
         const int day = qtr * k_econ_tick_days;
         advance_orbits(w, static_cast<double>(k_econ_tick_days));
-        advance_surveys(w, k_econ_tick_days);
         w.current_day_tick = day;
         const settle_tick_result res = run_settle_tick(w, reg, first + (qtr - 1), day, /*spectating=*/false);
         out.price_mean[d] += static_cast<double>(research_price_ppm(w, reg.research())) / 1.0e6 * per;
@@ -2793,7 +2790,6 @@ ai_run run_ai_age(std::uint32_t seed, int years, const dial_override& ov, const 
     {
         const int day = qtr * k_econ_tick_days;
         advance_orbits(w, static_cast<double>(k_econ_tick_days));
-        advance_surveys(w, k_econ_tick_days);
         w.current_day_tick = day;
         run_settle_tick(w, reg, first + (qtr - 1), day, /*spectating=*/true);
         for (const entity_id nid : nids)

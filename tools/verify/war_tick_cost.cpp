@@ -54,7 +54,6 @@ arm_result run_arm(world& w, const recipe_registry& reg, int first_step, int tic
         const int step = first_step + i;
         const int k = step - k_campaign_settle_ticks + 1;
         advance_orbits(w, static_cast<double>(k_days));
-        advance_surveys(w, k_days);
         w.current_day_tick = k * k_days;
         const auto t0 = std::chrono::steady_clock::now();
         (void)run_settle_tick(w, reg, step, k * k_days, /*spectating=*/false);

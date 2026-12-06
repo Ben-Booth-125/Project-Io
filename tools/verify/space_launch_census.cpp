@@ -189,7 +189,6 @@ seed_result run_seed(std::uint32_t seed, int last_year, bool quiet, bool stage_s
     for (int step = k_campaign_settle_ticks, k = 1; step <= last_tick; ++step, ++k)
     {
         advance_orbits(w, static_cast<double>(k_econ_tick_days));
-        advance_surveys(w, k_econ_tick_days);
         w.current_day_tick = k * k_econ_tick_days;
         (void)run_settle_tick(w, reg, step, k * k_econ_tick_days, /*spectating=*/false);
         for (const auto& [aid, a] : w.space_assets)
