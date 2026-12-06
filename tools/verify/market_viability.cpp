@@ -47,7 +47,7 @@
 //      G4's row. The share over ALL processors, build included, is printed
 //      beside it. (This denominator is the instrument's call, not the ruling's
 //      wording; it matches the 2026-10-04 reading's "~225 processors".)
-//      TARGET: pooled share running at the handoff >= 85% (Ben, 2026-10-08); G1b: input-starved (now or decommissioned after starving) <= 5% of built.
+//      TARGET: pooled share running at the handoff >= 83.7% (Ben, 2026-12-06, NR-1351; 85% from 2026-10-08); G1b: input-starved (now or decommissioned after starving) <= 5% of built.
 //   G2 field income per tick: the sum of `quarterly_return::income` over every
 //      corporation's return filed that tick, as WINDOW MEANS: play ticks 26-50
 //      over the 12 settle ticks. Pooled = sum / sum. TARGET: pooled >= 50%.
@@ -216,9 +216,15 @@ namespace {
 // Pooled over the seeds read (the 16 curated seeds by default). G1 raised 70% -> 85%
 // and G1b added by Ben, 2026-10-08 (sprint 50): running is not the whole question --
 // a plant idled for want of a buyer is the economy working; a STARVED plant is not.
-constexpr double k_target_g1_running_at_handoff = 0.85; ///< processors running at handoff
+// RE-PINNED (Ben, 2026-12-06, NR-1351, "Accept, re-pin", confirmed in the sprint 75 session):
+// BL-1745 (labour per province) keeps labour inside a province's border, and the pooled reading
+// fell G1 88.7 -> 83.7 and G1t50 85.2 -> 81.9 (bisected: after BL-1840 alone both passed). Ben
+// accepted the drop as the cost of the border, with no siting change; both floors are pinned to
+// the branch reading. Only these two moved. (--dump-labour on seeds 7/17/60: many of the idle
+// stand dark on Logistic Points rather than short of labour; see the 2026-12-06 report.)
+constexpr double k_target_g1_running_at_handoff = 0.837; ///< processors running at handoff (0.85 until 2026-12-06)
 constexpr double k_target_g1b_starved_max       = 0.05; ///< input-starved (now, or decommissioned after starving) / built, at handoff
-constexpr double k_target_g1_running_at_t50     = 0.84; ///< Ben 2026-11-04 (BL-1442): 84% at play tick 50, re-ruled from 85 (2026-10-08) — the reading moves about ±1 point with trajectory noise
+constexpr double k_target_g1_running_at_t50     = 0.819; ///< re-pinned from 0.84 (Ben, 2026-12-06, NR-1351, above). Before: Ben 2026-11-04 (BL-1442): 84% at play tick 50, re-ruled from 85 (2026-10-08) — the reading moves about ±1 point with trajectory noise
 constexpr double k_target_g2_income_ratio       = 0.50; ///< field income tick 50 / settle close
 constexpr double k_target_g3_firms_alive        = 0.70; ///< firms alive at tick 400 / at handoff
 constexpr int    k_g5_idle_window = 100; ///< G5: processors idled up to this play tick are followed
@@ -2250,7 +2256,7 @@ int main(int argc, char** argv)
             std::printf("\n");
         }
     }
-    std::printf("market_viability: G1 %.1f/85 G1t50 %.1f/84 G1b %.1f/5 G2 %.1f/50 G3 %.1f/70", pct(g1), pct(p50.share_run()), pct(g1b), pct(g2), pct(g3));
+    std::printf("market_viability: G1 %.1f/83.7 G1t50 %.1f/81.9G1b %.1f/5 G2 %.1f/50 G3 %.1f/70", pct(g1), pct(p50.share_run()), pct(g1b), pct(g2), pct(g3));
     // BL-1217 D5/D6 review: the ABSOLUTE counts behind the shares, so a share
     // that rises because the denominator fell reads as such. Running / built
     // processors at the handoff and at tick 50 (pooled), and the play 26-50

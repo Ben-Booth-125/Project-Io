@@ -2396,7 +2396,7 @@ market_viability, 16 seeds pooled. Main (f69142b00): G1 88.5, G1t50 84.3, G1b 1.
 
 > **Recommendation:** A, then re-read. A border-bound labour pool is only fair if siting knows about it. Before building, read the province labour rows on seeds 7, 17 and 60 to confirm the short provinces are where the idle processors stand.
 
-> **RESOLVED.** Ben, 2026-12-06, overturning his form answer A the same day: "Accept, re-pin" (option B - keep no crossing, accept the drop as the honest cost, re-pin G1 and G1t50). BL-1844 (siting reads province pool) cancelled; POPULATION.md now says the border's cost is accepted. The re-pin of market_viability's two floors (to 83.7 and 81.9) awaits Ben's direct confirmation in the sprint 75 session.
+> **RESOLVED.** Ben, 2026-12-06, overturning his form answer A the same day: "Accept, re-pin" (option B - keep no crossing, accept the drop as the honest cost, re-pin G1 and G1t50). BL-1844 (siting reads province pool) cancelled; POPULATION.md now says the border's cost is accepted. Ben confirmed the re-pin directly in the sprint 75 session ("Yes, re-pin both"): market_viability G1 0.85 -> 0.837, G1t50 0.84 -> 0.819, only those two.
 
 *Files: `src/world/economy_system.cpp`, `tools/verify/market_viability.cpp`*
 
