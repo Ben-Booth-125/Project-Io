@@ -169,6 +169,21 @@ Cuts v0.3.0 when the three land; v0.3.0 was judged reached on 2026-11-10 and nev
 
 Takes the open tail of sprints 65 (near space), 67 (launch fix) and 70 (space you can play); they close with it at the v0.4.0 cut.
 
+### Sprint 76 — The distributed economy (v0.5.0)
+*Open · opened 2026-12-06 · Claude (Ben, 2026-12-06: close sprint 75, open the distributed economy in the same session)*
+
+**Goal.** The economy distributes onto market centres instead of the capital: markets are founded and closed in play, a tile is served by the nearest centre of any nation by road, and Logistic Points become a credit bill on hauled quantity that depots, stations and ports cut - with no island stranded by geography.
+
+**Planned.**
+- BL-1841 (MARKETS_FOUND_AND_CLOSE)
+- BL-1845 (SEEDING_BRIDGES_ISLANDS)
+- BL-1842 (ROAD_TO_CENTRE)
+- BL-1843 (LP_COST_MODEL)
+
+Built on claude/sprint-75-economy-126487 after sprint 75 closed, unmerged.
+
+A world-mover sprint: market_viability, opening_parity, world_determinism, lp_pool_harness and haulage_measure read before and after; no re-pin without Ben.
+
 ## Where things stand
 
 | Sprint | Theme | State |
@@ -265,9 +280,10 @@ Takes the open tail of sprints 65 (near space), 67 (launch fix) and 70 (space yo
 | 70 | Space you can play | open: designed from Ben's space playtest; four layout and rule calls (NR-1281..1284) gate the UI items; the fix round (BL-1785..1791) runs ahead of it |
 | 73 | Military close (v0.3.0) | open: three items left; cuts v0.3.0 |
 | 74 | Near space close (v0.4.0) | open: the near-space tail of sprints 65, 67 and 70; cuts v0.4.0 |
+| 76 | The distributed economy (v0.5.0) | open: BL-1841 and BL-1845 unblocked; BL-1842 and BL-1843 wait on the Opens in LOGISTICS.md |
 
-**Next up.** SPRINT 75 CLOSED 2026-12-06 (branch claude/sprint-75-economy-126487, unmerged). SPRINT 76 (the distributed economy) opens next in the same session.
+**Next up.** SPRINT 75 CLOSED 2026-12-06 (branch claude/sprint-75-economy-126487, unmerged). SPRINT 76 (the distributed economy) OPEN 2026-12-06 on the same branch: BL-1841 and BL-1845 first; BL-1842 and BL-1843 wait on the LOGISTICS.md Opens.
 
 **The standing debt out of P1**, worth repeating here because it spans four items: nothing built in that sprint was ever *rendered*. The session ran in a container that cannot build the GUI, so every UI half is compile-clean and arithmetically checked and visually unseen, and no golden was blessed. For a sprint whose own method note is *build it, look at it, then rule*, that is the thing to fix first.
 
-*86 sprints archived cold; 6 open/gated in the hot store.*
+*86 sprints archived cold; 7 open/gated in the hot store.*
