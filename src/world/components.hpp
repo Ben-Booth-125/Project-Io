@@ -1999,6 +1999,14 @@ struct population_centre_component
     /// (world_save_version 82, a trailing section, only where non-zero); an older
     /// stream loads every carry at 0.
     float growth_carry = 0.0f;
+
+    /// BL-1840 (migration own nation monthly; Ben, 2026-12-06; POPULATION.md § Migration):
+    /// the share of one head (a thousand people) this centre's emigrant pool has accrued
+    /// and not yet sent, in billionths, always in [0, 1e9). Migration runs every month and
+    /// a small centre's month is under one head, so the fraction is carried rather than
+    /// floored away. Saved (world_save_version 111, a trailing section, only where
+    /// non-zero) and hashed only where non-zero; an older stream loads every carry at 0.
+    uint32_t migration_carry_ppb = 0;
 };
 
 /// Deployable unit stub. Faction AI and transport are deferred; the combat

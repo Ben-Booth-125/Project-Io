@@ -1802,17 +1802,18 @@ economy = {
     },
 
     -- BL-617 (population migration; docs/economy/POPULATION.md § Migration).
-    -- A deterministic per-tick flow moves heads from low- toward high-
-    -- attractiveness centres on each body, stance-gated between nations,
-    -- carrying qualification (brain drain). First-cut-then-tune (NR-600):
+    -- A deterministic monthly flow moves heads from low- toward high-
+    -- attractiveness centres of ONE nation on each body (BL-1840, Ben
+    -- 2026-12-06: no flow between nations, none from or to a stateless
+    -- centre, each donor carrying its share of a head). First-cut-then-tune (NR-600):
     -- the shape is the design, every number here is a dial. The loader
     -- REJECTS out-of-range values (permille outside [0,1000], wage_weight
     -- non-finite/negative, selectivity below 1) rather than clamping.
     migration = {
-        rate_permille         = 3.333333, -- share of a below-mean centre's heads seeking to move per tick (month; a quarter 10)
-        neutral_gate_permille = 250,  -- throttle between NEUTRAL nations (friendly 1000, hostile 0)
+        rate_permille         = 3.333333, -- share of a below-mean centre's heads seeking to move per month, the fraction of a head carried
+        neutral_gate_permille = 250,  -- UNREAD since BL-1840 (no flow crosses a border); kept for the loader
         wage_weight           = 0.06, -- credits -> attractiveness on the clearing-wage signal
-        qualified_selectivity = 1.5,  -- movers skew qualified: migrants carry min(1, origin_q x this)
+        qualified_selectivity = 1.5,  -- UNREAD since BL-1840 (qualification never moves); kept for the loader
     },
 
     -- BL-340/BL-365: background-industrial demand for the mid-chain processing

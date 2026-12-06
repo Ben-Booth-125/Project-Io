@@ -984,7 +984,20 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// days left in [0, days total]. Refused whole otherwise. v109 is a STRICT PREFIX of v110 and
 /// is read too (`k_world_save_version_pre_space_raises`), as a world with nothing under
 /// construction (v108 and older as well).
-inline constexpr uint32_t world_save_version = 110;
+/// **111 (Ben, 2026-12-06; BL-1840 (migration own nation monthly); POPULATION.md
+/// § Migration) - THE MIGRATION CARRY.** Appended last, after v110's raise queue, after a
+/// u32 count: every population centre whose `migration_carry_ppb` is non-zero, ascending
+/// id, as (id, u32 carry). Untrusted: ids strictly ascending, each a centre of the stream;
+/// the carry in [1, 1e9). Refused whole otherwise. v110 is a STRICT PREFIX of v111 and is
+/// read too (`k_world_save_version_pre_migration_carry`), as a world whose every carry is
+/// 0 (v109 and older as well).
+inline constexpr uint32_t world_save_version = 111;
+
+/// BL-1840: the first version carrying the migration carry section (see above).
+inline constexpr uint32_t k_world_save_version_migration_carry = 111;
+
+/// BL-1840: v110, a strict prefix of v111.
+inline constexpr uint32_t k_world_save_version_pre_migration_carry = k_world_save_version_migration_carry - 1;
 
 /// BL-1828: the first version carrying the space raise queue section (see above).
 inline constexpr uint32_t k_world_save_version_space_raises = 110;
@@ -1445,6 +1458,8 @@ inline constexpr bool world_stream_has_province_prospects(uint32_t v) { return v
 inline constexpr bool world_stream_has_design_labels(uint32_t v) { return v >= k_world_save_version_design_labels && !world_stream_is_space_line(v); }
 /// BL-1828: the space raise queue section.
 inline constexpr bool world_stream_has_space_raises(uint32_t v) { return v >= k_world_save_version_space_raises && !world_stream_is_space_line(v); }
+/// BL-1840: the migration carry section.
+inline constexpr bool world_stream_has_migration_carry(uint32_t v) { return v >= k_world_save_version_migration_carry && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1830,6 +1845,12 @@ void write_world_snapshot_pre_space_raises(const world& w, std::ostream& out);
 
 /// BL-1828: the v110 section's bytes (4 + 53 per hull under construction).
 std::size_t world_save_space_raises_section_bytes(const world& w);
+
+/// BL-1840, VERIFICATION ONLY: the v110 stream shape - no migration carry section.
+void write_world_snapshot_pre_migration_carry(const world& w, std::ostream& out);
+
+/// BL-1840: the v111 section's bytes (4 + 8 per centre with a non-zero carry).
+std::size_t world_save_migration_carry_section_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit

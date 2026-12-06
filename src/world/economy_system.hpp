@@ -769,39 +769,32 @@ struct migration_tick
 {
     int   moved           = 0;    ///< Heads (thousands) that changed centre this tick.
     int   flows           = 0;    ///< Donor→receiver pair flows that moved at least one head.
-    int   gated_closed    = 0;    ///< Pair flows zeroed by a hostile stance gate.
-    float qualified_moved = 0.0f; ///< Qualified heads (thousands) that crossed a nation border.
+    int   gated_closed    = 0;    ///< Always 0 since BL-1840: no flow crosses a border to gate.
+    float qualified_moved = 0.0f; ///< Always 0 since BL-1840: qualification never moves.
 };
 
-/// BL-617's per-tick migration resolution (docs/economy/POPULATION.md
+/// BL-617's migration resolution, run every month (BL-1840; docs/economy/POPULATION.md
 /// § Migration). Runs inside run_economy_step after the growth/decline pass;
 /// exported so a harness can drive it directly with a hand-built wage map.
 ///
-/// PER BODY: centres are snapshotted in ascending id, each with an
-/// attractiveness `habitability + wage_weight × clearing_wage(nation, body)`
-/// (the wage term is the allocation-weighted mean OFFERED wage the BL-614 wage
-/// pass actually granted labour at, per (nation, body); 0 where no labour
-/// cleared). Every centre below the body's mean attractiveness emits
-/// `pop × rate_permille / 1000` heads (integer, capped at pop − 1, so a centre
-/// never empties), split across the above-mean centres in proportion to their
-/// excess attractiveness — floor division; the remainder stays home.
+/// PER (BODY, NATION): migration stays inside the nation (Ben, 2026-12-06). A
+/// nation's centres on one body are snapshotted in ascending id, each with an
+/// attractiveness `habitability + wage_weight x clearing_wage(nation, body)` (the
+/// wage term is the allocation-weighted mean OFFERED wage the BL-614 wage pass
+/// granted labour at; 0 where no labour cleared). Every centre below the group's
+/// mean attractiveness adds `pop x rate_permille / 1000` heads to its emigrant pool,
+/// plus the share of a head it carried from last month (`migration_carry_ppb`);
+/// the whole heads leave (capped at pop - 1, so a centre never empties) and the
+/// fraction is carried. The heads split across the above-mean centres in proportion
+/// to their excess attractiveness by largest remainder, so every head that leaves
+/// arrives.
 ///
-/// BETWEEN NATIONS each pair flow is STANCE-GATED against the existing stance
-/// store (stance.hpp, read with NATION entity ids — nation stance rides the
-/// same tables; nothing declares nation rows yet, so live flows clear at the
-/// neutral throttle): hostile either direction closes the flow (×0), a
-/// friendship row opens it fully (×1000), otherwise the neutral permille
-/// applies. Same-nation moves are ungated. A flow with a stateless side is
-/// neutral-gated (no treaty is possible with nobody).
+/// No flow crosses a nation border, so there is no stance gate and no
+/// qualification moves (the qualified pool stays national). A stateless centre (no
+/// owner) neither sends nor receives; a razed one is ignored. `gated_closed` and
+/// `qualified_moved` therefore stay 0.
 ///
-/// BRAIN DRAIN: migrants carry `min(1, origin_q × qualified_selectivity)`
-/// qualification each. A cross-border flow debits the origin nation's ledger
-/// (fraction × centre-headcount) and credits the destination's, conserving
-/// qualified heads exactly (the debit is clamped to what the origin actually
-/// holds); each touched nation's `qualification` fraction is re-derived from
-/// its post-flow ledger. Same-nation moves touch no ledger.
-///
-/// Deterministic: sorted bodies, sorted centres, integer head arithmetic, all
+/// Deterministic: sorted groups, sorted centres, integer head arithmetic, all
 /// float accumulation in fixed order, no RNG anywhere.
 ///
 /// @param clearing_wage Per (nation, body): the allocation-weighted mean paid

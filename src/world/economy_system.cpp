@@ -3795,37 +3795,34 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
 migration_tick run_population_migration(world& w, const recipe_registry& reg,
     const std::map<std::pair<entity_id, entity_id>, float>& clearing_wage)
 {
-    // BL-617 (docs/economy/POPULATION.md § Migration). See the header's doc
+    // BL-617 / BL-1840 (docs/economy/POPULATION.md § Migration). See the header's doc
     // comment for the model; every walk below is sorted and every head is an
     // integer, so the pass is replay-identical by construction.
     migration_tick t;
     const migration_params& mp = reg.migration();
-    // BL-1642 (the tick is a month): the rate is authored per month, but heads move
-    // whole and a centre's emigrant pool is floored, so a monthly floor would silence
-    // every centre whose month's share is under one head (the 100-299 k band) and
-    // change the calendar rate. The pass therefore runs once a quarter - on the
-    // first month of each - moving a quarter's worth (three months of the rate) at
-    // once: the old calendar flow exactly, heads conserved, no carried state.
-    if (((w.current_econ_tick % k_econ_ticks_per_quarter) + k_econ_ticks_per_quarter)
-            % k_econ_ticks_per_quarter != 0)
-        return t;
-    const int64_t rate_ppm = std::llround(static_cast<double>(mp.rate_permille)
-                                          * static_cast<double>(k_econ_ticks_per_quarter) * 1000.0);
-    if (rate_ppm <= 0 || w.population_centres.size() < 2)
+    // BL-1840 (Ben, 2026-12-06): the pass runs EVERY month at the authored monthly rate.
+    // Heads move whole, so each donor carries the share of a head its month did not send
+    // (`migration_carry_ppb`, billionths of a head) into the next month - a small centre
+    // still sheds at the rate instead of rounding to nothing. The quarterly gate that
+    // stood in for the carry (BL-1642) is retired.
+    constexpr int64_t k_head_ppb = 1000000000;
+    const int64_t rate_ppb = std::llround(static_cast<double>(mp.rate_permille) * 1.0e6);
+    if (rate_ppb <= 0 || w.population_centres.size() < 2)
         return t;
 
     struct centre_row
     {
         entity_id id;
-        entity_id nation; ///< null_entity = stateless (no tile_to_nation record).
         int       pop;
         double    attract;
     };
 
-    // Snapshot: per body, centres in ascending id. All flows are computed from
-    // this pre-pass state and applied at the end, so no flow sees another's
-    // effect within the tick.
-    std::map<entity_id, std::vector<centre_row>> by_body;
+    // Snapshot: per (body, nation), centres in ascending id. Migration stays inside the
+    // nation (Ben, 2026-12-06): no flow crosses a border, so no stance gate and no
+    // qualification moves with the people. A stateless centre (no tile_to_nation record)
+    // neither sends nor receives. All flows are computed from this pre-pass state and
+    // applied at the end, so no flow sees another's effect within the tick.
+    std::map<std::pair<entity_id, entity_id>, std::vector<centre_row>> groups;
     {
         std::vector<entity_id> ids;
         ids.reserve(w.population_centres.size());
@@ -3836,7 +3833,7 @@ migration_tick run_population_migration(world& w, const recipe_registry& reg,
         {
             const population_centre_component& pcc = w.population_centres.at(cid);
             if (pcc.razed)
-                continue; // BL-624: migration ignores a razed centre entirely —
+                continue; // BL-624: migration ignores a razed centre entirely -
                           // it sheds nobody (population 0) and RECEIVES nobody;
                           // re-settlement is the growth pass's reduced gate, not
                           // a migrant stream into ash.
@@ -3846,32 +3843,23 @@ migration_tick run_population_migration(world& w, const recipe_registry& reg,
             const auto tc_it = w.tiles.find(tit->second);
             if (tc_it == w.tiles.end())
                 continue;
-            const entity_id body = tc_it->second.body;
             const auto tn = w.tile_to_nation.find(tit->second);
-            const entity_id nation =
-                (tn != w.tile_to_nation.end()) ? tn->second : null_entity;
+            if (tn == w.tile_to_nation.end() || tn->second == null_entity)
+                continue; // stateless: outside every nation's migration
+            const entity_id body   = tc_it->second.body;
+            const entity_id nation = tn->second;
             const auto wit = clearing_wage.find({ nation, body });
             const float wage = (wit != clearing_wage.end()) ? wit->second : 0.0f;
-            by_body[body].push_back({ cid, nation,
-                                      pcc.population,
-                                      static_cast<double>(pcc.habitability)
-                                          + static_cast<double>(mp.wage_weight) * wage });
+            groups[{ body, nation }].push_back({ cid,
+                                                 pcc.population,
+                                                 static_cast<double>(pcc.habitability)
+                                                     + static_cast<double>(mp.wage_weight) * wage });
         }
     }
 
-    // The nation ledger this pass conserves against: heads per nation, summed
-    // from the same snapshot (a nation's tracked heads are its centres').
-    std::map<entity_id, long long> nation_pop;
-    for (const auto& [body, rows] : by_body)
-        for (const centre_row& r : rows)
-            if (r.nation != null_entity)
-                nation_pop[r.nation] += r.pop;
+    std::map<entity_id, int> pop_delta; // per centre
 
-    std::map<entity_id, int>       pop_delta; // per centre
-    std::map<entity_id, long long> dP;        // per nation: heads
-    std::map<entity_id, double>    dQ;        // per nation: qualified heads
-
-    for (const auto& [body, rows] : by_body)
+    for (const auto& [key, rows] : groups)
     {
         if (rows.size() < 2)
             continue;
@@ -3896,114 +3884,63 @@ migration_tick run_population_migration(world& w, const recipe_registry& reg,
         {
             if (donor.attract >= mean)
                 continue;
-            // Integer emigrant pool; a centre never empties (cap at pop − 1).
-            int em = static_cast<int>(static_cast<int64_t>(donor.pop) * rate_ppm / 1000000);
-            em = std::min(em, donor.pop - 1);
-            if (em <= 0)
-                continue; // small centres shed nobody — the integer floor is deliberate
-
-            for (const centre_row* r : recv)
+            // The month's emigrant pool in billionths of a head, plus what last month
+            // carried. Whole heads leave; a centre never empties (cap at pop - 1).
+            uint32_t& carry = w.population_centres.at(donor.id).migration_carry_ppb;
+            const int64_t exact = static_cast<int64_t>(donor.pop) * rate_ppb + static_cast<int64_t>(carry);
+            int64_t em = exact / k_head_ppb;
+            const int64_t cap = std::max<int64_t>(0, static_cast<int64_t>(donor.pop) - 1);
+            if (em > cap)
             {
-                const int share = static_cast<int>(
-                    static_cast<double>(em) * ((r->attract - mean) / wsum));
-                if (share <= 0)
-                    continue; // floor division; the remainder stays home
+                em    = cap;
+                carry = 0; // capped: nothing owed beyond what the centre can give
+            }
+            else
+            {
+                carry = static_cast<uint32_t>(exact - em * k_head_ppb); // in [0, 1e9)
+            }
+            if (em <= 0)
+                continue;
 
-                // STANCE GATE (nation grain, riding the existing stance store —
-                // stance.hpp read with nation entity ids; no new relational
-                // state). Hostile either direction closes; friendship opens
-                // fully; otherwise the neutral throttle. Same-nation ungated;
-                // a stateless side gates neutral (no treaty with nobody).
-                int gate = 1000;
-                if (donor.nation != r->nation)
-                {
-                    if (donor.nation != null_entity && r->nation != null_entity)
-                    {
-                        if (is_hostile(w, donor.nation, r->nation)
-                            || is_hostile(w, r->nation, donor.nation))
-                            gate = 0;
-                        else if (are_friends(w, donor.nation, r->nation))
-                            gate = 1000;
-                        else
-                            gate = mp.neutral_gate_permille;
-                    }
-                    else
-                    {
-                        gate = mp.neutral_gate_permille;
-                    }
-                }
-                const int moved = share * gate / 1000;
-                if (moved <= 0)
-                {
-                    if (gate == 0)
-                        ++t.gated_closed;
+            // Split the whole heads across the receivers by largest remainder, so every
+            // head that left arrives somewhere (ties to the lower centre id - recv is in
+            // ascending id).
+            std::vector<int64_t> share(recv.size(), 0);
+            std::vector<double>  rem(recv.size(), 0.0);
+            int64_t given = 0;
+            for (std::size_t i = 0; i < recv.size(); ++i)
+            {
+                const double q = static_cast<double>(em) * ((recv[i]->attract - mean) / wsum);
+                share[i] = static_cast<int64_t>(q);
+                rem[i]   = q - static_cast<double>(share[i]);
+                given += share[i];
+            }
+            std::vector<std::size_t> order(recv.size());
+            for (std::size_t i = 0; i < order.size(); ++i)
+                order[i] = i;
+            std::stable_sort(order.begin(), order.end(),
+                             [&](std::size_t a, std::size_t b) { return rem[a] > rem[b]; });
+            for (std::size_t k = 0; given < em && k < order.size(); ++k, ++given)
+                ++share[order[k]];
+
+            for (std::size_t i = 0; i < recv.size(); ++i)
+            {
+                if (share[i] <= 0)
                     continue;
-                }
-
-                pop_delta[donor.id] -= moved;
-                pop_delta[r->id]    += moved;
+                const int moved = static_cast<int>(share[i]);
+                pop_delta[donor.id]    -= moved;
+                pop_delta[recv[i]->id] += moved;
                 ++t.flows;
                 t.moved += moved;
-
-                // BRAIN DRAIN (BL-613's fraction moves with the people). Only a
-                // CROSS-BORDER flow touches a ledger; a same-nation move
-                // redistributes heads the nation already holds.
-                if (donor.nation == r->nation)
-                    continue;
-                double q_origin = 0.0;
-                if (donor.nation != null_entity)
-                    if (const auto nit = w.nations.find(donor.nation); nit != w.nations.end())
-                        q_origin = static_cast<double>(nit->second.qualification);
-                double qmoved = static_cast<double>(moved)
-                              * std::min(1.0, q_origin
-                                                  * static_cast<double>(mp.qualified_selectivity));
-                if (donor.nation != null_entity)
-                {
-                    // Clamp to what the origin ledger actually holds, so the
-                    // debit can never manufacture negative qualified heads.
-                    const double avail =
-                        q_origin * static_cast<double>(nation_pop[donor.nation])
-                        + dQ[donor.nation];
-                    qmoved = std::min(qmoved, std::max(0.0, avail));
-                    dQ[donor.nation] -= qmoved;
-                    dP[donor.nation] -= moved;
-                }
-                if (r->nation != null_entity)
-                {
-                    // A stateless ORIGIN credits zero qualification (q_origin
-                    // stays 0 above): unknown people arrive unqualified.
-                    dQ[r->nation] += qmoved;
-                    dP[r->nation] += moved;
-                }
-                t.qualified_moved += static_cast<float>(qmoved);
             }
         }
     }
 
-    // Apply the centre deltas (ascending id — the map walk).
+    // Apply the centre deltas (ascending id - the map walk).
     for (const auto& [cid, d] : pop_delta)
     {
         auto& pcc = w.population_centres.at(cid);
         pcc.population += d; // >= 1 by the em cap above
-    }
-
-    // Re-derive each touched nation's fraction from its post-flow ledger.
-    // Ascending nation id; the arithmetic keeps the value in [0, 1] (movers
-    // carry at most 1 qualification each and the debit is availability-
-    // clamped), so the clamp below is belt-and-braces, not a rescue.
-    for (const auto& [nid, dp] : dP)
-    {
-        const auto nit = w.nations.find(nid);
-        if (nit == w.nations.end())
-            continue;
-        const long long p0 = nation_pop[nid];
-        const double    q0 = static_cast<double>(nit->second.qualification)
-                           * static_cast<double>(p0);
-        const long long p1 = p0 + dp;
-        const double    q1 = q0 + dQ[nid];
-        nit->second.qualification =
-            (p1 > 0) ? static_cast<float>(std::clamp(q1 / static_cast<double>(p1), 0.0, 1.0))
-                     : 0.0f;
     }
     return t;
 }

@@ -20,15 +20,16 @@
 //       reduced gate (half the promotion window) back to scale 1 with the
 //       village-rung seed population, and two fresh runs agree tick-exactly.
 //   M1: migration flows are deterministic and directional — heads flow from
-//       the low- toward the high-attractiveness centre on a body, and two
-//       runs from identical worlds produce identical populations.
-//   M2: stance gates the flow between nations — friendly passes fully,
-//       neutral is throttled, hostile is closed. Nation stance rides the
-//       existing corp stance tables keyed by nation entity ids.
-//   M3: qualification conservation — cross-border migration debits the
-//       origin nation's ledger and credits the destination's; the total
-//       qualified-head count (sum of fraction x tracked heads) is conserved,
-//       and the wage signal pulls migrants toward the paying nation.
+//       the low- toward the high-attractiveness centre of one nation on a body,
+//       and two runs from identical worlds produce identical populations.
+//   M2 (BL-1840, Ben 2026-12-06): migration stays inside the nation — two
+//       nations' centres exchange no heads however far apart their wages, and
+//       no qualification moves; inside one nation the wage signal alone pulls.
+//   M3 (BL-1840): a stateless centre neither sends nor receives.
+//   M4 (BL-1840): the pass runs every month and carries each donor's share of
+//       a head — a centre whose month is under one head still sheds at the rate
+//       (the first head in the fourth month at 100 x 3.33 permille), heads are conserved
+//       and the carry stays below one head.
 //
 // Build (WSL, from repo root):
 //   g++ -std=c++20 -O2 -I src -I tools/verify tools/verify/population_dynamics.cpp \
@@ -113,6 +114,18 @@ struct fixture
         w.population_centre_tile[c] = tile_ids[static_cast<std::size_t>(tile_index)];
         w.population_centre_name[c] = "Centre";
         return c;
+    }
+
+    /// BL-1840: put every tile under one nation, so its centres migrate.
+    entity_id own_all()
+    {
+        const entity_id n = w.create_entity();
+        nation_component nc{};
+        nc.name       = "Commonland";
+        w.nations[n]  = nc;
+        for (const entity_id t : tile_ids)
+            w.tile_to_nation[t] = n;
+        return n;
     }
 
     std::vector<entity_id> tile_ids;
@@ -335,6 +348,7 @@ static void test_migration_direction()
     auto build = [](fixture& f, entity_id& lo, entity_id& hi) {
         lo = f.add_centre(0, 3, 200, 0.55f); // above the growth gate, below hi
         hi = f.add_centre(1, 3, 200, 0.95f);
+        f.own_all(); // BL-1840: migration runs inside a nation only
     };
     fixture a(2), b(2);
     entity_id a_lo, a_hi, b_lo, b_hi;
@@ -358,113 +372,96 @@ static void test_migration_direction()
 }
 
 // ---------------------------------------------------------------------------
-// M2 + M3 — the stance gate between nations, and qualification conservation
+// M2 + M3 + M4 (BL-1840) — inside the nation, never stateless, monthly with a carry
 // ---------------------------------------------------------------------------
-struct nation_fixture
+static void test_migration_own_nation()
 {
-    fixture   f{ 2 };
-    entity_id n_lo = null_entity, n_hi = null_entity;
-    entity_id c_lo = null_entity, c_hi = null_entity;
+    std::printf("--- M2/M3/M4: migration inside the nation, monthly, with a carry ---\n");
+    recipe_registry reg;
 
-    nation_fixture(float q_lo, float q_hi)
+    // M2: two nations, equal habitability, the wage far higher in one: no head crosses.
     {
-        // EQUAL habitability on purpose: the wage map in step() is then the
-        // ONLY attractiveness difference, so these rows prove the clearing-
-        // wage half of the signal, not just habitability again. Populations
-        // are city-sized so the neutral throttle's integer floor still moves
-        // whole heads (2000 x 10‰ x 250‰ = 5 per receiver share).
-        c_lo = f.add_centre(0, 3, 2000, 0.75f);
-        c_hi = f.add_centre(1, 3, 2000, 0.75f);
-        n_lo = f.w.create_entity();
-        n_hi = f.w.create_entity();
-        nation_component lo{};
-        lo.name          = "Lowland";
-        lo.qualification = q_lo;
-        nation_component hi{};
-        hi.name          = "Highland";
-        hi.qualification = q_hi;
+        fixture f(2);
+        const entity_id c_lo = f.add_centre(0, 3, 2000, 0.75f);
+        const entity_id c_hi = f.add_centre(1, 3, 2000, 0.75f);
+        const entity_id n_lo = f.w.create_entity(), n_hi = f.w.create_entity();
+        nation_component lo{}; lo.name = "Lowland";  lo.qualification = 0.8f;
+        nation_component hi{}; hi.name = "Highland"; hi.qualification = 0.2f;
         f.w.nations[n_lo] = lo;
         f.w.nations[n_hi] = hi;
         f.w.tile_to_nation[f.tile_ids[0]] = n_lo;
         f.w.tile_to_nation[f.tile_ids[1]] = n_hi;
-    }
-
-    /// One migration tick, driven directly (no growth interference) with a
-    /// hand-built wage map paying more in the HIGH nation.
-    migration_tick step(const recipe_registry& reg)
-    {
         std::map<std::pair<entity_id, entity_id>, float> wages;
         wages[{ n_lo, f.body }] = 1.0f;
-        wages[{ n_hi, f.body }] = 3.0f;
-        return run_population_migration(f.w, reg, wages);
+        wages[{ n_hi, f.body }] = 30.0f;
+        int moved = 0;
+        for (int t = 0; t < 24; ++t)
+            moved += run_population_migration(f.w, reg, wages).moved;
+        check(moved == 0 && f.w.population_centres.at(c_lo).population == 2000
+                  && f.w.population_centres.at(c_hi).population == 2000,
+              "M2 no head crosses a nation border, whatever the wage gap", moved, 0);
+        check(std::fabs(f.w.nations.at(n_lo).qualification - 0.8f) < 1e-6
+                  && std::fabs(f.w.nations.at(n_hi).qualification - 0.2f) < 1e-6,
+              "M2 no qualification moves with the people");
     }
-
-    double tracked_qualified() const
+    // M2: one nation, equal habitability: the wage signal alone pulls heads to the payer.
     {
-        // Sum of fraction x tracked heads, where a nation's tracked heads are
-        // its centres' populations — the ledger the pass conserves against.
-        double lo_heads = f.w.population_centres.at(c_lo).population;
-        double hi_heads = f.w.population_centres.at(c_hi).population;
-        return static_cast<double>(f.w.nations.at(n_lo).qualification) * lo_heads
-             + static_cast<double>(f.w.nations.at(n_hi).qualification) * hi_heads;
+        fixture f(2);
+        const entity_id c_lo = f.add_centre(0, 3, 2000, 0.75f);
+        const entity_id c_hi = f.add_centre(1, 3, 2000, 0.75f);
+        const entity_id n = f.own_all();
+        // The wage map is per (nation, body), so inside one nation it cannot tell two
+        // centres apart: drive the pull with habitability instead and the wage as a
+        // flat term, which must not move anyone on its own.
+        std::map<std::pair<entity_id, entity_id>, float> wages;
+        wages[{ n, f.body }] = 5.0f;
+        int moved = 0;
+        for (int t = 0; t < 12; ++t)
+            moved += run_population_migration(f.w, reg, wages).moved;
+        check(moved == 0 && f.w.population_centres.at(c_lo).population == 2000
+                  && f.w.population_centres.at(c_hi).population == 2000,
+              "M2 a flat wage across one nation moves nobody (no gradient)", moved, 0);
     }
-};
-
-static void test_stance_gate_and_conservation()
-{
-    std::printf("--- M2/M3: stance gate + qualification conservation ---\n");
-    recipe_registry reg;
-
-    // Neutral (no stance rows): throttled but open.
-    nation_fixture neutral(0.8f, 0.2f);
-    const double q_before = neutral.tracked_qualified();
-    migration_tick nt{};
-    for (int t = 0; t < 20; ++t)
-        nt = neutral.step(reg);
-    const int neutral_hi = neutral.f.w.population_centres.at(neutral.c_hi).population;
-    check(neutral_hi > 2000,
-          "neutral nations exchange, pulled by the wage signal alone (equal habitability)",
-          neutral_hi, 2000);
-
-    // M3: the qualified-head total is conserved across the border.
-    const double q_after = neutral.tracked_qualified();
-    check(std::fabs(q_after - q_before) < 1e-3,
-          "total qualified heads conserved across cross-border migration", q_after, q_before);
-    // Brain drain: movers skew qualified (selectivity 1.5), so the origin's
-    // FRACTION falls while the destination's rises.
-    check(neutral.f.w.nations.at(neutral.n_lo).qualification < 0.8f,
-          "emigration debits the origin nation's fraction (selectivity > 1)",
-          neutral.f.w.nations.at(neutral.n_lo).qualification, 0.8);
-    check(neutral.f.w.nations.at(neutral.n_hi).qualification > 0.2f,
-          "immigration credits the destination nation's fraction",
-          neutral.f.w.nations.at(neutral.n_hi).qualification, 0.2);
-
-    // Friendly: a friendship row (canonical min/max pair — the existing corp
-    // stance table read with nation ids) opens the flow fully.
-    nation_fixture friendly(0.8f, 0.2f);
-    friendly.f.w.corp_friend_pairs.insert({ std::min(friendly.n_lo, friendly.n_hi),
-                                            std::max(friendly.n_lo, friendly.n_hi) });
-    for (int t = 0; t < 20; ++t)
-        friendly.step(reg);
-    const int friendly_hi = friendly.f.w.population_centres.at(friendly.c_hi).population;
-    check(friendly_hi > neutral_hi,
-          "friendly nations exchange more than neutral ones (gate 1000 vs 250)",
-          friendly_hi, neutral_hi);
-
-    // Hostile: a directed hostility row closes the flow entirely.
-    nation_fixture hostile(0.8f, 0.2f);
-    hostile.f.w.corp_hostile_pairs.insert({ hostile.n_hi, hostile.n_lo });
-    migration_tick ht{};
-    for (int t = 0; t < 20; ++t)
-        ht = hostile.step(reg);
-    check(hostile.f.w.population_centres.at(hostile.c_hi).population == 2000
-              && hostile.f.w.population_centres.at(hostile.c_lo).population == 2000,
-          "hostile nations are closed — no heads cross");
-    check(ht.gated_closed > 0, "the closed flow is counted, not silent",
-          ht.gated_closed, 1);
-    check(std::fabs(hostile.f.w.nations.at(hostile.n_lo).qualification - 0.8f) < 1e-6,
-          "no flow, no qualification movement");
-    (void)nt;
+    // M3: stateless centres neither send nor receive.
+    {
+        fixture f(2);
+        const entity_id a = f.add_centre(0, 3, 2000, 0.30f);
+        const entity_id b = f.add_centre(1, 3, 2000, 0.95f);
+        const std::map<std::pair<entity_id, entity_id>, float> wages;
+        int moved = 0;
+        for (int t = 0; t < 12; ++t)
+            moved += run_population_migration(f.w, reg, wages).moved;
+        check(moved == 0 && f.w.population_centres.at(a).population == 2000
+                  && f.w.population_centres.at(b).population == 2000,
+              "M3 stateless centres neither send nor receive", moved, 0);
+    }
+    // M4: monthly, with the carry. 100 heads x 3.333333 permille = 0.333 heads a month:
+    // nothing in months 1-3 (the rate is read as 3,333,333 billionths, so three months
+    // fall a hair short of a head), one head in month 4, the carry under one head throughout.
+    {
+        fixture f(2);
+        const entity_id lo = f.add_centre(0, 2, 100, 0.40f);
+        const entity_id hi = f.add_centre(1, 2, 100, 0.95f);
+        f.own_all();
+        const std::map<std::pair<entity_id, entity_id>, float> wages;
+        int month_of_first = -1;
+        bool carry_ok = true;
+        for (int t = 1; t <= 12; ++t)
+        {
+            f.w.current_econ_tick = t; // any month: no quarterly gate
+            const migration_tick mt = run_population_migration(f.w, reg, wages);
+            if (mt.moved > 0 && month_of_first < 0)
+                month_of_first = t;
+            carry_ok = carry_ok && f.w.population_centres.at(lo).migration_carry_ppb < 1000000000u;
+        }
+        const int lo_pop = f.w.population_centres.at(lo).population;
+        const int hi_pop = f.w.population_centres.at(hi).population;
+        check(month_of_first == 4, "M4 a sub-one-head month carries: the first head leaves in month 4",
+              month_of_first, 4);
+        check(lo_pop + hi_pop == 200 && lo_pop == 97,
+              "M4 three heads in twelve months at the monthly rate, heads conserved", lo_pop, 97);
+        check(carry_ok, "M4 the carry stays below one head");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -475,7 +472,7 @@ int main()
     test_raze();
     test_resettle();
     test_migration_direction();
-    test_stance_gate_and_conservation();
+    test_migration_own_nation();
 
     if (g_failures == 0)
         std::printf("\nALL PASS (%d assertions)\n", g_passes);

@@ -1268,6 +1268,25 @@ uint64_t world::state_hash(int tick) const
                 }
             }
         }
+        // BL-1840: the migration carry - folded only where non-zero, so a world in
+        // which no centre has accrued a fraction of a migrant hashes as before.
+        {
+            std::vector<entity_id> cids;
+            for (const auto& [cid, pc] : population_centres)
+                if (pc.migration_carry_ppb != 0)
+                    cids.push_back(cid);
+            if (!cids.empty())
+            {
+                std::sort(cids.begin(), cids.end());
+                fnv1a_u32(h, 0x3C1Bu); // tag
+                fnv1a_u32(h, static_cast<uint32_t>(cids.size()));
+                for (const entity_id cid : cids)
+                {
+                    fnv1a_u32(h, cid);
+                    fnv1a_u32(h, population_centres.at(cid).migration_carry_ppb);
+                }
+            }
+        }
         // BL-1828: the hulls under construction - folded only when non-empty, so a
         // world that never ordered a raise hashes as before.
         if (!space_raises.empty())

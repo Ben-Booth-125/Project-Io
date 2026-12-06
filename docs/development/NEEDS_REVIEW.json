@@ -3029,6 +3029,29 @@
     "tools/verify/lp_pool_harness.cpp"
    ],
    "resolution": null
+  },
+  {
+   "id": "NR-1322",
+   "title": "Monthly in-nation migration: heads split by largest remainder, and two dials left unread",
+   "raised": "2026-12-06",
+   "kind": "decision-taken",
+   "status": "open",
+   "source": "Sprint 75, BL-1840 (migration own nation monthly), 2026-12-06",
+   "what": "Migration now runs every month, inside each nation, with a per-centre carry. The carry is saved in a new trailing section, save v111 (reserved in save_version_reservations.jsonl). Three calls I took: (1) A donor's whole heads are split across receivers by largest remainder, so every head that leaves arrives somewhere. The old floor-per-receiver kept the remainder home, and a monthly pass would silence most flows that way. (2) The carry holds only the donor's fraction of a head. It is dropped when the pop-1 cap binds, and kept unchanged in a month the centre is not a donor. (3) The stance-gate and brain-drain dials (neutral_gate_permille, qualified_selectivity) are now unread. They stay in recipe_registry.hpp and the Lua loader, marked UNREAD in economy.lua, because this sprint may not stage recipe_registry.hpp.",
+   "why_it_matters": "(1) changes how many heads move compared with a straight monthly port of the old arithmetic. (3) leaves two dead dials until someone removes them. Sprint 74 is also near the save format: v111 is reserved, but a merge must check that nothing else took 111.",
+   "options": [],
+   "recommendation": "Keep (1) and (2). Remove the two dials in a later pass that may touch recipe_registry.hpp.",
+   "files": [
+    "src/world/economy_system.cpp",
+    "src/world/components.hpp",
+    "src/world/world_save.cpp",
+    "src/world/world_save.hpp",
+    "src/world/world.cpp",
+    "scripts/economy.lua",
+    "tools/verify/population_dynamics.cpp",
+    "tools/verify/save_roundtrip.cpp"
+   ],
+   "resolution": null
   }
  ]
 }
