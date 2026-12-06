@@ -620,6 +620,11 @@ struct lp_seed_report
     /// islands so bridged (a home port, where none was connected, plus an island port).
     int   ports_placed    = 0;
     int   islands_bridged = 0;
+    /// BL-1845 (LOGISTICS.md § What generation must provide, "No consumer is stranded by
+    /// geography"): of `islands_bridged`, the stepping stones - the nation's own ground
+    /// holding no consumer, bridged only because a consumer's island lies past a port's
+    /// reach from home and within it from there.
+    int   islands_hopped  = 0;
     /// The port link (Ben, 2026-10-25): road crossings laid to join each link's ports to
     /// the network on their own coasts, and a linked island's stray fragments to its port.
     int   link_crossings  = 0;

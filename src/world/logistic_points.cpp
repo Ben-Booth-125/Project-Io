@@ -2309,7 +2309,9 @@ lp_seed_report seed_logistics_sources(world& w)
             (void)d;
             if (tries++ >= k_link_tries)
                 break;
-            if (link_road(nation, t, target))
+            // A stepping stone (BL-1845) has no target: its port joins nothing on land
+            // yet, and the next hop's home port is roaded to it (`ground_port`).
+            if (target == null_entity || link_road(nation, t, target))
             {
                 land = t;
                 break;
@@ -2323,6 +2325,123 @@ lp_seed_report seed_logistics_sources(world& w)
             ground_port.emplace(t, land);
         ++rep.islands_bridged;
         return true;
+    };
+    // THE HOP (BL-1845; Ben, 2026-12-06, NR-1349: "No consumer is stranded by geography").
+    // An island past a port's full reach from every home shore may still be within it of
+    // the nation's OTHER ground - an islet holding no consumer, so nothing bridged it. The
+    // islets are stepping stones: the fewest-hop chain of the nation's own cut-off ground
+    // from @p island to a shore the bridge could use as home is found (breadth first, the
+    // islets in ascending least-tile order), and each stone is bridged from the home side
+    // outward by the ordinary bridge, its port a real port laned at both ends. The caller
+    // then bridges @p island from the last stone. False, laying nothing, when no such chain
+    // of ports within reach exists; false too when a stone's own bridge fails, the stones
+    // bridged before it standing (as a failed bridge's home port does), for a retry to use.
+    constexpr int k_hop_depth = 8; // stepping stones on one chain, a bound
+    const auto hop = [&](entity_id nation, entity_id body, entity_id ct,
+                         const std::set<entity_id>& island, entity_id owner) -> bool {
+        const auto nit = w.nations.find(nation);
+        if (nit == w.nations.end())
+            return false;
+        std::set<entity_id> homeland = region_of(nation, body, ct);
+        if (const auto bg = bridged_ground.find({nation, body}); bg != bridged_ground.end())
+            homeland.insert(bg->second.begin(), bg->second.end());
+        // The nation's other ground on this body, in islets (ascending least tile).
+        std::vector<entity_id> own;
+        for (const entity_id t : nit->second.tiles)
+        {
+            const auto tit = w.tiles.find(t);
+            if (tit == w.tiles.end() || tit->second.body != body || is_water(tit->second.substrate)
+                || host_nation(w, t) != nation || homeland.count(t) != 0 || island.count(t) != 0)
+                continue;
+            own.push_back(t);
+        }
+        std::sort(own.begin(), own.end());
+        std::vector<std::set<entity_id>> stones;
+        std::map<entity_id, int> stone_of;
+        for (const entity_id t : own)
+        {
+            if (stone_of.count(t) != 0)
+                continue;
+            std::set<entity_id> f = flood_own(nation, body, t);
+            const int k = static_cast<int>(stones.size());
+            for (const entity_id u : f)
+                stone_of.emplace(u, k);
+            stones.push_back(std::move(f));
+        }
+        const auto shore_of = [&](const std::set<entity_id>& g) {
+            std::vector<entity_id> s;
+            for (const entity_id t : g)
+                if (coastal(t) && placeable(t, nation))
+                    s.push_back(t);
+            return s;
+        };
+        // Breadth first from the island (node -1); a node reaches home when a home shore
+        // tile a port may stand on lies within full sea reach of its own shore.
+        std::vector<int> parent(stones.size(), -2), depth(stones.size(), 0);
+        std::vector<int> q{-1};
+        int found = -2; // the stone whose shore reaches home
+        for (std::size_t head = 0; head < q.size() && found == -2; ++head)
+        {
+            const int cur = q[head];
+            const int cur_depth = cur < 0 ? 0 : depth[static_cast<std::size_t>(cur)];
+            const std::vector<entity_id> s = shore_of(cur < 0 ? island : stones[static_cast<std::size_t>(cur)]);
+            if (s.empty())
+                continue;
+            const auto f = water_field(body, s);
+            const auto in_reach = [&](entity_id t) {
+                const auto it = f.find(t);
+                return it != f.end() && it->second > 0.0f && lp_full_strength(lp_network::sea, it->second);
+            };
+            if (cur >= 0)
+                for (const entity_id t : homeland)
+                    if (in_reach(t) && coastal(t) && placeable(t, nation))
+                    {
+                        found = cur;
+                        break;
+                    }
+            if (found != -2 || cur_depth >= k_hop_depth)
+                continue;
+            // The stones within reach, ascending index: deterministic.
+            std::set<int> next;
+            for (const auto& [t, d] : f)
+            {
+                (void)d;
+                const auto so = stone_of.find(t);
+                if (so != stone_of.end() && parent[static_cast<std::size_t>(so->second)] == -2 && in_reach(t)
+                    && placeable(t, nation))
+                    next.insert(so->second);
+            }
+            for (const int k : next)
+            {
+                parent[static_cast<std::size_t>(k)] = cur;
+                depth[static_cast<std::size_t>(k)]  = cur_depth + 1;
+                q.push_back(k);
+            }
+        }
+        if (found < 0)
+            return false;
+        // Bridge home side first: `found`, then each stone back toward the island.
+        for (int k = found; k >= 0; k = parent[static_cast<std::size_t>(k)])
+        {
+            const std::set<entity_id>& stone = stones[static_cast<std::size_t>(k)];
+            const auto key = std::make_tuple(nation, body, *stone.begin());
+            if (bridged.count(key) != 0)
+                continue;
+            if (!bridge(nation, body, ct, stone, null_entity, owner))
+                return false;
+            bridged.insert(key);
+            bridged_ground[{nation, body}].insert(stone.begin(), stone.end());
+            ++rep.islands_hopped;
+        }
+        return true;
+    };
+    // A bridge, and failing that the stepping stones to one and the bridge again.
+    const auto bridge_or_hop = [&](entity_id nation, entity_id body, entity_id ct,
+                                   const std::set<entity_id>& island, entity_id target,
+                                   entity_id owner) -> bool {
+        if (bridge(nation, body, ct, island, target, owner))
+            return true;
+        return hop(nation, body, ct, island, owner) && bridge(nation, body, ct, island, target, owner);
     };
     // A consumer on linked ground that the chain still misses stands on a road fragment the
     // island port's road does not reach: join it to the port's network, then lay the chain.
@@ -2432,7 +2551,7 @@ lp_seed_report seed_logistics_sources(world& w)
                 continue;
             const std::set<entity_id> island = flood_own(nation, body, centre);
             const auto key = std::make_tuple(nation, body, *island.begin());
-            if (bridged.count(key) == 0 && bridge(nation, body, ct, island, centre, owner))
+            if (bridged.count(key) == 0 && bridge_or_hop(nation, body, ct, island, centre, owner))
             {
                 bridged.insert(key);
                 bridged_ground[{nation, body}].insert(island.begin(), island.end());
@@ -2488,7 +2607,7 @@ lp_seed_report seed_logistics_sources(world& w)
         {
             const std::set<entity_id> island = flood_own(nation, body, b.tile); // holds b.tile
             const auto key = std::make_tuple(nation, body, *island.begin());
-            if (bridged.count(key) == 0 && bridge(nation, body, ct, island, b.tile, owner))
+            if (bridged.count(key) == 0 && bridge_or_hop(nation, body, ct, island, b.tile, owner))
             {
                 bridged.insert(key);
                 bridged_ground[{nation, body}].insert(island.begin(), island.end());
@@ -2554,7 +2673,7 @@ lp_seed_report seed_logistics_sources(world& w)
             {
                 const std::set<entity_id> island = flood_own(nation, body, tile);
                 const auto key = std::make_tuple(nation, body, *island.begin());
-                if (bridged.count(key) == 0 && bridge(nation, body, ct, island, tile, owner))
+                if (bridged.count(key) == 0 && bridge_or_hop(nation, body, ct, island, tile, owner))
                 {
                     bridged.insert(key);
                     bridged_ground[{nation, body}].insert(island.begin(), island.end());
@@ -2887,13 +3006,13 @@ void print_lp_seed_report(const lp_seed_report& r)
     std::printf("[lp] seeding: %d hubs placed; sources road %d rail %d sea %d (%d more the funding "
                 "gate idles); %d consumers "
                 "(%d full, %d partial, %d uncovered, %d on nobody's ground; %d no hub could connect, %d of them cut off; "
-                "%d ports bridging %d islands, %d link crossings); "
+                "%d ports bridging %d islands (%d of them stepping stones), %d link crossings); "
                 "need %.1f, pool %.1f, "
                 "granted %.1f (%.1f%%) over %d nations\n",
                 r.hubs_placed, r.sources_by_net[0], r.sources_by_net[1], r.sources_by_net[2],
                 r.gate_idled_sources, r.consumers, r.fully_covered, r.partly_covered, r.uncovered, r.nobodys_ground,
                 r.unconnectable, r.unconnectable_cut_off, r.ports_placed, r.islands_bridged,
-                r.link_crossings, static_cast<double>(r.need_total), static_cast<double>(r.pool_total),
+                r.islands_hopped, r.link_crossings, static_cast<double>(r.need_total), static_cast<double>(r.pool_total),
                 static_cast<double>(r.granted_total),
                 r.need_total > 0.0f ? 100.0 * r.granted_total / r.need_total : 0.0, r.nations);
     // BL-1636: what the gate read's dark consumers owe to which step (lp_seed_report).
