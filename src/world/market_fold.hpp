@@ -3,7 +3,9 @@
 // BL-1125 (markets can die) — the generation-time folds that remove a market
 // from the home body (MARKETS.md § Market centres and seeding). A folded
 // market's catchment, inventory and pools pass to the market that absorbs it;
-// nothing is lost. GENERATION ONLY: in play a market never disappears.
+// nothing is lost. GENERATION ONLY: in play a market is closed by `close_market`
+// (market_found.hpp, BL-1841), which loses its stock and leaves no routing record.
+// A major's capital market never folds (BL-1841): the gravity fold skips it.
 //
 // THE CATCHMENT PASSES WHOLE. A folded market leaves a routing record in
 // `world::folded_markets` (its centre and its absorber), and `market_for_tile`

@@ -352,6 +352,9 @@ inline shipped_landscape apply_shipped_landscape(
     // 4-argument call inside world/* before anything else is read.
     apply_landscape_candidate(w, reg, out.search.winner, /*regenerate_specialists=*/true,
                               budget, spend, charter.report);
+    // BL-1841: finish_campaign_world's major capital markets, verbatim, after the
+    // majors are final and before the retrofit.
+    print_major_capital_markets(ensure_major_capital_markets(w));
     // BL-1268: finish_campaign_world's retrofit, verbatim, at the same point.
     out.retrofit = retrofit_marketplaces(w, reg);
     print_marketplace_retrofit(out.retrofit);

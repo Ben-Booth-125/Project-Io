@@ -271,6 +271,15 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     out.majors = reconcile_majors(w, reg, out.stockpile.budget, out.spend, out.charter,
                                   params.major_target, out.search.winner.placement_seed);
     const std::int32_t reconcile_year = record_major_events(report, w, out.majors);
+    // BL-1841 -- A MAJOR NATION'S CAPITAL ALWAYS HOLDS A MARKET, ON ITS OWN TILE
+    // (Ben, 2026-12-06; MARKETS.md § Market centres and seeding). HERE, because the
+    // majors are final only now: the carve and both folds ran in generation, before
+    // any nation was a major, so the folds could not spare a market they could not
+    // see. Every major whose capital tile holds no standing market is given one,
+    // priced like a carve market at the capital premium. Before the retrofit (which
+    // places Marketplaces on markets) and the settle, so both see the final set.
+    out.capital_markets = ensure_major_capital_markets(w);
+    print_major_capital_markets(out.capital_markets);
     // BL-1086 (the review's R4): a budget world laid no roster in generation,
     // so the loading screen's charter ledger is published HERE, from the
     // winner's web as it was just chartered. Write-only; a report the legacy

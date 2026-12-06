@@ -991,7 +991,24 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// the carry in [1, 1e9). Refused whole otherwise. v110 is a STRICT PREFIX of v111 and is
 /// read too (`k_world_save_version_pre_migration_carry`), as a world whose every carry is
 /// 0 (v109 and older as well).
-inline constexpr uint32_t world_save_version = 111;
+/// **112 (Ben, 2026-12-06; BL-1841 (markets found and close); MARKETS.md § Markets are
+/// founded and closed) - THE CARVE PRICING.** Appended last, after v111's migration carry:
+/// `world::carve_pricing`, how generation priced its carve markets, so a market opened
+/// after the carve is priced the same way. The body id; when it is not null, a u32
+/// resource count (must equal `resource_count`), that many f32 template base prices, a
+/// u32 count and that many u8 endemic good ids, then f32 source price and f32 distance
+/// gain. Untrusted: the body a body of the stream; every price finite and >= 0; the
+/// endemic ids strictly ascending and below `resource_count`, at most `resource_count`
+/// of them; both endemic figures finite and >= 0. Refused whole otherwise. v111 is a
+/// STRICT PREFIX of v112 and is read too (`k_world_save_version_pre_carve_pricing`), as
+/// a world with no carve pricing recorded: it founds no market (v110 and older as well).
+inline constexpr uint32_t world_save_version = 112;
+
+/// BL-1841: the first version carrying the carve pricing section (see above).
+inline constexpr uint32_t k_world_save_version_carve_pricing = 112;
+
+/// BL-1841: v111, a strict prefix of v112.
+inline constexpr uint32_t k_world_save_version_pre_carve_pricing = k_world_save_version_carve_pricing - 1;
 
 /// BL-1840: the first version carrying the migration carry section (see above).
 inline constexpr uint32_t k_world_save_version_migration_carry = 111;
@@ -1460,6 +1477,8 @@ inline constexpr bool world_stream_has_design_labels(uint32_t v) { return v >= k
 inline constexpr bool world_stream_has_space_raises(uint32_t v) { return v >= k_world_save_version_space_raises && !world_stream_is_space_line(v); }
 /// BL-1840: the migration carry section.
 inline constexpr bool world_stream_has_migration_carry(uint32_t v) { return v >= k_world_save_version_migration_carry && !world_stream_is_space_line(v); }
+/// BL-1841: the carve pricing section.
+inline constexpr bool world_stream_has_carve_pricing(uint32_t v) { return v >= k_world_save_version_carve_pricing && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1851,6 +1870,13 @@ void write_world_snapshot_pre_migration_carry(const world& w, std::ostream& out)
 
 /// BL-1840: the v111 section's bytes (4 + 8 per centre with a non-zero carry).
 std::size_t world_save_migration_carry_section_bytes(const world& w);
+
+/// BL-1841, VERIFICATION ONLY: the v111 stream shape - no carve pricing section.
+void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out);
+
+/// BL-1841: the v112 section's bytes (4; with a body, + 4 + 4 per resource + 4 + 1 per
+/// endemic good + 8).
+std::size_t world_save_carve_pricing_section_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit

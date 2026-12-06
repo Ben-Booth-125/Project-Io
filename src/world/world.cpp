@@ -273,6 +273,11 @@ uint64_t world::state_hash(int tick) const
         fnv1a_u32(h, fm.into);
     }
 
+    // BL-1841: `carve_pricing` is NOT folded, on the partition's footing (world.hpp,
+    // NR-401): state_hash folds what a TICK may mutate, and the carve pricing is
+    // generation output no tick moves. What it prices lands in the markets, which
+    // are folded; its round trip is checked field for field (market_found_harness R4).
+
     // BL-1255: the rail track field — std::map, ascending tile — and the stations
     // a convoy rides. Folded only when the world carries track, so a world with
     // no rail hashes exactly as it did before the field existed.
