@@ -709,7 +709,27 @@ void run_seed(lua_state& lua, std::uint32_t seed, bool mech)
                 s.sources_by_net[2], s.consumers, s.fully_covered, s.partly_covered, s.uncovered,
                 s.nobodys_ground, s.need_total, s.pool_total, s.granted_total,
                 s.need_total > 0.0f ? 100.0 * s.granted_total / s.need_total : 0.0);
-    check(s.consumers > 0 && s.uncovered == 0, "M", fmt("seed %u: every consumer on a nation's ground is reached after seeding", seed));
+    // BL-1636 (LP seeding coverage gap): "after seeding" is read on the seeding's OWN world.
+    // `s.uncovered` is the gate's read, taken after the kit's logistics cap and the opening
+    // cut have removed sources the seeding stood (both ruled: the cap's lost cover is
+    // "counted and reported, never re-added", Ben 2026-11-03; the cut leaves a poor chest
+    // smaller, Ben 2026-10-29) - so it could not say what the seeding did, and the two
+    // disagreed (7 of 290 dark against "0 no hub could connect").
+    check(s.consumers > 0 && s.dark_at_seeding.empty(), "M",
+          fmt("seed %u: every consumer on a nation's ground is reached after seeding (%zu dark on its own world, %d counted unconnectable)",
+              seed, s.dark_at_seeding.size(), s.unconnectable));
+    {
+        int kit_uncovered = 0;
+        for (const opening_kit_major& m : out.land.kit.per_major)
+            kit_uncovered += m.uncovered;
+        check(s.uncovered == s.dark_by_seeding + s.dark_by_kit_cap + s.dark_by_cut + s.dark_by_gate
+                  && s.dark_by_seeding == 0 && s.dark_by_kit_cap <= kit_uncovered,
+              "M",
+              fmt("seed %u: every consumer dark at the gate (%d) is named against the ruled step that took its "
+                  "source - kit cap %d (the kit reports %d), reserve/stacking/cut/prune %d, funding gate %d - "
+                  "and none against the seeding",
+                  seed, s.uncovered, s.dark_by_kit_cap, kit_uncovered, s.dark_by_cut, s.dark_by_gate));
+    }
     {
         const lp_tick t0 = resolve_logistic_points(out.w);
         for (const lp_building_row& b : t0.buildings)

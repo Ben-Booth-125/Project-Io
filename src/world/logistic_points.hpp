@@ -644,6 +644,21 @@ struct lp_seed_report
     /// asked for by name on a tile with no room, and a capital left without its source.
     int   sources_refused_cap    = 0; // distinct tiles a source was refused on: full
     int   capital_source_refused = 0;
+    /// BL-1636 (LP seeding coverage gap): the consumers on a nation's ground that read
+    /// coverage 0 when this report was last read (`lp_seed_read`), ascending.
+    std::vector<entity_id> dark_ids;
+    /// BL-1636: THE SEEDING IS READ ON ITS OWN WORLD. The fold's later steps remove sources
+    /// the seeding stood - the kit's logistics cap takes up a major's nodes past its slots
+    /// (Ben, 2026-11-03: the cover it costs is counted, never re-added) and the opening cut
+    /// leaves unbuilt what a poor chest cannot run (Ben, 2026-10-29) - so the gate read
+    /// cannot say what the seeding did. `dark_at_seeding` is `dark_ids` as the seeding left
+    /// them (every one should be in `unconnectable_ids`); the gate's dark consumers are
+    /// then each named against the step after which they went dark and stayed dark.
+    std::vector<entity_id> dark_at_seeding;
+    int   dark_by_seeding  = 0; ///< dark at the gate, and already dark when the seeding ended
+    int   dark_by_kit_cap  = 0; ///< ...went dark at the kit's logistics cap
+    int   dark_by_cut      = 0; ///< ...at the reserve, stacked hubs, opening cut or rail prune
+    int   dark_by_gate     = 0; ///< ...only once the funding gate idles what it cannot fund
 };
 
 /// Place logistics sources at the fold so every producing building on a nation's ground is
@@ -671,6 +686,19 @@ lp_seed_report seed_logistics_sources(world& w);
 /// The seeding's READING (consumers, coverage, pool, grant), refilled on @p w
 /// as it stands. `seed_logistics_sources` ends with it.
 void lp_seed_read(world& w, lp_seed_report& rep);
+
+/// BL-1636: the consumers on a nation's ground that read coverage 0 on @p w as it stands,
+/// ascending - `lp_seed_read`'s `dark_ids` taken on a scratch report. A reading only: it
+/// writes nothing to the world but the logistics caches.
+std::vector<entity_id> lp_dark_consumers(world& w);
+
+/// BL-1636: name each consumer in @p rep's `dark_ids` (the gate read) against the step after
+/// which it went dark and stayed dark: still dark after the reserve, stacked hubs, opening
+/// cut and rail prune (@p after_cut) - and after the kit's cap (@p after_cap) - and at the
+/// seeding's end (`dark_at_seeding`) is the seeding's; and so on back. Fills `dark_by_*`.
+/// The fold (finish_campaign_world) and its harness mirror (harness_params.hpp) both call it.
+void lp_attribute_dark(lp_seed_report& rep, const std::vector<entity_id>& after_cap,
+                       const std::vector<entity_id>& after_cut);
 
 /// The reading AT THE FUNDING GATE (BL-1382 economy follow-up, Ben 2026-10-19):
 /// a state source the gate will idle at the first tick (`state_gate_would_idle`)

@@ -2690,6 +2690,7 @@ void lp_seed_read(world& w, lp_seed_report& rep)
         rep.pool_total += r.pool;
         rep.granted_total += r.granted[0] + r.granted[1] + r.granted[2];
     }
+    rep.dark_ids.clear();
     for (const lp_building_row& row : t.buildings)
     {
         ++rep.consumers;
@@ -2697,7 +2698,35 @@ void lp_seed_read(world& w, lp_seed_report& rep)
         if (row.nation == null_entity) { ++rep.nobodys_ground; continue; }
         if (row.coverage >= 1.0f) ++rep.fully_covered;
         else if (row.coverage > 0.0f) ++rep.partly_covered;
-        else ++rep.uncovered;
+        else
+        {
+            ++rep.uncovered;
+            rep.dark_ids.push_back(row.building);
+        }
+    }
+    std::sort(rep.dark_ids.begin(), rep.dark_ids.end());
+}
+
+std::vector<entity_id> lp_dark_consumers(world& w)
+{
+    lp_seed_report scratch;
+    lp_seed_read(w, scratch);
+    return std::move(scratch.dark_ids);
+}
+
+void lp_attribute_dark(lp_seed_report& rep, const std::vector<entity_id>& after_cap,
+                       const std::vector<entity_id>& after_cut)
+{
+    const auto in = [](const std::vector<entity_id>& v, entity_id id) {
+        return std::binary_search(v.begin(), v.end(), id);
+    };
+    rep.dark_by_seeding = rep.dark_by_kit_cap = rep.dark_by_cut = rep.dark_by_gate = 0;
+    for (const entity_id id : rep.dark_ids)
+    {
+        if (!in(after_cut, id))                ++rep.dark_by_gate;
+        else if (!in(after_cap, id))           ++rep.dark_by_cut;
+        else if (!in(rep.dark_at_seeding, id)) ++rep.dark_by_kit_cap;
+        else                                   ++rep.dark_by_seeding;
     }
 }
 
@@ -2867,6 +2896,12 @@ void print_lp_seed_report(const lp_seed_report& r)
                 r.link_crossings, static_cast<double>(r.need_total), static_cast<double>(r.pool_total),
                 static_cast<double>(r.granted_total),
                 r.need_total > 0.0f ? 100.0 * r.granted_total / r.need_total : 0.0, r.nations);
+    // BL-1636: what the gate read's dark consumers owe to which step (lp_seed_report).
+    std::printf("[lp] dark at the gate: %d - %d already dark when the seeding ended (it counted %d "
+                "unconnectable), %d after the kit's logistics cap, %d after the reserve, stacked hubs, "
+                "opening cut and rail prune, %d by the funding gate\n",
+                r.uncovered, r.dark_by_seeding, r.unconnectable, r.dark_by_kit_cap, r.dark_by_cut,
+                r.dark_by_gate);
     std::printf("[lp] port lanes: %d laid between ports within fifty, %d sea tiles added, "
                 "%d pairs no sea joins\n",
                 r.port_lanes_laid, r.port_lane_tiles, r.port_lanes_unreachable);

@@ -477,6 +477,9 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     // stands enough logistics hubs that every producing building is reached and
     // every pool meets its need. After the rail handover (stations are sources).
     out.lp = seed_logistics_sources(w);
+    // BL-1636: the seeding's own dark consumers, before any later step removes a source.
+    out.lp.dark_at_seeding = out.lp.dark_ids;
+    std::vector<entity_id> lp_dark_after_cap = out.lp.dark_ids;
     // BL-1473 -- THE LOGISTICS CAP (CORPORATION_GENERATION.md § A major's opening kit, "the
     // count is a cap", Ben 2026-11-03): on a major's ground the capital's source stays and
     // the other nodes fill the kit's logistics slots in the seeding's order; the rest are
@@ -485,6 +488,7 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     {
         cap_major_logistics(w, reg, *kit, out.kit);
         print_opening_kit_logistics(out.kit);
+        lp_dark_after_cap = lp_dark_consumers(w); // BL-1636: a reading only
     }
     // BL-1402 -- THE FOLD TO GROUND (Ben, 2026-10-23; NATIONS.md § What a nation owns):
     // every corporation's buildings pass to the nation whose ground they stand on,
@@ -558,6 +562,7 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     // that takes up a station (the cap, the stacked hubs, the cut), track no station
     // serves is pruned back (LOGISTICS.md § 4c, "A line ends at a station").
     print_rail_prune(prune_rail_stubs(w));
+    const std::vector<entity_id> lp_dark_after_cut = lp_dark_consumers(w); // BL-1636: a reading only
     if (kit != nullptr)
     {
         // What each major carries into the settle: the flat figure, less what the reserve
@@ -579,6 +584,12 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     // bill is paid from the nation's whole treasury and "no capital starts dark" stands
     // (LOGISTICS.md, Ben 2026-10-23).
     lp_seed_read_at_gate(w, reg, out.lp);
+    // BL-1636 (LP seeding coverage gap): each consumer dark at the gate is named against the
+    // step after which it went dark and stayed dark - the seeding itself, the kit's logistics
+    // cap, the reserve / stacked hubs / opening cut / rail prune, or the funding gate. The
+    // seeding is held to its own world (dark_at_seeding against its unconnectable count),
+    // and what the rulings after it took is counted against them, never re-added.
+    lp_attribute_dark(out.lp, lp_dark_after_cap, lp_dark_after_cut);
     print_lp_seed_report(out.lp);
     // BL-1452: the garrisons are re-posted on covered ground at the HANDOFF, the end of
     // the settle's last tick (run_settle_tick), against the cover the handoff receives.

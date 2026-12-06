@@ -3006,6 +3006,29 @@
     "src/world/components.hpp"
    ],
    "resolution": "Ben, 2026-12-06: keep it - the catchment repair and its memory cost (about 10-60 MB per body) are acceptable."
+  },
+  {
+   "id": "NR-1320",
+   "title": "LP seeding coverage: the M check now reads the seeding on its own world, and names every dark consumer's step",
+   "raised": "2026-12-06",
+   "kind": "decision-taken",
+   "status": "open",
+   "source": "Sprint 75, BL-1636 (LP seeding coverage gap), 2026-12-06",
+   "what": "lp_pool_harness M failed on seed 0: 3 consumers were dark at the gate. Seeding is not the cause. It reaches every consumer (0 dark when it ends, 0 counted unconnectable). Two ruled steps after it take the sources away. The kit's logistics cap leaves 2 dark on a major, and its own report says 2 buildings lose cover. The opening cut, stacked hubs and rail prune leave 1 dark on a minor that lost 4 buildings to the cut. I restated M in two parts. (1) Every consumer is reached when the seeding ends, read on that world. (2) Every consumer dark at the gate is attributed to the ruled step that took its source, and none to the seeding. The kit-cap count must not exceed what the kit itself reports. The finish pipeline and its harness mirror now record which consumers are dark after each step and print one line, '[lp] dark at the gate'.",
+   "why_it_matters": "The check used to fail on darkness that two of your rulings cause on purpose: the kit cap ('cover never re-added', 2026-11-03) and the opening cut (2026-10-29). Reading it as a seeding defect would have pushed toward re-seeding after the cut, which overturns both.",
+   "options": [
+    "Keep the restated M: seeding complete, dark consumers named against the cap and the cut",
+    "Re-seed after the cut so nothing is dark at the gate (overturns 'cover never re-added')"
+   ],
+   "recommendation": "Keep the restated M. The distributed economy's cost model retires the capacity pool anyway, so this check is short-lived.",
+   "files": [
+    "src/world/logistic_points.cpp",
+    "src/world/logistic_points.hpp",
+    "src/world/finish_campaign_world.cpp",
+    "tools/verify/harness_params.hpp",
+    "tools/verify/lp_pool_harness.cpp"
+   ],
+   "resolution": null
   }
  ]
 }

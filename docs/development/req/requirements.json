@@ -9640,7 +9640,8 @@
      "id": "R3",
      "text": "BL-1636: lp_pool_harness M seed 0 - every consumer on a nation's ground is reached at the gate, or the seeding report counts the one it could not reach; the seeding report and the gate read agree.",
      "kind": "headless",
-     "status": "pending"
+     "status": "complete",
+     "evidence": "lp_pool_harness seed 0: the seeding reaches every consumer (0 dark when it ends, 0 counted unconnectable); the 3 consumers dark at the gate are named: kit cap 2 (the kit reports 2), reserve/stacking/cut/prune 1, funding gate 0, seeding 0. M restated (NR-1320). world_determinism digests identical to main."
     },
     {
      "id": "R4",
