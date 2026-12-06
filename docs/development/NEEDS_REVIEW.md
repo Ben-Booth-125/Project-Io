@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*180 entries — 87 open, 93 resolved.*
+*181 entries — 88 open, 93 resolved.*
 
 ---
 
@@ -961,6 +961,20 @@ Fix A as built also proposed neutral deposit tiles beside a rival's road, which 
 > **Recommendation:** Leave it out until a rival reaches another body, then decide with a measurement.
 
 *Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
+
+### NR-1319 — The road-lay cache repair also repairs the market catchment
+*novel-work · raised 2026-12-05 · from Road-lay cache repair lane (Ben, 2026-12-05: measure, then update the caches in place), 2026-12-05*
+
+Profiling showed the market catchment rebuild (market_clearing.cpp attraction_field) was the largest single cost after a road lay: 61.6 s of seed 0's 60 months, more than any logistics cache. The lane widened its scope to repair it in place too (MARKETS.md territory). It keeps each centre's cost array, about 180 KB per centre on bodies with two or more markets: several MB per body, copied with world copies. The world does not move: a from-scratch check at every lay finds 0 mismatches on seeds 0 and 46.
+
+**Why it matters.** A change outside the brief's list, in the markets layer, with a memory cost.
+
+- Keep it
+- Drop the catchment half and keep only the logistics repairs (slower)
+
+> **Recommendation:** Keep it.
+
+*Files: `src/world/market_clearing.cpp`, `src/world/components.hpp`*
 
 ---
 
