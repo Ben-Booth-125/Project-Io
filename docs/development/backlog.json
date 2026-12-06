@@ -160,7 +160,7 @@
   },
   {
    "glyph": "~",
-   "sprint": 75,
+   "sprint": null,
    "version_goal": "v0.5.0",
    "written": "2026-11-12",
    "parked": false,
@@ -179,7 +179,7 @@
     "src/world/state_industry.cpp",
     "src/world/history_sim.cpp"
    ],
-   "design": "NATION_GENERATION.md § Pass 7, The cut is the exception (Ben, 2026-11-12). Seed 0 on main: the cut opened 22 of 41 nations smaller (40 state buildings unbuilt, 22 bases); seed 28: 10 of 21. The lever is the earning lever (realms bank more across the spans), never a mint. Note the doc still says sixteen ticks for the cut window while the code reads 48 (the monthly tick); reconcile the wording. Read with treasury_census and opening_parity's minor medians. RULED (Ben, 2026-12-06, NR-1350 C): the lever is the settle's own selling - state buildings sell what they make into their market through the settle ticks (NATION_GENERATION.md § Pass 7). Reading 2026-12-06: 211 of 483 minors under 1 cr after finish (main 204), solvent after build. WORK: find where in the settle the minor chest goes negative, make the settle sell, re-read treasury_census."
+   "design": "NATION_GENERATION.md § Pass 7, The cut is the exception (Ben, 2026-11-12). Seed 0 on main: the cut opened 22 of 41 nations smaller (40 state buildings unbuilt, 22 bases); seed 28: 10 of 21. The lever is the earning lever (realms bank more across the spans), never a mint. Note the doc still says sixteen ticks for the cut window while the code reads 48 (the monthly tick); reconcile the wording. Read with treasury_census and opening_parity's minor medians. RULED (Ben, 2026-12-06, NR-1350 C): the lever is the settle's own selling - state buildings sell what they make into their market through the settle ticks (NATION_GENERATION.md § Pass 7). Reading 2026-12-06: 211 of 483 minors under 1 cr after finish (main 204), solvent after build. WORK: find where in the settle the minor chest goes negative, make the settle sell, re-read treasury_census. TAKEN OFF SPRINT 75 (Ben, 2026-12-06): left open, unscheduled, when the sprint closed; lever C (state buildings sell in the settle) is chosen and unbuilt."
   },
   {
    "glyph": "✓",
@@ -206,7 +206,7 @@
   },
   {
    "glyph": "○",
-   "sprint": 75,
+   "sprint": null,
    "version_goal": "v0.5.0",
    "written": "2026-11-16",
    "parked": false,
@@ -228,7 +228,7 @@
     "docs/politics/NATIONS.md",
     "docs/ai/AI_OPPONENT.md"
    ],
-   "design": "Design: NATIONS.md § 3, 'A rival starts new industries'; the grant is AI_OPPONENT.md § 11, 'A rival may start a new industry' (Ben, 2026-11-16: 'encourage the AI to attempt to startup new industries even when they are not the most profitable'; 'waive supply and arrival'; 'build behind a switch and measure'). Cause: NR-1229's trace - every level under spacecraft components is starved of spare input and demand reaches only the top. Work: a startup candidate in the processor walk behind industry_startup_enabled() (off: byte-identical), measured by space_launch_census --startups (rival launches, chain plants), market_viability and world_determinism; the switch is turned on only on Ben's go after the reading. Calibration (in band): one startup an evaluation; a product is new when no processor of its group stands or builds on the nation's own ground; profit positive once fed. RULED (Ben, 2026-12-06, NR-1348 A): ship the switch ON in a later sprint. Reading: first rival launch 2000 -> 1997, launches by 2015 5 -> 7, market_viability flat, world_determinism passes."
+   "design": "Design: NATIONS.md § 3, 'A rival starts new industries'; the grant is AI_OPPONENT.md § 11, 'A rival may start a new industry' (Ben, 2026-11-16: 'encourage the AI to attempt to startup new industries even when they are not the most profitable'; 'waive supply and arrival'; 'build behind a switch and measure'). Cause: NR-1229's trace - every level under spacecraft components is starved of spare input and demand reaches only the top. Work: a startup candidate in the processor walk behind industry_startup_enabled() (off: byte-identical), measured by space_launch_census --startups (rival launches, chain plants), market_viability and world_determinism; the switch is turned on only on Ben's go after the reading. Calibration (in band): one startup an evaluation; a product is new when no processor of its group stands or builds on the nation's own ground; profit positive once fed. RULED (Ben, 2026-12-06, NR-1348 A): ship the switch ON in a later sprint. Reading: first rival launch 2000 -> 1997, launches by 2015 5 -> 7, market_viability flat, world_determinism passes. TAKEN OFF SPRINT 75 (Ben, 2026-12-06): left open, unscheduled, when the sprint closed; the switch ships off; turning it on is later work."
   },
   {
    "glyph": "~",

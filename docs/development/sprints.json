@@ -214,34 +214,9 @@
    "notes": [
     "Takes the open tail of sprints 65 (near space), 67 (launch fix) and 70 (space you can play); they close with it at the v0.4.0 cut."
    ]
-  },
-  {
-   "id": 75,
-   "theme": "The economy holds (v0.5.0)",
-   "state": "open",
-   "opened_date": "2026-12-06",
-   "closed_date": null,
-   "author": "Claude (Ben, 2026-12-06: group the open backlog into versions and open lanes)",
-   "status_line": "open: labour calls ruled 2026-12-06; BL-1745 measures centre-less provinces first",
-   "goal": "The economy's open faults fixed and its calibrations ruled: labour per province and legible, research inside its band, rivals start the industries a deep chain needs, Logistic Point seeding and coverage agree, the reach field never stale.",
-   "planned": [
-    "BL-1714 (RESEARCH_PACING_REGRESSED)",
-    "BL-1561 (TECH_PACING_CALIBRATION)",
-    "BL-1673 (INDUSTRY_STARTUPS)",
-    "BL-1636 (LP_SEEDING_COVERAGE_GAP)",
-    "BL-1648 (MINORS_OPEN_WHOLE)",
-    "BL-1649 (NETWORK_UPKEEP_FIXTURE)",
-    "BL-1839 (CENTRE_FOUNDING_STALE_REACH)",
-    "BL-1745 (LABOUR_PER_PROVINCE)",
-    "BL-1727 (LABOUR_POOL_LEGIBLE)",
-    "BL-1840 (MIGRATION_OWN_NATION_MONTHLY)"
-   ],
-   "notes": [
-    "Inserted between near and far space (Ben, 2026-12-06); far space becomes v0.6.0, generation v0.7.0."
-   ]
   }
  ],
- "next_up": "SPRINT 61 CLOSED 2026-11-05 (no version cut). v0.3.0 needs the naval system and a playtest with a few wars. BL-1470 (sentiment contributors) passed its live click 2026-11-05; BL-1490 (province resource clip) waits on BL-1495 (UI scale down); BL-1494 (new-library tick-50 stall) leads the economy work. SPRINT 63 (UI, QOL and the opening) OPEN 2026-11-05: Ben's playtest list is filed; the payback census has read: research is the missing money and the door quotes mirages on scarce goods.",
+ "next_up": "SPRINT 75 CLOSED 2026-12-06 (branch claude/sprint-75-economy-126487, unmerged). SPRINT 76 (the distributed economy) opens next in the same session.",
  "footer_notes": [
   "**The standing debt out of P1**, worth repeating here because it spans four items: nothing built in that sprint was ever *rendered*. The session ran in a container that cannot build the GUI, so every UI half is compile-clean and arithmetically checked and visually unseen, and no golden was blessed. For a sprint whose own method note is *build it, look at it, then rule*, that is the thing to fix first."
  ]

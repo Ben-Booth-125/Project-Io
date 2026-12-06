@@ -692,6 +692,49 @@
      "The tile card's one-line rows kept the grid's two-line hover cells and stacked two cards into one; caught only live."
     ]
    }
+  },
+  "75": {
+   "id": 75,
+   "theme": "The economy holds (v0.5.0)",
+   "state": "landed",
+   "opened_date": "2026-12-06",
+   "closed_date": "2026-12-06",
+   "author": "Claude (Ben, 2026-12-06: group the open backlog into versions and open lanes)",
+   "status_line": "CLOSED 2026-12-06 on claude/sprint-75-economy-126487, unmerged and unpushed. Eight items delivered and two re-measured and closed; BL-1648 and BL-1673 left open, unscheduled. market_viability G1/G1t50 re-pinned 83.7/81.9 (Ben, NR-1351).",
+   "goal": "The economy's open faults fixed and its calibrations ruled: labour per province and legible, research inside its band, rivals start the industries a deep chain needs, Logistic Point seeding and coverage agree, the reach field never stale.",
+   "planned": [
+    "BL-1714 (RESEARCH_PACING_REGRESSED)",
+    "BL-1561 (TECH_PACING_CALIBRATION)",
+    "BL-1636 (LP_SEEDING_COVERAGE_GAP)",
+    "BL-1649 (NETWORK_UPKEEP_FIXTURE)",
+    "BL-1839 (CENTRE_FOUNDING_STALE_REACH)",
+    "BL-1745 (LABOUR_PER_PROVINCE)",
+    "BL-1727 (LABOUR_POOL_LEGIBLE)",
+    "BL-1840 (MIGRATION_OWN_NATION_MONTHLY)"
+   ],
+   "notes": [
+    "Inserted between near and far space (Ben, 2026-12-06); far space becomes v0.6.0, generation v0.7.0."
+   ],
+   "retro": {
+    "landed": [
+     "FAULTS: BL-1839 (centre founding stale reach), BL-1649 (network upkeep fixture), BL-1636 (LP seeding coverage gap).",
+     "LABOUR: BL-1745 (labour per province), BL-1840 (migration own nation monthly), BL-1727 (labour pool legible) - live click passed in the Release build.",
+     "CALIBRATION: BL-1714 (research pacing regressed) and BL-1561 (tech pacing calibration) re-measured and ruled closed.",
+     "GATE: BL-1745 cost G1 88.7 -> 83.7 and G1t50 85.2 -> 81.9; Ben accepted it (NR-1351) and both floors re-pinned, the par_seeds merge copy included. BL-1844 (siting reads province pool) cancelled with it."
+    ],
+    "carried": [
+     "BL-1648 (minors open whole): lever C chosen, unbuilt; off the sprint, open.",
+     "BL-1673 (industry startups): reading done, ships off; turning it on is later work.",
+     "The distributed economy designed in this sprint (BL-1841, BL-1842, BL-1843, BL-1845) is sprint 76."
+    ],
+    "went_well": [
+     "Bisecting the G1 drop to BL-1745 alone made the call a clean one.",
+     "--dump-labour showed most idle processors stand dark on Logistic Points, not short of labour."
+    ],
+    "feedback": [
+     "par_seeds_merge.js holds its own copy of the market_viability floors; a re-pin has to move both, or the pooled verdict stays on the old floor."
+    ]
+   }
   }
  }
 }
