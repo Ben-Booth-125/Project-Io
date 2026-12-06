@@ -10,16 +10,16 @@
 //   D1  BATTLE LOSS: two A frigates destroy B's frigate at home low orbit; the debris
 //       day deposits exactly the battle day's mass destroyed at that node, and only there.
 //   D2  WEAR SCALES: a satellite at a level L and one at 2L gain exactly wear_per_debris
-//       x L and x 2L in a quarter; a satellite at a clean node gains none.
+//       x L and x 2L in a tick (a month since BL-1642); a satellite at a clean node gains none.
 //   D3  UNIT DAMAGE SCALES: an idle frigate at L loses unit_damage_per_debris x L a day,
 //       at 2L twice that; a unit in transit takes nothing that day.
 //   D4  PASSING THROUGH: a frigate flown home low -> moon low through a fouled node
 //       takes one day's damage there on arrival (and none for the clean ends).
 //   D5  CASCADE: four satellites at one high orbit (level 20); with one already near worn out, its
-//       loss adds satellite_mass to the level and the next quarter's wear on the others
-//       is larger; they are all lost a quarter sooner than without it. A satellite lost
-//       to upkeep (the watch) leaves satellite_mass.
-//   D6  DRAG: one quarter takes low_orbit_drag x the level off low orbit; high orbit
+//       loss adds satellite_mass to the level and the next month's wear on the others
+//       is larger; they are all lost sooner than without it. A satellite lost
+//       to upkeep (the watch, after quarters_to_loss unpaid months) leaves satellite_mass.
+//   D6  DRAG: one month takes low_orbit_drag x the level off low orbit; high orbit
 //       and an L-point keep theirs; a level drawn under the floor is erased.
 //   D7  TUG: an idle Tug at a fouled low orbit removes tug_clear_per_quarter before drag;
 //       a level smaller than that is cleared whole and erased; a hauler clears nothing.
@@ -471,8 +471,11 @@ int main()
     // ---- D5 cascade ----------------------------------------------------------
     std::printf("--- D5 cascade ---\n");
     {
-        // Four satellites at home high orbit, level 20: 0.08 wear a quarter. With the
-        // first already at 0.95, it is lost in quarter 1 and its mass raises the level.
+        // Four satellites at home high orbit, level 20: wear_per_debris x 20 a tick. The
+        // first starts half a tick's wear short of lost, so it is lost in tick 1 and its
+        // mass raises the level. BL-1806: the premise was 0.95 against 0.08 a QUARTER;
+        // the tick is a month since BL-1642 (0.027 at 20), so 0.95 was never lost in tick 1.
+        const float primed_wear = 1.0f - 0.5f * dp.wear_per_debris * 20.0f;
         const auto run = [&](bool primed, int* quarters, float* after_q1, float* wear_q2) {
             fixture f;
             build(f);
@@ -481,7 +484,7 @@ int main()
                 s[i] = satellite(f, i % 2 == 0 ? f.a : f.b, f.high);
             arrive_assets(f);
             if (primed)
-                f.w.space_assets.at(s[0]).wear = 0.95f;
+                f.w.space_assets.at(s[0]).wear = primed_wear;
             f.w.space_debris[f.high] = 20.0f;
             int q = 0;
             bool all = false;
@@ -506,8 +509,8 @@ int main()
         run(false, &q_plain, &lv1_plain, &w2_plain);
         check(near(lv1_primed, 20.0f + dp.satellite_mass * dp.debris_per_mass) && lv1_plain == 20.0f
                   && w2_primed > w2_plain && near(w2_primed, dp.wear_per_debris * lv1_primed) && q_primed < q_plain,
-              "D5a", fmt("the near-worn satellite is lost in quarter 1: level 20 -> %.1f (+ its mass); quarter 2's "
-                         "wear %.3f vs %.3f unprimed; all four lost in %d quarters vs %d",
+              "D5a", fmt("the near-worn satellite is lost in month 1: level 20 -> %.1f (+ its mass); month 2's "
+                         "wear %.3f vs %.3f unprimed; all four lost in %d months vs %d",
                          lv1_primed, w2_primed, w2_plain, q_primed, q_plain));
 
         // Upkeep: a satellite unpaid to loss leaves its mass through the watch.
@@ -517,7 +520,10 @@ int main()
         arrive_assets(g);
         g.w.nations.at(g.a).treasury = 0.0f;
         float deposited = 0.0f;
-        for (int q = 0; q < 8 && !lost(g, s); ++q)
+        // BL-1806: 8 quarters was twice the old 4-quarter loss; the loss now takes
+        // quarters_to_loss months (12, BL-1642), so the walk is sized off it.
+        const int walk = space_asset_params{}.quarters_to_loss + 2;
+        for (int q = 0; q < walk && !lost(g, s); ++q)
         {
             ++g.w.current_econ_tick;
             const space_loss_watch watch = watch_space_losses(g.w);
@@ -538,7 +544,9 @@ int main()
         f.w.space_debris[f.low] = 100.0f;
         f.w.space_debris[f.high] = 100.0f;
         f.w.space_debris[f.l4] = 100.0f;
-        f.w.space_debris[f.moon_low] = k_space_debris_floor * 1.05f;
+        // BL-1806: 1.05 x the floor fell under it to the quarter's 8 % drag; a month's
+        // drag is 2.7 % (BL-1642), so the level is set half a month's drag over the floor.
+        f.w.space_debris[f.moon_low] = k_space_debris_floor * (1.0f + 0.5f * dp.low_orbit_drag);
         const space_debris_quarter_report r = quarter(f);
         check(near(space_debris_at(f.w, f.low), 100.0f * (1.0f - dp.low_orbit_drag))
                   && space_debris_at(f.w, f.high) == 100.0f && space_debris_at(f.w, f.l4) == 100.0f
@@ -558,12 +566,16 @@ int main()
         const space_debris_quarter_report r = quarter(f);
         const float want = (20.0f - dp.tug_clear_per_quarter) * (1.0f - dp.low_orbit_drag);
         const bool idle = t != null_entity && f.w.space_units.at(t).state == space_unit_state::idle;
-        f.w.space_debris[f.low] = 4.0f;
+        // BL-1806: the quarter's figures (a Tug clearing 6, drag 8 %, a level of 4 under one
+        // clearing) are a month's since BL-1642: 2 cleared, 1 - 0.92^(1/3) drag, so the
+        // level smaller than one clearing is half of it.
+        const float small = 0.5f * dp.tug_clear_per_quarter;
+        f.w.space_debris[f.low] = small;
         quarter(f);
         check(idle && near(r.cleared, dp.tug_clear_per_quarter) && near(space_debris_at(f.w, f.low), 0.0f)
-                  && f.w.space_debris.empty() && near(want, (20.0f - 6.0f) * 0.92f),
-              "D7a", fmt("one idle Tug: 20 -> cleared %.1f, then drag -> expected %.2f; a level of 4 is cleared "
-                         "whole and erased", r.cleared, want));
+                  && f.w.space_debris.empty() && near(want, (20.0f - 2.0f) * (1.0f - 0.0274113f)),
+              "D7a", fmt("one idle Tug: 20 -> cleared %.1f, then drag -> expected %.2f; a level of %.1f is cleared "
+                         "whole and erased", r.cleared, want, small));
         fixture g;
         build(g);
         raise(g, g.a, space_hull::tug);

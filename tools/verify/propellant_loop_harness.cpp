@@ -20,9 +20,9 @@
 //       airless route) is refused `tech_locked` on base ground without Electrolysis
 //       Plants; the atmospheric route is refused `wrong_air`; nothing written. The
 //       retool door refuses the same switch `tech_locked`.
-//   E2  with the key it is placed, and over six ticks it turns the extractor's water
-//       (and refined fuel stocked on the shelf, the shipped half) into propellant on
-//       the moon's market.
+//   E2  with the key it is placed, and every tick of six it turns water (imported the first
+//       tick, the extractor's after) and refined fuel stocked on the shelf (the shipped half)
+//       into propellant on the moon's market.
 //   R1  a Hauler idle in the moon's low orbit, its owner holding a staffed pad on
 //       base ground, refuels off the MOON's shelf: the moon's propellant falls by the
 //       top-up and the home shelf is untouched.
@@ -32,13 +32,15 @@
 //       rule without a base is unchanged).
 //   X1  two fixtures driven identically end with equal hash and equal stream.
 //
-// Build: node tools/verify/build_harness.js propellant_loop_harness --run
+// Build: bash tools/verify/build_lua_harness.sh propellant_loop_harness --run  (--diag: per-tick labour)
 // ---------------------------------------------------------------------------
 
+#include "world/campaign_settle.hpp"
 #include "world/construction.hpp"
 #include "world/early_space_tree_data.hpp"
 #include "world/digitisation_tree_data.hpp"
 #include "world/economy_system.hpp"
+#include "world/logistic_points.hpp"
 #include "world/market_clearing.hpp"
 #include "world/nation_tech.hpp"
 #include "world/offworld_base.hpp"
@@ -48,6 +50,7 @@
 #include "world/space_command.hpp"
 #include "world/space_tech_keys.hpp"
 #include "world/space_units.hpp"
+#include "world/state_industry.hpp"
 #include "world/stations.hpp"
 #include "world/survey_system.hpp"
 #include "world/world.hpp"
@@ -106,7 +109,14 @@ struct fixture
     entity_id a = null_entity;
     entity_id home_centre = null_entity, home_mkt = null_entity, home_ice = null_entity;
     entity_id moon_tile[GW * GH] = {};
-    entity_id passenger = null_entity, carrier = null_entity;
+    // BL-1806: four passenger Landers, not one. Labour follows the people (Ben,
+    // 2026-11-25; POPULATION.md § The labour pool): a centre supplies k_labour_share
+    // (5 %) of its heads, so the one Lander's four thousand gave the base 0.2 of the
+    // 1.0 its extractor and plant claim, the extractor (the older id) took it all and
+    // the plant never ran. The fixture lands what its two plants need.
+    static constexpr int k_passengers = 4;
+    entity_id passenger[k_passengers] = {};
+    entity_id carrier = null_entity;
 };
 
 entity_id add_body(world& w, const char* name, body_type t, entity_id parent, float au, float mass,
@@ -282,6 +292,14 @@ regs make_reg()
     rv.inputs[RF] = 1.0f;
     rv.outputs[PR] = 1.0f;
     r.elec = r.reg.add_recipe(rv);
+    // BL-1806: the shipped price band counts a stocked shelf as supply, one month of
+    // want deep (economy.lua shelf_supply_ticks = 1; BL-1172, Ben 2026-11-18). The C++
+    // default is 0 (off), and with it the fuel the fixture stocks on the moon's shelf
+    // read as NO supply against the plant's want: its price climbed past the fair-price
+    // ceiling and the plant was priced out of its own input from tick 3.
+    price_band_params pb = r.reg.price_band();
+    pb.shelf_supply_ticks = 1.0f;
+    r.reg.set_price_band(pb);
     return r;
 }
 
@@ -357,8 +375,9 @@ void build(fixture& f)
     w.body_tile_index.clear();
     grant_far_space(w, f.a);
 
-    f.passenger = stage_unit(w, f.a, space_hull::lander, "bay.passenger", {f.home, orbital_node_kind::low_orbit},
-                             space_unit_state::idle);
+    for (entity_id& p : f.passenger)
+        p = stage_unit(w, f.a, space_hull::lander, "bay.passenger", {f.home, orbital_node_kind::low_orbit},
+                       space_unit_state::idle);
     f.carrier = stage_unit(w, f.a, space_hull::lander, "bay.cargo", {f.moon, orbital_node_kind::surface},
                            space_unit_state::landed);
     space_unit& cu = w.space_units.at(f.carrier);
@@ -375,18 +394,22 @@ void build(fixture& f)
 
 entity_id mt(const fixture& f, int x, int y) { return f.moon_tile[y * GW + x]; }
 
-/// Board four, land them, map the moon, found the base at (4, 3). The base's market.
+/// Board six (thousand) on each passenger Lander, land them, map the moon, found the
+/// base at (4, 3): 24 thousand heads, 1.2 thousand workers. The base's market.
 entity_id found_base(fixture& f, const recipe_registry& reg)
 {
-    space_command c;
-    c.nation = f.a;
-    c.verb = static_cast<uint8_t>(space_verb::embark_colonists);
-    c.subject = f.passenger;
-    c.slot = 4;
-    apply_space_command(f.w, reg, c);
-    space_unit& u = f.w.space_units.at(f.passenger);
-    u.state = space_unit_state::landed;
-    u.node = u.dest = {f.moon, orbital_node_kind::surface};
+    for (const entity_id p : f.passenger)
+    {
+        space_command c;
+        c.nation = f.a;
+        c.verb = static_cast<uint8_t>(space_verb::embark_colonists);
+        c.subject = p;
+        c.slot = 6; // a passenger bay's berths
+        apply_space_command(f.w, reg, c);
+        space_unit& u = f.w.space_units.at(p);
+        u.state = space_unit_state::landed;
+        u.node = u.dest = {f.moon, orbital_node_kind::surface};
+    }
     survey_map_regions(f.w, f.a, f.moon, 99);
     survey_prospect_provinces(f.w, f.a, f.moon, 1 << 20); // BL-1798: a base stands on a prospected province
     space_command fb;
@@ -461,13 +484,23 @@ loop_state run_loop(fixture& f, const regs& r)
     }
     if (g_diag)
         std::printf("    diag hub %d\n", static_cast<int>(ch));
+    // BL-1806: the loop's BUYER, a staffed pad on base ground, from the start. The game
+    // sets a building's workforce (BL-1322), and its dial forecasts a plant's output
+    // against the posted demand on its market: with no buyer on the moon the plant was
+    // dialled to 0 after a tick, pinned workforce or not. The pad's daily boost intake
+    // posts propellant (and components) want on the moon's market (SPACE_ASSETS.md
+    // § Boost) - the standing want the loop's propellant exists for. R1 refuels beside it.
+    // It banks nothing yet, so it draws (a full pad stops drawing).
+    f.w.buildings.at(add_pad(f.w, f.a, mt(f, 4, 3))).boost = 0.0f;
     if (s.ice != null_entity) finish(f.w, s.ice);
     if (s.plant != null_entity) finish(f.w, s.plant);
     for (int t = 1; t <= k_ticks; ++t)
     {
         if (s.moon_mkt != null_entity)
             f.w.markets.at(s.moon_mkt).inventory[RF] = 100.0f; // the shipped half of the loop
-        const economy_report rep = tick(f.w, r.reg, t);
+        // BL-1806: past the campaign's settle - a pad draws only once the research age
+        // opens (research_age_open; SPACE_ASSETS.md § Boost), and the pad is the buyer.
+        const economy_report rep = tick(f.w, r.reg, k_campaign_settle_ticks + t);
         s.water_out[t - 1] = output_of(rep, s.ice);
         s.prop_out[t - 1]  = output_of(rep, s.plant);
         if (g_diag && s.moon_mkt != null_entity)
@@ -475,6 +508,9 @@ loop_state run_loop(fixture& f, const regs& r)
             const market_component& mm = f.w.markets.at(s.moon_mkt);
             std::printf("    diag t%d shelf water %.3f price %.3f base %.3f | fuel %.3f price %.3f | prop %.3f\n", t,
                         mm.inventory[WA], mm.price[WA], mm.base_price[WA], mm.inventory[RF], mm.price[RF], mm.inventory[PR]);
+            std::printf("    diag t%d fuel demand %.3f supply %.3f silenced %.3f base %.3f | prop price %.3f base %.3f\n", t,
+                        mm.demand[RF], mm.supply[RF], mm.hauler_want[RF], mm.base_price[RF], mm.price[PR],
+                        mm.base_price[PR]);
         }
         if (g_diag)
             for (const building_report& br : rep.buildings)
@@ -482,13 +518,21 @@ loop_state run_loop(fixture& f, const regs& r)
                 {
                     const building_component& b = f.w.buildings.at(br.building);
                     std::printf("    diag t%d b%u type %d active %d idle %d exh %d out %.3f effw %.3f | ticks %d days %d "
-                                "sidle %d decom %d wf %.2f arrears %d\n",
+                                "sidle %d decom %d wf %.2f tgt %d auto %d arrears %d\n",
                                 t, br.building, static_cast<int>(br.type), br.active, br.idle, br.exhausted,
                                 br.output_quantity, br.effective_workforce, b.ticks_remaining, b.days_remaining,
-                                b.state_idle, b.decommissioned, b.workforce_assigned, b.build_arrears_milli);
+                                b.state_idle, b.decommissioned, b.workforce_assigned, b.workforce_target, b.workforce_auto ? 1 : 0, b.build_arrears_milli);
                 }
-        if (g_diag && t >= 4)
+        if (g_diag && t >= 2)
         {
+            if (s.plant != null_entity)
+            {
+                const auto lg = f.w.state_ledger.find(f.a);
+                std::printf("    diag gate plant bound %.3f | treasury %.1f funded %d idled %d\n",
+                            state_building_cost_bound(f.w, r.reg, f.w.buildings.at(s.plant)), f.w.nations.at(f.a).treasury,
+                            lg != f.w.state_ledger.end() ? lg->second.funded : -1,
+                            lg != f.w.state_ledger.end() ? lg->second.idled : -1);
+            }
             for (const auto& [cid, pc] : f.w.population_centres)
                 std::printf("    diag centre %u pop %d scale %d razed %d\n", cid, pc.population, pc.scale, pc.razed);
             for (const auto& [k, v] : rep.workforce_contention)
@@ -498,6 +542,13 @@ loop_state run_loop(fixture& f, const regs& r)
                             f.w.buildings.count(k) ? f.w.buildings.at(k).output_share_permille : -1);
             for (const auto& [k, v] : rep.logistic_points.fraction)
                 std::printf("    diag lp b%u -> %.3f\n", k, v);
+            for (const lp_nation_row& nr : rep.logistic_points.nations)
+                std::printf("    diag lp nation %u pool %.3f supply %.3f\n", nr.nation, nr.pool, nr.supply_granted);
+            for (const lp_source_row& sr : rep.logistic_points.sources)
+                std::printf("    diag lp source b%u nation %u made %.3f\n", sr.building, sr.nation, sr.made);
+            for (const lp_building_row& br : rep.logistic_points.buildings)
+                std::printf("    diag lp row b%u need %.3f cover %.3f granted %.3f\n", br.building, br.need, br.coverage,
+                            br.granted);
             const auto lit = f.w.buildings.find(s.ice);
             std::printf("    diag assets %zu moon %u owner-tile %u\n", f.w.nations.at(f.a).state_assets.size(), f.moon,
                         lit != f.w.buildings.end() ? f.w.tile_controller(lit->second.tile) : 0u);
@@ -614,16 +665,18 @@ void rows_electrolysis()
     }
     fixture g; build(g);
     const loop_state s = run_loop(g, r);
-    // Tick 1 the plant finds no water: the extractor's first landing reaches the shelf
-    // at that tick's clear. From tick 2 it runs every tick.
+    // It runs every tick. BL-1806: the premise was "tick 1 finds no water" (the
+    // extractor's first landing reaches the shelf only at that tick's clear); since an
+    // empty shelf imports (MARKETS.md § An empty shelf imports, Ben 2026-11-27) the
+    // plant's first water is imported at tick 1, and the extractor's landing serves it after.
     float made = 0.0f;
-    bool every = s.prop_out[0] == 0.0f;
-    for (int t = 1; t < k_ticks; ++t) every = every && s.prop_out[t] > 0.0f;
+    bool every = true;
+    for (int t = 0; t < k_ticks; ++t) every = every && s.prop_out[t] > 0.0f;
     for (const float q : s.prop_out) made += q;
     const float shelf = s.moon_mkt != null_entity ? g.w.markets.at(s.moon_mkt).inventory[PR] : -1.0f;
     const float home = g.w.markets.at(g.home_mkt).inventory[PR];
     check(s.plant != null_entity && every && shelf > 0.0f && market_for_tile(g.w, mt(g, 3, 3)) == s.moon_mkt,
-          "E2", fmt("with the key: placed; propellant %.3f (no water yet) then %.3f %.3f %.3f (%.3f made), on the "
+          "E2", fmt("with the key: placed; propellant %.3f (its first water imported) then %.3f %.3f %.3f (%.3f made), on the "
                     "moon's shelf %.3f (home shelf %.1f)",
                     s.prop_out[0], s.prop_out[1], s.prop_out[2], s.prop_out[3], made, shelf, home));
 }
@@ -634,7 +687,7 @@ void rows_refuel()
     const regs r = make_reg();
     fixture f; build(f);
     const loop_state s = run_loop(f, r);
-    add_pad(f.w, f.a, mt(f, 4, 3)); // a staffed pad on base ground
+    // the staffed pad on base ground stands from run_loop (BL-1806: it is the loop's buyer)
     const entity_id h = stage_unit(f.w, f.a, space_hull::hauler, "bay.cargo", {f.moon, orbital_node_kind::low_orbit},
                                    space_unit_state::idle);
     // A top-up the moon's own production can fill (refuelling is refused whole on a
@@ -711,8 +764,12 @@ void rows_determinism()
 
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
+    // --diag prints the moon programme's labour, shelf and contention per tick.
+    for (int i = 1; i < argc; ++i)
+        if (std::string(argv[i]) == "--diag")
+            g_diag = true;
     std::printf("propellant_loop_harness — BL-1604 (propellant loop)\n");
     rows_ice();
     rows_electrolysis();

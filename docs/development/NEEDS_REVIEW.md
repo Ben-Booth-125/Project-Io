@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*181 entries — 87 open, 94 resolved.*
+*183 entries — 89 open, 94 resolved.*
 
 ---
 
@@ -961,6 +961,36 @@ Fix A as built also proposed neutral deposit tiles beside a rival's road, which 
 > **Recommendation:** Leave it out until a rival reaches another body, then decide with a measurement.
 
 *Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
+
+### NR-1340 — A base founded by one Lander cannot staff one building
+*question · raised 2026-12-06 · from Sprint 74, BL-1806 (space harness debt), the propellant loop's E2 row, 2026-12-06*
+
+Labour follows the people (Ben, 2026-11-25): a centre supplies k_labour_share = 5 % of its heads. A passenger bay holds 6 thousand colonists, the founding minimum is 2 thousand and a rival boards 4 (economy.lua far_space_colonists). So a one-Lander base supplies 0.1 to 0.3 thousand workers, and a building at its seeded staffing claims 0.5 (recipe_margin_anchor typical_workforce). Measured in the propellant loop fixture: a 4-thousand base gave its Ice Extractor and Electrolysis Plant 0.2 of the 1.0 they claim; the extractor (the older id) took it all and the plant never ran. Running both needs 20 thousand colonists, four Landers. The harness now lands four full Landers; the rule itself is unchanged. The per-province labour ruling of 2026-12-06 will also confine a base's labour to its own province.
+
+**Why it matters.** Every base the player or a rival founds runs at most 40 % of one building until it grows (3 % a year), so the propellant loop (ERAS.md) cannot close from a single landing. Rivals found with 4 thousand and one Lander.
+
+- A) Keep the rule: a base is built up by several Landers before it works (fits 'one larger base over many small ones'); rivals board more Landers
+- B) Let Landers land colonists into a base that already stands, so a base grows by landing (new work; no new figure)
+- C) Give a base centre a higher labour share, its colonists being chosen workers (a new figure, and a special case off-world, which NATIONS.md § Off-world bases rules out)
+
+> **Recommendation:** A with B: keep the 5 % rule everywhere, and file B as backlog work so a base grows by landing rather than only at founding. C breaks 'nothing about production is special off-world'.
+
+*Files: `src/world/economy_system.hpp`, `src/world/offworld_base.cpp`, `scripts/economy.lua`, `tools/verify/propellant_loop_harness.cpp`*
+
+### NR-1341 — A cession's withdrawal can walk the loser back onto its ceded base, which then counts as its capital again
+*question · raised 2026-12-06 · from Sprint 74, BL-1806 (space harness debt), war_bodies W7 while re-aiming W6, 2026-12-06*
+
+Found while re-aiming the moon-war harness. When Beta cedes its moon province mid-war, its units on the ceded ground withdraw 'by the retreat rule' (war.cpp cede_provinces, step 8). At war a retreat that walks onto the other side's ground occupies it (BL-1772), and in one battle course the withdrawal walked Beta's garrison onto its own former base tile. A base counts while its nation holds its tile (NATIONS.md § Off-world bases), so Beta had a moon capital again, on ground it had just ceded. The harness now keeps its original battle course, so W7 passes; the behaviour is unchanged and unexercised.
+
+**Why it matters.** A peace or cession could leave the loser a capital, and its fronts, on ground it gave away, depending only on where its units happened to stand.
+
+- A) Leave it: occupation is occupation, and the war goes on
+- B) A unit withdrawing from ceded ground does not occupy what it walks over; it only leaves
+- C) A base tile its nation has ceded never counts as its capital while only occupied
+
+> **Recommendation:** B: a withdrawal is the opposite of an advance and should take nothing. It is war.cpp work, outside sprint 74.
+
+*Files: `src/world/war.cpp`, `src/world/offworld_base.cpp`, `tools/verify/war_bodies_harness.cpp`*
 
 ---
 

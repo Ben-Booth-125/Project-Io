@@ -460,7 +460,7 @@
    "requires": [],
    "author": "Claude (sprint 70 lanes, 2026-12-02)",
    "category": "Economy",
-   "status": "open",
+   "status": "complete",
    "priority": "A",
    "authority_doc": "docs/economy/SPACE_ASSETS.md",
    "id": "BL-1806",
@@ -472,7 +472,9 @@
     "tools/verify/debris_harness.cpp",
     "tools/verify/war_bodies_harness.cpp"
    ],
-   "design": "Found 2026-12-02 by the sprint 70 harness triage; each fails identically at eee7814f7 (before sprint 70). propellant_loop E2, R1: the moon's Electrolysis Plant gets no labour (labour contention 0.2, a base centre of 4 people, the ice extractor takes the share), so no propellant is made and the refuel finds an empty shelf - looks like a real economy issue for any moon base. debris D5a, D5b, D6, D7a: probably quarterly figures read on the monthly tick (BL-1642), unconfirmed. war_bodies W6p: the moon front's push occupies 0 of the rival's moon tiles in 3 days, unexamined. WORK: class each as stale premise or real bug; fix the bug, re-aim the premise; never loosen a tolerance."
+   "design": "Found 2026-12-02 by the sprint 70 harness triage; each fails identically at eee7814f7 (before sprint 70). propellant_loop E2, R1: the moon's Electrolysis Plant gets no labour (labour contention 0.2, a base centre of 4 people, the ice extractor takes the share), so no propellant is made and the refuel finds an empty shelf - looks like a real economy issue for any moon base. debris D5a, D5b, D6, D7a: probably quarterly figures read on the monthly tick (BL-1642), unconfirmed. war_bodies W6p: the moon front's push occupies 0 of the rival's moon tiles in 3 days, unexamined. WORK: class each as stale premise or real bug; fix the bug, re-aim the premise; never loosen a tolerance.",
+   "resolution": "Sprint 74, 2026-12-06: all seven rows were STALE PREMISES, each from a rule that landed after its fixture; no source change. propellant_loop E2/R1: labour follows the people (5 % of heads, Ben 2026-11-25) - the fixture lands four full Landers (24 thousand) instead of one (4); an empty shelf imports (2026-11-27) - tick 1's water is imported; the shipped price band counts the shelf as supply (shelf_supply_ticks 1, the C++ default 0 priced the stocked fuel out); the game sets the workforce (BL-1322) and its dial needs a posted buyer - a not-full staffed pad on base ground, ticking past the settle so its intake opens. debris D5a/D5b/D6/D7a: the monthly tick (BL-1642) - every figure re-derived from the params. war_bodies W6p: the supply edge (BL-1707) - a fed push is asked of a probe whose base has a depot; the war keeps its course. NR-1340 (one-Lander base labour) and NR-1341 (cession withdrawal re-occupies a base) filed. Harnesses: propellant_loop 9/9, debris 20/20, war_bodies 20/20.",
+   "completed": "2026-12-06"
   },
   {
    "glyph": "○",

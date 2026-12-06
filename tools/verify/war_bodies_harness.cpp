@@ -23,8 +23,9 @@
 //       the moon, not its home capital's.
 //   W5  muster: a completed military base on base ground answers the hire check as
 //       one on home ground does.
-//   W6  a battle on the moon by the ordinary rules: Alpha's moon front pushes (and
-//       occupies empty ground), then its unit marches onto the base's garrison: the
+//   W6  a battle on the moon by the ordinary rules: Alpha's moon front pushes (fed by a
+//       truck depot on a probe, it occupies empty ground; unfed, it holds), then
+//       its unit marches onto the base's garrison: the
 //       battle stands on a moon tile with the garrison defending,
 //       resolves, and the won tile is occupied (and the holder moves when Beta has
 //       nobody left in the province).
@@ -613,9 +614,30 @@ int main()
     world before_battle = f.w; // W9's twin starts here
     check(cmd(f.w, reg, corp_verb::set_front_order, f.a, null_entity, a_moon_key, 1) == corp_command_result::applied,
           "W6a", "Alpha sets its moon front to push (hostile: at war)");
+    // W6p, on a probe (BL-1806, re-aimed premise): a push takes only ground its nation
+    // feeds (BL-1707, Ben 2026-11-19; MILITARY.md § Fronts), and Logistic Points are made
+    // only by buildings - a base, like a city, makes none (LOGISTICS.md § Logistic
+    // Points). With no source on the moon every Beta tile reads cover 0 and the push
+    // rightly holds its slot, so the row is asked of a copy whose base has the truck depot
+    // any nation must build to supply a front there. The war below keeps its own course:
+    // there the push is unfed and holds, and the unit's march onto the garrison is the attack.
+    int fed_push = 0, unfed_push = 0;
+    {
+        fixture probe = f;
+        const entity_id depot = probe.w.create_entity();
+        building_component bc{};
+        bc.tile = probe.base_tile[0];
+        bc.type = building_type::inland_logistics_hub;
+        bc.ticks_remaining = 0;
+        probe.w.buildings.emplace(depot, bc);
+        probe.w.nations.at(probe.a).state_assets.push_back(depot);
+        fed_push = fight(probe, reg, a_moon_unit, garrison, 3, 4).pushed_occupied;
+    }
     const battle_run br = fight(f, reg, a_moon_unit, garrison, 3, 80);
-    check(br.pushed_occupied > 0, "W6p",
-          fmt("at war, the moon front's push occupied %d of Beta's moon tiles in 3 days", br.pushed_occupied));
+    unfed_push = br.pushed_occupied;
+    check(fed_push > 0 && unfed_push == 0, "W6p",
+          fmt("at war, the moon front's push fed by a depot on its base occupied %d of Beta's moon tiles in 3 days; "
+              "unfed, it held its slot (%d)", fed_push, unfed_push));
     check(br.opened_on_moon && br.garrison_defended, "W6b",
           fmt("a battle opened on a moon tile (%u), Alpha attacking, Beta's garrison among the defenders", br.fought_tile));
     check(br.concluded && br.field == f.a, "W6c",
