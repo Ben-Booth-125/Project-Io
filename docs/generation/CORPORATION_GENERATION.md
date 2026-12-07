@@ -449,7 +449,7 @@ the body. A minor's plant next door does not make a major's own steel unwanted; 
 households and its own processors are what want it. Extraction is laid first, ranked by
 richness × cover over the major's whole ground. Processors anchor at the capital, then the market
 centres in chain-distance order, as a processing charter does. **Each processing slot takes the
-anchor nearest its feed (BL-1846, reach-aware recipe picks, under NR-1354's ruling, 2026-12-07):** every anchor is read, and the slot goes where
+anchor nearest its feed (Ben, 2026-12-07; BL-1846, reach-aware recipe picks):** every anchor is read, and the slot goes where
 § Pass 3's bend rule ranks its feed best (its own holdings, then its own market, then reach); the
 anchor order breaks ties. A capital whose market holds no producer does not take a slot fed by reach
 alone while another anchor feeds it from its own market. **The capital's source holds its slot
@@ -494,7 +494,7 @@ sea-mouthed port; kit cover still decides which one.
 **The kit stands within the capped network's reach (Ben, 2026-11-04).** A kit extractor or processor
 the cap leaves without cover is laid again on covered ground of the major's. An extractor digs the
 same good on the same tier, by `place_extractor`'s ranking. A processor runs the same recipe on the
-covered tile near its old site that admits it, passes Pass 3 and is fed nearest by the bend rule;
+covered tile near its old site that admits it, passes Pass 3 and is fed nearest by the bend rule (Ben, 2026-12-07);
 of the tiles read, the nearer breaks ties. Extractors move first, so a
 moved processor reads its feed where it now stands. A building no covered tile takes stays where it
 stood, and the generation report counts it. Roads and track
