@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*193 entries — 91 open, 102 resolved.*
+*194 entries — 92 open, 102 resolved.*
 
 ---
 
@@ -1027,6 +1027,13 @@ Ben ruled unlimited levels: a truck depot +50% a level, a railway station +400% 
 The seeding now hops a stranded island home through the nation's own cut-off ground. Seed 2 passes lp_pool_harness M (11 cut off -> 0). Seed 7 goes 7 -> 5: those five consumers stand on tiles (14,1) and (14,2), a two-tile island inside the nation's own sea. Both tiles are at the building cap of 2 (processors, plus an extraction site on the second), and generation keeps the cap with no exemptions (BL-1500 ruling), so no port can stand there.
 
 > **Recommendation:** A: it keeps both rules and puts the fix where the crowding is made. It touches industry generation, outside BL-1845's files, so it would be a follow-up slice.
+
+### NR-1354 — BL-1841's capital-market guarantee costs G1 about 6 points (83.7 -> 77.7)
+*question · raised 2026-12-07 · from BL-1841 (markets found and close), branch worktree-agent-ae89b507534c37f75 at 7d8f01cf4; diagnosis logs in that worktree's build_gen/verify/s76_1841/diag/*
+
+The verbs and the guarantee pass their own harness on 16 seeds, plus determinism and the save round-trip. But market_viability's full 16-seed run reads G1 77.7 and G1t50 76.0, under the 83.7 and 81.9 floors. Cause, traced on seed 28: the guarantee opens 1-11 extra market centres before the opening kit and state industry run. Those passes read the market layout, so recipe picks change, including at sites far from any capital. On seed 28, plants that made food rations now make steel in a market the body's coal (330 units, both makers idle) never reaches: 6 mills input-starved. Tried on 4 seeds against a like-for-like baseline (B 93.0/87.2): as committed 89.1/83.1; premium 1.0, 85.9/84.1 (no fix, noisy per seed); carving stock into the new market changes nothing (every shelf is empty at that point); opening the markets last, 58.5/76.2 (plants lose their labour grant - much worse).
+
+> **Recommendation:** B, with C if the verbs are wanted sooner. The guarantee is ruled design; the starved mills are a generation defect it exposes, not its cost. Re-pinning (A) would bake a starving opening into the floor.
 
 ---
 
