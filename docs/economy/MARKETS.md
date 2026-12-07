@@ -199,8 +199,8 @@ a market centre could be built and never removed.
 materials** rather than gated behind anything cleverer (Ben, 2026-10-16): the cost is the whole
 constraint. The player may found one, and so may a rival nation (Ben, 2026-10-16).
 
-**Closing merges a market into a neighbour.** It is the gravity fold of § Market centres and
-seeding, made a play verb: the closed market's catchment passes to the neighbour that absorbs it.
+**Closing removes a market.** Unlike the gravity fold of § Market centres and seeding, nothing
+absorbs it whole: its tiles join the nearest remaining markets (below, § Closing a market).
 **A major nation's capital market is never closed** (§ Market centres and seeding).
 
 **Its purpose, as founded (Ben, 2026-10-16): fewer of a nation's tiles pulled toward a neighbour's
@@ -242,7 +242,7 @@ undiscovered activity. Exactly **one market per body** off-world (population-anc
 not apply — an outpost has no population to anchor to); the home body's own carved multi-market
 seeding is separate. **Off-world, a market never disappears in play** — the tick removes no
 outpost's entry from `world::markets`, and closing a market (§ Markets are founded and closed)
-merges it into a neighbour, which an outpost's one-market body does not have; an outpost whose last building is decommissioned goes dormant (clears nothing,
+hands its tiles to the nearest remaining market, which an outpost's one-market body does not have; an outpost whose last building is decommissioned goes dormant (clears nothing,
 per the ordinary zero-supply/zero-demand case), which the activity fog's Stale tier models. The
 design is BL-263 (spontaneous market emergence).
 
