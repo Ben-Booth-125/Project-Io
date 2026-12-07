@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*194 entries — 91 open, 103 resolved.*
+*197 entries — 91 open, 106 resolved.*
 
 ---
 
@@ -2421,5 +2421,32 @@ The verbs and the guarantee pass their own harness on 16 seeds, plus determinism
 
 > **Recommendation:** B, with C if the verbs are wanted sooner. The guarantee is ruled design; the starved mills are a generation defect it exposes, not its cost. Re-pinning (A) would bake a starving opening into the floor.
 
-> **RESOLVED.** Ben, 2026-12-07: B - fix the recipe picks first (BL-1846, reach-aware recipe picks), then re-measure BL-1841 on top.
+> **RESOLVED.** Ben, 2026-12-07: B - fix the recipe picks first (BL-1846, reach-aware recipe picks), then re-measure BL-1841 on top. Then (Ben, 2026-12-07, sprint 76 market form, after BL-1846 measured): BL-1846 alone read G1 84.7 / G1t50 81.85 -> "Merge, re-pin G1t50 to 81.8"; BL-1846 + BL-1841 read 80.68 / 80.19 -> "A: accept and re-pin to 80.7 / 80.2", pinned one decimal down to 80.6 / 80.1 so the run that set them passes. The remaining loss is unstaffed and decommissioned plants (19 of 1408 starved), not recipe picks.
+
+### NR-1355 — A capital that moves by cession loses its market guarantee
+*question · raised 2026-12-07 · from Cold review of BL-1841 (markets found and close), finding 2*
+
+MARKETS.md says a major's capital always holds a market. The guarantee runs at generation only. When a capital moves on cession (war.cpp, capital_after_cession), nothing opens a market on the new capital tile, and the old capital's market loses its protection: it now stands on the winner's ground, and the winner may close it.
+
+> **Recommendation:** A: it keeps the ruling true in play and reuses the same call.
+
+> **RESOLVED.** Ben, 2026-12-07: A - the new capital opens a market on cession (war.cpp calls ensure_major_capital_markets); the old capital market stands, closable by its owner. MARKETS.md § Market centres and seeding.
+
+### NR-1356 — May an occupier found or close markets on ground it only occupies?
+*question · raised 2026-12-07 · from Cold review of BL-1841 (markets found and close), finding 3*
+
+found_market and close_market read the tile's owner through tile_to_nation, which names the OCCUPIER during a war. So B, occupying A's non-capital market centre, can close it and destroy A's shelf stock, or found a market on A's occupied town.
+
+> **Recommendation:** A: 'only its own markets' reads as rightful ownership, and destroying an occupied market's stock is a war act the design has not granted.
+
+> **RESOLVED.** Ben, 2026-12-07: A - rightful owner only; both verbs read tile_legal_owner. MARKETS.md § Closing a market.
+
+### NR-1357 — Two close refusals the doc does not name: a space haul's market and a body's last market
+*question · raised 2026-12-07 · from Cold review of BL-1841 (markets found and close), finding 4*
+
+close_market refuses (1) any market a space haul names - including a HELD haul, which can sit indefinitely, so a market with an idle loaded Hauler can never be closed - and (2) the last market on its body. MARKETS.md § Closing a market names neither; it says every trade is cancelled with no exception.
+
+> **Recommendation:** B: it matches 'trades are cancelled' and removes the unclosable-market trap; a body with no market cannot clear at all, so the last-market refusal stands.
+
+> **RESOLVED.** Ben, 2026-12-07: A - keep both refusals (a market a space haul names; a body's last market) and write them into MARKETS.md § Closing a market.
 

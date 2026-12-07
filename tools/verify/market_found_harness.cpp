@@ -37,6 +37,8 @@
 #include "world/corp_command.hpp"
 #include "world/market_clearing.hpp"
 #include "world/market_found.hpp"
+#include "world/space_convoy.hpp"
+#include "world/war.hpp"
 #include "world/world.hpp"
 #include "world/world_save.hpp"
 
@@ -273,6 +275,46 @@ void row_r1(std::uint32_t seed, const app_start_world& s)
 }
 
 // ---------------------------------------------------------------------------
+// R1 in play: a ceded capital's successor holds a market (NR-1355, Ben, 2026-12-07)
+void row_cession(app_start_world& s)
+{
+    world& w = s.w;
+    std::vector<entity_id> majors;
+    for (const auto& [nid, nc] : w.nations)
+        if (nc.is_major && !nc.ended && nc.capital_tile != null_entity) majors.push_back(nid);
+    std::sort(majors.begin(), majors.end());
+    for (const entity_id a : majors)
+    {
+        const entity_id old_cap = w.nations.at(a).capital_tile;
+        const uint32_t prov = w.provinces.province_of(old_cap);
+        if (prov == 0) continue;
+        bool second = false; // a land province besides the capital's to move to
+        for (const entity_id t : w.nations.at(a).tiles)
+            if (const uint32_t q = w.provinces.province_of(t); q != 0 && q != prov) { second = true; break; }
+        if (!second) continue;
+        entity_id b = null_entity;
+        for (const entity_id n : majors) if (n != a) { b = n; break; }
+        if (b == null_entity) return;
+        entity_id old_mkt = null_entity;
+        for (const entity_id mid : sorted_markets(w))
+            if (w.markets.at(mid).centre_tile == old_cap) { old_mkt = mid; break; }
+        cede_provinces(w, a, b, { prov });
+        const nation_component& na = w.nations.at(a);
+        if (na.ended || na.capital_tile == old_cap)
+        {
+            check(false, "R1", fmt("cession fixture: nation %u's capital did not move", a));
+            return;
+        }
+        bool held = false;
+        for (const auto& [mid, mc] : w.markets) if (mc.centre_tile == na.capital_tile) held = true;
+        check(held, "R1", fmt("nation %u cedes its capital province %u: the new capital holds a market", a, prov));
+        check(old_mkt != null_entity && w.markets.count(old_mkt) != 0 && !is_major_capital_market(w, old_mkt), "R1",
+              fmt("the old capital's market %u stands, no longer a capital market", old_mkt));
+        return;
+    }
+    check(false, "R1", "cession fixture: no major has a second province to move its capital to");
+}
+
 // R2 - R4
 // ---------------------------------------------------------------------------
 void rows_verbs(app_start_world& s)
@@ -330,6 +372,14 @@ void rows_verbs(app_start_world& s)
             if (n != town_owner && !w.nations.at(n).ended) { other = n; break; }
         expect_refused(w, reg, found_cmd(other, town), corp_command_result::rejected_placement, "R2",
                        "found on foreign ground");
+        // NR-1356 (Ben, 2026-12-07): ground the actor only OCCUPIES is not its own.
+        const entity_id held_before = w.tile_to_nation.at(town_tile);
+        w.tile_to_nation[town_tile]       = other;
+        w.tile_rightful_owner[town_tile]  = town_owner;
+        expect_refused(w, reg, found_cmd(other, town), corp_command_result::rejected_placement, "R2",
+                       "found on ground it only occupies");
+        w.tile_rightful_owner.erase(town_tile);
+        w.tile_to_nation[town_tile] = held_before;
     }
     {
         // Short shelves: every unit of steel the founder could buy taken off for the row.
@@ -427,6 +477,30 @@ void rows_verbs(app_start_world& s)
     }
     expect_refused(w, reg, close_cmd(capital_owner, capital_mkt), corp_command_result::rejected_state, "R3",
                    "close a major's capital market");
+    {
+        // NR-1356 (Ben, 2026-12-07): an occupier closes nothing on ground it only occupies.
+        entity_id occupier = null_entity;
+        for (const entity_id n : nations)
+            if (n != victim_owner && !w.nations.at(n).ended) { occupier = n; break; }
+        const entity_id ct = w.markets.at(victim).centre_tile;
+        w.tile_to_nation[ct]      = occupier;
+        w.tile_rightful_owner[ct] = victim_owner;
+        expect_refused(w, reg, close_cmd(occupier, victim), corp_command_result::rejected_not_owner, "R3",
+                       "an occupier closes a market on ground it occupies");
+        w.tile_rightful_owner.erase(ct);
+        w.tile_to_nation[ct] = victim_owner;
+    }
+    {
+        // NR-1357 (Ben, 2026-12-07): a market a space haul names - here a HELD haul - stays open.
+        space_haul h;
+        h.phase      = space_haul_phase::held;
+        h.src_market = victim;
+        const entity_id hid = w.create_entity();
+        w.space_hauls[hid] = h;
+        expect_refused(w, reg, close_cmd(victim_owner, victim), corp_command_result::rejected_state, "R3",
+                       "close a market a held space haul names");
+        w.space_hauls.erase(hid);
+    }
 
     // Trades staged on the victim, and one that does not touch it.
     entity_id other_mkt = null_entity;
@@ -591,6 +665,8 @@ int main(int argc, char** argv)
         row_r1(seed, *start);
         if (k == 0)
             rows_verbs(*start);
+        if (k == 1)
+            row_cession(*start);
     }
     std::printf("SUMMARY  %d check(s), %d failure(s) -- %s\n", g_checks, g_fail, g_fail == 0 ? "ALL PASS" : "FAILURES");
     return g_fail == 0 ? 0 : 1;

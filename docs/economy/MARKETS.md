@@ -89,7 +89,9 @@ player cannot build).
 **A major nation's capital always holds a market, on its own tile, and it never folds or closes
 (Ben, 2026-12-06).** The rule is for majors only: a minor's capital market can still die by the
 causes below, folding into a larger market whose reach holds it, the absorber keeping its own
-prices.
+prices. **The rule holds in play (Ben, 2026-12-07):** a capital that moves when its province is
+ceded opens a market on its new tile if none is centred there, priced as the opening priced it. The
+old capital's market stays where it stood, a market like any other, and its new owner may close it.
 
 **A market also emerges where trade CONCENTRATED, not from population alone** (Ben, 2026-09-03,
 the eight-phase reorder point 4: *"markets should begin to emerge towards the end of this
@@ -228,6 +230,14 @@ trade set to or from it is **cancelled**. Its tiles join the **nearest** remaini
 nation closes **only its own** markets, never a centre of another nation standing on its ground.
 Rival nations close markets on the same terms (`../ai/AI_OPPONENT.md` § 11). A major's capital
 market is never closed.
+
+**Its own means its rightful own (Ben, 2026-12-07).** Ground occupied in a war is not its
+occupier's for this: an occupier neither founds a market on occupied ground nor closes one centred
+there. Both verbs read the rightful owner.
+
+**Two markets are never closed (Ben, 2026-12-07).** A market a space haul names, loading or
+held, stays open until the haul is gone: the Hauler's record must name a market. And a body's last
+market stays open, since its tiles would have nowhere to clear.
 
 ## Spontaneous market emergence
 

@@ -3259,7 +3259,49 @@
    "recommendation": "B, with C if the verbs are wanted sooner. The guarantee is ruled design; the starved mills are a generation defect it exposes, not its cost. Re-pinning (A) would bake a starving opening into the floor.",
    "blocks": "Merging BL-1841 onto the sprint branch; BL-1842 and BL-1843 build after it.",
    "resolved": "2026-12-07",
-   "resolution": "Ben, 2026-12-07: B - fix the recipe picks first (BL-1846, reach-aware recipe picks), then re-measure BL-1841 on top."
+   "resolution": "Ben, 2026-12-07: B - fix the recipe picks first (BL-1846, reach-aware recipe picks), then re-measure BL-1841 on top. Then (Ben, 2026-12-07, sprint 76 market form, after BL-1846 measured): BL-1846 alone read G1 84.7 / G1t50 81.85 -> \"Merge, re-pin G1t50 to 81.8\"; BL-1846 + BL-1841 read 80.68 / 80.19 -> \"A: accept and re-pin to 80.7 / 80.2\", pinned one decimal down to 80.6 / 80.1 so the run that set them passes. The remaining loss is unstaffed and decommissioned plants (19 of 1408 starved), not recipe picks."
+  },
+  {
+   "id": "NR-1355",
+   "title": "A capital that moves by cession loses its market guarantee",
+   "raised": "2026-12-07",
+   "kind": "question",
+   "status": "resolved",
+   "source": "Cold review of BL-1841 (markets found and close), finding 2",
+   "what": "MARKETS.md says a major's capital always holds a market. The guarantee runs at generation only. When a capital moves on cession (war.cpp, capital_after_cession), nothing opens a market on the new capital tile, and the old capital's market loses its protection: it now stands on the winner's ground, and the winner may close it.",
+   "options": "A) Re-run the guarantee on cession: the new capital opens a market (priced like a carve market) if it has none. B) Narrow the doc: the guarantee holds at the opening; after a cession the major founds one like anyone else. C) The old capital market stays unclosable for good.",
+   "recommendation": "A: it keeps the ruling true in play and reuses the same call.",
+   "blocks": "BL-1841's R1 in play; nothing else.",
+   "resolved": "2026-12-07",
+   "resolution": "Ben, 2026-12-07: A - the new capital opens a market on cession (war.cpp calls ensure_major_capital_markets); the old capital market stands, closable by its owner. MARKETS.md § Market centres and seeding."
+  },
+  {
+   "id": "NR-1356",
+   "title": "May an occupier found or close markets on ground it only occupies?",
+   "raised": "2026-12-07",
+   "kind": "question",
+   "status": "resolved",
+   "source": "Cold review of BL-1841 (markets found and close), finding 3",
+   "what": "found_market and close_market read the tile's owner through tile_to_nation, which names the OCCUPIER during a war. So B, occupying A's non-capital market centre, can close it and destroy A's shelf stock, or found a market on A's occupied town.",
+   "options": "A) Rightful owner only: both verbs check tile_rightful_owner; an occupier can do neither. B) Occupier may close but not found. C) As built: the occupier acts as owner.",
+   "recommendation": "A: 'only its own markets' reads as rightful ownership, and destroying an occupied market's stock is a war act the design has not granted.",
+   "blocks": "BL-1841's R2/R3 under occupation.",
+   "resolved": "2026-12-07",
+   "resolution": "Ben, 2026-12-07: A - rightful owner only; both verbs read tile_legal_owner. MARKETS.md § Closing a market."
+  },
+  {
+   "id": "NR-1357",
+   "title": "Two close refusals the doc does not name: a space haul's market and a body's last market",
+   "raised": "2026-12-07",
+   "kind": "question",
+   "status": "resolved",
+   "source": "Cold review of BL-1841 (markets found and close), finding 4",
+   "what": "close_market refuses (1) any market a space haul names - including a HELD haul, which can sit indefinitely, so a market with an idle loaded Hauler can never be closed - and (2) the last market on its body. MARKETS.md § Closing a market names neither; it says every trade is cancelled with no exception.",
+   "options": "A) Keep both refusals and write them into MARKETS.md. B) Drop the space-haul refusal: closing cancels the haul too, its cargo lost like the shelf; keep the last-market refusal. C) Drop both.",
+   "recommendation": "B: it matches 'trades are cancelled' and removes the unclosable-market trap; a body with no market cannot clear at all, so the last-market refusal stands.",
+   "blocks": "BL-1841's R3 doc agreement.",
+   "resolved": "2026-12-07",
+   "resolution": "Ben, 2026-12-07: A - keep both refusals (a market a space haul names; a body's last market) and write them into MARKETS.md § Closing a market."
   }
  ]
 }

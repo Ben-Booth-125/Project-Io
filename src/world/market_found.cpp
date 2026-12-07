@@ -180,8 +180,9 @@ corp_command_result found_market_check(const world& w, entity_id nation, entity_
         return corp_command_result::rejected_placement;
     if (pit->second.scale < 2)
         return corp_command_result::rejected_placement; // a Town or larger (scale 2+)
-    const auto own = w.tile_to_nation.find(tile);
-    if (own == w.tile_to_nation.end() || own->second != nation)
+    // ITS OWN GROUND IS ITS RIGHTFUL GROUND (Ben, 2026-12-07, NR-1356): an occupier
+    // founds nothing on ground it only holds for the war.
+    if (w.tile_legal_owner(tile) != nation)
         return corp_command_result::rejected_placement; // on its own ground
     for (const auto& [mid, mc] : w.markets) // an OR: order-free
     {
@@ -199,8 +200,9 @@ corp_command_result close_market_check(const world& w, entity_id nation, entity_
     const auto mit = w.markets.find(market);
     if (mit == w.markets.end())
         return corp_command_result::rejected_invalid;
-    const auto own = w.tile_to_nation.find(mit->second.centre_tile);
-    if (own == w.tile_to_nation.end() || own->second != nation)
+    // ONLY ITS OWN MARKETS, BY RIGHTFUL OWNERSHIP (Ben, 2026-12-07, NR-1356): an
+    // occupier cannot close a market on ground it only holds for the war.
+    if (w.tile_legal_owner(mit->second.centre_tile) != nation)
         return corp_command_result::rejected_not_owner; // only its own markets
     if (is_major_capital_market(w, market))
         return corp_command_result::rejected_state; // a major's capital market never closes

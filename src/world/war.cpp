@@ -17,6 +17,7 @@
 #include "economy_system.hpp" // military_quarter_day_base (BL-1460 fix round)
 #include "air_combat.hpp"     // air_tile_distance: a wing's rebase (BL-1460 fix round)
 #include "offworld_base.hpp"  // offworld_base_capital (BL-1602: a capital on each body)
+#include "market_found.hpp"    // ensure_major_capital_markets (NR-1355: a ceded capital's successor holds a market)
 
 #include <limits>
 #include "world.hpp"
@@ -2333,6 +2334,12 @@ void transfer_tiles(world& w, entity_id from, entity_id to, const std::vector<en
                 if (hub_moves)
                     w.buildings.at(free_hub).tile = new_capital;
             }
+            // THE NEW CAPITAL HOLDS A MARKET (Ben, 2026-12-07, NR-1355; MARKETS.md
+            // § Market centres and seeding): a major's capital always holds one, in play
+            // as at the opening. Opens one only where none is centred; the old capital's
+            // market stays where it stood, a market like any other now.
+            if (loser.is_major)
+                ensure_major_capital_markets(w);
         }
     }
 
