@@ -5,6 +5,7 @@
 
 #include "logistics.hpp"
 #include "market_clearing.hpp"
+#include "market_found.hpp" // BL-1841: is_major_capital_market, invalidate_market_indexes
 
 #include <algorithm>
 #include <cstddef>
@@ -161,11 +162,7 @@ void fold_market_into(world& w, entity_id folded, entity_id into)
     w.markets.erase(fit);
     // The per-body indexes restamp on the count, which just moved; reset them
     // outright anyway so no read can see the folded id as standing.
-    w.body_market_index.clear();
-    w.body_folded_index.clear();
-    w.body_market_sig.clear();
-    w.body_route_index.clear();
-    w.body_market_index_count = std::numeric_limits<std::size_t>::max();
+    invalidate_market_indexes(w);
 }
 
 market_fold_tally fold_twin_markets(world& w, entity_id body)
@@ -174,7 +171,9 @@ market_fold_tally fold_twin_markets(world& w, entity_id body)
     const pass_opening open = open_tally(t, w, body);
 
     // The first (lowest-id) market seen on each centre tile keeps it; every
-    // later one on the same tile is its twin.
+    // later one on the same tile is its twin. BL-1841: a twin on a major's capital
+    // tile folds into the lower-id market on THE SAME TILE, so the capital still
+    // holds a market on its own tile and no guard is needed here.
     std::map<entity_id, entity_id> keeper_of_tile;
     for (const entity_id mid : body_markets_ascending(w, body))
     {
@@ -267,6 +266,14 @@ market_fold_tally fold_markets_by_gravity(world& w, entity_id body, float reach,
         {
             if (x == m || folded[x] || rank.at(x) < m_rank)
                 continue; // itself, already gone, or LARGER than m
+            // BL-1841 (Ben, 2026-12-06): A MAJOR'S CAPITAL MARKET NEVER FOLDS AND IS
+            // NEVER ABSORBED. It still absorbs what lies in its own reach. Majors are
+            // decided at the finish, after this pass, so on the campaign path no market
+            // reads as one here and the finish makes the guarantee instead
+            // (`ensure_major_capital_markets`); the guard holds wherever majors are
+            // already known when a fold runs.
+            if (is_major_capital_market(w, x))
+                continue;
             folded[x] = true;
             t.records.push_back(market_fold_record{ x, m, !by_land });
         }

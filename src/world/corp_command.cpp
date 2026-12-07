@@ -1,4 +1,5 @@
 #include "corp_command.hpp"
+#include "market_found.hpp" // BL-1841: found_market / close_market
 #include "army_groups.hpp" // BL-1737: set_army_group
 #include "logistic_points.hpp" // BL-1309; BL-1405 retired its one use (lp_share_rule_valid)
 
@@ -395,6 +396,10 @@ bool nation_self_shared_verb(corp_verb v)
         case corp_verb::capitulate:
         // BL-1418 (RELATIONS.md § 3): a nation enacts its own embargo.
         case corp_verb::set_embargo:
+        // BL-1841 (MARKETS.md § Markets are founded and closed): a nation founds and
+        // closes its own markets.
+        case corp_verb::found_market:
+        case corp_verb::close_market:
             return true;
         default:
             return false;
@@ -1573,6 +1578,40 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
                 return corp_command_result::rejected_state; // the book of trades is full
             t.id = w.allocate_trade_id();
             w.trades.push_back(t); // appended: placement order is spending order
+            return corp_command_result::applied;
+        }
+
+        // BL-1841: MARKETS ARE FOUNDED AND CLOSED (MARKETS.md § Markets are founded
+        // and closed). Any nation for itself, on its own ground; every check before
+        // anything moves, so a refusal mutates nothing.
+        case corp_verb::found_market:
+        {
+            const corp_command_result r = found_market_check(w, cmd.corp, cmd.subject);
+            if (r != corp_command_result::applied)
+                return r;
+            // THE MATERIALS ARE BOUGHT OFF THE FOUNDER'S SHELVES, the shape every
+            // goods cost on the seam takes (stock_missiles): the quantity proved on
+            // the shelves, the price bound proved inside the purse room, then bought.
+            const std::array<float, resource_count> goods = found_market_goods();
+            if (!hire_goods_affordable(w, cmd.corp, nullptr, goods)
+                || purse_room_of(w, cmd.corp) < hire_goods_price_bound(w, cmd.corp, goods))
+                return corp_command_result::rejected_funds;
+            const entity_id tile = w.population_centre_tile.at(cmd.subject);
+            // The check proved the carve pricing, so the open below cannot refuse.
+            debit_kit_goods(w, cmd.corp, goods);
+            const entity_id mid = open_market_at(w, tile);
+            assert(mid != null_entity && "found_market: the check proved the carve pricing");
+            if (out_building)
+                *out_building = mid;
+            return corp_command_result::applied;
+        }
+
+        case corp_verb::close_market:
+        {
+            const corp_command_result r = close_market_check(w, cmd.corp, cmd.subject);
+            if (r != corp_command_result::applied)
+                return r;
+            close_market(w, cmd.subject);
             return corp_command_result::applied;
         }
 

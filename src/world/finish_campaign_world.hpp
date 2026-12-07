@@ -51,6 +51,7 @@
 #include "world/logistic_points.hpp"        // lp_seed_report (BL-1309)
 #include "world/road_generation.hpp"        // site_road_stats (BL-1347)
 #include "world/opening_kit.hpp"            // opening_kit_report (BL-1473)
+#include "world/market_found.hpp"           // major_capital_markets_report (BL-1841)
 
 #include <cstdint>
 #include <vector>
@@ -107,6 +108,8 @@ struct finish_campaign_result
     /// BL-1278 lane C: what the majors' reconciliation did (`reconcile_majors`);
     /// `target` 0 and no records when `world_params::major_target` is unset.
     major_reconciliation_report majors;
+    /// BL-1841: the markets opened on majors' capital tiles, once the majors are final.
+    major_capital_markets_report capital_markets;
     /// BL-1268: what the retrofit placed from the history's trade record.
     marketplace_retrofit_report retrofit;
     /// BL-1296: what the state-industry handover passed to the majors.

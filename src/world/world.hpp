@@ -386,6 +386,12 @@ struct world
     /// survive a load. Written only by `fold_market_into`; empty on a body
     /// whose markets never folded.
     std::map<entity_id, folded_market>                     folded_markets;
+    /// BL-1841 (markets found and close): how generation priced its carve
+    /// markets (`market_carve_pricing`), so a market opened after the carve is
+    /// priced the same way. Written once, by the carve; SERIALISED (v112). NOT
+    /// folded into `state_hash`: generation output no tick moves (the partition's
+    /// footing, below).
+    market_carve_pricing                                   carve_pricing;
     /// BL-1255 (LOGISTICS.md § 4c, railways): RAIL TRACK, a network of its own —
     /// NOT a road rung. Track tile id -> its owner: a major NATION (state
     /// industry) or a CORPORATION (a background firm's, in a minor); null while
