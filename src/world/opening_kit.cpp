@@ -554,7 +554,11 @@ entity_id place_processor(kit_layer& L, major_kit& mk, const std::vector<int>& c
     // candidate is fed nearest -- its own holdings, then its own market, then reach -- ties
     // to the anchor order, the capital first. A place fed by reach alone no longer takes the
     // slot while a later place feeds it from its own market.
-    int       took_tier = chain_tier_none;
+    // Ranks are 2 x the chain tier, so an unfed arms works can sit BETWEEN reach and none
+    // (last among the feasible) without tying a reach-fed recipe at a later place.
+    constexpr int k_rank_none      = 2 * chain_tier_none;
+    constexpr int k_rank_arms_idle = 2 * chain_tier_none - 1;
+    int       took_tier = k_rank_none;
     int       took_i    = -1;
     entity_id took_site = null_entity;
     for (const entity_id place : mk.places)
@@ -594,7 +598,7 @@ entity_id place_processor(kit_layer& L, major_kit& mk, const std::vector<int>& c
         const entity_id bid    = author_building(L.w, site, building_type::processing_facility, L.occ);
         const entity_id market = market_for_tile(L.w, site);
         chain_begin_decision(L.w, L.reg, L.cr);
-        int best = -1, best_tier = chain_tier_none;
+        int best = -1, best_tier = k_rank_none;
         for (const int i : gated)
         {
             const recipe& rc = L.reg.recipe_at(building_type::processing_facility, i);
@@ -613,7 +617,8 @@ entity_id place_processor(kit_layer& L, major_kit& mk, const std::vector<int>& c
             int t = chain_recipe_placeable(L.w, L.reg, L.cr, bid, market, rc, &mk.own);
             // The same ruling, for the feed: a works whose steel or machinery is not yet in
             // reach still opens, idle, and runs when they arrive. Last among the feasible.
-            if (t == chain_tier_none && arms)
+            const bool arms_idle = (t == chain_tier_none && arms);
+            if (arms_idle)
                 t = chain_tier_none - 1;
             if (t == chain_tier_none && why)
             {
@@ -639,9 +644,10 @@ entity_id place_processor(kit_layer& L, major_kit& mk, const std::vector<int>& c
                     }
                 }
             }
-            if (t < best_tier)
+            const int rank = arms_idle ? k_rank_arms_idle : 2 * t;
+            if (rank < best_tier)
             {
-                best_tier = t;
+                best_tier = rank;
                 best      = i;
             }
         }
@@ -651,7 +657,7 @@ entity_id place_processor(kit_layer& L, major_kit& mk, const std::vector<int>& c
             took_tier = best_tier;
             took_i    = best;
             took_site = site;
-            if (best_tier == chain_tier_own)
+            if (best_tier == 2 * chain_tier_own)
                 break; // nothing is fed nearer; a later place only ties
         }
     }

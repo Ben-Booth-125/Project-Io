@@ -47,7 +47,7 @@
 //      G4's row. The share over ALL processors, build included, is printed
 //      beside it. (This denominator is the instrument's call, not the ruling's
 //      wording; it matches the 2026-10-04 reading's "~225 processors".)
-//      TARGET: pooled share running at the handoff >= 83.7% (Ben, 2026-12-06, NR-1351; 85% from 2026-10-08); G1b: input-starved (now or decommissioned after starving) <= 5% of built.
+//      TARGET: pooled share running at the handoff >= 80.6% (re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down); G1b: input-starved (now or decommissioned after starving) <= 5% of built.
 //   G2 field income per tick: the sum of `quarterly_return::income` over every
 //      corporation's return filed that tick, as WINDOW MEANS: play ticks 26-50
 //      over the 12 settle ticks. Pooled = sum / sum. TARGET: pooled >= 50%.
@@ -222,9 +222,9 @@ namespace {
 // accepted the drop as the cost of the border, with no siting change; both floors are pinned to
 // the branch reading. Only these two moved. (--dump-labour on seeds 7/17/60: many of the idle
 // stand dark on Logistic Points rather than short of labour; see the 2026-12-06 report.)
-constexpr double k_target_g1_running_at_handoff = 0.837; ///< processors running at handoff (0.85 until 2026-12-06)
+constexpr double k_target_g1_running_at_handoff = 0.806; ///< processors running at handoff (re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down; 0.837 from 2026-12-06, 0.85 before)
 constexpr double k_target_g1b_starved_max       = 0.05; ///< input-starved (now, or decommissioned after starving) / built, at handoff
-constexpr double k_target_g1_running_at_t50     = 0.818; ///< re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1846 (reach-aware recipe picks) read 81.85; 0.819 (Ben, 2026-12-06, NR-1351), 0.84 (Ben, 2026-11-04, BL-1442), 0.85 (2026-10-08) before - the reading moves about ±1 point with trajectory noise
+constexpr double k_target_g1_running_at_t50     = 0.801; ///< re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down; 0.819 (Ben, 2026-12-06, NR-1351), 0.84 (Ben, 2026-11-04, BL-1442), 0.85 (2026-10-08) before - the reading moves about ±1 point with trajectory noise
 constexpr double k_target_g2_income_ratio       = 0.50; ///< field income tick 50 / settle close
 constexpr double k_target_g3_firms_alive        = 0.70; ///< firms alive at tick 400 / at handoff
 constexpr int    k_g5_idle_window = 100; ///< G5: processors idled up to this play tick are followed
