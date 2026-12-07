@@ -672,7 +672,7 @@
    "design": "Ben, 2026-12-06 (NR-1349 A): LOGISTICS.md § What generation must provide, 'No consumer is stranded by geography'. lp_pool_harness M fails on seeds 2 (11 cut off) and 7 (7 cut off): consumers on islands no hub's network reaches. WORK: when the seeding counts a nation's consumer unconnectable, land a port to bridge its island; M passes on all 16 library seeds with no exemption. Note BL-1843 (LP cost model) retires the pool, so build this so the port survives the cost model (a port at both ends cuts the haul there too). World-mover: lp_pool_harness all seeds, world_determinism, market_viability."
   },
   {
-   "glyph": "◐",
+   "glyph": "✓",
    "sprint": 76,
    "version_goal": "v0.5.0",
    "written": "2026-12-07",
@@ -681,7 +681,7 @@
    "requires": [],
    "author": "Ben (NR-1354 option B, 2026-12-07); filed by Claude",
    "category": "Generation",
-   "status": "in progress",
+   "status": "complete",
    "priority": "A",
    "authority_doc": "docs/generation/CORPORATION_GENERATION.md",
    "id": "BL-1846",
@@ -693,7 +693,7 @@
     "src/world/corporation_generation.cpp",
     "src/world/opening_kit.cpp"
    ],
-   "design": "Ben, 2026-12-07 (NR-1354, option B): BL-1841's capital-market guarantee opens 1-11 extra centres before industry generation; recipe picks re-cut and some seat on recipes their market cannot feed (seed 28: six state steel mills starve for coal while the body holds 330). CORPORATION_GENERATION.md (the recipe bends before the building goes) owns the rule. WORK: find which pass seats the starving plants and why its reach check passes, make the pick honest at its source; no forced outcome, no capital special case. Measure market_viability full tier on the sprint branch, with the fix, and with BL-1841 on top (floors G1 83.7, G1t50 81.9); world_determinism twice; lp_pool and market_found harnesses. Gates BL-1841's merge."
+   "design": "Ben, 2026-12-07 (NR-1354, option B): BL-1841's capital-market guarantee opens 1-11 extra centres before industry generation; recipe picks re-cut and some seat on recipes their market cannot feed (seed 28: six state steel mills starve for coal while the body holds 330). CORPORATION_GENERATION.md (the recipe bends before the building goes) owns the rule. WORK: find which pass seats the starving plants and why its reach check passes, make the pick honest at its source; no forced outcome, no capital special case. Measure market_viability full tier on the sprint branch, with the fix, and with BL-1841 on top (floors G1 83.7, G1t50 81.9); world_determinism twice; lp_pool and market_found harnesses. Gates BL-1841's merge. DELIVERED 2026-12-07: 5ae0740b5 + arms-rank fix 071b7b8f6; kit slots take the anchor nearest their feed (Ben, 2026-12-07). Alone: G1 84.7 / G1t50 81.85 (G1t50 floor re-pinned 81.8)."
   }
  ]
 }
