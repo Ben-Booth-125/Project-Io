@@ -9729,7 +9729,8 @@
      "id": "R5",
      "text": "BL-1841: the player founds and closes a market from the UI; both verbs are in ACTIONS.json; live click.",
      "kind": "visual",
-     "status": "pending"
+     "status": "pending",
+     "evidence": "Live click 2026-12-07, Release build at 59ef8a301 (PID 33180): Found market drawn on own population centres, dimmed with reasons ('A market is already centred here.' at the capital; 'Short of the materials on your shelves.' at a town, stone 0 of 120); Close market drawn on the player's capital market Theivevei, dimmed, hover 'A major nation's capital market is never closed.', press does nothing; a rival's market shows no press. OWED: an applied Found and a Close Confirm - the player holds no stone, and game time would not start in this session (stayed 1960 Jan 1st, Paused, under every speed press), so no stone could be gathered. Headless: market_found_close.lua clicked Found applied (20 -> 21 markets) and opened/folded the confirm."
     },
     {
      "id": "R6",
