@@ -3252,12 +3252,14 @@
    "title": "BL-1841's capital-market guarantee costs G1 about 6 points (83.7 -> 77.7)",
    "raised": "2026-12-07",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "BL-1841 (markets found and close), branch worktree-agent-ae89b507534c37f75 at 7d8f01cf4; diagnosis logs in that worktree's build_gen/verify/s76_1841/diag/",
    "what": "The verbs and the guarantee pass their own harness on 16 seeds, plus determinism and the save round-trip. But market_viability's full 16-seed run reads G1 77.7 and G1t50 76.0, under the 83.7 and 81.9 floors. Cause, traced on seed 28: the guarantee opens 1-11 extra market centres before the opening kit and state industry run. Those passes read the market layout, so recipe picks change, including at sites far from any capital. On seed 28, plants that made food rations now make steel in a market the body's coal (330 units, both makers idle) never reaches: 6 mills input-starved. Tried on 4 seeds against a like-for-like baseline (B 93.0/87.2): as committed 89.1/83.1; premium 1.0, 85.9/84.1 (no fix, noisy per seed); carving stock into the new market changes nothing (every shelf is empty at that point); opening the markets last, 58.5/76.2 (plants lose their labour grant - much worse).",
    "options": "A) Accept: re-pin G1/G1t50 to the new reading and carry the re-tune as a backlog item. B) Fix the exposed defect first: industry generation picks a recipe without checking its inputs can reach its market; a slice that makes the pick reach-aware, then re-measure BL-1841 on top. C) Split: land the verbs (found/close, save) now and hold the guarantee until B. D) Trace why the late guarantee loses labour grants and make it work there.",
    "recommendation": "B, with C if the verbs are wanted sooner. The guarantee is ruled design; the starved mills are a generation defect it exposes, not its cost. Re-pinning (A) would bake a starving opening into the floor.",
-   "blocks": "Merging BL-1841 onto the sprint branch; BL-1842 and BL-1843 build after it."
+   "blocks": "Merging BL-1841 onto the sprint branch; BL-1842 and BL-1843 build after it.",
+   "resolved": "2026-12-07",
+   "resolution": "Ben, 2026-12-07: B - fix the recipe picks first (BL-1846, reach-aware recipe picks), then re-measure BL-1841 on top."
   }
  ]
 }
