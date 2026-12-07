@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*197 entries — 91 open, 106 resolved.*
+*198 entries — 92 open, 106 resolved.*
 
 ---
 
@@ -1027,6 +1027,13 @@ Ben ruled unlimited levels: a truck depot +50% a level, a railway station +400% 
 The seeding now hops a stranded island home through the nation's own cut-off ground. Seed 2 passes lp_pool_harness M (11 cut off -> 0). Seed 7 goes 7 -> 5: those five consumers stand on tiles (14,1) and (14,2), a two-tile island inside the nation's own sea. Both tiles are at the building cap of 2 (processors, plus an extraction site on the second), and generation keeps the cap with no exemptions (BL-1500 ruling), so no port can stand there.
 
 > **Recommendation:** A: it keeps both rules and puts the fix where the crowding is made. It touches industry generation, outside BL-1845's files, so it would be a follow-up slice.
+
+### NR-1358 — Sprint 76's market changes leave more majors losing money (opening_parity 30:4: 4 -> 11 of 64)
+*question · raised 2026-12-07 · from opening_parity before (786948f3c, sprint 76 start) vs after (BL-1845 + BL-1846 + BL-1841 merged), 16 seeds, pairs 20:4 and 30:4, 20 play quarters; pooled by scratchpad parity_pool.js*
+
+Parity holds: building spread median 1.51 -> 1.47 (20:4), 1.43 -> 1.44 (30:4); treasuries open equal. Workability falls. 20:4: majors losing money 9 -> 12 of 64, ending under 100 credits 5 -> 6, any red quarter 37 -> 45, median net 97.7 -> 102.7. 30:4: losing money 4 -> 11, ending under 100 credits 4 -> 13, any red quarter 27 -> 45, median net 150.4 -> 92.1, median end treasury 1696 -> 1187. Both runs FAIL the same pre-existing 'curve materials' row (unrelated). Consistent with market_viability's G1 drop (83.8 -> 80.7): more idle plants, less income.
+
+> **Recommendation:** B, cheaply: one seed trace says whether the new capital markets (empty catchments, 1.25 premium) are the loss; BL-1843's bill moves the same numbers, so a full re-tune now would be wasted.
 
 ---
 
