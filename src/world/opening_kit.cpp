@@ -549,6 +549,14 @@ entity_id place_processor(kit_layer& L, major_kit& mk, const std::vector<int>& c
         for (std::size_t r = 0; r < resource_count; ++r)
             mk.want.want[r] += mk.prospective[r];
     }
+    // NEAREST ITS FEED (CORPORATION_GENERATION.md § Pass 3, "the recipe bends before the
+    // building goes"): every anchor place is read, and the slot takes the place whose best
+    // candidate is fed nearest -- its own holdings, then its own market, then reach -- ties
+    // to the anchor order, the capital first. A place fed by reach alone no longer takes the
+    // slot while a later place feeds it from its own market.
+    int       took_tier = chain_tier_none;
+    int       took_i    = -1;
+    entity_id took_site = null_entity;
     for (const entity_id place : mk.places)
     {
         auto nit = mk.nearest.find(place);
@@ -637,20 +645,26 @@ entity_id place_processor(kit_layer& L, major_kit& mk, const std::vector<int>& c
                 best      = i;
             }
         }
-        if (best < 0)
+        chain_unplace(L.w, bid, L.occ);
+        if (best >= 0 && best_tier < took_tier)
         {
-            chain_unplace(L.w, bid, L.occ);
-            continue;
+            took_tier = best_tier;
+            took_i    = best;
+            took_site = site;
+            if (best_tier == chain_tier_own)
+                break; // nothing is fed nearer; a later place only ties
         }
-        const recipe& took = L.reg.recipe_at(building_type::processing_facility, best);
-        L.w.buildings.at(bid).recipe = L.reg.recipe_id(took.name);
-        mk.want.book(L.w, L.reg, took);
-        own_it(L.w, mk, bid);
-        mk.processors.push_back(bid);
-        chosen = best;
-        return bid;
     }
-    return null_entity;
+    if (took_i < 0)
+        return null_entity;
+    const entity_id bid = author_building(L.w, took_site, building_type::processing_facility, L.occ);
+    const recipe& took  = L.reg.recipe_at(building_type::processing_facility, took_i);
+    L.w.buildings.at(bid).recipe = L.reg.recipe_id(took.name);
+    mk.want.book(L.w, L.reg, took);
+    own_it(L.w, mk, bid);
+    mk.processors.push_back(bid);
+    chosen = took_i;
+    return bid;
 }
 
 /// Place one civic building on the tile nearest the capital that admits it.
@@ -1291,6 +1305,11 @@ void resite_uncovered_kit(world& w, const recipe_registry& reg, opening_kit_repo
                     input_reach cr = make_input_reach(w, reg);
                     entity_id fresh = null_entity;
                     std::size_t tries = 0;
+                    // Nearest its feed, as the kit's first placement: of the covered tiles
+                    // tried, the one whose feed is nearest (own, market, reach), ties to the
+                    // nearer tile -- not the first tile any reach admits.
+                    entity_id best_tid = null_entity;
+                    int best_tier = chain_tier_none;
                     for (const entity_id tid : tiles_nearest(w, g, old_tile))
                     {
                         if (tries >= k_resite_processor_tries)
@@ -1306,13 +1325,20 @@ void resite_uncovered_kit(world& w, const recipe_registry& reg, opening_kit_repo
                         const entity_id bid = author_building(w, tid, building_type::processing_facility, occ);
                         w.buildings.at(bid).recipe = old.recipe;
                         chain_begin_decision(w, reg, cr);
-                        if (chain_recipe_placeable(w, reg, cr, bid, market_for_tile(w, tid), *rc, &own)
-                            != chain_tier_none)
-                        {
-                            fresh = bid;
-                            break;
-                        }
+                        const int t = chain_recipe_placeable(w, reg, cr, bid, market_for_tile(w, tid), *rc, &own);
                         chain_unplace(w, bid, occ);
+                        if (t < best_tier)
+                        {
+                            best_tier = t;
+                            best_tid  = tid;
+                            if (t == chain_tier_own)
+                                break;
+                        }
+                    }
+                    if (best_tid != null_entity)
+                    {
+                        fresh = author_building(w, best_tid, building_type::processing_facility, occ);
+                        w.buildings.at(fresh).recipe = old.recipe;
                     }
                     if (fresh == null_entity)
                     {
