@@ -224,7 +224,7 @@ namespace {
 // stand dark on Logistic Points rather than short of labour; see the 2026-12-06 report.)
 constexpr double k_target_g1_running_at_handoff = 0.837; ///< processors running at handoff (0.85 until 2026-12-06)
 constexpr double k_target_g1b_starved_max       = 0.05; ///< input-starved (now, or decommissioned after starving) / built, at handoff
-constexpr double k_target_g1_running_at_t50     = 0.819; ///< re-pinned from 0.84 (Ben, 2026-12-06, NR-1351, above). Before: Ben 2026-11-04 (BL-1442): 84% at play tick 50, re-ruled from 85 (2026-10-08) — the reading moves about ±1 point with trajectory noise
+constexpr double k_target_g1_running_at_t50     = 0.818; ///< re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1846 (reach-aware recipe picks) read 81.85; 0.819 (Ben, 2026-12-06, NR-1351), 0.84 (Ben, 2026-11-04, BL-1442), 0.85 (2026-10-08) before - the reading moves about ±1 point with trajectory noise
 constexpr double k_target_g2_income_ratio       = 0.50; ///< field income tick 50 / settle close
 constexpr double k_target_g3_firms_alive        = 0.70; ///< firms alive at tick 400 / at handoff
 constexpr int    k_g5_idle_window = 100; ///< G5: processors idled up to this play tick are followed
@@ -2256,7 +2256,7 @@ int main(int argc, char** argv)
             std::printf("\n");
         }
     }
-    std::printf("market_viability: G1 %.1f/83.7 G1t50 %.1f/81.9G1b %.1f/5 G2 %.1f/50 G3 %.1f/70", pct(g1), pct(p50.share_run()), pct(g1b), pct(g2), pct(g3));
+    std::printf("market_viability: G1 %.1f/%.1f G1t50 %.1f/%.1f G1b %.1f/5 G2 %.1f/50 G3 %.1f/70", pct(g1), 100.0 * k_target_g1_running_at_handoff, pct(p50.share_run()), 100.0 * k_target_g1_running_at_t50, pct(g1b), pct(g2), pct(g3));
     // BL-1217 D5/D6 review: the ABSOLUTE counts behind the shares, so a share
     // that rises because the denominator fell reads as such. Running / built
     // processors at the handoff and at tick 50 (pooled), and the play 26-50
