@@ -303,6 +303,12 @@ a tile keep the shared header (§ Layout & chrome).
      bottom**, its Road fold open. A road is laid outward from a tile that carries one
      (`../economy/LOGISTICS.md`), so the press lays nothing itself: it takes the player to where
      roads are built.
+   - **Found market** (BL-1841 (markets found and close); `../economy/MARKETS.md` § Markets are
+     founded and closed): on a tile carrying a population centre, a full-width press under the
+     heading founds a market centred on it (`found_market`). The materials stand under it at rest,
+     a short good in the loss colour. It is never hidden on such a tile: an Outpost, foreign or
+     occupied ground, a centre already holding a market, or short materials dim it, and its hover
+     card names the refusal, then each material against what the nation holds.
    - **No row** says why in the placement rules' own words: the tile's shared gate where one
      refused every building (not your nation's ground, a site already under way, no road reaches
      it, the province full, out of logistics reach), else the first building's refusal.

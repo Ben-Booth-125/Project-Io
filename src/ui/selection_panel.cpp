@@ -62,6 +62,8 @@
 #include "player_side.hpp"          // BL-1406: is_player_side
 #include "world/nation_tech.hpp"     // BL-593: recipe_unlocked — the door filters what the gate would refuse
 #include "world/corp_command.hpp" // refit_check / refit_credit_cost: the unit card's Refit menu (2026-10-27)
+#include "world/market_found.hpp" // BL-1841: found_market_check, found_market_goods - the Found market press
+#include "world/unit_roster.hpp"  // corp_stockpile_total - the Found market press's materials line
 #include "unit_designer.hpp"     // the unit card's type name opens the designer
 #include "stat_grid.hpp"         // BL-1454: the unit and unit group cards' stat grid
 #include "unit_art.hpp"          // BL-1454: the unit card's portrait is the class image
@@ -4951,6 +4953,131 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
 // band draws its host tile @p tile_id with that stack expanded in the tile
 // column and the action grid retargeted to it (§ Multi-building tiles).
 // The preview and the province card never move between the two states.
+/// FOUND A MARKET (BL-1841; MARKETS.md § Markets are founded and closed): on a tile
+/// carrying a population centre, the Build here column's first press founds a market
+/// centred on it. The press is never hidden on such a tile: it dims and its hover card
+/// says why, in `found_market_check`'s own order, then the payment legs the seam runs
+/// after it (the goods on the shelves, their price bound inside the purse room). The
+/// materials line under it reads need against held, a short good in the loss colour.
+/// It issues `corp_verb::found_market` through `pending_order_commands`, the path every
+/// ledger press takes; nothing here writes the world.
+void draw_found_market_press(const world& w, ui_state& ui, entity_id tile_id)
+{
+    entity_id centre = null_entity; // the lowest id standing on the tile: order-free
+    for (const auto& [cid, ct] : w.population_centre_tile)
+        if (ct == tile_id && (centre == null_entity || cid < centre))
+            centre = cid;
+    const auto pit = w.population_centres.find(centre);
+    if (centre == null_entity || pit == w.population_centres.end())
+        return;
+
+    const entity_id nation = w.player_entity; // BL-1407: the seat IS the nation
+    const std::array<float, resource_count> goods = found_market_goods();
+    std::string why;
+    const corp_command_result r = found_market_check(w, nation, centre);
+    if (ui.spectating)
+        why = "Spectating: you hold no seat.";
+    else if (r == corp_command_result::rejected_placement)
+    {
+        const auto tc = w.tiles.find(tile_id);
+        if (tc != w.tiles.end() && w.carve_pricing.body != null_entity && tc->second.body != w.carve_pricing.body)
+            why = "A market cannot be founded on this body.";
+        else if (pit->second.scale < 2)
+            why = std::string("A ") + population_scale_name(pit->second.scale) + " is too small: a market is founded on a "
+                + population_scale_name(2) + " or larger.";
+        else if (const auto tn = w.tile_to_nation.find(tile_id); tn != w.tile_to_nation.end() && tn->second == nation)
+            why = "Occupied ground: a market is founded only on your own rightful ground.";
+        else
+            why = "Not your ground: a market is founded only on your own.";
+    }
+    else if (r == corp_command_result::rejected_state)
+    {
+        bool centred = false;
+        for (const auto& [mid, mc] : w.markets)
+        {
+            (void)mid;
+            centred = centred || mc.centre_tile == tile_id;
+        }
+        why = centred ? "A market is already centred here." : "No market can be priced here.";
+    }
+    else if (r != corp_command_result::applied)
+        why = "No population centre stands here.";
+    else if (!kit_goods_on_shelves(w, nation, goods))
+        why = "Short of the materials on your shelves.";
+    else if (purse_room_of(w, nation) < kit_goods_price_bound(w, nation, goods))
+        why = "The treasury cannot cover the materials.";
+
+    bool pending = false;
+    for (const corp_command& c : ui.pending_order_commands)
+        pending = pending || (c.verb == corp_verb::found_market && c.subject == centre);
+    const bool enabled = why.empty() && !pending;
+
+    ImGui::BeginDisabled(!enabled);
+    if (ImGui::Button("Found market", {-FLT_MIN, 0.0f}) && enabled)
+    {
+        corp_command cmd;
+        cmd.corp    = w.player_entity; // re-pointed to the nation by app::player_command
+        cmd.verb    = corp_verb::found_market;
+        cmd.subject = centre;
+        ui.pending_order_commands.push_back(cmd);
+    }
+    ImGui::EndDisabled();
+    const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+
+    // The materials, need against held: "40 Steel  80 Timber  120 Stone".
+    const ImVec4 neg = ImGui::ColorConvertU32ToFloat4(palette::negative);
+    bool first = true;
+    for (std::size_t g = 0; g < resource_count; ++g)
+    {
+        if (!(goods[g] > 0.0f))
+            continue;
+        const resource_type res = static_cast<resource_type>(g);
+        const bool short_ = corp_stockpile_total(w, nation, res) < goods[g];
+        if (!first)
+            ImGui::SameLine(0.0f, ImGui::GetFontSize() * 0.5f);
+        first = false;
+        char b[64];
+        std::snprintf(b, sizeof b, "%.0f %s", static_cast<double>(goods[g]), resource_name(res));
+        if (short_) ImGui::TextColored(neg, "%s", b);
+        else        ImGui::TextDisabled("%s", b);
+    }
+
+    if (hovered)
+    {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
+        ImGui::TextUnformatted(why.empty() ? "Found a market centred here. Its catchment is the ground around it."
+                                           : why.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::Separator();
+        if (ImGui::BeginTable("##found_takes", 3, ImGuiTableFlags_SizingFixedFit))
+        {
+            ImGui::TableSetupColumn("Takes");
+            ImGui::TableSetupColumn("Needs");
+            ImGui::TableSetupColumn("Held");
+            chrome::headers_row();
+            for (std::size_t g = 0; g < resource_count; ++g)
+            {
+                if (!(goods[g] > 0.0f))
+                    continue;
+                const resource_type res  = static_cast<resource_type>(g);
+                const float         have = corp_stockpile_total(w, nation, res);
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::TextUnformatted(resource_name(res));
+                ImGui::TableSetColumnIndex(1);
+                ImGui::Text("%.0f", static_cast<double>(goods[g]));
+                ImGui::TableSetColumnIndex(2);
+                if (have < goods[g]) ImGui::TextColored(neg, "%.0f", static_cast<double>(have));
+                else                 ImGui::Text("%.0f", static_cast<double>(have));
+            }
+            ImGui::EndTable();
+        }
+        ImGui::TextDisabled("Bought off your shelves at their posted prices.");
+        ImGui::EndTooltip();
+    }
+}
+
 /// THE BUILD HERE COLUMN (Ben, 2026-11-24; SELECTION.md § The tile element's layout,
 /// item 4): "use the third section for a list of constructible buildings. We should be
 /// able to sort this list by profitability, number of owned buildings, and by name." The
@@ -5021,6 +5148,9 @@ void draw_tile_build_here(world& w, const recipe_registry& reg, ui_state& ui, en
                 ImGui::SetTooltip("No road reaches this tile. Open the construction ledger at its roads.\n"
                                   "A road is laid out from a tile that has one, toward its neighbour.");
         }
+
+    // FOUND A MARKET (BL-1841): on a tile carrying a population centre.
+    draw_found_market_press(w, ui, tile_id);
 
     // THE SEARCH BOX (Ben, 2026-11-25: "let's put a search box at the top"): narrows the
     // rows to names holding the text, any case. It filters the view only.
