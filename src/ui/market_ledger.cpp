@@ -10,6 +10,7 @@
 #include "text_fit.hpp"
 
 #include "world/market_clearing.hpp" // market_for_tile — the nation list, market names
+#include "world/market_found.hpp"   // BL-1841: close_market_check, is_major_capital_market
 #include "world/corp_command.hpp"   // max_trade_points — the form's and reserve's range
 #include "world/supply_system.hpp"  // collect_logistics_nodes — the node set the ranking prices against
 #include "world/trade.hpp"          // rank_trade_routes — read 3 is the trade pass's own ranking
@@ -1564,6 +1565,123 @@ void draw_market_top_section(const world& w, entity_id mid, float top_h)
     ImGui::EndChild();
 }
 
+// --- Close market (BL-1841; MARKETS.md § Closing a market) --------------------
+// "Can I close this market, and what does it cost me?" Drawn on a market centred
+// on the player's ground (held or rightfully owned); a rival's market draws none.
+// Never hidden there: the press dims and its hover card names the refusal, in
+// `close_market_check`'s order. Closing is destructive, so the press expands in
+// place (DRILL_THROUGH.md) into what is lost and a Confirm / Cancel pair; the
+// press is a TOGGLE while the confirm is open (re-pressing it folds the confirm).
+// Confirm issues `corp_verb::close_market` through `pending_order_commands`.
+
+entity_id g_close_confirm = null_entity; ///< The market whose confirm is open, or none.
+
+void draw_close_market_row(const world& w, ui_state& s, entity_id mid)
+{
+    const auto mit = w.markets.find(mid);
+    if (mit == w.markets.end())
+        return;
+    const entity_id nation = w.player_entity; // BL-1407: the seat IS the nation
+    const entity_id centre = mit->second.centre_tile;
+    const auto      held   = w.tile_to_nation.find(centre);
+    const bool      ours   = w.tile_legal_owner(centre) == nation
+                          || (held != w.tile_to_nation.end() && held->second == nation);
+    if (centre == null_entity || !ours)
+    {
+        if (g_close_confirm == mid) g_close_confirm = null_entity;
+        return;
+    }
+
+    std::string why;
+    const corp_command_result r = close_market_check(w, nation, mid);
+    if (s.spectating)
+        why = "Spectating: you hold no seat.";
+    else if (r == corp_command_result::rejected_not_owner)
+        why = "Occupied ground: you close only markets on your own rightful ground.";
+    else if (r == corp_command_result::rejected_state)
+    {
+        bool other = false;
+        for (const auto& [id, mc] : w.markets)
+            other = other || (id != mid && mc.body == mit->second.body);
+        if (is_major_capital_market(w, mid))
+            why = "A major nation's capital market is never closed.";
+        else if (!other)
+            why = "The last market on this body: its ground would have nowhere to clear.";
+        else
+            why = "A space haul names this market: it stays open until the haul is gone.";
+    }
+    else if (r != corp_command_result::applied)
+        why = "This market is gone.";
+    bool pending = false;
+    for (const corp_command& c : s.pending_order_commands)
+        pending = pending || (c.verb == corp_verb::close_market && c.subject == mid);
+    const bool enabled = why.empty() && !pending;
+    if (!enabled && g_close_confirm == mid)
+        g_close_confirm = null_entity;
+    if (g_close_confirm != null_entity && g_close_confirm != mid)
+        g_close_confirm = null_entity; // the confirm belongs to the market it was opened on
+
+    const bool open = (g_close_confirm == mid);
+    ImGui::BeginDisabled(!enabled);
+    if (open)
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+    if (ImGui::Button("Close market") && enabled)
+        g_close_confirm = open ? null_entity : mid; // the toggle rule
+    if (open)
+        ImGui::PopStyleColor();
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
+        ImGui::TextUnformatted(why.empty()
+            ? "Close this market. Its shelf stock is lost, every trade to or from it is cancelled, "
+              "and its ground joins the nearest remaining markets."
+            : why.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+    if (g_close_confirm != mid)
+        return;
+
+    // THE CONFIRM, expanded in place: what is lost, read off the world now.
+    double stock = 0.0;
+    for (std::size_t g = 0; g < resource_count; ++g)
+        stock += static_cast<double>(mit->second.inventory[g]);
+    int trades = 0;
+    for (const standing_trade& t : w.trades)
+        trades += (t.from_market == mid || t.to_market == mid) ? 1 : 0;
+    int convoys = 0;
+    for (const convoy_component& c : w.convoys)
+        convoys += (c.dest_market == mid) ? 1 : 0;
+    char line[256];
+    std::snprintf(line, sizeof line, "Close %s? %s units of stock lost, %d trade%s cancelled",
+                  market_city_name(w, mid).c_str(), fmt::abbreviate(stock).c_str(), trades,
+                  trades == 1 ? "" : "s");
+    std::string text = line;
+    if (convoys > 0)
+    {
+        std::snprintf(line, sizeof line, ", %d convoy%s bound here lost", convoys, convoys == 1 ? "" : "s");
+        text += line;
+    }
+    text += ".";
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative), "%s", text.c_str());
+    ImGui::PopTextWrapPos();
+    if (ImGui::Button("Confirm"))
+    {
+        corp_command cmd;
+        cmd.corp    = w.player_entity; // re-pointed to the nation by app::player_command
+        cmd.verb    = corp_verb::close_market;
+        cmd.subject = mid;
+        s.pending_order_commands.push_back(cmd);
+        g_close_confirm = null_entity;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel"))
+        g_close_confirm = null_entity;
+}
+
 // --- The Goods table (BL-686) -------------------------------------------------
 // "What is each good worth here, and which way is it moving?" ONE ROW PER TRADED
 // GOOD: item glyph, name, price, body average price, price vs base, and an
@@ -2341,9 +2459,20 @@ void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
     draw_market_top_section(w, selected_market, top_h);
     g_market_top.column_h = column_h;
     ImGui::Separator();
+    // BL-1841: the Close market press, on a market centred on the player's ground.
+    // What it takes is added to the legacy height below, so the Goods rows keep the
+    // height the window gives them whether the press is drawn or not.
+    float close_h = 0.0f;
+    {
+        const float before = ImGui::GetCursorPosY();
+        draw_close_market_row(w, s, selected_market);
+        if (ImGui::GetCursorPosY() > before)
+            ImGui::Separator();
+        close_h = ImGui::GetCursorPosY() - before;
+    }
     // What the section took beyond the one chip row it replaced (a chip was
     // font + 4 px high); the Goods rows are sized against the view as it was.
-    const float legacy_extra_h = top_h - (ImGui::GetFontSize() + ui::px(4.0f));
+    const float legacy_extra_h = top_h - (ImGui::GetFontSize() + ui::px(4.0f)) + close_h;
 
     // --- View tabs -----------------------------------------------------------
     // GOODS (the reworked Prices view, BL-686) and TRADES. Convoys has LEFT for

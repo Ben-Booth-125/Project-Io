@@ -1790,6 +1790,30 @@
     "src/ui/icons.cpp"
    ],
    "status": "drafted"
+  },
+  "selection_tile_found_market": {
+   "surface": "Selection band - the tile element's Build here column: a 'Found market' press at the head of the column on a tile carrying a population centre, the materials line under it, and its hover card (the reason, then each material against what the nation holds)",
+   "answers": "Can I found a market on this town, what does it cost, and if not, why not?",
+   "because": "Founding is a tile act: a market is centred on one population centre, so the press belongs where that centre is already selected, beside the other things the tile takes, not in a ledger that would first have to be aimed at a tile. The cost is the whole constraint (MARKETS.md § Markets are founded and closed), so the materials stand under the press at rest, a short good in the loss colour, rather than only on hover. The press is never hidden on a tile with a centre: an Outpost, a rival's town, an occupied town or a centre already holding a market dims it, and the hover card names which, in the verb's own check order, so the player learns the rule from the refusal.",
+   "backlog_item": [
+    "BL-1841 (markets found and close)"
+   ],
+   "files": [
+    "src/ui/selection_panel.cpp"
+   ],
+   "status": "drafted"
+  },
+  "market_ledger_close_market": {
+   "surface": "Market Ledger - the 'Close market' press under the market's top section, and its in-place confirm (what is lost: stock, trades, convoys bound there; Confirm / Cancel)",
+   "answers": "Can I close this market, and what will closing it cost me?",
+   "because": "Closing is the one market act that destroys: the shelf's stock is lost and every trade to or from it cancelled (MARKETS.md § Closing a market). The ledger is where the player reads a market's shelf and trades, so it is where the cost can be read before the press. The press expands in place into the loss and a Confirm / Cancel pair (DRILL_THROUGH.md) rather than a modal, and is a toggle while open. It is drawn only on markets centred on the player's ground, never on a rival's, and there it is never hidden: a capital market, a body's last market, a market a space haul names, or one on ground only occupied dims it with the reason.",
+   "backlog_item": [
+    "BL-1841 (markets found and close)"
+   ],
+   "files": [
+    "src/ui/market_ledger.cpp"
+   ],
+   "status": "drafted"
   }
  }
 }

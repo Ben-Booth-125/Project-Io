@@ -90,6 +90,14 @@
    "The 'Trades' tab of the Market Ledger (nav rail slot 5 -> tab 'Trades'; or a market's Selection card -> 'Trades', which opens the ledger aimed at that market). Issued the same way against the corp-command seam, or over --serve; a rival corporation's scorer issues it too under the AI_OPPONENT.md § 11 grant (a rival may set its own trades)."
   ],
   [
+   "gameplay.found_market",
+   "The tile element's 'Build here' column (Selection band, a tile selected): a 'Found market' press at the head of the column, drawn on any land tile that carries a population centre. Issued the same way against the corp-command seam, or over --serve."
+  ],
+  [
+   "gameplay.close_market",
+   "The Market Ledger (nav rail slot 5), under the market's top section and above the Goods / Trades tabs: a 'Close market' press, drawn when the selected market is centred on ground the player holds or rightfully owns. Issued the same way against the corp-command seam, or over --serve."
+  ],
+  [
    "gameplay.set_trade_reserve",
    "The 'Trades' tab of the Market Ledger (nav rail slot 5 -> tab 'Trades'; or a market's Selection card -> 'Trades', which opens the ledger aimed at that market). Issued the same way against the corp-command seam, or over --serve; a rival corporation's scorer issues it too under the AI_OPPONENT.md § 11 grant (a rival may set its own trades). The 'Trade points' section heads the tab."
   ],

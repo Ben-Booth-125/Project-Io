@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*316 entries — 90 gameplay · 46 canvas · 15 lens · 118 ledger · 47 chrome.*
+*318 entries — 92 gameplay · 46 canvas · 15 lens · 118 ledger · 47 chrome.*
 
 ---
 
@@ -445,6 +445,50 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Expected output.** The trade is erased from `world::trades` immediately, at no cost; every surviving trade keeps its id and its place in the spending order. From the next trade pass it ships nothing; its points return to the pool the reserve covers (and, unreserved, to auto). Shipments already in flight are NOT recalled — they land and sell as committed. A rejected command mutates nothing.
 
 **Reason to select.** Stop a route that has stopped earning, or free its points for another trade or for auto. Cheap and immediate; the only lag is cargo already on the lane.
+
+### `gameplay.found_market` — The tile element's 'Build here' column (Selection band, a tile selected): a 'Found market' press at the head of the column, drawn on any land tile that carries a population centre. Issued the same way against the corp-command seam, or over --serve.
+
+**Press.** Select a tile carrying a population centre (click it on the Planetary canvas) and press 'Found market' in the Build here column. Under the press a line names the materials (40 Steel, 80 Timber, 120 Stone), a good the shelves hold too little of in the loss colour; its hover card says what it does, or why it is dimmed, and lists each material against what the nation holds. The press is never hidden on such a tile: it dims with the reason. Over the seam: verb found_market with subject = the population centre.
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `centre` | `entity_id` | The population centre the market is centred on, carried in `subject`. The market's centre tile is that centre's tile. |
+
+**Valid when:**
+- BL-1407 (the player IS its nation): the press files as the seat and app::player_command re-points it to the nation (corp == as_nation); on the wire `COMMAND corp=<nation> nation=<nation> ...`. Any nation may issue it for itself, a rival under AI_OPPONENT.md § 11.
+- The centre exists and has a tile (rejected_invalid).
+- The tile stands on the body the carve priced (rejected_placement): 'A market cannot be founded on this body.'
+- The centre is scale 2 or larger (rejected_placement): 'A <scale> is too small: a market is founded on a Settlement or larger.'
+- The tile is the actor's RIGHTFUL ground, not ground it only occupies in a war (rejected_placement): 'Not your ground' / 'Occupied ground'.
+- No standing market is centred on that tile (rejected_state): 'A market is already centred here.'
+- The world recorded carve pricing (rejected_state).
+- The shelves hold found_market_goods() (40 steel, 80 timber, 120 stone), and their price bound fits the treasury's uncommitted part (rejected_funds): 'Short of the materials on your shelves.' / 'The treasury cannot cover the materials.'
+- Spectating: the press is dimmed.
+
+**Expected output.** A new market in `world::markets`, centred on the centre's tile, priced as the carve priced its own markets; the materials are bought off the nation's shelves at their posted prices. Its catchment is won on cost from the ground around it, so the nation's nearby tiles stop leaking toward a neighbour's market. The new market appears in the Market Ledger's Market combo. A refusal mutates nothing.
+
+**Reason to select.** Where the haul to the nearest market is dear, or a border leaks catchment to a neighbour's market. Weigh a thinner shelf and sharper price swings, and goods between your own markets paying loading twice plus a trade leg (MARKETS.md § How many markets).
+
+### `gameplay.close_market` — The Market Ledger (nav rail slot 5), under the market's top section and above the Goods / Trades tabs: a 'Close market' press, drawn when the selected market is centred on ground the player holds or rightfully owns. Issued the same way against the corp-command seam, or over --serve.
+
+**Press.** Pick the market in the ledger's Body and Market combos (or select it on the canvas) and press 'Close market'. The press expands in place into what is lost - 'Close <market>? <X> units of stock lost, <N> trades cancelled' (and convoys bound there, when any) - with 'Confirm' and 'Cancel'. 'Confirm' issues the verb; 'Cancel', or pressing 'Close market' again (a toggle while the confirm is open), folds it. The press is never hidden on such a market: it dims with the refusal on its hover card. Over the seam: verb close_market with subject = the market.
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `market` | `entity_id` | The market to close, carried in `subject`. |
+
+**Valid when:**
+- BL-1407 (the player IS its nation): the press files as the seat and app::player_command re-points it to the nation (corp == as_nation); on the wire `COMMAND corp=<nation> nation=<nation> ...`. Any nation may issue it for itself, a rival under AI_OPPONENT.md § 11.
+- The market stands (rejected_invalid).
+- Its centre tile is the actor's RIGHTFUL ground (rejected_not_owner): 'Occupied ground: you close only markets on your own rightful ground.'
+- It is not a major nation's capital market (rejected_state): 'A major nation's capital market is never closed.'
+- It is not the last market on its body (rejected_state): 'The last market on this body: its ground would have nowhere to clear.'
+- No space haul or space convoy names it (rejected_state): 'A space haul names this market: it stays open until the haul is gone.'
+- Spectating: the press is dimmed.
+
+**Expected output.** The market is erased. Its shelf stock is LOST; every trade to or from it is cancelled; cargo in flight to it is lost (cargo sent from it lands where bound). It leaves no routing record, so its tiles join the nearest remaining markets by the ordinary catchment. A refusal mutates nothing.
+
+**Reason to select.** Where a shelf is too thin to hold a price, or a market's catchment is better served pooled into a neighbour's deeper shelf. Sell down the shelf first: its stock is lost on closing.
 
 ### `gameplay.set_trade_reserve` — The 'Trades' tab of the Market Ledger (nav rail slot 5 -> tab 'Trades'; or a market's Selection card -> 'Trades', which opens the ledger aimed at that market). Issued the same way against the corp-command seam, or over --serve; a rival corporation's scorer issues it too under the AI_OPPONENT.md § 11 grant (a rival may set its own trades). The 'Trade points' section heads the tab.
 
