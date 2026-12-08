@@ -855,7 +855,8 @@ float state_building_cost_bound(const world& w, const recipe_registry& reg,
 }
 
 void plan_state_funding(world& w, const recipe_registry& reg, std::map<entity_id, float>* bill_reserved,
-                        std::shared_ptr<lp_route_cache>* routes_out)
+                        std::shared_ptr<lp_route_cache>* routes_out,
+                        const std::function<std::map<entity_id, float>(lp_route_cache&)>& unit_bills)
 {
     w.state_ledger.clear();
     if (bill_reserved != nullptr)
@@ -921,6 +922,30 @@ void plan_state_funding(world& w, const recipe_registry& reg, std::map<entity_id
     // or not at all, so the same rule decides who runs. The tick's shared route cache is
     // opened FRESH here, on the nodes just decided, at the first bill asked.
     std::shared_ptr<lp_route_cache> routes;
+
+    // 1b. THE UNITS ARE PAID FIRST (Ben, 2026-12-08, NR-1370; NR-917 kept; LOGISTICS.md § A
+    // unit pays its haul from the nearest road): before any producer is funded, each
+    // nation's units' supply bill - previewed on the tick's routes, the nodes just decided -
+    // is held back out of what the nodes left, committed like any funded cost. The bill
+    // pass pays out of it and the economy step releases the rest.
+    if (unit_bills)
+    {
+        routes = lp_tick_routes(w, &reg, /*fresh=*/true);
+        const std::map<entity_id, float> bills = unit_bills(*routes);
+        for (const entity_id nid : nation_ids)
+        {
+            const auto bit = bills.find(nid);
+            if (bit == bills.end() || !(bit->second > 0.0f) || !std::isfinite(bit->second))
+                continue;
+            const float held = std::min(bit->second, std::max(0.0f, left_of[nid]));
+            if (!(held > 0.0f))
+                continue;
+            world::state_tick_ledger& led = w.state_ledger[nid];
+            led.unit_supply_reserved = held;
+            led.committed           += held;
+            left_of[nid]            -= held;
+        }
+    }
     for (const entity_id nid : nation_ids)
     {
         const nation_component& nc = w.nations.at(nid);

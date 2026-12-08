@@ -652,6 +652,45 @@ void shipped_rows(lua_state& lua)
                       re.lp_bill_commit_after, re.lp_bill_commit_before, re.lp_bill_reserved));
         }
     }
+
+    {
+        // B18 (Ben, 2026-12-08, NR-1370; NR-917 kept): THE UNITS ARE PAID FIRST. The gate
+        // holds the units' bill back before any producer is funded: holding the victim's whole
+        // treasury for its units funds fewer of its producers than holding nothing.
+        world g = out.w, h = out.w;
+        std::map<entity_id, float> rg, rh;
+        plan_state_funding(g, reg, &rg);
+        plan_state_funding(h, reg, &rh, nullptr, [&](lp_route_cache&) {
+            return std::map<entity_id, float>{{victim, 1.0e9f}};
+        });
+        const auto& lg = g.state_ledger[victim];
+        const auto& lh = h.state_ledger[victim];
+        check(lg.unit_supply_reserved == 0.0f && lh.unit_supply_reserved > 0.0f && lh.funded < lg.funded, "B18",
+              fmt("the units held %.2f cr first: %.0f buildings funded (%.0f with nothing held)",
+                  lh.unit_supply_reserved, lh.funded, lg.funded));
+        // End to end: with a purse that covers its units' bill and little more, the victim's
+        // units are fed whole and the reservation is released by the end of the step.
+        world e = out.w;
+        const lp_tick pv = preview_supply_bills(e, reg, collect_supply_claims(e, reg), /*charge=*/false);
+        float unit_bill = 0.0f;
+        for (const lp_nation_row& r : pv.nations)
+            if (r.nation == victim) unit_bill = r.supply_claim;
+        if (!(unit_bill > 0.0f))
+            std::printf("  [info] B18 the victim's units owe no bill at the start: end-to-end row skipped\n");
+        else
+        {
+            if (float* p = purse_of(e, victim)) *p = unit_bill * 1.05f;
+            const economy_report re = run_economy_step(e, reg, /*spectating=*/true);
+            int fed = 0, short_ = 0;
+            for (const lp_supply_row& sr : re.logistic_points.supplies)
+                if (sr.nation == victim && sr.need > 0.0f)
+                    (sr.share_permille >= 1000 ? fed : short_) += 1;
+            const auto lit = e.state_ledger.find(victim);
+            check(fed > 0 && short_ == 0 && (lit == e.state_ledger.end() || lit->second.unit_supply_reserved == 0.0f),
+                  "B18", fmt("a purse of 1.05x the units' bill (%.2f): %.0f units fed whole, %.0f short; the hold released",
+                             unit_bill, fed, short_));
+        }
+    }
     check(charged > 0.0f, "B8", fmt("with its purse, the victim paid %.3f cr of bills (a sink)", charged));
 
     // B9: price_trade_leg on a same-body pair of markets.
@@ -763,6 +802,77 @@ void shipped_rows(lua_state& lua)
     }
 }
 
+void b16_hostile_depot()
+{
+    std::printf("\n-- B16: an enemy's depot cuts nothing (Ben, 2026-12-08, NR-1360)\n");
+    world w;
+    const entity_id body = make_row_body(w, 200);
+    const entity_id m = add_market(w, body, tile_at(w, body, 100));
+    road(w, body, 100, 110, 2);
+    const entity_id x = w.create_entity(), y = w.create_entity(), z = w.create_entity();
+    add_building(w, tile_at(w, body, 105), building_type::inland_logistics_hub);
+    w.set_tile_nation(tile_at(w, body, 105), x);
+    const float cut   = lp_bill_loading + lp_bill_rate * k_road5 / (1.0f + lp_depot_bonus_per_level);
+    const float uncut = lp_bill_loading + lp_bill_rate * k_road5;
+    const lp_haul_quote peace = quote(w, m, tile_at(w, body, 110), y);
+    war_record wr{};
+    wr.declarer = x;
+    wr.defender = y;
+    w.wars[{x, y}] = wr;
+    const lp_haul_quote war  = quote(w, m, tile_at(w, body, 110), y);
+    const lp_haul_quote own  = quote(w, m, tile_at(w, body, 110), x);
+    const lp_haul_quote third = quote(w, m, tile_at(w, body, 110), z);
+    check(approx(peace.per_weight, cut), "B16", fmt("at peace x's depot cuts y's route: %.5f (want %.5f)", peace.per_weight, cut));
+    check(approx(war.per_weight, uncut), "B16",
+          fmt("at war with the depot's holder: y's route is uncut, %.5f (want %.5f)", war.per_weight, uncut));
+    check(approx(own.per_weight, cut) && approx(third.per_weight, cut), "B16",
+          fmt("the holder (%.5f) and a third nation at peace with it (%.5f) keep the cut", own.per_weight, third.per_weight));
+    {
+        // One shared cache answers every owner: the war view is kept apart from it.
+        lp_route_cache c;
+        lp_route_cache_prepare(w, nullptr, c);
+        const float a = lp_quote_tile(w, c, y, m, tile_at(w, body, 110), false).per_weight;
+        const float b = lp_quote_tile(w, c, x, m, tile_at(w, body, 110), false).per_weight;
+        check(approx(a, uncut) && approx(b, cut) && approx(lp_road_tile_factor(c.cover, tile_at(w, body, 107)),
+                                                           1.0f / (1.0f + lp_depot_bonus_per_level)),
+              "B16", "one cache: y quoted uncut, x cut, and the shared cover itself unchanged");
+    }
+}
+
+void b17_unit_own_market()
+{
+    std::printf("\n-- B17: a unit is billed from its own nation's market (Ben, 2026-12-08, NR-1366)\n");
+    // Road 100..140. The enemy e's market centre stands at 100, the nation n's at 130. A unit of
+    // n stands on n's road at 110: the catchment sends 110 to e's centre (10 away, 20 to n's),
+    // but an enemy's market never feeds an army - the bill is hauled from 130.
+    world w;
+    const entity_id body = make_row_body(w, 200);
+    road(w, body, 100, 140, 2);
+    const entity_id e = w.create_entity(), n = w.create_entity();
+    for (int c = 100; c <= 104; ++c) w.set_tile_nation(tile_at(w, body, c), e);
+    for (int c = 105; c <= 140; ++c) w.set_tile_nation(tile_at(w, body, c), n);
+    const entity_id me = add_market(w, body, tile_at(w, body, 100));
+    const entity_id mn = add_market(w, body, tile_at(w, body, 130));
+    lp_route_cache c;
+    lp_route_cache_prepare(w, nullptr, c);
+    const entity_id catchment = market_for_tile(w, tile_at(w, body, 110));
+    const lp_unit_quote uq = lp_quote_unit(w, c, n, tile_at(w, body, 110));
+    const float want = lp_bill_loading + lp_bill_rate * 10.0f; // 20 road tiles at tier 2
+    check(catchment == me, "B17", "the road tile at 110 clears in the enemy's market (the catchment unchanged)");
+    check(uq.market == mn && uq.quote.reachable && approx(uq.quote.per_weight, want), "B17",
+          fmt("the unit is billed from its own centre at 130: %.5f (want %.5f)", uq.quote.per_weight, want));
+    check(uq.route.reachable, "B17", "the priced route is reported with the quote");
+    // A nation with no market of its own on the body is not fed by anyone else's.
+    const entity_id o = w.create_entity();
+    for (int c = 141; c <= 150; ++c) w.set_tile_nation(tile_at(w, body, c), o);
+    road(w, body, 140, 150, 2);
+    lp_route_cache c2;
+    lp_route_cache_prepare(w, nullptr, c2);
+    const lp_unit_quote none = lp_quote_unit(w, c2, o, tile_at(w, body, 145));
+    check(none.road_tile != null_entity && !none.quote.reachable, "B17",
+          "a nation with no market of its own on the body: on its road, but no route - a shortage");
+}
+
 } // namespace
 
 int main()
@@ -776,6 +886,8 @@ int main()
     b14_unanchored();
     b15_row_causes();
     b5_hostile();
+    b16_hostile_depot();
+    b17_unit_own_market();
     b6_cheaper_bill();
     b7_trade_is_tile();
     lua_state lua;

@@ -1365,12 +1365,14 @@ void u14_refit_conserves()
         // delivered: nothing is short of kit or purse, the haul billed for recruits is exactly
         // the delivered men's, and each treasury pays exactly its men's kit and haul.
         //
-        // The fixture body is a 2 x 1 grid: the market's centre on A's base tile (column 0, a
-        // road), B's base on column 1 (a road), both ground of the unit's nation, so each unit
-        // stands on a road of its own network and is billed from the one centre.
+        // The fixture body is a 4 x 1 road: the shared market's centre on A's base tile
+        // (column 0), B's base on column 1, which clears in that market, and B's OWN market's
+        // centre on column 3 (B's ground, an empty shelf). B's kit comes off the shared shelf
+        // (its `corp_markets` include it); its haul from its own centre, 2 tiles - an army is
+        // fed only from its own nation's market (Ben, 2026-12-08, NR-1366).
         const recipe_registry& creg = reg;
         fixture f = make_fixture();
-        f.w.bodies.at(f.body).grid_width  = 2;
+        f.w.bodies.at(f.body).grid_width  = 4;
         f.w.bodies.at(f.body).grid_height = 1;
         stocked(f, 100.0f);
         body_shelf(f)[SA] = per[SA] * 25.0f; // small arms for 25 men, for both nations
@@ -1388,9 +1390,29 @@ void u14_refit_conserves()
             f.w.tiles.at(t).substrate = terrain_substrate::sedimentary;
             f.w.tiles.at(t).landform  = terrain_landform::plains;
         }
+        const entity_id t2 = add_tile(f.w, f.body), t3 = add_tile(f.w, f.body);
+        f.w.tiles.at(t2).grid_x = 2;
+        f.w.tiles.at(t3).grid_x = 3;
+        for (const entity_id t : {t2, t3})
+        {
+            f.w.tiles.at(t).substrate = terrain_substrate::sedimentary;
+            f.w.tiles.at(t).landform  = terrain_landform::plains;
+        }
         f.w.set_tile_nation(f.tile, f.corp);
-        f.w.set_tile_nation(tb, nb);
+        for (const entity_id t : {tb, t2, t3})
+            f.w.set_tile_nation(t, nb);
+        {
+            const entity_id mb = f.w.create_entity();
+            market_component mc{};
+            mc.body        = f.body;
+            mc.centre_tile = t3;
+            for (std::size_t r = 0; r < resource_count; ++r) mc.base_price[r] = 1.0f;
+            mc.price = mc.base_price;
+            f.w.markets[mb] = mc;
+        }
         lay_road_edge(f.w, f.tile, road_side_between(f.w, f.tile, tb), 1);
+        lay_road_edge(f.w, tb, road_side_between(f.w, tb, t2), 1);
+        lay_road_edge(f.w, t2, road_side_between(f.w, t2, t3), 1);
         invalidate_logistics_caches(f.w);
         const entity_id bb = f.w.create_entity();
         building_component bcb{};

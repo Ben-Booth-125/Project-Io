@@ -105,13 +105,19 @@ struct lp_cover_map
     std::unordered_map<entity_id, float> road_bonus;
     /// station tile -> running railway stations standing on it (its levels). Lookup only.
     std::unordered_map<entity_id, int> station_levels;
+    /// The nations holding a running depot's tile (`tile_to_nation`), ascending, once each.
+    /// Read by the war filter (`lp_owner_view`) to tell whether a route's owner is at war
+    /// with any of them.
+    std::vector<entity_id> depot_holders;
 };
 
 /// Build the cover from every running truck depot and railway station in the world.
 /// Depots are walked in ascending building id; each spreads its bonus over the road
 /// tiles within `lp_depot_cover_steps` roaded 4-cardinal steps of its tile (its own tile
-/// included when it is a road tile). Every nation's depot counts on every route.
-lp_cover_map build_lp_cover(world& w);
+/// included when it is a road tile). Every nation's depot counts on every route but one
+/// whose owner is at war with the depot's holder (Ben, 2026-12-08, NR-1360): such a route
+/// reads the cover built with @p exclude_holders (ascending) left out (`lp_owner_view`).
+lp_cover_map build_lp_cover(world& w, const std::vector<entity_id>* exclude_holders = nullptr);
 
 /// The transport factor of a road tile: 1 / (1 + its summed bonus). No floor.
 float lp_road_tile_factor(const lp_cover_map& c, entity_id tile);
@@ -144,6 +150,16 @@ struct lp_haul_quote
     bool  wades      = false;
 };
 
+/// A unit's haul quote and where it reaches the road.
+struct lp_unit_quote
+{
+    lp_haul_quote quote;                 ///< unreachable past its roads or with no route
+    entity_id     road_tile = null_entity; ///< the road tile hauled to; null past its roads
+    int           steps     = -1;        ///< off-road steps from it to the unit (0 on it)
+    entity_id     market    = null_entity; ///< the market whose centre the haul starts from
+    centre_route  route;                   ///< the route priced (off-road leg first); unreachable with none
+};
+
 /// The per-tick cache: the pricing, the cover, each body's cut spec, and one field per
 /// (centre tile, refused-hub set). Owned by a caller for the span its world does not
 /// change, or shared through `lp_tick_routes`. Never saved.
@@ -161,6 +177,14 @@ struct lp_route_cache
     std::map<entity_id, centre_route_cut> cuts;
     /// (owner, market, tile, rig) -> its quote: one answer per cache span.
     std::map<std::tuple<entity_id, entity_id, entity_id, bool>, lp_haul_quote> quotes;
+    /// (nation, unit tile) -> its unit quote (`lp_quote_unit`): one answer per cache span.
+    std::map<std::pair<entity_id, entity_id>, lp_unit_quote> unit_quotes;
+    /// Ben, 2026-12-08 (NR-1360): the hostile depot holders, ascending -> a view of this
+    /// cache whose cover leaves their depots out (`lp_owner_view`). Built on first ask.
+    std::map<std::vector<entity_id>, std::shared_ptr<lp_route_cache>> hostile_views;
+    /// owner -> the depot holders at war with it, ascending (empty: it reads this cache).
+    std::map<entity_id, std::vector<entity_id>> hostile_holders;
+    bool          is_view         = false; ///< a hostile view: its own cover, never a view of its own
     /// What a SHARED cache was built under (`lp_tick_routes`): reused while all match.
     int           stamp_tick      = -1;
     std::uint64_t stamp_catchment = 0;
@@ -180,6 +204,12 @@ struct lp_route_shared
 
 /// @p w's shared route caches, created on first use.
 lp_route_shared& lp_route_shared_of(world& w);
+
+/// THE CACHE @p owner's ROUTES READ (Ben, 2026-12-08, NR-1360): @p c itself, unless a
+/// depot is held by a nation at war with @p owner - then a view of @p c (kept in it) whose
+/// cover leaves every such holder's depots out, so an enemy's depot cuts nothing on the
+/// route. A war changes the shared cache's stamp, so a view never outlives its wars.
+lp_route_cache& lp_owner_view(world& w, lp_route_cache& c, entity_id owner);
 
 /// Fill @p c's pricing and cover (once; later calls return at once).
 void lp_route_cache_prepare(world& w, const recipe_registry* reg, lp_route_cache& c);
@@ -309,8 +339,12 @@ const lp_building_row* lp_bill_row(const lp_tick& t, entity_id building);
 // "Its supplies pay the whole walk - centre to the nearest road tile to the unit, then the
 // off-road leg." The ROAD TILE is `unit_supply_draw_tile` (logistic_points.hpp: the nearest
 // road of the nation's network, owned or occupied, within `lp_offroad_draw_steps` = 6);
-// the CENTRE is the market that road tile clears in (`market_for_tile`, the catchment rule
-// every haul takes); the route from it is `lp_quote_tile`'s, cut as any; the OFF-ROAD LEG
+// the CENTRE is the nation's OWN NEAREST market (Ben, 2026-12-08, NR-1366: "an enemy's market
+// never feeds an army"): the market the road tile clears in (the catchment's nearest, by
+// effective distance) when that one's centre the nation holds and a route reaches it; else, of
+// the markets whose centre tile the nation holds on the road tile's body, the one whose bill to
+// the unit is least (ties to the lowest market id). The route from it is `lp_quote_tile`'s, cut
+// as any; with no market of its own reachable on the body, no route. The OFF-ROAD LEG
 // is the steps from the road tile to the unit at the § 3b rate (`k_offroad_leg_per_tile` x
 // the unit tile's ground) - an uncovered link, factor 1. Movement pays nothing.
 
@@ -318,14 +352,6 @@ const lp_building_row* lp_bill_row(const lp_tick& t, entity_id building);
 /// good does (the unnamed-good weight). His kit pays its goods' own weights. calibrated, BL-1843.
 inline constexpr float lp_recruit_haul_weight = 0.5f;
 
-/// A unit's haul quote and where it reaches the road.
-struct lp_unit_quote
-{
-    lp_haul_quote quote;                 ///< unreachable past its roads or with no route
-    entity_id     road_tile = null_entity; ///< the road tile hauled to; null past its roads
-    int           steps     = -1;        ///< off-road steps from it to the unit (0 on it)
-    entity_id     market    = null_entity; ///< the market whose centre the haul starts from
-};
 
 /// THE UNIT'S QUOTE: @p nation's supplies hauled to @p unit_tile (see above). Pure but for
 /// the cache. A unit standing on a road of its network has no off-road leg.

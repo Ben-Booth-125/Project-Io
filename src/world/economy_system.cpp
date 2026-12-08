@@ -2325,7 +2325,22 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // against and release (derived, this tick only).
     std::map<entity_id, float> lp_reserved;
     std::shared_ptr<lp_route_cache> lp_routes_tick; // the network the gate funded the bills on
-    plan_state_funding(w, reg, &lp_reserved, &lp_routes_tick);
+    // NR-1370 (Ben, 2026-12-08; NR-917 kept): the gate holds each nation's units' supply bill
+    // back before it funds a producer - previewed here on the gate's own routes, the refills
+    // planned as the bill pass plans them (the quarter's recruits are made later this tick,
+    // so a refill the preview did not see pays from what the producers left).
+    const auto unit_bills = [&w, &reg](lp_route_cache& routes) {
+        std::map<entity_id, float> out;
+        const std::vector<lp_supply_claim> claims =
+            collect_supply_claims(w, reg, plan_recruit_refills(w, reg, &routes), plan_wing_refills(w, reg));
+        lp_tick preview;
+        bill_unit_supplies(w, reg, claims, routes, preview, /*charge=*/false);
+        for (const lp_nation_row& r : preview.nations)
+            if (r.supply_granted > 0.0f)
+                out[r.nation] = r.supply_granted;
+        return out;
+    };
+    plan_state_funding(w, reg, &lp_reserved, &lp_routes_tick, unit_bills);
     const auto tick_routes = [&]() {
         if (lp_routes_tick == nullptr)
             lp_routes_tick = lp_tick_routes(w, &reg);
@@ -3049,6 +3064,13 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
         lp_route_cache& unit_routes = *tick_routes();
         bill_unit_supplies(w, reg, collect_supply_claims(w, reg, refill_plan, wing_plan), unit_routes,
                            report.logistic_points, /*charge=*/true);
+        // NR-1370: what the gate held for the units and they did not pay is released.
+        for (auto& [nid, led] : w.state_ledger)
+        {
+            (void)nid;
+            led.committed            = std::max(0.0f, led.committed - led.unit_supply_reserved);
+            led.unit_supply_reserved = 0.0f;
+        }
     }
     report.recruits_refilled = apply_recruit_refills(w, refill_plan, report.logistic_points, &report.refit);
     report.air_recruits_refilled = apply_wing_refills(w, reg, wing_plan, report.logistic_points);
@@ -5256,17 +5278,27 @@ void bill_unit_supplies(world& w, const recipe_registry& reg, const std::vector<
                 sr.cover = 1.0f;
                 const float bill = c.weight * uq.quote.per_weight;
                 sr.need = bill;
+                // NR-1370: the gate held the units' bill back before any producer; it is
+                // theirs to pay from, on top of the room the producers left.
+                float held_for_units = 0.0f;
+                if (charge)
+                    if (const auto lit = w.state_ledger.find(c.nation); lit != w.state_ledger.end())
+                        held_for_units = lit->second.unit_supply_reserved;
                 auto rit = room.find(c.nation);
                 if (rit == room.end())
-                    rit = room.emplace(c.nation, std::max(0.0f, purse_room_ungated_of(w, c.nation))).first;
+                    rit = room.emplace(c.nation, std::max(0.0f, purse_room_ungated_of(w, c.nation)) + held_for_units).first;
                 float paid = std::min(bill, rit->second);
                 const float ratio = bill > 0.0f ? std::clamp(paid / bill, 0.0f, 1.0f) : 1.0f;
                 sr.share_permille = ratio >= 1.0f - k_share_eps
                     ? 1000
                     : std::min(1000, static_cast<int>(std::floor((ratio + k_share_eps) * 1000.0f)));
+                // Under the settle's surplus cap the refill's room stays the gated purse alone:
+                // the hold came out of the ungated treasury (the chest included), and a recruit's
+                // kit is bought through `purse_room_of` (BL-1452's one purse gate).
                 auto git = gated.find(c.nation);
                 if (git == gated.end())
-                    git = gated.emplace(c.nation, std::max(0.0f, purse_room_of(w, c.nation))).first;
+                    git = gated.emplace(c.nation, std::max(0.0f, purse_room_of(w, c.nation))
+                                                      + (w.settle_build_gate ? 0.0f : held_for_units)).first;
                 // BL-1463: the refill arrives in WHOLE recruits at this share; the bill for
                 // the fraction of a recruit nobody receives is not paid.
                 if (c.recruits > 0)

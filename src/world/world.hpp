@@ -805,6 +805,10 @@ struct world
         /// (`bill_unit_supplies`). A sink, paid to nobody; debited inside the economy step,
         /// so that step moves the treasury by construction + retools + this.
         float haul           = 0.0f;
+        /// Ben, 2026-12-08 (NR-1370, NR-917 kept): the units' supply bill the gate held back
+        /// BEFORE any producer was funded (part of `committed`), so an army is paid first.
+        /// `bill_unit_supplies` pays out of it and the economy step releases what is left.
+        float unit_supply_reserved = 0.0f;
         float treasury_settle_from = 0.0f; ///< treasury as apply_budget's state pass found it
         float treasury_close = 0.0f; ///< treasury after apply_budget settled it
 

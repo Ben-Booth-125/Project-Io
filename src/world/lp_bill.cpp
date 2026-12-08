@@ -283,9 +283,13 @@ float lp_haul_weight(resource_type r)
     return i < resource_count ? k_haul_weight[i] : 0.0f;
 }
 
-lp_cover_map build_lp_cover(world& w)
+lp_cover_map build_lp_cover(world& w, const std::vector<entity_id>* exclude_holders)
 {
     lp_cover_map out;
+    const auto holder_of = [&w](entity_id tile) {
+        const auto it = w.tile_to_nation.find(tile);
+        return it != w.tile_to_nation.end() ? it->second : null_entity;
+    };
     std::vector<entity_id> ids;
     ids.reserve(w.buildings.size());
     for (const auto& kv : w.buildings)
@@ -299,10 +303,21 @@ lp_cover_map build_lp_cover(world& w)
         if (!running_level(w, b))
             continue;
         if (b.type == building_type::railway_station)
+        {
             ++out.station_levels[b.tile];
-        else
-            spread_depot(w, b.tile, out);
+            continue;
+        }
+        const entity_id holder = holder_of(b.tile);
+        if (holder != null_entity)
+            out.depot_holders.push_back(holder);
+        if (exclude_holders != nullptr && holder != null_entity
+            && std::binary_search(exclude_holders->begin(), exclude_holders->end(), holder))
+            continue; // an enemy's depot cuts nothing on this route (NR-1360)
+        spread_depot(w, b.tile, out);
     }
+    std::sort(out.depot_holders.begin(), out.depot_holders.end());
+    out.depot_holders.erase(std::unique(out.depot_holders.begin(), out.depot_holders.end()),
+                            out.depot_holders.end());
     return out;
 }
 
@@ -337,7 +352,8 @@ const centre_route_field& lp_route_field(world& w, lp_route_cache& c, entity_id 
     entity_id body = null_entity;
     if (const auto it = w.tiles.find(centre_tile); it != w.tiles.end())
         body = it->second.body;
-    return field_for(w, c, centre_tile, lp_refused_hubs(w, c, owner, body));
+    lp_route_cache& v = lp_owner_view(w, c, owner); // NR-1360: no enemy depot's cut
+    return field_for(w, v, centre_tile, lp_refused_hubs(w, v, owner, body));
 }
 
 float lp_nominal_haul_weight(const world& w, const recipe_registry& reg, const building_component& b)
@@ -375,6 +391,37 @@ void lp_route_cache_prepare(world& w, const recipe_registry* reg, lp_route_cache
     c.from_registry = reg != nullptr;
     c.cover         = build_lp_cover(w);
     c.ready         = true;
+}
+
+lp_route_cache& lp_owner_view(world& w, lp_route_cache& c, entity_id owner)
+{
+    if (c.is_view || owner == null_entity || c.cover.depot_holders.empty())
+        return c;
+    auto hit = c.hostile_holders.find(owner);
+    if (hit == c.hostile_holders.end())
+    {
+        std::vector<entity_id> hostile;
+        for (const entity_id h : c.cover.depot_holders) // ascending
+            if (h != owner && at_war(w, h, owner))
+                hostile.push_back(h);
+        hit = c.hostile_holders.emplace(owner, std::move(hostile)).first;
+    }
+    if (hit->second.empty())
+        return c;
+    std::shared_ptr<lp_route_cache>& v = c.hostile_views[hit->second];
+    if (v == nullptr)
+    {
+        v = std::make_shared<lp_route_cache>();
+        v->pricing         = c.pricing;
+        v->from_registry   = c.from_registry;
+        v->cover           = build_lp_cover(w, &hit->second);
+        v->is_view         = true;
+        v->ready           = true;
+        v->stamp_tick      = c.stamp_tick;
+        v->stamp_catchment = c.stamp_catchment;
+        v->stamp_hubs      = c.stamp_hubs;
+    }
+    return *v;
 }
 
 lp_route_shared& lp_route_shared_of(world& w)
@@ -558,9 +605,11 @@ lp_haul_quote lp_quote_route(const lp_cover_map& cover, const centre_route& r)
 
 namespace {
 
-lp_haul_quote quote_tile_uncached(world& w, lp_route_cache& c, entity_id owner, entity_id market,
+lp_haul_quote quote_tile_uncached(world& w, lp_route_cache& cache, entity_id owner, entity_id market,
                                   entity_id tile, bool rig)
 {
+    // NR-1360: an enemy's depot cuts nothing on this owner's route - its view of the cache.
+    lp_route_cache& c = lp_owner_view(w, cache, owner);
     lp_haul_quote q;
     const auto mit = w.markets.find(market);
     if (mit == w.markets.end())
@@ -727,7 +776,24 @@ const lp_building_row* lp_bill_row(const lp_tick& t, entity_id building)
     return (it != t.buildings.end() && it->building == building) ? &*it : nullptr;
 }
 
-lp_unit_quote lp_quote_unit(world& w, lp_route_cache& c, entity_id nation, entity_id unit_tile)
+namespace {
+lp_unit_quote quote_unit_uncached(world& w, lp_route_cache& cache, entity_id nation, entity_id unit_tile);
+} // namespace
+
+lp_unit_quote lp_quote_unit(world& w, lp_route_cache& cache, entity_id nation, entity_id unit_tile)
+{
+    // One answer per (nation, unit tile) for the cache's span: the gate's preview, the refill
+    // plan, the bill pass and the war-hub scorer each ask (BL-1851 review: the per-tick path).
+    const auto key = std::make_pair(nation, unit_tile);
+    if (const auto it = cache.unit_quotes.find(key); it != cache.unit_quotes.end())
+        return it->second;
+    lp_unit_quote q = quote_unit_uncached(w, cache, nation, unit_tile);
+    cache.unit_quotes.emplace(key, q);
+    return q;
+}
+
+namespace {
+lp_unit_quote quote_unit_uncached(world& w, lp_route_cache& cache, entity_id nation, entity_id unit_tile)
 {
     lp_unit_quote out;
     const auto ut = w.tiles.find(unit_tile);
@@ -736,49 +802,112 @@ lp_unit_quote lp_quote_unit(world& w, lp_route_cache& c, entity_id nation, entit
     out.road_tile = unit_supply_draw_tile(w, nation, unit_tile, lp_offroad_draw_steps, &out.steps);
     if (out.road_tile == null_entity)
         return out; // past its roads: no haul, a shortage
-    out.market = market_for_tile(w, out.road_tile);
-    if (out.steps <= 0)
-    {
-        out.quote = lp_quote_tile(w, c, nation, out.market, out.road_tile, /*rig=*/false);
-        return out; // on its road: the road tile's own quote
-    }
-    // BL-1843 fix round: THE OFF-ROAD LEG road tile -> unit is an uncovered link, so the
-    // route's side it joins (the whole of a road route; a hub route's tile side) takes
-    // factor 1 - the per-route weakest link - and that side is then cheapest at its
-    // shortest walk (level 0). The leg is the § 3b rate on the unit's ground.
-    const auto mit = w.markets.find(out.market);
-    if (mit == w.markets.end())
-        return out;
-    if (mit->second.centre_tile == null_entity)
-    {
-        out.quote = lp_quote_tile(w, c, nation, out.market, out.road_tile, /*rig=*/false); // unanchored: 0
-        return out;
-    }
     const auto rt = w.tiles.find(out.road_tile);
-    const auto ct = w.tiles.find(mit->second.centre_tile);
-    if (rt == w.tiles.end() || ct == w.tiles.end() || rt->second.body != ct->second.body)
+    if (rt == w.tiles.end())
         return out;
-    const float leg = static_cast<float>(out.steps) * k_offroad_leg_per_tile * tile_traversal_cost(ut->second);
-    const centre_route_field& f = lp_route_field(w, c, nation, mit->second.centre_tile);
-    const auto priced = [&](centre_route_pick pick) {
-        centre_route r = centre_route_from_field(w, f, out.road_tile, pick, /*uncut_tile_side=*/true);
-        if (!r.reachable)
-            return lp_haul_quote{};
-        centre_route_leg off;
-        off.kind     = centre_leg_kind::off_road;
-        off.tiles    = {unit_tile, out.road_tile};
-        off.distance = leg;
-        r.legs.insert(r.legs.begin(), off); // haul order: the unit's end first
-        r.distance += leg;
-        lp_haul_quote q = lp_quote_route(c, r);
-        q.wades = lp_route_wades(w, r);
-        return q;
+    // NR-1360: an enemy's depot cuts nothing on this nation's routes - its view of the cache.
+    lp_route_cache& c = lp_owner_view(w, cache, nation);
+    const auto holder = [&w](entity_id tile) {
+        const auto it = w.tile_to_nation.find(tile);
+        return it != w.tile_to_nation.end() ? it->second : null_entity;
     };
-    const lp_haul_quote qr = priced(centre_route_pick::road);
-    const lp_haul_quote qh = priced(centre_route_pick::hub);
-    out.quote = !qh.reachable ? qr : !qr.reachable ? qh : (qh.per_weight < qr.per_weight ? qh : qr);
+    // THE NATION'S OWN MARKETS (Ben, 2026-12-08, NR-1366: an enemy's market never feeds an
+    // army): the market the road tile clears in when its centre is the nation's, else every
+    // market on the body whose centre tile the nation holds, ascending id; the least bill wins.
+    const entity_id catchment = market_for_tile(w, out.road_tile);
+    if (const auto cm = w.markets.find(catchment); cm != w.markets.end() && cm->second.centre_tile == null_entity)
+    {
+        // An unanchored market: no centre, nothing to haul from, no bill (as any haul to it).
+        out.market = catchment;
+        out.quote  = lp_quote_tile(w, c, nation, catchment, out.road_tile, /*rig=*/false);
+        return out;
+    }
+    // FIRST the market the road tile clears in, when its centre is the nation's (its nearest);
+    // THEN, when that is another nation's or no route reaches it, every market on the body whose
+    // centre tile the nation holds, ascending id, the least bill winning.
+    std::vector<entity_id> first, rest;
+    if (const auto cm = w.markets.find(catchment); cm != w.markets.end() && holder(cm->second.centre_tile) == nation)
+        first.push_back(catchment);
+    {
+        std::vector<entity_id> ids;
+        for (const auto& [mid, m] : w.markets)
+            if (mid != catchment && m.body == rt->second.body && m.centre_tile != null_entity
+                && holder(m.centre_tile) == nation)
+                ids.push_back(mid);
+        std::sort(ids.begin(), ids.end());
+        rest = std::move(ids);
+    }
+    const float leg = out.steps > 0
+        ? static_cast<float>(out.steps) * k_offroad_leg_per_tile * tile_traversal_cost(ut->second)
+        : 0.0f;
+    bool have = false;
+    const auto try_market = [&](entity_id market) {
+        const auto mit = w.markets.find(market);
+        const auto ct  = w.tiles.find(mit->second.centre_tile);
+        if (ct == w.tiles.end() || ct->second.body != rt->second.body)
+            return;
+        lp_haul_quote best;
+        centre_route best_route;
+        if (out.steps <= 0)
+        {
+            // On its road: the road tile's own quote (the route is the road tile's).
+            best = lp_quote_tile(w, c, nation, market, out.road_tile, /*rig=*/false);
+            if (best.reachable)
+            {
+                const centre_route_field& f = lp_route_field(w, c, nation, mit->second.centre_tile);
+                best_route = centre_route_from_field(w, f, out.road_tile,
+                                                     best.via_hub ? centre_route_pick::hub : centre_route_pick::road);
+            }
+        }
+        else
+        {
+            // BL-1843 fix round: THE OFF-ROAD LEG road tile -> unit is an uncovered link, so the
+            // route's side it joins (the whole of a road route; a hub route's tile side) takes
+            // factor 1 - the per-route weakest link - and that side is then cheapest at its
+            // shortest walk (level 0). The leg is the § 3b rate on the unit's ground.
+            const centre_route_field& f = lp_route_field(w, c, nation, mit->second.centre_tile);
+            const auto priced = [&](centre_route_pick pick, centre_route& route_out) {
+                centre_route r = centre_route_from_field(w, f, out.road_tile, pick, /*uncut_tile_side=*/true);
+                if (!r.reachable)
+                    return lp_haul_quote{};
+                centre_route_leg off;
+                off.kind     = centre_leg_kind::off_road;
+                off.tiles    = {unit_tile, out.road_tile};
+                off.distance = leg;
+                r.legs.insert(r.legs.begin(), off); // haul order: the unit's end first
+                r.distance += leg;
+                lp_haul_quote q = lp_quote_route(c, r);
+                q.wades = lp_route_wades(w, r);
+                route_out = std::move(r);
+                return q;
+            };
+            centre_route rr, rh;
+            const lp_haul_quote qr = priced(centre_route_pick::road, rr);
+            const lp_haul_quote qh = priced(centre_route_pick::hub, rh);
+            const bool hub = qh.reachable && (!qr.reachable || qh.per_weight < qr.per_weight);
+            best       = hub ? qh : qr;
+            best_route = hub ? std::move(rh) : std::move(rr);
+        }
+        if (!best.reachable || !std::isfinite(best.per_weight))
+            return;
+        if (!have || best.per_weight < out.quote.per_weight) // a tie keeps the lower market id
+        {
+            out.quote  = best;
+            out.market = market;
+            out.route  = std::move(best_route);
+            have       = true;
+        }
+    };
+    for (const entity_id m : first)
+        try_market(m);
+    if (!have)
+        for (const entity_id m : rest)
+            try_market(m);
+    if (!have && out.market == null_entity)
+        out.market = !first.empty() ? first.front() : !rest.empty() ? rest.front() : null_entity;
     return out;
 }
+} // namespace
 
 void lp_cover_add_depot(world& w, lp_cover_map& cover, entity_id tile)
 {

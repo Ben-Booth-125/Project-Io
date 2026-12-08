@@ -9690,7 +9690,7 @@
   },
   {
    "brief": "sprint-76-economy",
-   "title": "Sprint 76 - the distributed economy (v0.5.0): BL-1841, BL-1845, BL-1842, BL-1843, BL-1847",
+   "title": "Sprint 76 - the distributed economy (v0.5.0): BL-1841, BL-1845, BL-1842, BL-1843, BL-1847, BL-1851",
    "difficulty": 5,
    "importance": "A",
    "evaluated_difficulty": 5,
@@ -9772,6 +9772,13 @@
      "text": "BL-1843: the Logistics lens draws depot cover as a ramp on the roads, the tile card's Cut and Bill hovers, the building card's haul line, the ground hover and the Rail/Road toggle read the bill; live click.",
      "kind": "visual",
      "status": "pending"
+    },
+    {
+     "id": "R12",
+     "text": "BL-1851: a depot held by a nation at war with a route's owner cuts nothing on that route; a unit's supplies are billed from its own nation's market (the catchment's when that is its own, else the cheapest of its own on the body; none, a shortage); the units' bill is held before any producer is funded and released after the bill; at war a rival lays the cut on its front's route - a station at the rail hop's weaker end and whole-side depot sets on held ground; world_determinism and the gates read, no re-pin.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "2026-12-08 on efaf3673d + BL-1851: lp_bill_fixture 55/0 (B16 hostile depot, B17 own market, B18 units paid first and the hold released); corp_ai_harness WH1-WH9 pass (5 BL-202/BL-1187 failures identical on base); unit_upkeep 62/2 as base (U14m-p recast: nation B fed from its own market, NR-1366); world_determinism, save_roundtrip, market_found 83/0, route fixture 30/0, fold fixture, lp_pool 16 seeds 51/0 pass. market_viability G1 82.6->82.8, G1t50 82.3->82.8, G1b 0.9->0.8, G2 146.3->147.6, G3 99.8; opening_parity 30:4 losing 4->5/64, 20:4 med net 176.0->157.6; haulage E 1332/4031.5u->1322/4020.5u, Y 1418/4281.0u->1385/4236.3u. No re-pin."
     }
    ]
   }

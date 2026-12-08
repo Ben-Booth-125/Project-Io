@@ -28,6 +28,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <utility>
@@ -192,9 +193,16 @@ float state_building_cost_bound(const world& w, const recipe_registry& reg,
 /// @p routes_out (optional): the route cache the bills were quoted on (the tick's, opened
 /// fresh once the nodes were decided; null when no bill was asked) - the economy step
 /// prices the tick's bills on the same network the gate funded them on.
+///
+/// UNITS ARE PAID FIRST (Ben, 2026-12-08, NR-1370; NR-917 kept): @p unit_bills (optional),
+/// asked once on the tick's routes after the nodes and before any producer, returns each
+/// nation's units' supply bill as previewed; the gate holds that much of the nation's
+/// treasury back (`state_tick_ledger::unit_supply_reserved`, committed) before it funds a
+/// single producer, so a short treasury feeds the army before the factories.
 void plan_state_funding(world& w, const recipe_registry& reg,
                         std::map<entity_id, float>* bill_reserved = nullptr,
-                        std::shared_ptr<lp_route_cache>* routes_out = nullptr);
+                        std::shared_ptr<lp_route_cache>* routes_out = nullptr,
+                        const std::function<std::map<entity_id, float>(lp_route_cache&)>& unit_bills = {});
 
 /// THE CAPITAL'S SOURCE RUNS FREE (Ben, 2026-10-29; LOGISTICS.md § Every capital holds a
 /// source): is @p building the ONE source standing on its nation's capital - the

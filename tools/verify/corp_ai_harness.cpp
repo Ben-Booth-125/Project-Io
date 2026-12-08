@@ -637,9 +637,12 @@ void rows_war_hub()
               "BL-1773 WH6: a treasury short of this tick's hubs' capex lays nothing, and the world is unmoved");
     }
     // WH8: only held ground. (a) Enemy holds a strip 12-16 between the capital and the army
-    // at 44 (its bill past the share): no chain crosses it, so nothing is laid on either
-    // side. (b) A unit standing on ground the nation does not hold (Enemy's column 47) asks
-    // for nothing.
+    // at 44 (its bill past the share). Re-ruled (Ben, 2026-12-08, NR-1367): the cut is laid,
+    // not a chain - the haul still runs the road across the strip, and the depots that raise
+    // its least-covered tiles stand on Rowland's ground either side (a depot covers 6 along
+    // the road, whoever holds it). The invariant: no hub on ground the nation does not hold.
+    // (b) A unit standing on ground the nation does not hold (Enemy's column 47) asks for
+    // nothing.
     {
         war_hub_scene s;
         make_war_hub_scene(s, 44);
@@ -649,9 +652,19 @@ void rows_war_hub()
         war_hub_scene e;
         make_war_hub_scene(e, 47);
         const war_hub_pick q = score_nation_war_hub(e.w, e.reg, e.rowland, k_campaign_settle_ticks);
-        check(p.block == war_hub_block::no_site && p.short_units == 1 && hubs_of(s.w, s.rowland).empty()
+        std::printf("    war hub WH8: (a) block %d short %d laid %d hubs %zu; (b) block %d short %d\n",
+                    static_cast<int>(p.block), p.short_units, p.laid, hubs_of(s.w, s.rowland).size(),
+                    static_cast<int>(q.block), q.short_units);
+        bool held_only = true;
+        for (const entity_id h : hubs_of(s.w, s.rowland))
+        {
+            const entity_id ht = s.w.buildings.at(h).tile;
+            held_only = held_only && s.w.tile_controller(ht) == s.rowland;
+        }
+        check(p.short_units == 1 && p.laid >= 1 && p.laid == static_cast<int>(hubs_of(s.w, s.rowland).size()) && held_only
                   && q.block == war_hub_block::fed && q.short_units == 0 && hubs_of(e.w, e.rowland).empty(),
-              "BL-1773 WH8: no chain crosses ground the nation does not hold, and a unit on such ground asks for none");
+              "BL-1773 WH8: no hub is laid on ground the nation does not hold (NR-1367: the cut either side of an enemy strip), "
+              "and a unit on such ground asks for none");
     }
     // WH9: the prefix. A door of reach 14 admits only the chain's first hubs: they are laid,
     // the rest wait; once they stand, the next evaluation extends the chain, until fed.

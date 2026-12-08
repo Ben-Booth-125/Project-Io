@@ -432,7 +432,16 @@ std::vector<recruit_refill> plan_recruit_refills(world& w, const recipe_registry
         if (u.count <= 0 || w.nations.find(u.owner) == w.nations.end())
             continue;
         if (room.find(u.owner) == room.end())
-            room.emplace(u.owner, std::max(0.0f, purse_room_of(w, u.owner)));
+        {
+            // NR-1370 (Ben, 2026-12-08): the room the gate held back for the units is theirs.
+            // Under the settle's surplus cap the refill reads the gated purse alone (the hold
+            // came out of the chest too; BL-1452's one purse gate).
+            float held = 0.0f;
+            if (!w.settle_build_gate)
+                if (const auto lit = w.state_ledger.find(u.owner); lit != w.state_ledger.end())
+                    held = lit->second.unit_supply_reserved;
+            room.emplace(u.owner, std::max(0.0f, purse_room_of(w, u.owner)) + held);
+        }
     }
 
     std::map<entity_id, int64_t> left; // nation -> land pool not yet planned

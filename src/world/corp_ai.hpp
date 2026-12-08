@@ -706,24 +706,25 @@ enum class war_hub_block : uint8_t
 struct war_hub_pick
 {
     entity_id      nation      = null_entity;
-    entity_id      target      = null_entity; ///< the tile the chain is laid toward
+    entity_id      target      = null_entity; ///< the unit tile whose route the hub cuts
     float          score       = 0.0f;        ///< BL-1843: its units' supply bill summed (credits a tick)
     int            short_units = 0;           ///< BL-1843: land units on held ground on fronts whose bill passes the share
-    int            planned     = 0;           ///< the whole chain's hubs
-    int            hubs        = 0;           ///< the prefix priced this tick (the door admits it now)
+    int            planned     = 0;           ///< the sites on that route, in the ruled order
+    int            hubs        = 0;           ///< hubs priced this evaluation (the cut's set)
     int            laid        = 0;           ///< hubs the verb took
-    float          cost        = 0.0f;        ///< the chain's capex
+    float          cost        = 0.0f;        ///< the set's capex
     war_hub_block  block       = war_hub_block::not_scored;
 };
 
 /// BL-1773 (AI_OPPONENT.md § 11, "AI lays stations to feed its armies at war", Ben
 /// 2026-11-28; LOGISTICS.md § A unit draws off the road): a non-player nation at war
-/// lays the inland-hub chain (`lp_plan_chain`) toward its costliest-supplied land army - on
-/// ground it holds, its own or occupied - once a front's supply bill passes
-/// `k_war_hub_bill_income_share` of its income (BL-1843 trigger, Ben 2026-12-06): the chain's
-/// prefix the build door admits now, while its uncommitted treasury holds that prefix's
-/// capex and no hub of its own is building on that body. One chain an evaluation, laid
-/// through the build verb. Never for the player's nation. @p apply false is a PREVIEW.
+/// lays THE CUT on the haul route of its costliest-supplied land army (Ben, 2026-12-08,
+/// NR-1367) - a station level at a rail hop's weaker end where rail serves the front, and the
+/// depots raising each road side's least-covered tiles one level - on ground it holds, once a front's supply
+/// bill passes `k_war_hub_bill_income_share` of its income (BL-1843 trigger, Ben 2026-12-06),
+/// while its uncommitted treasury holds the set's capex and no depot or station of its own is
+/// building on that body. One level of cut an evaluation, laid through the build verb. Never for the
+/// player's nation. @p apply false is a PREVIEW.
 war_hub_pick score_nation_war_hub(world& w, const recipe_registry& reg, entity_id nation, int tick,
                                   bool apply = true);
 

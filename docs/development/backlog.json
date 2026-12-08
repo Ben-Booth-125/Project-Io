@@ -808,7 +808,7 @@
    "design": "LOGISTICS.md rule 6 (surfaced). After BL-1843: the haul sits on state_tick_ledger::haul but no UI line draws it (fill_nation_rollups); the UI shows bad_bill as no-route and never shows a charge shortfall (lp_bill_shortfall); the read-only twins state_gate_would_idle and state_first_tick_bill leave the bill out; loading/rate/port cut/haul weights live in lp_bill.cpp, owed in economy.lua via registry fields (recipe_registry.hpp is never staged by lanes: do it in the main session with care); active_lp_credit_per_unit_distance is parsed but unread; the vestigial pool code (resolve_logistic_points pool and sources, lp_distance_field, lp_trade_*) is a deletion candidate once no row reads it. Live click owed with BL-1843."
   },
   {
-   "glyph": "○",
+   "glyph": "✓",
    "sprint": 76,
    "version_goal": "v0.5.0",
    "written": "2026-12-08",
@@ -819,7 +819,7 @@
    ],
    "author": "Ben (NR rulings, 2026-12-08); filed by Claude",
    "category": "Economy",
-   "status": "designed",
+   "status": "complete",
    "priority": "B",
    "authority_doc": "docs/economy/LOGISTICS.md",
    "id": "BL-1851",
@@ -833,7 +833,7 @@
     "src/world/economy_system.cpp",
     "src/world/corp_ai.cpp"
    ],
-   "design": "Ben, 2026-12-08 (NR-1360, NR-1366, NR-1367, NR-1370): LOGISTICS.md § Rail: a hub at each end and § A unit pays its haul from the nearest road, and AI_OPPONENT.md § 11 (AI lays stations to feed its armies at war), carry the design. WORK: (1) a depot held by a nation at war with a route's owner cuts nothing on that route (the war filter of NR-1359 extended from hubs to depots). (2) a unit's supplies are billed from its own nation's nearest market centre, never the catchment's centre where that is another nation's. (3) unit supply bills are paid before plan_state_funding reserves production's haul (NR-917 kept). (4) the war-hub grant lays truck depots on the road tiles its front's haul crosses, least-covered first, and stations where rail serves the front, in place of the lp_plan_chain prefix; corp_ai.cpp edits minimal. VERIFY: lp_bill_fixture rows for (1) and (2); a payment-order row for (3); a rival-at-war row for (4); world_determinism; market_viability, opening_parity and far-trade haulage read, movement reported, no re-pin."
+   "design": "Ben, 2026-12-08 (NR-1360, NR-1366, NR-1367, NR-1370): LOGISTICS.md § Rail: a hub at each end and § A unit pays its haul from the nearest road, and AI_OPPONENT.md § 11 (AI lays stations to feed its armies at war), carry the design. WORK: (1) a depot held by a nation at war with a route's owner cuts nothing on that route (the war filter of NR-1359 extended from hubs to depots). (2) a unit's supplies are billed from its own nation's nearest market centre, never the catchment's centre where that is another nation's. (3) unit supply bills are paid before plan_state_funding reserves production's haul (NR-917 kept). (4) the war-hub grant lays truck depots on the road tiles its front's haul crosses, least-covered first, and stations where rail serves the front, in place of the lp_plan_chain prefix; corp_ai.cpp edits minimal. VERIFY: lp_bill_fixture rows for (1) and (2); a payment-order row for (3); a rival-at-war row for (4); world_determinism; market_viability, opening_parity and far-trade haulage read, movement reported, no re-pin. DELIVERED 2026-12-08: lp_owner_view (an enemy's depots cut nothing), lp_quote_unit (catchment if own, else the cheapest own market; memoised), state_tick_ledger::unit_supply_reserved (held before producers, released after the bill), score_nation_war_hub lays the cut (a station at the rail hop's weaker end, whole-side depot sets, off-road sides skipped); lp_bill_fixture B16-B18, corp_ai_harness WH1-WH9, unit_upkeep U14m recast to NR-1366."
   }
  ]
 }
