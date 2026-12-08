@@ -194,7 +194,7 @@ lens is asking:
 | Entity | Lens | Content |
 |---|---|---|
 | **Tile** | Resource | composition · landform header, the selected resource's deposit richness, a richness-band why-line |
-| **Ground** | Logistics | the tile's two numbers stacked — *Supplied N LP/tick* over *Requested M LP/tick* (on a road, the routed flow through it; elsewhere the points reaching the tile over its buildings' need; Ben, 2026-10-24) — then what its buildings consumed; then the network that reaches it best with its traversal cost to the nearest source, and a full-reach / fade why-line — the why behind the drawn number |
+| **Ground** | Logistics | on a road of the player's nation, the depot levels covering it and their summed bonus (*No depot covers it* where none does), then the transport cost left after the cut as a share of its base; off the road, *Off the road*; a station's levels where one stands — the why behind the road's colour (`LENSES.md` § Logistics lens) |
 | **Tile** | *(default)* | header, habitability, and the landform's movement-cost multiplier (`landform_logistics_cost`) when not plains |
 | **Building** (player) | any | type, target/recipe line, workforce, an operational why-line (idle / understaffed / active) |
 | **Building** (rival) | any | type + owner nation only — production/stockpile stay private (the competitor-visibility rule, DISCOVERY.md) |

@@ -203,16 +203,15 @@ a tile keep the shared header (§ Layout & chrome).
    - **A figure row, between the title and the grid** — five glyph cells across, each a
      figure with its words in its hover, never a labelled list (Ben, 2026-11-20: "a grid with
      glyphs above the list of buildings, capacity can go next to logistics points usage, and we
-     can use tooltips rather than listing it"). The Logistic Points cells answer Ben's
-     2026-10-16 ask ("show the number of logistics points provided, and the number consumed by
-     that tile"; BL-1354, tile logistics section), read off the tick's own resolve
-     (`LOGISTICS.md` § Logistic Points), never re-derived:
-     - **Made** (the logistics-hub glyph) — what a source standing on this tile (depot, station
-       or port) makes this tick, upkeep folded in; a dash where no source stands.
-     - **Used** (the Logistics lens's truck) — the points granted to this tile's producing
-       buildings, the figure alone (Ben, 2026-11-25: "drop the logistics points needed and just
-       display used"); glyph and figure turn the warning colour when granted falls short of need,
-       and the need is read in the hover.
+     can use tooltips rather than listing it"). The two Logistics cells answer Ben's 2026-10-16
+     ask (BL-1354, tile logistics section) in the bill's terms: Logistic Points are a credit
+     bill, not a pool (`LOGISTICS.md` § Logistic Points), and the bill is **surfaced** (§ Rules a
+     cut keeps, 6), read off the tick's own bill rows, never re-derived:
+     - **Cut** (the truck-depot glyph) — the summed truck-depot bonus on this tile's road,
+       "+0%" on a road no depot covers; a dash off the road.
+     - **Bill** (the Logistics lens's truck) — this tick's haul bill of the tile's producing
+       buildings, in credits; glyph and figure turn the warning colour when one of them idled
+       because the bill went unpaid or it has no haul route.
      The five cells spread across the whole row at equal gaps, the first flush left and the last
      flush right (Ben, 2026-11-25: "space out the buttons on the tile header now so they fill the
      whole space"); each hover runs to the next cell's start.
@@ -232,12 +231,15 @@ a tile keep the shared header (§ Layout & chrome).
        anyone. Warning-coloured when any building is granted less than it wants. Its hover lists
        each building's workers against its want. Like **Used**, it counts the player's own
        buildings only, and names how many rival buildings it left out.
-     Hovering either Logistic Points cell opens the detail: **whose pool** this ground draws on — every building
-     on a nation's ground draws *that nation's* pool, and is that nation's — with the pool and its
-     claim; the **coverage** a building here would get (`lp_coverage_at`, the one genuinely
-     per-tile figure, meaningful on an empty tile too); and one line per source and per
-     consuming building. Ground no nation holds feeds no pool, and the detail says so.
-     **Uses counts the player's own buildings only**: a rival building's need is its run rate,
+     Hovering **Cut** names the depot levels behind it, the transport left after the cut as a
+     share of its base, and a station's levels and rail cut where one stands. Hovering **Bill**
+     gives the bill planned and charged, one line per building — its bill, or its idle cause in
+     the loss colour ("the treasury could not pay", "no haul route to its market") — and the
+     tile's **route** to its market centre as the bill prices it: by road, rail or port, the
+     effective distance, and what the weakest link leaves of the transport (meaningful on an
+     empty tile too). The expanded building card carries the same bill and route under its
+     status line.
+     **The bill counts the player's own buildings only**: a rival building's bill is its run rate,
      which the competitor-visibility rule keeps private (DISCOVERY.md), so the detail names how
      many rival buildings were left out rather than folding them into the figure. Spectator god
      view counts every building, as it opens every rival card.

@@ -17,7 +17,7 @@
 #include "hex_render.hpp"
 #include "front_view.hpp"      // BL-1427: the player's fronts, cached, with their edges
 #include "icons.hpp"
-#include "logistics_chain.hpp" // the Logistics lens's rail and sea legs (Ben, 2026-10-25)
+#include "haul_bill_view.hpp"  // BL-1843: the bill's cover, the one UI reader the cards share
 #include "tile_inspector.hpp"   // history_view_tectonics (BL-660 routing)
 #include "market_ledger.hpp" // market_city_name (Market lens catchment key, BL-015)
 #include "nav_pane.hpp"
@@ -32,7 +32,8 @@
 #include "world/economy_system.hpp" // march_hop_fraction: the glide reads the march's own bank (BL-1507)
 #include "world/hex_neighbors.hpp"   // canonical odd-r neighbour offsets (BL-363)
 #include "world/logistics.hpp"       // intra_body_path (convoy vision beam, BL-152)
-#include "world/logistic_points.hpp" // BL-1352: the Throughput lens reads the REAL sources
+#include "world/logistic_points.hpp" // lp_source_network, unit_supply_draw_tile: the lens marks and dashes
+#include "world/lp_bill.hpp"         // BL-1843: lp_cover_map, lp_bill_status_of - the bill the lens surfaces
 #include "world/market_clearing.hpp" // market_for_tile (Scarcity catchment, prices)
 #include "world/placement_rules.hpp"
 #include "world/space_effects.hpp"   // BL-1586: the Observation satellite's vision lift
@@ -1446,39 +1447,48 @@ void draw_continent_key(ImDrawList* dl, const ui_state& state, const continent_s
     dl->AddText({x, y}, IM_COL32(170, 170, 180, 255), buf); // fit-exempt: legend box sized to its measured entries (container 2)
 }
 
-/// THE LOGISTICS LENS'S ROAD RAMP (Ben, 2026-10-24; LENSES.md § Logistics lens). A
-/// road of the player's nation is coloured by SUPPLIED over REQUESTED - the points
-/// granted to the requests routed through it over those requests - on a log2 scale:
-/// a ratio of 2 or more is full green, 1 yellow, 0.5 or less full RED (Ben, 2026-10-26:
-/// "use red for the extreme"), interpolated on log2 between the three stops. A road no
-/// request routes through reads green: its supply is at least double a zero request.
+/// THE LOGISTICS LENS'S COVERAGE RAMP (Ben, 2026-12-06; LENSES.md § Logistics lens, the
+/// stops settled 2026-12-08). A road of the player's nation is coloured by the SUMMED
+/// truck-depot bonus covering it, greener for more: one depot level (+50%) a light
+/// yellow-green, then a stop every further +50% to +200%, deepest from there on (the
+/// ramp saturates; the bill does not - no floor holds). A road no depot covers reads a
+/// PALE ASH, off the green entirely: the stretch where every haul through it loses its
+/// cut (the weakest link), and lighter than the canvas's own road paint so it never
+/// reads as the plain road.
+constexpr ImU32 k_cover_none = IM_COL32(226, 218, 200, 255); ///< no depot covers it
+constexpr ImU32 k_cover_stops[4] = {
+    IM_COL32(184, 218, 122, 255), ///< +50%  (factor 2/3)
+    IM_COL32(116, 198, 100, 255), ///< +100% (factor 1/2)
+    IM_COL32( 54, 166,  90, 255), ///< +150% (factor 2/5)
+    IM_COL32( 22, 122,  72, 255), ///< +200% and more (factor 1/3 and less)
+};
+/// The road colour for a summed bonus @p b (0.5 a depot level).
+ImU32 logistics_cover_colour(float b)
+{
+    if (!(b > 0.0f))
+        return k_cover_none;
+    const float s = std::clamp(b / 0.5f - 1.0f, 0.0f, 3.0f); // 0 at +50%, 3 at +200%
+    const int   i = std::min(2, static_cast<int>(s));
+    return lerp_colour(k_cover_stops[i], k_cover_stops[i + 1], s - static_cast<float>(i));
+}
+
+/// BL-1456: THE OFF-ROAD DASH's colour within reach - the unit's last supply share,
+/// LINEARLY (Ben, 2026-10-29): red at none, yellow at half, green fed. A dash past its
+/// roads is red in the short rhythm. (LENSES.md leaves the within-reach colour open now
+/// that the bill rations nothing; the share stays until it is settled.)
 constexpr ImU32 k_logistics_road_red    = IM_COL32(226,  72,  58, 255);
 constexpr ImU32 k_logistics_road_yellow = IM_COL32(236, 206,  60, 255);
 constexpr ImU32 k_logistics_road_green  = IM_COL32( 84, 214, 104, 255);
-/// The ramp position: 0 at 0.5x or less, 0.5 at 1x, 1 at 2x or more.
-float logistics_road_t(float supplied, float requested)
-{
-    if (!(requested > 0.0f))
-        return 1.0f;
-    if (!(supplied > 0.0f))
-        return 0.0f;
-    return std::clamp((std::log2(supplied / requested) + 1.0f) * 0.5f, 0.0f, 1.0f);
-}
-/// The three-stop ramp at position @p t (logistics_road_t): red -> yellow -> green.
 ImU32 logistics_ramp_colour(float t)
 {
     t = std::clamp(t, 0.0f, 1.0f);
     return t < 0.5f ? lerp_colour(k_logistics_road_red, k_logistics_road_yellow, t * 2.0f)
                     : lerp_colour(k_logistics_road_yellow, k_logistics_road_green, (t - 0.5f) * 2.0f);
 }
-ImU32 logistics_road_colour(float supplied, float requested)
-{
-    return logistics_ramp_colour(logistics_road_t(supplied, requested));
-}
 
 /// BL-1456: THE OFF-ROAD DASH's two RHYTHMS, as fractions of the hex radius (each with a
 /// pixel floor), so the pattern reads alike at every rung of the zoom ladder. A unit
-/// within 8 tiles takes the LONG dash, coloured by its share - so a starved one (share
+/// within its reach takes the LONG dash, coloured by its share - so a starved one (share
 /// 0) is red in long dashes; a unit PAST ITS ROADS takes the SHORT, close-set dash in
 /// red - the rhythm, not the colour, is what tells the two apart. The key draws both.
 constexpr float k_dash_long_len  = 0.40f, k_dash_long_gap  = 0.25f; // floors 5 px / 3 px
@@ -1505,78 +1515,48 @@ void stroke_dashed(ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 col, float width, f
         }
 }
 
-/// REACH, KEPT APART FROM TRAFFIC (Ben, 2026-10-25: "an unused road between them
-/// reads 0,0"; LENSES.md § Logistics lens). A link of the player's chain that no routed
-/// request crosses is CONNECTED, IDLE - a pale steel, neither end of the traffic ramp,
-/// so it never reads as a short road nor as a cut one. A road of the player's nation no
-/// connected source reaches is OFF THE CHAIN - a dull umber, darker than the plain
-/// canvas's sand, so it recedes rather than claiming a colour of the ramp.
-constexpr ImU32 k_logistics_idle = IM_COL32(204, 214, 230, 255);
-constexpr ImU32 k_logistics_off  = IM_COL32(118, 104,  92, 255);
-
-/// A link's colour by its chain state (ui_state::lp_chain): 2 the traffic ramp over
-/// supplied / requested, 1 connected-idle, 0 off the chain.
-ImU32 logistics_link_colour(std::uint8_t chain, float supplied, float requested)
-{
-    if (chain >= 2)
-        return logistics_road_colour(supplied, requested);
-    return chain == 1 ? k_logistics_idle : k_logistics_off;
-}
-
-/// The Throughput lens's ANCHOR ramp: a distinctly HOTTER, near-white cyan over
-/// an anchor's share of the body's largest pool. Deliberately a different ramp
-/// from the field's — an anchor mark drawn in the field's own colours vanishes
-/// into it, which is exactly how the first cut's marks disappeared.
+/// The Logistics lens's STATION RING ramp: a distinctly HOTTER, near-white cyan over a
+/// tile's levels against the body's most - a different ramp from the roads', so a mark
+/// never vanishes into the network it sits on.
 ImU32 throughput_anchor_colour(float t)
 {
     t = std::clamp(t, 0.0f, 1.0f);
     return lerp_colour(IM_COL32(70, 150, 190, 255), IM_COL32(240, 252, 255, 255), t);
 }
 
-/// On-canvas legend for the Throughput lens (BL-606, LOGISTICS.md § Logistic
-/// Points). A fixed-height GRADIENT-BAR key, so it takes the begin_lens_key
-/// chrome flush-left of the minimap — but on ImGui's FOREGROUND draw list with
-/// an OPAQUE fill, the way draw_continent_key does (BL-376). The six other
-/// gradient keys still paint on the background list and are buried by the
-/// always-open Selection band; reproducing that here would ship a key nobody
-/// can read, so this one follows the fixed precedent rather than the majority.
+/// On-canvas legend for the Logistics lens (LENSES.md § Logistics lens). The
+/// begin_lens_key chrome flush-left of the minimap, on ImGui's FOREGROUND draw list with
+/// an OPAQUE fill (BL-376), so the always-open Selection band never buries it.
 ///
-/// It reports the two facts the ramp alone cannot: how many anchors generate on
-/// this body, and how much they generate in total this tick. Degrades honestly —
-/// a body with no anchor, or an authored rate of zero, says so instead of
-/// drawing a scale over nothing.
+/// BL-1843: it carries the COVERAGE RAMP the roads are drawn in - uncovered, then the
+/// four depot stops - the dash rhythms when a dash is drawn, the station ring, and the
+/// player nation's HAUL BILL off the last economy tick (LOGISTICS.md § Rules a cut
+/// keeps, 6: "Surfaced"): planned and charged in credits, how many buildings it billed,
+/// and how many idled unpaid or with no route. Before the first tick it says the bill is
+/// not drawn yet rather than reading 0.
 void draw_throughput_key(ImDrawList* dl, const ui_state& state, ImVec2* toggle_at = nullptr, float* toggle_w = nullptr)
 {
     const float pad    = 8.0f;
     const float line_h = ImGui::GetTextLineHeight();
     const float bar_h  = 10.0f;
 
-    const float mark_d = 11.0f; // anchor swatch diameter
+    const float mark_d = 11.0f; // ring swatch diameter
     const bool  have   = !state.lp_anchors.empty() && state.lp_anchor_max > 0.0f;
     const bool  dashes = !state.lp_dashes.empty(); // BL-1456: rows only when a dash is drawn
-    // A nation with NO connected source still gets the ramp and its arithmetic
-    // (Ben, 2026-10-24: "it is not clear whether logistics works as intended"):
-    // "Generated 0" beside what production needs is the answer, not a blank key.
+    const int   bill_lines = state.lp_bill_ready ? 3 : 2;
     const float body_h = state.lp_player_known
         ? pad + line_h + 4.0f + static_cast<float>(kLensComboH) + 4.0f // BL-1732: the network toggle
               + bar_h + 2.0f + line_h + 2.0f + line_h + 6.0f // ramp, stops, caption
-              + 2.0f * (line_h + 2.0f) + 4.0f // the idle and off-chain swatches
               + (dashes ? 2.0f * (line_h + 2.0f) + 4.0f : 0.0f) // BL-1456: the two dashes
-              + (have ? std::max(line_h, mark_d) : line_h) + 4.0f
-              + 4.0f * (line_h + 2.0f) + pad
+              + std::max(line_h, mark_d) + 4.0f
+              + static_cast<float>(bill_lines) * (line_h + 2.0f) + pad
         : pad + line_h + 6.0f + line_h + 4.0f + line_h + pad;
 
     float x, y, bar_w;
     begin_lens_key(dl, state, body_h, pad, x, y, bar_w);
 
-    // BL-1353: THE KEY SAYS WHOSE, AND HOW MUCH - no tagline. Ben, 2026-10-16: "we can
-    // drop the '(active logistics points)' taglines, and give a number to each tile".
-    // The lens is the player's own network, so what the key carries is the player
-    // nation's own figures - the points its sources make this tick, how many sources
-    // made them, and what its ground is asking for - and the ramp says what the
-    // numbers on the tiles mean.
     dl->AddText({x, y}, IM_COL32(235, 235, 235, 255), "Logistics"); // fit-exempt: legend box sized to its measured entries (container 2)
-    y += line_h + (have ? 4.0f : 6.0f);
+    y += line_h + 4.0f;
 
     if (!state.lp_player_known)
     {
@@ -1590,49 +1570,33 @@ void draw_throughput_key(ImDrawList* dl, const ui_state& state, ImVec2* toggle_a
     if (toggle_w)  *toggle_w  = bar_w;
     y += static_cast<float>(kLensComboH) + 4.0f;
 
-    // Bar 1 - THE ROAD RAMP (Ben, 2026-10-24; red end 2026-10-26): a road's colour is
-    // SUPPLIED over REQUESTED on a log2 scale - red at half or less, yellow at 1x,
-    // green at double or more. The ground is not tinted, so this is the one ramp.
-    constexpr int segs = 24;
-    for (int i = 0; i < segs; ++i)
+    // THE COVERAGE RAMP, as five swatches - the stops are discrete (a bonus moves in
+    // depot levels), so the bar is drawn as the map can show it: uncovered, +50%, +100%,
+    // +150%, +200% and more.
     {
-        const float t0 = (static_cast<float>(i) + 0.5f) / segs;
-        dl->AddRectFilled({ x + bar_w * static_cast<float>(i) / segs, y },
-                          { x + bar_w * static_cast<float>(i + 1) / segs, y + bar_h },
-                          logistics_ramp_colour(t0));
+        const ImU32 sw[5] = { k_cover_none, k_cover_stops[0], k_cover_stops[1], k_cover_stops[2], k_cover_stops[3] };
+        const float seg = bar_w / 5.0f;
+        for (int i = 0; i < 5; ++i)
+            dl->AddRectFilled({ x + seg * static_cast<float>(i) + (i > 0 ? 1.0f : 0.0f), y },
+                              { x + seg * static_cast<float>(i + 1), y + bar_h }, sw[i]);
     }
     y += bar_h + 2.0f;
-    dl->AddText({x, y}, IM_COL32(170, 175, 185, 255), "0.5x"); // fit-exempt: legend box sized to its measured entries (container 2)
-    const char* one = "1x";
-    const ImVec2 ots = ImGui::CalcTextSize(one);
-    dl->AddText({x + (bar_w - ots.x) * 0.5f, y}, IM_COL32(170, 175, 185, 255), one); // fit-exempt: legend box sized to its measured entries (container 2)
-    const char* top = "2x+";
+    dl->AddText({x, y}, IM_COL32(170, 175, 185, 255), "none"); // fit-exempt: legend box sized to its measured entries (container 2)
+    const char* mid = "+100%";
+    const ImVec2 mts = ImGui::CalcTextSize(mid);
+    dl->AddText({x + (bar_w - mts.x) * 0.5f, y}, IM_COL32(170, 175, 185, 255), mid); // fit-exempt: legend box sized to its measured entries (container 2)
+    const char* top = "+200%";
     const ImVec2 nts = ImGui::CalcTextSize(top);
     dl->AddText({x + bar_w - nts.x, y}, IM_COL32(170, 175, 185, 255), top); // fit-exempt: legend box sized to its measured entries (container 2)
     y += line_h + 2.0f;
-    const char* mid = "supplied / requested";
-    const ImVec2 mts = ImGui::CalcTextSize(mid);
-    dl->AddText({x + (bar_w - mts.x) * 0.5f, y}, IM_COL32(150, 155, 165, 255), mid); // fit-exempt: legend box sized to its measured entries (container 2)
+    const char* cap = "depot cover on your roads";
+    const ImVec2 cts = ImGui::CalcTextSize(cap);
+    dl->AddText({x + std::max(0.0f, (bar_w - cts.x) * 0.5f), y}, IM_COL32(150, 155, 165, 255), cap); // fit-exempt: legend box sized to its measured entries (container 2)
     y += line_h + 6.0f;
 
-    // REACH APART FROM TRAFFIC (Ben, 2026-10-25): the two states off the ramp - a link
-    // on the chain that nothing is routed across, and a road no connected source
-    // reaches - each a swatch drawn as the map draws it.
-    const auto swatch_row = [&](ImU32 c, const char* label) {
-        const float sw = 18.0f, sh = 4.0f, sy = y + (line_h - sh) * 0.5f;
-        dl->AddRectFilled({ x, sy - 1.0f }, { x + sw, sy + sh + 1.0f }, IM_COL32(12, 16, 24, 200));
-        dl->AddRectFilled({ x + 1.0f, sy }, { x + sw - 1.0f, sy + sh }, c);
-        dl->AddText({ x + sw + 6.0f, y }, IM_COL32(200, 205, 214, 255), label); // fit-exempt: legend box sized to its measured entries (container 2)
-        y += line_h + 2.0f;
-    };
-    swatch_row(k_logistics_idle, "connected, idle");
-    swatch_row(k_logistics_off, "not tied to the capital");
-    y += 4.0f;
-
-    // BL-1456: THE DASH IS NOT THE ROAD RAMP. A dash is coloured by its unit's granted
-    // SHARE, linearly (Ben, 2026-10-29), so a green dash means "fed", never "2x+"; the
-    // key says so, and shows the past-its-roads rhythm beside it, each sample drawn by
-    // the canvas's own stroke at a mid-ladder hex radius of 16 px.
+    // BL-1456: THE DASH IS NOT THE ROAD RAMP. A dash within reach is coloured by its
+    // unit's last supply share, and past its roads it is red in the short rhythm; each
+    // sample drawn by the canvas's own stroke at a mid-ladder hex radius of 16 px.
     if (dashes)
     {
         const auto dash_row = [&](ImU32 c, float len, float gap, const char* label) {
@@ -1641,52 +1605,50 @@ void draw_throughput_key(ImDrawList* dl, const ui_state& state, ImVec2* toggle_a
             dl->AddText({ x + sw + 6.0f, y }, IM_COL32(200, 205, 214, 255), label); // fit-exempt: legend box sized to its measured entries (container 2)
             y += line_h + 2.0f;
         };
+        char past[48];
+        std::snprintf(past, sizeof past, "unit past its roads (over %d tiles)", lp_offroad_draw_steps);
         dash_row(k_logistics_road_green, std::max(5.0f, k_dash_long_len * 16.0f),
-                 std::max(3.0f, k_dash_long_gap * 16.0f), "unit off road: share of supply granted");
+                 std::max(3.0f, k_dash_long_gap * 16.0f), "unit off road: share of supply");
         dash_row(k_logistics_road_red, std::max(2.0f, k_dash_short_len * 16.0f),
-                 std::max(3.0f, k_dash_short_gap * 16.0f), "unit past its roads (over 8 tiles)");
+                 std::max(3.0f, k_dash_short_gap * 16.0f), past);
         y += 4.0f;
     }
 
-    // Row 2 - the SOURCE MARK, carrying the points that source makes. BL-1352: these
-    // are hubs, stations and ports, never cities; BL-1353: and only your nation's.
-    if (have)
+    // THE RING: the nation's depots, stations and ports, brighter for more levels.
     {
         const float mr = mark_d * 0.5f;
         dl->AddCircle({x + mr + 1.0f, y + mr}, mr, IM_COL32(10, 18, 30, 220), 18, 4.0f);
         dl->AddCircle({x + mr + 1.0f, y + mr}, mr, throughput_anchor_colour(1.0f), 18, 2.0f);
-        char per[48];
-        std::snprintf(per, sizeof per, "source: %.0f pts/tick", state.lp_anchor_max);
+        char per[64];
+        if (have)
+            std::snprintf(per, sizeof per, "depot, station, port: %d", static_cast<int>(state.lp_anchors.size()));
+        else
+            std::snprintf(per, sizeof per, "no depot, station or port here");
         dl->AddText({x + mark_d + 8.0f, y + (mark_d - line_h) * 0.5f}, // fit-exempt: legend box sized to its measured entries (container 2)
-                    IM_COL32(235, 235, 235, 255), per);
+                    have ? IM_COL32(235, 235, 235, 255) : IM_COL32(235, 200, 120, 255), per);
         y += std::max(line_h, mark_d) + 4.0f;
     }
-    else
-    {
-        dl->AddText({x, y}, IM_COL32(235, 200, 120, 255), "No connected source here"); // fit-exempt: legend box sized to its measured entries (container 2)
-        y += line_h + 4.0f;
-    }
 
-    // And the nation's own arithmetic, ABSOLUTE (Ben, 2026-10-24): what its sources
-    // GENERATED, what its buildings CONSUMED and on what, and what production NEEDS.
-    const float used = state.lp_player_prod + state.lp_player_supply + state.lp_player_shipping;
+    // THE NATION'S HAUL BILL, in credits, off the last economy tick.
     char line[96];
-    std::snprintf(line, sizeof line, "Generated %.0f /tick, %d source(s)",
-                  static_cast<double>(state.lp_player_pool), state.lp_player_sources);
+    if (!state.lp_bill_ready)
+    {
+        dl->AddText({x, y}, IM_COL32(235, 235, 235, 255), "Haul bill: not drawn yet"); // fit-exempt: legend box sized to its measured entries (container 2)
+        y += line_h + 2.0f;
+        dl->AddText({x, y}, IM_COL32(170, 175, 185, 255), "  the next economy tick bills it"); // fit-exempt: legend box sized to its measured entries (container 2)
+        return;
+    }
+    std::snprintf(line, sizeof line, "Haul bill %.1f cr, charged %.1f",
+                  static_cast<double>(state.lp_player_bill), static_cast<double>(state.lp_player_charged));
     dl->AddText({x, y}, IM_COL32(235, 235, 235, 255), line); // fit-exempt: legend box sized to its measured entries (container 2)
     y += line_h + 2.0f;
-    std::snprintf(line, sizeof line, "Consumed %.0f /tick, %.0f unused",
-                  static_cast<double>(used),
-                  static_cast<double>(std::max(0.0f, state.lp_player_pool - used)));
-    dl->AddText({x, y}, IM_COL32(235, 235, 235, 255), line); // fit-exempt: legend box sized to its measured entries (container 2)
-    y += line_h + 2.0f;
-    std::snprintf(line, sizeof line, "  production %.0f of %.0f needed",
-                  static_cast<double>(state.lp_player_prod), static_cast<double>(state.lp_player_need));
+    std::snprintf(line, sizeof line, "  %d building(s) billed this tick", state.lp_player_billed);
     dl->AddText({x, y}, IM_COL32(170, 175, 185, 255), line); // fit-exempt: legend box sized to its measured entries (container 2)
     y += line_h + 2.0f;
-    std::snprintf(line, sizeof line, "  unit supply %.0f, shipments %.0f",
-                  static_cast<double>(state.lp_player_supply), static_cast<double>(state.lp_player_shipping));
-    dl->AddText({x, y}, IM_COL32(170, 175, 185, 255), line); // fit-exempt: legend box sized to its measured entries (container 2)
+    const bool idle = state.lp_player_unpaid + state.lp_player_no_route > 0;
+    std::snprintf(line, sizeof line, "  idle: %d unpaid, %d no route", state.lp_player_unpaid,
+                  state.lp_player_no_route);
+    dl->AddText({x, y}, idle ? palette::negative : IM_COL32(170, 175, 185, 255), line); // fit-exempt: legend box sized to its measured entries (container 2)
 }
 
 /// Legend for the Scarcity lens: an abundant→scarce gradient bar (no tint
@@ -2007,7 +1969,7 @@ structure_kind lens_structure_of_tile(const world& w, const ui_state& state,
         const std::size_t idx =
             static_cast<std::size_t>(tit->second.grid_y) * static_cast<std::size_t>(state.lp_reaching_gw)
             + static_cast<std::size_t>(tit->second.grid_x);
-        if (idx >= state.lp_reaching.size() || state.lp_reaching[idx] < 0.0f)
+        if (idx >= state.lp_bonus.size() || state.lp_bonus[idx] < 0.0f)
             return structure_kind::none;
         if (out_id != nullptr)
             *out_id = tile;
@@ -2154,48 +2116,22 @@ unit_order_target resolve_unit_order(const world& w, const std::vector<entity_id
 
 } // namespace
 
-// BEFORE THE FIRST ECONOMY STEP the report holds no resolve, and a world that has
-// not ticked still has its generated hubs: a capture of the lens on the 1960 start
-// read "No source makes Logistic Points here", which is a worse lie than the one
-// BL-1352 came to fix. So an empty report falls back to ONE resolve - guarded by
-// the frame stamp `update_body_vision` uses, which carries `current_day_tick`, the
-// building count and the logistics generation, so a paused game resolves once
-// rather than once a frame. Shared with the tile card's Logistics section (BL-1354),
-// which read the bare report and said "Makes none" on a port while the lens key,
-// one panel over, said that port made 120.
-const lp_tick& logistic_points_or_fallback(world& w, entity_id body, const lp_tick& resolved)
-{
-    if (!resolved.sources.empty() || !resolved.nations.empty())
-        return resolved;
-    static body_frame_stamp s_fallback_stamp;
-    static lp_tick          s_fallback;
-    const body_frame_stamp stamp = make_body_frame_stamp(w, body);
-    if (stamp != s_fallback_stamp)
-    {
-        s_fallback_stamp = stamp;
-        s_fallback       = resolve_logistic_points(w);
-    }
-    return s_fallback;
-}
-
+// BL-1843 (LP cost model; LOGISTICS.md § Logistic Points, Ben 2026-12-06): THE LENS READS
+// THE BILL'S COVER. Logistic Points are a cost, not a capacity, so the lens no longer
+// draws a pool, its sources' reach or a chain to the capital: each road tile of the
+// player's nation carries the summed truck-depot bonus the bill reads (`build_lp_cover`,
+// through `haul_cover`, the one UI reader the cards share), the marks are the nation's
+// depots, stations and ports, and the key carries the nation's haul bill off the last
+// economy tick's rows (`lp_tick::buildings`: need = planned credits, granted = charged).
 void update_body_throughput(world& w, ui_state& state, const recipe_registry& reg,
                             const lp_tick& resolved)
 {
-    // IT READS THE TICK'S OWN RESOLVE, IT DOES NOT RUN ONE (BL-1352). The economy
-    // step already resolves this tick's Logistic Points and the report carries the
-    // answer, so the lens reads @p resolved — a walk over its source rows, no
-    // Dijkstra. A resolve costs a bounded flood per (nation, network, body), which
-    // is affordable once a tick in the sim and not affordable again per frame: the
-    // first cut of this read did resolve its own, and a verify run of the lens went
-    // from seconds to not finishing.
+    (void)reg;
     state.lp_anchors.clear();
-    state.lp_anchor_total = 0.0f;
-    state.lp_anchor_max   = 0.0f;
-    state.lp_reach_max    = 0.0f;
-    state.lp_reach_p90    = 0.0f;
-    state.lp_reaching.clear();
-    state.lp_reaching_gw  = 0;
-    state.lp_reaching_gh  = 0;
+    state.lp_anchor_max = 0.0f;
+    state.lp_bonus.clear();
+    state.lp_reaching_gw = 0;
+    state.lp_reaching_gh = 0;
     // BL-1732: EVERY ARMING OPENS ON BOTH (Ben, 2026-11-22). Taken on the edge, so a
     // view the player picked holds while the lens stays up.
     {
@@ -2205,547 +2141,230 @@ void update_body_throughput(world& w, ui_state& state, const recipe_registry& re
         state.lp_view_was_armed = armed;
     }
     const bool view_rail = state.lp_network_view == 1, view_road = state.lp_network_view == 2;
-    state.lp_supplied.clear();
-    state.lp_requested.clear();
     state.lp_on_road.clear();
-    state.lp_granted.clear();
-    state.lp_chain.clear();
     state.lp_track.clear();
-    state.lp_legs.clear();
     state.lp_dashes.clear(); // BL-1456
-    state.lp_links.clear();
-    state.lp_both_cells = state.lp_both_added = 0;
-    state.lp_both_supplied = state.lp_both_requested = 0.0;
-    state.lp_both_road_supplied = state.lp_both_road_requested = 0.0;
-    state.lp_both_leg_supplied = state.lp_both_leg_requested = 0.0;
-    state.lp_hover_link      = 0;
-    state.lp_hover_links     = 0;
-    state.lp_hover_chain     = 0;
-    state.lp_hover_granted   = 0.0f;
-    state.lp_hover_supplied  = 0.0f;
-    state.lp_hover_requested = 0.0f;
-    state.lp_hover_road      = false;
-    state.lp_player_pool     = 0.0f;
-    state.lp_player_claim    = 0.0f;
-    state.lp_player_need     = 0.0f;
-    state.lp_player_prod     = 0.0f;
-    state.lp_player_supply    = 0.0f;
-    state.lp_player_shipping = 0.0f;
-    state.lp_player_sources  = 0;
+    state.lp_player_bill     = 0.0f;
+    state.lp_player_charged  = 0.0f;
+    state.lp_player_billed   = 0;
+    state.lp_player_unpaid   = 0;
+    state.lp_player_no_route = 0;
+    state.lp_player_depots   = 0;
+    state.lp_bill_ready      = false;
     state.lp_player_known    = false;
     state.lp_hover_tile      = null_entity;
-    state.lp_hover_reached   = false;
-    state.lp_hover_no_port   = false;
-    state.lp_hover_reaching  = 0.0f;
-    state.lp_hover_sources   = 0;
-    state.lp_hover_consumed  = 0.0f;
-    state.lp_hover_need      = 0.0f;
-    state.lp_hover_consumers = 0;
+    state.lp_hover_player    = false;
+    state.lp_hover_road      = false;
+    state.lp_hover_bonus     = 0.0f;
+    state.lp_hover_stations  = 0;
+    state.lp_hover_track     = false;
 
-    // Off by default in every sense: no lens, no work. The lens is the only reader,
-    // and the pools must not be built when nobody is looking at them — LP is a rate,
-    // and a rate nobody consumes is exactly the write-only accumulator LOGISTICS.md
-    // rule 3 deleted military_points for.
+    // Off by default in every sense: no lens, no work.
     if (state.overlay != overlay_mode::throughput || state.active_body == null_entity)
         return;
 
-    // BL-1352: THE REAL SOURCES, and only those. This read used to be
-    // `active_lp_anchor_pools` — a flat rate at every population centre, port and
-    // hub, from a Logistic Point system that had already been retired — so the lens
-    // showed cities supplying logistics while the economy ran on a different model
-    // entirely, and that is what Ben saw in play. What it shows now is what
-    // `resolve_logistic_points` resolves: each running hub, station and port on this
-    // body with the points it actually makes, its upkeep shortfall already folded in.
-    // Cities make none and so appear nowhere.
-    //
-    // The surface itself — per-tile numbers, the player's own nation, the taglines
-    // dropped — is BL-1353's; this item only stops the lens drawing a quantity that
-    // does not exist. The field ramp below is still PLACEMENT's reach field, which
-    // is a different question again, and BL-1353 owns replacing it.
-    //
-    // What lands in `ui_state` is a photograph of the last resolved tick, retaken
-    // every frame from the report — never banked, never fed back to the sim.
-    (void)reg;
+    // THE PLAYER'S OWN NATION (BL-1353, Ben 2026-10-16: "player facing"). With none the
+    // lens has nobody to be player-facing for and draws no field at all.
+    const entity_id pn = player_nation(w); // BL-1407: the player IS its nation
+    const auto bit = w.bodies.find(state.active_body);
+    if (pn == null_entity || bit == w.bodies.end())
+        return;
+    state.lp_player_known = true;
+    const int gw = bit->second.grid_width, gh = bit->second.grid_height;
+    state.lp_reaching_gw = gw;
+    state.lp_reaching_gh = gh;
+    const std::size_t n = static_cast<std::size_t>(std::max(0, gw)) * static_cast<std::size_t>(std::max(0, gh));
 
-    const lp_tick& lp = logistic_points_or_fallback(w, state.active_body, resolved);
-    state.lp_anchors.reserve(lp.sources.size());
-    for (const lp_source_row& src : lp.sources)
+    // THE MARKS: the nation's running truck depots, railway stations and ports on this
+    // body, one row a tile carrying its LEVELS (LOGISTICS.md: "Levels are unlimited").
+    // A city is not one. BL-1732: a network view rings its own; ports ride every view.
+    for (const auto& [bid, b] : w.buildings)
     {
-        // A source on NOBODY'S GROUND feeds no nation's pool (logistic_points.cpp), so
-        // drawing its ring would be the very lens-versus-economy disagreement BL-1352
-        // came to end (cold review). BL-1353: and a source on ANOTHER NATION's ground is
-        // not this lens's subject either - the lens is the player's own network.
-        if (src.nation == null_entity)
+        lp_network net{};
+        if (!lp_source_network(b.type, net) || !lp_source_running(b))
             continue;
-        // BL-1356 (NR-1057): a source off the chain adds nothing to the pool, so it
-        // draws no ring either - the key's sum and the rings stay one answer.
-        if (!src.connected)
+        if (b.type == building_type::port && w.closed_ports.count(b.tile) != 0)
             continue;
-        if (state.lp_player_known)
-        {
-            const entity_id pn2 = player_nation(w); // BL-1407: the player IS its nation
-            if (src.nation != pn2)
-                continue;
-        }
-        // BL-1732: a network view rings its own sources; ports ride every view.
-        if ((view_rail && src.network == lp_network::road) || (view_road && src.network == lp_network::rail))
+        const auto tn = w.tile_to_nation.find(b.tile);
+        if (tn == w.tile_to_nation.end() || tn->second != pn)
             continue;
-        const auto tit = w.tiles.find(src.tile);
+        const auto tit = w.tiles.find(b.tile);
         if (tit == w.tiles.end() || tit->second.body != state.active_body)
             continue;
-        // ONE MARK A TILE. A tile can carry a hub AND a station; the mark is read back
-        // by a lower_bound on the tile, so two rows for one tile would show one of them
-        // and count both. They are summed instead, which is what the tile makes.
-        const auto at = std::find_if(state.lp_anchors.begin(), state.lp_anchors.end(),
-                                     [&](const ui_state::lp_anchor& a) { return a.tile == src.tile; });
-        if (at != state.lp_anchors.end())
-            at->lp += src.made;
-        else
-            state.lp_anchors.push_back({ src.tile, src.made });
+        if (net == lp_network::road)
+            ++state.lp_player_depots;
+        if ((view_rail && net == lp_network::road) || (view_road && net == lp_network::rail))
+            continue;
+        state.lp_anchors.push_back({ b.tile, 1.0f });
     }
-
-    // BL-1353: THE PLAYER'S OWN NATION, AND A NUMBER FOR EVERY TILE OF IT.
-    //
-    // Ben, 2026-10-16: "The lens should also be player facing, so we can see only the
-    // player's home nation's road network and points", and "give a number to each
-    // tile, so we can see exactly how many points we have". So the field stops being
-    // the reach cost - a different question, as LENSES.md itself notes - and becomes
-    // the COVERAGE the player nation's own sources give each of its tiles, which is
-    // the quantity BL-1309 made per-tile and the doc's old "it cannot vary" argument
-    // no longer describes.
-    //
-    // Whose nation: the player seat is a corporation with a home nation, or a nation
-    // itself (the player is a major nation since 2026-10-10). With neither, the lens
-    // has nobody to be player-facing for and draws no field at all rather than
-    // quietly falling back to everybody's.
-    {
-        const entity_id pn = player_nation(w); // BL-1407: the player IS its nation
-        const auto bit = w.bodies.find(state.active_body);
-        if (pn != null_entity && bit != w.bodies.end())
-        {
-            state.lp_player_known = true;
-            const int gw = bit->second.grid_width, gh = bit->second.grid_height;
-            state.lp_reaching_gw = gw;
-            state.lp_reaching_gh = gh;
-            state.lp_reaching.assign(static_cast<std::size_t>(std::max(0, gw))
-                                         * static_cast<std::size_t>(std::max(0, gh)), -1.0f);
-            // One memo for the whole field: `lp_coverage_at` builds each of the host
-            // nation's sources' own field once (BL-1356 routes per source) and answers
-            // every later tile from them, so filtering to ONE nation is what makes a
-            // per-tile read affordable here at all - a bounded flood per source, not
-            // one per tile.
-            lp_reach_memo memo;
-            const std::vector<entity_id>& raster = body_tile_grid(w, state.active_body);
-            for (std::size_t i = 0; i < raster.size() && i < state.lp_reaching.size(); ++i)
-            {
-                const entity_id tid = raster[i];
-                if (tid == null_entity)
-                    continue;
-                const auto nit = w.tile_to_nation.find(tid);
-                if (nit == w.tile_to_nation.end() || nit->second != pn)
-                    continue; // somebody else's ground: not this lens's subject
-                // ABSOLUTE POINTS (Ben, 2026-10-24): what reaches this tile from the
-                // nation's qualifying sources, in LP/tick - not the share of a request.
-                state.lp_reaching[i] = lp_points_reaching(w, memo, lp, tid);
-            }
-
-            // THE TWO NUMBERS, AND THE ROAD'S COLOUR (Ben, 2026-10-24; LENSES.md
-            // § Logistics lens). A road carries the routed FLOW through it - every
-            // request whose route to the capital crosses it, and what those requests
-            // were granted (`lp_route_flow`, read back off the same per-source fields
-            // the resolver routed on, through this frame's memo). Any other tile of the
-            // nation carries the points reaching it over its own buildings' need.
-            const std::size_t n = state.lp_reaching.size();
-            state.lp_supplied.assign(n, -1.0f);
-            state.lp_requested.assign(n, -1.0f);
-            state.lp_on_road.assign(n, 0);
-            state.lp_granted.assign(n, -1.0f);
-            std::unordered_map<entity_id, float> own_need;
-            for (const lp_building_row& br : lp.buildings)
-                if (br.nation == pn && br.need > 0.0f)
-                    if (const auto b2 = w.buildings.find(br.building); b2 != w.buildings.end())
-                        own_need[b2->second.tile] += br.need;
-            // Held across frames on the body's stamp (tick, buildings, logistics
-            // generation): the walks back are a read of this tick's routing, so the
-            // answer only moves when one of those does.
-            // The rail and sea LEGS, each road tile's REACH, and the body's track ride the
-            // same stamp (Ben, 2026-10-25; LENSES.md § Logistics lens, "Every link of the
-            // chain"): all three are reads of this tick's routing and of the network it
-            // ran on, so they move only when the flow does - plus the track count, which
-            // a line laid between ticks moves without a building.
-            static body_frame_stamp                       s_flow_stamp;
-            static entity_id                              s_flow_nation = null_entity;
-            static std::size_t                            s_flow_track  = ~std::size_t{0};
-            static std::unordered_map<entity_id, lp_flow> s_flow;
-            static std::vector<ui::lp_leg>                s_legs;
-            static std::vector<std::uint8_t>              s_reached; // per raster cell: a connected source reaches it
-            static std::vector<std::uint8_t>              s_track;   // per raster cell: rail track
-            const body_frame_stamp fstamp = make_body_frame_stamp(w, state.active_body);
-            if (fstamp != s_flow_stamp || pn != s_flow_nation || w.rail_track.size() != s_flow_track)
-            {
-                s_flow_stamp  = fstamp;
-                s_flow_nation = pn;
-                s_flow_track  = w.rail_track.size();
-                s_flow        = lp_route_flow(w, memo, lp, pn, state.active_body);
-                s_legs        = ui::lp_chain_legs(w, memo, lp, pn, state.active_body);
-                // REACH, KEPT APART FROM TRAFFIC: `lp_route_to`'s `reached` - some
-                // source of the nation reaches the tile and is tied to the capital.
-                // Asked of the player's road tiles only, the tiles the lens colours.
-                s_reached.assign(n, 0);
-                s_track.assign(n, 0);
-                for (std::size_t i = 0; i < raster.size() && i < n; ++i)
-                {
-                    const entity_id tid = raster[i];
-                    if (tid == null_entity)
-                        continue;
-                    if (w.rail_track.count(tid) != 0)
-                        s_track[i] = 1;
-                    if (state.lp_reaching[i] < 0.0f)
-                        continue;
-                    const auto tc = w.tiles.find(tid);
-                    if (tc != w.tiles.end() && tile_has_road(tc->second))
-                        s_reached[i] = lp_route_to(w, memo, pn, state.active_body, tid).reached ? 1 : 0;
-                }
-            }
-            const std::unordered_map<entity_id, lp_flow>& flow = s_flow;
-            state.lp_chain.assign(n, 0);
-            if (!view_road) // BL-1732: the Road view draws no track
-                state.lp_track = s_track;
-            for (std::size_t i = 0; i < raster.size() && i < n; ++i)
-            {
-                if (state.lp_reaching[i] < 0.0f)
-                    continue;
-                const entity_id tid = raster[i];
-                const auto tc = w.tiles.find(tid);
-                // BL-1732: the Rail view carries no road link at all.
-                if (tc != w.tiles.end() && tile_has_road(tc->second) && !view_rail)
-                {
-                    const auto fit = flow.find(tid);
-                    state.lp_on_road[i]   = 1;
-                    // SUPPLIED is what the chain COULD deliver through the road -
-                    // Ben's 2x-green / 0.5x-yellow scale needs supply able to exceed
-                    // the request - not the grant, which never can.
-                    state.lp_supplied[i]  = fit != flow.end() ? fit->second.available : 0.0f;
-                    state.lp_granted[i]   = fit != flow.end() ? fit->second.granted   : 0.0f;
-                    state.lp_requested[i] = fit != flow.end() ? fit->second.requested : 0.0f;
-                    // CARRYING, CONNECTED-IDLE, OR OFF THE CHAIN (Ben, 2026-10-25: "an
-                    // unused road between them reads 0,0"). A road no routed request
-                    // crosses but a connected source reaches is on the chain: it reads
-                    // IDLE, and what it could carry is the points reaching it.
-                    if (state.lp_requested[i] > 0.0f)
-                        state.lp_chain[i] = 2;
-                    else if (i < s_reached.size() && s_reached[i] != 0)
-                    {
-                        state.lp_chain[i]    = 1;
-                        state.lp_supplied[i] = std::max(state.lp_supplied[i], state.lp_reaching[i]);
-                    }
-                }
-                // Ben, 2026-10-24: POINTS ARE SHOWN ON THE NETWORK ONLY - the roads, and
-                // (2026-10-25) the rail and sea legs below - so a tile off it carries no
-                // numbers; its hover card still explains it.
-                (void)own_need;
-            }
-            // THE RAIL AND SEA LEGS onto the same cells: a leg's run carries its routed
-            // flow along its whole length, so track and water between two stations or a
-            // port and its landing read as one link, not as a gap.
-            //
-            // ONE COLOUR PER TILE, BOTH NETWORKS ADDED TOGETHER (Ben, 2026-10-26; LENSES.md
-            // § Logistics lens). A tile carrying a road AND a leg sums the two networks'
-            // flows - supplied with supplied, requested with requested - and is coloured
-            // and labelled once from that sum; where legs share a tile their shares add
-            // too, because they are different shares. The one share NOT added is a leg's
-            // own at its END on a road the routed flow already names: `lp_route_flow`
-            // lays a rail or sea link's share on its two end tiles (a rail field is point
-            // to point), so there the road's figure already holds the leg's traffic, and
-            // adding it again would count one request twice.
-            const int lgw = state.lp_reaching_gw;
-            state.lp_links.assign(n, 0);
-            for (std::size_t i = 0; i < n; ++i)
-                if (state.lp_on_road[i] == 1)
-                    state.lp_links[i] = 1;
-            // The road's own part and the legs' part, kept apart for the verify census
-            // (the tile's figure is their sum; `logistics_roads` reports all three).
-            const std::vector<float> road_sup(state.lp_supplied), road_req(state.lp_requested);
-            std::vector<float> leg_sup(n, 0.0f), leg_req(n, 0.0f);
-            state.lp_legs.reserve(s_legs.size());
-            for (const ui::lp_leg& leg : s_legs)
-            {
-                if (view_road && leg.network == lp_network::rail)
-                    continue; // BL-1732: the Road view carries no rail leg (sea legs ride every view)
-                ui_state::lp_leg_view lv;
-                lv.network   = static_cast<std::uint8_t>(leg.network);
-                lv.chain     = leg.requested > 0.0f ? 2 : 1;
-                lv.requested = leg.requested;
-                lv.granted   = leg.granted;
-                lv.available = leg.available;
-                for (std::size_t j = 0; j < leg.tiles.size(); ++j)
-                {
-                    const entity_id tid = leg.tiles[j];
-                    const auto tc = w.tiles.find(tid);
-                    if (tc == w.tiles.end() || tc->second.body != state.active_body || lgw <= 0)
-                        continue;
-                    const std::size_t i = static_cast<std::size_t>(tc->second.grid_y)
-                                        * static_cast<std::size_t>(lgw)
-                                        + static_cast<std::size_t>(tc->second.grid_x);
-                    if (i >= n)
-                        continue;
-                    lv.cells.push_back(static_cast<int>(i));
-                    const bool end = j == 0 || j + 1 == leg.tiles.size();
-                    const bool road_holds_it = end && (state.lp_links[i] & 1u) != 0
-                                            && flow.find(tid) != flow.end();
-                    if (state.lp_on_road[i] == 0)
-                    {
-                        state.lp_on_road[i] = leg.network == lp_network::rail ? 2 : 3;
-                        state.lp_supplied[i] = state.lp_requested[i] = state.lp_granted[i] = 0.0f;
-                    }
-                    state.lp_links[i] |= leg.network == lp_network::rail ? 2u : 4u;
-                    if (!road_holds_it)
-                    {
-                        state.lp_supplied[i]  += leg.available;
-                        state.lp_requested[i] += leg.requested;
-                        state.lp_granted[i]   += leg.granted;
-                        leg_sup[i] += leg.available;
-                        leg_req[i] += leg.requested;
-                    }
-                    // Carrying beats idle beats not tied to the capital, across both networks.
-                    state.lp_chain[i] = std::max<std::uint8_t>(state.lp_chain[i], lv.chain);
-                }
-                state.lp_legs.push_back(std::move(lv));
-            }
-            for (std::size_t i = 0; i < n; ++i)
-            {
-                if ((state.lp_links[i] & 1u) == 0 || (state.lp_links[i] & 6u) == 0)
-                    continue; // one network only
-                ++state.lp_both_cells;
-                state.lp_both_supplied      += state.lp_supplied[i];
-                state.lp_both_requested     += state.lp_requested[i];
-                state.lp_both_road_supplied += std::max(0.0f, road_sup[i]);
-                state.lp_both_road_requested += std::max(0.0f, road_req[i]);
-                state.lp_both_leg_supplied  += leg_sup[i];
-                state.lp_both_leg_requested += leg_req[i];
-                if (leg_sup[i] > 0.0f || leg_req[i] > 0.0f)
-                    ++state.lp_both_added;
-            }
-            // BL-1353: the ground card's WHY for the tile under the pointer. The card
-            // holds a const world, so it is read here, off the memo the loop above
-            // just filled - a lookup, not a flood. The hovered kind is last frame's,
-            // the same one-frame lag every hover mark on this canvas already carries.
-            if (state.hovered_structure_kind == structure_kind::ground
-                && state.hovered_structure != null_entity)
-            {
-                lp_coverage_why why;
-                (void)lp_coverage_at(w, memo, state.hovered_structure, &why);
-                state.lp_hover_reaching =
-                    lp_points_reaching(w, memo, lp, state.hovered_structure, &state.lp_hover_sources);
-                // What the tile's buildings CONSUMED this tick (their granted claims)
-                // against what they need at their run - the resolve's own rows.
-                for (const lp_building_row& br : lp.buildings)
-                {
-                    const auto bit2 = w.buildings.find(br.building);
-                    if (bit2 == w.buildings.end() || bit2->second.tile != state.hovered_structure)
-                        continue;
-                    state.lp_hover_consumed += br.granted;
-                    state.lp_hover_need     += br.need;
-                    ++state.lp_hover_consumers;
-                }
-                state.lp_hover_reached  = why.reached;
-                state.lp_hover_network  = static_cast<int>(why.network);
-                state.lp_hover_distance = why.distance;
-                state.lp_hover_used     = why.used;
-                state.lp_hover_blocked  = why.blocked;
-                state.lp_hover_no_port  = why.no_port;
-                state.lp_hover_tile     = state.hovered_structure;
-                // The card's stacked pair is the tile's own two numbers, read back.
-                if (const auto ht = w.tiles.find(state.hovered_structure);
-                    ht != w.tiles.end() && ht->second.body == state.active_body)
-                {
-                    const std::size_t hi = static_cast<std::size_t>(ht->second.grid_y)
-                                         * static_cast<std::size_t>(gw)
-                                         + static_cast<std::size_t>(ht->second.grid_x);
-                    if (hi < n && state.lp_supplied[hi] >= 0.0f)
-                    {
-                        state.lp_hover_supplied  = state.lp_supplied[hi];
-                        state.lp_hover_requested = state.lp_requested[hi];
-                        state.lp_hover_road      = state.lp_on_road[hi] != 0;
-                        state.lp_hover_granted   = std::max(0.0f, state.lp_granted[hi]);
-                        state.lp_hover_link      = state.lp_on_road[hi];
-                        state.lp_hover_links     = hi < state.lp_links.size() ? state.lp_links[hi] : 0;
-                        state.lp_hover_chain     = hi < state.lp_chain.size() ? state.lp_chain[hi] : 0;
-                    }
-                }
-            }
-            // And the player nation's own figures for the key - read off `lp`, the
-            // resolve this function actually settled on, NOT `resolved`: before the
-            // first economy step the report is empty and `lp` is the guarded fallback
-            // (BL-1352), which is exactly the case a --verify capture runs in. Reading
-            // the report here printed "your 0 source(s) make 0" on a world with 55.
-            for (const lp_nation_row& r : lp.nations)
-                if (r.nation == pn)
-                {
-                    // GENERATED and CONSUMED, both absolute (Ben, 2026-10-24): the pool
-                    // its connected sources made, and what production, the units' supply and
-                    // the shipments actually drew from it this tick.
-                    state.lp_player_pool     = r.pool;
-                    state.lp_player_claim    = r.claim[0] + r.claim[1] + r.claim[2];
-                    state.lp_player_prod     = r.granted[0] + r.granted[1] + r.granted[2];
-                    state.lp_player_supply   = r.supply_granted;
-                    state.lp_player_shipping = r.trade_drawn;
-                }
-            // What the nation's producers NEED at their run, whatever reaches them: the
-            // claim is need x cover, so on uncovered ground it reads 0 and hides the
-            // very shortfall the key is there to show.
-            for (const lp_building_row& br : lp.buildings)
-                if (br.nation == pn)
-                    state.lp_player_need += br.need;
-            for (const lp_source_row& src : lp.sources)
-                if (src.nation == pn && src.connected) // BL-1356: only those feeding the pool
-                    ++state.lp_player_sources;
-
-            // BL-1456 (Ben, 2026-10-29; LENSES.md § Logistics lens, "A unit off the road
-            // is joined to it by a dashed line"). Each of the PLAYER's units on this body
-            // that stands off its network: a dash from the road tile its supply is paid
-            // at (`unit_supply_draw_tile`, the resolver's own search, within 8) to the
-            // unit, coloured by its granted share LINEARLY (Ben, 2026-10-29); past its 8
-            // tiles, a RED dash in the short past-its-roads rhythm to the nearest road its
-            // network reaches, searched to 32 for this display only (none in bound: no
-            // dash). A unit on the network draws none.
-            //
-            // GEOMETRY AND COLOUR FROM ONE MOMENT. The geometry is the unit's position
-            // now; the share is the last resolve's. So the row's share colours the dash
-            // only when the road the unit would be paid at NOW is the road the row was
-            // paid at; otherwise the dash forecasts, coloured by the cover at that road
-            // now. A unit that walked back onto a road draws no dash, whatever its row.
-            //
-            // Held across frames on the body's stamp, the track count (as the flow is)
-            // and the player units' positions. A miss builds the nation's REACHED SET
-            // once (`lp_reached_tiles`, the same per-source fields routing reads), so
-            // each tile the searches visit is one lookup, not a routing.
-            {
-                constexpr int k_dash_display_steps = 32;
-                static body_frame_stamp                             s_dash_stamp;
-                static entity_id                                    s_dash_nation = null_entity;
-                static std::size_t                                  s_dash_track  = ~std::size_t{0};
-                static std::vector<std::pair<entity_id, entity_id>> s_dash_units; // (unit, tile)
-                static std::vector<ui_state::lp_dash_view>          s_dashes;
-                std::vector<std::pair<entity_id, entity_id>> units_here;
-                for (const auto& [uid, u] : w.units)
-                {
-                    if (u.owner != pn || u.count <= 0)
-                        continue;
-                    const auto ut = w.tiles.find(u.position);
-                    if (ut != w.tiles.end() && ut->second.body == state.active_body)
-                        units_here.emplace_back(uid, u.position);
-                }
-                std::sort(units_here.begin(), units_here.end()); // ascending id: w.units is unordered
-                if (fstamp != s_dash_stamp || pn != s_dash_nation || units_here != s_dash_units
-                    || w.rail_track.size() != s_dash_track)
-                {
-                    s_dash_stamp  = fstamp;
-                    s_dash_nation = pn;
-                    s_dash_track  = w.rail_track.size();
-                    s_dash_units  = units_here;
-                    s_dashes.clear();
-                    std::map<entity_id, const lp_supply_row*> rows;
-                    for (const lp_supply_row& sr : lp.supplies)
-                        rows[sr.unit] = &sr;
-                    const auto cell_of = [&](entity_id t) -> int {
-                        const auto tc = w.tiles.find(t);
-                        if (tc == w.tiles.end() || gw <= 0)
-                            return -1;
-                        return tc->second.grid_y * gw + tc->second.grid_x;
-                    };
-                    const std::unordered_set<entity_id> reach =
-                        units_here.empty() ? std::unordered_set<entity_id>{}
-                                           : lp_reached_tiles(w, memo, pn, state.active_body);
-                    const std::function<bool(entity_id)> reached = [&](entity_id t) {
-                        return reach.count(t) != 0;
-                    };
-                    for (const auto& [uid, tile] : units_here)
-                    {
-                        int steps = -1;
-                        entity_id road = unit_supply_draw_tile(w, reached, tile,
-                                                               lp_offroad_draw_steps, &steps);
-                        if (road == tile)
-                            continue; // on the network: its request is the road's own
-                        ui_state::lp_dash_view d;
-                        d.unit = uid;
-                        const auto rit = rows.find(uid);
-                        if (road == null_entity)
-                        {
-                            road = unit_supply_draw_tile(w, reached, tile, k_dash_display_steps, &steps);
-                            if (road == null_entity)
-                                continue; // no road of its network in display bound
-                            d.red = true;
-                            d.t   = 0.0f;
-                        }
-                        else if (rit != rows.end() && rit->second->paid_tile == road)
-                        {
-                            // The road the last resolve paid at: its granted share.
-                            d.t = rit->second->need > 0.0f
-                                ? std::clamp(rit->second->share_permille / 1000.0f, 0.0f, 1.0f)
-                                : 1.0f;
-                        }
-                        else
-                        {
-                            // Moved since that resolve, or none served it yet (the guarded
-                            // fallback carries no supply claims): a FORECAST, the cover at
-                            // the road it would be paid at now.
-                            d.forecast = true;
-                            d.t = std::clamp(lp_route_to(w, memo, pn, state.active_body, road).cover,
-                                             0.0f, 1.0f);
-                        }
-                        d.road_cell = cell_of(road);
-                        d.unit_cell = cell_of(tile);
-                        if (d.road_cell >= 0 && d.unit_cell >= 0)
-                            s_dashes.push_back(d);
-                    }
-                }
-                if (!view_rail) // BL-1732: a dash joins a unit to its ROAD
-                    state.lp_dashes = s_dashes;
-            }
-        }
-    }
-
-    // SORT BEFORE REDUCING. `pools` is an unordered_map, so both the legend's
-    // total and the draw's lower_bound would otherwise depend on hash layout —
-    // float addition is not associative, and a legend whose number moves with
-    // the allocator is not a legend.
+    // One mark a tile, levels summed. Sorted first: `w.buildings` is unordered.
     std::sort(state.lp_anchors.begin(), state.lp_anchors.end(),
-              [](const ui_state::lp_anchor& a, const ui_state::lp_anchor& b) {
-                  return a.tile < b.tile;
-              });
-    for (const ui_state::lp_anchor& a : state.lp_anchors)
+              [](const ui_state::lp_anchor& a, const ui_state::lp_anchor& b) { return a.tile < b.tile; });
     {
-        state.lp_anchor_total += a.lp;
+        std::vector<ui_state::lp_anchor> merged;
+        for (const ui_state::lp_anchor& a : state.lp_anchors)
+        {
+            if (!merged.empty() && merged.back().tile == a.tile)
+                merged.back().lp += a.lp;
+            else
+                merged.push_back(a);
+        }
+        state.lp_anchors.swap(merged);
+    }
+    for (const ui_state::lp_anchor& a : state.lp_anchors)
         state.lp_anchor_max = std::max(state.lp_anchor_max, a.lp);
+
+    // THE COVERAGE FIELD (Ben, 2026-12-06): each road tile of the nation carries the
+    // summed bonus of every depot that covers it - every nation's, as the bill counts
+    // them on every route. The nation's other ground reads 0; another's reads -1.
+    const lp_cover_map& cover = haul_cover(w);
+    const std::vector<entity_id>& raster = body_tile_grid(w, state.active_body);
+    state.lp_bonus.assign(n, -1.0f);
+    state.lp_on_road.assign(n, 0);
+    if (!view_road)
+        state.lp_track.assign(n, 0);
+    for (std::size_t i = 0; i < raster.size() && i < n; ++i)
+    {
+        const entity_id tid = raster[i];
+        if (tid == null_entity)
+            continue;
+        if (!view_road && w.rail_track.count(tid) != 0)
+            state.lp_track[i] = 1; // every track tile; the lens draws the line
+        const auto nit = w.tile_to_nation.find(tid);
+        if (nit == w.tile_to_nation.end() || nit->second != pn)
+            continue; // somebody else's ground: not this lens's subject
+        state.lp_bonus[i] = 0.0f;
+        const auto tc = w.tiles.find(tid);
+        if (tc == w.tiles.end() || !tile_has_road(tc->second))
+            continue;
+        const auto cit = cover.road_bonus.find(tid);
+        state.lp_bonus[i] = cit != cover.road_bonus.end() ? cit->second : 0.0f;
+        if (!view_rail) // BL-1732: the Rail view carries no road
+            state.lp_on_road[i] = 1;
     }
 
-    // The field ramp's denominator. `body_reach_field` is a CACHE HIT here — the
-    // caller warms it for this same body one line earlier — so this is a vector
-    // read, not a Dijkstra, and the const draw below still triggers nothing.
-    // Max over a vector is order-independent, so it is deterministic where a
-    // float sum over a hash map would not be.
-    const std::vector<float>& reach = body_reach_field(w, state.active_body);
-    std::vector<float> finite;
-    finite.reserve(reach.size());
-    for (const float c : reach)
-        if (c >= 0.0f && !std::isinf(c))
-        {
-            state.lp_reach_max = std::max(state.lp_reach_max, c);
-            finite.push_back(c);
-        }
-
-    // The 90th percentile, which is what the field ramp actually divides by.
-    // nth_element rather than a full sort: this runs once per lens-active frame
-    // over ~31k values, and the ramp needs one order statistic, not an ordering.
-    // Deterministic despite nth_element's unspecified partial order, because only
-    // the value AT the position is read — and equal values are equal.
-    if (!finite.empty())
+    // THE GROUND CARD'S READ for the tile under the pointer (one frame's lag, as every
+    // hover mark on this canvas carries): its ground, its road's cover, its stations.
+    if (state.hovered_structure_kind == structure_kind::ground && state.hovered_structure != null_entity)
     {
-        const std::size_t k = (finite.size() * 9) / 10;
-        std::nth_element(finite.begin(), finite.begin() + static_cast<std::ptrdiff_t>(k),
-                         finite.end());
-        state.lp_reach_p90 = finite[k];
+        const entity_id ht = state.hovered_structure;
+        const auto tc = w.tiles.find(ht);
+        if (tc != w.tiles.end() && tc->second.body == state.active_body)
+        {
+            const auto nit = w.tile_to_nation.find(ht);
+            state.lp_hover_tile     = ht;
+            state.lp_hover_player   = nit != w.tile_to_nation.end() && nit->second == pn;
+            state.lp_hover_road     = tile_has_road(tc->second);
+            state.lp_hover_bonus    = haul_road_bonus(w, ht);
+            state.lp_hover_stations = haul_station_levels(w, ht);
+            state.lp_hover_track    = w.rail_track.count(ht) != 0;
+        }
+    }
+
+    // THE NATION'S BILL (LOGISTICS.md § Rules a cut keeps, 6: "Surfaced"): the last tick's
+    // rows, never re-derived. Before the first economy tick there are none, and the key
+    // says the bill is not yet drawn rather than reading 0.
+    state.lp_bill_ready = !resolved.buildings.empty();
+    for (const lp_building_row& br : resolved.buildings)
+    {
+        if (br.owner != pn)
+            continue;
+        ++state.lp_player_billed;
+        state.lp_player_bill    += br.need;
+        state.lp_player_charged += br.granted;
+        switch (lp_bill_status_of(br))
+        {
+            case lp_bill_status::unpaid:   ++state.lp_player_unpaid; break;
+            case lp_bill_status::no_route: ++state.lp_player_no_route; break;
+            default: break;
+        }
+    }
+
+    // BL-1456 (Ben, 2026-10-29; LENSES.md § Logistics lens, "A unit off the road is
+    // joined to it by a dashed line"). Each of the PLAYER's units on this body that
+    // stands off its nation's roads: a dash from the nearest road of the nation within
+    // `lp_offroad_draw_steps` (the unit's draw, LOGISTICS.md § A unit pays its haul from
+    // the nearest road) to the unit; past them, a RED dash in the short rhythm to the
+    // nearest road within 32, searched for this display only (none: no dash). A unit on
+    // a road draws none. "Its network" is the nation's roads, the tiles this lens
+    // colours - no pool reach (LOGISTICS.md § Logistic Points). Within reach the dash
+    // takes the unit's last supply share where that resolve paid it at this same road,
+    // else 1 and marked a forecast (LENSES.md leaves that colour open).
+    {
+        constexpr int k_dash_display_steps = 32;
+        static body_frame_stamp                             s_dash_stamp;
+        static entity_id                                    s_dash_nation = null_entity;
+        static std::vector<std::pair<entity_id, entity_id>> s_dash_units; // (unit, tile)
+        static std::vector<ui_state::lp_dash_view>          s_dashes;
+        const body_frame_stamp fstamp = make_body_frame_stamp(w, state.active_body);
+        std::vector<std::pair<entity_id, entity_id>> units_here;
+        for (const auto& [uid, u] : w.units)
+        {
+            if (u.owner != pn || u.count <= 0)
+                continue;
+            const auto ut = w.tiles.find(u.position);
+            if (ut != w.tiles.end() && ut->second.body == state.active_body)
+                units_here.emplace_back(uid, u.position);
+        }
+        std::sort(units_here.begin(), units_here.end()); // ascending id: w.units is unordered
+        if (fstamp != s_dash_stamp || pn != s_dash_nation || units_here != s_dash_units)
+        {
+            s_dash_stamp  = fstamp;
+            s_dash_nation = pn;
+            s_dash_units  = units_here;
+            s_dashes.clear();
+            std::map<entity_id, const lp_supply_row*> rows;
+            for (const lp_supply_row& sr : resolved.supplies)
+                rows[sr.unit] = &sr;
+            const auto cell_of = [&](entity_id t) -> int {
+                const auto tc = w.tiles.find(t);
+                if (tc == w.tiles.end() || gw <= 0)
+                    return -1;
+                return tc->second.grid_y * gw + tc->second.grid_x;
+            };
+            const std::function<bool(entity_id)> on_road = [&](entity_id t) {
+                const auto nit = w.tile_to_nation.find(t);
+                if (nit == w.tile_to_nation.end() || nit->second != pn)
+                    return false;
+                const auto tc = w.tiles.find(t);
+                return tc != w.tiles.end() && tile_has_road(tc->second);
+            };
+            for (const auto& [uid, tile] : units_here)
+            {
+                int steps = -1;
+                entity_id road = unit_supply_draw_tile(w, on_road, tile, lp_offroad_draw_steps, &steps);
+                if (road == tile)
+                    continue; // on the road: no dash
+                ui_state::lp_dash_view d;
+                d.unit = uid;
+                const auto rit = rows.find(uid);
+                if (road == null_entity)
+                {
+                    road = unit_supply_draw_tile(w, on_road, tile, k_dash_display_steps, &steps);
+                    if (road == null_entity)
+                        continue; // no road of its nation in display bound
+                    d.red = true;
+                    d.t   = 0.0f;
+                }
+                else if (rit != rows.end() && rit->second->paid_tile == road)
+                {
+                    d.t = rit->second->need > 0.0f
+                        ? std::clamp(rit->second->share_permille / 1000.0f, 0.0f, 1.0f)
+                        : 1.0f;
+                }
+                else
+                {
+                    d.forecast = true;
+                    d.t        = 1.0f;
+                }
+                d.road_cell = cell_of(road);
+                d.unit_cell = cell_of(tile);
+                if (d.road_cell >= 0 && d.unit_cell >= 0)
+                    s_dashes.push_back(d);
+            }
+        }
+        if (!view_rail) // BL-1732: a dash joins a unit to its ROAD
+            state.lp_dashes = s_dashes;
     }
 }
 
@@ -5414,12 +5033,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         const std::size_t i = static_cast<std::size_t>(row)
                             * static_cast<std::size_t>(state.lp_reaching_gw)
                             + static_cast<std::size_t>(col);
-        // A rail or sea leg is stroked along its own run (the leg pass); a road tile a
-        // leg also crosses (a station's, a landing's) takes the link's state.
+        // BL-1843: the road's summed depot cover, the coverage ramp (uncovered: pale ash).
         if (i >= state.lp_on_road.size() || state.lp_on_road[i] == 0)
             return 0u;
-        const std::uint8_t chain = i < state.lp_chain.size() ? state.lp_chain[i] : 2;
-        return logistics_link_colour(chain, state.lp_supplied[i], state.lp_requested[i]);
+        return logistics_cover_colour(i < state.lp_bonus.size() ? state.lp_bonus[i] : 0.0f);
     };
     // Rail track on cell (col, row), for the lens's own drawing of the line (the bake
     // paints none under it). Columns wrap; rows do not.
@@ -5881,10 +5498,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         const bool route_lens  = state.overlay == overlay_mode::throughput;
         const bool route_drawn = !on_bake || route_lens;
         const float route_r = std::max(10.0f, draw_r) * state.dbg_route_width_scale;
-        // BL-1730: on baked ground the lens strokes the bake's own pieces of this tile -
-        // road, rail and lane alike, one colour per tile - and only where the tile is a
-        // link of the player's chain. Every other route keeps its painted surface, which
-        // the bake no longer takes off under this lens.
+        // BL-1730: on baked ground the lens strokes the bake's own ROAD pieces of this
+        // tile in its coverage colour (BL-1843), and only where the tile is a road of the
+        // player's nation. Track and lanes keep their painted surface, which the bake no
+        // longer takes off under this lens; the lane's join into its port is carried here.
         if (on_bake && lens_src != nullptr)
         {
             const ImU32 lc = lens_road_colour(t_col, t_row);
@@ -5894,7 +5511,8 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             {
                 const auto colour_of = [&](int tier) -> ImU32 {
                     unsigned a = 230u;
-                    if (tier & 0x80) a = 190u; // a lane
+                    if (tier & 0x80) // a lane: its own sea blue, never the road's cover
+                        return fog_dim(IM_COL32(140, 200, 245, 190), vision);
                     else if (tier == 1) a = 205u;
                     else if (tier == 2) a = 225u;
                     else if (tier == 3) a = 238u;
@@ -5917,10 +5535,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                     if (first < 0 || pi >= lens_src->route_pieces.size())
                         break;
                     const ui::ground::route_piece& pc = lens_src->route_pieces[pi];
-                    // BL-1732: the network view strokes its own network; lanes ride every view.
+                    // BL-1843: the cover is the ROAD's; track and lanes show their paint.
                     const bool rail_piece = pc.tier == ui::ground::k_route_rail;
                     const bool road_piece = (pc.tier & 0x80u) == 0 && !rail_piece;
-                    if ((state.lp_network_view == 1 && road_piece) || (state.lp_network_view == 2 && rail_piece))
+                    if (!road_piece)
                         continue;
                     stroke_piece(out, pc, cx, cy, colour_of, thick_of);
                 }
@@ -5954,11 +5572,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             // asphalt per lens would re-bake every visible chunk on every toggle. The
             // sand tones stay for the plain canvas, where a road is part of the land.
             //
-            // THE LOGISTICS LENS COLOURS THE ROAD BY SUPPLIED OVER REQUESTED (Ben,
-            // 2026-10-24), replacing the brighter white: green where what the routed
-            // requests were granted is at least double them, yellow at half or less
-            // (logistics_road_colour). Only the player nation's roads; every other road
-            // keeps its ordinary colour. The tier still sets the weight, and the tier's
+            // THE LOGISTICS LENS COLOURS THE ROAD BY ITS DEPOT COVER (BL-1843; Ben,
+            // 2026-12-06), replacing the brighter white: greener for a larger summed
+            // bonus, pale ash where no depot covers it (logistics_cover_colour). Only the
+            // player nation's roads; every other road keeps its ordinary colour. The tier still sets the weight, and the tier's
             // alpha ladder is kept, so Track, Road and Highway still read apart.
             const ImU32 lens_col = route_lens ? lens_road_colour(t_col, t_row) : 0u;
             const auto lens_tint = [lens_col](ImU32 ordinary) -> ImU32 {
@@ -6014,16 +5631,13 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // along the lane's own water tiles — never between its ends — as the same smooth
         // curve, in the soft sea blue the wizard's lapse draws a lane in. Always-on like
         // roads: a lane is part of the network a convoy rides, not an overlay.
-        // ONE COLOUR PER TILE (Ben, 2026-10-26): under the Logistics lens a lane tile of
-        // the player's chain takes the tile's own colour, as its road and its leg do, so
-        // no tile reads in two.
-        const ImU32 lane_lens = route_lens ? lens_road_colour(t_col, t_row) : 0u;
+        // BL-1843: under the Logistics lens a lane keeps its sea blue - the cover is the
+        // road's (LENSES.md § Logistics lens: "Sea lanes and ports show in every view").
         const bool pieces_drawn = on_bake && lens_src != nullptr; // BL-1730: the pieces above
         if (route_drawn && !pieces_drawn && tile.lane_level > 0)
             draw_network([](const tile_component& t) { return t.lane_level; },
                          [](const tile_component&, int, int) { return 1; }, // a lane is a tile field
-                         lane_lens != 0u ? ((lane_lens & ~IM_COL32_A_MASK) | (190u << IM_COL32_A_SHIFT))
-                                         : IM_COL32(140, 200, 245, 190),
+                         IM_COL32(140, 200, 245, 190),
                          route_r * k_lane_width, true,
                          // A lane carries no tier, so every half keeps the lane's own weight.
                          [](int, ImU32 fallback) { return fallback; },
@@ -6041,8 +5655,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         if (route_lens && !pieces_drawn && track_rc(t_col, t_row))
             draw_network([&](const tile_component& t) { return track_rc(t.grid_x, t.grid_y) ? 1 : 0; },
                          [](const tile_component&, int, int) { return 1; }, // track is a tile field
-                         lane_lens != 0u ? ((lane_lens & ~IM_COL32_A_MASK) | (230u << IM_COL32_A_SHIFT))
-                                         : IM_COL32(92, 86, 80, 230),
+                         IM_COL32(92, 86, 80, 230),
                          route_r * k_road_width_road, false,
                          [](int, ImU32 fallback) { return fallback; },
                          [](int, float fallback) { return fallback; },
@@ -8307,195 +7920,6 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         }
     }
 
-    // --- EVERY LINK OF THE CHAIN: the rail and sea legs (Ben, 2026-10-25) ------
-    //
-    // "A lens that shows each chain link": a station's points run station to station
-    // and a port's across water, so before this the two groups of the nation a line or
-    // a crossing joins read as cut apart. Each leg is stroked along its own run -
-    // track centre to track centre, or down the port field's water - in the link's
-    // state: the traffic ramp where a routed request crosses it, connected-idle steel
-    // where none does (LENSES.md § Logistics lens, "Every link of the chain"). A dark
-    // casing under it so it holds on the sea's blue and the ballast's grey alike. Per
-    // frame and not cached: a few legs of a few dozen tiles each.
-    state.lp_leg_cells_drawn = 0;
-    state.lp_leg_pieces_drawn = 0;
-    if (state.overlay == overlay_mode::throughput && !state.lp_legs.empty() && raster_ok
-        && state.lp_reaching_gw == gw)
-    {
-        const float leg_r  = std::max(10.0f, draw_r) * state.dbg_route_width_scale;
-        static std::vector<ImVec2> pts;
-        for (const ui_state::lp_leg_view& leg : state.lp_legs)
-        {
-            if (leg.cells.size() < 2)
-                continue;
-            const float thick = leg_r * (leg.network == 2 ? k_lane_width : k_road_width_highway);
-            pts.clear();
-            float min_x = std::numeric_limits<float>::max(), max_x = -min_x;
-            bool  shown = true;
-            for (const int ci : leg.cells)
-            {
-                const int col_i = ci % gw, row_i = ci / gw;
-                if (!(survey_tile_visible(body.survey, gw, gh, col_i, row_i) || god_view_lift))
-                {
-                    shown = false; // the survey mask owns it: no leg through unseen ground
-                    break;
-                }
-                ImVec2 p = to_screen(hex_local_centre(col_i, row_i, hex_size));
-                // Unwrap across the cylinder seam so the run stays one stroke.
-                if (!pts.empty() && period_px > 0.0f)
-                {
-                    while (p.x - pts.back().x >  0.5f * period_px) p.x -= period_px;
-                    while (pts.back().x - p.x >  0.5f * period_px) p.x += period_px;
-                }
-                pts.push_back(p);
-                min_x = std::min(min_x, p.x);
-                max_x = std::max(max_x, p.x);
-            }
-            if (!shown)
-                continue;
-            const int k_lo = (period_px > 0.0f)
-                ? static_cast<int>(std::ceil((visible_left  - max_x) / period_px)) : 0;
-            const int k_hi = (period_px > 0.0f)
-                ? static_cast<int>(std::floor((visible_right - min_x) / period_px)) : 0;
-            // ONE COLOUR PER TILE (Ben, 2026-10-26: "go with one colour per tile, showing
-            // both networks added together"). The leg is stroked tile by tile, each tile's
-            // stretch - from the midpoint shared with the tile before to the one shared
-            // with the tile after - in THAT TILE's colour: the networks' summed figures,
-            // the same colour its road and its track take. So a tile where a road and a
-            // line meet is one colour, and the leg's colour steps at tile edges exactly
-            // where its road's would.
-            const std::size_t ncell = pts.size();
-            state.lp_leg_cells_drawn += static_cast<int>(ncell);
-            // BL-1730: ONE PATH SOURCE. On baked ground each cell strokes the bake's own
-            // pieces of the leg's network - the track's or the lane's - that run toward the
-            // cells before and after it, so the leg lies on the painted line, bends and all.
-            // A piece is the leg's when each of its ends is a crossing toward a leg
-            // neighbour or no crossing at all (a station's spoke end); a junction paired so
-            // that no piece qualifies falls back to every piece touching a leg crossing.
-            if (lens_src != nullptr)
-            {
-                const int net = leg.network == 2 ? 2 : 1;
-                const auto want_tier = [&](std::uint8_t t) {
-                    return net == 2 ? (t & 0x80u) != 0 : t == ui::ground::k_route_rail;
-                };
-                struct cell_pieces { int ids[8]; int n = 0; };
-                static std::vector<cell_pieces> sel;
-                sel.assign(ncell, cell_pieces{});
-                const auto link_to = [&](int from, int to) -> int { // E, W, S, N = 0-3, or -1
-                    const int fc = from % gw, fr = from / gw, tc = to % gw, tr = to / gw;
-                    if (tr == fr && (((fc + 1) % gw) == tc)) return 0;
-                    if (tr == fr && (((fc - 1 + gw) % gw) == tc)) return 1;
-                    if (tc == fc && tr == fr + 1) return 2;
-                    if (tc == fc && tr == fr - 1) return 3;
-                    return -1;
-                };
-                for (std::size_t c = 0; c < ncell; ++c)
-                {
-                    const int ci = leg.cells[c];
-                    const std::size_t ri = static_cast<std::size_t>(ci);
-                    if (ri >= lens_src->route_first.size())
-                        continue;
-                    double xs[2], ys[2];
-                    int nx = 0;
-                    for (const std::size_t o : { c - 1, c + 1 })
-                    {
-                        if (o >= ncell) continue; // c - 1 wraps past zero for the first cell
-                        const int n = link_to(ci, leg.cells[o]);
-                        if (n < 0) continue;
-                        double tx, ty;
-                        ui::ground::route_crossing(gw, ci % gw, ci / gw, n, net, xs[nx], ys[nx], tx, ty);
-                        ++nx;
-                    }
-                    const auto is_crossing = [&](float x, float y) {
-                        // Every crossing of the four edges sits on its edge, 0.5 * sqrt(3)
-                        // or more from the centre's axis; a free end lies well inside.
-                        for (int n = 0; n < 4; ++n)
-                        {
-                            double cx2, cy2, tx, ty;
-                            ui::ground::route_crossing(gw, ci % gw, ci / gw, n, net, cx2, cy2, tx, ty);
-                            if (std::fabs(cx2 - x) < 1e-3 && std::fabs(cy2 - y) < 1e-3) return true;
-                        }
-                        return false;
-                    };
-                    const auto on_leg = [&](float x, float y) {
-                        for (int q = 0; q < nx; ++q)
-                            if (std::fabs(xs[q] - x) < 1e-3 && std::fabs(ys[q] - y) < 1e-3) return true;
-                        return false;
-                    };
-                    const int first = lens_src->route_first[ri], count = lens_src->route_count[ri];
-                    cell_pieces strict, loose;
-                    for (int j = 0; j < count && first >= 0; ++j)
-                    {
-                        const std::size_t pi = static_cast<std::size_t>(first + j);
-                        if (pi >= lens_src->route_pieces.size()) break;
-                        const ui::ground::route_piece& pc = lens_src->route_pieces[pi];
-                        if (!want_tier(pc.tier)) continue;
-                        constexpr int L = ui::ground::route_piece::k_pts - 1;
-                        const bool a_leg = on_leg(pc.x[0], pc.y[0]), b_leg = on_leg(pc.x[L], pc.y[L]);
-                        const bool a_ok = a_leg || !is_crossing(pc.x[0], pc.y[0]);
-                        const bool b_ok = b_leg || !is_crossing(pc.x[L], pc.y[L]);
-                        if (a_ok && b_ok && strict.n < 8) strict.ids[strict.n++] = static_cast<int>(pi);
-                        if ((a_leg || b_leg) && loose.n < 8) loose.ids[loose.n++] = static_cast<int>(pi);
-                    }
-                    sel[c] = strict.n > 0 ? strict : loose;
-                    state.lp_leg_pieces_drawn += sel[c].n;
-                }
-                const auto casing = [](int) -> ImU32 { return IM_COL32(12, 16, 24, 170); };
-                for (int k = k_lo; k <= k_hi; ++k)
-                {
-                    const float off = static_cast<float>(k) * period_px;
-                    for (int pass = 0; pass < 2; ++pass)
-                        for (std::size_t c = 0; c < ncell; ++c)
-                        {
-                            const std::size_t ci = static_cast<std::size_t>(leg.cells[c]);
-                            const std::uint8_t chain = ci < state.lp_chain.size() ? state.lp_chain[ci] : 2;
-                            const ImU32 cell_col = ci < state.lp_supplied.size()
-                                ? logistics_link_colour(chain, state.lp_supplied[ci], state.lp_requested[ci])
-                                : logistics_link_colour(leg.chain, leg.available, leg.requested);
-                            const auto fill = [cell_col](int) { return cell_col; };
-                            const auto w_case = [thick](int) { return thick + 2.0f; };
-                            const auto w_fill = [thick](int) { return thick; };
-                            for (int q = 0; q < sel[c].n; ++q)
-                            {
-                                const ui::ground::route_piece& pc =
-                                    lens_src->route_pieces[static_cast<std::size_t>(sel[c].ids[q])];
-                                if (pass == 0)
-                                    stroke_piece(dl, pc, pts[c].x + off, pts[c].y, casing, w_case);
-                                else
-                                    stroke_piece(dl, pc, pts[c].x + off, pts[c].y, fill, w_fill);
-                            }
-                        }
-                }
-                continue;
-            }
-            for (int k = k_lo; k <= k_hi; ++k)
-            {
-                const float off = static_cast<float>(k) * period_px;
-                for (ImVec2& p : pts) p.x += off;
-                dl->AddPolyline(pts.data(), static_cast<int>(pts.size()), IM_COL32(12, 16, 24, 170),
-                                ImDrawFlags_None, thick + 2.0f);
-                for (std::size_t c = 0; c < ncell; ++c)
-                {
-                    const std::size_t ci = static_cast<std::size_t>(leg.cells[c]);
-                    const std::uint8_t chain = ci < state.lp_chain.size() ? state.lp_chain[ci] : 2;
-                    const ImU32 cell_col = ci < state.lp_supplied.size()
-                        ? logistics_link_colour(chain, state.lp_supplied[ci], state.lp_requested[ci])
-                        : logistics_link_colour(leg.chain, leg.available, leg.requested);
-                    ImVec2 seg[3];
-                    int    ns = 0;
-                    if (c > 0)
-                        seg[ns++] = { (pts[c - 1].x + pts[c].x) * 0.5f, (pts[c - 1].y + pts[c].y) * 0.5f };
-                    seg[ns++] = pts[c];
-                    if (c + 1 < ncell)
-                        seg[ns++] = { (pts[c].x + pts[c + 1].x) * 0.5f, (pts[c].y + pts[c + 1].y) * 0.5f };
-                    if (ns >= 2)
-                        dl->AddPolyline(seg, ns, cell_col, ImDrawFlags_None, thick);
-                }
-                for (ImVec2& p : pts) p.x -= off;
-            }
-        }
-    }
-
     // --- BL-1456: THE OFF-ROAD LEG, dashed ------------------------------------
     //
     // LENSES.md § Logistics lens, "A unit off the road is joined to it by a dashed line"
@@ -8550,87 +7974,6 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                     ++state.lp_dashes_red_drawn;
             }
         }
-    }
-
-    // --- BL-1353: NUMBERS ON EVERY TILE, under the Logistics lens -------------
-    //
-    // Ben, 2026-10-16: "give a number to each tile, so we can see exactly how many
-    // points we have", absolute (Ben, 2026-10-24: "absolute numbers rather than a
-    // percentage"). The nation's generated / consumed totals are in the key.
-    //
-    // ONLY WHERE THE TEXT FITS. Below the floor the digits do not fit in a hex and
-    // the map turns into a smear, so the numbers appear as the camera comes in and
-    // the road colour carries the read before that. Same
-    // vertical culling and horizontal wrap as every settlement label above, and the
-    // same shadow, so a number over pale ground stays legible.
-    //
-    // TWO NUMBERS, STACKED (Ben, 2026-10-24): SUPPLIED over REQUESTED, both LP/tick.
-    // On a road of the player's nation they are the routed flow through it - what
-    // the requests routed across it were granted, over those requests - the pair
-    // its colour is the ratio of. On any other tile of the nation, the points
-    // reaching it over its own buildings' need. Two lines want a taller hex, so the
-    // floor is 20 px where one line took 18.
-    if (state.overlay == overlay_mode::throughput && !state.lp_supplied.empty()
-        && hit_r >= 20.0f && raster_ok)
-    {
-        const float visible_top    = mark_top - hit_r;
-        const float visible_bottom = mark_bot + hit_r;
-        const float line_h         = ImGui::GetTextLineHeight();
-        for (int row = 0; row < state.lp_reaching_gh; ++row)
-            for (int col = 0; col < state.lp_reaching_gw; ++col)
-            {
-                const std::size_t ci = static_cast<std::size_t>(row)
-                                     * static_cast<std::size_t>(state.lp_reaching_gw)
-                                     + static_cast<std::size_t>(col);
-                if (ci >= state.lp_supplied.size() || ci >= state.lp_requested.size())
-                    continue;
-                const float sup = state.lp_supplied[ci];
-                if (sup < 0.0f)
-                    continue; // not the player's ground: not this lens's subject
-                // REACH APART FROM TRAFFIC (Ben, 2026-10-25): a link carrying a routed
-                // request reads its PAIR, supplied over requested; a CONNECTED, IDLE
-                // link reads ONE number, what it could carry, so it never reads 0 over
-                // 0; a road off the chain reads none - its colour says why.
-                const std::uint8_t chain = ci < state.lp_chain.size() ? state.lp_chain[ci] : 2;
-                if (chain == 0)
-                    continue;
-                const bool pair = chain >= 2;
-                const float req = state.lp_requested[ci];
-                const ImVec2 sc = to_screen(hex_local_centre(col, row, hex_size));
-                if (sc.y < visible_top || sc.y > visible_bottom)
-                    continue;
-                if (!(survey_tile_visible(body.survey, gw, gh, col, row) || god_view_lift))
-                    continue; // a sea leg's water can lie past the survey: the mask owns it
-                char top[12], bot[12];
-                std::snprintf(top, sizeof top, "%d",
-                              static_cast<int>(std::lround(std::clamp(sup, 0.0f, 99999.0f))));
-                std::snprintf(bot, sizeof bot, "%d",
-                              static_cast<int>(std::lround(std::clamp(req, 0.0f, 99999.0f))));
-                const ImVec2 ts = ImGui::CalcTextSize(top);
-                const ImVec2 bs = ImGui::CalcTextSize(bot);
-                const int k_min = (period_px > 0.0f)
-                    ? static_cast<int>(std::ceil((visible_left  - sc.x) / period_px)) : 0;
-                const int k_max = (period_px > 0.0f)
-                    ? static_cast<int>(std::floor((visible_right - sc.x) / period_px)) : 0;
-                for (int k = k_min; k <= k_max; ++k)
-                {
-                    const float x = sc.x + static_cast<float>(k) * period_px;
-                    if (!pair)
-                    {
-                        // One centred figure, in the idle steel.
-                        const ImVec2 op{ x - ts.x * 0.5f, sc.y - line_h * 0.5f };
-                        dl->AddText({ op.x + 1.0f, op.y + 1.0f }, IM_COL32(12, 16, 24, 210), top); // shadow // fit-exempt: a per-tile figure, sized against the hex it sits in
-                        dl->AddText(op, k_logistics_idle, top); // fit-exempt: a per-tile figure, sized against the hex it sits in
-                        continue;
-                    }
-                    const ImVec2 tp{ x - ts.x * 0.5f, sc.y - line_h };
-                    const ImVec2 bp{ x - bs.x * 0.5f, sc.y };
-                    dl->AddText({ tp.x + 1.0f, tp.y + 1.0f }, IM_COL32(12, 16, 24, 210), top); // shadow // fit-exempt: a per-tile figure, sized against the hex it sits in
-                    dl->AddText(tp, IM_COL32(236, 244, 252, 255), top); // fit-exempt: a per-tile figure, sized against the hex it sits in
-                    dl->AddText({ bp.x + 1.0f, bp.y + 1.0f }, IM_COL32(12, 16, 24, 210), bot); // shadow // fit-exempt: a per-tile figure, sized against the hex it sits in
-                    dl->AddText(bp, IM_COL32(190, 200, 214, 255), bot); // fit-exempt: a per-tile figure, sized against the hex it sits in
-                }
-            }
     }
 
     // No HQ star, the player's or anyone's, plain or under a lens (Ben,
