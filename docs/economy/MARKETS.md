@@ -139,8 +139,14 @@ to another, idle and unbuilt. Three in-world causes remove them, and none is a c
    conquered market is destroyed to consolidate the conqueror's strength (Ben, 2026-09-25). The
    history's markets are the survivors' markets, not a monument to every realm that ever stood.
 
-A folded market's catchment and inventory pass to the market that absorbs it. The junction
-rule above still only lowers the gate; the folds run after it, on the whole set.
+A folded market's inventory passes to the market that absorbs it; **its centre does not (Ben,
+2026-12-07).** The fold erases the market, as closing one does: its tiles join the nearest
+standing markets by the ordinary attraction, the absorber usually among them but never by right.
+This overturns the 2026-09-25 rule that a fold's catchment passes to its absorber whole. Under
+that rule every folded centre kept winning its own surroundings for its absorber, hundreds of them
+on one body, so a nation's ground cleared in a neighbour's market and a capital market held a
+handful of tiles. Catchments follow borders through the home pull alone. The junction rule above
+still only lowers the gate; the folds run after it, on the whole set.
 
 **The competitors the carve counts are the charter budget's planned purchases (Ben, 2026-09-26;
 BL-1086; re-subjected Ben, 2026-10-23)** — every purchase each nation's centres can afford, under
@@ -183,9 +189,8 @@ can see a road.
 **Mildly dynamic, and still not saved.** The catchment raster is recomputed when something it reads
 changes — a road laid or cut, a pull gained or lost, a market carved or folded — and never on a
 clock. It stays a pure function of the body's standing state, so a loaded game computes the
-catchment the saved one had. A folded market's
-centre still counts: a tile nearest to it clears against the market that absorbed it, so a
-catchment passes to its absorber whole, never to a third market that happens to stand nearer. **A building clears in its own tile's market** (Ben, 2026-09-15; Ben, 2026-10-10): its
+catchment the saved one had. Only standing markets compete: a folded or closed market's centre
+pulls nothing (§ Market centres and seeding). **A building clears in its own tile's market** (Ben, 2026-09-15; Ben, 2026-10-10): its
 output lands on that market's shelf and its inputs and upkeep are bought there
 (`PRODUCTION.md` § Output and the shelf), and goods a trade delivers land and sell at the market
 they were delivered to (`TRADE.md` § A trade).
@@ -201,8 +206,8 @@ a market centre could be built and never removed.
 materials** rather than gated behind anything cleverer (Ben, 2026-10-16): the cost is the whole
 constraint. The player may found one, and so may a rival nation (Ben, 2026-10-16).
 
-**Closing removes a market.** Unlike the gravity fold of § Market centres and seeding, nothing
-absorbs it whole: its tiles join the nearest remaining markets (below, § Closing a market).
+**Closing removes a market.** As with the gravity fold of § Market centres and seeding, nothing
+absorbs its catchment whole: its tiles join the nearest remaining markets (below, § Closing a market).
 **A major nation's capital market is never closed** (§ Market centres and seeding).
 
 **Its purpose, as founded (Ben, 2026-10-16): fewer of a nation's tiles pulled toward a neighbour's

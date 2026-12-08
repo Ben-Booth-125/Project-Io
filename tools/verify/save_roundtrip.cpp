@@ -1497,9 +1497,11 @@ int main()
             }
             std::printf("     fold map: %zu folded market(s); %zu of %zu tiles route differently after the load\n",
                         w.folded_markets.size(), differ, tiles);
-            // The row is vacuous on a world that folded nothing, so it says so.
-            check(!w.folded_markets.empty(),
-                  "P7 this world folds markets, so the fold-map row below is not vacuous");
+            // BL-1847 (Ben, 2026-12-07): a fold writes no record, so a world built
+            // now holds none; an older save's records are round-tripped by
+            // market_fold_fixture F9. The routing row below still checks every tile.
+            check(w.folded_markets.empty(),
+                  "P7 a world built now holds no fold records (a folded centre pulls nothing)");
             check(differ == 0 && loaded.folded_markets.size() == w.folded_markets.size()
                       && loaded.folded_markets == w.folded_markets,
                   "P7 every tile routes to the same market after the round trip (the fold map survives)");

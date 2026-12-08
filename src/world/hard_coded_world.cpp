@@ -3563,8 +3563,9 @@ void run_tail(generation_cursor& c)
         // On the whole home-body set — the capital shells and the carve, after
         // the junction rule has lowered every gate it lowers — so the rule
         // removes from the set the emergence produced, never from a part.
-        // A folded market's catchment, inventory and pools pass to its
-        // absorber (market_fold.hpp).
+        // A folded market's inventory passes to its absorber; its centre pulls
+        // nothing after, so its tiles join the nearest standing markets (Ben,
+        // 2026-12-07; market_fold.hpp).
         //
         // 1. TWINS FOLD. A market centred on the same tile as a lower-id one
         //    folds into it: two centres whose best site is the same tile have

@@ -9690,7 +9690,7 @@
   },
   {
    "brief": "sprint-76-economy",
-   "title": "Sprint 76 - the distributed economy (v0.5.0): BL-1841, BL-1845, BL-1842, BL-1843",
+   "title": "Sprint 76 - the distributed economy (v0.5.0): BL-1841, BL-1845, BL-1842, BL-1843, BL-1847",
    "difficulty": 5,
    "importance": "A",
    "evaluated_difficulty": 5,
@@ -9742,6 +9742,13 @@
     {
      "id": "R7",
      "text": "BL-1845: lp_pool_harness M passes on all 16 library seeds with no exemption, a port bridging each stranded island; world_determinism byte-identical twice; market_viability read.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "2026-12-08: market_fold_fixture F0-F10 ALL PASS (col 12 joins the nearer third market C; an older save record still reads and round-trips). market_found_harness 16 seeds 83 checks ALL PASS, every seed 0 fold records and misrouted 0. market_gravity_ladder: misrouted 0 on every seed and rung; its legacy-arc C1 fails on goods 0.0 (no corporation pools since BL-1404), unrelated. save_roundtrip OK, world_determinism ALL PASS. Probe (ad hoc): seeds 0/46/7/3/29 hold 0 folded centres; majors keep 61-100% of their land in own markets. market_viability 16 seeds: G1 80.7 -> 82.7, G1t50 80.2 -> 81.3, G1b 0.8, G2 131.4, G3 99.8 (no re-pin). opening_parity: see NR-1358."
+    },
+    {
+     "id": "R7",
+     "text": "BL-1847: a gravity or twin fold writes no routing record; a folded market's tiles route to the nearest standing market and every other tile routes where it did (fold catchment check 0 misrouted on all 16 library seeds); the fold fixture shows a folded tile joining a nearer third market.",
      "kind": "headless",
      "status": "pending"
     }

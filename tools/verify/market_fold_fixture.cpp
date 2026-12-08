@@ -1,5 +1,6 @@
-// market_fold_fixture — BL-1125 (markets can die): a folded market's catchment
-// passes to its ABSORBER, not to whichever standing market is nearest.
+// market_fold_fixture — BL-1125 (markets can die): a folded market's centre
+// pulls nothing (Ben, 2026-12-07), so its tiles join the NEAREST standing
+// market, its absorber only where the absorber is nearest.
 //
 // THE ONE HONEST ROW the census cannot give. On a generated world every reading
 // of "the catchment passed" goes through market_for_tile itself; here the
@@ -11,10 +12,10 @@
 //     A holds cols 28..39 and 0..5   (col 5 ties A/B -> A; A/C meet at 27.5)
 //     B holds cols 6..12             (col 12: B 2, C 3)
 //     C holds cols 13..27
-//   B folds into A. Then B's tiles 6..12 must route to A -- col 12 included,
-//   though C (3 away) is far nearer than A (12 away). A tile that went to C
-//   there would be the bug this item's review round fixed: the catchment going
-//   to a nearer third market instead of passing whole.
+//   B folds into A. Then B's tiles split by the attraction alone: cols 6..7 go
+//   to A (nearer), cols 8..12 to C (A/C meet at 7.5) -- C is a third market and
+//   still wins them. Before 2026-12-07 the catchment passed to A whole; a tile
+//   that still went to A at col 12 would be the retired ghost centre pulling.
 //
 // Also checked: every other tile routes where it did; the catchment raster
 // (market_for_tile) and the full scan (market_for_tile_scan) agree on every
@@ -110,7 +111,7 @@ std::string name_of(const strip& s, entity_id m)
 
 int main()
 {
-    std::printf("market_fold_fixture — BL-1125: a folded market's catchment passes to its absorber\n");
+    std::printf("market_fold_fixture — BL-1125: a folded market's tiles join the nearest standing market\n");
     strip s = make_strip();
 
     // -- before the fold: the known partition --
@@ -133,13 +134,13 @@ int main()
 
     const std::vector<entity_id> after = routes(s.w, s);
     {
-        bool b_tiles_to_a = true;
+        bool split = true;
         for (int c = 6; c <= 12; ++c)
-            if (after[static_cast<std::size_t>(c)] != s.a) b_tiles_to_a = false;
-        check(b_tiles_to_a, "F1", "every tile B held (cols 6..12) routes to its absorber A");
-        check(after[12] == s.a,
-              "F2", "col 12 routes to A (12 away), not to C (3 away): the catchment does not leak to a "
-                    "nearer third market (got " + name_of(s, after[12]) + ")");
+            if (after[static_cast<std::size_t>(c)] != (c <= 7 ? s.a : s.c)) split = false;
+        check(split, "F1", "B's tiles split by nearness: cols 6..7 to A, cols 8..12 to C");
+        check(after[12] == s.c,
+              "F2", "col 12 routes to C (3 away), not to the absorber A (12 away): the folded centre "
+                    "pulls nothing (got " + name_of(s, after[12]) + ")");
         bool rest_unchanged = true;
         for (int c = 0; c < k_gw; ++c)
             if ((c < 6 || c > 12) && after[static_cast<std::size_t>(c)] != before[static_cast<std::size_t>(c)])
@@ -165,13 +166,12 @@ int main()
         }
         check(same, "F4", "the catchment raster and a freshly built field route every tile alike");
     }
-    check(s.w.markets.count(s.b) == 0 && s.w.folded_markets.count(s.b) == 1
-              && s.w.folded_markets.at(s.b).into == s.a,
-          "F5", "B is gone from the markets and its fold record names A");
+    check(s.w.markets.count(s.b) == 0 && s.w.folded_markets.empty(),
+          "F5", "B is gone from the markets and no fold record is written");
     check(s.w.markets.at(s.a).inventory[0] == 7.0f,
           "F6", "B's inventory (7) lands in A (BL-1265: no pools to move)");
 
-    // -- a second fold re-points the first record: A into C --
+    // -- a second fold: A into C, so C is the one market left --
     {
         strip t = make_strip();
         fold_market_into(t.w, t.b, t.a);
@@ -179,8 +179,8 @@ int main()
         bool all_c = true;
         for (const entity_id tile : t.tile)
             if (market_for_tile(t.w, tile) != t.c) all_c = false;
-        check(t.w.folded_markets.at(t.b).into == t.c && all_c,
-              "F7", "folding the absorber re-points the earlier record: B's and A's tiles all route to C");
+        check(t.w.folded_markets.empty() && all_c,
+              "F7", "with A and B folded, every tile routes to C, the one market standing");
     }
 
     // -- the round trip keeps every route --
@@ -192,7 +192,27 @@ int main()
         bool same = ok;
         for (std::size_t c = 0; same && c < s.tile.size(); ++c)
             same = market_for_tile(back, s.tile[c]) == after[c];
-        check(same, "F8", "a snapshot round trip keeps the fold map and every route");
+        check(same, "F8", "a snapshot round trip keeps every route");
+    }
+
+    // -- an OLDER save's record: still read, still round-tripped, dropped when its
+    //    absorber folds (nothing writes one now; BL-1847, Ben 2026-12-07) --
+    {
+        strip o = make_strip();
+        const entity_id b_centre = o.w.markets.at(o.b).centre_tile;
+        o.w.markets.erase(o.b);
+        o.w.folded_markets[o.b] = folded_market{ o.body, b_centre, o.a };
+        const bool read_old = market_for_tile(o.w, o.tile[12]) == o.a;
+        std::stringstream ss;
+        write_world_snapshot(o.w, ss);
+        world back;
+        const bool ok = read_world_snapshot(back, ss);
+        check(read_old && ok && back.folded_markets == o.w.folded_markets
+                  && market_for_tile(back, o.tile[12]) == o.a,
+              "F9", "an older save's record still routes col 12 to A and survives a round trip");
+        fold_market_into(o.w, o.a, o.c);
+        check(o.w.folded_markets.empty(),
+              "F10", "folding the record's absorber drops the record, so none names a dead market");
     }
 
     std::printf("\n%s (%d failure(s))\n", g_fail ? "FAIL" : "ALL PASS", g_fail);

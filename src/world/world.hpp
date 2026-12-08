@@ -383,8 +383,9 @@ struct world
     /// its old id, ascending (`folded_market`). ROUTING STATE, saved: a tile
     /// routes to its nearest original centre and a folded one hands it to its
     /// absorber (`market_for_tile`), so the catchments a world was handed
-    /// survive a load. Written only by `fold_market_into`; empty on a body
-    /// whose markets never folded.
+    /// survive a load. NOTHING WRITES IT NOW (Ben, 2026-12-07: a folded centre
+    /// pulls nothing, MARKETS.md § Market centres and seeding); a world built
+    /// since holds it empty, and only an older save carries records.
     std::map<entity_id, folded_market>                     folded_markets;
     /// BL-1841 (markets found and close): how generation priced its carve
     /// markets (`market_carve_pricing`), so a market opened after the carve is

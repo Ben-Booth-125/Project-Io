@@ -2,16 +2,16 @@
 
 // BL-1125 (markets can die) — the generation-time folds that remove a market
 // from the home body (MARKETS.md § Market centres and seeding). A folded
-// market's catchment, inventory and pools pass to the market that absorbs it;
-// nothing is lost. GENERATION ONLY: in play a market is closed by `close_market`
-// (market_found.hpp, BL-1841), which loses its stock and leaves no routing record.
-// A major's capital market never folds (BL-1841): the gravity fold skips it.
+// market's inventory passes to the market that absorbs it; no goods are lost.
+// GENERATION ONLY: in play a market is closed by `close_market` (market_found.hpp,
+// BL-1841), which loses its stock. A major's capital market never folds
+// (BL-1841): the gravity fold skips it.
 //
-// THE CATCHMENT PASSES WHOLE. A folded market leaves a routing record in
-// `world::folded_markets` (its centre and its absorber), and `market_for_tile`
-// routes a tile to its nearest ORIGINAL centre, folded ones included, then
-// follows the record. So every tile a folded market held goes to the market
-// that absorbed it — never to some third market that happens to be nearer.
+// THE CENTRE DOES NOT PASS (Ben, 2026-12-07). A fold writes no routing record:
+// the folded centre pulls nothing, and its tiles join the nearest standing
+// markets by the ordinary attraction, exactly as a closed market's do. The
+// `world::folded_markets` records `market_for_tile` still follows are read only
+// from an older save; nothing writes a new one.
 //
 // Pure functions of the world they are handed, deterministic: every walk is in
 // ascending market id order (or an explicitly tie-broken order derived from
@@ -35,9 +35,11 @@ struct market_fold_record
 /// What a fold pass moved, read before and after so a reader can check it.
 /// GOODS: every unit in the folded markets' inventories and in every
 /// corporation's pool keyed by them arrives in the absorber's (double totals
-/// over a fixed ascending order). CATCHMENT: every tile of the body that routed
-/// to a market the pass folded routes, after the pass, to that market's
-/// absorber — `catchment_misrouted` counts the tiles that do not, and must be 0.
+/// over a fixed ascending order). CATCHMENT (Ben, 2026-12-07): every tile of the
+/// body that routed to a market the pass folded routes, after the pass, to a
+/// standing market (the nearest by the attraction, not its absorber by right),
+/// and every other tile routes where it did — `catchment_misrouted` counts the
+/// tiles that do not, and must be 0.
 struct market_fold_tally
 {
     int     folds              = 0;
@@ -47,16 +49,16 @@ struct market_fold_tally
     double  pools_before       = 0.0; ///< Body-wide corp pool goods (keys on the body's markets).
     double  pools_after        = 0.0;
     int64_t catchment_tiles_moved = 0; ///< Tiles whose market folded in this pass.
-    int64_t catchment_misrouted   = 0; ///< Of every tile, those not routed to their absorber.
+    int64_t catchment_misrouted   = 0; ///< Tiles routed nowhere standing, or moved without cause.
     std::vector<market_fold_record> records; ///< In application order: (into, folded) ascending.
 };
 
 /// Fold market @p folded into market @p into: its inventory adds to the
 /// absorber's, every corporation's pool keyed by it adds to that corporation's
-/// pool keyed by the absorber, it is erased from `world::markets`, and a
-/// routing record (`folded_market`) is written so its catchment passes to
-/// @p into. Every earlier record that named @p folded as its absorber is
-/// re-pointed at @p into, so a record always names a standing market. No-op if
+/// pool keyed by the absorber, and it is erased from `world::markets`. No
+/// routing record is written (Ben, 2026-12-07): its tiles join the nearest
+/// standing markets. An older save's record that named @p folded as its
+/// absorber is dropped, so no record names a dead market. No-op if
 /// either id is not a standing market or they are equal. The order book names a
 /// body, never a market, so nothing there moves.
 void fold_market_into(world& w, entity_id folded, entity_id into);
