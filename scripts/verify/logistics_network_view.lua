@@ -1,8 +1,8 @@
 -- Visual verification for two lens rulings (Ben, 2026-11-22). LENSES.md owns both.
 --
 --   N1  THE RAIL / ROAD TOGGLE (BL-1732). The Logistics lens's key carries Both / Rail /
---       Road, opening on Both. A press on Rail keeps the rail network alone (its legs,
---       its track, its stations); Road keeps the roads alone; a press on the active one
+--       Road, opening on Both. A press on Rail keeps the rail network alone (its track,
+--       its stations); Road keeps the roads alone (and the depots, and the dashes); a press on the active one
 --       returns to Both (the toggle rule); a re-arm opens on Both again. Real presses
 --       through the input path, at the positions the key publishes.
 --   M1  CONVOYS DRAW UNDER TRADE FLOW AND SUPPLY (BL-1729). No convoy marker on the plain
@@ -30,8 +30,8 @@ verify.frames(2)
 verify.set_overlay("logistics")
 verify.frames(3)
 local r0 = verify.logistics_roads()
-print(string.format("[network_view] Both: view %d; roads %d, rail %d, legs rail %d, anchors %d",
-      r0.network_view, r0.roads, r0.rail, r0.legs_rail, r0.anchors))
+print(string.format("[network_view] Both: view %d; roads %d, track %d, anchors %d",
+      r0.network_view, r0.roads, r0.rail, r0.anchors))
 verify.expect(r0.network_view == 0, "N1: the lens opens on Both (" .. r0.network_view .. ")")
 verify.expect(r0.view_rail_x and r0.view_rail_x > 0, "N1: the key publishes its toggle")
 if cap_x then frame_tile(cap_x, cap_y, 10) end
@@ -48,10 +48,10 @@ end
 
 -- Rail.
 local rr = press("rail")
-print(string.format("[network_view] Rail: view %d; roads %d, rail %d, legs rail %d, anchors %d",
-      rr.network_view, rr.roads, rr.rail, rr.legs_rail, rr.anchors))
+print(string.format("[network_view] Rail: view %d; roads %d, track %d, anchors %d",
+      rr.network_view, rr.roads, rr.rail, rr.anchors))
 verify.expect(rr.network_view == 1, "N1: a press on Rail shows the rail network (" .. rr.network_view .. ")")
-verify.expect(rr.legs_rail > 0, "N1: the rail leg still draws under Rail (" .. rr.legs_rail .. ")")
+verify.expect(rr.rail > 0, "N1: the track still draws under Rail (" .. rr.rail .. ")")
 verify.expect(rr.roads < r0.roads, "N1: Rail drops the road cells (" .. rr.roads .. " < " .. r0.roads .. ")")
 frame_tile((fx.station_a_x + fx.station_b_x) // 2, (fx.station_a_y + fx.station_b_y) // 2, 6)
 shot("netview_rail_line")
@@ -64,10 +64,10 @@ verify.expect(rb.network_view == 0, "N1: a press on the active Rail returns to B
 
 -- Road.
 local rd = press("road")
-print(string.format("[network_view] Road: view %d; roads %d, rail %d, legs rail %d, anchors %d",
-      rd.network_view, rd.roads, rd.rail, rd.legs_rail, rd.anchors))
+print(string.format("[network_view] Road: view %d; roads %d, track %d, anchors %d",
+      rd.network_view, rd.roads, rd.rail, rd.anchors))
 verify.expect(rd.network_view == 2, "N1: a press on Road shows the roads (" .. rd.network_view .. ")")
-verify.expect(rd.legs_rail == 0, "N1: no rail leg draws under Road (" .. rd.legs_rail .. ")")
+verify.expect(rd.rail == 0, "N1: no track draws under Road (" .. rd.rail .. ")")
 verify.expect(rd.roads > 0, "N1: the roads still draw under Road (" .. rd.roads .. ")")
 if cap_x then
   frame_tile(cap_x, cap_y, 14)

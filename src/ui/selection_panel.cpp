@@ -45,7 +45,8 @@
 #include "world/corp_ai.hpp"         // corp_reserve_floor / corp_should_have_buffer — god-view corp readout (BL-408)
 #include "world/economy_system.hpp" // economy_report (workforce cap, BL-069)
 #include <optional>
-#include "body_surface_canvas.hpp"    // logistic_points_or_fallback (BL-1354)
+#include "haul_bill_view.hpp"         // BL-1843: the bill's cover and a tile's route, shared with the lens
+#include "world/lp_bill.hpp"          // BL-1843: lp_bill_status_of, lp_depot_cover_steps
 #include "world/market_clearing.hpp"
 #include "world/construction.hpp"    // demolish path (the building element's Demolish)
 #include "world/logistics.hpp"       // invalidate_logistics_caches (idle/resume flips the anchor set)
@@ -1411,6 +1412,57 @@ static std::string draw_building_status_line(const world& w, const recipe_regist
     }
     ImGui::PopTextWrapPos();
     return line;
+}
+
+// BL-1843 (LP cost model; LOGISTICS.md § Rules a cut keeps, 6: "Surfaced"): THE HAUL BILL
+// on the building card, under its status line. A producing building's bill this tick in
+// credits - planned at its run and charged on what ran, read off the tick's own row
+// (`report.logistic_points.buildings`) - then its route to its market centre as the bill
+// prices it (road / rail / port, the effective distance, what the weakest link leaves).
+// An idle cause is the status line's (classify_building_running reads the same row); the
+// route line under it says why there is no route. Drawn only where the viewer may read the
+// building's internals. Returns the lines as drawn ("" when none) for the verify readout.
+static std::string draw_building_haul_line(world& w, const recipe_registry& reg,
+                                           const economy_report& report, entity_id id)
+{
+    const auto bit = w.buildings.find(id);
+    if (bit == w.buildings.end())
+        return {};
+    const building_component& b = bit->second;
+    if (b.ticks_remaining > 0
+        || (b.type != building_type::extraction_site && b.type != building_type::processing_facility))
+        return {};
+    const auto tit = w.tiles.find(b.tile);
+    if (tit == w.tiles.end())
+        return {};
+    char head[96];
+    const lp_building_row* row = lp_bill_row(report.logistic_points, id);
+    if (report.logistic_points.buildings.empty())
+        std::snprintf(head, sizeof head, "Haul bill: not drawn yet");
+    else if (row == nullptr)
+        std::snprintf(head, sizeof head, "No haul bill this tick: not producing");
+    else if (lp_bill_status_of(*row) == lp_bill_status::paid)
+        std::snprintf(head, sizeof head, "Haul bill %.2f cr, charged %.2f", static_cast<double>(row->need),
+                      static_cast<double>(row->granted));
+    else if (lp_bill_status_of(*row) == lp_bill_status::unpaid)
+        std::snprintf(head, sizeof head, "Haul bill %.2f cr: unpaid", static_cast<double>(row->need));
+    else
+        std::snprintf(head, sizeof head, "No haul bill: no route");
+    const entity_id owner = row != nullptr ? row->owner : null_entity;
+    const auto nit = w.tile_to_nation.find(b.tile);
+    const entity_id who = owner != null_entity ? owner
+                        : (nit != w.tile_to_nation.end() ? nit->second : null_entity);
+    const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, b.type, b.target_resource);
+    const std::string route = haul_route_text(haul_route_for(w, &reg, who, b.tile, rig));
+    const bool bad = row != nullptr && lp_bill_status_of(*row) != lp_bill_status::paid;
+    ImGui::PushTextWrapPos(0.0f);
+    if (bad)
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative), "%s", head);
+    else
+        ImGui::TextUnformatted(head);
+    ImGui::TextDisabled("%s", route.c_str());
+    ImGui::PopTextWrapPos();
+    return std::string(head) + "\n" + route;
 }
 
 // The WORKFORCE ROW, read-only (BL-1322; SELECTION.md § The building element's
@@ -3912,6 +3964,8 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
     }
     ui.tile_card.expanded_player = mine;
     ui.tile_card.status = draw_building_status_line(w, reg, report, bid, open);
+    if (open)
+        ui.tile_card.haul = draw_building_haul_line(w, reg, report, bid);
 
     // A rival: owner and the explicit `private` row (or, under god view, the
     // real rows). The short-circuit is the guarantee: nothing below this branch
@@ -4617,39 +4671,33 @@ void draw_province_card(const world& w, const recipe_registry& reg, const econom
     ImGui::EndChild();
 }
 
-// BL-1354: the tile card's LOGISTICS section (SELECTION.md § The tile element's
-// layout, item 3; Ben, 2026-10-16: "show the number of logistics points provided,
-// and the number consumed by that tile"). Two figures under one label - what a
-// source here MAKES and what this tile's buildings USE out of what they need - read
-// off the tick's own resolve (`report.logistic_points`), never re-derived, and a
-// hover with the detail: whose pool the ground draws on, the coverage a building
-// here would get, and a line per source and per counted building.
+// BL-1843 (LP cost model): the tile card's two LOGISTICS cells (SELECTION.md § The tile
+// element's layout; LOGISTICS.md § Rules a cut keeps, 6: "Surfaced. A bill nobody can see
+// is a silent tax"). Logistic Points are a credit BILL, not a pool, so the cells read:
 //
-// USES COUNTS THE PLAYER'S OWN BUILDINGS (god view: all). A rival building's need is
-// its run rate, which the competitor-visibility rule keeps private (DISCOVERY.md),
-// so the hover says how many were left out rather than folding them in.
+//   * CUT - the summed truck-depot bonus on this tile's road (the bill's own cover,
+//     `haul_road_bonus`): what every haul through it keeps of its cut. Off the road, none.
+//   * BILL - this tick's haul bill of the tile's counted buildings, in credits, read off
+//     the tick's own rows (`report.logistic_points.buildings`: need = planned, granted =
+//     charged), never re-derived; red when one idled for an unpaid bill or no route.
+//
+// Each hover carries the detail: the depots and stations behind the cut, and per building
+// its bill or its idle cause, with the tile's route to its market centre (road / rail /
+// port, distance, the weakest link's cut - `haul_route_for`, the economy's own quote).
+//
+// THE BILL COUNTS THE PLAYER'S OWN BUILDINGS (god view: all). A rival building's bill is
+// its run rate, which the competitor-visibility rule keeps private (DISCOVERY.md), so the
+// hover says how many were left out rather than folding them in.
 static void draw_tile_logistics(world& w, const recipe_registry& reg, const economy_report& report, ui_state& ui,
                                 entity_id tile_id, bool god)
 {
     const auto host = w.tiles.find(tile_id);
-    const lp_tick& lp = logistic_points_or_fallback(
-        w, host != w.tiles.end() ? host->second.body : null_entity, report.logistic_points);
+    const lp_tick& lp = report.logistic_points;
+    const bool billed_yet = !lp.buildings.empty();
 
-    // BL-1356 (NR-1057): "Makes" counts what a source here adds to the pool, which a
-    // source off the chain to its capital does not; the hover names it as such.
-    float makes = 0.0f;
-    std::vector<const lp_source_row*> sources;
-    for (const lp_source_row& s : lp.sources)
-        if (s.tile == tile_id)
-        {
-            if (s.connected)
-                makes += s.made;
-            sources.push_back(&s);
-        }
-
-    float uses = 0.0f, need = 0.0f;
-    int   rivals_hidden = 0;
-    std::vector<const lp_building_row*> consumers;
+    float bill = 0.0f, charged = 0.0f;
+    int   rivals_hidden = 0, unpaid = 0, no_route = 0;
+    std::vector<const lp_building_row*> rows;
     for (const lp_building_row& r : lp.buildings)
     {
         const auto bit = w.buildings.find(r.building);
@@ -4660,16 +4708,47 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
             ++rivals_hidden;
             continue;
         }
-        uses += r.granted;
-        need += r.need;
-        consumers.push_back(&r);
+        bill    += r.need;
+        charged += r.granted;
+        switch (lp_bill_status_of(r))
+        {
+            case lp_bill_status::unpaid:   ++unpaid; break;
+            case lp_bill_status::no_route: ++no_route; break;
+            default: break;
+        }
+        rows.push_back(&r);
     }
+    const bool  road  = host != w.tiles.end() && tile_has_road(host->second);
+    const float bonus = road ? haul_road_bonus(w, tile_id) : 0.0f;
+    const int   stations = haul_station_levels(w, tile_id);
+
+    // The tile's route, as the bill prices it: for the counted building's owner when one
+    // stands here (a rig through its own port), else for the nation whose ground it is.
+    entity_id owner = null_entity;
+    bool      rig   = false;
+    if (!rows.empty())
+        if (const auto bit = w.buildings.find(rows.front()->building); bit != w.buildings.end())
+        {
+            owner = rows.front()->owner;
+            rig   = host != w.tiles.end()
+                 && placement_rules::is_offshore_rig(host->second.substrate, bit->second.type,
+                                                     bit->second.target_resource);
+        }
+    if (owner == null_entity)
+        if (const auto nit = w.tile_to_nation.find(tile_id); nit != w.tile_to_nation.end())
+            owner = nit->second;
+    const haul_route_view route = haul_route_for(w, &reg, owner, tile_id, rig);
+    const std::string route_line = haul_route_text(route);
 
     ui.tile_card.lp_drawn         = true;
-    ui.tile_card.lp_makes         = makes;
-    ui.tile_card.lp_uses          = uses;
-    ui.tile_card.lp_need          = need;
+    ui.tile_card.lp_cut           = road ? bonus : -1.0f;
+    ui.tile_card.lp_bill          = bill;
+    ui.tile_card.lp_charged       = charged;
+    ui.tile_card.lp_billed        = static_cast<int>(rows.size());
+    ui.tile_card.lp_unpaid        = unpaid;
+    ui.tile_card.lp_no_route      = no_route;
     ui.tile_card.lp_rivals_hidden = rivals_hidden;
+    ui.tile_card.lp_route         = route_line;
 
     // THE TILE'S FIGURE ROW (Ben, 2026-11-20, the lane E live check: "a grid with glyphs
     // above the list of buildings, capacity can go next to logistics points usage, and we
@@ -4712,13 +4791,15 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
         return hov;
     };
 
+    // CUT: the road's summed depot bonus ("+0%" on a road no depot covers - the weakest
+    // link's own reading); a dash off the road. BILL: the tick's planned bill, credits.
     char f_make[32], f_use[48], f_cap[32];
-    if (sources.empty() || !(makes > 0.0f)) std::snprintf(f_make, sizeof f_make, "\xe2\x80\x94");
-    else std::snprintf(f_make, sizeof f_make, "%.0f", static_cast<double>(makes));
-    const bool short_of = need > 0.0f && uses + 0.05f < need;
-    if (need <= 0.0f) std::snprintf(f_use, sizeof f_use, "\xe2\x80\x94");
-    else if (uses >= 10.0f) std::snprintf(f_use, sizeof f_use, "%.0f", static_cast<double>(uses));
-    else std::snprintf(f_use, sizeof f_use, "%.1f", static_cast<double>(uses));
+    if (!road) std::snprintf(f_make, sizeof f_make, "\xe2\x80\x94");
+    else std::snprintf(f_make, sizeof f_make, "+%.0f%%", static_cast<double>(bonus) * 100.0);
+    const bool short_of = unpaid + no_route > 0; // a building idled: the bill reads red
+    if (rows.empty()) std::snprintf(f_use, sizeof f_use, "\xe2\x80\x94");
+    else if (bill >= 10.0f) std::snprintf(f_use, sizeof f_use, "%.0f", static_cast<double>(bill));
+    else std::snprintf(f_use, sizeof f_use, "%.2f", static_cast<double>(bill));
     if (ne_cap <= 0) std::snprintf(f_cap, sizeof f_cap, "\xe2\x80\x94");
     else std::snprintf(f_cap, sizeof f_cap, "%d/%d", ne_used, ne_cap);
 
@@ -4795,11 +4876,11 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
 
     const bool hov_make = cell(0, "##lp_make",
         [&](ImVec2 c) { icons::building(dl, c, gr, building_type::inland_logistics_hub, resource_type::iron_ore,
-                                        makes > 0.0f ? prim : dim); },
-        f_make, makes > 0.0f ? prim : dim);
+                                        bonus > 0.0f ? prim : dim); },
+        f_make, bonus > 0.0f ? prim : dim);
     const bool hov_use = cell(1, "##lp_use",
         [&](ImVec2 c) { icons::throughput(dl, c, gr, short_of ? palette::negative : dim); },
-        f_use, short_of ? palette::negative : (need > 0.0f ? prim : dim));
+        f_use, short_of ? palette::negative : (!rows.empty() ? prim : dim));
     const bool full = ne_cap > 0 && ne_used >= ne_cap;
     const bool hov_cap = cell(2, "##tile_cap",
         [&](ImVec2 c) { icons::stat(dl, c, gr, icons::stat_glyph::capacity, full ? palette::negative : dim); },
@@ -4889,58 +4970,69 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
 
     ImGui::BeginTooltip();
     if (hov_make)
-        ImGui::TextUnformatted(makes > 0.0f ? "Logistic Points made here this tick"
-                                            : "No Logistic Points source on this tile");
-    else
-        ImGui::TextUnformatted(need > 0.0f ? (short_of ? "Logistic Points used here - short of need"
-                                                       : "Logistic Points used here, of what they need")
-                                           : "Nothing here uses Logistic Points");
-    // The need left the cell (Ben, 2026-11-25); it is read here instead.
-    if (hov_use && need > 0.0f)
-        ImGui::Text("%.1f used of %.1f needed", static_cast<double>(uses), static_cast<double>(need));
-    ImGui::Separator();
-    const auto nit = w.tile_to_nation.find(tile_id);
-    const entity_id nation = (nit != w.tile_to_nation.end()) ? nit->second : null_entity;
-    const auto nat = w.nations.find(nation);
-    if (nation == null_entity || nat == w.nations.end())
-        ImGui::TextUnformatted("Nobody's ground: it feeds and draws no pool.");
-    else
     {
-        ImGui::Text("Draws on %s's pool", nat->second.name.c_str());
-        for (const lp_nation_row& n : lp.nations)
-            if (n.nation == nation)
-            {
-                float claim = 0.0f;
-                for (const float c : n.claim)
-                    claim += c;
-                ImGui::TextDisabled("Pool %.0f a tick, claimed %.0f", static_cast<double>(n.pool),
-                                    static_cast<double>(claim));
-            }
-        // The one genuinely per-tile figure: what a building HERE would get, which
-        // means something on an empty tile too.
-        lp_reach_memo memo;
-        ImGui::Text("Coverage here: %.0f%%",
-                    static_cast<double>(lp_coverage_at(w, memo, tile_id)) * 100.0);
-    }
-    for (const lp_source_row* s : sources)
-    {
-        const auto bit = w.buildings.find(s->building);
-        const char* name = bit != w.buildings.end() ? building_type_name(bit->second.type) : "Source";
-        if (s->connected)
-            ImGui::Text("%s makes %.0f", name, static_cast<double>(s->made));
+        // THE CUT (LOGISTICS.md § Depots cover roads; the weakest link sets the cut).
+        if (!road)
+        {
+            ImGui::TextUnformatted("Off the road: no depot cut");
+            ImGui::TextDisabled("A haul from here walks to the nearest road uncut.");
+        }
         else
-            ImGui::TextDisabled("%s: not tied to the capital, adds nothing", name);
+        {
+            const int levels = static_cast<int>(std::lround(bonus / 0.5f));
+            if (levels > 0)
+                ImGui::Text("Depot cover on this road: +%.0f%%", static_cast<double>(bonus) * 100.0);
+            else
+                ImGui::TextUnformatted("No truck depot covers this road");
+            ImGui::TextDisabled("%d depot level%s within %d road tiles; transport left %.0f%% of base.",
+                                levels, levels == 1 ? "" : "s", lp_depot_cover_steps,
+                                100.0 / (1.0 + static_cast<double>(bonus)));
+            ImGui::TextDisabled("A route keeps the cut of its weakest road tile.");
+        }
+        if (stations > 0)
+            ImGui::Text("Railway station: %d level%s, +%d%% on the rail leg", stations,
+                        stations == 1 ? "" : "s", 400 * stations);
     }
-    for (const lp_building_row* r : consumers)
+    else
     {
-        const auto bit = w.buildings.find(r->building);
-        ImGui::Text("%s uses %.1f of %.1f",
-                    bit != w.buildings.end() ? building_type_name(bit->second.type) : "Building",
-                    static_cast<double>(r->granted), static_cast<double>(r->need));
+        // THE BILL (LOGISTICS.md § The bill: "its card says why").
+        if (!billed_yet)
+            ImGui::TextUnformatted("Haul bill: not drawn yet - the next economy tick bills it");
+        else if (rows.empty())
+            ImGui::TextUnformatted("Nothing here pays a haul bill this tick");
+        else
+            ImGui::Text("Haul bill %.2f cr this tick, charged %.2f", static_cast<double>(bill),
+                        static_cast<double>(charged));
+        ImGui::Separator();
+        for (const lp_building_row* r : rows)
+        {
+            const auto bit = w.buildings.find(r->building);
+            const std::string nm = bit != w.buildings.end() ? building_group_name(w, reg, bit->second)
+                                                            : std::string("Building");
+            switch (lp_bill_status_of(*r))
+            {
+                case lp_bill_status::unpaid:
+                    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative),
+                                       "%s: idle - the treasury could not pay %.2f cr", nm.c_str(),
+                                       static_cast<double>(r->need));
+                    break;
+                case lp_bill_status::no_route:
+                    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative),
+                                       "%s: idle - no haul route to its market", nm.c_str());
+                    break;
+                default:
+                    ImGui::Text("%s: %.2f cr, charged %.2f", nm.c_str(), static_cast<double>(r->need),
+                                static_cast<double>(r->granted));
+                    break;
+            }
+        }
+        ImGui::TextDisabled("%s.", route_line.c_str());
+        if (w.markets.count(route.market) != 0)
+            ImGui::TextDisabled("Hauls to the %s market centre.", market_city_name(w, route.market).c_str());
+        if (rivals_hidden > 0)
+            ImGui::TextDisabled("%d rival building%s not counted: private", rivals_hidden,
+                                rivals_hidden == 1 ? "" : "s");
     }
-    if (rivals_hidden > 0)
-        ImGui::TextDisabled("%d rival building%s not counted: private", rivals_hidden,
-                            rivals_hidden == 1 ? "" : "s");
     ImGui::EndTooltip();
 }
 
