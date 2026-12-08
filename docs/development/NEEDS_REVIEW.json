@@ -3228,12 +3228,14 @@
    "title": "Station levels above the first cut nothing: +400% already meets the 25% floor",
    "raised": "2026-12-06",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "Sprint 76 form (Ben, 2026-12-06), levels call on BL-1843 (LP cost model)",
    "what": "Ben ruled unlimited levels: a truck depot +50% a level, a railway station +400% a level, with diminishing returns from the add-then-divide rule. But the floor holds every tile's factor at 25% of the base or above. A level-1 station's +400% gives 1/(1+4) = 20%, already under the floor, so the rail leg sits at 25% from level 1. Levels 2 and up (+800%, +1200%) cut nothing at all, and only buy their building-cap cost. Depots reach the floor at +300%, their sixth level stacked on one tile.",
    "options": "A) The floor binds road legs only; rail and sea legs take 1/(1+sum) with no floor, so each station level still returns something, less each time. B) Rail keeps the 25% floor and the station's base drops, e.g. +100% a level, so level 3 reaches the floor. C) A separate, lower floor for rail, e.g. 10%. D) As written: one station level is the useful one.",
    "recommendation": "A: it keeps the ruled +400% a level and the diminishing returns Ben named, with no new number. Calibration reads it either way.",
-   "blocks": "Only BL-1843 (LP cost model), which builds after BL-1841 and BL-1842."
+   "blocks": "Only BL-1843 (LP cost model), which builds after BL-1841 and BL-1842.",
+   "resolved": "2026-12-07",
+   "resolution": "Ben, 2026-12-07: no floor on road or rail. Every level cuts a little more, by 1/(1+sum) alone. Written into LOGISTICS.md (§ The bill, § Depots cover roads, § Rail) and LENSES.md."
   },
   {
    "id": "NR-1353",

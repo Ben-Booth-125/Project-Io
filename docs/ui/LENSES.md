@@ -943,7 +943,7 @@ loses its cut. The road keeps its **tier** — width and the 1 : 1.5 : 2 weights
 the tier's opacity ladder — only its colour is the lens's. Roads that are not the player nation's
 keep their ordinary colour.
 
-Open: the coverage ramp's stops, and how a road no depot covers and a road at the 25% floor read.
+Open: the coverage ramp's stops, and and how a road no depot covers reads (there is no floor, Ben 2026-12-07, NR-1352).
 
 **A unit off the road is joined to it by a dashed line (Ben, 2026-10-29).** Each of the player
 nation's units that stands off its network draws a **dashed line** from the nearest road of its

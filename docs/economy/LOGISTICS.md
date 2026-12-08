@@ -840,7 +840,7 @@ by depots and consumed by production (2026-10-14); every chain anchored at the c
 
 ```
 bill             = quantity × haul_weight × (loading + rate × effective_distance × transport_factor)
-transport_factor = the weakest link's max(0.25, 1 / (1 + sum of efficiency bonuses))
+transport_factor = the weakest link's 1 / (1 + sum of efficiency bonuses)
 ```
 
 **Hauling must cost what it costs in the world (Ben, 2026-12-06).** Goods are rebalanced so the
@@ -883,8 +883,9 @@ tile it covers. Depots stand and stack **on road tiles**, not on the producing t
 
 **Each road tile carries the summed bonus of every depot that covers it.** Bonuses stack by adding,
 then dividing: the tile's transport factor is one over one plus the summed bonuses. Three depots
-covering a tile, +150%, leave 1 / 2.5; a stacked +200% leaves a third. **A floor holds:** no stack
-takes a tile's factor below **25%** of the base. The loading cost is never cut.
+covering a tile, +150%, leave 1 / 2.5; a stacked +200% leaves a third. **No floor holds (Ben, 2026-12-07, NR-1352):** every level stacked cuts a little more, on road and
+rail alike, and only the add-then-divide rule makes each one worth less. The loading cost is never
+cut.
 
 **A route's cut is its weakest road tile's (Ben, 2026-12-06: "having a robust network is still
 important").** A producing tile's transport cost is set by the **least-covered** road tile on its
@@ -910,8 +911,8 @@ gives the producing tile a road to both ends of it. Each length of a route is ro
 both at once.
 
 **Rail's cut applies on the rail leg.** A railway station adds **+400%**, so the rail leg's factor is
-a fifth of the base, held at the 25% floor. The road legs either side take the weakest-link rule
-above.
+a fifth of the base at one level, a ninth at two, and so on with no floor. The road legs either
+side take the weakest-link rule above.
 
 **Trades pay the same bill, the market centre standing as the producing tile.** A trade's cargo
 leaving a centre pays as a building's output leaving its tile. There are **road trades** and **rail

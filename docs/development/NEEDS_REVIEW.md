@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*198 entries — 92 open, 106 resolved.*
+*198 entries — 91 open, 107 resolved.*
 
 ---
 
@@ -1013,13 +1013,6 @@ SIBLING DOCS still asserting the overturned claims, not edited in this pass: GLO
 > **Recommendation:** Answer (1)-(3) first, so BL-1841 can start. For the rest, my readings are: (4) the attraction rule, since it already decides which market a tile clears in. (5) reuse § 1's factor. (7) the cheaper route by itself. (9) the port as a hub. (17) the bill replaces the old cost, never charged beside it. Sweep the sibling docs as part of BL-1841.
 
 *Files: `docs/economy/LOGISTICS.md`, `docs/economy/MARKETS.md`, `docs/economy/SUPPLY.md`, `docs/economy/TRADE.md`, `docs/economy/RESOURCES.md`, `docs/ui/LENSES.md`*
-
-### NR-1352 — Station levels above the first cut nothing: +400% already meets the 25% floor
-*question · raised 2026-12-06 · from Sprint 76 form (Ben, 2026-12-06), levels call on BL-1843 (LP cost model)*
-
-Ben ruled unlimited levels: a truck depot +50% a level, a railway station +400% a level, with diminishing returns from the add-then-divide rule. But the floor holds every tile's factor at 25% of the base or above. A level-1 station's +400% gives 1/(1+4) = 20%, already under the floor, so the rail leg sits at 25% from level 1. Levels 2 and up (+800%, +1200%) cut nothing at all, and only buy their building-cap cost. Depots reach the floor at +300%, their sixth level stacked on one tile.
-
-> **Recommendation:** A: it keeps the ruled +400% a level and the diminishing returns Ben named, with no new number. Calibration reads it either way.
 
 ### NR-1353 — Seed 7: five consumers on a full two-tile island no port can reach
 *question · raised 2026-12-06 · from BL-1845 (seeding bridges islands), commit 936c7cec3*
@@ -2420,6 +2413,15 @@ market_viability, 16 seeds pooled. Main (f69142b00): G1 88.5, G1t50 84.3, G1b 1.
 > **RESOLVED.** Ben, 2026-12-06, overturning his form answer A the same day: "Accept, re-pin" (option B - keep no crossing, accept the drop as the honest cost, re-pin G1 and G1t50). BL-1844 (siting reads province pool) cancelled; POPULATION.md now says the border's cost is accepted. Ben confirmed the re-pin directly in the sprint 75 session ("Yes, re-pin both"): market_viability G1 0.85 -> 0.837, G1t50 0.84 -> 0.819, only those two.
 
 *Files: `src/world/economy_system.cpp`, `tools/verify/market_viability.cpp`*
+
+### NR-1352 — Station levels above the first cut nothing: +400% already meets the 25% floor
+*question · raised 2026-12-06 · from Sprint 76 form (Ben, 2026-12-06), levels call on BL-1843 (LP cost model)*
+
+Ben ruled unlimited levels: a truck depot +50% a level, a railway station +400% a level, with diminishing returns from the add-then-divide rule. But the floor holds every tile's factor at 25% of the base or above. A level-1 station's +400% gives 1/(1+4) = 20%, already under the floor, so the rail leg sits at 25% from level 1. Levels 2 and up (+800%, +1200%) cut nothing at all, and only buy their building-cap cost. Depots reach the floor at +300%, their sixth level stacked on one tile.
+
+> **Recommendation:** A: it keeps the ruled +400% a level and the diminishing returns Ben named, with no new number. Calibration reads it either way.
+
+> **RESOLVED.** Ben, 2026-12-07: no floor on road or rail. Every level cuts a little more, by 1/(1+sum) alone. Written into LOGISTICS.md (§ The bill, § Depots cover roads, § Rail) and LENSES.md.
 
 ### NR-1354 — BL-1841's capital-market guarantee costs G1 about 6 points (83.7 -> 77.7)
 *question · raised 2026-12-07 · from BL-1841 (markets found and close), branch worktree-agent-ae89b507534c37f75 at 7d8f01cf4; diagnosis logs in that worktree's build_gen/verify/s76_1841/diag/*
