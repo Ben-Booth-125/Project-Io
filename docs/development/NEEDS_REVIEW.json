@@ -3312,7 +3312,7 @@
    "title": "Sprint 76's market changes leave more majors losing money (opening_parity 30:4: 4 -> 11 of 64)",
    "raised": "2026-12-07",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "opening_parity before (786948f3c, sprint 76 start) vs after (BL-1845 + BL-1846 + BL-1841 merged), 16 seeds, pairs 20:4 and 30:4, 20 play quarters; pooled by scratchpad parity_pool.js",
    "what": "Parity holds: building spread median 1.51 -> 1.47 (20:4), 1.43 -> 1.44 (30:4); treasuries open equal. Workability falls. 20:4: majors losing money 9 -> 12 of 64, ending under 100 credits 5 -> 6, any red quarter 37 -> 45, median net 97.7 -> 102.7. 30:4: losing money 4 -> 11, ending under 100 credits 4 -> 13, any red quarter 27 -> 45, median net 150.4 -> 92.1, median end treasury 1696 -> 1187. Both runs FAIL the same pre-existing 'curve materials' row (unrelated). Consistent with market_viability's G1 drop (83.8 -> 80.7): more idle plants, less income.",
    "options": "A) Accept as the cost of distributed markets, read again after BL-1842 (road to centre) and BL-1843 (LP cost model), which reprice hauling. B) Trace the 30:4 losers before BL-1842 builds (which majors, whose capital market opened, what idles). C) Hold BL-1842 until the opening is workable again.",
@@ -3322,7 +3322,9 @@
    "update_2026_12_08_b": "Ben, 2026-12-08: B, trace the losers. On 527f58109 (BL-1842 + BL-1843) 30:4 has 4 of 64 losing money and 4 ending under 100 credits, the same as 20:4; the trace is running.",
    "trace_2026_12_08": "Trace of the 4 majors losing money at 30:4 on 527f58109 (opening_parity ROW/FLOWS/IDLEKIT lines, scratchpad s76_final2/op). All four are small: 19, 36, 77 and 218 tiles against a median 30:4 major of 623; their kits were heavily substituted (10-20 slots) or left unbuilt (2-18), and most of their kit extraction was decommissioned at the handoff (14-27 idle; 45 of 64 majors idle any, median 3). Income per tick 30-198 against the 30:4 median 637; maintenance 23-92 and army upkeep a flat ~18-20 then exceed it. Three (seed 63 nation 47237, seed 92 nation 47189, seed 17 nation 47051) were losing money before BL-1842/BL-1843, at c515788fc, with the same idle extraction; seed 92 nation 47189 has 0 processors and its army dissolves (end men 0). One is new under the bill: seed 46 nation 47749 (19 tiles), idle at handoff 4 -> 20, income 379 -> 192, net +53.8 -> -9.6, end treasury 532 -> 67; its extractors' haul tipped them unprofitable at the settle. Two of the old six losers (seed 60 nation 47918, seed 92 nation 47185) now make money.",
    "options_2026_12_08": "A) Close: the losers are tiny majors the generation shape makes (a placement question, not an economy one), and one marginal extractor set the bill tips; the pooled rows are at or better than the sprint start. B) File a generation item: a major must hold enough ground for its kit (seed 92's 36-tile major with 0 processors is the clearest case). C) Also trace seed 46 nation 47749's extractors one level down (distance to market, haul share of output value) before deciding whether the bill's bulk weight is too heavy for small nations.",
-   "recommendation_2026_12_08": "B, with A for the economy question: three of four losers are the same tiny majors before and after the bill, so the bill is not the cause; the 36-tile major with no processors is a generation defect worth its own item."
+   "recommendation_2026_12_08": "B, with A for the economy question: three of four losers are the same tiny majors before and after the bill, so the bill is not the cause; the 36-tile major with no processors is a generation defect worth its own item.",
+   "resolved": "2026-12-08",
+   "resolution": "Ben, 2026-12-08: close (A). The losers are tiny majors the generation shape makes, three of them losing before the LP bill; the pooled rows are at or better than the sprint start. No generation item filed."
   },
   {
    "id": "NR-1359",
