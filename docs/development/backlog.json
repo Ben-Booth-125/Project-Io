@@ -567,7 +567,7 @@
    "design": "Ben, 2026-12-06 (design form): market centres are distributed; the economy no longer centralises at the capital. MARKETS.md § Markets are founded and closed and § Market centres and seeding carry the design. WORK: (1) a found-market verb: on a population centre of Town size or larger (scale 2+), priced in materials, for the player and (per the 2026-10-16 ruling) a rival nation; (2) a close-market verb that runs the gravity fold of § Market centres as a play verb, the closed catchment passing to the absorbing neighbour; (3) a major nation's capital always holds a market on its own tile, majors only, never folded by generation and never closable in play; (4) no extra force sets the count - the tradeoff (haul length vs shelf depth and price steadiness, double loading plus a trade leg between own markets) comes from the cost model. Open questions in MARKETS.md (closing's effect on shelf stock and trades, whose markets a nation may close, whether a rival closes - a new AI widening, raised not assumed) are Ben's before build. Verbs update docs/ai/ACTIONS.json. Save-format seam: a closed market's state must round-trip. A world-mover: measure market_viability and opening_parity; no re-pin without Ben. RULED (Ben, 2026-12-06, NR-1323 (1)-(3)): closing loses the shelf stock and cancels trades to or from it; the tiles join the nearest markets; a nation closes only its own markets; rival nations may close their own (granted, AI_OPPONENT.md § 11). Unblocked."
   },
   {
-   "glyph": "○",
+   "glyph": "✓",
    "sprint": 76,
    "version_goal": "v0.5.0",
    "written": "2026-12-06",
@@ -578,7 +578,7 @@
    ],
    "author": "Ben (design form, 2026-12-06); filed by Claude",
    "category": "Economy",
-   "status": "designed",
+   "status": "complete",
    "priority": "A",
    "authority_doc": "docs/economy/LOGISTICS.md",
    "id": "BL-1842",
@@ -591,7 +591,7 @@
     "src/world/market_clearing.cpp",
     "src/world/supply_system.cpp"
    ],
-   "design": "Ben, 2026-12-06 (design form, amended same day): LOGISTICS.md § Logistic Points, 'The owning market' and 'Rail: a hub at each end', carry the design. WORK: (1) a producing tile is served by a market centre of ANY nation; roads are not required to produce - a road reduces the effective distance to the centre by its tier (network cost where roaded, the § 3b off-road leg where not); (2) effective distance is a per-tile read the cost model (the next item) bills; (3) a railway station is a hub: a tile reaches a market by road -> station -> rail -> station -> road, each length road or rail; a rail trade runs between stations its two markets reach by road; ports work like rail (a port at both ends, sea lanes between). Open in LOGISTICS.md and Ben's before build: how a tile picks among several centres (nearest by effective distance vs the standing catchment attraction), the road-tier distance factors, whether a route takes the cheaper of road and rail itself, whether a port is a hub. Retires the capital-anchored chain (2026-10-21) from the routing code. Determinism: a pure function of tiles, centres and the network. RULED (Ben, 2026-12-06, sprint 76 form; LOGISTICS.md): a tile picks its centre by the catchment attraction; the road factor is 1/(1+0.5 tier); a route takes the cheaper of road and rail itself, each road leg its own weakest link; a port is a hub like a station. Unblocked once BL-1841 lands."
+   "design": "Ben, 2026-12-06 (design form, amended same day): LOGISTICS.md § Logistic Points, 'The owning market' and 'Rail: a hub at each end', carry the design. WORK: (1) a producing tile is served by a market centre of ANY nation; roads are not required to produce - a road reduces the effective distance to the centre by its tier (network cost where roaded, the § 3b off-road leg where not); (2) effective distance is a per-tile read the cost model (the next item) bills; (3) a railway station is a hub: a tile reaches a market by road -> station -> rail -> station -> road, each length road or rail; a rail trade runs between stations its two markets reach by road; ports work like rail (a port at both ends, sea lanes between). Open in LOGISTICS.md and Ben's before build: how a tile picks among several centres (nearest by effective distance vs the standing catchment attraction), the road-tier distance factors, whether a route takes the cheaper of road and rail itself, whether a port is a hub. Retires the capital-anchored chain (2026-10-21) from the routing code. Determinism: a pure function of tiles, centres and the network. RULED (Ben, 2026-12-06, sprint 76 form; LOGISTICS.md): a tile picks its centre by the catchment attraction; the road factor is 1/(1+0.5 tier); a route takes the cheaper of road and rail itself, each road leg its own weakest link; a port is a hub like a station. Unblocked once BL-1841 lands. DELIVERED 2026-12-08: centre_route.{hpp,cpp} (merge d92b6c605), consumed by BL-1843 (LP cost model); route_to_centre_fixture 30/30."
   },
   {
    "glyph": "○",
@@ -721,6 +721,91 @@
     "tools/verify/save_roundtrip.cpp"
    ],
    "design": "Ben, 2026-12-07 (option B of four): MARKETS.md § Market centres and seeding owns the rule; it overturns the 2026-09-25 \"catchment passes whole\". An ad hoc probe (tools/verify/catchment_border_probe.cpp) found 563 folded centres against 25 standing markets on seed 0; folded centres won their surroundings for foreign absorbers, so majors kept 2-19% of their ground in their own markets and capital markets held 3-18 tiles (24-491 with no folded centres). WORK: fold_market_into writes no routing record; the fold catchment check reads \"folded tiles reach a standing market, others unmoved\". World-mover: measure market_viability full tier and opening_parity; report movement, re-pin nothing without Ben. Old saves keep their records (read path unchanged). DELIVERED 2026-12-08: G1 82.7 / G1t50 81.3 (floors 80.6 / 80.1 untouched); opening_parity back above the sprint-76 start (NR-1358)."
+  },
+  {
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-08",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1843"
+   ],
+   "author": "main session (sprint 76 close of BL-1843); filed by Claude",
+   "status": "designed",
+   "glyph": "✓",
+   "category": "Economy",
+   "priority": "A",
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "id": "BL-1848",
+   "short_name": "LP_BILL_PERF",
+   "difficulty": 3,
+   "title": "Make the Logistic Point bill cheap: the tree runs about 3x slower since the bill",
+   "files": [
+    "src/world/lp_bill.cpp",
+    "src/world/centre_route.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/corp_ai.cpp"
+   ],
+   "design": "Measured 2026-12-08: market_viability 16 seeds 19 min -> 57 min wall; haulage_measure --far-trade 3 -> 9 min; lp_pool_harness 18 -> 32 min; seed-0 economy step ~2.0 s. The shared per-tick route cache (NR-1371) already cut the core from 2.4 s to 1.4 s; the rest sits in the unit bill, generation's depot planner, and AI evaluations. WORK: profile one seed, then cut the hot path (fields per centre per tick, the exact cover-level search, the planner's apply/undo pricing). Determinism unchanged; a pure speed change must leave state_hash byte-identical over N ticks."
+  },
+  {
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-08",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1843"
+   ],
+   "author": "main session (sprint 76 close of BL-1843); filed by Claude",
+   "status": "designed",
+   "glyph": "✓",
+   "category": "Tooling",
+   "priority": "B",
+   "authority_doc": "docs/development/DEVELOPMENT_PRACTICES.md",
+   "id": "BL-1849",
+   "short_name": "LP_HARNESS_LEFTOVERS",
+   "difficulty": 2,
+   "title": "Settle the harness rows left failing after the bill",
+   "files": [
+    "tools/verify/state_industry_harness.cpp",
+    "tools/verify/fronts_harness.cpp",
+    "tools/verify/recruits_harness.cpp",
+    "tools/verify/unit_upkeep.cpp",
+    "tools/verify/corp_ai_harness.cpp",
+    "tools/verify/logistic_points_harness.cpp"
+   ],
+   "design": "After BL-1843 (LP cost model): state_industry S2/S2b-nonneg assert a treasury never below zero, which FINANCE.md (Ben, 2026-11-05) overturned -> rewrite; S7 v47 reads a stream carrying v53+ road edges -> fix the fixture; fronts F13j premise unreachable under binary 6-tile cover (push_target_fed fronts.cpp:975) -> rewrite or retire with Ben; recruits R0, unit_upkeep U14a/b, corp_ai BL-202 R1/R2 and BL-1187 R9, logistic_points lp_plan_chain planner rows fail on c515788fc too -> diagnose each. Also owed: a port-less offshore rig fixture for \"no haul route\". Never weaken a row."
+  },
+  {
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-08",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1843"
+   ],
+   "author": "main session (sprint 76 close of BL-1843); filed by Claude",
+   "status": "designed",
+   "glyph": "✓",
+   "category": "Economy",
+   "priority": "B",
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "id": "BL-1850",
+   "short_name": "LP_BILL_SURFACED",
+   "difficulty": 2,
+   "title": "Finish surfacing the bill: dashboard haul line, bad-bill reason, read-only twins, constants in the registry",
+   "files": [
+    "src/ui/corporation_dashboard.cpp",
+    "src/ui/building_state.cpp",
+    "src/world/state_industry.cpp",
+    "src/world/lp_bill.cpp",
+    "scripts/economy.lua",
+    "src/world/recipe_registry.hpp"
+   ],
+   "design": "LOGISTICS.md rule 6 (surfaced). After BL-1843: the haul sits on state_tick_ledger::haul but no UI line draws it (fill_nation_rollups); the UI shows bad_bill as no-route and never shows a charge shortfall (lp_bill_shortfall); the read-only twins state_gate_would_idle and state_first_tick_bill leave the bill out; loading/rate/port cut/haul weights live in lp_bill.cpp, owed in economy.lua via registry fields (recipe_registry.hpp is never staged by lanes: do it in the main session with care); active_lp_credit_per_unit_distance is parsed but unread; the vestigial pool code (resolve_logistic_points pool and sources, lp_distance_field, lp_trade_*) is a deletion candidate once no row reads it. Live click owed with BL-1843."
   }
  ]
 }
