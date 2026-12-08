@@ -843,6 +843,10 @@ bill             = quantity × haul_weight × (loading + rate × effective_dista
 transport_factor = the weakest link's 1 / (1 + sum of efficiency bonuses)
 ```
 
+**Cargo at its own market centre still pays the loading cost (Ben, 2026-12-08).** A building or
+unit on the centre tile hauls no distance, so its bill is `quantity × haul_weight × loading`:
+small, never zero. Goods are still loaded and unloaded where they change hands.
+
 **Hauling must cost what it costs in the world (Ben, 2026-12-06).** Goods are rebalanced so the
 bill is realistic: high-volume buildings — bulk extraction such as ore, coal, stone and grain — pay
 a larger bill than a works whose cargo is small and dear. The haul weight is how; the rebalance is
