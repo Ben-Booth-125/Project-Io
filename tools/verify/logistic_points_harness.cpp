@@ -873,29 +873,31 @@ void l8_routed_requests()
                   : "the same line with no connected source covering it supplies nothing");
     }
 
-    // GENERATION LAYS THE CHAIN: a consumer 25 tiles from the capital, no hub anywhere.
-    // One hub reaches 4 unroaded tiles, so covering it takes a chain laid outward.
+    // BL-1843 (LP cost model): THE SEEDING LAYS FOR THE BILL (LOGISTICS.md § What generation
+    // must provide). The pool chain to every consumer is retired: a far consumer with a
+    // market at the capital is given its capital's depot and NO chain (no registry here, so
+    // no depot for the bill either), and it has a haul route - nothing is stranded.
     {
         world w;
         const entity_id body   = make_row_body(w, 60);
         const entity_id nation = add_nation(w, body, 0, 59);
         set_capital(w, nation, tile_at(w, body, 0));
+        add_market(w, body, tile_at(w, body, 0));
         const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        const entity_id c = add_consumer(w, tile_at(w, body, 25), corp, 10.0f, 100.0f);
+        (void)add_consumer(w, tile_at(w, body, 25), corp, 10.0f, 100.0f);
         const lp_seed_report rep = seed_logistics_sources(w);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, c);
-        check(r != nullptr && approx(r->coverage, 1.0f) && rep.unconnectable == 0,
-              "generation lays a chain out from the capital to a far consumer and covers it");
-        check(rep.hubs_placed >= 2,
-              "and it took more than one hub (a chain, not a single isolated one)");
+        check(rep.stranded == 0 && rep.stranded_wading == 0 && rep.routed == 1 && rep.no_route == 0,
+              "the seeding leaves a far consumer with a haul route to its centre (nothing stranded)");
+        check(rep.hubs_placed == 1 && rep.depots_for_bill == 0,
+              "and lays only the capital's depot: no pool chain out to the consumer");
     }
 
-    // THE SEA BRIDGE: the consumer's own nation holds an island across a five-tile strait
-    // (columns 20-24 water, and 45-59 so the row's wrap is a wider sea). The road chain
-    // reaches the home shore and can go no further; generation lands a home port on the
-    // shore NEAREST the island by sea (column 19, 8 away - not the capital tile, 18 away
-    // round the wrap) and an island port, then lays the road chain on to the consumer.
+    // THE SEA BRIDGE, FOR THE BILL (NR-1349: "No consumer is stranded by geography"): the
+    // consumer's own nation holds an island across a five-tile strait (columns 20-24 water,
+    // and 45-59 so the row's wrap is a wider sea), its market centre at the capital. Its
+    // route wades the strait on foot; the seeding lands a home port on the shore NEAREST the
+    // island by sea (column 19, not the capital round the wrap) and an island port, and the
+    // route goes by sea.
     {
         world w;
         const entity_id body   = make_row_body(w, 60);
@@ -905,18 +907,14 @@ void l8_routed_requests()
             w.tiles.at(tile_at(w, body, col)).substrate = terrain_substrate::coast;
         const entity_id nation = add_nation(w, body, 0, 59);
         set_capital(w, nation, tile_at(w, body, 0));
+        add_market(w, body, tile_at(w, body, 0));
         const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        const entity_id c = add_consumer(w, tile_at(w, body, 35), corp, 10.0f, 100.0f);
+        (void)add_consumer(w, tile_at(w, body, 35), corp, 10.0f, 100.0f);
         const lp_seed_report rep = seed_logistics_sources(w);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, c);
-        std::printf("        (bridge fixture: hubs %d, ports %d, bridged %d, unconnectable %d, cut off %d, coverage %.2f)\n",
-                    rep.hubs_placed, rep.ports_placed, rep.islands_bridged, rep.unconnectable,
-                    rep.unconnectable_cut_off, r ? static_cast<double>(r->coverage) : -1.0);
-        check(r != nullptr && approx(r->coverage, 1.0f) && rep.unconnectable == 0,
-              "generation bridges a strait by sea and covers a consumer cut off from the capital");
-        check(rep.islands_bridged == 1 && rep.ports_placed == 2,
-              "with one bridge: a home port and an island port");
+        std::printf("        (bridge fixture: hubs %d, ports %d, bridged %d, stranded %d, still wading %d)\n",
+                    rep.hubs_placed, rep.ports_placed, rep.islands_bridged, rep.stranded, rep.stranded_wading);
+        check(rep.stranded == 0 && rep.stranded_wading == 0 && rep.islands_bridged == 1 && rep.ports_placed == 2,
+              "the seeding bridges a strait the haul would wade with a port pair, and the route goes by sea");
         bool home_at_19 = false;
         for (const auto& [bid, bb] : w.buildings)
             if (bb.type == building_type::port && bb.tile == tile_at(w, body, 19))
@@ -924,16 +922,11 @@ void l8_routed_requests()
         check(home_at_19, "the home port stands on the shore nearest the island by sea (column 19)");
     }
 
-    // ISLAND-HOPPING, IN EITHER ID ORDER (cold review): the far island I2 (155-169) is
-    // beyond any port's reach of the capital's coast but within reach of I1 (80-94). Its
-    // consumer is made FIRST (the lower id), so the first pass tries I2 before I1 exists
-    // on the chain and fails; the second pass, after I1 is bridged, bridges I2 from it.
+    // TWO ISLANDS, IN EITHER ID ORDER: the far island's consumer is made first. The bill's
+    // sea leg prices any crossing the water joins, so each island is bridged to the
+    // capital's shore directly - no stepping stone, no second pass.
     {
         world w;
-        // Two ports are laned only within fifty (Ben, 2026-10-25; BL-1396's reach of 100
-        // set the old gaps at 60, which no lane now crosses). I1 sits 40 sea tiles off the
-        // capital's coast (in reach), I2 another 40 beyond I1 (in reach of I1, 95 from the
-        // capital's shore: no lane), and 170 tiles of sea round the wrap back to column 0.
         const entity_id body = make_row_body(w, 300);
         for (int col = 20; col <= 59; ++col)
             w.tiles.at(tile_at(w, body, col)).substrate = terrain_substrate::coast;
@@ -943,21 +936,17 @@ void l8_routed_requests()
             w.tiles.at(tile_at(w, body, col)).substrate = terrain_substrate::coast;
         const entity_id nation = add_nation(w, body, 0, 299);
         set_capital(w, nation, tile_at(w, body, 0));
+        add_market(w, body, tile_at(w, body, 0));
         const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        const entity_id far  = add_consumer(w, tile_at(w, body, 122), corp, 10.0f, 100.0f); // I2, first
-        const entity_id near = add_consumer(w, tile_at(w, body, 67), corp, 10.0f, 100.0f);  // I1
+        (void)add_consumer(w, tile_at(w, body, 122), corp, 10.0f, 100.0f); // the far island, first
+        (void)add_consumer(w, tile_at(w, body, 67), corp, 10.0f, 100.0f);  // the near one
         const lp_seed_report rep = seed_logistics_sources(w);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* rf = row_of(t, far);
-        const lp_building_row* rn = row_of(t, near);
-        check(rf != nullptr && rn != nullptr && approx(rf->coverage, 1.0f) && approx(rn->coverage, 1.0f)
-                  && rep.islands_bridged == 2 && rep.unconnectable == 0,
-              "island-hopping: the far island is bridged from the near one, whatever order the ids put them in");
+        check(rep.islands_bridged == 2 && rep.stranded == 0 && rep.stranded_wading == 0,
+              "two islands are each bridged, whatever order the ids put them in, and neither wades");
     }
 
-    // A SEA TOO WIDE: the island lies 120 tiles of water out (and 100 round the wrap) -
-    // beyond a port's reach, which fades to nothing at 100 (BL-1396) - so no bridge is
-    // placed and the consumer is counted as cut off, with no dead ports.
+    // A WIDE SEA IS STILL BRIDGED: the island lies 120 tiles of water out. The bill's sea leg
+    // has no range, so the port pair stands and nothing wades.
     {
         world w;
         const entity_id body = make_row_body(w, 260);
@@ -967,11 +956,12 @@ void l8_routed_requests()
             w.tiles.at(tile_at(w, body, col)).substrate = terrain_substrate::coast;
         const entity_id nation = add_nation(w, body, 0, 259);
         set_capital(w, nation, tile_at(w, body, 0));
+        add_market(w, body, tile_at(w, body, 0));
         const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
         add_consumer(w, tile_at(w, body, 150), corp, 10.0f, 100.0f);
         const lp_seed_report rep = seed_logistics_sources(w);
-        check(rep.unconnectable == 1 && rep.unconnectable_cut_off == 1 && rep.ports_placed == 0,
-              "a sea wider than a port's reach: counted as cut off, and no port placed that would deliver nothing");
+        check(rep.islands_bridged == 1 && rep.ports_placed == 2 && rep.stranded == 0 && rep.stranded_wading == 0,
+              "a sea wider than the old port reach is bridged all the same: the bill prices the crossing");
     }
 
     // THE PLANNER (BL-1395): the chain lp_plan_chain proposes for a far consumer, built
@@ -1016,9 +1006,9 @@ void l8_routed_requests()
               "a target no legal chain can reach is planned as nothing - no hub that would deliver nothing");
     }
 
-    // THE CHAIN STOPS AT A FRONTIER: the consumer's own nation holds both ends of the row
-    // but another nation holds the ground between (both ways round the wrap), so no hub
-    // of its nation can carry the chain to it. Left uncovered and counted, not faked.
+    // A FRONTIER IS NO STRAND (BL-1843): the consumer's own nation holds both ends of the row
+    // and another nation the ground between. The bill's route walks any nation's dry ground
+    // off-road, so the consumer has a haul route over land - routed, no port laid.
     {
         world w;
         const entity_id body = make_row_body(w, 60);
@@ -1037,14 +1027,12 @@ void l8_routed_requests()
             w.nations.at(b).tiles.push_back(t2);
         }
         set_capital(w, a, tile_at(w, body, 0));
+        add_market(w, body, tile_at(w, body, 0));
         const entity_id corp = add_corp(w, "Producer", 100000.0f, a);
-        const entity_id c = add_consumer(w, tile_at(w, body, 45), corp, 10.0f, 100.0f);
+        (void)add_consumer(w, tile_at(w, body, 45), corp, 10.0f, 100.0f);
         const lp_seed_report rep = seed_logistics_sources(w);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, c);
-        check(r != nullptr && approx(r->coverage, 0.0f) && rep.unconnectable == 1
-                  && rep.unconnectable_cut_off == 1 && rep.ports_placed == 0,
-              "a consumer the chain cannot reach across another nation's ground is left uncovered and counted");
+        check(rep.stranded == 0 && rep.stranded_wading == 0 && rep.ports_placed == 0,
+              "a consumer past another nation's ground has a haul route over land: nothing stranded, no port");
     }
 
     // CONNECTED BACK (the chain to the capital, Ben 2026-10-20/21): a hub touching

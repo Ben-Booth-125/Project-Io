@@ -105,6 +105,12 @@ lp_cover_map build_lp_cover(world& w);
 /// The transport factor of a road tile: 1 / (1 + its summed bonus). No floor.
 float lp_road_tile_factor(const lp_cover_map& c, entity_id tile);
 
+/// The road tiles ONE depot level standing on @p tile covers - every road tile within
+/// `lp_depot_cover_steps` roaded 4-cardinal steps, its own tile first when it is a road
+/// tile, then breadth first, each layer ascending. The walk `build_lp_cover` spreads a
+/// standing depot by, for a planner pricing a depot not yet built (generation's seeding).
+std::vector<entity_id> lp_depot_cover_tiles(world& w, entity_id tile);
+
 /// A route's bill per unit of haul weight, and how it was made.
 struct lp_haul_quote
 {
@@ -119,6 +125,10 @@ struct lp_haul_quote
     /// weakest leg is uncovered). For a reader: why a bill is what it is.
     float weakest_road_factor = 1.0f;
     bool  no_port    = false; ///< an offshore rig with no own port within reach
+    /// The route crosses WATER ON FOOT: an off-road leg of it steps onto a water tile (the
+    /// catchment walk prices it, dearly, rather than refusing it). What generation's seeding
+    /// bridges with a port pair (LOGISTICS.md § What generation must provide, NR-1349).
+    bool  wades      = false;
 };
 
 /// The per-tick cache: the pricing, the cover, and one field per (centre tile, refused-hub
@@ -145,6 +155,27 @@ const std::vector<entity_id>& lp_refused_hubs(world& w, lp_route_cache& c, entit
 
 /// Price one route already read (its legs cut at their factors).
 lp_haul_quote lp_quote_route(const lp_route_cache& c, const centre_route& r);
+/// The same, read against @p cover rather than a cache's (a planner pricing cover that does
+/// not stand yet). `wades` is not set here: it needs the world (`lp_route_wades`).
+lp_haul_quote lp_quote_route(const lp_cover_map& cover, const centre_route& r);
+
+/// Does @p r cross water on foot - an off-road leg stepping onto a water tile?
+bool lp_route_wades(const world& w, const centre_route& r);
+
+/// The field @p owner's routes to @p centre_tile are read off, hostile hubs refused -
+/// memoised in @p c (the one `lp_quote_tile` reads). For a planner that reads a building's
+/// two routes once and prices them against many cover maps.
+const centre_route_field& lp_route_field(world& w, lp_route_cache& c, entity_id owner,
+                                         entity_id centre_tile);
+
+/// A producing building's NOMINAL haul weight per tick: its production cargo at its judged
+/// run, each good at its haul weight - an extractor's nominal output (`extraction_nominal`
+/// at contention 1), a processor's recipe outputs and inputs at `judged_batches`. An
+/// unstaffed building is judged at the staffing a placed one is authored with, as
+/// `judged_batches` judges it. The bill pass's own weight at full labour; for a reading or a
+/// plan made with no tick in hand (generation's seeding, the opening kit's cap). 0 for a
+/// building that hauls nothing.
+float lp_nominal_haul_weight(const world& w, const recipe_registry& reg, const building_component& b);
 
 /// THE BUILDING'S QUOTE: @p tile's haul to @p market's centre for @p owner - the cheaper CUT
 /// bill of the road walk and the hub route, hostile hubs refused. @p rig: the building is an

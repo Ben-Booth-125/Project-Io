@@ -405,15 +405,15 @@ inline shipped_landscape apply_shipped_landscape(
             print_opening_kit(out.kit);
         }
         lay_site_roads_every_body(w);
-        out.lp = seed_logistics_sources(w);
-        out.lp.dark_at_seeding = out.lp.dark_ids; // BL-1636: finish_campaign_world's, verbatim
-        std::vector<entity_id> lp_dark_after_cap = out.lp.dark_ids;
+        out.lp = seed_logistics_sources(w, &reg);
+        out.lp.no_route_at_seeding = out.lp.no_route_ids; // BL-1636: finish_campaign_world's, verbatim
+        std::vector<entity_id> lp_no_route_after_cap = out.lp.no_route_ids;
         // BL-1473: finish_campaign_world's logistics cap, verbatim, right after the seeding.
         if (kit != nullptr && kit->logistics_capped())
         {
             cap_major_logistics(w, reg, *kit, out.kit);
             print_opening_kit_logistics(out.kit);
-            lp_dark_after_cap = lp_dark_consumers(w); // BL-1636: finish_campaign_world's, verbatim
+            lp_no_route_after_cap = lp_no_route_consumers(w); // BL-1636: finish_campaign_world's, verbatim
         }
         // BL-1402: finish_campaign_world's fold to ground, verbatim, right after it.
         if (!charter.skip_fold)
@@ -460,17 +460,15 @@ inline shipped_landscape apply_shipped_landscape(
         // the seeding's reading at the gate, verbatim, right after it.
         out.reserve = reserve_state_first_tick(w, reg, out.state);
         print_state_reserve(out.reserve);
-        stack_logistics_hubs(w, reg, out.lp, /*cap_majors=*/kit != nullptr
-                                                  && kit->logistics_capped()); // finish_campaign_world's, verbatim
         out.cut = size_opening_state_to_chest(w, reg, /*skip_majors=*/kit != nullptr); // BL-1452 / BL-1473: finish_campaign_world's, verbatim
         print_opening_state_cut(out.cut);
         print_rail_prune(prune_rail_stubs(w)); // BL-1731: finish_campaign_world's, verbatim
-        const std::vector<entity_id> lp_dark_after_cut = lp_dark_consumers(w); // BL-1636: verbatim
+        const std::vector<entity_id> lp_no_route_after_cut = lp_no_route_consumers(w); // BL-1636: verbatim
         // BL-1398's firm top-up retired with the fold (finish_campaign_world).
         if (charter.skip_fold)
             print_state_node_fund(fund_state_nodes_from_firms(w, reg));
         lp_seed_read_at_gate(w, reg, out.lp);
-        lp_attribute_dark(out.lp, lp_dark_after_cap, lp_dark_after_cut); // BL-1636: verbatim
+        lp_attribute_no_route(out.lp, lp_no_route_after_cap, lp_no_route_after_cut); // BL-1636: verbatim
         print_lp_seed_report(out.lp);
         // ... and its second site-road call, after the seeding (a port it landed).
         lay_site_roads_every_body(w);

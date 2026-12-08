@@ -542,12 +542,12 @@ int main(int argc, char** argv)
             const over_cap_reading r = read_over_cap(w);
             print_over_cap("start", r);
             std::printf("       BL-1500 REFUSED: %d station(s) at a full city, %d source(s) on a full "
-                        "tile, %d capital(s) left without a source; consumers unconnectable %d "
-                        "(fully covered %d, partly %d, uncovered %d); garrison posts past the draw %d\n",
+                        "tile, %d capital(s) left without a source; consumers stranded %d "
+                        "(routed %d, no haul route %d, wading %d); garrison posts past the draw %d\n",
                         start->land.rail.stations_refused_cap, start->land.lp.sources_refused_cap,
-                        start->land.lp.capital_source_refused, start->land.lp.unconnectable,
-                        start->land.lp.fully_covered, start->land.lp.partly_covered,
-                        start->land.lp.uncovered, start->land.lp.garrison_posts_short);
+                        start->land.lp.capital_source_refused, start->land.lp.stranded,
+                        start->land.lp.routed, start->land.lp.no_route,
+                        start->land.lp.wading, start->land.lp.garrison_posts_short);
             tot_over_tiles  += r.tiles;
             tot_over_excess += r.excess;
             tot_capitals_refused += start->land.lp.capital_source_refused;
