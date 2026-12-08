@@ -3439,6 +3439,18 @@
    "options": "Confirm it sits inside the grant, or narrow it.",
    "recommendation": "Confirm.",
    "blocks": "Nothing."
+  },
+  {
+   "id": "NR-1369",
+   "title": "Logistics lens under the bill: ramp stops chosen, within-reach dash colour still open, pale-ash contrast to check",
+   "raised": "2026-12-08",
+   "kind": "decision",
+   "status": "open",
+   "source": "BL-1843 lens + cards lane (merge f5f07f191)",
+   "what": "Chosen in band and written into LENSES.md: depot-cover ramp +50% (184,218,122), +100% (116,198,100), +150% (54,166,90), +200% and up (22,122,72), saturating at +200%; an uncovered road is pale ash (226,218,200). The key carries the haul bill (planned, charged, billed, unpaid/no-route). Still open in LENSES.md: the within-reach off-road dash colour, now drawn from the last paid supply share or green as a forecast. Pale ash sits close to the white province outline at mid zoom (capture logistics_uncovered_tile_card.png).",
+   "options": "Keep the ramp, or name stops; pick the dash rule (paid share vs always green within 6); a darker uncovered tone if contrast fails at the live click.",
+   "recommendation": "Keep the ramp; the dash reads the unit's paid supply share (now the bill's share); judge pale ash at the live click.",
+   "blocks": "The BL-1843 live click."
   }
  ]
 }

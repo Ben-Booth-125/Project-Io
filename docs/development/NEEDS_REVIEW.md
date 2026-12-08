@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*208 entries — 100 open, 108 resolved.*
+*209 entries — 101 open, 108 resolved.*
 
 ---
 
@@ -1090,6 +1090,13 @@ AI_OPPONENT.md § 11 "AI lays stations to feed its armies at war": the trigger i
 A new reading of the 2026-10-15 grant ("builds logistics sources where it builds") with LOGISTICS.md rule 3 (a rival must be able to build the cut): with a build it is placing, on its own ground, the rival lays one truck depot on the nearest own road tile within 6 if it lowers the bill and the score with it beats the score without. Never on the player's ground.
 
 > **Recommendation:** Confirm.
+
+### NR-1369 — Logistics lens under the bill: ramp stops chosen, within-reach dash colour still open, pale-ash contrast to check
+*decision · raised 2026-12-08 · from BL-1843 lens + cards lane (merge f5f07f191)*
+
+Chosen in band and written into LENSES.md: depot-cover ramp +50% (184,218,122), +100% (116,198,100), +150% (54,166,90), +200% and up (22,122,72), saturating at +200%; an uncovered road is pale ash (226,218,200). The key carries the haul bill (planned, charged, billed, unpaid/no-route). Still open in LENSES.md: the within-reach off-road dash colour, now drawn from the last paid supply share or green as a forecast. Pale ash sits close to the white province outline at mid zoom (capture logistics_uncovered_tile_card.png).
+
+> **Recommendation:** Keep the ramp; the dash reads the unit's paid supply share (now the bill's share); judge pale ash at the live click.
 
 ---
 
