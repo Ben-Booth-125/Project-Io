@@ -3329,6 +3329,30 @@
    "options": "A) As decided: any hub but a hostile one. B) Own nation's hubs only. C) Any hub, war or not.",
    "recommendation": "A.",
    "blocks": "Nothing; BL-1843 builds on A and changes cheaply."
+  },
+  {
+   "id": "NR-1360",
+   "title": "Five Logistic Point bill details decided in building BL-1843 (LP cost model)",
+   "raised": "2026-12-08",
+   "kind": "decision",
+   "status": "open",
+   "source": "BL-1843 core lane report (merge 1217a6724)",
+   "what": "The doc is silent on these; each was decided in the build. 1) Depots of every nation cut every route, a rival's or enemy's included; the war filter (NR-1359) covers stations and ports only. 2) A rail hop takes its WEAKER end station's levels. 3) The bill is reserved at a building's full planned run, so an input-short processor can idle for a reservation it would not have used. 4) A port's cut is flat (+400%), not per level. 5) Only the distance-best hub route is compared with the road on the cut bill; a longer but better-covered hub route is never searched. Constants (calibrated, in lp_bill.cpp pending a registry move): loading 0.02, rate 0.01 per effective distance; haul weights bulk 1.0, grain/crude 0.8, refined ~0.5, products 0.1-0.3, PGM 0.05, power 0. Seed 0 tick 1: extraction pays median 5.0% of output value, processing 0.8%.",
+   "options": "Per decision: keep, or name the alternative. Most likely to matter: 3 (reserve on the expected run instead) and 1 (own and non-hostile depots only, matching NR-1359).",
+   "recommendation": "Keep 2, 4, 5. Revisit 3 if the gates show processors idled unpaid with money in the purse. 1: align with NR-1359 (no hostile depot cut).",
+   "blocks": "Nothing; each changes cheaply."
+  },
+  {
+   "id": "NR-1361",
+   "title": "Novelty flag: BL-1843 rebuilt the production gate and the trade haul",
+   "raised": "2026-12-08",
+   "kind": "novel-work",
+   "status": "open",
+   "source": "BL-1843 core lane",
+   "what": "The LP cost model replaced the production rationing gate and SUPPLY.md's trade haul cost, and reached into UI and harness files beyond the economy reading list. Owned by LOGISTICS.md § Logistic Points, so the scope was ruled; flagged because of its reach across the economy seam.",
+   "options": "Note only.",
+   "recommendation": "Acknowledge.",
+   "blocks": "Nothing."
   }
  ]
 }

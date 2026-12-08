@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*199 entries — 92 open, 107 resolved.*
+*201 entries — 94 open, 107 resolved.*
 
 ---
 
@@ -1034,6 +1034,20 @@ Parity holds: building spread median 1.51 -> 1.47 (20:4), 1.43 -> 1.44 (30:4); t
 LOGISTICS.md does not say whose hubs a route may use. The convoy router lets any nation's station or port serve. Decided on Ben's behalf for BL-1843: any hub serves except one held by a nation at war with the route's owner, matching "a lane gives no route into a hostile port" (LOGISTICS.md, MILITARY.md § Sea, landings).
 
 > **Recommendation:** A.
+
+### NR-1360 — Five Logistic Point bill details decided in building BL-1843 (LP cost model)
+*decision · raised 2026-12-08 · from BL-1843 core lane report (merge 1217a6724)*
+
+The doc is silent on these; each was decided in the build. 1) Depots of every nation cut every route, a rival's or enemy's included; the war filter (NR-1359) covers stations and ports only. 2) A rail hop takes its WEAKER end station's levels. 3) The bill is reserved at a building's full planned run, so an input-short processor can idle for a reservation it would not have used. 4) A port's cut is flat (+400%), not per level. 5) Only the distance-best hub route is compared with the road on the cut bill; a longer but better-covered hub route is never searched. Constants (calibrated, in lp_bill.cpp pending a registry move): loading 0.02, rate 0.01 per effective distance; haul weights bulk 1.0, grain/crude 0.8, refined ~0.5, products 0.1-0.3, PGM 0.05, power 0. Seed 0 tick 1: extraction pays median 5.0% of output value, processing 0.8%.
+
+> **Recommendation:** Keep 2, 4, 5. Revisit 3 if the gates show processors idled unpaid with money in the purse. 1: align with NR-1359 (no hostile depot cut).
+
+### NR-1361 — Novelty flag: BL-1843 rebuilt the production gate and the trade haul
+*novel-work · raised 2026-12-08 · from BL-1843 core lane*
+
+The LP cost model replaced the production rationing gate and SUPPLY.md's trade haul cost, and reached into UI and harness files beyond the economy reading list. Owned by LOGISTICS.md § Logistic Points, so the scope was ruled; flagged because of its reach across the economy seam.
+
+> **Recommendation:** Acknowledge.
 
 ---
 
