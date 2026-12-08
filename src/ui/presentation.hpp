@@ -121,6 +121,7 @@ inline constexpr ImU32 unit_morale    = IM_COL32(120, 160, 230, 255); ///< Will 
 inline constexpr ImU32 unit_food      = IM_COL32(214, 190,  96, 255); ///< Carried food — wheat yellow.
 inline constexpr ImU32 unit_ammo      = IM_COL32(204, 120,  88, 255); ///< Carried ammunition — brass-red.
 inline constexpr ImU32 unit_equipment = IM_COL32(150, 170, 196, 255); ///< Carried kit — steel grey-blue.
+inline constexpr ImU32 unit_fuel      = IM_COL32(178, 140, 214, 255); ///< Carried fuel (BL-1679) — violet, apart from HP green and morale blue.
 inline constexpr ImU32 unit_supply    = IM_COL32(160, 200, 200, 255); ///< A wing's upkeep met — pale teal.
 inline constexpr ImU32 neutral  = IM_COL32(170, 175, 185, 255); ///< No change / not applicable.
 

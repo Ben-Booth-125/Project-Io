@@ -109,14 +109,33 @@ verify.center_tile(g.stack_col, g.stack_row, 10)
 verify.frames(3)
 verify.capture("structures_stacked_close")
 
--- Hit zones unchanged (PLANETARY.md § Building markers): a press on a
--- single-building tile lands on the building; on a stacked tile, on the tile.
+-- The press (SELECTION.md § Multi-building tiles, Ben 2026-10-13): a canvas
+-- press on built ground selects the TILE, single building or stacked alike; the
+-- Building rung comes by the repeat-click cycle (BATTLE > UNIT > BUILDING >
+-- TILE, the first press seeding it at the TILE). So on the single-building tile
+-- the first press is the tile and the repeat press is the next live rung - the
+-- building, when no unit stands there and no battle is fought (the gallery is
+-- staged on the player's own quiet ground; `single_next` below reads which).
+local function unit_on(col, row)
+    for _, u in ipairs(verify.units()) do
+        if u.col == col and u.row == row then return true end
+    end
+    return false
+end
+local single_next = unit_on(g.single_col, g.single_row) and "unit" or "building"
 verify.center_tile(g.single_col, g.single_row, 10)
 verify.frames(2)
 verify.click_tile(g.single_col, g.single_row)
 verify.frames(2)
-verify.expect(verify.pointer_target().selection_kind == "building",
-              "a press on a single-building tile selects the building (hit zone kept)")
+verify.expect(verify.pointer_target().selection_kind == "tile",
+              "a press on a single-building tile selects the tile (got "
+              .. verify.pointer_target().selection_kind .. ")")
+local sp = verify.tile_screen(g.single_col, g.single_row)
+verify.click(sp.x, sp.y)
+verify.frames(2)
+verify.expect(verify.pointer_target().selection_kind == single_next,
+              "the repeat press on the single-building tile advances to the " .. single_next
+              .. " rung (got " .. verify.pointer_target().selection_kind .. ")")
 verify.center_tile(g.stack_col, g.stack_row, 10)
 verify.frames(2)
 verify.click_tile(g.stack_col, g.stack_row)
@@ -128,37 +147,47 @@ verify.frames(3)
 verify.capture("structures_neighbourhood")
 verify.clear_selection()
 
--- The PRESS AREA (F34; SELECTION.md § Multi-building tiles): a single building
--- owns its whole hex, a stacked tile falls through to the tile — not just at
--- the centre but OFF-centre, on the tilted rung (zoom 10) where the press must
--- resolve in ground space as hover does, and on the flat play rung (zoom 5).
--- Presses at about +-0.6 drawn radius left/right and up/down (the vertical
--- offset rides the camera squash). Single and stacked presses ALTERNATE, so
--- no press repeats the last tile — a repeat press is the selection cycle
--- (Building -> Tile), not a first press.
-local function press_at(col, row, dx, dy)
+-- The PRESS AREA (F34; SELECTION.md § Multi-building tiles): a press resolves
+-- to the hex it falls in - not just at the centre but OFF-centre, on the tilted
+-- rung (zoom 10) where the press must resolve in ground space as hover does, and
+-- on the flat play rung (zoom 5). Presses at about +-0.6 drawn radius left/right
+-- and up/down (the vertical offset rides the camera squash). Every first press
+-- selects the TILE; on the single-building tile a REPEAT press at the same point
+-- must then reach the building rung, which it can only do if both presses
+-- resolved to that very hex (the cycle advances only on the tile it anchored).
+-- Single and stacked presses ALTERNATE, so each first press is a first press
+-- and not a cycle step from the previous one.
+local function press_at(col, row, dx, dy, repeat_press)
     local p = verify.tile_screen(col, row)   -- centres the tile; returns its screen point
-    if not p.ok then return "unresolved" end
+    if not p.ok then return "unresolved", "unresolved" end
     local s = verify.ground_stats()
     local r = s.draw_r
     local sy = (s.sy and s.sy > 0) and s.sy or 1
     verify.clear_selection()
     verify.click(p.x + dx * r, p.y + dy * r * sy)
     verify.frames(2)
-    return verify.pointer_target().selection_kind
+    local first = verify.pointer_target().selection_kind
+    local second = nil
+    if repeat_press then
+        verify.click(p.x + dx * r, p.y + dy * r * sy)
+        verify.frames(2)
+        second = verify.pointer_target().selection_kind
+    end
+    return first, second
 end
 local offsets = { { 0.6, 0 }, { -0.6, 0 }, { 0, 0.6 }, { 0, -0.6 } }
 for _, z in ipairs({ 10, 5 }) do
     verify.center_tile(g.single_col, g.single_row, z)
     verify.frames(2)
     for _, o in ipairs(offsets) do
-        local ks = press_at(g.single_col, g.single_row, o[1], o[2])
-        local kt = press_at(g.stack_col, g.stack_row, o[1], o[2])
-        print(string.format("PRESS zoom %d offset (%+.1f, %+.1f) r: single -> %s, stacked -> %s",
-                            z, o[1], o[2], ks, kt))
-        verify.expect(ks == "building", string.format(
-            "zoom %d: an off-centre press (%+.1f, %+.1f) r on a single-building tile selects the building (got %s)",
-            z, o[1], o[2], ks))
+        local ks, ks2 = press_at(g.single_col, g.single_row, o[1], o[2], true)
+        local kt = press_at(g.stack_col, g.stack_row, o[1], o[2], false)
+        print(string.format("PRESS zoom %d offset (%+.1f, %+.1f) r: single -> %s then %s, stacked -> %s",
+                            z, o[1], o[2], ks, tostring(ks2), kt))
+        verify.expect(ks == "tile" and ks2 == single_next, string.format(
+            "zoom %d: an off-centre press (%+.1f, %+.1f) r on a single-building tile selects the tile, "
+            .. "and the repeat press there the %s (got %s then %s)",
+            z, o[1], o[2], single_next, ks, tostring(ks2)))
         verify.expect(kt == "tile", string.format(
             "zoom %d: an off-centre press (%+.1f, %+.1f) r on a stacked tile selects the tile (got %s)",
             z, o[1], o[2], kt))

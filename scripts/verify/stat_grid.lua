@@ -72,10 +72,13 @@ end
 
 local LAND = "Condition:HP,Readiness,Morale | Supply:Food,Ammunition,Equipment"
     .. " | Combat:Soft attack,Hard attack,Defence,Breakthrough,Hardness | Field:Recon,Stealth,Speed"
+-- BL-1679: a fuelled vehicle's Supply band carries a fourth cell, Fuel.
+local LAND_FUEL = "Condition:HP,Readiness,Morale | Supply:Food,Ammunition,Equipment,Fuel"
+    .. " | Combat:Soft attack,Hard attack,Defence,Breakthrough,Hardness | Field:Recon,Stealth,Speed"
 local LAND_DESIGN = "Combat:Soft attack,Hard attack,Defence,Breakthrough,Hardness | Field:Recon,Stealth,Speed"
 local AIR = "Condition:HP,Morale,Supply | Combat:Air attack,Soft attack,Hard attack,Strategic | Field:Recon,Range"
 local AIR_DESIGN = "Condition:HP | Combat:Air attack,Soft attack,Hard attack,Strategic | Field:Recon,Range"
-local STORED = { HP = true, Readiness = true, Morale = true, Food = true, Ammunition = true, Equipment = true }
+local STORED = { HP = true, Readiness = true, Morale = true, Food = true, Ammunition = true, Equipment = true, Fuel = true }
 
 local function find(cells, stat)
     for _, c in ipairs(cells or {}) do if c.stat == stat then return c end end
@@ -99,7 +102,8 @@ if g == nil then
     fail("the unit card drew no stat grid")
 else
     local l = layout(g)
-    if l == LAND then ok("the unit card draws the four land bands in order") else fail("unit card layout: " .. l) end
+    local fuelled = l == LAND_FUEL
+    if l == LAND or fuelled then ok("the unit card draws the four land bands in order") else fail("unit card layout: " .. l) end
     local dashes, barred, wrong_bar = 0, 0, 0
     for _, c in ipairs(g) do
         if c.value == DASH then dashes = dashes + 1 end
@@ -108,7 +112,7 @@ else
         if c.range ~= "" then fail("a single unit's cell carries a range: " .. c.stat) end
     end
     if dashes == 0 then ok("the player's own unit shows every value") else fail(dashes .. " dash(es) on the player's own unit") end
-    if barred == 6 and wrong_bar == 0 then ok("the six stored stats are barred, nothing else") else
+    if barred == (fuelled and 7 or 6) and wrong_bar == 0 then ok("the six stored stats are barred, nothing else") else
         fail("bars: " .. barred .. " barred, " .. wrong_bar .. " misplaced") end
     verify.capture("stat_grid_unit_card")
     local soft = find(g, "Soft attack")
@@ -412,7 +416,7 @@ dump("unit_group", g)
 if g == nil then
     fail("the unit group drew no stat grid")
 else
-    if layout(g) == LAND then ok("the group card draws the four land bands") else fail("group layout: " .. layout(g)) end
+    if layout(g) == LAND or layout(g) == LAND_FUEL then ok("the group card draws the four land bands") else fail("group layout: " .. layout(g)) end
     local ranged = 0
     for _, c in ipairs(g) do if c.range ~= "" then ranged = ranged + 1 end end
     if ranged == #g then ok("every cell of a " .. best .. "-unit stack carries its range") else

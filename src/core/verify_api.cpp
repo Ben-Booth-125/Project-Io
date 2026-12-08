@@ -3524,6 +3524,9 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             e["fieldable"] = r.fieldable; e["enabled"] = r.enabled;
             e["price"] = r.price; e["reason"] = r.reason;
             e["name_x"] = r.name_x; e["name_y"] = r.name_y;
+            // BL-1833: the recruits this row's hire spends (BL-1748: its class's
+            // establishment), the figure the row's shortfall reason quotes as "Needs N".
+            e["recruits"] = hire_unit_recruits(r.row);
             raises[++k] = e;
         }
         out["raises"] = raises;
