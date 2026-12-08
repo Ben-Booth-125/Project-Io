@@ -9744,12 +9744,33 @@
      "text": "BL-1845: lp_pool_harness M passes on all 16 library seeds with no exemption, a port bridging each stranded island; world_determinism byte-identical twice; market_viability read.",
      "kind": "headless",
      "status": "complete",
-     "evidence": "2026-12-08: market_fold_fixture F0-F10 ALL PASS (col 12 joins the nearer third market C; an older save record still reads and round-trips). market_found_harness 16 seeds 83 checks ALL PASS, every seed 0 fold records and misrouted 0. market_gravity_ladder: misrouted 0 on every seed and rung; its legacy-arc C1 fails on goods 0.0 (no corporation pools since BL-1404), unrelated. save_roundtrip OK, world_determinism ALL PASS. Probe (ad hoc): seeds 0/46/7/3/29 hold 0 folded centres; majors keep 61-100% of their land in own markets. market_viability 16 seeds: G1 80.7 -> 82.7, G1t50 80.2 -> 81.3, G1b 0.8, G2 131.4, G3 99.8 (no re-pin). opening_parity: see NR-1358."
+     "evidence": "2026-12-08, tree 527f58109: lp_pool_harness 16 library seeds 51 pass 0 fail, no exemption; every seed's M rows PASS - 0 consumers without a haul route after seeding, 0 counted stranded, 0 dark at the gate; the seeding bridged 40 islands with ports across the 16 seeds (delivered with BL-1843's generation lane, 873d57627). world_determinism ALL PASS; market_viability read (R9)."
     },
     {
-     "id": "R7",
+     "id": "R8",
      "text": "BL-1847: a gravity or twin fold writes no routing record; a folded market's tiles route to the nearest standing market and every other tile routes where it did (fold catchment check 0 misrouted on all 16 library seeds); the fold fixture shows a folded tile joining a nearer third market.",
      "kind": "headless",
+     "status": "complete",
+     "evidence": "2026-12-08: market_fold_fixture F0-F10 ALL PASS (col 12 joins the nearer third market C; an older save record still reads and round-trips). market_found_harness 16 seeds 83 checks ALL PASS, every seed 0 fold records and misrouted 0. market_gravity_ladder: misrouted 0 on every seed and rung; its legacy-arc C1 fails on goods 0.0 (no corporation pools since BL-1404), unrelated. save_roundtrip OK, world_determinism ALL PASS. Probe (ad hoc): seeds 0/46/7/3/29 hold 0 folded centres; majors keep 61-100% of their land in own markets. market_viability 16 seeds: G1 80.7 -> 82.7, G1t50 80.2 -> 81.3, G1b 0.8, G2 131.4, G3 99.8 (no re-pin). opening_parity: see NR-1358. Re-read 2026-12-08 on 527f58109: market_fold_fixture ALL PASS, market_found_harness 83/0, save_roundtrip OK."
+    },
+    {
+     "id": "R9",
+     "text": "BL-1842: a producing tile is served by the market centre of any nation at the least effective distance (road and rail cut, stations and ports as hubs, off-road legs dear, water dear ground never a wall); the route fixture shows each leg; world_determinism byte-identical; market_viability, opening_parity and haulage read with BL-1843, movement reported, no re-pin.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "2026-12-08, tree 527f58109 (BL-1842 d92b6c605 plus BL-1843): route_to_centre_fixture 30 PASS 0 FAIL; world_determinism ALL PASS; save_roundtrip OK; market_found_harness 83/0. Joint gate read with BL-1843 (Ben, 2026-12-07: gate after both) in R10."
+    },
+    {
+     "id": "R10",
+     "text": "BL-1843: the haul bill in credits - quantity x haul weight x (loading + rate x effective distance x depot/rail factor), weakest link per route, no floor, hostile hubs refused - is paid inside the funding gate, units pay from within 6 tiles of their nation's road, generation seeds a capital depot, island ports and paying depots; lp_bill_fixture and lp_pool_harness pass on 16 seeds; market_viability, opening_parity and far-trade haulage read before and after, movement reported, no re-pin.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "2026-12-08, tree 527f58109. lp_bill_fixture 45/0; lp_pool_harness 16 seeds 51/0; route_to_centre_fixture 30/0; market_fold_fixture ALL PASS; world_determinism ALL PASS; save_roundtrip OK; market_found_harness 83/0. market_viability 16 seeds (floors untouched): G1 82.6/80.6 (c515788fc base 82.7), G1t50 82.3/80.1 (81.3), G1b 0.9 (0.8), G2 146.3 (131.4), G3 99.8 (99.8); wall 2222 s vs 1161 s (BL-1848). opening_parity: 20:4 losing 4/64, ending<100 4/64, median net 176.0; 30:4 losing 4/64, ending<100 4/64, median net 206.1 (NR-1358 base 30:4 losing 11/64); the curve-materials FAIL is pre-existing on all 16. haulage_measure --far-trade: E 1332 convoys 4031.5 u (base 1283 / 3084.6), Y 1418 / 4281.0 u (base 1432 / 4512.3) - no collapse. Depots: the planner places almost none for the bill (NR-1363). Rows still failing elsewhere are filed as BL-1849."
+    },
+    {
+     "id": "R11",
+     "text": "BL-1843: the Logistics lens draws depot cover as a ramp on the roads, the tile card's Cut and Bill hovers, the building card's haul line, the ground hover and the Rail/Road toggle read the bill; live click.",
+     "kind": "visual",
      "status": "pending"
     }
    ]

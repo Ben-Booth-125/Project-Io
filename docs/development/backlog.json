@@ -594,7 +594,7 @@
    "design": "Ben, 2026-12-06 (design form, amended same day): LOGISTICS.md § Logistic Points, 'The owning market' and 'Rail: a hub at each end', carry the design. WORK: (1) a producing tile is served by a market centre of ANY nation; roads are not required to produce - a road reduces the effective distance to the centre by its tier (network cost where roaded, the § 3b off-road leg where not); (2) effective distance is a per-tile read the cost model (the next item) bills; (3) a railway station is a hub: a tile reaches a market by road -> station -> rail -> station -> road, each length road or rail; a rail trade runs between stations its two markets reach by road; ports work like rail (a port at both ends, sea lanes between). Open in LOGISTICS.md and Ben's before build: how a tile picks among several centres (nearest by effective distance vs the standing catchment attraction), the road-tier distance factors, whether a route takes the cheaper of road and rail itself, whether a port is a hub. Retires the capital-anchored chain (2026-10-21) from the routing code. Determinism: a pure function of tiles, centres and the network. RULED (Ben, 2026-12-06, sprint 76 form; LOGISTICS.md): a tile picks its centre by the catchment attraction; the road factor is 1/(1+0.5 tier); a route takes the cheaper of road and rail itself, each road leg its own weakest link; a port is a hub like a station. Unblocked once BL-1841 lands. DELIVERED 2026-12-08: centre_route.{hpp,cpp} (merge d92b6c605), consumed by BL-1843 (LP cost model); route_to_centre_fixture 30/30."
   },
   {
-   "glyph": "○",
+   "glyph": "✓",
    "sprint": 76,
    "version_goal": "v0.5.0",
    "written": "2026-12-06",
@@ -605,7 +605,7 @@
    ],
    "author": "Ben (design form, 2026-12-06); filed by Claude",
    "category": "Economy",
-   "status": "designed",
+   "status": "complete",
    "priority": "A",
    "authority_doc": "docs/economy/LOGISTICS.md",
    "id": "BL-1843",
@@ -649,7 +649,7 @@
    "design": "Ben, 2026-12-06 (NR-1351 A): POPULATION.md § the pool's rules, 'Siting reads the province pool'. Labour per province (BL-1745) dropped market_viability G1 88.7 -> 83.7 and G1t50 85.2 -> 81.9 (bisected; 'other' idle 211 -> 270, 93 fewer built; worst seeds 7, 17, 60, 63, 27). WORK: first read the province labour rows on seeds 7, 17 and 60 to confirm the short provinces hold the idle processors; then make every placer (generation's state industry, the rival scorer, the site finder) weigh the province's spare labour, not the body's. Keep corp_ai.cpp edits minimal and inside the existing grant (siting is already scored; this changes an input, not the action set). World-mover: market_viability, opening_parity, world_determinism; no re-pin without Ben. CANCELLED (Ben, 2026-12-06, NR-1351 overturned: \"Accept, re-pin\"): the G1 drop is accepted as the honest cost of the province border; no siting change."
   },
   {
-   "glyph": "~",
+   "glyph": "✓",
    "sprint": 76,
    "version_goal": "v0.5.0",
    "written": "2026-12-06",
@@ -657,7 +657,7 @@
    "blocked_on": null,
    "requires": [],
    "author": "Ben (sprint 75 calls form, 2026-12-06); filed by Claude",
-   "status": "designed",
+   "status": "complete",
    "category": "Logistics",
    "priority": "B",
    "authority_doc": "docs/economy/LOGISTICS.md",
