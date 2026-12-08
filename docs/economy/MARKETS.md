@@ -70,9 +70,12 @@ markets anchor to population-centre tiles, and how finely a nation's territory f
 markets follows its tradeable-resource concentration — a resource-rich nation admits smaller
 centres (more markets), a barren one folds into its neighbour's. One pass at world-gen,
 deterministic, with a seeded jitter on the borderline. If no centre qualifies, one unanchored
-fallback market is seeded. **A market's name is its anchoring city's name** — the largest
-population centre whose tile clears to that market (`market_for_tile`), so two markets on one
-body never share a name. The body's name is not a market name: a market with no centre in its
+fallback market is seeded. **A market's name is its anchoring city's name** — the population
+centre standing on the market's own centre tile (Ben, 2026-12-08: a market founded on a town, or
+held at a capital, is named and marked there, and a neighbour's founding or closing never moves
+it). A market whose centre tile holds no centre takes the largest population centre whose tile
+clears to it (`market_for_tile`) that no other market is named for, so two markets on one body
+never share a name. The body's name is not a market name: a market with no centre in its
 catchment reads as *<body> market N*, N by ascending market id, and never as the bare body name.
 The home body carries many markets, and *no single one of them stands
 for the body*.

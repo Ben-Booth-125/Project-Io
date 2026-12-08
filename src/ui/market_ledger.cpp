@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <cstring> // std::strcmp — the Good column's order
 #include <map>
+#include <set>
 #include <string>
 #include <tuple>   // the automatic-trades route key
 #include <vector>
@@ -54,9 +55,12 @@ std::vector<entity_id> markets_on_body(const world& w, entity_id body)
 } // namespace
 
 // --- Market names (BL-1315) ----------------------------------------------------
-// MARKETS.md § Market centres and seeding: a market is named for the LARGEST
-// population centre whose tile clears to it (`market_for_tile`), by scale, then
-// headcount, then lowest id; a market with no named centre in its catchment reads
+// MARKETS.md § Market centres and seeding: a market is named for the population
+// centre standing on its OWN centre tile (Ben, 2026-12-08: a founded or capital market
+// is marked where it stands, and a neighbour's founding or closing never moves it);
+// else for the LARGEST centre whose tile clears to it (`market_for_tile`) that no
+// market names by its own tile, by scale, then headcount, then lowest id; a market
+// with no named centre in its catchment reads
 // "<body> market N", N by ascending market id among that body's unnamed markets,
 // and never the bare body name.
 //
@@ -98,8 +102,33 @@ const market_name_cache& market_names(const world& w)
     c.market_to_centre.clear();
     c.fallback.clear();
 
-    // Best centre per market. The comparison is a total order, so the result does
-    // not depend on the unordered store's walk order.
+    // FIRST each market's own centre tile: the named centre standing on it. Read in a
+    // sorted map (tile -> lowest centre id), so the walk order never decides.
+    std::map<entity_id, entity_id> named_on_tile;
+    for (const auto& [cid, tile] : w.population_centre_tile)
+    {
+        const auto nit = w.population_centre_name.find(cid);
+        if (nit == w.population_centre_name.end() || nit->second.empty())
+            continue;
+        if (w.population_centres.find(cid) == w.population_centres.end())
+            continue;
+        const auto [it, fresh] = named_on_tile.emplace(tile, cid);
+        if (!fresh && cid < it->second)
+            it->second = cid;
+    }
+    std::map<entity_id, entity_id> own; // market -> the centre on its centre tile
+    std::set<entity_id> own_centres;
+    for (const auto& [mid, mc] : w.markets)
+        if (mc.centre_tile != null_entity)
+            if (const auto it = named_on_tile.find(mc.centre_tile); it != named_on_tile.end())
+            {
+                own.emplace(mid, it->second);
+                own_centres.insert(it->second);
+            }
+
+    // THEN, for a market with none on its tile, the best centre in its catchment that
+    // no market names by its own tile. The comparison is a total order, so the result
+    // does not depend on the unordered store's walk order.
     struct best { entity_id centre; int scale; int pop; };
     std::vector<std::pair<entity_id, best>> picks;
     const auto beats = [](const population_centre_component& pc, entity_id id, const best& b) {
@@ -112,11 +141,13 @@ const market_name_cache& market_names(const world& w)
         const auto nit = w.population_centre_name.find(cid);
         if (nit == w.population_centre_name.end() || nit->second.empty())
             continue;
+        if (own_centres.count(cid) != 0)
+            continue;
         const auto tit = w.population_centre_tile.find(cid);
         if (tit == w.population_centre_tile.end())
             continue;
         const entity_id m = market_for_tile(w, tit->second);
-        if (m == null_entity)
+        if (m == null_entity || own.count(m) != 0)
             continue;
         auto it = std::find_if(picks.begin(), picks.end(),
                                [m](const auto& p) { return p.first == m; });
@@ -125,6 +156,8 @@ const market_name_cache& market_names(const world& w)
         else if (beats(pc, cid, it->second))
             it->second = { cid, pc.scale, pc.population };
     }
+    for (const auto& [m, cid] : own)
+        c.market_to_centre.push_back({ m, cid });
     for (const auto& [m, b] : picks)
         c.market_to_centre.push_back({ m, b.centre });
     std::sort(c.market_to_centre.begin(), c.market_to_centre.end());
