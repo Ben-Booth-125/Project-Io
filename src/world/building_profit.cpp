@@ -4,6 +4,7 @@
 #include "components.hpp"
 #include "construction.hpp"     // construction_initial_workforce (BL-1307)
 #include "economy_system.hpp"   // extraction_nominal (BL-346 stack-aware estimate)
+#include "lp_bill.hpp"          // lp_bill_row: the bill the tick charged (BL-1843)
 #include "market_clearing.hpp"  // market_for_tile
 #include "placement_rules.hpp"  // stack_members, stack_output_scalar (BL-193)
 #include "recipe_registry.hpp"
@@ -55,6 +56,10 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
                                                      reg.idle_maintenance_floor());
     out.maintenance = opex.maintenance;
     out.wages       = opex.wages;
+    // BL-1843: the Logistic Point bill the tick charged it - the bill pass's row, `granted`
+    // being the credits charged on what ran (economy_system.cpp). No row, no bill.
+    if (const lp_building_row* lr = lp_bill_row(report.logistic_points, building_id); lr != nullptr)
+        out.haul = std::max(0.0f, lr->granted);
 
     // Resolve the tile's market once, then value output/inputs at its prices.
     const market_component* mkt = nullptr;

@@ -251,8 +251,7 @@ void finish_tail(app_start_world& out, std::vector<stage_snap>* snaps)
                                         kit->land_recruits);
     (void)seed_capital_military_bases(w);
     out.land.reserve = reserve_state_first_tick(w, reg, out.land.state);
-    stack_logistics_hubs(w, reg, out.land.lp, kit != nullptr && kit->logistics_capped());
-    snap("stack_hubs");
+    // BL-1843: the stacked hubs retired with the pool (finish_campaign_world).
     out.land.cut = size_opening_state_to_chest(w, reg, /*skip_majors=*/kit != nullptr);
     snap("state_cut");
     print_rail_prune(prune_rail_stubs(w)); // BL-1731: finish_campaign_world's, verbatim

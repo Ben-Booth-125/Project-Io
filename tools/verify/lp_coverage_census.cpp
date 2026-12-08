@@ -1,5 +1,8 @@
 // lp_coverage_census — BL-1351 (does generation's seeded Logistic Point
-// sourcing cover every nation?). A PURE READER: it builds the shipped campaign
+// sourcing cover every nation?). BL-1843 (LP cost model): the pool's cover is no longer
+// production's gate and the seeding no longer lays a chain to every consumer, so rule 3
+// (consumers covered by the pool) reads a RETIRED contract and is expected to fail; the
+// census is owed a rewrite onto haul routes (`UC` already reads the seeding's stranded count). A PURE READER: it builds the shipped campaign
 // start, times the fold's `seed_logistics_sources` pass, and then measures what
 // that pass left behind. Nothing here writes the world beyond the fold calls the
 // app itself makes (LOGISTICS.md § Logistic Points, "One pool").
@@ -609,14 +612,13 @@ int main(int argc, char** argv)
         std::printf("K seed=%u markets=%zu centres_on_land=%d\n", seed, w.markets.size(),
                     centres_on_land);
         std::printf("W seed=%u nations=%d hubs_placed=%d of_max=%.1f%% gen_hubs=%zu "
-                    "src_road=%d src_rail=%d src_sea=%d consumers=%d full=%d part=%d none=%d "
-                    "nobody=%d unconnectable=%d cut_off=%d ports=%d bridged=%d need=%.0f pool=%.0f granted=%.0f seed_ms=%.0f\n",
+                    "src_road=%d src_rail=%d src_sea=%d consumers=%d routed=%d no_route=%d wading=%d "
+                    "nobody=%d stranded=%d still_wading=%d ports=%d bridged=%d bill=%.1f depots_for_bill=%d seed_ms=%.0f\n",
                     seed, rep.nations, rep.hubs_placed, 100.0 * rep.hubs_placed / 4000.0,
                     pre_hubs.size(), rep.sources_by_net[0], rep.sources_by_net[1],
-                    rep.sources_by_net[2], rep.consumers, rep.fully_covered,
-                    rep.partly_covered, rep.uncovered, rep.nobodys_ground, rep.unconnectable, rep.unconnectable_cut_off, rep.ports_placed, rep.islands_bridged,
-                    static_cast<double>(rep.need_total), static_cast<double>(rep.pool_total),
-                    static_cast<double>(rep.granted_total), seed_ms);
+                    rep.sources_by_net[2], rep.consumers, rep.routed,
+                    rep.no_route, rep.wading, rep.nobodys_ground, rep.stranded, rep.stranded_wading, rep.ports_placed, rep.islands_bridged,
+                    static_cast<double>(rep.bill_total), rep.depots_for_bill, seed_ms);
 
         // BL-1361: every market's ANCHOR (its centre tile), where a shipment leaving it
         // draws: full cover, fading, none on a nation's ground, or nobody's ground.
@@ -674,7 +676,7 @@ int main(int argc, char** argv)
                 if (row.nation == null_entity || row.coverage >= 1.0f)
                     continue;
                 ++uncovered;
-                if (std::binary_search(rep.unconnectable_ids.begin(), rep.unconnectable_ids.end(),
+                if (std::binary_search(rep.stranded_ids.begin(), rep.stranded_ids.end(),
                                        row.building))
                 {
                     // Who it is and where, so an unconnectable consumer can be traced.
@@ -703,7 +705,7 @@ int main(int argc, char** argv)
                         "uncovered=%d unconnectable=%d dark_consumers=%d unexplained=%d gate_idled=%d | %s "
                         "every-capital-holds-a-source | %s capital-is-the-peak | %s consumers-covered\n",
                         seed, capitals, excluded, cap_src, cap_dark, cap_full, rep.consumers, uncovered,
-                        rep.unconnectable, dark_consumers, unexplained, gate_idled,
+                        rep.stranded, dark_consumers, unexplained, gate_idled,
                         r1 ? "PASS" : "FAIL", r2 ? "PASS" : "FAIL", r3 ? "PASS" : "FAIL");
             // THE CAPITAL TILE IS A CITY (Ben, 2026-10-26; NATION_GENERATION.md § Pass 2e):
             // every capital on its nation's own ground stands on a population centre's
@@ -738,9 +740,11 @@ int main(int argc, char** argv)
             // counted unconnectable; that excuse is itself a claim - "the seeding connects
             // every consumer" - and this is its check. Every `U` line above is a failure here,
             // and so is any consumer the seeding left cut off.
-            const bool r5 = rep.unconnectable == 0; // cut_off is a subset, printed for the cause
-            std::printf("UC seed=%u unconnectable=%d cut_off=%d | %s no-consumer-unconnectable\n", seed,
-                        rep.unconnectable, rep.unconnectable_cut_off, r5 ? "PASS" : "FAIL");
+            // BL-1843: the seeding's own count is now haul routes - `stranded` (no route) and
+            // `stranded_wading` (a route still on foot across water), NR-1349.
+            const bool r5 = rep.stranded == 0;
+            std::printf("UC seed=%u stranded=%d still_wading=%d | %s no-consumer-stranded\n", seed,
+                        rep.stranded, rep.stranded_wading, r5 ? "PASS" : "FAIL");
 
             // THE CAPITAL'S SUPPLIED / REQUESTED (Ben, 2026-10-26): the routed requests
             // crossing the capital tile against what the chain makes available there

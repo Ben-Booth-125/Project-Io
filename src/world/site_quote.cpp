@@ -5,17 +5,19 @@
 #include "economy_system.hpp"
 #include "logistics.hpp"
 #include "market_clearing.hpp"
+#include "placement_rules.hpp" // is_offshore_rig: a rig bills through its own port
 #include "recipe_registry.hpp"
 #include "world.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 
 site_quote_context make_site_quote_context(world& w, const recipe_registry& reg, const economy_report* report)
 {
-    site_quote_context cx{make_input_reach(w, reg), pending_plant_output(w, reg)};
+    site_quote_context cx{make_input_reach(w, reg), pending_plant_output(w, reg), lp_route_cache{}};
     // This quarter's production: a plant that made nothing supplies nothing. Without
     // a quarter to read (the first frame of a campaign) producers count at nominal.
     if (report != nullptr && !report->buildings.empty())
@@ -25,6 +27,22 @@ site_quote_context make_site_quote_context(world& w, const recipe_registry& reg,
 
 namespace
 {
+/// BL-1843: the bill per unit of haul weight on @p tile's route to its market centre, for a
+/// building of @p type / @p target; < 0 with no haul route.
+float bill_per_weight(world& w, const recipe_registry& reg, site_quote_context& cx, entity_id tile,
+                      building_type type, resource_type target)
+{
+    const auto tit = w.tiles.find(tile);
+    if (tit == w.tiles.end())
+        return -1.0f;
+    lp_route_cache_prepare(w, &reg, cx.routes);
+    const auto nit = w.tile_to_nation.find(tile);
+    const entity_id owner = (nit != w.tile_to_nation.end()) ? nit->second : null_entity;
+    const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, type, target);
+    const lp_haul_quote q = lp_quote_tile(w, cx.routes, owner, market_for_tile(w, tile), tile, rig);
+    return (q.reachable && std::isfinite(q.per_weight)) ? q.per_weight : -1.0f;
+}
+
 float market_price_now(const market_component& m, std::size_t r)
 {
     return m.price[r] > 0.0f ? m.price[r] : m.base_price[r];
@@ -225,6 +243,14 @@ site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& 
         }
         q.price_share = before > 0.0f ? after / before : 1.0f;
         q.profit.revenue *= q.price_share;
+        // BL-1843: the expected bill on the quoted run's cargo.
+        if (const float pw = bill_per_weight(w, reg, cx, tile, type, target); pw >= 0.0f)
+        {
+            float weight = 0.0f;
+            for (std::size_t r = 0; r < resource_count; ++r)
+                weight += batches * (rc->outputs[r] + rc->inputs[r]) * lp_haul_weight(static_cast<resource_type>(r));
+            q.profit.haul = weight * pw;
+        }
         return q;
     }
 
@@ -236,6 +262,9 @@ site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& 
         const float rate = p > 0.0f ? q.profit.revenue / p : 0.0f;
         q.price_share = price_share_after_supply(reg, cx, m, mid, r, rate, pending_self);
         q.profit.revenue *= q.price_share;
+        // BL-1843: the expected bill on the quoted output (the rate the taper leaves).
+        if (const float pw = bill_per_weight(w, reg, cx, tile, type, target); pw >= 0.0f)
+            q.profit.haul = rate * lp_haul_weight(target) * pw;
     }
     return q;
 }

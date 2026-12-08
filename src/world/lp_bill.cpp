@@ -1,6 +1,8 @@
 // BL-1843 (LP cost model) - see lp_bill.hpp for the rule and its sources.
 #include "lp_bill.hpp"
 
+#include "economy_system.hpp"  // extraction_nominal (the nominal haul weight)
+#include "input_reach.hpp"     // judged_batches (the nominal haul weight)
 #include "logistic_points.hpp" // lp_source_running, rig_supply_port_tile
 #include "logistics.hpp"
 #include "market_clearing.hpp"
@@ -106,26 +108,28 @@ bool running_level(const world& w, const building_component& b)
     return true;
 }
 
-/// Spread one depot level's bonus from @p from over the road tiles within
-/// `lp_depot_cover_steps` roaded 4-cardinal steps (breadth first, each tile once).
-void spread_depot(world& w, entity_id from, lp_cover_map& out)
+/// The road tiles one depot level on @p from covers (lp_bill.hpp `lp_depot_cover_tiles`):
+/// its own tile when it is a road tile, then breadth first along roaded 4-cardinal edges,
+/// each tile once, each layer ascending.
+std::vector<entity_id> depot_cover_tiles(world& w, entity_id from)
 {
+    std::vector<entity_id> out;
     const auto fit = w.tiles.find(from);
     if (fit == w.tiles.end())
-        return;
+        return out;
     const entity_id body = fit->second.body;
     const auto bit = w.bodies.find(body);
     if (bit == w.bodies.end())
-        return;
+        return out;
     const int gw = bit->second.grid_width, gh = bit->second.grid_height;
     if (gw <= 0 || gh <= 0)
-        return;
+        return out;
     const std::vector<entity_id>& grid = body_tile_grid(w, body);
     static const int k_card[4][2] = {{0, -1}, {+1, 0}, {0, +1}, {-1, 0}};
 
     std::vector<entity_id> layer{from}, seen{from};
     if (is_road_tile(fit->second))
-        out.road_bonus[from] += lp_depot_bonus_per_level;
+        out.push_back(from);
     for (int step = 1; step <= lp_depot_cover_steps && !layer.empty(); ++step)
     {
         std::vector<entity_id> next;
@@ -154,12 +158,20 @@ void spread_depot(world& w, entity_id from, lp_cover_map& out)
                     continue;
                 seen.push_back(nt);
                 next.push_back(nt);
-                out.road_bonus[nt] += lp_depot_bonus_per_level;
             }
         }
         std::sort(next.begin(), next.end());
+        out.insert(out.end(), next.begin(), next.end());
         layer = std::move(next);
     }
+    return out;
+}
+
+/// Spread one depot level's bonus from @p from over the road tiles it covers.
+void spread_depot(world& w, entity_id from, lp_cover_map& out)
+{
+    for (const entity_id t : depot_cover_tiles(w, from))
+        out.road_bonus[t] += lp_depot_bonus_per_level;
 }
 
 centre_route_field& field_for(world& w, lp_route_cache& c, entity_id centre_tile,
@@ -178,8 +190,10 @@ lp_haul_quote cheaper_of(world& w, const lp_route_cache& c, const centre_route_f
 {
     const centre_route road = centre_route_from_field(w, f, tile, centre_route_pick::road);
     const centre_route hub  = centre_route_from_field(w, f, tile, centre_route_pick::hub);
-    const lp_haul_quote qr = lp_quote_route(c, road);
-    const lp_haul_quote qh = lp_quote_route(c, hub);
+    lp_haul_quote qr = lp_quote_route(c, road);
+    lp_haul_quote qh = lp_quote_route(c, hub);
+    qr.wades = qr.reachable && lp_route_wades(w, road);
+    qh.wades = qh.reachable && lp_route_wades(w, hub);
     if (!qh.reachable)
         return qr;
     if (!qr.reachable)
@@ -225,6 +239,60 @@ float lp_road_tile_factor(const lp_cover_map& c, entity_id tile)
     return 1.0f / (1.0f + sum);
 }
 
+std::vector<entity_id> lp_depot_cover_tiles(world& w, entity_id tile)
+{
+    return depot_cover_tiles(w, tile);
+}
+
+bool lp_route_wades(const world& w, const centre_route& r)
+{
+    for (const centre_route_leg& leg : r.legs)
+    {
+        if (leg.kind != centre_leg_kind::off_road)
+            continue;
+        for (const entity_id t : leg.tiles)
+            if (const auto it = w.tiles.find(t); it != w.tiles.end() && is_water(it->second.substrate))
+                return true;
+    }
+    return false;
+}
+
+const centre_route_field& lp_route_field(world& w, lp_route_cache& c, entity_id owner,
+                                         entity_id centre_tile)
+{
+    entity_id body = null_entity;
+    if (const auto it = w.tiles.find(centre_tile); it != w.tiles.end())
+        body = it->second.body;
+    return field_for(w, c, centre_tile, lp_refused_hubs(w, c, owner, body));
+}
+
+float lp_nominal_haul_weight(const world& w, const recipe_registry& reg, const building_component& b)
+{
+    if (b.type == building_type::extraction_site)
+    {
+        // Judged as `judged_batches` judges a processor: an unstaffed site at the staffing a
+        // placed one is authored with.
+        building_component j = b;
+        if (!(j.workforce_assigned > 0.0f))
+        {
+            j.workforce_assigned = 0.5f;
+            j.workforce_target   = 100;
+        }
+        const float units = extraction_nominal(w, reg, j, 1.0f);
+        return (std::isfinite(units) && units > 0.0f) ? units * lp_haul_weight(b.target_resource) : 0.0f;
+    }
+    if (b.type != building_type::processing_facility)
+        return 0.0f;
+    const recipe* rc = reg.get_recipe(b.recipe);
+    if (rc == nullptr)
+        return 0.0f;
+    const float batches = judged_batches(reg, b);
+    float weight = 0.0f;
+    for (std::size_t r = 0; r < resource_count; ++r)
+        weight += batches * (rc->outputs[r] + rc->inputs[r]) * lp_haul_weight(static_cast<resource_type>(r));
+    return (std::isfinite(weight) && weight > 0.0f) ? weight : 0.0f;
+}
+
 void lp_route_cache_prepare(world& w, const recipe_registry* reg, lp_route_cache& c)
 {
     if (c.ready)
@@ -266,6 +334,11 @@ const std::vector<entity_id>& lp_refused_hubs(world& w, lp_route_cache& c, entit
 
 lp_haul_quote lp_quote_route(const lp_route_cache& c, const centre_route& r)
 {
+    return lp_quote_route(c.cover, r);
+}
+
+lp_haul_quote lp_quote_route(const lp_cover_map& cover, const centre_route& r)
+{
     lp_haul_quote q;
     if (!r.reachable)
         return q;
@@ -287,8 +360,8 @@ lp_haul_quote lp_quote_route(const lp_route_cache& c, const centre_route& r)
                 float least = k_inf;
                 for (const entity_id t : leg.tiles)
                 {
-                    const auto it = c.cover.road_bonus.find(t);
-                    least = std::min(least, (it != c.cover.road_bonus.end()) ? it->second : 0.0f);
+                    const auto it = cover.road_bonus.find(t);
+                    least = std::min(least, (it != cover.road_bonus.end()) ? it->second : 0.0f);
                 }
                 if (!std::isfinite(least))
                     least = 0.0f;
@@ -302,10 +375,10 @@ lp_haul_quote lp_quote_route(const lp_route_cache& c, const centre_route& r)
                 break;
             case centre_leg_kind::rail:
             {
-                const auto a = c.cover.station_levels.find(leg.hub_from);
-                const auto b = c.cover.station_levels.find(leg.hub_to);
-                const int la = (a != c.cover.station_levels.end()) ? a->second : 0;
-                const int lb = (b != c.cover.station_levels.end()) ? b->second : 0;
+                const auto a = cover.station_levels.find(leg.hub_from);
+                const auto b = cover.station_levels.find(leg.hub_to);
+                const int la = (a != cover.station_levels.end()) ? a->second : 0;
+                const int lb = (b != cover.station_levels.end()) ? b->second : 0;
                 factor = 1.0f / (1.0f + lp_station_bonus_per_level * static_cast<float>(std::min(la, lb)));
                 break;
             }

@@ -266,9 +266,16 @@ convoy_leg price_trade_leg(world& w, const recipe_registry& reg,
 /// BL-1185's placement asks this same call, so placement and shipping cannot disagree.
 /// BL-1505: @p party, when named, reads the lane as that nation at war may fly it
 /// (`lane_party`). Null is a market's own leg, which no front binds.
+///
+/// BL-1843 (LOGISTICS.md § Logistic Points): the route decides viability, travel time and
+/// the hubs; the leg's COST is the Logistic Point bill per unit of HAUL WEIGHT on the
+/// centre-to-centre route (`lp_quote_trade`, @p party's enemies' hubs refused), times
+/// @p qty - so a caller pricing a good multiplies by its `lp_haul_weight`. Not viable when
+/// the bill has no route. @p lp_cache: a caller pricing many legs hands its route cache.
 convoy_leg price_market_leg(world& w, const recipe_registry& reg,
                             const logistics_nodes& nodes, entity_id src_market,
-                            entity_id dest_market, float qty, entity_id party = null_entity);
+                            entity_id dest_market, float qty, entity_id party = null_entity,
+                            lp_route_cache* lp_cache = nullptr);
 
 /// BL-1505: is the warring front the reason @p owner has no lane between these two markets
 /// of one body? The surfaced reason (SUPPLY.md): a lane a neutral could fly and it cannot.
