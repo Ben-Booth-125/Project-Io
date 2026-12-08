@@ -97,27 +97,9 @@ namespace ui {
 
 namespace {
 
-// Builds the "Input cost" segment's tooltip suffix: the recipe's non-zero
-// input resources, NAMES ONLY (2026-08-15, folding the former standalone
-// Inputs chart into the expenses hover — Ben's call was names, not
-// quantities, since the segment already shows the aggregate credit figure).
-// Read by the expenses hover (draw_building_profit); @p ri may be null (extraction
-// sites have no recipe), in which case the tooltip is just the plain cost.
-std::string input_basket_names(const recipe* ri)
-{
-    if (ri == nullptr)
-        return {};
-    std::string names;
-    for (std::size_t in = 0; in < resource_count; ++in)
-    {
-        if (ri->inputs[in] <= 0.0f)
-            continue;
-        if (!names.empty())
-            names += ", ";
-        names += resource_name(static_cast<resource_type>(in));
-    }
-    return names;
-}
+// The Market ledger's price history, handed in each frame (`set_selection_market_history`):
+// the market card's graphs and the building card's good rows read it.
+const market_plot_history* g_market_history = nullptr;
 
 // --- Analog construction status (BL-095 task E) ------------------------------
 // The mirror of `run_construction`'s rate — `ui::read_construction` and its status
@@ -472,76 +454,210 @@ province_build_table province_builds(const world& w, entity_id tile_id)
 // (the pooled market resists exact per-building attribution — building_profit.hpp).
 //
 // @p net_out / @p exp_out (optional): the two figures as drawn, for the verify readout.
+void draw_haul_formula_tooltip(world& w, const recipe_registry& reg, entity_id id); // BL-1852, below
+
 void draw_building_profit(const world& w, const recipe_registry& reg,
                           const economy_report& report, entity_id id,
-                          std::string* net_out, std::string* exp_out)
+                          std::string* net_out, std::string* exp_out, ui_state* ui)
 {
-    const building_profit p = estimate_building_reading(w, reg, report, id);
-    if (!p.has_data)
+    // BL-1852 (SELECTION.md § The building element's layout, Ben 2026-12-08): THE MONEY
+    // COLUMN, a table. Net / building over Net, each coloured by sign; then one row per
+    // good - each output, then each input - with its glyph and name, the month's
+    // quantity, the unit price and the total; then wages, maintenance and haul. A good
+    // row's hover is that good's row of the Market ledger's Goods table, and a press on
+    // it opens the ledger there. Every figure is per month (one economy tick is a month)
+    // and the whole stack's. The Haul row's hover is the bill's formula with this
+    // building's own terms and its route (`draw_haul_formula_tooltip`).
+    //
+    // THE WHOLE STACK (Ben, 2026-12-08): every figure is the total across the buildings of
+    // this stack - one building's reading understated a stack of several - with "Net /
+    // building" over "Net" the one per-building figure. Each member's reading is its own
+    // (`estimate_building_reading`), summed. A processing building's stack is its PRODUCT's
+    // (one building per product): every processor on a tile shares one building_type, so the
+    // type-keyed stack would sum a Food Processor with the tile's other products.
+    std::vector<entity_id> members;
+    const auto sb = w.buildings.find(id);
+    if (sb != w.buildings.end())
     {
+        const building_component& bb = sb->second;
+        const recipe*             rc = bb.type == building_type::processing_facility ? reg.get_recipe(bb.recipe) : nullptr;
+        if (rc != nullptr)
+            members = product_stack_members(w, reg, bb.tile, rc->group);
+        else if (bb.type != building_type::processing_facility)
+            members = placement_rules::stack_members(w, bb.tile, bb.type, bb.target_resource);
+    }
+    if (std::find(members.begin(), members.end(), id) == members.end())
+        members = {id};
+    building_profit p;
+    float made_sum = 0.0f; // the stack's summed output this month
+    for (const entity_id m : members)
+    {
+        const building_profit mp = estimate_building_reading(w, reg, report, m);
+        if (!mp.has_data)
+            continue;
+        p.has_data     = true;
+        p.revenue     += mp.revenue;
+        p.input_cost  += mp.input_cost;
+        p.maintenance += mp.maintenance;
+        p.wages       += mp.wages;
+        p.haul        += mp.haul;
+        if (const auto rit = report.building_row.find(m);
+            rit != report.building_row.end() && rit->second < report.buildings.size())
+            made_sum += report.buildings[rit->second].output_quantity;
+    }
+    const int n_members = static_cast<int>(members.size());
+    if (!p.has_data || sb == w.buildings.end())
+    {
+        ImGui::PushTextWrapPos(0.0f);
         ImGui::TextDisabled("Run an economy month to estimate.");
+        ImGui::PopTextWrapPos();
         return;
     }
+    const building_component& bb = sb->second;
 
-    const ImGuiStyle& style  = ImGui::GetStyle();
-    const float       box_w  = ImGui::GetContentRegionAvail().x;
-    const float       line_h = ImGui::GetTextLineHeight();
-    // The row is two text lines tall: the chart matches the two figures beside it.
-    const float       row_h  = line_h * 2.0f + style.ItemSpacing.y;
-    const float       net    = p.net();
-    const float       exp    = p.input_cost + p.maintenance + p.wages;
-
+    const float       net   = p.net();
+    const float       exp   = p.input_cost + p.maintenance + p.wages + p.haul;
     const std::string net_s = fmt::rate(net, "mo");
     const std::string exp_s = fmt::credits(exp) + " / mo";
-    const float fig_w  = std::max(ImGui::CalcTextSize(net_s.c_str()).x,
-                                  ImGui::CalcTextSize(("Exp " + exp_s).c_str()).x);
-    const float chart_w = std::max(ui::px(40.0f), box_w - fig_w - style.ItemSpacing.x);
+    // A figure under 10 cr keeps two decimals: a 0.22 cr haul must not read as nothing.
+    const auto cost = [](float v) {
+        if (std::fabs(v) >= 10.0f)
+            return fmt::credits(v);
+        char buf[32];
+        std::snprintf(buf, sizeof buf, "Cr %.2f", static_cast<double>(v));
+        return std::string(buf);
+    };
 
-    // No per-building profit HISTORY is tracked (the pooled market attribution
-    // problem means nothing to reconstruct a past series from), so this is the
-    // honest placeholder (NR-249): a smooth deterministic series anchored to the
-    // live net estimate, 6 points for "6 months".
-    constexpr int N = 6;
-    float         series[N];
-    for (int i = 0; i < N; ++i)
+    // THE GOOD ROWS, from the same figures the reading is valued at (`estimate_building_profit`:
+    // the stack's reported output split by the recipe, at the posted price of the market the
+    // tile clears in; an input its shelf holds none of was bought at the import price, 1.5x
+    // the quantity).
+    const entity_id mid = market_for_tile(w, bb.tile);
+    const auto      mit = w.markets.find(mid);
+    const auto price_of = [&](std::size_t r) {
+        if (mit == w.markets.end())
+            return 0.0f;
+        return mit->second.price[r] > 0.0f ? mit->second.price[r] : mit->second.base_price[r];
+    };
+    struct good_row { resource_type r; float qty; float unit; bool input; bool imported; };
+    std::vector<good_row> goods;
+    if (bb.type == building_type::extraction_site)
+        goods.push_back({bb.target_resource, made_sum, price_of(static_cast<std::size_t>(bb.target_resource)), false, false});
+    else if (const recipe* rec = reg.get_recipe(bb.recipe); rec != nullptr && bb.type == building_type::processing_facility)
     {
-        const float t   = static_cast<float>(i) / (N - 1);
-        const float dip = -0.15f * std::fabs(net) * std::sin(t * 3.14159265f * 1.4f);
-        series[i]       = net + dip;
+        float total = 0.0f;
+        for (const float o : rec->outputs)
+            total += o;
+        const float runs = total > 0.0f ? made_sum / total : 0.0f;
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (rec->outputs[r] > 0.0f)
+                goods.push_back({static_cast<resource_type>(r), rec->outputs[r] * runs, price_of(r), false, false});
+        const price_band_params& band = reg.price_band();
+        for (std::size_t r = 0; r < resource_count; ++r)
+        {
+            if (rec->inputs[r] <= 0.0f)
+                continue;
+            const bool imp = mit != w.markets.end() && shelf_imports(mit->second, r);
+            const float unit = imp ? import_price(mit->second, r, band.reservation_mult, band.ceil_mult) * k_import_quantity_mult
+                                   : price_of(r);
+            goods.push_back({static_cast<resource_type>(r), rec->inputs[r] * runs, unit, true, imp});
+        }
     }
-    ImGui::PlotLines("##net_profit", series, N, 0, "Net, 6 mo.", FLT_MAX, FLT_MAX, {chart_w, row_h});
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Net over the last six months - a placeholder curve through\n"
-                          "the live estimate; no per-building history is recorded yet.");
-    ImGui::SameLine();
 
-    ImGui::BeginGroup();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ui::value_colour(static_cast<double>(net))),
-                       "%s", net_s.c_str());
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Net profit per month: revenue %s less expenses %s.",
+    constexpr ImGuiTableFlags tf = ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings
+                                 | ImGuiTableFlags_RowBg;
+    if (!ImGui::BeginTable("##building_money", 4, tf))
+        return;
+    const float em = ImGui::GetFontSize();
+    ImGui::TableSetupColumn("Good", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Qty", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("Price", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("Total", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+    for (int ci = 0; ci < 4; ++ci)
+    {
+        ImGui::TableSetColumnIndex(ci);
+        ImGui::TextDisabled("%s", ImGui::TableGetColumnName(ci));
+    }
+    // A figure right-aligned in its cell.
+    const auto right = [](const std::string& t, ImU32 col) {
+        const float cw = ImGui::GetContentRegionAvail().x;
+        const float tw = ImGui::CalcTextSize(t.c_str()).x;
+        if (cw > tw)
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + cw - tw);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col), "%s", t.c_str());
+    };
+    const ImU32 plain = ImGui::GetColorU32(ImGuiCol_Text);
+    const ImU32 mute  = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    // A label row: the label in the Good column, its figure in Total. Returns hovered.
+    const auto label_row = [&](const char* label, const std::string& fig, ImU32 col) {
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::TextDisabled("%s", label);
+        const bool on_label = ImGui::IsItemHovered();
+        ImGui::TableSetColumnIndex(3);
+        right(fig, col);
+        return on_label || ImGui::IsItemHovered();
+    };
+
+    {
+        const float per = net / static_cast<float>(std::max(1, n_members));
+        if (label_row("Net / building", fmt::rate(per, "mo"), ui::value_colour(static_cast<double>(per))))
+            ImGui::SetTooltip("The stack's net per month shared across its %d building%s.",
+                              n_members, n_members == 1 ? "" : "s");
+    }
+    if (label_row("Net", net_s, ui::value_colour(static_cast<double>(net))))
+        ImGui::SetTooltip("Net profit per month across the %d building%s here: revenue %s less expenses %s.",
+                          n_members, n_members == 1 ? "" : "s",
                           fmt::credits(p.revenue).c_str(), fmt::credits(exp).c_str());
-    ImGui::TextDisabled("Exp %s", exp_s.c_str());
-    if (ImGui::IsItemHovered())
+
+    for (const good_row& g : goods)
     {
-        // The input basket's NAMES ride on the input-cost line (Ben, 2026-08-15:
-        // names, not quantities). Extraction sites have no recipe.
-        const recipe* ri = nullptr;
-        if (const auto bit = w.buildings.find(id);
-            bit != w.buildings.end() && bit->second.type == building_type::processing_facility)
-            ri = reg.get_recipe(bit->second.recipe);
-        const std::string names = input_basket_names(ri);
-        ImGui::BeginTooltip();
-        ImGui::TextUnformatted("Expenses per month");
-        ImGui::Separator();
-        ImGui::Text("Input cost   %s", fmt::credits(p.input_cost).c_str());
-        if (!names.empty())
-            ImGui::TextDisabled("  Inputs: %s", names.c_str());
-        ImGui::Text("Maintenance  %s", fmt::credits(p.maintenance).c_str());
-        ImGui::Text("Wages        %s", fmt::credits(p.wages).c_str());
-        ImGui::EndTooltip();
+        ImGui::TableNextRow();
+        ImGui::PushID(static_cast<int>(g.r) * 2 + (g.input ? 1 : 0));
+        ImGui::TableSetColumnIndex(0);
+        const ImVec2 c0 = ImGui::GetCursorScreenPos();
+        // The whole row is the door: a selectable spanning the columns, drawn first.
+        const bool pressed = ImGui::Selectable("##good_row", false,
+            ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap, {0.0f, em});
+        const bool hovered = ImGui::IsItemHovered();
+        ImGui::SetCursorScreenPos(c0);
+        const float box = em;
+        icons::item(ImGui::GetWindowDrawList(), {c0.x + box * 0.5f, c0.y + box * 0.5f}, box * 0.5f, g.r);
+        ImGui::Dummy({box, box});
+        ImGui::SameLine();
+        const resource_presentation& rp = presentation_of(g.r);
+        fit_text(text_box::table_cell, "selection.building.good", rp.name,
+                 std::max(ui::px(16.0f), ImGui::GetContentRegionAvail().x));
+        char buf[48];
+        ImGui::TableSetColumnIndex(1);
+        std::snprintf(buf, sizeof buf, "%.1f", static_cast<double>(g.qty));
+        right(buf, mute);
+        ImGui::TableSetColumnIndex(2);
+        std::snprintf(buf, sizeof buf, "%.2f%s", static_cast<double>(g.unit), g.imported ? "*" : "");
+        right(buf, mute);
+        ImGui::TableSetColumnIndex(3);
+        right(cost(g.input ? -g.qty * g.unit : g.qty * g.unit), plain);
+        if (hovered)
+        {
+            ImGui::BeginTooltip();
+            ImGui::TextDisabled("%s, %s this month%s", g.input ? "Input" : "Output",
+                                g.input ? "bought" : "sold",
+                                g.imported ? " - none on the shelf, so imported at the ceiling price, 1.5x the quantity" : "");
+            if (mit != w.markets.end())
+                draw_market_good_row_card(w, mid, g.r, g_market_history);
+            ImGui::TextDisabled("Press to open the Market ledger at this good.");
+            ImGui::EndTooltip();
+        }
+        if (pressed && ui != nullptr && mit != w.markets.end())
+            open_market_ledger_at_good(*ui, mid, g.r);
+        ImGui::PopID();
     }
-    ImGui::EndGroup();
+    label_row("Wages", cost(-p.wages), plain);
+    label_row("Maintenance", cost(-p.maintenance), plain);
+    if (label_row("Haul", cost(-p.haul), plain))
+        draw_haul_formula_tooltip(const_cast<world&>(w), reg, id);
+    ImGui::EndTable();
 
     if (net_out) *net_out = net_s;
     if (exp_out) *exp_out = exp_s;
@@ -1414,56 +1530,49 @@ static std::string draw_building_status_line(const world& w, const recipe_regist
     return line;
 }
 
-// BL-1843 (LP cost model; LOGISTICS.md § Rules a cut keeps, 6: "Surfaced"): THE HAUL BILL
-// on the building card, under its status line. A producing building's bill this tick in
-// credits - planned at its run and charged on what ran, read off the tick's own row
-// (`report.logistic_points.buildings`) - then its route to its market centre as the bill
-// prices it (road / rail / port, the effective distance, what the weakest link leaves).
-// An idle cause is the status line's (classify_building_running reads the same row); the
-// route line under it says why there is no route. Drawn only where the viewer may read the
-// building's internals. Returns the lines as drawn ("" when none) for the verify readout.
-static std::string draw_building_haul_line(world& w, const recipe_registry& reg,
-                                           const economy_report& report, entity_id id)
+// BL-1852 (SELECTION.md § The building element's layout, Ben 2026-12-08: "formula and route
+// only"): the Haul line's hover. The bill's formula (LOGISTICS.md § Logistic Points) with
+// this building's own terms filled in - the loading, the rate, the effective distance and
+// the weakest link's factor - then the route in one line. No per-good cargo, no depot hint.
+// The per-weight figure is the economy's own quote (`haul_route_for`), never recomputed.
+void draw_haul_formula_tooltip(world& w, const recipe_registry& reg, entity_id id)
 {
     const auto bit = w.buildings.find(id);
     if (bit == w.buildings.end())
-        return {};
+        return;
     const building_component& b = bit->second;
-    if (b.ticks_remaining > 0
-        || (b.type != building_type::extraction_site && b.type != building_type::processing_facility))
-        return {};
     const auto tit = w.tiles.find(b.tile);
     if (tit == w.tiles.end())
-        return {};
-    char head[96];
-    const lp_building_row* row = lp_bill_row(report.logistic_points, id);
-    if (report.logistic_points.buildings.empty())
-        std::snprintf(head, sizeof head, "Haul bill: not drawn yet");
-    else if (row == nullptr)
-        std::snprintf(head, sizeof head, "No haul bill this tick: not producing");
-    else if (lp_bill_status_of(*row) == lp_bill_status::paid)
-        std::snprintf(head, sizeof head, "Haul bill %.2f cr, charged %.2f", static_cast<double>(row->need),
-                      static_cast<double>(row->granted));
-    else if (lp_bill_status_of(*row) == lp_bill_status::unpaid)
-        std::snprintf(head, sizeof head, "Haul bill %.2f cr: unpaid", static_cast<double>(row->need));
-    else
-        std::snprintf(head, sizeof head, "No haul bill: no route");
-    const entity_id owner = row != nullptr ? row->owner : null_entity;
-    const auto nit = w.tile_to_nation.find(b.tile);
-    const entity_id who = owner != null_entity ? owner
-                        : (nit != w.tile_to_nation.end() ? nit->second : null_entity);
+        return;
+    entity_id who = null_entity;
+    if (const auto nit = w.tile_to_nation.find(b.tile); nit != w.tile_to_nation.end())
+        who = nit->second;
     const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, b.type, b.target_resource);
-    const std::string route = haul_route_text(haul_route_for(w, &reg, who, b.tile, rig));
-    const bool bad = row != nullptr && lp_bill_status_of(*row) != lp_bill_status::paid;
-    ImGui::PushTextWrapPos(0.0f);
-    if (bad)
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative), "%s", head);
+    const haul_route_view r = haul_route_for(w, &reg, who, b.tile, rig);
+    ImGui::BeginTooltip();
+    ImGui::TextUnformatted("Haul bill per month");
+    ImGui::Separator();
+    ImGui::TextDisabled("quantity x haul weight x (loading + rate x distance x factor)");
+    if (!r.reachable)
+        ImGui::TextUnformatted(r.no_port ? "No own port in reach: nothing can be hauled."
+                                         : "No route to its market: nothing can be hauled.");
+    else if (r.at_centre)
+        ImGui::Text("Per unit of weight: loading %.2f, no distance = %.2f cr",
+                    static_cast<double>(lp_bill_loading), static_cast<double>(r.per_weight));
     else
-        ImGui::TextUnformatted(head);
-    ImGui::TextDisabled("%s", route.c_str());
-    ImGui::PopTextWrapPos();
-    return std::string(head) + "\n" + route;
+    {
+        ImGui::Text("Loading %.2f + rate %.2f x distance %.0f x factor %.0f%%",
+                    static_cast<double>(lp_bill_loading), static_cast<double>(lp_bill_rate),
+                    static_cast<double>(r.distance), static_cast<double>(std::lround(r.weakest * 100.0f)));
+        if (r.mode != 0)
+            ImGui::TextDisabled("plus the %s's transfer at each hub", haul_mode_word(r.mode));
+        ImGui::Text("= %.3f cr per unit of haul weight", static_cast<double>(r.per_weight));
+    }
+    ImGui::Separator();
+    ImGui::TextDisabled("%s", haul_route_text(r).c_str());
+    ImGui::EndTooltip();
 }
+
 
 // The WORKFORCE ROW, read-only (BL-1322; SELECTION.md § The building element's
 // layout; PRODUCTION.md § Workforce target and the auto-solver, Ben 2026-10-13).
@@ -2422,8 +2531,11 @@ void draw_building_actions(world& w, const recipe_registry& reg, ui_state& ui, e
 
     ImGui::BeginChild("##building_actions", {right_w, total_h}, false,
                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar);
-    const float  bw  = (right_w - spacing) / 2.0f;
-    const float  bh  = (total_h - 2.0f * spacing) / 3.0f;
+    // BL-1852: ONE column of three cells (Mothball, Dismantle, Open in ledger) - the slim
+    // rail. The grid's reserved cells are dropped, not drawn.
+    (void)spacing;
+    const float  bw  = right_w;
+    const float  bh  = (total_h - 2.0f * style.ItemSpacing.y) / 3.0f;
     const ImVec2 bsz = {bw, bh};
 
     // Deliberately NOT lifted by spectator god view (BL-408): god view
@@ -2449,7 +2561,6 @@ void draw_building_actions(world& w, const recipe_registry& reg, ui_state& ui, e
             invalidate_logistics_caches(w); // a (un)decommissioned port/hub (un)anchors supply
         }
     }
-    ImGui::SameLine();
 
     // Dismantle — permanent, confirm popup, deferred through pending_demolish
     // (erasing from w.buildings mid-draw would dangle `building`).
@@ -2476,18 +2587,12 @@ void draw_building_actions(world& w, const recipe_registry& reg, ui_state& ui, e
         ImGui::EndPopup();
     }
 
-    // Mothball's column one row down was Auto (workforce autosolve). BL-1322
-    // (Ben, 2026-10-13): the game sets the player's workforce with no opt-out,
-    // so Auto retired with the slider and its cell is Reserved.
-    tile_icon_button("##bld_reserved2", bsz, /*enabled=*/false, "Reserved", glyph_reserved);
-    ImGui::SameLine();
-
     // Open in ledger — opens the Construction ledger's Buildings view AIMED at
     // this building (its type group expanded, the building selected), so the
     // levers that left the centre (Method, Workforce) are on screen in one press.
     // A DOOR, not a toggle: its active state is not visible here. ABSENT on a
     // rival's card — the Buildings view is the player's estate — and its cell
-    // falls back to Reserved so the grid keeps its shape.
+    // falls back to Reserved so the rail keeps its three cells.
     if (owned)
     {
         const ImVec2 p_open = ImGui::GetCursorScreenPos();
@@ -2510,10 +2615,6 @@ void draw_building_actions(world& w, const recipe_registry& reg, ui_state& ui, e
         ui.construction_ui.open_ledger_y = -1.0f;
         tile_icon_button("##bld_reserved3", bsz, /*enabled=*/false, "Reserved", glyph_reserved);
     }
-
-    tile_icon_button("##bld_reserved4", bsz, /*enabled=*/false, "Reserved", glyph_reserved);
-    ImGui::SameLine();
-    tile_icon_button("##bld_reserved5", bsz, /*enabled=*/false, "Reserved", glyph_reserved);
 
     ImGui::EndChild();
 }
@@ -3689,13 +3790,15 @@ void draw_building_recipe_rows(const world& w, const recipe_registry& reg, const
 }
 
 /// THE METHOD CONTROL (Ben, 2026-11-11; PRODUCTION.md § One building per product;
-/// SELECTION.md § A selected building): the one control the card carries. The stack
-/// runs one method; each legal step from it - a variant, or its upgrade - is one
-/// press, labelled with what it is and what it costs the whole stack. The press is
-/// the ledger grid's own (`method_grid_press`, try_switch_recipe for the player), so
-/// the two surfaces cannot disagree; a refusal is said beneath. Nothing is drawn for
-/// a building with only its one method.
-void draw_card_method_steps(world& w, const recipe_registry& reg, ui_state& ui, entity_id bid)
+/// SELECTION.md § A selected building): the one control the card carries - since Ben,
+/// 2026-12-08, a DROPDOWN above the status line. Its face is the method the stack runs;
+/// its list holds that method and each legal step from it - a variant, or its upgrade -
+/// labelled with what it is and what it costs the whole stack. Choosing a step is the
+/// ledger grid's own press (`method_grid_press`, try_switch_recipe for the player), so the
+/// two surfaces cannot disagree; a refusal is said beneath. With no step to take the
+/// dropdown is drawn closed, its hover saying why.
+void draw_card_method_steps(world& w, const recipe_registry& reg, ui_state& ui, entity_id bid,
+                            const std::string& method)
 {
     ui.tile_card.method_steps.clear();
     const auto bit = w.buildings.find(bid);
@@ -3705,7 +3808,8 @@ void draw_card_method_steps(world& w, const recipe_registry& reg, ui_state& ui, 
     const std::vector<int> cands = method_grid_candidates(w, reg, b);
     // Locked while ANY member of the stack is retooling, as the seam refuses it.
     const bool locked = stack_switch_cooldown(w, reg, b) > 0;
-    bool any = false;
+    struct step { std::uint16_t to; method_step_offer offer; };
+    std::vector<step> steps;
     for (const int idx : cands)
     {
         const recipe&       ri = reg.play_recipe_at(b.type, idx);
@@ -3715,23 +3819,33 @@ void draw_card_method_steps(world& w, const recipe_registry& reg, ui_state& ui, 
         const method_step_offer offer = method_step_offer_for(w, reg, bid, to);
         if (offer.kind == method_step::none)
             continue;
-        any = true;
-        ImGui::PushID(static_cast<int>(to));
-        ImGui::BeginDisabled(locked);
-        const std::string text = offer.label;
-        if (ImGui::SmallButton(text.c_str()))
-            method_grid_press(w, reg, bid, to);
-        ImGui::EndDisabled();
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("%s", locked
-                ? "Retooling: the stack changed method last month."
-                : offer.kind == method_step::upgrade
+        steps.push_back({to, offer});
+        ui.tile_card.method_steps.push_back(offer.label);
+    }
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::BeginDisabled(locked || steps.empty());
+    if (ImGui::BeginCombo("##card_method", method.c_str()))
+    {
+        ImGui::Selectable(method.c_str(), true);
+        for (const step& st : steps)
+        {
+            ImGui::PushID(static_cast<int>(st.to));
+            if (ImGui::Selectable(st.offer.label.c_str(), false))
+                method_grid_press(w, reg, bid, st.to);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", st.offer.kind == method_step::upgrade
                     ? "The deeper method: paid in place, kept on this tile and stack, and it does not go back."
                     : "Another way to make the same product from different raws. It switches back at the same cost.");
-        ui.tile_card.method_steps.push_back(text);
-        ImGui::PopID();
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
     }
-    if (any)
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", locked          ? "Retooling: the stack changed method last month."
+                                : steps.empty() ? "This building has only the one method."
+                                                : "The method this stack runs. Choose another to switch or upgrade.");
+    if (!steps.empty())
         if (const char* why = method_grid_status(bid); why[0] != '\0')
             ImGui::TextDisabled("%s", why);
 }
@@ -3952,49 +4066,59 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
         return; // still building: the header and this one row are the card
     }
 
-    if (open)
+    ui.tile_card.expanded_player = mine;
+    // A closed rival: owner and the explicit `private` row. The short-circuit is the
+    // guarantee: nothing below is reached for a closed rival card, so a section added to
+    // the player's card cannot leak onto a rival's by forgetting a guard.
+    if (!open)
+    {
+        ui.tile_card.status = draw_building_status_line(w, reg, report, bid, open);
+        draw_rival_building_summary(w, reg, bid, god);
+        return;
+    }
+
+    // BL-1852 (SELECTION.md § The building element's layout, Ben 2026-12-08): TWO
+    // COLUMNS under the header - Production (the narrower) and Money, the per-good table
+    // - each answering one question. The Route column retired the same day: the route
+    // rides on the Haul row's hover.
+    constexpr ImGuiTableFlags cols = ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp
+                                   | ImGuiTableFlags_NoSavedSettings;
+    if (!ImGui::BeginTable("##building_card_cols", 2, cols))
+        return;
+    ImGui::TableSetupColumn("##production", ImGuiTableColumnFlags_WidthStretch, 0.85f);
+    ImGui::TableSetupColumn("##money", ImGuiTableColumnFlags_WidthStretch, 1.4f);
+    ImGui::TableNextRow();
+
+    // ── Production: what does it make, and is it running? ──
+    ImGui::TableSetColumnIndex(0);
     {
         std::string       market;
         const std::string method = building_method_line(w, reg, report, bid, b, &market);
-        fit_text(text_box::table_cell, "selection.building.method", method.c_str(),
-                 std::max(ui::px(24.0f), ImGui::GetContentRegionAvail().x));
-        if (!market.empty() && ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s\nFor the %s market.", method.c_str(), market.c_str());
+        // The method control: the player's own processing stack (Ben, 2026-11-11), a
+        // dropdown above the status line (Ben, 2026-12-08). Any other building names its
+        // method as text.
+        if (mine && b.type == building_type::processing_facility)
+            draw_card_method_steps(w, reg, ui, bid, method);
+        else
+        {
+            fit_text(text_box::table_cell, "selection.building.method", method.c_str(),
+                     std::max(ui::px(24.0f), ImGui::GetContentRegionAvail().x));
+            if (!market.empty() && ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s\nFor the %s market.", method.c_str(), market.c_str());
+        }
         ui.tile_card.method = method;
     }
-    ui.tile_card.expanded_player = mine;
     ui.tile_card.status = draw_building_status_line(w, reg, report, bid, open);
-    if (open)
-        ui.tile_card.haul = draw_building_haul_line(w, reg, report, bid);
-
-    // A rival: owner and the explicit `private` row (or, under god view, the
-    // real rows). The short-circuit is the guarantee: nothing below this branch
-    // is reached for a closed rival card, so a section added to the player's
-    // card cannot leak onto a rival's by forgetting a guard.
     if (!mine)
-    {
-        draw_rival_building_summary(w, reg, bid, god);
-        if (!god)
-            return;
-    }
-    // ── The method control: the player's own processing stack (Ben, 2026-11-11) ──
-    if (mine && b.type == building_type::processing_facility)
-        draw_card_method_steps(w, reg, ui, bid);
-    // ── The profit row ── (with data: a fresh campaign has the settle's)
-    if (const building_profit p = estimate_building_reading(w, reg, report, bid); p.has_data)
-    {
-        ui.tile_card.charts = true;
-        ImGui::Spacing();
-        draw_building_profit(w, reg, report, bid, &ui.tile_card.net, &ui.tile_card.expenses);
-    }
-
-    // ── The recipe rows, then the workforce row: the player's own building only ──
-    // (BL-1322: the game sets the workforce; god view grants sight of a rival's profit
-    // row above, and nothing here was ever a rival's.)
+        draw_rival_building_summary(w, reg, bid, god); // god view: the rival's rows
+    // The recipe rows, then the workforce row: the player's own building only
+    // (BL-1322: the game sets the workforce).
     if (mine)
     {
         ImGui::Spacing();
         draw_building_recipe_rows(w, reg, report, ui, bid, b);
+        // The workforce sits a little below the recipe rows (Ben, 2026-12-08).
+        ImGui::Dummy({0.0f, ImGui::GetTextLineHeight() * 0.6f});
         ImGui::TextDisabled("Workforce");
         ImGui::SameLine();
         ui.tile_card.workforce = draw_workforce_bar(b);
@@ -4003,8 +4127,15 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
         if (b.type == building_type::missile_silo)
             draw_missile_section(w, reg, ui, bid);
     }
-}
 
+    // ── Money: does it pay? ── (with data: a fresh campaign has the settle's)
+    ImGui::TableSetColumnIndex(1);
+    if (const building_profit p = estimate_building_reading(w, reg, report, bid); p.has_data)
+        ui.tile_card.charts = true;
+    draw_building_profit(w, reg, report, bid, &ui.tile_card.net, &ui.tile_card.expenses, &ui);
+
+    ImGui::EndTable();
+}
 
 } // namespace
 
@@ -5539,8 +5670,17 @@ void draw_tile_selection(world& w, const recipe_registry& reg, const economy_rep
     const float left_w   = 0.0f;
     const float third    = std::max(ui::px(120.0f), std::floor((avail - 2.0f * spacing) / 3.0f));
     const float prov_w   = third;
-    const float tile_w   = third;
-    const float right_w  = std::max(ui::px(120.0f), avail - prov_w - tile_w - 2.0f * spacing);
+    // BL-1852 (SELECTION.md § The building element's layout, Ben 2026-12-08): an expanded
+    // building's actions are a SLIM RAIL of three square-ish cells, and its card takes the
+    // width the 2x3 grid held.
+    const float rail_w   = std::clamp(std::floor((total_h - 2.0f * style.ItemSpacing.y) / 3.0f),
+                                      ui::px(40.0f), ui::px(84.0f));
+    const float tile_w   = expanded != null_entity
+                               ? std::max(ui::px(120.0f), avail - prov_w - rail_w - 2.0f * spacing)
+                               : third;
+    const float right_w  = expanded != null_entity
+                               ? rail_w
+                               : std::max(ui::px(120.0f), avail - prov_w - tile_w - 2.0f * spacing);
 
     ui.tile_card.drawn    = true;
     ui.tile_card.tile     = tile_id;
@@ -5913,8 +6053,6 @@ bool draw_front_selection(const world& w, ui_state& ui)
 // gates the goods (an unknown body's market shows none).
 
 namespace {
-
-const market_plot_history* g_market_history = nullptr;
 
 struct market_catchment
 {

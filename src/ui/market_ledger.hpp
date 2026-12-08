@@ -45,6 +45,18 @@ void draw_market_ledger(world& w,
                         const market_plot_history& history,
                         bool& open);
 
+/// BL-1852 (SELECTION.md § The building element's layout): one good's row of the
+/// Goods table at @p market, drawn as a card - the building card's good rows show it
+/// on hover. Glyph, name, Shelf, Price, Body, v.Base and the 2 yr line, as the ledger
+/// draws them. Draws into the current window (a tooltip's).
+void draw_market_good_row_card(const world& w, entity_id market, resource_type good,
+                               const market_plot_history* history);
+
+/// The door to that row: opens the Market ledger on its Goods table, aimed at
+/// @p market and @p good (washed and scrolled into view). A toggle: pressed while
+/// the ledger already stands aimed at this market and good, it closes the ledger.
+void open_market_ledger_at_good(ui_state& s, entity_id market, resource_type good);
+
 /// One row of the Goods table AS DRAWN (BL-686). Recorded by `draw_goods_tab`
 /// each frame and read by the verify layer.
 ///

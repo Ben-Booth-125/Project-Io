@@ -847,7 +847,7 @@
    ],
    "author": "Ben (building card form, 2026-12-08); filed by Claude",
    "category": "UI",
-   "status": "designed",
+   "status": "complete",
    "priority": "B",
    "authority_doc": "docs/ui/SELECTION.md",
    "id": "BL-1852",
@@ -860,7 +860,7 @@
     "src/core/verify_api.cpp",
     "scripts/verify/building_recipe_rows.lua"
    ],
-   "design": "Ben, 2026-12-08 (building card form: layout B, haul tooltip 'formula and route only', no depot hint): SELECTION.md § The building element's layout carries the design. WORK: (1) a selected building's action grid becomes a one-column rail of three cells (Mothball, Dismantle, Open in ledger; a rival's third cell reserved); the card takes the freed width. (2) the card lays out three columns: Production (header, method and presses, status, recipe rows, workforce), Money (net per month, the 6-month line, expenses per month one line each: inputs, wages, maintenance, haul), Route (market, road/rail/port, effective distance, weakest link's factor; the loss colour for no route or unpaid). (3) the Haul line's hover gives the bill formula with this building's loading, rate, distance and factor, then the route; no per-good cargo, no depot hint. Every money figure per month (one economy tick is a month). VERIFY: the card fits with no scroll (card_scroll_max 0) at 1720 and 1920 wide; building_recipe_rows.lua and building_profit.lua still pass; a rival card shows only header, owner and private; a live click on the three rail presses and the Haul hover."
+   "design": "Ben, 2026-12-08 (building card form: layout B, haul tooltip 'formula and route only', no depot hint): SELECTION.md § The building element's layout carries the design. WORK: (1) a selected building's action grid becomes a one-column rail of three cells (Mothball, Dismantle, Open in ledger; a rival's third cell reserved); the card takes the freed width. (2) the card lays out three columns: Production (header, method and presses, status, recipe rows, workforce), Money (net per month, the 6-month line, expenses per month one line each: inputs, wages, maintenance, haul), Route (market, road/rail/port, effective distance, weakest link's factor; the loss colour for no route or unpaid). (3) the Haul line's hover gives the bill formula with this building's loading, rate, distance and factor, then the route; no per-good cargo, no depot hint. Every money figure per month (one economy tick is a month). VERIFY: the card fits with no scroll (card_scroll_max 0) at 1720 and 1920 wide; building_recipe_rows.lua and building_profit.lua still pass; a rival card shows only header, owner and private; a live click on the three rail presses and the Haul hover. REVISED IN THE LIVE CLICK (Ben, 2026-12-08): the 6-month line dropped; the Route column dropped (the route rides on the Haul hover); TWO columns, Production narrower with the workforce lowered, and Money a per-good table (glyph and name, quantity, price, total) under Net / building and Net, then wages, maintenance, haul - every figure the whole product stack's; a good row's hover is its Market ledger Goods row and a press opens the ledger there; the method is a dropdown above the status line."
   }
  ]
 }

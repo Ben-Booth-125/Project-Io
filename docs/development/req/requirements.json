@@ -9780,6 +9780,13 @@
      "kind": "headless",
      "status": "complete",
      "evidence": "2026-12-08 on efaf3673d + BL-1851: lp_bill_fixture 55/0 (B16 hostile depot, B17 own market, B18 units paid first and the hold released); corp_ai_harness WH1-WH9 pass (5 BL-202/BL-1187 failures identical on base); unit_upkeep 62/2 as base (U14m-p recast: nation B fed from its own market, NR-1366); world_determinism, save_roundtrip, market_found 83/0, route fixture 30/0, fold fixture, lp_pool 16 seeds 51/0 pass. market_viability G1 82.6->82.8, G1t50 82.3->82.8, G1b 0.9->0.8, G2 146.3->147.6, G3 99.8; opening_parity 30:4 losing 4->5/64, 20:4 med net 176.0->157.6; haulage E 1332/4031.5u->1322/4020.5u, Y 1418/4281.0u->1385/4236.3u. No re-pin."
+    },
+    {
+     "id": "R13",
+     "text": "BL-1852: the building card draws a slim three-cell action rail and two columns - Production (method dropdown on the player's processing stack, status, recipe rows, workforce) and Money (Net / building over Net, a per-good table of outputs and inputs with quantity, price and total, then wages, maintenance, haul), every figure the whole product stack's; a good row's hover shows its Market ledger Goods row and a press opens the ledger there; the Haul hover gives the bill formula and route; the card fits with no scroll.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "2026-12-08, Release build_rel: building_profit, building_element, tile_card (no clipping, 701 draws), construction_ledger_tabs 0 failures; building_recipe_rows 5 failures (R4 save/load, R8 staging) identical on the build before this change; card probe card_scroll_max 0 at 1920, Copper Refinery: Net +4/mo, expenses Cr 9/mo, rows Refined Copper 1.3 x 9.31 = Cr 12 and Copper Ore 2.7 x 3.00* = Cr -8.00. Live click by Ben on the Release game through each revision (rail, columns, Haul hover, method dropdown, stack sums - 'Very nice')."
     }
    ]
   }

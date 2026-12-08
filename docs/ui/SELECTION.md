@@ -470,22 +470,30 @@ A building is **not a layout of its own** (Ben, 2026-10-13): it is the tile card
 stack **expanded in place** (§ Multi-building tiles). Player-owned and rival buildings alike.
 The preview and the province card do not move; two columns change.
 
-**Three columns and a slim action rail (Ben, 2026-12-08).** The building card took one narrow
+**Two columns and a slim action rail (Ben, 2026-12-08).** The building card took one narrow
 column while the action grid beside it stood half empty — three of its six cells reserved. So a
 selected building's action grid shrinks to a **slim rail** (item 2) and the card takes the width
-it frees, laid out as **three columns**, each answering one question:
+it frees, laid out as **two columns**, each answering one question:
 
-- **Production — what does it make, and is it running?** The header row, the production method
-  and its presses, the status line, the recipe rows and the workforce row, in the order below.
-- **Money — does it pay?** The net per month as one figure coloured by sign, the net-over-time
-  line chart under it, then the expenses per month as **one line per cost**: inputs, wages,
-  maintenance and **haul**. The expense split was a hover (NR-248); with the width it is drawn.
-- **Route — how does its cargo reach its market?** The route to its market centre as the bill
-  prices it: the market's name, by road, rail or port, the effective distance, and what the
-  weakest link leaves of the transport; or, in the loss colour, why there is none or why it went
-  unpaid. It names no depot or station to build (Ben, 2026-12-08: no hint).
+- **Production — what does it make, and is it running?** The narrower column: the header row,
+  the production method (a dropdown on the player's processing building), the status line, the
+  recipe rows, and the workforce row set a little below them.
+- **Money — does it pay?** A table, and every figure in it the **whole stack's**: the total
+  across the buildings of the selected building's product on its tile, never the tile's other
+  products (one building's reading understated a stack). **Net / building** (the net shared
+  across the stack) over **Net** (the stack's net per month), both coloured by sign; then **one
+  row per good**, each output and then each input: its glyph and name, the month's quantity,
+  the unit price at the market its tile clears in (an input its shelf holds none of is marked
+  as imported at the ceiling price) and the total, an input's negative; then **wages,
+  maintenance and haul**. A good row's hover is **that good's row of the Market ledger's Goods
+  table** (shelf, price, body average, against base, the two-year line), and a press on it
+  opens the Market ledger there, aimed at that market and good — a toggle, as every door is.
+  No net-over-time chart (it was a placeholder curve, NR-249).
 
-**The Haul line's hover explains the bill (Ben, 2026-12-08: "formula and route only").** It gives
+There is no Route column (Ben, 2026-12-08): the route to the market centre rides on the Haul
+row's hover, below.
+
+**The Haul row's hover explains the bill (Ben, 2026-12-08: "formula and route only").** It gives
 the bill's formula, `quantity × haul weight × (loading + rate × effective distance × transport
 factor)` (`../economy/LOGISTICS.md` § Logistic Points), with this building's own terms filled
 in — the loading, the rate, the effective distance and the weakest link's factor — then the
@@ -496,18 +504,18 @@ The columns below keep their content; only their place on the card moves. A riva
 the header, owner name and the `private` row, in the first column alone.
 
 1. **The tile column becomes the building's card** — one card, no pager, laid out to the
-   card's height with no scrollbar (Ben, 2026-10-13, round 2). In its three columns:
+   card's height with no scrollbar (Ben, 2026-10-13, round 2). In its two columns:
    - **The header row** — an unlabelled **‹** back control, the building name, and the
      **number of buildings** in the stack (*Steel Mill ×3*).
    - **The production method** — the stack's active recipe by name (an extraction site names
      the good it extracts), then the status line: the **running state with its reason**
      (*Running*; *Idle — input short: Steel, over the fair-price ceiling*), or the construction
      rate and ETA while it is still building — never a bare "Operating.".
-   - **The profit row** — the Money column: the **net profit per month** as one figure,
-     coloured by sign, over a short **net-over-time line chart** ("Net, 6 mo.", the honest
-     placeholder series anchored to the live estimate, since no per-building profit history is
-     tracked — NR-249), then the **expenses per month**, one line each for inputs, wages,
-     maintenance and haul (NR-248's split, drawn rather than hovered). The column chart of
+   - **The profit row** — the Money column, every figure the whole stack's total:
+     **Net / building** over **Net** (the stack's net profit per month), coloured by sign,
+     then one row per output and input good (quantity, price, total), then wages,
+     maintenance and haul (NR-248's split, drawn rather than hovered).
+     The net-over-time line chart is retired (Ben, 2026-12-08). The column chart of
      revenue against stacked expenses and the Inputs bar chart are retired: one number says
      what the column pair said, in a fraction of the height.
    - **The recipe (Ben, 2026-11-05)** — the recipe the building runs, as rows: its **inputs and
@@ -539,12 +547,14 @@ the header, owner name and the `private` row, in the first column alone.
    it must not show.
 
    The card holds ONE lever, the method (Ben, 2026-11-11; `../economy/PRODUCTION.md` § One
-   building per product). Beneath the method line, the
-   player's own processing building shows one press per legal step from its stack's method — its
-   upgrade, its variants — each saying what it is and what it costs the whole stack
-   ("Upgrade to Bessemer Converter - 100 cr for the 2 buildings here, one way"). A building with
-   one method shows none. The press is the Construction ledger's Buildings-view grid's own, so the
-   two surfaces cannot disagree, and a refused press is said beneath it. The workforce slider the
+   building per product). On the player's own processing building it is a **dropdown above the
+   status line** (Ben, 2026-12-08), in place of the method line: its face is the stack's method,
+   and its list holds that method and each legal step from it — its upgrade, its variants — each
+   saying what it is and what it costs the whole stack ("Upgrade to Bessemer Converter - 100 cr
+   for the 2 buildings here, one way"). A building with one method, or a stack still retooling,
+   draws it closed, its hover saying why. Choosing a step is the Construction ledger's
+   Buildings-view grid's own press, so the two surfaces cannot disagree, and a refusal is said
+   beneath it. Any other building names its method as text. The workforce slider the
    card briefly carried (2026-10-13, round 2) stays retired with player workforce control.
 
 2. **The action grid retargets to the building as a slim rail** (Ben, 2026-12-08) — one column

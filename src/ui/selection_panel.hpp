@@ -21,7 +21,8 @@ namespace ui {
 /// a second time and letting the two answers drift.
 void draw_building_profit(const world& w, const recipe_registry& reg,
                           const economy_report& report, entity_id id,
-                          std::string* net_out = nullptr, std::string* exp_out = nullptr);
+                          std::string* net_out = nullptr, std::string* exp_out = nullptr,
+                          ui_state* ui = nullptr);
 
 /// Draw the **Selection content** — the polymorphic detail of the current
 /// selection (ui_state::selected_entity), emitted into whatever window the caller

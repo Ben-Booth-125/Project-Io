@@ -4,6 +4,7 @@
 #include "foldout_column.hpp" // shell fold-out column host (BL-122)
 #include "format.hpp"         // fmt::abbreviate — the Revenue column's width budget
 #include "icons.hpp"
+#include "nav_pane.hpp"           // close_all_panels - the good-row door (BL-1852)
 #include "plot_history.hpp"
 #include "presentation.hpp"
 #include "chrome_type.hpp"    // BL-1781: section titles, table headers, figure cells (STYLE.md § 4)
@@ -2299,6 +2300,95 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
 }
 
 } // namespace
+
+void draw_market_good_row_card(const world& w, entity_id market, resource_type good,
+                               const market_plot_history* history)
+{
+    const auto mit = w.markets.find(market);
+    const std::size_t r = static_cast<std::size_t>(good);
+    if (mit == w.markets.end() || mit->second.base_price[r] <= 0.0f)
+    {
+        ImGui::TextDisabled("Not traded at this market.");
+        return;
+    }
+    const market_component& mc = mit->second;
+    const float em      = ImGui::GetFontSize();
+    const float vs_base = mc.price[r] / mc.base_price[r];
+    ImGui::TextUnformatted(market_city_name(w, market).c_str());
+    if (!ImGui::BeginTable("##good_row_card", 7, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings))
+        return;
+    for (const char* h : {"", "Good", "Shelf", "Price", "Body", "v.Base", "2 yr"})
+        ImGui::TableSetupColumn(h);
+    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+    ImGui::PushFont(font_label());
+    for (int ci = 1; ci < 7; ++ci)
+    {
+        ImGui::TableSetColumnIndex(ci);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(style::mute), "%s",
+                           chrome::caps(ImGui::TableGetColumnName(ci)).c_str());
+    }
+    ImGui::PopFont();
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
+    draw_item_glyph(good, em);
+    ImGui::TableSetColumnIndex(1);
+    const resource_presentation& rp = presentation_of(good);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::readable_on_chrome(rp.colour)), "%s", rp.name);
+    ImGui::PushFont(font_figure());
+    ImGui::TableSetColumnIndex(2);
+    if (mc.inventory[r] > 0.0f)
+        ImGui::TextUnformatted(shelf_figure(mc.inventory[r]).c_str());
+    else
+        ImGui::TextDisabled("%s", shelf_figure(mc.inventory[r]).c_str());
+    ImGui::TableSetColumnIndex(3);
+    ImGui::Text("%.2f", static_cast<double>(mc.price[r]));
+    ImGui::TableSetColumnIndex(4);
+    ImGui::TextDisabled("%.2f", static_cast<double>(body_average_price(w, mc.body, r)));
+    ImGui::TableSetColumnIndex(5);
+    const ImU32 vb_col = (vs_base > 1.005f) ? IM_COL32(90, 200, 140, 255)
+                       : (vs_base < 0.995f) ? IM_COL32(225, 120, 110, 255)
+                                            : IM_COL32(150, 158, 178, 255);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(vb_col), "%.2fx", static_cast<double>(vs_base));
+    ImGui::PopFont();
+    ImGui::TableSetColumnIndex(6);
+    const std::vector<float>* ser = nullptr;
+    if (history != nullptr)
+        if (const auto hit = history->find(market); hit != history->end())
+            ser = &hit->second[r].price;
+    if (ser != nullptr && ser->size() >= 2)
+    {
+        // The row's own scale: the window's ratios and the 1.0 base, padded.
+        float lo = 1.0f, hi = 1.0f;
+        const std::size_t n = std::min(k_graph_quarters, ser->size());
+        for (std::size_t i = ser->size() - n; i < ser->size(); ++i)
+        {
+            lo = std::min(lo, (*ser)[i] / mc.base_price[r]);
+            hi = std::max(hi, (*ser)[i] / mc.base_price[r]);
+        }
+        const float pad = std::max(0.05f, (hi - lo) * 0.1f);
+        draw_row_graph(*ser, mc.base_price[r], {em * 3.2f, em * 0.9f}, lo - pad, hi + pad);
+    }
+    else
+        ImGui::TextDisabled("-");
+    ImGui::EndTable();
+}
+
+void open_market_ledger_at_good(ui_state& s, entity_id market, resource_type good)
+{
+    const int gi = static_cast<int>(good);
+    if (s.show_market_ledger && s.market_ledger_view == 0 && s.market_ledger_aimed_market == market
+        && s.market_ledger_aim_resource == gi)
+    {
+        s.show_market_ledger = false; // the toggle rule: the door already stands open here
+        return;
+    }
+    close_all_panels(s);
+    s.show_market_ledger         = true;
+    s.market_ledger_view         = 0;
+    s.market_ledger_aim_market   = market;
+    s.market_ledger_aim_resource = gi;
+    s.market_ledger_aim_scroll   = true;
+}
 
 const std::vector<goods_row_record>&   goods_rows()   { return g_goods_rows; }
 entity_id                              goods_market() { return g_goods_market; }
