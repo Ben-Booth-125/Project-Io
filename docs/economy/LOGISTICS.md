@@ -921,6 +921,10 @@ trades**; a rail trade runs between stations its two markets reach by road, the 
 **Ports work like rail.** A port route needs a **port at both ends**, takes a **large** cut, and
 runs along the **sea lanes** that join them (§ 4b).
 
+**Water is dear ground, never a wall (Ben, 2026-12-08, NR-1362).** A haul with no port route
+still crosses water on the off-road leg of § 3b, at that leg's price, so an island with no port
+pays a large bill and is never cut off. A port is a large cut, not a gate.
+
 **A route takes the cheaper of road and rail by itself (Ben, 2026-12-06, sprint 76 form).** Nobody chooses a mode; the
 cheaper bill is the route.
 
