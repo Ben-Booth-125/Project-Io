@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*209 entries — 101 open, 108 resolved.*
+*211 entries — 103 open, 108 resolved.*
 
 ---
 
@@ -1097,6 +1097,20 @@ A new reading of the 2026-10-15 grant ("builds logistics sources where it builds
 Chosen in band and written into LENSES.md: depot-cover ramp +50% (184,218,122), +100% (116,198,100), +150% (54,166,90), +200% and up (22,122,72), saturating at +200%; an uncovered road is pale ash (226,218,200). The key carries the haul bill (planned, charged, billed, unpaid/no-route). Still open in LENSES.md: the within-reach off-road dash colour, now drawn from the last paid supply share or green as a forecast. Pale ash sits close to the white province outline at mid zoom (capture logistics_uncovered_tile_card.png).
 
 > **Recommendation:** Keep the ramp; the dash reads the unit's paid supply share (now the bill's share); judge pale ash at the live click.
+
+### NR-1370 — Units now claim after production's reserved bills, against NR-917's "units claim first"
+*question · raised 2026-12-08 · from BL-1843 fix round (197e7933c)*
+
+The fix round put each building's haul bill inside the state funding gate (plan_state_funding), so production reserves its bills before the tick. Unit supply bills are paid afterwards from what is left. NR-917 ruled that units claim first. Under the old pool that meant an army jumped the queue for points; LOGISTICS.md now says "guns and butter compete in credits... there is no queue for an army's supply to jump".
+
+> **Recommendation:** B, to keep NR-917's intent that an army at war is not starved by its own factories; LOGISTICS.md's "no queue" reads as about rationing, not payment order. Your call.
+
+### NR-1371 — Novelty flag: a per-tick derived cache slot on the world (world_derived_slot) shared across systems
+*novel-work · raised 2026-12-08 · from BL-1843 fix round*
+
+One route cache with a quote memo lives on the world from the funding gate to the end of run_trades and is shared by the gate, the economy pass, unit supplies, run_trades and trade quotes; the step table caches per body on catchment_generation. Derived, never saved; a continued and a loaded world answer alike. Cut the economy step on seed 0 from 2401 to 1444 ms (1979 ms with the other lanes).
+
+> **Recommendation:** Acknowledge.
 
 ---
 

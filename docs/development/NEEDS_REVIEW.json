@@ -3451,6 +3451,30 @@
    "options": "Keep the ramp, or name stops; pick the dash rule (paid share vs always green within 6); a darker uncovered tone if contrast fails at the live click.",
    "recommendation": "Keep the ramp; the dash reads the unit's paid supply share (now the bill's share); judge pale ash at the live click.",
    "blocks": "The BL-1843 live click."
+  },
+  {
+   "id": "NR-1370",
+   "title": "Units now claim after production's reserved bills, against NR-917's \"units claim first\"",
+   "raised": "2026-12-08",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1843 fix round (197e7933c)",
+   "what": "The fix round put each building's haul bill inside the state funding gate (plan_state_funding), so production reserves its bills before the tick. Unit supply bills are paid afterwards from what is left. NR-917 ruled that units claim first. Under the old pool that meant an army jumped the queue for points; LOGISTICS.md now says \"guns and butter compete in credits... there is no queue for an army's supply to jump\".",
+   "options": "A) Keep: no queue, as LOGISTICS.md now says; a starved treasury feeds production first. B) Units first: bill unit supplies before the funding gate reserves production.",
+   "recommendation": "B, to keep NR-917's intent that an army at war is not starved by its own factories; LOGISTICS.md's \"no queue\" reads as about rationing, not payment order. Your call.",
+   "blocks": "Nothing; the gates read A."
+  },
+  {
+   "id": "NR-1371",
+   "title": "Novelty flag: a per-tick derived cache slot on the world (world_derived_slot) shared across systems",
+   "raised": "2026-12-08",
+   "kind": "novel-work",
+   "status": "open",
+   "source": "BL-1843 fix round",
+   "what": "One route cache with a quote memo lives on the world from the funding gate to the end of run_trades and is shared by the gate, the economy pass, unit supplies, run_trades and trade quotes; the step table caches per body on catchment_generation. Derived, never saved; a continued and a loaded world answer alike. Cut the economy step on seed 0 from 2401 to 1444 ms (1979 ms with the other lanes).",
+   "options": "Note only.",
+   "recommendation": "Acknowledge.",
+   "blocks": "Nothing."
   }
  ]
 }
