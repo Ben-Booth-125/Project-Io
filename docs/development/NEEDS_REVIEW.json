@@ -3353,6 +3353,18 @@
    "options": "Note only.",
    "recommendation": "Acknowledge.",
    "blocks": "Nothing."
+  },
+  {
+   "id": "NR-1362",
+   "title": "A haul may cross open sea with no port: the off-road leg prices water, so \"no route\" almost never happens",
+   "raised": "2026-12-08",
+   "kind": "question",
+   "status": "open",
+   "source": "Cold review of BL-1842/BL-1843 core (finding 7)",
+   "what": "The effective distance reuses the catchment walk (LOGISTICS.md § 3b, Ben 2026-10-23 NR-1050): an off-road step costs 3 x the ground weight, and water is crossable at the sea-leg weight. So a building on an island with no port still routes to a market across the sea, at an off-road price, with no port at either end. The bill is dear there, never refused. Consequences: \"a port route needs a port at both ends\" has an uncut bypass; no_haul_route fires only for unanchored markets, another body, or a rig with no port; NR-1349 (no consumer stranded, count must be zero) can no longer be measured, since nothing is stranded.",
+   "options": "A) Keep: water is just dear ground, consistent with the catchment; a port is a large cut, not a gate. B) The bill refuses open water: a haul crossing water must be a sea leg between two ports; an island with no port has no route and idles (NR-1349 bridging becomes load-bearing again). The catchment keeps pricing water, so a tile can clear in a market it cannot haul to. C) Both refuse water: the catchment too stops at the shore without a port.",
+   "recommendation": "B: it keeps \"a port at both ends\" true, and generation already bridges islands with a port (NR-1349). C moves every catchment and is a larger change.",
+   "blocks": "Nothing now; the gates read A."
   }
  ]
 }

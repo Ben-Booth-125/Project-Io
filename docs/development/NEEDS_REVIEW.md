@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*201 entries — 94 open, 107 resolved.*
+*202 entries — 95 open, 107 resolved.*
 
 ---
 
@@ -1048,6 +1048,13 @@ The doc is silent on these; each was decided in the build. 1) Depots of every na
 The LP cost model replaced the production rationing gate and SUPPLY.md's trade haul cost, and reached into UI and harness files beyond the economy reading list. Owned by LOGISTICS.md § Logistic Points, so the scope was ruled; flagged because of its reach across the economy seam.
 
 > **Recommendation:** Acknowledge.
+
+### NR-1362 — A haul may cross open sea with no port: the off-road leg prices water, so "no route" almost never happens
+*question · raised 2026-12-08 · from Cold review of BL-1842/BL-1843 core (finding 7)*
+
+The effective distance reuses the catchment walk (LOGISTICS.md § 3b, Ben 2026-10-23 NR-1050): an off-road step costs 3 x the ground weight, and water is crossable at the sea-leg weight. So a building on an island with no port still routes to a market across the sea, at an off-road price, with no port at either end. The bill is dear there, never refused. Consequences: "a port route needs a port at both ends" has an uncut bypass; no_haul_route fires only for unanchored markets, another body, or a rig with no port; NR-1349 (no consumer stranded, count must be zero) can no longer be measured, since nothing is stranded.
+
+> **Recommendation:** B: it keeps "a port at both ends" true, and generation already bridges islands with a port (NR-1349). C moves every catchment and is a larger change.
 
 ---
 
