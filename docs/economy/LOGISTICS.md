@@ -910,6 +910,10 @@ on its route, so its haul takes no depot cut: a robust network reaches the produ
 gives the producing tile a road to both ends of it. Each length of a route is road or rail, never
 both at once.
 
+**A route may use any station or port except one held by a nation at war with the route's owner
+(decided 2026-12-07, NR-1359).** Neutral and friendly hubs serve every route; a hostile hub
+neither boards nor alights cargo, so its route falls back to the road or to another hub.
+
 **Rail's cut applies on the rail leg.** A railway station adds **+400%**, so the rail leg's factor is
 a fifth of the base at one level, a ninth at two, and so on with no floor. The road legs either
 side take the weakest-link rule above.

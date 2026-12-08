@@ -341,6 +341,15 @@ struct economy_report
     /// producing building's need, coverage and grant (logistic_points.hpp).
     lp_tick logistic_points;
 
+    /// BL-1843 fix round: THE BILL'S COMMITMENT LEDGER for this tick, a reading (derived,
+    /// never saved): what the funding gate (and a funded raise) reserved for Logistic Point
+    /// bills, and every nation's summed `state_ledger` commitment just before the bill pass
+    /// and just after the charge. Each reservation is charged or released in the pass, so
+    /// `after = before - reserved` (a nation's commitment never reads below 0).
+    float lp_bill_reserved      = 0.0f;
+    float lp_bill_commit_before = 0.0f;
+    float lp_bill_commit_after  = 0.0f;
+
     /// BL-1463 (MILITARY.md § Recruits): what the bases made this quarter, and the
     /// recruits the refills delivered at their granted share.
     recruitment_tick recruitment;

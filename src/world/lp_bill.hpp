@@ -9,47 +9,56 @@
 //   bill             = quantity x haul_weight x (loading + rate x effective_distance x transport_factor)
 //   transport_factor = the weakest link's 1 / (1 + sum of efficiency bonuses)
 //
-// This header owns the bill's ARITHMETIC and its ROUTE READ; the economy step owns when it
-// is paid (economy_system.cpp, the bill pass before production) and the trade seam owns a
-// shipment's (supply_system.cpp `price_trade_leg`). Nothing here writes the world.
+// This header owns the bill's ARITHMETIC and its ROUTE READ; the funding gate reserves it
+// (state_industry.cpp `plan_state_funding`, through `lp_gate_bill`), the economy step pays
+// it (economy_system.cpp, the bill pass before production, the charge after) and the trade
+// seam owns a shipment's (supply_system.cpp `price_trade_leg`).
 //
 // THE ROUTE. `centre_route.hpp` (BL-1842) gives a tile's legs to its owning market's
-// centre: road and off-road lengths, and at most one hub hop (rail or sea). Each leg is
-// priced at its own transport factor:
-//   * ROAD leg: its WEAKEST road tile's - the least-covered tile on the leg. A truck depot
-//     (inland_logistics_hub) on a road tile covers every road tile within
-//     `lp_depot_cover_steps` steps ALONG THE ROAD (roaded edges only) with +50% per depot
-//     level; a tile sums every covering bonus; factor 1 / (1 + sum). NO FLOOR (NR-1352).
-//   * OFF-ROAD leg: uncovered, factor 1.
-//   * RAIL leg: +400% per station level, factor 1 / (1 + sum). The leg's two ends are both
-//     stations, and the WEAKER end's levels set it (the weakest-link rule, carried to the
-//     hub hop - a decision of this file, flagged in the BL-1843 report).
-//   * SEA leg: the port's cut, a calibrated constant `lp_port_bonus`.
+// centre: road and off-road lengths, and at most one hub hop (rail or sea). THE WEAKEST
+// LINK IS PER ROUTE (LOGISTICS.md: one transport_factor on the whole effective distance;
+// "one uncovered stretch costs the whole haul its cut"):
+//   * AN ALL-ROAD ROUTE takes ONE factor on its whole distance: 1 / (1 + c), c the bonus
+//     of its least-covered road tile. A truck depot (inland_logistics_hub) on a road tile
+//     covers every road tile within `lp_depot_cover_steps` steps ALONG THE ROAD (roaded
+//     edges only) with +50% per depot level; a tile sums every covering bonus. NO FLOOR
+//     (NR-1352).
+//   * ANY OFF-ROAD STEP on it is an uncovered link: factor 1 on the WHOLE route ("the
+//     off-road leg ... carries factor 1 on its route").
+//   * A HUB ROUTE's two road sides (tile to boarding hub; alighting hub to centre) are each
+//     such a route, cut separately ("each road leg of a rail route takes its own weakest
+//     link"); the hop takes the hub's cut:
+//   * RAIL hop: +400% per station level, factor 1 / (1 + sum). The WEAKER end's levels set
+//     it (the weakest-link rule carried to the hop - a decision of this file, BL-1843).
+//   * SEA hop: the port's cut, a calibrated constant `lp_port_bonus`.
 // A LEVEL is one standing building of the type on the tile: depots and stations stack on a
 // tile under the building cap, and each is a level. Running = complete, not decommissioned,
 // not state-idle (a port also not closed).
 //
 // THE HUB TRANSFER IS LOADING. A hub leg's `transfer` (the station or port handling,
 // expressed by centre_route as distance) is billed at the rate but NEVER cut - it is
-// handling, like loading, and the doc says "the loading cost is never cut". So:
-//   per_weight = loading + rate x (sum over legs of (leg.distance - leg.transfer) x factor
-//                                   + sum of transfers)
+// handling, like loading, and the doc says "the loading cost is never cut".
 //
-// THE ROUTE IS THE CHEAPER BILL. A field holds two routes for every tile - the all-road walk
-// and the best hub route (best in DISTANCE, centre_route's rule) - and the bill reads both
-// and takes the cheaper CUT bill, a tie to the road. (The hub route compared is the
-// distance-best one; a hub route that is longer but better covered is not searched.)
+// THE ROUTE IS THE CHEAPER BILL ("the cheaper bill is the route"). The field is searched on
+// the cut (centre_route.hpp, THE CUT): for each cover level present on the body's road
+// tiles, the shortest walk on road tiles of at least that cover, at its factor; level 0 the
+// catchment's walk at factor 1; the cheapest wins, a tie to the lower level. A hub route's
+// road sides are searched the same way, and the cheaper of road and hub is taken.
 //
-// HOSTILE HUBS. A route may not use a station or port held (tile_to_nation) by a nation at
-// war with the route's owner (main session's decision on Ben's behalf, sprint 76; filed as
-// an NR). The field is built with those hubs refused.
+// HOSTILE HUBS (LOGISTICS.md § Rail: a hub at each end; decided 2026-12-07, NR-1359). A
+// route may use any station or port except one held (tile_to_nation) by a nation at war
+// with the route's owner. The field is built with those hubs refused.
 //
 // AN OFFSHORE RIG bills through its own port (`rig_supply_port_tile`): a sea leg rig -> port
 // at the port's cut, one port's handling as transfer, then the port tile's route onward.
 //
+// AN UNANCHORED MARKET (no centre tile) has nowhere to haul to: a building it serves owes no
+// bill and runs. A building whose haul weighs nothing never idles for want of a route.
+//
 // DETERMINISM. Depot cover is summed in ascending building id; fields are keyed in
 // std::maps; the unordered maps here are LOOKUP ONLY and never iterated into state. Nothing
-// here is saved: every figure is derived per tick.
+// here is saved: every figure is derived. The step tables and the tick's fields are shared
+// through `world::lp_route_slot` (`lp_tick_routes`), stamped on what they read.
 //
 // THE NUMBERS ARE CALIBRATED, NOT RULED (LOGISTICS.md: "Ben rules on the reading, not the
 // constants"). They live here, beside the bill, because the registry header that carries the
@@ -62,6 +71,8 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -115,42 +126,90 @@ struct lp_haul_quote
     float transfer   = 0.0f; ///< hub handling, in distance units, billed uncut
     bool  via_hub    = false;
     centre_leg_kind hub_kind = centre_leg_kind::road;
-    /// The lowest road-leg factor on the route (1 when it has no road leg, or when its
-    /// weakest leg is uncovered). For a reader: why a bill is what it is.
+    /// The highest (least cut) road-side factor on the route: 1 when it has no road side,
+    /// takes an off-road step, or its weakest road tile is uncovered. Why a bill is what it is.
     float weakest_road_factor = 1.0f;
     bool  no_port    = false; ///< an offshore rig with no own port within reach
+    /// The market has no centre tile: nothing to haul to, so no bill (reachable, 0).
+    bool  unanchored = false;
 };
 
-/// The per-tick cache: the pricing, the cover, and one field per (centre tile, refused-hub
-/// set). Owned by a caller for the span its world does not change (one economy tick's bill
-/// pass; one trade pass). Never saved.
+/// The per-tick cache: the pricing, the cover, each body's cut spec, and one field per
+/// (centre tile, refused-hub set). Owned by a caller for the span its world does not
+/// change, or shared through `lp_tick_routes`. Never saved.
 struct lp_route_cache
 {
     bool               ready = false;
+    bool               from_registry = false; ///< pricing read off a registry (else the shipped ratios)
     centre_hub_pricing pricing;
     lp_cover_map       cover;
     /// (centre tile, refused hub tiles ascending) -> that field.
     std::map<std::pair<entity_id, std::vector<entity_id>>, centre_route_field> fields;
     /// (owner, body) -> the hub tiles that owner may not use there, ascending.
     std::map<std::pair<entity_id, entity_id>, std::vector<entity_id>> refused;
+    /// body -> its cut spec's road bonuses and levels (the hop factor is bound per build).
+    std::map<entity_id, centre_route_cut> cuts;
+    /// (owner, market, tile, rig) -> its quote: one answer per cache span.
+    std::map<std::tuple<entity_id, entity_id, entity_id, bool>, lp_haul_quote> quotes;
+    /// What a SHARED cache was built under (`lp_tick_routes`): reused while all match.
+    int           stamp_tick      = -1;
+    std::uint64_t stamp_catchment = 0;
+    std::uint64_t stamp_hubs      = 0; ///< the wars, the idle track, the closed ports
 };
+
+/// The world's shared route caches (`world::lp_route_slot`): each body's step table,
+/// keyed on the catchment generation it was built at, and the tick's route cache.
+struct lp_route_shared
+{
+    std::map<entity_id, std::pair<std::uint64_t, std::shared_ptr<const centre_step_table>>> steps;
+    std::shared_ptr<lp_route_cache> tick;
+    /// The tick's span is open: from the funding gate (`lp_tick_routes(.., fresh)`) to the
+    /// end of the trade pass (`lp_tick_routes_close`). Only inside it is a cache kept.
+    bool open = false;
+};
+
+/// @p w's shared route caches, created on first use.
+lp_route_shared& lp_route_shared_of(world& w);
 
 /// Fill @p c's pricing and cover (once; later calls return at once).
 void lp_route_cache_prepare(world& w, const recipe_registry* reg, lp_route_cache& c);
+
+/// THE TICK'S SHARED ROUTE CACHE (BL-1843 fix round): one cache for the funding gate, the
+/// bill pass, the trade pass and the AI's trade pricing, reused while its stamp holds - the
+/// economy tick; the catchment generation (the catchment's own signals: a road laid, cut or
+/// migrated, a tile changing hands; a new market is a new centre, so a new field key); the
+/// wars standing, the idle track, the closed ports, the track's extent and every depot,
+/// station and port with whether it runs (the hubs and the cover); and whether its pricing
+/// came off a registry. A cache is KEPT only inside the tick's span (the gate to the end of
+/// the trade pass); between ticks each caller builds its own, as a loaded save would. NOT `logistics_cache_generation`, which moves
+/// for reasons no route reads (world.hpp says why the catchment refuses it too). The depot
+/// and station cover is read when the cache opens: the funding gate opens it @p fresh each
+/// tick once the network nodes are decided, and the economy step prices the tick on it.
+/// Held by shared_ptr, so a holder keeps its cache whatever a later call replaces.
+std::shared_ptr<lp_route_cache> lp_tick_routes(world& w, const recipe_registry* reg, bool fresh = false);
+
+/// Close the tick's span (the end of the trade pass, `run_trades`): the kept cache is
+/// dropped, and until the next funding gate every caller builds its own (see above).
+void lp_tick_routes_close(world& w);
+
+/// A hub hop's factor on its haul: rail at the weaker end's station levels, sea at the
+/// port's cut, anything else 1.
+float lp_hop_factor(const lp_cover_map& c, centre_leg_kind kind, entity_id hub_from, entity_id hub_to);
 
 /// The hub tiles (stations and ports) on @p body held by a nation at war with @p owner,
 /// ascending. Memoised in @p c.
 const std::vector<entity_id>& lp_refused_hubs(world& w, lp_route_cache& c, entity_id owner,
                                               entity_id body);
 
-/// Price one route already read (its legs cut at their factors).
+/// Price one route already read, by the per-route weakest link (see the header comment).
 lp_haul_quote lp_quote_route(const lp_route_cache& c, const centre_route& r);
 
 /// THE BUILDING'S QUOTE: @p tile's haul to @p market's centre for @p owner - the cheaper CUT
-/// bill of the road walk and the hub route, hostile hubs refused. @p rig: the building is an
-/// offshore rig, billed through its own port. Unreachable when the market has no centre, the
-/// tile is not on its body, the walk does not reach it, or a rig has no port.
-/// A market whose centre is the tile itself quotes the loading alone.
+/// bill of the road and hub routes, hostile hubs refused. @p rig: the building is an
+/// offshore rig, billed through its own port. Unreachable when the tile is not on the
+/// centre's body, the walk does not reach it, or a rig has no port. A market with NO centre
+/// quotes reachable at 0 (`unanchored`): there is nothing to haul to. A market whose centre
+/// is the tile itself quotes the loading alone.
 lp_haul_quote lp_quote_tile(world& w, lp_route_cache& c, entity_id owner, entity_id market,
                             entity_id tile, bool rig);
 
@@ -166,21 +225,48 @@ inline float lp_bill_for(const lp_haul_quote& q, float weight)
     return q.reachable ? weight * q.per_weight : 0.0f;
 }
 
+/// THE HAUL a building's production moves this tick (LOGISTICS.md § The bill: outputs to
+/// the centre, a recipe's inputs from it; upkeep goods and construction materials never
+/// pay): its summed haul weight, and (@p out_units) its output units - the charge's base -
+/// at @p labour (the labour grant the economy step runs it at; 1 for the funding gate's
+/// bound). 0 for a building that makes nothing. The extraction draw is `extraction_nominal`'s.
+float lp_building_haul_weight(const world& w, const recipe_registry& reg, const building_component& b,
+                              entity_id owner, float labour, float* out_units);
+
+/// THE FUNDING GATE'S BILL BOUND for @p b (BL-1843 fix round; FINANCE.md, the funding gate):
+/// its haul at a full labour grant (every grant the tick hands out is <= 1) at its quote, so
+/// `plan_state_funding` funds a building's running cost and its bill together and one rule
+/// decides who runs. 0 for a building that hauls nothing, owes no bill (an unanchored
+/// market), has no route or a non-finite bill (the bill pass idles those two and says why),
+/// or is not producing (not complete, decommissioned).
+float lp_gate_bill(world& w, const recipe_registry& reg, lp_route_cache& c, const building_component& b,
+                   entity_id owner);
+
 /// One building's line of the tick's bill (economy_report::lp_bill rows are not kept: the
 /// pool's `lp_building_row` carries the reading - see economy_system.cpp's bill pass).
 enum class lp_bill_status : std::uint8_t
 {
-    paid     = 0, ///< the nation could pay; the building ran
-    unpaid   = 1, ///< the nation's purse could not cover the bill: idle this tick
+    paid     = 0, ///< the building ran and its bill was charged (see `lp_bill_shortfall`)
+    unpaid   = 1, ///< its bill passed what the funding gate reserved plus the purse's room: idle
     no_route = 2, ///< no haul route to its market centre (or a rig with no port): idle
+    bad_bill = 3, ///< a route, but its bill is not a finite number: idle (a defect, said)
 };
 
 struct lp_building_row;
 struct lp_tick;
 
-/// The cause a bill row records (economy_system.cpp's bill pass writes the pool's row):
-/// `coverage` 0 is no route, `fraction` 0 is unpaid, else paid.
+/// The cause a bill row records (economy_system.cpp's bill pass writes the pool's row; no
+/// new saved field - the row's own four numbers carry it):
+///   coverage 0                        -> no_route
+///   fraction 0, coverage 1, need > 0  -> unpaid
+///   fraction 0, coverage 1, need 0    -> bad_bill (a non-finite bill is recorded as 0)
+///   fraction > 0                      -> paid
 lp_bill_status lp_bill_status_of(const lp_building_row& r);
+
+/// What a building that RAN was charged short of its bill: after the charge the row's
+/// `need` is the bill owed on what it made and `granted` what the purse paid. 0 when paid
+/// in full, or idle.
+float lp_bill_shortfall(const lp_building_row& r);
 
 /// @p building's row in @p t (rows are ascending building id), or nullptr.
 const lp_building_row* lp_bill_row(const lp_tick& t, entity_id building);

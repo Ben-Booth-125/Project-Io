@@ -1199,6 +1199,7 @@ void clear_derived_state(world& w)
     w.lane_cache_wars.clear();
     w.body_port_tiles.clear();
     w.rail_networks.clear(); // BL-1255: the rail network, same footing
+    w.lp_route_slot.p.reset(); // BL-1843: the bill's step tables and tick routes, same footing
     w.body_reach_cost.clear();
     w.lp_anchor_fields.clear(); // BL-1117: the nearest-anchor field, same footing
     w.lp_sea_fields.clear();    // BL-1396: a port's sea field, same footing

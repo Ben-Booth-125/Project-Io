@@ -12,6 +12,7 @@
 #include "trade.hpp"           // BL-1402: trade_reserve_of (the fold moves the reserve home)
 #include "logistics.hpp"       // BL-1255: tile_touches_track, invalidate_logistics_caches
 #include "logistic_points.hpp" // BL-1398: lp_source_network (a network node)
+#include "lp_bill.hpp"         // BL-1843: lp_gate_bill - the haul bill inside the gate's bound
 #include "unit_roster.hpp"     // BL-1452: resolve_unit_upkeep - the garrison wage in the running bill
 #include "hex_neighbors.hpp"   // BL-1420: the open-sea test reads the six hex sides
 #include <set>
@@ -593,34 +594,51 @@ std::vector<entity_id> gate_nations(const world& w, const std::map<entity_id, in
     return ids;
 }
 
-/// One nation's buildings: a bound that fits comes off what is left, one that
-/// does not idles. NETWORK NODES FIRST (Ben, 2026-10-22; NATIONS.md § State
-/// industry): the hubs, stations and ports, in stored order, then every other
-/// state building in stored order - the points the rest produce with are paid
-/// for before the plants that draw them. `on(bid, building, bound, fits)` sees
-/// each; returns what is left for the track. `W` is `world` or `const world`.
+/// One nation's buildings, ONE PASS: the network nodes (@p nodes true) or every other
+/// state building, in stored order. A bound that fits comes off what is left, one that
+/// does not idles. NETWORK NODES FIRST (Ben, 2026-10-22; NATIONS.md § State industry): the
+/// hubs, stations and ports are paid for before the plants that draw them. @p bill_of(bid,
+/// building) is the building's Logistic Point bill bound (BL-1843 fix round), added to its
+/// running bound under the same headroom. `on(bid, building, bound, fits)` sees each;
+/// returns what is left. `W` is `world` or `const world`.
+template <class W, class Bill, class On>
+float gate_walk_pass(W& w, const recipe_registry& reg, const nation_component& nc, float left, bool nodes,
+                     Bill&& bill_of, On&& on)
+{
+    for (const entity_id bid : nc.state_assets)
+    {
+        const auto bit = w.buildings.find(bid);
+        if (bit == w.buildings.end())
+            continue;
+        lp_network net;
+        if (lp_source_network(bit->second.type, net) != nodes)
+            continue;
+        // THE CAPITAL'S SOURCE RUNS FREE (Ben, 2026-10-29; LOGISTICS.md § Every capital
+        // holds a source): its bound is 0, so it always fits, the gate never idles it,
+        // and `state_first_tick_bill` counts it at 0.
+        float bound = capital_free_source(w, bid) ? 0.0f : gate_bound(w, reg, bit->second);
+        if (!nodes)
+        {
+            const float bill = bill_of(bid, bit->second);
+            if (bill > 0.0f && std::isfinite(bill))
+                bound += bill * k_state_gate_headroom;
+        }
+        const bool fits = std::isfinite(bound) && bound <= left;
+        if (fits)
+            left -= bound;
+        on(bid, bit->second, bound, fits);
+    }
+    return left;
+}
+
+/// One nation's buildings, both passes, nodes first, with no Logistic Point bill: the
+/// read-only twins' walk (`state_first_tick_bill`, `state_gate_would_idle`).
 template <class W, class On>
 float gate_walk_buildings(W& w, const recipe_registry& reg, const nation_component& nc, float left, On&& on)
 {
-    for (const bool nodes : {true, false})
-        for (const entity_id bid : nc.state_assets)
-        {
-            const auto bit = w.buildings.find(bid);
-            if (bit == w.buildings.end())
-                continue;
-            lp_network net;
-            if (lp_source_network(bit->second.type, net) != nodes)
-                continue;
-            // THE CAPITAL'S SOURCE RUNS FREE (Ben, 2026-10-29; LOGISTICS.md § Every capital
-            // holds a source): its bound is 0, so it always fits, the gate never idles it,
-            // and `state_first_tick_bill` counts it at 0.
-            const float bound = capital_free_source(w, bid) ? 0.0f : gate_bound(w, reg, bit->second);
-            const bool  fits  = std::isfinite(bound) && bound <= left;
-            if (fits)
-                left -= bound;
-            on(bid, bit->second, bound, fits);
-        }
-    return left;
+    const auto no_bill = [](entity_id, const building_component&) { return 0.0f; };
+    left = gate_walk_pass(w, reg, nc, left, true, no_bill, on);
+    return gate_walk_pass(w, reg, nc, left, false, no_bill, on);
 }
 
 /// BL-1482 (broke nation spiral; FINANCE.md, "Earners keep running", Ben
@@ -699,8 +717,11 @@ std::vector<std::pair<entity_id, float>> gate_earners_at_zero(
 } // namespace
 
 bool state_commit_change(world& w, const recipe_registry& reg, entity_id nation,
-                         const building_component& before, const building_component& after)
+                         const building_component& before, const building_component& after,
+                         float extra_bill, float* extra_committed)
 {
+    if (extra_committed != nullptr)
+        *extra_committed = 0.0f;
     if (before.state_idle)
         return true; // unfunded this tick: it runs nothing whatever changes
     // BL-1452: the capital's free source commits no delta - it is bound at 0 whatever
@@ -715,11 +736,16 @@ bool state_commit_change(world& w, const recipe_registry& reg, entity_id nation,
                 break;
             }
     const float delta = gate_bound(w, reg, after) - gate_bound(w, reg, before); // the gate's own headroom
-    if (!(delta > 0.0f))
+    // BL-1843 fix round: the change's haul bill increase rides with it, same headroom.
+    const float bill  = (extra_bill > 0.0f && std::isfinite(extra_bill)) ? extra_bill * k_state_gate_headroom : 0.0f;
+    const float total = std::max(0.0f, delta) + bill;
+    if (!(total > 0.0f))
         return true;
-    if (!std::isfinite(delta) || delta > state_uncommitted_treasury(w, nation))
+    if (!std::isfinite(total) || total > state_uncommitted_treasury(w, nation))
         return false;
-    w.state_ledger[nation].committed += delta;
+    w.state_ledger[nation].committed += total;
+    if (extra_committed != nullptr)
+        *extra_committed = bill;
     return true;
 }
 
@@ -828,9 +854,12 @@ float state_building_cost_bound(const world& w, const recipe_registry& reg,
     return bound;
 }
 
-void plan_state_funding(world& w, const recipe_registry& reg)
+void plan_state_funding(world& w, const recipe_registry& reg, std::map<entity_id, float>* bill_reserved,
+                        std::shared_ptr<lp_route_cache>* routes_out)
 {
     w.state_ledger.clear();
+    if (bill_reserved != nullptr)
+        bill_reserved->clear();
     // BL-1255 fix round (review 6): OWNERSHIP FOLLOWS TERRITORY. Track on ground
     // that changed hands passes to the new holder's state (or a minor's firm) —
     // and ownerless track to the owner nearest along the line — before the gate
@@ -843,46 +872,95 @@ void plan_state_funding(world& w, const recipe_registry& reg)
     bool station_flipped = false;
     const std::vector<entity_id> nation_ids = gate_nations(w, rail_tiles_of);
 
+    // Per nation: what is left of its treasury, and the buildings it idled (BL-1482).
+    std::map<entity_id, float> left_of;
+    std::map<entity_id, std::vector<std::pair<entity_id, float>>> idled_of;
+    const auto on_for = [&](entity_id nid) {
+        return [&w, &station_flipped, &idled_of, nid](entity_id bid, building_component& b, float bound, bool fits) {
+            world::state_tick_ledger& led = w.state_ledger[nid];
+            const bool was_idle = b.state_idle;
+            if (fits)
+            {
+                led.committed += bound;
+                b.state_idle   = false;
+                ++led.funded;
+            }
+            else
+            {
+                b.state_idle = true;
+                ++led.idled;
+                idled_of[nid].emplace_back(bid, bound);
+            }
+            // BL-1255 (review 3): an idle station carries nothing, so its
+            // flip stales the rail network.
+            if (b.type == building_type::railway_station && b.state_idle != was_idle)
+                station_flipped = true;
+        };
+    };
+    const auto no_bill = [](entity_id, const building_component&) { return 0.0f; };
+
+    // 1. EVERY NATION'S NETWORK NODES (THE ONE GATE WALK's first pass, gate_walk_pass).
+    // Each nation spends only its own treasury, so walking every nation's nodes before
+    // any nation's plants funds exactly what the per-nation order funded; it is done so
+    // that the depot cover and the rail network the bills below are quoted under are the
+    // ones this tick runs (BL-1843 fix round).
     for (const entity_id nid : nation_ids)
     {
         const nation_component& nc = w.nations.at(nid);
+        w.state_ledger[nid].treasury_open = nc.treasury;
+        left_of[nid] = gate_walk_pass(w, reg, nc, std::max(0.0f, nc.treasury), /*nodes=*/true, no_bill, on_for(nid));
+    }
+    if (station_flipped)
+    {
+        w.rail_networks.clear();
+        bump_logistics_cache_generation(w);
+    }
+
+    // 2. EVERY NATION'S OTHER BUILDINGS, each bound carrying its LOGISTIC POINT BILL
+    // (BL-1843 fix round; LOGISTICS.md § The bill): a building is funded with its bill
+    // or not at all, so the same rule decides who runs. The tick's shared route cache is
+    // opened FRESH here, on the nodes just decided, at the first bill asked.
+    std::shared_ptr<lp_route_cache> routes;
+    for (const entity_id nid : nation_ids)
+    {
+        const nation_component& nc = w.nations.at(nid);
+        const auto bill_of = [&](entity_id bid, const building_component& b) {
+            if ((b.type != building_type::extraction_site && b.type != building_type::processing_facility)
+                || b.ticks_remaining > 0 || b.decommissioned)
+                return 0.0f;
+            if (routes == nullptr)
+                routes = lp_tick_routes(w, &reg, /*fresh=*/true);
+            const float bill = lp_gate_bill(w, reg, *routes, b, nid);
+            if (bill_reserved != nullptr && bill > 0.0f)
+                (*bill_reserved)[bid] = bill * k_state_gate_headroom;
+            return bill;
+        };
+        left_of[nid] = gate_walk_pass(w, reg, nc, left_of[nid], /*nodes=*/false, bill_of, on_for(nid));
         world::state_tick_ledger& led = w.state_ledger[nid];
-        led.treasury_open = nc.treasury;
-        // THE ONE GATE WALK (gate_walk_buildings): funded or idled, in order.
-        std::vector<std::pair<entity_id, float>> idled; // BL-1482: (building, bound)
-        float left = gate_walk_buildings(w, reg, nc, std::max(0.0f, nc.treasury),
-            [&](entity_id bid, building_component& b, float bound, bool fits) {
-                const bool was_idle = b.state_idle;
-                if (fits)
-                {
-                    led.committed += bound;
-                    b.state_idle   = false;
-                    ++led.funded;
-                }
-                else
-                {
-                    b.state_idle = true;
-                    ++led.idled;
-                    idled.emplace_back(bid, bound);
-                }
-                // BL-1255 (review 3): an idle station carries nothing, so its
-                // flip stales the rail network.
-                if (b.type == building_type::railway_station && b.state_idle != was_idle)
-                    station_flipped = true;
-            });
         // BL-1482 (FINANCE.md, "Earners keep running", Ben 2026-11-04): at a
         // treasury under one credit, the buildings that pay for themselves run
-        // anyway, so income restarts. Committed like any funded building; the
-        // uncommitted treasury then reads 0, so nothing else spends against it.
-        // Only goods-makers are admitted, so no station flips here.
-        for (const auto& [bid, bound] : gate_earners_at_zero(w, reg, nc, idled))
+        // anyway, so income restarts. Committed like any funded building - its bill
+        // included (BL-1843 fix round) - the uncommitted treasury then reads 0, so
+        // nothing else spends against it. Only goods-makers are admitted, so no
+        // station flips here.
+        std::set<entity_id> admitted;
+        for (const auto& [bid, bound] : gate_earners_at_zero(w, reg, nc, idled_of[nid]))
         {
             building_component& b = w.buildings.at(bid);
             b.state_idle   = false;
             led.committed += bound;
             ++led.funded;
             --led.idled;
+            admitted.insert(bid);
         }
+        // A building that idles was committed nothing, its bill included: no reservation.
+        if (bill_reserved != nullptr)
+            for (const auto& [bid, bound] : idled_of[nid])
+            {
+                (void)bound;
+                if (admitted.count(bid) == 0)
+                    bill_reserved->erase(bid);
+            }
         // BL-1255 fix round (review 2; Ben's state rule "a losing building idles,
         // never debt"): THE TRACK'S UPKEEP IS FUNDED HERE, after the nation's
         // buildings. Funded: committed, and apply_budget charges it. Not: the
@@ -891,20 +969,22 @@ void plan_state_funding(world& w, const recipe_registry& reg)
         if (const auto rt = rail_tiles_of.find(nid); rt != rail_tiles_of.end())
         {
             const float bill = gate_track_bill(reg, rt->second);
-            if (std::isfinite(bill) && bill <= left)
+            if (std::isfinite(bill) && bill <= left_of[nid])
             {
-                left          -= bill;
+                left_of[nid]  -= bill;
                 led.committed += bill;
             }
             else
                 w.rail_idle.insert(nid);
         }
     }
-    if (station_flipped || w.rail_idle != rail_idle_before)
+    if (w.rail_idle != rail_idle_before)
     {
         w.rail_networks.clear();
         bump_logistics_cache_generation(w);
     }
+    if (routes_out != nullptr)
+        *routes_out = routes;
 }
 
 float state_uncommitted_treasury(const world& w, entity_id nation)

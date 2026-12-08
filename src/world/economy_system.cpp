@@ -2320,7 +2320,17 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // site completed in the quarter just closed takes its next queued order now, on the
     // fresh quarter - before the funding plan, as any placement made today would be.
     start_queued_builds(w, reg);
-    plan_state_funding(w, reg);
+    // BL-1843 fix round: the gate funds each producer's Logistic Point bill inside its
+    // bound; what it committed for each bill is kept here for the bill pass to charge
+    // against and release (derived, this tick only).
+    std::map<entity_id, float> lp_reserved;
+    std::shared_ptr<lp_route_cache> lp_routes_tick; // the network the gate funded the bills on
+    plan_state_funding(w, reg, &lp_reserved, &lp_routes_tick);
+    const auto tick_routes = [&]() {
+        if (lp_routes_tick == nullptr)
+            lp_routes_tick = lp_tick_routes(w, &reg);
+        return lp_routes_tick;
+    };
 
     run_construction(w, reg, report);
     // CENTRE PROMOTION (BL-1776): a Centre Works that completed is taken down once the
@@ -2926,8 +2936,18 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             {
                 building_component after = b;
                 after.workforce_target = next;
-                if (!state_commit_change(w, reg, solve_owner, b, after))
+                // BL-1843 fix round: the raise's haul bill rides with it, funded together
+                // (the gate reserved the bill at the target it funded).
+                float bill_rise = 0.0f, bill_committed = 0.0f;
+                {
+                    const std::shared_ptr<lp_route_cache> routes = tick_routes();
+                    bill_rise = lp_gate_bill(w, reg, *routes, after, solve_owner)
+                              - lp_gate_bill(w, reg, *routes, b, solve_owner);
+                }
+                if (!state_commit_change(w, reg, solve_owner, b, after, bill_rise, &bill_committed))
                     continue; // unfunded raise: the funded target stands
+                if (bill_committed > 0.0f)
+                    lp_reserved[building_id] += bill_committed;
             }
             b.workforce_target = next;
         }
@@ -3032,34 +3052,70 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // still draws its nation's pool (the army lane's to move) - but no producer is rationed
     // by it any more. Each producing building instead owes a bill in credits for its
     // production cargo (recipe outputs to its market centre, recipe inputs from it; upkeep
-    // goods and construction materials never pay), sized here at its FULL run at this
-    // tick's labour and RESERVED against its owner's purse in ascending building id. A bill
-    // the purse cannot cover - or a building with no haul route - idles the building this
-    // tick: its share is 0, so nothing moves for it. After production the bill is CHARGED
-    // on what actually ran (planned x the share of its planned output it made), a sink.
+    // goods and construction materials never pay), sized here at its run at this tick's
+    // labour, in ascending building id.
+    //
+    // THE FUNDING GATE ALREADY FUNDED IT (BL-1843 fix round; FINANCE.md, the funding gate):
+    // `plan_state_funding` bound each producer at its running cost PLUS its bill at a full
+    // labour grant, so the building that reaches here was funded with its bill and runs -
+    // BL-1482's earners at an empty treasury included. `lp_reserved` holds what the gate
+    // committed for each bill. A bill above its reservation (a route that moved since the
+    // gate) must fit the purse's uncommitted room, else the building idles UNPAID. A
+    // building with no haul route idles (NO_ROUTE), one whose bill is not a finite number
+    // idles (BAD_BILL) - and an idled building's reservation is released at once. A
+    // building whose haul weighs nothing, or whose market has no centre (nothing to haul
+    // to), owes 0 and runs, route or none. After production the bill is CHARGED on what
+    // ran (`lp_bill_charge` below), a sink.
     //
     // The reading lands on the pool's own rows (`lp_tick::buildings`), already on the save
-    // path, so no new persistent field: `need` is the planned bill (credits), `granted`
-    // what was charged, `coverage` 1 with a haul route and 0 without, `fraction` 1 paid and
-    // 0 idled (`lp_bill_status_of` names the cause for the card).
+    // path, so no new persistent field: `need` the bill (planned here; after the charge,
+    // owed on what ran), `granted` what was charged, `coverage` 1 unless it idled for no
+    // route, `fraction` 1 ran and 0 idled (`lp_bill_status_of` names the cause, and
+    // `lp_bill_shortfall` what a charge fell short).
     struct lp_bill_plan
     {
-        entity_id owner      = null_entity;
-        float     planned    = 0.0f; ///< credits, at the full run
-        float     out_planned = 0.0f; ///< output units at the full run (the charge's base)
+        entity_id owner       = null_entity;
+        float     planned     = 0.0f; ///< credits, at this tick's labour
+        float     out_planned = 0.0f; ///< output units at that run (the charge's base)
     };
     std::map<entity_id, lp_bill_plan> lp_bill_plans; // ascending building id
-    lp_route_cache lp_routes;
+    const auto commit_sum = [&w]() {
+        float sum = 0.0f;
+        for (const auto& [nid, led] : w.state_ledger) // std::map: ascending nation id
+        {
+            (void)nid;
+            sum += led.committed;
+        }
+        return sum;
+    };
+    for (const auto& [bid, r] : lp_reserved) // std::map: ascending building id
     {
-        lp_route_cache_prepare(w, &reg, lp_routes);
-        std::map<entity_id, entity_id> owner_of; // building -> owner, ascending
-        for (const entity_id corp : corp_ids)
-            if (const std::vector<entity_id>* a = assets_of(w, corp))
-                for (const entity_id bid : *a)
-                    owner_of.emplace(bid, corp);
-        std::map<entity_id, float> room; // owner -> purse room left for bills this tick
+        (void)bid;
+        report.lp_bill_reserved += r;
+    }
+    report.lp_bill_commit_before = commit_sum();
+    const auto release_reserved = [&](entity_id bid, entity_id owner) {
+        const auto rit = lp_reserved.find(bid);
+        if (rit == lp_reserved.end())
+            return 0.0f;
+        const float r = rit->second;
+        lp_reserved.erase(rit);
+        if (const auto lit = w.state_ledger.find(owner); lit != w.state_ledger.end())
+            lit->second.committed = std::max(0.0f, lit->second.committed - r);
+        return r;
+    };
+    std::map<entity_id, entity_id> lp_owner_of; // building -> owner, ascending
+    for (const entity_id corp : corp_ids)
+        if (const std::vector<entity_id>* a = assets_of(w, corp))
+            for (const entity_id bid : *a)
+                lp_owner_of.emplace(bid, corp);
+    {
+        // The network the gate funded the bills on (THE TICK'S ROUTES): a road laid or a
+        // cache dropped between the gate and here prices from the next tick.
+        const std::shared_ptr<lp_route_cache> lp_routes = tick_routes();
+        std::map<entity_id, float> room; // owner -> uncommitted room spent on bills over reservation
         std::vector<lp_building_row> rows;
-        for (const auto& [bid, owner] : owner_of)
+        for (const auto& [bid, owner] : lp_owner_of)
         {
             const auto bit = w.buildings.find(bid);
             if (bit == w.buildings.end())
@@ -3071,48 +3127,59 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             if (tit == w.tiles.end())
                 continue;
             const float lab = labour_for(bid, owner, building_body(w, b)); // lp_ready is false: labour only
-            float weight = 0.0f, out_units = 0.0f;
-            if (b.type == building_type::extraction_site)
-            {
-                const auto sit = stack_by_building.find(bid);
-                const int rank = (sit != stack_by_building.end()) ? sit->second.rank : 1;
-                out_units = extraction_nominal(w, reg, b, lab, owner)
-                          * placement_rules::stack_output_scalar(rank);
-                weight = out_units * lp_haul_weight(b.target_resource);
-            }
-            else if (const recipe* rcp = reg.get_recipe(b.recipe); rcp != nullptr)
-            {
-                const float batches = processing_batches_full(reg, b, lab);
-                for (std::size_t r = 0; r < resource_count; ++r)
-                {
-                    const float hw = lp_haul_weight(static_cast<resource_type>(r));
-                    out_units += batches * rcp->outputs[r];
-                    weight    += batches * (rcp->outputs[r] + rcp->inputs[r]) * hw;
-                }
-            }
+            float out_units = 0.0f;
+            const float weight = lp_building_haul_weight(w, reg, b, owner, lab, &out_units);
             const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, b.type, b.target_resource);
             const lp_haul_quote q =
-                lp_quote_tile(w, lp_routes, owner, market_for_tile(w, b.tile), b.tile, rig);
-            const float bill = (q.reachable && weight > 0.0f) ? lp_bill_for(q, weight) : 0.0f;
-            auto rit = room.find(owner);
-            if (rit == room.end())
-                rit = room.emplace(owner, std::max(0.0f, purse_room_ungated_of(w, owner))).first;
-            const bool paid = q.reachable && std::isfinite(bill) && bill <= rit->second;
-            if (paid)
-                rit->second -= bill;
+                lp_quote_tile(w, *lp_routes, owner, market_for_tile(w, b.tile), b.tile, rig);
+            const bool  hauls   = weight > 0.0f && !q.unanchored; // a 0 bill never idles for no route
+            const float bill    = (hauls && q.reachable) ? lp_bill_for(q, weight) : 0.0f;
+            const float reserve = [&] {
+                const auto it = lp_reserved.find(bid);
+                return (it != lp_reserved.end()) ? it->second : 0.0f;
+            }();
             lp_building_row row;
             row.building = bid;
             row.owner    = owner;
             const auto tn = w.tile_to_nation.find(b.tile);
             row.nation   = (tn != w.tile_to_nation.end()) ? tn->second : null_entity;
             row.cls      = lp_class::state;
-            row.need     = std::isfinite(bill) ? bill : 0.0f;
-            row.coverage = q.reachable ? 1.0f : 0.0f;
             row.granted  = 0.0f; // charged after production
-            row.fraction = paid ? 1.0f : 0.0f;
+            bool runs = true;
+            if (hauls && !q.reachable)
+            {
+                runs         = false; // NO_ROUTE
+                row.need     = 0.0f;
+                row.coverage = 0.0f;
+            }
+            else if (!std::isfinite(bill))
+            {
+                runs         = false; // BAD_BILL: a reachable route priced at no finite number
+                row.need     = 0.0f;
+                row.coverage = 1.0f;
+            }
+            else
+            {
+                row.need     = bill;
+                row.coverage = 1.0f;
+                const float over = bill - reserve;
+                if (over > 0.0f)
+                {
+                    auto rit = room.find(owner);
+                    if (rit == room.end())
+                        rit = room.emplace(owner, std::max(0.0f, purse_room_ungated_of(w, owner))).first;
+                    if (over <= rit->second)
+                        rit->second -= over;
+                    else
+                        runs = false; // UNPAID: the bill outgrew its reservation and the purse
+                }
+            }
+            row.fraction = runs ? 1.0f : 0.0f;
             rows.push_back(row);
-            if (paid)
+            if (runs)
                 lp_bill_plans.emplace(bid, lp_bill_plan{owner, row.need, out_units});
+            else
+                (void)release_reserved(bid, owner); // an idled building releases its commitment
         }
         report.logistic_points.buildings = std::move(rows);
         report.logistic_points.fraction.clear();
@@ -3332,28 +3399,50 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
 
     // BL-1843: CHARGE THE BILL on what ran - the planned bill x the share of its planned
     // output the building made (inputs move in proportion to outputs within a recipe), in
-    // ascending building id, out of the owner's purse, never past its room (as every
-    // running cost is). A sink: paid to nobody.
+    // ascending building id, out of the owner's purse. A sink: paid to nobody.
+    // BL-1843 fix round: what the funding gate RESERVED for the bill is charged in full and
+    // its commitment released (the gate funded it - an earner at an empty treasury may take
+    // the treasury briefly below zero, FINANCE.md, never clamped); only a part above the
+    // reservation is clamped to the purse's uncommitted room. The row then reads the bill
+    // OWED on what ran (`need`) against what was paid (`granted`): a clamp is a recorded
+    // shortfall (`lp_bill_shortfall`), never a silent one.
     for (lp_building_row& row : report.logistic_points.buildings)
     {
         const auto pit = lp_bill_plans.find(row.building);
-        if (pit == lp_bill_plans.end() || !(pit->second.planned > 0.0f))
+        if (pit == lp_bill_plans.end())
             continue;
+        const entity_id owner = pit->second.owner;
+        const float reserve = release_reserved(row.building, owner);
         const auto rit = report.building_row.find(row.building);
-        if (rit == report.building_row.end())
-            continue;
-        const float made  = report.buildings[rit->second].output_quantity;
+        const float made  = (rit != report.building_row.end()) ? report.buildings[rit->second].output_quantity : 0.0f;
         const float share = (pit->second.out_planned > 0.0f)
                                 ? std::clamp(made / pit->second.out_planned, 0.0f, 1.0f)
                                 : 0.0f;
-        float charge = pit->second.planned * share;
-        if (float* purse = purse_of(w, pit->second.owner); purse != nullptr && charge > 0.0f)
+        const float owed = pit->second.planned * share;
+        row.need = owed;
+        float paid = 0.0f;
+        if (float* purse = purse_of(w, owner); purse != nullptr && owed > 0.0f)
         {
-            charge = std::min(charge, std::max(0.0f, purse_room_ungated_of(w, pit->second.owner)));
-            *purse -= charge;
-            row.granted = charge;
+            const float from_reserve = std::min(owed, reserve);
+            *purse -= from_reserve;
+            const float above = std::min(owed - from_reserve, std::max(0.0f, purse_room_ungated_of(w, owner)));
+            if (above > 0.0f)
+                *purse -= above;
+            paid = from_reserve + above;
         }
+        row.granted = paid;
     }
+    // Every reservation left (a building the bill pass never saw run) is released.
+    for (auto it = lp_reserved.begin(); it != lp_reserved.end();)
+    {
+        const entity_id bid = it->first;
+        ++it;
+        if (const auto oit = lp_owner_of.find(bid); oit != lp_owner_of.end())
+            (void)release_reserved(bid, oit->second);
+        else
+            lp_reserved.erase(bid);
+    }
+    report.lp_bill_commit_after = commit_sum();
     phase_stamp(5); // production (pass 5, the row index)
 
     // BL-1227 (AI_OPPONENT.md § 2B; DISCOVERY.md, Ben 2026-10-08: a running plant

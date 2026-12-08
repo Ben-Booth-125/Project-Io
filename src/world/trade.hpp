@@ -113,9 +113,14 @@ struct trade_haul_memo
     std::map<std::pair<entity_id, entity_id>, float> intra;
     /// BL-1505: the same for a trader at war, whose lanes are its own: (party, source, dest).
     std::map<std::tuple<entity_id, entity_id, entity_id>, float> at_war;
-    /// BL-1843: the bill's route cache for the pass (fields per centre, depot cover).
-    lp_route_cache lp_routes;
+    /// BL-1843: the bill's route cache for the pass (fields per centre, depot cover) - the
+    /// tick's SHARED cache (`lp_tick_routes`, BL-1843 fix round), taken at first use and
+    /// held for the pass. Read it through `trade_lp_routes`.
+    std::shared_ptr<lp_route_cache> lp_routes;
 };
+
+/// @p memo's route cache: the tick's shared one (`lp_tick_routes`), taken at first use.
+lp_route_cache& trade_lp_routes(world& w, const recipe_registry& reg, trade_haul_memo& memo);
 
 /// One route auto trade (and the scorer's trade candidate) can rank: good @p r
 /// from market @p a to market @p b.

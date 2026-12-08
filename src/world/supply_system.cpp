@@ -1197,8 +1197,12 @@ convoy_leg price_trade_leg(world& w, const recipe_registry& reg,
         // BL-1843: THE COST IS THE BILL. The route above stands for the convoy (can it run,
         // how long, by which ports); what the trader pays is the Logistic Point bill on the
         // centre-to-centre route, hostile hubs refused for the trader's nation.
-        lp_route_cache local;
-        lp_route_cache& lc = (lp_cache != nullptr) ? *lp_cache : local;
+        // BL-1843 fix round: no cache handed in - the tick's SHARED cache (`lp_tick_routes`),
+        // so the AI's trade pricing reuses the fields the economy pass already built.
+        std::shared_ptr<lp_route_cache> shared;
+        if (lp_cache == nullptr)
+            shared = lp_tick_routes(w, &reg);
+        lp_route_cache& lc = (lp_cache != nullptr) ? *lp_cache : *shared;
         lp_route_cache_prepare(w, &reg, lc);
         const lp_haul_quote q = lp_quote_trade(w, lc, home, src_market, dest_market_id);
         if (!q.reachable)

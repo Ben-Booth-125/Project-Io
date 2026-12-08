@@ -29,10 +29,12 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <utility>
 #include <vector>
 
 struct world;
+struct lp_route_cache; // lp_bill.hpp (BL-1843: the bill's route cache the gate quotes on)
 class recipe_registry;
 
 /// The strategic sectors (NATIONS.md § State industry: "energy, steel, arms,
@@ -179,7 +181,20 @@ float state_building_cost_bound(const world& w, const recipe_registry& reg,
 /// id), while the admitted set's bounds stay within its earnings. Opens
 /// this tick's `world::state_ledger` rows. Called at the top of
 /// `run_economy_step`, before anything this tick charges an owner.
-void plan_state_funding(world& w, const recipe_registry& reg);
+///
+/// THE LOGISTIC POINT BILL IS INSIDE THE BOUND (BL-1843 fix round; LOGISTICS.md § The
+/// bill). A producing building's bound is its running cost PLUS its haul bill at a full
+/// labour grant (`lp_gate_bill`), so one rule decides who runs and BL-1482's earners are
+/// admitted with their bill counted. Every nation's NETWORK NODES are walked first (their
+/// state decides the depot cover the bills are quoted under), then every nation's other
+/// buildings. @p bill_reserved (optional): each funded building's bill as committed, with
+/// the gate's headroom - the bill pass charges against it and releases what it does not use.
+/// @p routes_out (optional): the route cache the bills were quoted on (the tick's, opened
+/// fresh once the nodes were decided; null when no bill was asked) - the economy step
+/// prices the tick's bills on the same network the gate funded them on.
+void plan_state_funding(world& w, const recipe_registry& reg,
+                        std::map<entity_id, float>* bill_reserved = nullptr,
+                        std::shared_ptr<lp_route_cache>* routes_out = nullptr);
 
 /// THE CAPITAL'S SOURCE RUNS FREE (Ben, 2026-10-29; LOGISTICS.md § Every capital holds a
 /// source): is @p building the ONE source standing on its nation's capital - the
@@ -209,8 +224,13 @@ float state_uncommitted_treasury(const world& w, entity_id nation);
 /// changes, so any change to it passes free; so does a change that lowers the
 /// bound. Returns false — and commits nothing — when the treasury cannot carry
 /// it: the caller must then refuse the change.
+/// @p extra_bill (BL-1843 fix round): the change's Logistic Point bill increase, which the
+/// cost bound does not carry - taken with the gate's headroom and funded and committed
+/// together with the bound's increase, or not at all. @p extra_committed (optional) takes
+/// what was committed for it (0 when nothing was).
 bool state_commit_change(world& w, const recipe_registry& reg, entity_id nation,
-                         const building_component& before, const building_component& after);
+                         const building_component& before, const building_component& after,
+                         float extra_bill = 0.0f, float* extra_committed = nullptr);
 
 /// THE FIRST TICK'S STATE BILL — what the funding gate commits @p nation to
 /// when it funds the whole of its state industry: every state building's

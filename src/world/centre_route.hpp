@@ -33,18 +33,55 @@
 // live registry; the defaults are the shipped ratios. CALIBRATED BY BL-1843 (LP cost model):
 // the bill decides whether the transfer stays in the distance or moves into its loading.
 //
+// THE CUT (BL-1843 fix round). A field may be built with a CUT SPEC - each road tile's
+// summed depot bonus, the cover levels present and the hub hop's factor - and then
+// compares routes on the CUT cost (transport x its factor, plus the hub transfers, which
+// are never cut) rather than on distance: LOGISTICS.md's "the cheaper bill is the route".
+// The weakest link is PER ROUTE: one factor 1 / (1 + c) on a road route's whole length,
+// c its least-covered road tile, and factor 1 when it takes any off-road step; a hub
+// route's two road sides are each their own route. The search is exact: for every cover
+// level c present on the body's road tiles, the shortest walk on road tiles of cover >= c
+// (no off-road step) gives D_c, priced D_c / (1 + c); level 0 is the catchment's own walk
+// (off-road steps allowed) at factor 1. The cheapest level wins, a tie to the lower level.
+// With no cut spec there is one level, 0, at factor 1, and the cut cost IS the distance.
+//
 // DETERMINISM. A pure function of the tiles, the roads, the centres, the stations and ports
-// standing, and the pricing. Dijkstra queues order on (cost, tile id, cell); hubs are walked
-// ascending by tile; every tie goes to the lower tile id. Nothing here is saved: a derived
-// read, rebuilt on request. Non-const `world&` only for the derived caches it reads through
-// (the raster index, the rail network, the sea-leg cache).
+// standing, the pricing and the cut spec. Dijkstra queues order on (cost, tile id, cell);
+// hubs are walked ascending by tile; every tie goes to the lower tile id, a level tie to the
+// lower level. Nothing here is saved: a derived read. The per-body STEP TABLE is the one
+// thing cached (`centre_steps_for`, keyed on the catchment's own generation: the roads).
+// Non-const `world&` only for the derived caches it reads through (the raster index, the
+// rail network, the sea-leg cache, the step table).
 
 #include "world.hpp"
 
+#include <array>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <vector>
 
 class recipe_registry;
+
+/// THE STEP TABLE of one body, priced exactly as the catchment's (market_clearing.cpp
+/// `attraction_field`): each cell's price into each cardinal neighbour (negative where
+/// the catchment skips the step), the neighbour, and whether the step crosses a ROADED
+/// edge; plus the body's ROAD CELLS (ascending cell; a road tile is one with any road
+/// side) and each cell's index among them (-1 off the road). A function of the tiles and
+/// the roads only, so it is cached per body on the catchment generation.
+struct centre_step_table
+{
+    int gw = 0, gh = 0;
+    std::vector<std::array<float, 4>>        price;
+    std::vector<std::array<int, 4>>          to;
+    std::vector<std::array<std::uint8_t, 4>> roaded;
+    std::vector<int> road_cells; ///< ascending cell
+    std::vector<int> road_index; ///< cell -> index in road_cells, or -1
+};
+
+/// @p body's step table: cached on @p w (`world::lp_route_slot`), rebuilt when the
+/// catchment generation moves (a road laid, cut or migrated). Null for an unknown body.
+std::shared_ptr<const centre_step_table> centre_steps_for(world& w, entity_id body);
 
 /// What one length of a route is.
 enum class centre_leg_kind : std::uint8_t
@@ -73,18 +110,20 @@ struct centre_route_leg
 {
     centre_leg_kind kind = centre_leg_kind::road;
     /// The tiles this leg crosses, tile side first, both ends included. A road leg's tiles
-    /// are all road tiles - the set a later bill searches for its least-covered one (each
-    /// road leg its own weakest link). A rail leg is its track, station to station; a sea
-    /// leg its water, port to port.
+    /// are all road tiles - the set a bill searches for its least-covered one. A rail leg
+    /// is its track, station to station; a sea leg its water, port to port.
     std::vector<entity_id> tiles;
     /// The effective distance this leg contributes, its transfer included. Legs sum to the
-    /// route's `distance` within float rounding (`distance` is the exact label).
+    /// route's `distance` within float rounding.
     float distance = 0.0f;
     /// Rail and sea legs: the hub handling share of `distance` (0 on a road or off-road leg).
     float transfer = 0.0f;
     /// Rail and sea legs: the hub tiles, tile side (boarding) then centre side (alighting).
     entity_id hub_from = null_entity;
     entity_id hub_to   = null_entity;
+    /// Road legs: the cover level the search walked it at (every tile on it has at least
+    /// this bonus). 0 on the catchment's walk, which may cross off-road ground.
+    float level = 0.0f;
 };
 
 /// A tile's route to a market centre.
@@ -94,14 +133,29 @@ struct centre_route
     entity_id tile        = null_entity;
     entity_id market      = null_entity; ///< the owning market (`market_for_tile`), or the trade's destination
     entity_id centre_tile = null_entity;
-    /// The effective distance the route takes: min(road_distance, the best hub route).
+    /// The effective distance the taken route runs (uncut, transfers included).
     float distance      = 0.0f;
-    /// The all-road walk's distance (the catchment's cost), whichever route was taken.
+    /// The catchment's all-road walk distance (level 0), whichever route was taken.
     float road_distance = 0.0f;
+    /// What the route was chosen on: cut transport plus transfers, in distance units
+    /// (= `distance` with no cut spec).
+    float cut           = 0.0f;
     bool  via_hub       = false;
     centre_leg_kind hub_kind = centre_leg_kind::road; ///< rail or sea when via_hub
     /// The legs in haul order, tile to centre. Empty when the tile is the centre.
     std::vector<centre_route_leg> legs;
+};
+
+/// THE CUT SPEC a field is searched under (BL-1843 fix round; see the header comment).
+struct centre_route_cut
+{
+    /// Per road cell (the step table's `road_cells` order): its summed depot bonus.
+    /// Empty: no cover anywhere (one level, 0).
+    std::vector<float> road_bonus;
+    /// The distinct POSITIVE bonuses present in `road_bonus`, ascending.
+    std::vector<float> levels;
+    /// A hub hop's factor on its haul (the transfer is never cut). Null: 1.
+    std::function<float(centre_leg_kind, entity_id hub_from, entity_id hub_to)> hop_factor;
 };
 
 /// The whole body read once for one centre: what a caller pricing many tiles to the same
@@ -112,16 +166,24 @@ struct centre_route_field
     entity_id centre_tile = null_entity;
     int       gw = 0, gh = 0;
     centre_hub_pricing pricing;
+    std::shared_ptr<const centre_step_table> steps;
+    /// Level 0 first (always 0), then the cut spec's levels ascending.
+    std::vector<float> levels{0.0f};
 
-    /// The all-road walk: cost from the centre to each cell, the previous cell toward the
-    /// centre (-1 at the centre and where unreached), and whether the step INTO the cell
-    /// from it crossed a roaded edge.
+    /// LEVEL 0, THE CATCHMENT'S WALK (dense over the body): distance from the centre to
+    /// each cell, the previous cell toward the centre (-1 at the centre and where
+    /// unreached), and whether the step INTO the cell from it crossed a roaded edge.
     std::vector<float>        road;
     std::vector<int>          road_prev;
     std::vector<std::uint8_t> road_via;
+    /// LEVELS >= 1 (sparse over the road cells; index k-1 for level k): the road-only
+    /// distance from the centre over road tiles of bonus >= the level, and the previous
+    /// road index toward the centre.
+    std::vector<std::vector<float>> lvl_road;
+    std::vector<std::vector<int>>   lvl_road_prev;
 
     /// One hub hop: boarding at `tile` (the tile-side hub) and alighting at `partner` (the
-    /// centre-side hub), whose all-road walk to the centre finishes the route.
+    /// centre-side hub), whose road route to the centre finishes the route.
     struct hub_entry
     {
         centre_leg_kind kind = centre_leg_kind::rail;
@@ -129,34 +191,43 @@ struct centre_route_field
         int       cell    = -1;
         entity_id partner = null_entity;
         int       partner_cell = -1;
+        int       partner_level = 0;   ///< the level of the partner's road route to the centre
         float     link     = 0.0f; ///< the hub leg's distance, transfer included
         float     transfer = 0.0f;
-        float     seed     = 0.0f; ///< road[partner_cell] + link: the route's cost at `tile`
+        float     seed     = 0.0f; ///< the route's CUT cost at `tile`: partner road cut + hop cut
     };
     std::vector<hub_entry> hubs; ///< ascending (tile, kind); only those with a priced partner
 
-    /// The best hub route: its cost at each cell, the previous cell toward the boarding hub,
-    /// whether that step was roaded, and which `hubs` entry it boards at (-1: none).
+    /// The best hub route, LEVEL 0 (dense): its cut cost at each cell, the previous cell
+    /// toward the boarding hub, whether that step was roaded, and which `hubs` entry it
+    /// boards at (-1: none).
     std::vector<float>        hub;
     std::vector<int>          hub_prev;
     std::vector<std::uint8_t> hub_via;
     std::vector<int>          hub_seed;
+    /// The best hub route at LEVELS >= 1 (sparse over road cells; index k-1): cut cost,
+    /// previous road index toward the boarding hub, the `hubs` entry boarded.
+    std::vector<std::vector<float>> lvl_hub;
+    std::vector<std::vector<int>>   lvl_hub_prev;
+    std::vector<std::vector<int>>   lvl_hub_seed;
 };
 
 /// Build @p centre_tile's field over its body. Empty (body null) when the tile is unknown.
 /// @p refused_hubs (ascending tile ids): station and port tiles the route may NOT use,
 /// as boarding or alighting hub - BL-1843's hostile-hub rule (a station or port held by
 /// a nation at war with the route's owner), decided by the caller. Empty: every hub.
+/// @p cut: the cut spec (null: none - the field compares on distance).
 centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
                                             const centre_hub_pricing& pricing = {},
-                                            const std::vector<entity_id>& refused_hubs = {});
+                                            const std::vector<entity_id>& refused_hubs = {},
+                                            const centre_route_cut* cut = nullptr);
 
-/// Which of a field's two routes to read (BL-1843: the bill compares the two on the CUT
-/// bill, so it asks for each). `best` is the cheaper in distance, a tie to the road.
+/// Which of a field's two routes to read. `best` is the cheaper on the cut cost, a tie to
+/// the road.
 enum class centre_route_pick : std::uint8_t
 {
     best = 0,
-    road = 1, ///< the all-road walk only (unreachable where it does not reach)
+    road = 1, ///< the road route only (unreachable where it does not reach)
     hub  = 2, ///< the best hub route only (unreachable with no hub route)
 };
 

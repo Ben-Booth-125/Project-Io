@@ -13,6 +13,9 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <tuple>
+#include <cstdio>
+#include <cstdlib>
 
 namespace {
 
@@ -162,17 +165,58 @@ void spread_depot(world& w, entity_id from, lp_cover_map& out)
     }
 }
 
+/// @p body's cut spec: each road cell's summed depot bonus (the step table's road cells, in
+/// order) and the distinct positive bonuses present, ascending. Memoised per body.
+const centre_route_cut& cut_for(world& w, lp_route_cache& c, entity_id body)
+{
+    auto it = c.cuts.find(body);
+    if (it != c.cuts.end())
+        return it->second;
+    centre_route_cut cut;
+    if (const std::shared_ptr<const centre_step_table> st = centre_steps_for(w, body); st != nullptr)
+    {
+        const std::vector<entity_id>& raster = body_tile_grid(w, body);
+        cut.road_bonus.assign(st->road_cells.size(), 0.0f);
+        for (std::size_t i = 0; i < st->road_cells.size(); ++i)
+        {
+            const std::size_t cell = static_cast<std::size_t>(st->road_cells[i]);
+            if (cell >= raster.size())
+                continue;
+            const auto bit = c.cover.road_bonus.find(raster[cell]);
+            if (bit != c.cover.road_bonus.end() && std::isfinite(bit->second) && bit->second > 0.0f)
+                cut.road_bonus[i] = bit->second;
+        }
+        cut.levels = cut.road_bonus;
+        std::sort(cut.levels.begin(), cut.levels.end());
+        cut.levels.erase(std::unique(cut.levels.begin(), cut.levels.end()), cut.levels.end());
+        cut.levels.erase(std::remove_if(cut.levels.begin(), cut.levels.end(), [](float v) { return !(v > 0.0f); }),
+                         cut.levels.end());
+    }
+    return c.cuts.emplace(body, std::move(cut)).first->second;
+}
+
 centre_route_field& field_for(world& w, lp_route_cache& c, entity_id centre_tile,
                               const std::vector<entity_id>& refused)
 {
     const auto key = std::make_pair(centre_tile, refused);
     auto it = c.fields.find(key);
     if (it == c.fields.end())
-        it = c.fields.emplace(key, build_centre_route_field(w, centre_tile, c.pricing, refused)).first;
+    {
+        // THE CUT SPEC the field is searched under: the body's road cover, and the hop's
+        // factor off this cache's station levels (bound for the build only).
+        centre_route_cut cut;
+        if (const auto tit = w.tiles.find(centre_tile); tit != w.tiles.end())
+            cut = cut_for(w, c, tit->second.body);
+        const lp_cover_map& cover = c.cover;
+        cut.hop_factor = [&cover](centre_leg_kind kind, entity_id from, entity_id to) {
+            return lp_hop_factor(cover, kind, from, to);
+        };
+        it = c.fields.emplace(key, build_centre_route_field(w, centre_tile, c.pricing, refused, &cut)).first;
+    }
     return it->second;
 }
 
-/// The cheaper CUT bill of the road walk and the hub route read off @p f at @p tile.
+/// The cheaper CUT bill of the road route and the hub route read off @p f at @p tile.
 lp_haul_quote cheaper_of(world& w, const lp_route_cache& c, const centre_route_field& f,
                          entity_id tile)
 {
@@ -185,6 +229,36 @@ lp_haul_quote cheaper_of(world& w, const lp_route_cache& c, const centre_route_f
     if (!qr.reachable)
         return qh;
     return (qh.per_weight < qr.per_weight) ? qh : qr; // a tie stays on the road
+}
+
+/// One ROAD SIDE of a route (a run of road and off-road legs between the producing tile, a
+/// hub and the centre): its distance and its one factor - 1 with any off-road step, else
+/// 1 / (1 + the least bonus over every road tile on it). Writes the side's factor.
+float road_side_transport(const lp_cover_map& cover, const std::vector<const centre_route_leg*>& side,
+                          float& factor)
+{
+    float dist = 0.0f;
+    bool off = false;
+    float least = k_inf;
+    for (const centre_route_leg* leg : side)
+    {
+        dist += std::max(0.0f, leg->distance);
+        if (leg->kind == centre_leg_kind::off_road)
+        {
+            off = true;
+            continue;
+        }
+        for (const entity_id t : leg->tiles)
+        {
+            const auto it = cover.road_bonus.find(t);
+            least = std::min(least, (it != cover.road_bonus.end()) ? it->second : 0.0f);
+        }
+    }
+    if (off || !std::isfinite(least) || !(least > 0.0f))
+        factor = 1.0f; // an uncovered link anywhere on the side costs the whole side its cut
+    else
+        factor = 1.0f / (1.0f + least);
+    return dist * factor;
 }
 
 } // namespace
@@ -229,9 +303,110 @@ void lp_route_cache_prepare(world& w, const recipe_registry* reg, lp_route_cache
 {
     if (c.ready)
         return;
-    c.pricing = (reg != nullptr) ? centre_hub_pricing_from(*reg) : centre_hub_pricing{};
-    c.cover   = build_lp_cover(w);
-    c.ready   = true;
+    c.pricing       = (reg != nullptr) ? centre_hub_pricing_from(*reg) : centre_hub_pricing{};
+    c.from_registry = reg != nullptr;
+    c.cover         = build_lp_cover(w);
+    c.ready         = true;
+}
+
+lp_route_shared& lp_route_shared_of(world& w)
+{
+    if (w.lp_route_slot.p == nullptr)
+        w.lp_route_slot.p = std::make_shared<lp_route_shared>();
+    return *w.lp_route_slot.p;
+}
+
+namespace {
+
+/// What the routes read beyond the roads, folded in ascending order (std::map / std::set):
+/// the wars standing (the refused hubs), the idle track and the closed ports (the hubs).
+std::uint64_t hubs_digest(const world& w)
+{
+    std::uint64_t h = 1469598103934665603ull;
+    const auto mix = [&h](std::uint64_t v) { h = (h ^ v) * 1099511628211ull; };
+    mix(static_cast<std::uint64_t>(w.wars.size()));
+    for (const auto& [key, rec] : w.wars)
+    {
+        (void)rec;
+        mix(static_cast<std::uint64_t>(key.first));
+        mix(static_cast<std::uint64_t>(key.second));
+    }
+    mix(0xA11CEull ^ static_cast<std::uint64_t>(w.rail_idle.size()));
+    for (const entity_id n : w.rail_idle)
+        mix(static_cast<std::uint64_t>(n));
+    mix(0xB0Bull ^ static_cast<std::uint64_t>(w.closed_ports.size()));
+    for (const entity_id t : w.closed_ports)
+        mix(static_cast<std::uint64_t>(t));
+    mix(0x7AC4ull ^ static_cast<std::uint64_t>(w.rail_track.size()));
+    // THE NODES: every depot, station and port and whether it runs (a level), folded by a
+    // SUM of per-building hashes, so the walk's order over the store is never read.
+    std::uint64_t nodes = 0;
+    for (const auto& [bid, b] : w.buildings)
+    {
+        if (b.type != building_type::inland_logistics_hub && b.type != building_type::railway_station
+            && b.type != building_type::port)
+            continue;
+        std::uint64_t x = (static_cast<std::uint64_t>(bid) << 2)
+                        ^ static_cast<std::uint64_t>(running_level(w, b) ? 1u : 2u)
+                        ^ (static_cast<std::uint64_t>(b.tile) << 32);
+        x ^= x >> 33; x *= 0xff51afd7ed558ccdull; x ^= x >> 33; x *= 0xc4ceb9fe1a85ec53ull; x ^= x >> 33;
+        nodes += x;
+    }
+    mix(nodes);
+    return h;
+}
+
+} // namespace
+
+std::shared_ptr<lp_route_cache> lp_tick_routes(world& w, const recipe_registry* reg, bool fresh)
+{
+    lp_route_shared& sh = lp_route_shared_of(w);
+    const std::uint64_t hubs = hubs_digest(w);
+    const bool from_registry = reg != nullptr;
+    if (fresh)
+        sh.open = true; // the funding gate opens the tick's span
+    if (!fresh && sh.open && sh.tick != nullptr && sh.tick->ready && sh.tick->stamp_tick == w.current_econ_tick
+        && sh.tick->stamp_catchment == w.catchment_generation
+        && sh.tick->stamp_hubs == hubs && sh.tick->from_registry == from_registry)
+        return sh.tick;
+    auto c = std::make_shared<lp_route_cache>();
+    lp_route_cache_prepare(w, reg, *c);
+    c->stamp_tick      = w.current_econ_tick;
+    c->stamp_catchment = w.catchment_generation;
+    c->stamp_hubs      = hubs;
+    // OUTSIDE THE TICK'S SPAN NOTHING IS KEPT: a caller between ticks gets a cache of its
+    // own, built from the world as it stands - exactly what a freshly loaded save would
+    // build - so a kept cache can never make a continued world answer otherwise.
+    if (sh.open)
+        sh.tick = c;
+    return c;
+}
+
+void lp_tick_routes_close(world& w)
+{
+    if (w.lp_route_slot.p == nullptr)
+        return;
+    w.lp_route_slot.p->open = false;
+    w.lp_route_slot.p->tick.reset();
+}
+
+float lp_hop_factor(const lp_cover_map& c, centre_leg_kind kind, entity_id hub_from, entity_id hub_to)
+{
+    switch (kind)
+    {
+        case centre_leg_kind::rail:
+        {
+            const auto a = c.station_levels.find(hub_from);
+            const auto b = c.station_levels.find(hub_to);
+            const int la = (a != c.station_levels.end()) ? a->second : 0;
+            const int lb = (b != c.station_levels.end()) ? b->second : 0;
+            return 1.0f / (1.0f + lp_station_bonus_per_level * static_cast<float>(std::min(la, lb)));
+        }
+        case centre_leg_kind::sea:
+            return 1.0f / (1.0f + lp_port_bonus);
+        default:
+            return 1.0f;
+    }
 }
 
 const std::vector<entity_id>& lp_refused_hubs(world& w, lp_route_cache& c, entity_id owner,
@@ -273,61 +448,59 @@ lp_haul_quote lp_quote_route(const lp_route_cache& c, const centre_route& r)
     q.distance  = r.distance;
     q.via_hub   = r.via_hub;
     q.hub_kind  = r.hub_kind;
-    float weakest = 0.0f; // the least-cut road leg's factor (1 with no road leg)
-    bool  any_road = false;
+    // THE WEAKEST LINK IS PER ROUTE (LOGISTICS.md § Depots cover roads): the road and
+    // off-road legs between two hub ends - the producing tile, a hub, the centre - are ONE
+    // side and take ONE factor, its least-covered road tile's, or 1 with any off-road step.
+    // An all-road route is one side; a hub route has two, cut separately, and its hop takes
+    // the hub's cut. The transfer is handling and is never cut.
+    float weakest = 0.0f; // the least-cut road side's factor (1 with no road side)
+    bool  any_side = false;
+    std::vector<const centre_route_leg*> side;
+    const auto close_side = [&]() {
+        if (side.empty())
+            return;
+        float factor = 1.0f;
+        q.transport += road_side_transport(c.cover, side, factor);
+        weakest  = std::max(weakest, factor);
+        any_side = true;
+        side.clear();
+    };
     for (const centre_route_leg& leg : r.legs)
     {
-        const float haul = std::max(0.0f, leg.distance - leg.transfer);
-        float factor = 1.0f;
-        switch (leg.kind)
+        if (leg.kind == centre_leg_kind::road || leg.kind == centre_leg_kind::off_road)
         {
-            case centre_leg_kind::road:
-            {
-                // THE WEAKEST LINK: the least-covered road tile on this leg sets its cut.
-                float least = k_inf;
-                for (const entity_id t : leg.tiles)
-                {
-                    const auto it = c.cover.road_bonus.find(t);
-                    least = std::min(least, (it != c.cover.road_bonus.end()) ? it->second : 0.0f);
-                }
-                if (!std::isfinite(least))
-                    least = 0.0f;
-                factor = 1.0f / (1.0f + least);
-                weakest  = std::max(weakest, factor);
-                any_road = true;
-                break;
-            }
-            case centre_leg_kind::off_road:
-                factor = 1.0f; // an uncovered link
-                break;
-            case centre_leg_kind::rail:
-            {
-                const auto a = c.cover.station_levels.find(leg.hub_from);
-                const auto b = c.cover.station_levels.find(leg.hub_to);
-                const int la = (a != c.cover.station_levels.end()) ? a->second : 0;
-                const int lb = (b != c.cover.station_levels.end()) ? b->second : 0;
-                factor = 1.0f / (1.0f + lp_station_bonus_per_level * static_cast<float>(std::min(la, lb)));
-                break;
-            }
-            case centre_leg_kind::sea:
-                factor = 1.0f / (1.0f + lp_port_bonus);
-                break;
+            side.push_back(&leg);
+            continue;
         }
-        q.transport += haul * factor;
+        close_side();
+        const float haul = std::max(0.0f, leg.distance - leg.transfer);
+        q.transport += haul * lp_hop_factor(c.cover, leg.kind, leg.hub_from, leg.hub_to);
         q.transfer  += leg.transfer;
     }
-    q.weakest_road_factor = any_road ? weakest : 1.0f;
+    close_side();
+    q.weakest_road_factor = any_side ? weakest : 1.0f;
     q.per_weight = lp_bill_loading + lp_bill_rate * (q.transport + q.transfer);
     return q;
 }
 
-lp_haul_quote lp_quote_tile(world& w, lp_route_cache& c, entity_id owner, entity_id market,
-                            entity_id tile, bool rig)
+namespace {
+
+lp_haul_quote quote_tile_uncached(world& w, lp_route_cache& c, entity_id owner, entity_id market,
+                                  entity_id tile, bool rig)
 {
     lp_haul_quote q;
     const auto mit = w.markets.find(market);
-    if (mit == w.markets.end() || mit->second.centre_tile == null_entity)
+    if (mit == w.markets.end())
         return q;
+    if (mit->second.centre_tile == null_entity)
+    {
+        // AN UNANCHORED MARKET (BL-1843 fix round): no centre, so nothing to haul to and no
+        // bill. Its buildings run; they never idle for want of a route.
+        q.reachable  = true;
+        q.unanchored = true;
+        q.per_weight = 0.0f;
+        return q;
+    }
     const entity_id centre = mit->second.centre_tile;
     entity_id from = tile;
     float sea_haul = 0.0f, sea_transfer = 0.0f;
@@ -377,6 +550,21 @@ lp_haul_quote lp_quote_tile(world& w, lp_route_cache& c, entity_id owner, entity
     return q;
 }
 
+} // namespace
+
+lp_haul_quote lp_quote_tile(world& w, lp_route_cache& c, entity_id owner, entity_id market,
+                            entity_id tile, bool rig)
+{
+    // One quote per (owner, market, tile, rig) for the cache's span: the gate, the bill
+    // pass and a funded raise each ask, and the answer is a function of the cache alone.
+    const auto key = std::make_tuple(owner, market, tile, rig);
+    if (const auto it = c.quotes.find(key); it != c.quotes.end())
+        return it->second;
+    const lp_haul_quote q = quote_tile_uncached(w, c, owner, market, tile, rig);
+    c.quotes.emplace(key, q);
+    return q;
+}
+
 lp_haul_quote lp_quote_trade(world& w, lp_route_cache& c, entity_id owner, entity_id src_market,
                              entity_id dest_market)
 {
@@ -390,13 +578,73 @@ lp_haul_quote lp_quote_trade(world& w, lp_route_cache& c, entity_id owner, entit
     return lp_quote_tile(w, c, owner, dest_market, a->second.centre_tile, /*rig=*/false);
 }
 
+float lp_building_haul_weight(const world& w, const recipe_registry& reg, const building_component& b,
+                              entity_id owner, float labour, float* out_units)
+{
+    float weight = 0.0f, units = 0.0f;
+    if (b.type == building_type::extraction_site)
+    {
+        // Every member of a stack yields in full (placement_rules::stack_output_scalar is 1
+        // at every rank), so the rank is not read.
+        units  = extraction_nominal(w, reg, b, labour, owner);
+        weight = units * lp_haul_weight(b.target_resource);
+    }
+    else if (b.type == building_type::processing_facility)
+    {
+        if (const recipe* rcp = reg.get_recipe(b.recipe); rcp != nullptr)
+        {
+            // run_processing's full-run batch count (economy_system.cpp processing_batches_full).
+            const float wt_scalar = std::clamp(b.workforce_target / 100.0f, 0.0f, 2.0f);
+            const float batches   = reg.economics(building_type::processing_facility).base_rate
+                                  * (b.workforce_assigned * labour) * wt_scalar * building_supply_scalar(b);
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                const float hw = lp_haul_weight(static_cast<resource_type>(r));
+                units  += batches * rcp->outputs[r];
+                weight += batches * (rcp->outputs[r] + rcp->inputs[r]) * hw;
+            }
+        }
+    }
+    if (out_units != nullptr)
+        *out_units = units;
+    return weight;
+}
+
+float lp_gate_bill(world& w, const recipe_registry& reg, lp_route_cache& c, const building_component& b,
+                   entity_id owner)
+{
+    if ((b.type != building_type::extraction_site && b.type != building_type::processing_facility)
+        || b.ticks_remaining > 0 || b.decommissioned)
+        return 0.0f;
+    const auto tit = w.tiles.find(b.tile);
+    if (tit == w.tiles.end())
+        return 0.0f;
+    // At a full labour grant, for the share of the quarter it stands complete - the most
+    // the bill pass can size it at (its labour grant is <= 1).
+    const float weight = lp_building_haul_weight(w, reg, b, owner, building_output_share(b), nullptr);
+    if (!(weight > 0.0f) || !std::isfinite(weight))
+        return 0.0f;
+    const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, b.type, b.target_resource);
+    const lp_haul_quote q = lp_quote_tile(w, c, owner, market_for_tile(w, b.tile), b.tile, rig);
+    const float bill = lp_bill_for(q, weight);
+    return (q.reachable && std::isfinite(bill) && bill > 0.0f) ? bill : 0.0f;
+}
+
 lp_bill_status lp_bill_status_of(const lp_building_row& r)
 {
     if (!(r.coverage > 0.0f))
         return lp_bill_status::no_route;
     if (!(r.fraction > 0.0f))
-        return lp_bill_status::unpaid;
+        return (r.need > 0.0f) ? lp_bill_status::unpaid : lp_bill_status::bad_bill;
     return lp_bill_status::paid;
+}
+
+float lp_bill_shortfall(const lp_building_row& r)
+{
+    if (!(r.fraction > 0.0f))
+        return 0.0f;
+    const float s = r.need - r.granted;
+    return (s > 1e-6f * std::max(1.0f, r.need)) ? s : 0.0f;
 }
 
 const lp_building_row* lp_bill_row(const lp_tick& t, entity_id building)

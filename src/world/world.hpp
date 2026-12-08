@@ -35,6 +35,23 @@
 #include <vector>
 
 struct settlement_state; // settlement.hpp — held by pointer below, never by value
+struct lp_route_shared;  // lp_bill.hpp — the Logistic Point bill's derived route caches (BL-1843)
+
+/// A DERIVED CACHE a world holds that a COPY of the world starts WITHOUT (BL-1843 fix
+/// round). Copying a world copies its state; a cache keyed on that state's counters could
+/// otherwise be shared by two worlds that then diverge with equal counters. A copy starts
+/// empty and rebuilds on first read; a move carries the cache with the state it was built
+/// from. Never serialised, never hashed.
+template <class T>
+struct world_derived_slot
+{
+    std::shared_ptr<T> p;
+    world_derived_slot() = default;
+    world_derived_slot(const world_derived_slot&) noexcept {}
+    world_derived_slot& operator=(const world_derived_slot&) noexcept { p.reset(); return *this; }
+    world_derived_slot(world_derived_slot&&) noexcept = default;
+    world_derived_slot& operator=(world_derived_slot&&) noexcept = default;
+};
 
 /// The system's single asteroid belt — a band between two orbital radii. The
 /// belt is not a body (it owns no entity); it is rendered as a thick, translucent
@@ -1002,6 +1019,13 @@ struct world
         std::vector<entity_id>        cut;
     };
     std::map<entity_id, rail_network> rail_networks;
+
+    /// BL-1843 fix round: THE LOGISTIC POINT BILL'S ROUTE CACHES (lp_bill.hpp
+    /// `lp_route_shared`): each body's step table (keyed on `catchment_generation`) and the
+    /// tick's route fields, shared by the funding gate, the bill pass, the trade pass and
+    /// the AI's trade pricing within a tick. Derived, never saved, never hashed; a copy of
+    /// the world starts without it (`world_derived_slot`); emptied by clear_derived_state.
+    mutable world_derived_slot<lp_route_shared> lp_route_slot;
 
     /// Per-body LOGISTICS REACH FIELD (BL-323 S2): raster-indexed weighted cost from each
     /// tile to its nearest supply anchor — a city, a port, or an inland logistics hub.

@@ -13,21 +13,30 @@
 //       each strictly cheaper. A station level 2 at both ends cuts the rail leg more than
 //       level 1 (1/9 against 1/5); a second level at ONE end only changes nothing (the
 //       weaker end sets the hop).
-//   B4  OFF-ROAD UNCOVERED. A tile past the road's end: its off-road leg is factor 1 while
-//       the covered road leg is cut.
+//   B4  OFF-ROAD UNCOVERS THE ROUTE. A tile past the road's end: one off-road step makes the
+//       WHOLE route factor 1 (LOGISTICS.md: the weakest link is per route). B11: a mine one
+//       step off a fully covered road pays factor 1 on the whole haul; the road tile beside it
+//       is cut. B12: road - gap - road, every road tile covered, takes factor 1.
 //   B5  HOSTILE HUB REFUSED. A rail route through a station held by a nation at war with
 //       the route's owner is refused - the road walk is billed; at peace the hub is used.
 //   B6  THE CHEAPER BILL. Where the hub route is longer in distance but cheaper once cut,
 //       the bill takes it.
 //   B7  TRADE = TILE. A trade's quote between two centres equals a building's quote on the
 //       source centre's tile billed to the destination market.
-//   B8  UNPAID IDLES (shipped seed 0). One economy step on two copies; on the second one
-//       nation's purse is emptied first. Every billed building of that nation with a bill
-//       owed is recorded unpaid (fraction 0, coverage 1) and produced nothing; on the first
-//       copy the same buildings paid and the treasury fell by what was charged.
+//   B8  THE GATE FUNDS THE BILL (shipped seed 0; BL-1482). One nation's treasury emptied:
+//       its earners still run and pay their bills (the gate funded running cost + bill
+//       together), none idles unpaid, what the gate cannot fund idles unfunded, and the
+//       treasury falls by exactly the bills charged. B8b: every bill reservation the gate
+//       committed is charged or released by the end of the bill pass.
 //   B9  TRADE PAYS THE BILL (shipped seed 0). price_trade_leg's cost on a same-body pair is
 //       qty x haul weight x the bill, its transport part through the nation's modifiers.
-//   B10 DETERMINISM. Two independent caches quote every billed building identically.
+//   B10 DETERMINISM. Two independent caches quote every billed building identically; the
+//       shared tick cache quotes as a fresh one; three billed ticks twice hash alike.
+//   B13 THE CHEAPER BILL ON ROADS. Road A 20 steps uncovered against road B 22 steps under
+//       four depot levels: B is the route, at B's weakest cover.
+//   B14 AN UNANCHORED MARKET owes no bill (reachable, 0).
+//   B15 THE ROW'S CAUSES. no_route / unpaid / bad_bill are distinct; a charge short of the
+//       bill is read off the row (lp_bill_shortfall).
 //
 // Build: bash tools/verify/build_lua_harness.sh lp_bill_fixture
 // Run:   build_gen/verify/lp_bill_fixture.exe
@@ -45,6 +54,8 @@
 #include "world/placement_rules.hpp"
 #include "world/river_generation.hpp"
 #include "world/space_effects.hpp"
+#include "world/state_industry.hpp"
+#include "world/trade.hpp"
 #include "world/supply_system.hpp"
 #include "world/war.hpp"
 #include "world/world.hpp"
@@ -275,16 +286,143 @@ void b3_rail()
 
 void b4_offroad()
 {
-    std::printf("\n-- B4: the off-road leg is uncovered\n");
+    std::printf("\n-- B4: the off-road leg is an uncovered link - factor 1 on the WHOLE route\n");
     world w;
     const entity_id body = make_row_body(w, 200);
     const entity_id m = add_market(w, body, tile_at(w, body, 100));
     road(w, body, 100, 110, 2);
     add_building(w, tile_at(w, body, 105), building_type::inland_logistics_hub);
     const lp_haul_quote q = quote(w, m, tile_at(w, body, 115));
-    const float want = lp_bill_loading + lp_bill_rate * (offroad(w, body, 110, 115) + k_road5 / 1.5f);
+    const float want = lp_bill_loading + lp_bill_rate * (offroad(w, body, 110, 115) + k_road5);
     check(q.reachable && approx(q.per_weight, want), "B4",
-          fmt("5 off-road steps at factor 1 plus the covered road at 1/1.5: %.5f (want %.5f)", q.per_weight, want));
+          fmt("5 off-road steps then a covered road: the whole haul at factor 1: %.5f (want %.5f)", q.per_weight,
+              want));
+    // B11: a mine ONE step off a fully covered road pays factor 1 on the whole haul, while
+    // the road tile beside it is cut.
+    const lp_haul_quote on  = quote(w, m, tile_at(w, body, 110));
+    const lp_haul_quote off = quote(w, m, tile_at(w, body, 111));
+    const float want_on  = lp_bill_loading + lp_bill_rate * k_road5 / 1.5f;
+    const float want_off = lp_bill_loading + lp_bill_rate * (offroad(w, body, 110, 111) + k_road5);
+    check(approx(on.per_weight, want_on) && approx(off.per_weight, want_off) && off.weakest_road_factor == 1.0f,
+          "B11",
+          fmt("on the covered road %.5f (cut, want %.5f); one step off it %.5f (factor 1 on all, want %.5f)",
+              on.per_weight, want_on, off.per_weight, want_off));
+}
+
+void b12_road_gap_road()
+{
+    std::printf("\n-- B12: road - gap - road takes factor 1\n");
+    world w;
+    const entity_id body = make_row_body(w, 200);
+    const entity_id m = add_market(w, body, tile_at(w, body, 100));
+    road(w, body, 100, 105, 2); // 100..105
+    road(w, body, 106, 110, 2); // 106..110; 105 -> 106 is off-road
+    add_building(w, tile_at(w, body, 102), building_type::inland_logistics_hub);
+    add_building(w, tile_at(w, body, 108), building_type::inland_logistics_hub);
+    lp_route_cache c;
+    lp_route_cache_prepare(w, nullptr, c);
+    bool all_covered = true;
+    for (int col = 100; col <= 110; ++col)
+        all_covered = all_covered && lp_road_tile_factor(c.cover, tile_at(w, body, col)) < 1.0f;
+    check(all_covered, "B12", "every road tile on both stretches is covered");
+    const lp_haul_quote q = lp_quote_tile(w, c, null_entity, m, tile_at(w, body, 110), false);
+    const float want = lp_bill_loading + lp_bill_rate * (2.5f + offroad(w, body, 105, 106) + 2.0f);
+    check(q.reachable && approx(q.per_weight, want), "B12",
+          fmt("the gap costs the whole haul its cut: %.5f (want %.5f, uncut)", q.per_weight, want));
+}
+
+void b13_cheaper_bill_road()
+{
+    std::printf("\n-- B13: the route is the cheaper BILL, not the shorter road\n");
+    // Three rows. Road A: row 1, columns 10 -> 30, tier 2 (20 steps, distance 10), its middle
+    // uncovered. Road B: (10,1) up to row 0, along it to column 30, down to (30,1) - 22
+    // steps, distance 11 - covered all along by depots of 4 levels.
+    world w;
+    const int gw = 60, gh = 3;
+    const entity_id body = w.create_entity();
+    body_component bc{};
+    bc.grid_width  = gw;
+    bc.grid_height = gh;
+    w.bodies[body] = bc;
+    for (int r = 0; r < gh; ++r)
+        for (int col = 0; col < gw; ++col)
+        {
+            const entity_id t = w.create_entity();
+            tile_component tc{};
+            tc.body = body; tc.grid_x = col; tc.grid_y = r;
+            tc.substrate = terrain_substrate::sedimentary; tc.cover = terrain_cover::grass; tc.cover_density = 150;
+            tc.landform = terrain_landform::plains;
+            w.tiles[t] = tc;
+        }
+    const auto at = [&](int col, int r) {
+        return body_tile_grid(w, body)[static_cast<std::size_t>(r * gw + col)];
+    };
+    const auto lay = [&](int c0, int r0, int c1, int r1) {
+        const int side = hex_side_for_offset(c1 - c0, r1 - r0, (r0 & 1) != 0);
+        return lay_road_edge(w, at(c0, r0), side, 2);
+    };
+    bool laid = true;
+    for (int col = 10; col < 30; ++col)
+        laid = lay(col, 1, col + 1, 1) && laid;
+    laid = lay(10, 1, 10, 0) && laid;
+    for (int col = 10; col < 30; ++col)
+        laid = lay(col, 0, col + 1, 0) && laid;
+    laid = lay(30, 0, 30, 1) && laid;
+    check(laid, "B13", "both roads laid");
+    for (const int col : {12, 18, 24, 29})
+        for (int k = 0; k < 4; ++k)
+            add_building(w, at(col, 0), building_type::inland_logistics_hub);
+    const entity_id m = add_market(w, body, at(10, 1));
+    lp_route_cache c;
+    lp_route_cache_prepare(w, nullptr, c);
+    float least_b = 1e9f;
+    for (int col = 10; col <= 30; ++col)
+    {
+        const auto it = c.cover.road_bonus.find(at(col, 0));
+        least_b = std::min(least_b, it != c.cover.road_bonus.end() ? it->second : 0.0f);
+    }
+    const bool a_gap = lp_road_tile_factor(c.cover, at(20, 1)) == 1.0f;
+    check(least_b >= 2.0f && a_gap, "B13",
+          fmt("road B covered at least +%.0f%% everywhere; road A's middle uncovered", 100.0 * least_b));
+    const centre_route_field plain = build_centre_route_field(w, at(10, 1));
+    const float dist_a = plain.road[static_cast<std::size_t>(1 * gw + 30)];
+    const lp_haul_quote q = lp_quote_tile(w, c, null_entity, m, at(30, 1), false);
+    const float bill_a = lp_bill_loading + lp_bill_rate * dist_a;
+    check(approx(dist_a, 10.0f), "B13", fmt("in distance road A wins: %.3f", dist_a));
+    check(q.reachable && approx(q.distance, 11.0f) && q.per_weight < bill_a, "B13",
+          fmt("on the bill road B is taken: distance %.3f, %.5f < road A's %.5f", q.distance, q.per_weight, bill_a));
+    // Its cut is road B's weakest tile's, on the whole 11.
+    const float want = lp_bill_loading + lp_bill_rate * 11.0f / (1.0f + least_b);
+    check(approx(q.per_weight, want), "B13", fmt("at road B's weakest cover: %.5f (want %.5f)", q.per_weight, want));
+}
+
+void b14_unanchored()
+{
+    std::printf("\n-- B14: an unanchored market owes no bill\n");
+    world w;
+    const entity_id body = make_row_body(w, 50);
+    const entity_id m = add_market(w, body, null_entity);
+    const lp_haul_quote q = quote(w, m, tile_at(w, body, 20));
+    check(q.reachable && q.unanchored && q.per_weight == 0.0f && lp_bill_for(q, 40.0f) == 0.0f, "B14",
+          "a market with no centre: reachable, nothing to haul to, a bill of 0");
+}
+
+void b15_row_causes()
+{
+    std::printf("\n-- B15: the row's causes and the charge shortfall\n");
+    lp_building_row r{};
+    r.coverage = 0.0f; r.fraction = 0.0f;
+    const bool nr = lp_bill_status_of(r) == lp_bill_status::no_route;
+    r.coverage = 1.0f; r.need = 3.0f;
+    const bool up = lp_bill_status_of(r) == lp_bill_status::unpaid;
+    r.need = 0.0f;
+    const bool bad = lp_bill_status_of(r) == lp_bill_status::bad_bill;
+    r.fraction = 1.0f; r.need = 2.0f; r.granted = 2.0f;
+    const bool paid = lp_bill_status_of(r) == lp_bill_status::paid && lp_bill_shortfall(r) == 0.0f;
+    r.granted = 1.25f;
+    const bool shortr = lp_bill_status_of(r) == lp_bill_status::paid && approx(lp_bill_shortfall(r), 0.75f);
+    check(nr && up && bad && paid && shortr, "B15",
+          "no route / unpaid / bad bill (distinct) / paid / paid short 0.75 read off the row's own numbers");
 }
 
 void b5_hostile()
@@ -433,22 +571,86 @@ void shipped_rows(lua_state& lua)
                     pct(proc, 0.5), pct(proc, 0.75));
     }
     {
+        // B8 (BL-1843 fix round; FINANCE.md "Earners keep running", BL-1482): the victim's
+        // treasury emptied. The funding gate funds a building's running cost AND its bill
+        // together: what it funds RUNS - BL-1482's earners at an empty treasury among them,
+        // their bills charged - and what it cannot fund, bill included, idles as UNFUNDED
+        // (state_idle, the gate's own cause). The bill pass never idles a gate-funded
+        // building as unpaid for want of a purse the gate already reserved.
         world b = out.w;
         if (float* p = purse_of(b, victim)) *p = 0.0f;
         const economy_report rb = run_economy_step(b, reg, /*spectating=*/true);
-        int unpaid = 0, wrong = 0, produced = 0;
+        int ran = 0, ran_billed = 0, unpaid = 0, other_idle = 0, unfunded = 0;
+        float charged_b = 0.0f;
+        std::map<entity_id, const lp_building_row*> row_of;
         for (const lp_building_row& r : rb.logistic_points.buildings)
+            if (r.owner == victim)
+                row_of[r.building] = &r;
+        for (const entity_id bid : b.nations.at(victim).state_assets)
         {
-            if (r.owner != victim || !(r.need > 0.0f))
+            const auto bit = b.buildings.find(bid);
+            if (bit == b.buildings.end()
+                || (bit->second.type != building_type::extraction_site
+                    && bit->second.type != building_type::processing_facility)
+                || bit->second.ticks_remaining > 0 || bit->second.decommissioned)
                 continue;
-            if (lp_bill_status_of(r) == lp_bill_status::unpaid) ++unpaid; else ++wrong;
-            if (const auto it = rb.building_row.find(r.building); it != rb.building_row.end()
-                && rb.buildings[it->second].output_quantity > 0.0f)
-                ++produced;
+            const auto rit = row_of.find(bid);
+            if (rit == row_of.end())
+            {
+                if (bit->second.state_idle) ++unfunded; // the gate's cause, on the building
+                continue;
+            }
+            const lp_bill_status st = lp_bill_status_of(*rit->second);
+            if (st == lp_bill_status::paid)
+            {
+                ++ran;
+                if (rit->second->granted > 0.0f) { ++ran_billed; charged_b += rit->second->granted; }
+            }
+            else if (st == lp_bill_status::unpaid)
+                ++unpaid;
+            else
+                ++other_idle;
         }
-        check(unpaid > 0 && wrong == 0, "B8",
-              fmt("purse emptied: %.0f buildings recorded unpaid, %.0f not", unpaid, wrong));
-        check(produced == 0, "B8", fmt("and none of them produced (%.0f did)", produced));
+        std::printf("  [info] B8 copy B (treasury 0): %d ran (%d billed, %.3f cr), %d unfunded by the gate, "
+                    "%d unpaid, %d idle no-route/bad-bill\n",
+                    ran, ran_billed, static_cast<double>(charged_b), unfunded, unpaid, other_idle);
+        check(ran_billed > 0, "B8",
+              fmt("BL-1482: at an empty treasury %.0f earners still ran and paid their bills (%.3f cr)", ran_billed,
+                  charged_b));
+        check(unpaid == 0, "B8", fmt("no gate-funded building idled unpaid (%.0f did)", unpaid));
+        check(unfunded > 0, "B8", fmt("what the gate cannot fund, bill included, idles unfunded (%.0f)", unfunded));
+        // The treasury after: the earners' bills came out of the gate's reservation (FINANCE.md:
+        // briefly below zero, never clamped), and nothing else was charged here.
+        const float after = b.nations.at(victim).treasury;
+        check(approx(after, -charged_b, 1e-3f), "B8",
+              fmt("the treasury fell by exactly what was charged: %.4f (charged %.4f)", after, charged_b));
+    }
+    {
+        // B8b: an idled building releases its commitment, and a charged one consumes it. The
+        // gate (with any funded raise) reserved each bill; across the bill pass the summed
+        // commitment falls by exactly the reservations. Read on both copies.
+        float gate_bills = 0.0f;
+        {
+            world g = out.w;
+            std::map<entity_id, float> reserved;
+            plan_state_funding(g, reg, &reserved);
+            for (const auto& [bid, r] : reserved) { (void)bid; gate_bills += r; }
+        }
+        for (const bool empty : {false, true})
+        {
+            world e = out.w;
+            if (empty)
+                if (float* p = purse_of(e, victim)) *p = 0.0f;
+            const economy_report re = run_economy_step(e, reg, /*spectating=*/true);
+            const float want = re.lp_bill_commit_before - re.lp_bill_reserved;
+            std::printf("  [info] B8b %s: reserved %.4f (the gate alone %.4f); committed %.4f before the pass, %.4f after\n",
+                        empty ? "victim emptied" : "full purses", static_cast<double>(re.lp_bill_reserved),
+                        static_cast<double>(gate_bills), static_cast<double>(re.lp_bill_commit_before),
+                        static_cast<double>(re.lp_bill_commit_after));
+            check(re.lp_bill_reserved > 0.0f && approx(re.lp_bill_commit_after, want, 1e-4f), "B8b",
+                  fmt("every bill reservation charged or released: committed %.4f after = %.4f before - %.4f reserved",
+                      re.lp_bill_commit_after, re.lp_bill_commit_before, re.lp_bill_reserved));
+        }
     }
     check(charged > 0.0f, "B8", fmt("with its purse, the victim paid %.3f cr of bills (a sink)", charged));
 
@@ -505,35 +707,57 @@ void shipped_rows(lua_state& lua)
             const entity_id mk = market_for_tile(w, bc.tile);
             const lp_haul_quote q1 = lp_quote_tile(w, c1, r.owner, mk, bc.tile, rig);
             const lp_haul_quote q2 = lp_quote_tile(w, c2, r.owner, mk, bc.tile, rig);
+            const lp_haul_quote q3 = lp_quote_tile(w, *lp_tick_routes(w, &reg), r.owner, mk, bc.tile, rig);
             ++n;
-            if (q1.reachable != q2.reachable || q1.per_weight != q2.per_weight)
+            if (q1.reachable != q2.reachable || q1.per_weight != q2.per_weight || q3.reachable != q1.reachable
+                || q3.per_weight != q1.per_weight)
                 ++diff;
         }
-        check(n > 0 && diff == 0, "B10", fmt("%.0f buildings quoted twice: %.0f differ", n, diff));
+        check(n > 0 && diff == 0, "B10", fmt("%.0f buildings quoted by two fresh caches and the shared one: %.0f differ", n, diff));
     }
-    // B10: three economy steps on two copies of the start land on the same state hash.
+    // PERFORMANCE (info): measured as the BL-1843 core's fixture measured it - three economy
+    // steps back to back on one copy, and beside each a FRESH cache quoting every producing
+    // building (the cost the step table cache and the shared fields save).
     {
-        world x = out.w, y = out.w;
+        world z = out.w;
         double step_ms = 0.0, quote_ms = 0.0;
         for (int t = 0; t < 3; ++t)
         {
             {
-                // The bill pass's own cost, measured alone: a fresh cache, every building quoted.
                 const auto q0 = std::chrono::steady_clock::now();
                 lp_route_cache c;
-                lp_route_cache_prepare(x, &reg, c);
-                for (const auto& [bid, bc] : x.buildings)
+                lp_route_cache_prepare(z, &reg, c);
+                for (const auto& [bid, bc] : z.buildings)
                     if (lp_consumer(bc))
-                        (void)lp_quote_tile(x, c, null_entity, market_for_tile(x, bc.tile), bc.tile, false);
+                        (void)lp_quote_tile(z, c, null_entity, market_for_tile(z, bc.tile), bc.tile, false);
                 quote_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - q0).count();
             }
             const auto s0 = std::chrono::steady_clock::now();
-            (void)run_economy_step(x, reg, /*spectating=*/true);
+            (void)run_economy_step(z, reg, /*spectating=*/true);
             step_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - s0).count();
-            (void)run_economy_step(y, reg, /*spectating=*/true);
         }
-        std::printf("  [info] TIMING per tick: economy step %.0f ms, of which the bill's quotes ~%.0f ms\n",
+        std::printf("  [info] TIMING (the core's measure) per tick: economy step %.0f ms, a fresh cache quoting "
+                    "every producer ~%.0f ms\n",
                     step_ms / 3.0, quote_ms / 3.0);
+    }
+    // B10: three economy steps on two copies of the start land on the same state hash.
+    {
+        world x = out.w, y = out.w;
+        double step_ms = 0.0, trade_ms = 0.0;
+        for (int t = 0; t < 3; ++t)
+        {
+            const auto s0 = std::chrono::steady_clock::now();
+            economy_report rx = run_economy_step(x, reg, /*spectating=*/true);
+            const auto s1 = std::chrono::steady_clock::now();
+            (void)run_trades(x, reg, rx);
+            const auto s2 = std::chrono::steady_clock::now();
+            step_ms  += std::chrono::duration<double, std::milli>(s1 - s0).count();
+            trade_ms += std::chrono::duration<double, std::milli>(s2 - s1).count();
+            economy_report ry = run_economy_step(y, reg, /*spectating=*/true);
+            (void)run_trades(y, reg, ry);
+        }
+        std::printf("  [info] TIMING per tick: economy step %.0f ms, run_trades %.0f ms\n", step_ms / 3.0,
+                    trade_ms / 3.0);
         const std::uint64_t hx = x.state_hash(3), hy = y.state_hash(3);
         check(hx == hy, "B10", fmt("three billed ticks twice: state hashes agree (%.0f)", static_cast<double>(hx % 1000000ull)));
     }
@@ -547,6 +771,10 @@ int main()
     b2_b3_depots();
     b3_rail();
     b4_offroad();
+    b12_road_gap_road();
+    b13_cheaper_bill_road();
+    b14_unanchored();
+    b15_row_causes();
     b5_hostile();
     b6_cheaper_bill();
     b7_trade_is_tile();
