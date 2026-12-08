@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*198 entries — 91 open, 107 resolved.*
+*199 entries — 92 open, 107 resolved.*
 
 ---
 
@@ -1027,6 +1027,13 @@ The seeding now hops a stranded island home through the nation's own cut-off gro
 Parity holds: building spread median 1.51 -> 1.47 (20:4), 1.43 -> 1.44 (30:4); treasuries open equal. Workability falls. 20:4: majors losing money 9 -> 12 of 64, ending under 100 credits 5 -> 6, any red quarter 37 -> 45, median net 97.7 -> 102.7. 30:4: losing money 4 -> 11, ending under 100 credits 4 -> 13, any red quarter 27 -> 45, median net 150.4 -> 92.1, median end treasury 1696 -> 1187. Both runs FAIL the same pre-existing 'curve materials' row (unrelated). Consistent with market_viability's G1 drop (83.8 -> 80.7): more idle plants, less income.
 
 > **Recommendation:** B, cheaply: one seed trace says whether the new capital markets (empty catchments, 1.25 premium) are the loss; BL-1843's bill moves the same numbers, so a full re-tune now would be wasted.
+
+### NR-1359 — A Logistic Point route may not use a station or port held by a nation at war with its owner
+*decision · raised 2026-12-08 · from BL-1842 (road to centre) agent report, flag 3; BL-1843 (LP cost model) brief*
+
+LOGISTICS.md does not say whose hubs a route may use. The convoy router lets any nation's station or port serve. Decided on Ben's behalf for BL-1843: any hub serves except one held by a nation at war with the route's owner, matching "a lane gives no route into a hostile port" (LOGISTICS.md, MILITARY.md § Sea, landings).
+
+> **Recommendation:** A.
 
 ---
 
