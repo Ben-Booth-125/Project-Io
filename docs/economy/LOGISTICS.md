@@ -911,8 +911,10 @@ gives the producing tile a road to both ends of it. Each length of a route is ro
 both at once.
 
 **A route may use any station or port except one held by a nation at war with the route's owner
-(decided 2026-12-07, NR-1359).** Neutral and friendly hubs serve every route; a hostile hub
+(Ben, 2026-12-08, NR-1359).** Neutral and friendly hubs serve every route; a hostile hub
 neither boards nor alights cargo, so its route falls back to the road or to another hub.
+**The same holds for depots (Ben, 2026-12-08, NR-1360):** any nation's depot cuts a road tile for
+every route but one whose owner is at war with the depot's.
 
 **Rail's cut applies on the rail leg.** A railway station adds **+400%**, so the rail leg's factor is
 a fifth of the base at one level, a ninth at two, and so on with no floor. The road legs either
@@ -953,9 +955,13 @@ a unit's off-road leg by the same rule the bill walks.
 
 **Movement pays nothing.** A march is paid in days (`../military/MILITARY.md` § Marching).
 
-**Guns and butter compete in credits.** With nothing rationed, there is no queue for an army's
-supply to jump: the front and the factories behind it both pay, out of one treasury. A campaign
-that starves its industry now does so by draining that treasury.
+**Guns and butter compete in credits.** Nothing is rationed: the front and the factories behind
+it both pay, out of one treasury. A campaign that starves its industry now does so by draining
+that treasury.
+
+**A unit's supplies are paid first (Ben, 2026-12-08, NR-1370, keeping NR-917).** When the treasury
+cannot cover both, the units' supply bills are met before production's haul is reserved, so an
+army at war is never starved by its own factories.
 
 **Occupied ground is the occupier's road (Ben, 2026-11-28).** A tile taken at war is the
 occupier's for the war (`../military/MILITARY.md` § Occupation), so its roads serve the occupier's
@@ -966,11 +972,14 @@ landings).** An army that has landed must take a port; a port it occupies serves
 
 **A unit's haul is billed from its market centre, by way of the road (Ben, 2026-12-06, sprint 76 form).** Its supplies pay the
 whole walk — centre to the nearest road tile to the unit, then the off-road leg — so a front far
-from any market costs more to hold.
+from any market costs more to hold. **The centre is its own nation's nearest (Ben, 2026-12-08,
+NR-1366):** an enemy's market never feeds an army, even where the road it stands by clears there.
 
 **A rival at war lays stations when a front's supply bill passes a share of its income (Ben, 2026-12-06, sprint 76 form).** The
 trigger of the grant in `../ai/AI_OPPONENT.md` § 11 ("AI lays stations to feed its armies at war")
-becomes the bill, not cover; the share is calibrated.
+becomes the bill, not cover; the share is calibrated. **What it lays is the cut (Ben, 2026-12-08,
+NR-1367):** truck depots on the road tiles its front's haul crosses, the weakest link first, and
+stations where rail serves the front.
 
 **An offshore rig bills through its own port, as a sea leg (Ben, 2026-12-06, sprint 76 form).** Its port within 6 water tiles
 stays its gateway, and its cargo pays rig → port by sea, then onward as any route.
