@@ -3367,6 +3367,42 @@
    "blocks": "Nothing now; the gates read A.",
    "resolved": "2026-12-08",
    "resolution": "Ben, 2026-12-08: A. Keep as is: water is dear ground on the off-road leg, and a port is a large cut, never a gate. Written into LOGISTICS.md § Rail: a hub at each end."
+  },
+  {
+   "id": "NR-1363",
+   "title": "Generation lays almost no depots: one depot runs at ~5.3 cr/tick and cuts less than that",
+   "raised": "2026-12-08",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1843 generation lane (merge cf1f51f94)",
+   "what": "Generation now lays a capital depot, bridges islands with ports, then places a further depot only where its cut to the bill exceeds its running cost (state_building_cost_bound, ~5.3 cr/tick). A world's whole opening bill is 140-250 cr/tick, so on 14 of 16 seeds no further depot pays; seeds 92 and 54 get one each (cut 6.7 and 6.0). The opening network is therefore bare of depots, and the doc says each depot level should be \"clearly worth building\".",
+   "options": "A) Calibrate up: raise the bill (rate/loading/haul weights) so cover pays where traffic is dense. B) Calibrate the depot down: cheaper running cost. C) Bare is right at the opening: depots become worth it as the economy grows.",
+   "recommendation": "Read the gates first (market_viability, opening_parity, haulage): the bill's size is calibrated against them, and A follows from them if traffic holds. Decide after the reading.",
+   "blocks": "Calibration of BL-1843 (LP cost model)."
+  },
+  {
+   "id": "NR-1364",
+   "title": "Island bridge ports are taken back by the kit cap: up to 12 buildings wade at the gate",
+   "raised": "2026-12-08",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1843 generation lane",
+   "what": "The seeding bridges every island building with a port pair (NR-1349: none stranded). The major kit cap then keeps one port slot, so bridge ports go and buildings fall back to wading (the off-road walk over water, ruled legal by NR-1362). Wading at the gate per seed: 0-12 (seed 27: 12). No building is without a route.",
+   "options": "A) Bridge ports count outside the kit cap. B) Wading after the cap is fine (NR-1362: water is dear ground).",
+   "recommendation": "B, since NR-1362 makes wading a priced route, not a stranding; revisit if the island bills read as punishing in the gates.",
+   "blocks": "Nothing."
+  },
+  {
+   "id": "NR-1365",
+   "title": "Novelty flag: generation places depots by a greedy cut-beats-cost planner",
+   "raised": "2026-12-08",
+   "kind": "novel-work",
+   "status": "open",
+   "source": "BL-1843 generation lane",
+   "what": "A new design decision, now written in LOGISTICS.md § What generation must provide: after a capital depot and island ports, a depot is laid only where its bill cut exceeds its running cost (greedy per nation, cap 64).",
+   "options": "Note only.",
+   "recommendation": "Acknowledge.",
+   "blocks": "Nothing."
   }
  ]
 }

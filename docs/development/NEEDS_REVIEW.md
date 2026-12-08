@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*202 entries — 94 open, 108 resolved.*
+*205 entries — 97 open, 108 resolved.*
 
 ---
 
@@ -1046,6 +1046,27 @@ The doc is silent on these; each was decided in the build. 1) Depots of every na
 *novel-work · raised 2026-12-08 · from BL-1843 core lane*
 
 The LP cost model replaced the production rationing gate and SUPPLY.md's trade haul cost, and reached into UI and harness files beyond the economy reading list. Owned by LOGISTICS.md § Logistic Points, so the scope was ruled; flagged because of its reach across the economy seam.
+
+> **Recommendation:** Acknowledge.
+
+### NR-1363 — Generation lays almost no depots: one depot runs at ~5.3 cr/tick and cuts less than that
+*question · raised 2026-12-08 · from BL-1843 generation lane (merge cf1f51f94)*
+
+Generation now lays a capital depot, bridges islands with ports, then places a further depot only where its cut to the bill exceeds its running cost (state_building_cost_bound, ~5.3 cr/tick). A world's whole opening bill is 140-250 cr/tick, so on 14 of 16 seeds no further depot pays; seeds 92 and 54 get one each (cut 6.7 and 6.0). The opening network is therefore bare of depots, and the doc says each depot level should be "clearly worth building".
+
+> **Recommendation:** Read the gates first (market_viability, opening_parity, haulage): the bill's size is calibrated against them, and A follows from them if traffic holds. Decide after the reading.
+
+### NR-1364 — Island bridge ports are taken back by the kit cap: up to 12 buildings wade at the gate
+*question · raised 2026-12-08 · from BL-1843 generation lane*
+
+The seeding bridges every island building with a port pair (NR-1349: none stranded). The major kit cap then keeps one port slot, so bridge ports go and buildings fall back to wading (the off-road walk over water, ruled legal by NR-1362). Wading at the gate per seed: 0-12 (seed 27: 12). No building is without a route.
+
+> **Recommendation:** B, since NR-1362 makes wading a priced route, not a stranding; revisit if the island bills read as punishing in the gates.
+
+### NR-1365 — Novelty flag: generation places depots by a greedy cut-beats-cost planner
+*novel-work · raised 2026-12-08 · from BL-1843 generation lane*
+
+A new design decision, now written in LOGISTICS.md § What generation must provide: after a capital depot and island ports, a depot is laid only where its bill cut exceeds its running cost (greedy per nation, cap 64).
 
 > **Recommendation:** Acknowledge.
 
