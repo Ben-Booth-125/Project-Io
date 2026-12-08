@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*205 entries — 97 open, 108 resolved.*
+*208 entries — 100 open, 108 resolved.*
 
 ---
 
@@ -1069,6 +1069,27 @@ The seeding bridges every island building with a port pair (NR-1349: none strand
 A new design decision, now written in LOGISTICS.md § What generation must provide: after a capital depot and island ports, a depot is laid only where its bill cut exceeds its running cost (greedy per nation, cap 64).
 
 > **Recommendation:** Acknowledge.
+
+### NR-1366 — Unit supply bill: billed from the market its road clears in; a held port counts as road; fed is yes/no
+*decision · raised 2026-12-08 · from BL-1843 army + rival lane (merge 0e2d0175c)*
+
+Decided in the build. 1) A unit is billed from the market centre its nearest road tile clears in (the catchment, any nation), so a unit on occupied ground may be billed from an enemy's centre. 2) An open port its nation holds counts as that nation's road, so a landed army is fed through it; a neutral's port does not (retires sea_theatre L21h). 3) Within 6 tiles of a road a unit is fed whole, beyond it cover 0; the rival's march price and push break-even become yes/no. Calibrated: lp_recruit_haul_weight 0.5.
+
+> **Recommendation:** 1: own nation's nearest centre reads truer (an enemy market does not feed your army). 2, 3: keep.
+
+### NR-1367 — The war-hub grant still lays the pool-era chain: re-rule what a rival lays when its front's bill is high
+*question · raised 2026-12-08 · from BL-1843 army + rival lane*
+
+AI_OPPONENT.md § 11 "AI lays stations to feed its armies at war": the trigger is now the bill (a front's supply bill passes 2% of the nation's income, k_war_hub_bill_income_share, uncalibrated). What it lays is unchanged: the lp_plan_chain prefix, hubs placed for the retired pool, some off any road and cutting no bill. Changing what it lays would widen the grant, so it was left.
+
+> **Recommendation:** A: under the bill, a hub off the road buys nothing.
+
+### NR-1368 — Novelty flag: the rival scorer lays one depot with a build when the depot cuts its bill
+*novel-work · raised 2026-12-08 · from BL-1843 army + rival lane*
+
+A new reading of the 2026-10-15 grant ("builds logistics sources where it builds") with LOGISTICS.md rule 3 (a rival must be able to build the cut): with a build it is placing, on its own ground, the rival lays one truck depot on the nearest own road tile within 6 if it lowers the bill and the score with it beats the score without. Never on the player's ground.
+
+> **Recommendation:** Confirm.
 
 ---
 
