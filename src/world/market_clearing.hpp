@@ -418,6 +418,16 @@ inline float grid_good_pricing_supply(const grid_good_figures& sd, std::size_t r
 
 
 
+/// The off-road leg's price per 4-cardinal step (LOGISTICS.md § 3b: three a step, times
+/// the ground it crosses). IN BAND (Ben delegates calibration inside a ruled design,
+/// 2026-10-13): 3.0 is the Logistic Point model's own off-network step (lp_offnet_step),
+/// taken so the two off-road prices agree in spirit rather than drifting apart by
+/// accident. It is deliberately dear against a plains road step (1.0 before the tier
+/// discount), which is what keeps a market's edge following the road rather than
+/// bulging across open country. BL-1842: public, because the catchment field and the
+/// route to a centre (`centre_route.hpp`) walk the same steps at this one price.
+inline constexpr float k_offroad_leg_per_tile = 3.0f;
+
 /// Resolve which market a tile clears against (its market catchment). Among the
 /// markets on the tile's body: a body with a single market routes there
 /// unconditionally; with several, the tile clears against the market whose

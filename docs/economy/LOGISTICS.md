@@ -1006,6 +1006,7 @@ port, not an exemption: the seeding's own count of consumers it cannot connect m
 |---|---|
 | Traversal cost, A\*, caches, reach field, scale, travel time | `src/world/logistics.{hpp,cpp}` |
 | Road generation and tiers | `src/world/road_generation.{hpp,cpp}` |
+| A tile's owning centre, effective distance and route legs (road, off-road, rail, sea) | `src/world/centre_route.{hpp,cpp}` |
 | A trade's shipment, its cost, arrival and interdiction | `src/world/supply_system.{hpp,cpp}` |
 | What a trade ships | `src/world/trade.{hpp,cpp}` |
 | Placement's reach refusal | `src/world/placement_rules.cpp` |
