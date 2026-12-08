@@ -6,6 +6,7 @@
 #include "space_bombard.hpp" // BL-1599: run_space_strike_day
 #include "war.hpp" // BL-1428: note_war_battles, run_war_quarter
 #include "logistic_points.hpp"
+#include "lp_bill.hpp" // BL-1843: the Logistic Point bill gates production
 
 #include "input_reach.hpp"     // recipe_inputs_obtainable (BL-1206 recipe rescue gate)
 
@@ -3025,6 +3026,99 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     charge_supply_draws(w, reg, report.logistic_points);
     report.recruits_refilled = apply_recruit_refills(w, refill_plan, report.logistic_points, &report.refit);
     report.air_recruits_refilled = apply_wing_refills(w, reg, wing_plan, report.logistic_points);
+
+    // ── BL-1843 (LP cost model; LOGISTICS.md § Logistic Points, Ben 2026-12-06): THE BILL
+    // REPLACES THE POOL AS PRODUCTION'S GATE. The resolve above still runs - a unit's supply
+    // still draws its nation's pool (the army lane's to move) - but no producer is rationed
+    // by it any more. Each producing building instead owes a bill in credits for its
+    // production cargo (recipe outputs to its market centre, recipe inputs from it; upkeep
+    // goods and construction materials never pay), sized here at its FULL run at this
+    // tick's labour and RESERVED against its owner's purse in ascending building id. A bill
+    // the purse cannot cover - or a building with no haul route - idles the building this
+    // tick: its share is 0, so nothing moves for it. After production the bill is CHARGED
+    // on what actually ran (planned x the share of its planned output it made), a sink.
+    //
+    // The reading lands on the pool's own rows (`lp_tick::buildings`), already on the save
+    // path, so no new persistent field: `need` is the planned bill (credits), `granted`
+    // what was charged, `coverage` 1 with a haul route and 0 without, `fraction` 1 paid and
+    // 0 idled (`lp_bill_status_of` names the cause for the card).
+    struct lp_bill_plan
+    {
+        entity_id owner      = null_entity;
+        float     planned    = 0.0f; ///< credits, at the full run
+        float     out_planned = 0.0f; ///< output units at the full run (the charge's base)
+    };
+    std::map<entity_id, lp_bill_plan> lp_bill_plans; // ascending building id
+    lp_route_cache lp_routes;
+    {
+        lp_route_cache_prepare(w, &reg, lp_routes);
+        std::map<entity_id, entity_id> owner_of; // building -> owner, ascending
+        for (const entity_id corp : corp_ids)
+            if (const std::vector<entity_id>* a = assets_of(w, corp))
+                for (const entity_id bid : *a)
+                    owner_of.emplace(bid, corp);
+        std::map<entity_id, float> room; // owner -> purse room left for bills this tick
+        std::vector<lp_building_row> rows;
+        for (const auto& [bid, owner] : owner_of)
+        {
+            const auto bit = w.buildings.find(bid);
+            if (bit == w.buildings.end())
+                continue;
+            const building_component& b = bit->second;
+            if (!lp_consumer(b))
+                continue; // not producing this tick: nothing to haul
+            const auto tit = w.tiles.find(b.tile);
+            if (tit == w.tiles.end())
+                continue;
+            const float lab = labour_for(bid, owner, building_body(w, b)); // lp_ready is false: labour only
+            float weight = 0.0f, out_units = 0.0f;
+            if (b.type == building_type::extraction_site)
+            {
+                const auto sit = stack_by_building.find(bid);
+                const int rank = (sit != stack_by_building.end()) ? sit->second.rank : 1;
+                out_units = extraction_nominal(w, reg, b, lab, owner)
+                          * placement_rules::stack_output_scalar(rank);
+                weight = out_units * lp_haul_weight(b.target_resource);
+            }
+            else if (const recipe* rcp = reg.get_recipe(b.recipe); rcp != nullptr)
+            {
+                const float batches = processing_batches_full(reg, b, lab);
+                for (std::size_t r = 0; r < resource_count; ++r)
+                {
+                    const float hw = lp_haul_weight(static_cast<resource_type>(r));
+                    out_units += batches * rcp->outputs[r];
+                    weight    += batches * (rcp->outputs[r] + rcp->inputs[r]) * hw;
+                }
+            }
+            const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, b.type, b.target_resource);
+            const lp_haul_quote q =
+                lp_quote_tile(w, lp_routes, owner, market_for_tile(w, b.tile), b.tile, rig);
+            const float bill = (q.reachable && weight > 0.0f) ? lp_bill_for(q, weight) : 0.0f;
+            auto rit = room.find(owner);
+            if (rit == room.end())
+                rit = room.emplace(owner, std::max(0.0f, purse_room_ungated_of(w, owner))).first;
+            const bool paid = q.reachable && std::isfinite(bill) && bill <= rit->second;
+            if (paid)
+                rit->second -= bill;
+            lp_building_row row;
+            row.building = bid;
+            row.owner    = owner;
+            const auto tn = w.tile_to_nation.find(b.tile);
+            row.nation   = (tn != w.tile_to_nation.end()) ? tn->second : null_entity;
+            row.cls      = lp_class::state;
+            row.need     = std::isfinite(bill) ? bill : 0.0f;
+            row.coverage = q.reachable ? 1.0f : 0.0f;
+            row.granted  = 0.0f; // charged after production
+            row.fraction = paid ? 1.0f : 0.0f;
+            rows.push_back(row);
+            if (paid)
+                lp_bill_plans.emplace(bid, lp_bill_plan{owner, row.need, out_units});
+        }
+        report.logistic_points.buildings = std::move(rows);
+        report.logistic_points.fraction.clear();
+        for (const lp_building_row& r : report.logistic_points.buildings)
+            report.logistic_points.fraction[r.building] = r.fraction;
+    }
     lp_ready = true;
 
     // ── Pass 5 pre-pass, BL-1209 (MARKETS.md § Price resolution, "A short shelf
@@ -3235,6 +3329,31 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     report.building_row.reserve(report.buildings.size());
     for (std::size_t i = 0; i < report.buildings.size(); ++i)
         report.building_row.emplace(report.buildings[i].building, i);
+
+    // BL-1843: CHARGE THE BILL on what ran - the planned bill x the share of its planned
+    // output the building made (inputs move in proportion to outputs within a recipe), in
+    // ascending building id, out of the owner's purse, never past its room (as every
+    // running cost is). A sink: paid to nobody.
+    for (lp_building_row& row : report.logistic_points.buildings)
+    {
+        const auto pit = lp_bill_plans.find(row.building);
+        if (pit == lp_bill_plans.end() || !(pit->second.planned > 0.0f))
+            continue;
+        const auto rit = report.building_row.find(row.building);
+        if (rit == report.building_row.end())
+            continue;
+        const float made  = report.buildings[rit->second].output_quantity;
+        const float share = (pit->second.out_planned > 0.0f)
+                                ? std::clamp(made / pit->second.out_planned, 0.0f, 1.0f)
+                                : 0.0f;
+        float charge = pit->second.planned * share;
+        if (float* purse = purse_of(w, pit->second.owner); purse != nullptr && charge > 0.0f)
+        {
+            charge = std::min(charge, std::max(0.0f, purse_room_ungated_of(w, pit->second.owner)));
+            *purse -= charge;
+            row.granted = charge;
+        }
+    }
     phase_stamp(5); // production (pass 5, the row index)
 
     // BL-1227 (AI_OPPONENT.md § 2B; DISCOVERY.md, Ben 2026-10-08: a running plant

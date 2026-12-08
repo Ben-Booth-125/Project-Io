@@ -4,6 +4,8 @@
 #include "world/economy_system.hpp"  // economy_report / building_report
 #include "world/input_reach.hpp"     // judged_batches - a plant's need at its staffing
 #include "world/logistics.hpp"       // grid_good_crosses_markets - power is the grid's
+#include "world/logistic_points.hpp" // lp_tick - the bill's rows (BL-1843)
+#include "world/lp_bill.hpp"         // lp_bill_status_of - why the bill idled it
 #include "world/placement_rules.hpp" // is_depositless_site — an idle Well/Wharf is labour-short (BL-1198/1199)
 #include "world/recipe_registry.hpp" // price_band — the fair-price ceiling multiple
 #include "world/market_clearing.hpp" // market_for_tile — the tile's market catchment
@@ -132,6 +134,21 @@ building_running_state classify_building_running(const world& w, const recipe_re
 
     s.reported = true;
     s.output   = row->output_quantity;
+
+    // BL-1843 (LOGISTICS.md § The bill: "its card says why"): an unpaid Logistic Point
+    // bill, or no haul route, idles the building - read before labour, because the idle
+    // building's labour reads zero for this very reason and would blame the wrong lever.
+    if (const lp_building_row* lr = lp_bill_row(report->logistic_points, id); lr != nullptr)
+    {
+        const lp_bill_status st = lp_bill_status_of(*lr);
+        if (st != lp_bill_status::paid)
+        {
+            s.kind   = building_run_kind::idle;
+            s.reason = (st == lp_bill_status::unpaid) ? building_run_reason::haul_unpaid
+                                                      : building_run_reason::no_haul_route;
+            return s;
+        }
+    }
 
     // Labour first: a building nobody staffs is short of labour whatever else is
     // short, and naming an input would send the player to the wrong market.
@@ -309,6 +326,8 @@ std::string running_state_reason(const building_running_state& s)
     case building_run_reason::no_deposit:    return "no deposit on this tile";
     case building_run_reason::deposit_spent: return "deposit spent";
     case building_run_reason::no_method:     return "no method set";
+    case building_run_reason::haul_unpaid:   return "the treasury could not pay its haul bill";
+    case building_run_reason::no_haul_route: return "no haul route to its market";
     case building_run_reason::input_short:
     {
         std::string out = "input short: ";

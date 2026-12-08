@@ -72,13 +72,30 @@ are committed — the trader has bought them, and the source shelf shrinks immed
 
 ## Logistical cost
 
-Each shipment charges its trader a budget outflow:
+**A same-body shipment pays the Logistic Point bill, and nothing else for its distance (Ben,
+2026-12-06; [LOGISTICS.md](LOGISTICS.md) § Logistic Points).** Its cargo pays as a building's output
+does, the source market's centre standing as the producing tile and the destination's centre as its
+market:
+
+```
+logistical_cost = cargo_qty × haul_weight × (loading + rate × effective_distance × transport_factor)
+```
+
+The route is the cheaper bill of the road walk and a hub route (road → station → rail → station →
+road, or road → port → sea → port → road); each leg takes its own cut, and a hub's handling is billed
+with the loading, never cut. The per-mode rates, the port and station handling fees and the
+logistics-node discount below **do not price a same-body shipment**: distance is billed once. The
+trading nation's `logistics_cost` modifiers and a Navigation satellite scale the bill's transport
+part. The route below still decides whether a convoy can run between two markets, which legs and
+ports it travels, how long it takes and where it can be cut.
+
+**A space leg keeps its own price:**
 
 ```
 logistical_cost = base_logistics_cost × distance × cargo_qty
 ```
 
-`base_logistics_cost` is a per-mode multiplier from the Lua economy-constants registry (`scripts/economy.lua`), ordered **per distance**:
+`base_logistics_cost` is a per-mode multiplier from the Lua economy-constants registry (`scripts/economy.lua`). The per-mode ordering and the crossover reading that follow are the **convoy router's** — they choose a same-body convoy's legs and ports; the bill above is what the trader pays. Ordered **per distance**:
 
 ```
 sea < land (at its best road tier) < air < space
@@ -125,7 +142,7 @@ For **space legs**, `distance` is the Euclidean distance between the parent bodi
 
 The cost is charged in full when the shipment leaves (`commit_trade_shipment` charges the trader before the convoy is created; a trader that cannot afford the cheapest route ships nothing). It is the term that makes distant arbitrage marginal: a profitable trade requires `source_price + logistical_cost_per_unit < destination_price`.
 
-**Logistics-node discount** (BL-148 / BL-149, logistics nodes). The intra-body haul cost is further discounted for each **logistics node** the A\* path crosses, so the world's cities — and the player's own depots — form a cheap network a nation's trade plugs into. A **population centre** on the path discounts by `logistics.node_discount.city_per_scale × centre.scale` (tier 1–5); an **Truck Depot** by a flat `logistics.node_discount.hub`. The summed discount is capped (`node_discount.cap`) so a route is never free, and is applied as `cost × (1 − discount)` (the leg pricing, over `logistics_path.tiles`). Since intra-body markets are city-seeded, most hauls deliver *into* a city and take the discount; the player extends the reach by placing depots along a corridor. Deterministic — a pure function of the path tiles and the (population-centre / depot) node sets.
+**Logistics-node discount** (BL-148 / BL-149, logistics nodes). A term of the convoy router's leg pricing — which route a convoy takes — and not of what a trade pays (the Logistic Point bill above). The intra-body haul cost is further discounted for each **logistics node** the A\* path crosses, so the world's cities — and the player's own depots — form a cheap network a nation's trade plugs into. A **population centre** on the path discounts by `logistics.node_discount.city_per_scale × centre.scale` (tier 1–5); an **Truck Depot** by a flat `logistics.node_discount.hub`. The summed discount is capped (`node_discount.cap`) so a route is never free, and is applied as `cost × (1 − discount)` (the leg pricing, over `logistics_path.tiles`). Since intra-body markets are city-seeded, most hauls deliver *into* a city and take the discount; the player extends the reach by placing depots along a corridor. Deterministic — a pure function of the path tiles and the (population-centre / depot) node sets.
 
 **A same-body leg runs market centre to market centre** (`price_market_leg`): from the source
 market's `centre_tile` — the goods were bought off its shelf — to the destination's `centre_tile`,
@@ -162,17 +179,16 @@ without reaching a shelf.
    instead — the hull readied off the shelf, the lift spent from the pad's boost and the descent
    burned from the tank, the cargo capped by what the Hauler can fly there and back
    (`../military/SPACE_FLEETS.md` § Space convoys).
-3. **It pays the Logistic Point bill.** Logistic Points are a cost, not a capacity (Ben,
-   2026-12-06): no place caps a cargo. A trade's cargo pays the bill as a building's output does,
-   the source market's centre standing as the producing tile, by road, or by road → station →
-   rail → station → road ([LOGISTICS.md](LOGISTICS.md) § Logistic Points, *Rail: a hub at each
-   end*). Trade
-   points remain the owner's capacity (`TRADE.md` § The Planetary Marketplace). Whether this bill
-   replaces step 4's haul or is charged beside it is open in LOGISTICS.md.
-4. **It pays the haul now.** The trading nation's treasury is charged the leg's cost when the shipment
-   leaves (§ Logistical cost). A trader that cannot cover the haul and the purchase ships nothing.
-5. **It travels as a convoy** on the lane the haul was priced on, seen and interdicted along it.
-6. **It lands and sells at the destination** on arrival, at that tick's clearing price, and pays
+3. **It pays the Logistic Point bill now, as its haul.** Logistic Points are a cost, not a
+   capacity (Ben, 2026-12-06): no place caps a cargo. A same-body trade's cargo pays the bill as a
+   building's output does, the source market's centre standing as the producing tile (§ Logistical
+   cost; [LOGISTICS.md](LOGISTICS.md) § Logistic Points, *Rail: a hub at each end*), and the bill
+   replaces the per-mode haul (Ben, 2026-12-06, sprint 76 form). A space leg pays its own lane
+   price instead. The trading nation's treasury is charged when the shipment leaves; a trader that
+   cannot cover the haul and the purchase ships nothing. Trade points remain the owner's capacity
+   (`TRADE.md` § The Planetary Marketplace).
+4. **It travels as a convoy** on the lane its router chose, seen and interdicted along it.
+5. **It lands and sells at the destination** on arrival, at that tick's clearing price, and pays
    any import duty at a border (`MARKETS.md` § Tariffs).
 
 A shipment is **all-or-nothing on refusal**: a leg that is not viable, a shelf the ceiling refuses,

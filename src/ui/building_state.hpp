@@ -65,6 +65,8 @@ enum class building_run_reason : uint8_t
     no_deposit,    ///< An extraction site on ground with none of its target.
     deposit_spent, ///< An extraction site whose reserve is exhausted.
     no_method,     ///< A processing facility with no recipe assigned.
+    haul_unpaid,   ///< BL-1843: its nation could not pay its Logistic Point bill this tick.
+    no_haul_route, ///< BL-1843: no haul route to its market centre (a rig: no port in reach).
 };
 
 /// Why an input is short, where the world exposes it cheaply.
