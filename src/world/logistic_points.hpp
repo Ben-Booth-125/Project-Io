@@ -1,6 +1,21 @@
 #pragma once
 
 // ---------------------------------------------------------------------------
+// BL-1843 (LP cost model; LOGISTICS.md § Logistic Points, Ben 2026-12-06): LOGISTIC
+// POINTS ARE A COST, NOT A CAPACITY. The pool below NO LONGER GATES PRODUCTION nor caps a
+// trade's cargo: the economy step bills each producing building in credits (lp_bill.hpp)
+// and writes that reading over `lp_tick::buildings` and `fraction` (need = the planned
+// bill, granted = what was charged, coverage = 1 with a haul route, fraction = 1 paid /
+// 0 idled); a same-body trade pays the bill as its haul (`price_trade_leg`). What still
+// reads the pool, for the follow-on lanes to move: a UNIT's supply claims and their share
+// (the army lane: the 6-tile rule and the unit's haul bill), the Logistics and Throughput
+// lenses (`lp_route_flow`, `lp_points_reaching`, `lp_coverage_at`), generation's source
+// seeding and chain (`seed_logistics_sources`, `lp_plan_chain`, `stack_logistics_hubs`),
+// the rival scorer's chain sourcing (corp_ai.cpp), and the tile card's pool lines. The
+// text below describes the pool as it still runs for those readers.
+// ---------------------------------------------------------------------------
+//
+// ---------------------------------------------------------------------------
 // Logistic Points — ONE POOL PER NATION (BL-1309; LOGISTICS.md § Logistic
 // Points, "One pool, made by buildings, consumed by production", Ben 2026-10-14)
 // ---------------------------------------------------------------------------

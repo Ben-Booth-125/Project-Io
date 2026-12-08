@@ -19,9 +19,11 @@
 //       sources each on its own field, qualifying when it is connected to the
 //       nation's capital (the chain), nearest first and topped up (recomputed
 //       independently).
-//   L3  PRODUCTION PROPORTIONAL TO POINTS: one economy step on two copies (every
-//       second hub idled on one); every extraction site working in both produces
-//       in the ratio of its granted fractions.
+//   L3  NOTHING IS RATIONED (rewritten to LOGISTICS.md § Logistic Points, Ben 2026-12-06,
+//       BL-1843: "a building that can pay its bill produces in full"; it asserted the
+//       retired "production proportional to points"): one economy step on two copies
+//       (every second hub idled on one); every extraction site that paid its bill in
+//       both produces the SAME output, and the idled depots can only raise its bill.
 //   L4  THE HOST NATION'S POOL, ONE CLASS (BL-1405): every consumer draws on the
 //       nation of its ground and counts under `state` - the one class - whoever
 //       owns it; a source owned by a foreigner adds to the ground's nation. On the
@@ -407,7 +409,7 @@ void mechanics(app_start_world& out, std::uint32_t seed)
     }
 
     // ---- L3 -----------------------------------------------------------------
-    std::printf("--- L3 production proportional to points ---\n");
+    std::printf("--- L3 nothing is rationed (BL-1843) ---\n");
     {
         world a = w, b = w;
         idle_alternate_hubs(b);
@@ -416,28 +418,29 @@ void mechanics(app_start_world& out, std::uint32_t seed)
         std::map<entity_id, float> oa, ob;
         for (const building_report& r : ra.buildings) if (r.type == building_type::extraction_site) oa[r.building] = r.output_quantity;
         for (const building_report& r : rb.buildings) if (r.type == building_type::extraction_site) ob[r.building] = r.output_quantity;
-        int compared = 0, mism = 0, moved = 0, zeroed = 0;
+        std::map<entity_id, const lp_building_row*> la, lb;
+        for (const lp_building_row& r : ra.logistic_points.buildings) la[r.building] = &r;
+        for (const lp_building_row& r : rb.logistic_points.buildings) lb[r.building] = &r;
+        int compared = 0, mism = 0, rose = 0, fell = 0;
         for (const auto& [bid, qa] : oa)
         {
-            const auto fa_it = ra.logistic_points.fraction.find(bid);
-            const auto fb_it = rb.logistic_points.fraction.find(bid);
-            if (fa_it == ra.logistic_points.fraction.end() || fb_it == rb.logistic_points.fraction.end()) continue;
-            const float fa = fa_it->second, fb = fb_it->second;
+            const auto ia = la.find(bid), ib = lb.find(bid);
+            if (ia == la.end() || ib == lb.end()) continue;
+            if (!(ia->second->fraction > 0.0f) || !(ib->second->fraction > 0.0f)) continue; // paid in both
             const float qb = ob.count(bid) ? ob[bid] : 0.0f;
-            if (fb == 0.0f) { if (qb == 0.0f) ++zeroed; else ++mism; continue; }
-            if (!(qa > 0.0f) || !(fa > 0.0f)) continue;
             ++compared;
-            if (fb != fa) ++moved;
-            const float want = qa * (fb / fa);
-            if (!approx(qb, want, 2e-3f))
+            if (!approx(qb, qa, 1e-5f))
             {
                 ++mism;
-                if (mism <= 5) std::printf("    site %u: out %.4f -> %.4f, fraction %.4f -> %.4f (want %.4f)\n", bid, qa, qb, fa, fb, want);
+                if (mism <= 5) std::printf("    site %u: out %.4f -> %.4f with its bill paid in both\n", bid, qa, qb);
             }
+            if (ib->second->need > ia->second->need * (1.0f + 1e-5f)) ++rose;
+            if (ib->second->need < ia->second->need * (1.0f - 1e-5f)) ++fell;
         }
-        check(compared > 0 && moved > 0 && mism == 0, "L3",
-              fmt("%d sites in both runs (%d with their fraction moved, %d starved to zero produce nothing): output in the ratio of points granted, %d off",
-                  compared, moved, zeroed, mism));
+        check(compared > 0 && mism == 0 && fell == 0, "L3",
+              fmt("%d sites paid their bill in both runs: the same output in each (%d off); idling every second depot "
+                  "raised %d bills and lowered %d",
+                  compared, mism, rose, fell));
     }
 
     // ---- L4 -----------------------------------------------------------------

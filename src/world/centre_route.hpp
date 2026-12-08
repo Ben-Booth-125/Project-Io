@@ -144,12 +144,26 @@ struct centre_route_field
 };
 
 /// Build @p centre_tile's field over its body. Empty (body null) when the tile is unknown.
+/// @p refused_hubs (ascending tile ids): station and port tiles the route may NOT use,
+/// as boarding or alighting hub - BL-1843's hostile-hub rule (a station or port held by
+/// a nation at war with the route's owner), decided by the caller. Empty: every hub.
 centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
-                                            const centre_hub_pricing& pricing = {});
+                                            const centre_hub_pricing& pricing = {},
+                                            const std::vector<entity_id>& refused_hubs = {});
+
+/// Which of a field's two routes to read (BL-1843: the bill compares the two on the CUT
+/// bill, so it asks for each). `best` is the cheaper in distance, a tie to the road.
+enum class centre_route_pick : std::uint8_t
+{
+    best = 0,
+    road = 1, ///< the all-road walk only (unreachable where it does not reach)
+    hub  = 2, ///< the best hub route only (unreachable with no hub route)
+};
 
 /// @p tile's route read off @p f (`market` left null; the caller names it). Unreachable
 /// when the tile is not on the field's body.
-centre_route centre_route_from_field(world& w, const centre_route_field& f, entity_id tile);
+centre_route centre_route_from_field(world& w, const centre_route_field& f, entity_id tile,
+                                     centre_route_pick pick = centre_route_pick::best);
 
 /// THE READ: @p tile's route to its OWNING market's centre (`market_for_tile`). Builds the
 /// centre's field - a Dijkstra over the body - so a caller asking many tiles of one market

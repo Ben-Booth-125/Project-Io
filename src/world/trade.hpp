@@ -12,6 +12,7 @@
 
 #include "economy_system.hpp" // economy_report: the want/fill registers a trade buys through
 #include "logistics.hpp"      // the network: legs, reach, anchor pathing
+#include "lp_bill.hpp"        // BL-1843: the haul is the Logistic Point bill
 #include "recipe_registry.hpp"
 #include "world.hpp"
 
@@ -103,11 +104,17 @@ bool trade_is_valid(const world& w, const recipe_registry& reg, const standing_t
 /// so a one-unit leg prices every quantity): per (source, destination) market,
 /// corporation- and good-independent. NaN = no route. Callers hold one per pass
 /// and hand it to every `rank_trade_routes` call in that pass.
+///
+/// BL-1843: the figure memoised is the Logistic Point bill per unit of HAUL WEIGHT on the
+/// centre-to-centre route (`lp_quote_trade`); `trade_haul_per_unit` multiplies it by the
+/// good's haul weight. The convoy route still decides only whether the pair is viable.
 struct trade_haul_memo
 {
     std::map<std::pair<entity_id, entity_id>, float> intra;
     /// BL-1505: the same for a trader at war, whose lanes are its own: (party, source, dest).
     std::map<std::tuple<entity_id, entity_id, entity_id>, float> at_war;
+    /// BL-1843: the bill's route cache for the pass (fields per centre, depot cover).
+    lp_route_cache lp_routes;
 };
 
 /// One route auto trade (and the scorer's trade candidate) can rank: good @p r

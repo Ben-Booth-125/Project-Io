@@ -2384,6 +2384,14 @@ economy = {
 -- A short coastal hop still loses to a road; a long crossing wins. The BL-148
 -- city discount on a land leg (up to 50%) can take a highway below the sea rate
 -- again (0.0040): a road through cities is the one land haul sea never beats.
+--
+-- BL-1843 (LP cost model; LOGISTICS.md § Logistic Points): a SAME-BODY trade no
+-- longer PAYS these rates, the port and station handling or the node discount -
+-- it pays the Logistic Point bill. They still choose a convoy's legs and ports
+-- (the router) and price the space lane. The bill's own constants - loading
+-- 0.02, rate 0.01 per unit of effective distance, the port cut +400% and every
+-- good's haul weight (RESOURCES.md § Haul weight) - are calibrated, BL-1843, and
+-- live in src/world/lp_bill.{hpp,cpp} until the registry reads them from here.
 logistics = {
     base_cost_per_unit_distance = {
         land  = 0.006667,

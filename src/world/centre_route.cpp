@@ -212,7 +212,8 @@ centre_hub_pricing centre_hub_pricing_from(const recipe_registry& reg)
 }
 
 centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
-                                            const centre_hub_pricing& pricing)
+                                            const centre_hub_pricing& pricing,
+                                            const std::vector<entity_id>& refused_hubs)
 {
     centre_route_field f;
     const auto cit = w.tiles.find(centre_tile);
@@ -243,6 +244,11 @@ centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
     // THE HUBS. Each boarding hub's best partner: the centre-side hub whose all-road walk
     // plus the hop is cheapest, ties to the lower partner tile (ascending, strict <).
     std::vector<centre_route_field::hub_entry> hubs;
+    // BL-1843: a refused hub (held by a nation at war with the route's owner) neither
+    // boards nor alights. A sorted list, so the test is a binary search.
+    const auto refused = [&](entity_id t) {
+        return !refused_hubs.empty() && std::binary_search(refused_hubs.begin(), refused_hubs.end(), t);
+    };
     const auto consider = [&](centre_leg_kind kind, const std::vector<entity_id>& tiles,
                               const std::function<bool(std::size_t, std::size_t, float&)>& hop,
                               float per, float transfer) {
@@ -252,12 +258,12 @@ centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
             e.kind = kind;
             e.tile = tiles[i];
             e.cell = cell_of(w, tiles[i], body, gw, gh);
-            if (e.cell < 0)
+            if (e.cell < 0 || refused(tiles[i]))
                 continue;
             float best = k_inf;
             for (std::size_t j = 0; j < tiles.size(); ++j)
             {
-                if (j == i)
+                if (j == i || refused(tiles[j]))
                     continue;
                 const int pc = cell_of(w, tiles[j], body, gw, gh);
                 if (pc < 0 || !std::isfinite(f.road[static_cast<std::size_t>(pc)]))
@@ -329,7 +335,8 @@ centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
     return f;
 }
 
-centre_route centre_route_from_field(world& w, const centre_route_field& f, entity_id tile)
+centre_route centre_route_from_field(world& w, const centre_route_field& f, entity_id tile,
+                                     centre_route_pick pick)
 {
     centre_route r;
     r.tile        = tile;
@@ -342,13 +349,17 @@ centre_route centre_route_from_field(world& w, const centre_route_field& f, enti
     const std::size_t ci = static_cast<std::size_t>(cell);
     const std::vector<entity_id>& raster = body_tile_grid(w, f.body);
     const float road = f.road[ci];
-    const float hub  = f.hub.empty() ? k_inf : f.hub[ci];
+    float       hub  = f.hub.empty() ? k_inf : f.hub[ci];
+    if (pick == centre_route_pick::road)
+        hub = k_inf;
+    else if (pick == centre_route_pick::hub && !std::isfinite(hub))
+        return r;
     if (!std::isfinite(road) && !std::isfinite(hub))
         return r;
     r.reachable     = true;
     r.road_distance = road;
-    // The cheaper by itself; a tie stays on the road.
-    r.via_hub  = std::isfinite(hub) && !(road <= hub);
+    // The cheaper by itself; a tie stays on the road. A hub pick takes the hub route.
+    r.via_hub  = std::isfinite(hub) && (pick == centre_route_pick::hub || !(road <= hub));
     r.distance = r.via_hub ? hub : road;
     if (!r.via_hub)
     {
