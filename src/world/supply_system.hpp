@@ -239,10 +239,21 @@ struct convoy_leg
 /// haul and takes the same modifiers. Never viable for a
 /// grid good (BL-708), a market to itself, an unknown market or corp, or a
 /// non-finite / non-positive @p qty.
+///
+/// BL-1843 (LOGISTICS.md § Logistic Points, "A trade's bill replaces SUPPLY.md § Logistical
+/// cost", Ben 2026-12-06): on the SAME BODY the route above still decides whether the convoy
+/// can run, its travel time and its waypoints, but its COST is the Logistic Point bill -
+/// qty x haul_weight(ri) x (loading + rate x the cut distance), the source centre standing as
+/// the producing tile (`lp_quote_trade`). The per-mode rates, the port and station handling
+/// and the node discount no longer price it: distance is billed once. The trader's nation's
+/// logistics_cost modifiers and a Navigation satellite still scale the TRANSPORT part (never
+/// the loading, as they never scaled handling). @p lp_cache: a caller pricing many legs in
+/// one pass hands its route cache; null builds one for this call (correct, slower).
+struct lp_route_cache;
 convoy_leg price_trade_leg(world& w, const recipe_registry& reg,
                            const logistics_nodes& nodes, entity_id corp_id,
                            entity_id src_market, entity_id dest_market_id,
-                           std::size_t ri, float qty);
+                           std::size_t ri, float qty, lp_route_cache* lp_cache = nullptr);
 
 /// The corporation-independent SAME-BODY leg of `qty` units from `src_market`'s
 /// centre to `dest_market`'s centre — the intra-body router, port gate, node
@@ -255,9 +266,16 @@ convoy_leg price_trade_leg(world& w, const recipe_registry& reg,
 /// BL-1185's placement asks this same call, so placement and shipping cannot disagree.
 /// BL-1505: @p party, when named, reads the lane as that nation at war may fly it
 /// (`lane_party`). Null is a market's own leg, which no front binds.
+///
+/// BL-1843 (LOGISTICS.md § Logistic Points): the route decides viability, travel time and
+/// the hubs; the leg's COST is the Logistic Point bill per unit of HAUL WEIGHT on the
+/// centre-to-centre route (`lp_quote_trade`, @p party's enemies' hubs refused), times
+/// @p qty - so a caller pricing a good multiplies by its `lp_haul_weight`. Not viable when
+/// the bill has no route. @p lp_cache: a caller pricing many legs hands its route cache.
 convoy_leg price_market_leg(world& w, const recipe_registry& reg,
                             const logistics_nodes& nodes, entity_id src_market,
-                            entity_id dest_market, float qty, entity_id party = null_entity);
+                            entity_id dest_market, float qty, entity_id party = null_entity,
+                            lp_route_cache* lp_cache = nullptr);
 
 /// BL-1505: is the warring front the reason @p owner has no lane between these two markets
 /// of one body? The surfaced reason (SUPPLY.md): a lane a neutral could fly and it cannot.

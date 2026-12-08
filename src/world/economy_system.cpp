@@ -6,6 +6,7 @@
 #include "space_bombard.hpp" // BL-1599: run_space_strike_day
 #include "war.hpp" // BL-1428: note_war_battles, run_war_quarter
 #include "logistic_points.hpp"
+#include "lp_bill.hpp" // BL-1843: the Logistic Point bill gates production
 
 #include "input_reach.hpp"     // recipe_inputs_obtainable (BL-1206 recipe rescue gate)
 
@@ -38,6 +39,7 @@
 #include <memory>
 #include <cmath>
 #include <limits>
+#include <tuple>
 #include <map>
 #include <string>
 #include <unordered_map>
@@ -2318,7 +2320,32 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // site completed in the quarter just closed takes its next queued order now, on the
     // fresh quarter - before the funding plan, as any placement made today would be.
     start_queued_builds(w, reg);
-    plan_state_funding(w, reg);
+    // BL-1843 fix round: the gate funds each producer's Logistic Point bill inside its
+    // bound; what it committed for each bill is kept here for the bill pass to charge
+    // against and release (derived, this tick only).
+    std::map<entity_id, float> lp_reserved;
+    std::shared_ptr<lp_route_cache> lp_routes_tick; // the network the gate funded the bills on
+    // NR-1370 (Ben, 2026-12-08; NR-917 kept): the gate holds each nation's units' supply bill
+    // back before it funds a producer - previewed here on the gate's own routes, the refills
+    // planned as the bill pass plans them (the quarter's recruits are made later this tick,
+    // so a refill the preview did not see pays from what the producers left).
+    const auto unit_bills = [&w, &reg](lp_route_cache& routes) {
+        std::map<entity_id, float> out;
+        const std::vector<lp_supply_claim> claims =
+            collect_supply_claims(w, reg, plan_recruit_refills(w, reg, &routes), plan_wing_refills(w, reg));
+        lp_tick preview;
+        bill_unit_supplies(w, reg, claims, routes, preview, /*charge=*/false);
+        for (const lp_nation_row& r : preview.nations)
+            if (r.supply_granted > 0.0f)
+                out[r.nation] = r.supply_granted;
+        return out;
+    };
+    plan_state_funding(w, reg, &lp_reserved, &lp_routes_tick, unit_bills);
+    const auto tick_routes = [&]() {
+        if (lp_routes_tick == nullptr)
+            lp_routes_tick = lp_tick_routes(w, &reg);
+        return lp_routes_tick;
+    };
 
     run_construction(w, reg, report);
     // CENTRE PROMOTION (BL-1776): a Centre Works that completed is taken down once the
@@ -2403,15 +2430,20 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // refuses the quote / accept / cancel verbs, so no contract can exist).
     phase_stamp(2); // credits+contracts (cooldowns, research, education, procurement)
 
-    // BL-042: Derive per-body workforce supply from population centres. LABOUR FOLLOWS
+    // BL-042: Derive workforce supply from population centres. LABOUR FOLLOWS
     // THE PEOPLE (Ben, 2026-11-25): a centre supplies a fixed share of its own heads
     // (centre_labour_units), in units of a thousand workers - no longer a table by scale.
-    std::map<entity_id, float> pop_supply_by_body;
     // BL-613: the same labour, attributed to the NATION whose tile the centre
     // stands on — the base the qualified pool below is a fraction of. A centre
     // on an unclaimed tile contributes to no nation's qualified pool (it still
     // contributes to the body total above).
     std::map<std::pair<entity_id, entity_id>, float> pop_supply_by_body_nation; // (body, nation)
+    // BL-1745 (labour per province; Ben, 2026-12-06; POPULATION.md § The labour pool): the
+    // ORDINARY pool's supply, per (nation, body, province) - the centres standing in the
+    // province on that nation's tiles. A province's pool is its owner nation's; labour
+    // does not cross a province border. A tile in no province reads province 0, one pool
+    // per (nation, body).
+    std::map<std::tuple<entity_id, entity_id, uint32_t>, float> pop_supply_by_pool;
     // BL-041: Habitability cap — weighted mean habitability of population centres per body.
     // weight = centre scale; cap = min(1, mean_hab / 0.6); default 1.0 (uncapped) when no centres.
     std::map<entity_id, float> hab_weighted_sum;
@@ -2437,9 +2469,12 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             continue;
         const int   sc     = std::clamp(pcc.scale, 1, 5);
         const float labour = centre_labour_units(pcc);
-        pop_supply_by_body[tc_it->second.body] += labour;
         if (const auto tn = w.tile_to_nation.find(tile_it->second); tn != w.tile_to_nation.end())
+        {
             pop_supply_by_body_nation[{tc_it->second.body, tn->second}] += labour;
+            pop_supply_by_pool[{ tn->second, tc_it->second.body,
+                                 w.provinces.province_of(tile_it->second) }] += labour;
+        }
         const entity_id body = tc_it->second.body;
         const float weight = static_cast<float>(sc);
         // BL-1601: a fed base's life support makes up its body's shortfall.
@@ -2454,30 +2489,12 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
         const float mean_hab = hab_weighted_sum.at(body) / wit->second;
         return std::min(1.0f, mean_hab / 0.6f);
     };
-    // Building counts per (corp, body) for apportionment. Integer counts commute
-    // exactly, so the unordered corporations walk is safe here.
-    // BL-1296: every ECONOMIC OWNER — corporations and the nations holding
-    // state industry (economic_owner_ids) — ascending id. With no state
-    // industry anywhere this is exactly the sorted corporation list it replaced.
-    // A state building the treasury idled this tick is skipped by every walk
-    // below: it staffs, draws and produces nothing.
+    // BL-1296: every ECONOMIC OWNER - corporations and the nations holding
+    // state industry (economic_owner_ids) - ascending id. A state building the
+    // treasury idled this tick is skipped by every walk below: it staffs, draws
+    // and produces nothing. BL-1745: the building-count share between nations that
+    // used to be counted here is retired - a province's pool is its owner nation's.
     std::vector<entity_id> corp_ids = economic_owner_ids(w);
-    std::map<std::pair<entity_id, entity_id>, int> bldg_count_by_corp_body;
-    std::map<entity_id, int>                        bldg_count_by_body;
-    for (const entity_id corp : corp_ids)
-    {
-        for (const entity_id bid : *assets_of(w, corp))
-        {
-            const auto bit = w.buildings.find(bid);
-            if (bit == w.buildings.end() || bit->second.state_idle)
-                continue;
-            const entity_id body = building_body(w, bit->second);
-            if (body == null_entity)
-                continue;
-            ++bldg_count_by_corp_body[{corp, body}];
-            ++bldg_count_by_body[body];
-        }
-    }
 
     // Visit owners in ascending id order for deterministic output (`corp_ids`,
     // built above — corporations and state-holding nations, BL-1296).
@@ -2511,16 +2528,23 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     struct labour_claim
     {
         entity_id body;
+        uint32_t  province; ///< BL-1745: the pool's province (0 = none; and 0 on a centreless body).
         entity_id id;
         entity_id nation; ///< BL-617: tile_to_nation of the building's tile (null = stateless).
         float     demand;
         float     offered;
     };
-    std::vector<std::pair<entity_id, float>> demand_by_body;
+    struct pool_demand
+    {
+        entity_id body;
+        uint32_t  province;
+        float     demand;
+    };
+    std::vector<pool_demand>                 demand_by_body;
     std::vector<labour_claim>                claims;
     std::vector<const labour_claim*>         pool_claims;
     // BL-617: the CLEARING-WAGE signal the migration pass reads — per
-    // (nation, body), Σ(granted labour × offered wage) and Σ(granted labour),
+    // (nation, province) since BL-1745, Σ(granted labour × offered wage) and Σ(granted labour),
     // accumulated as each pool clears below. Sorted-corp walk, keyed map slots:
     // the float accumulation order is fixed.
     std::map<std::pair<entity_id, entity_id>, std::pair<float, float>> wage_signal_acc;
@@ -2557,34 +2581,54 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             const auto  tn  = w.tile_to_nation.find(b.tile);
             const entity_id claim_nation =
                 (tn != w.tile_to_nation.end()) ? tn->second : null_entity;
-            claims.push_back({ body, building_id, claim_nation, add,
+            // BL-1745: the pool is the building's province. A body with no centre at all
+            // keeps its authored workforce_supply figure as ONE pool (province 0) - the
+            // centre model does not reach it, so there is no province labour to read.
+            const uint32_t province = (hab_weight_total.count(body) != 0)
+                                          ? w.provinces.province_of(b.tile) : 0u;
+            claims.push_back({ body, province, building_id, claim_nation, add,
                                reg.economics(b.type).base_wage * (1.0f + b.wage_bid) });
             const auto  it  = std::find_if(demand_by_body.begin(), demand_by_body.end(),
-                                           [body](const std::pair<entity_id, float>& e) {
-                                               return e.first == body;
+                                           [body, province](const pool_demand& e) {
+                                               return e.body == body && e.province == province;
                                            });
-            if (it != demand_by_body.end()) it->second += add;
-            else                            demand_by_body.emplace_back(body, add);
+            if (it != demand_by_body.end()) it->demand += add;
+            else                            demand_by_body.push_back({ body, province, add });
         }
 
-        for (const auto& [body, demand] : demand_by_body)
+        // The (corp, body) reporting aggregate: granted over demand across the owner's
+        // province pools on the body (BL-1745).
+        std::vector<std::pair<entity_id, std::pair<float, float>>> body_grant; // body -> (granted, demand)
+        auto note_grant = [&](entity_id body, float granted, float demand) {
+            const auto it = std::find_if(body_grant.begin(), body_grant.end(),
+                                         [body](const auto& e) { return e.first == body; });
+            if (it != body_grant.end()) { it->second.first += granted; it->second.second += demand; }
+            else                        body_grant.push_back({ body, { granted, demand } });
+        };
+
+        for (const pool_demand& pd : demand_by_body)
         {
-            const float pop_total = [&]() -> float {
-                const auto it = pop_supply_by_body.find(body);
-                return (it != pop_supply_by_body.end()) ? it->second : 0.0f;
+            const entity_id body     = pd.body;
+            const uint32_t  province = pd.province;
+            const float     demand   = pd.demand;
+            // BL-1745: the province's labour, its owner nation's - the centres standing in
+            // it on this owner's tiles. None there: no labour (POPULATION.md § The labour
+            // pool). A body with no centre at all reads its authored figure (above).
+            const float supply = [&]() -> float {
+                if (hab_weight_total.count(body) == 0)
+                    return w.workforce_supply(corp, body);
+                const auto it = pop_supply_by_pool.find({ corp, body, province });
+                return (it != pop_supply_by_pool.end()) ? it->second : 0.0f;
             }();
-            const int corp_bldgs  = [&]() -> int {
-                const auto it = bldg_count_by_corp_body.find({corp, body});
-                return (it != bldg_count_by_corp_body.end()) ? it->second : 0;
-            }();
-            const int total_bldgs = [&]() -> int {
-                const auto it = bldg_count_by_body.find(body);
-                return (it != bldg_count_by_body.end()) ? it->second : 0;
-            }();
-            const float share  = (total_bldgs > 0) ? static_cast<float>(corp_bldgs) / static_cast<float>(total_bldgs) : 1.0f;
-            const float supply = (pop_total > 0.0f) ? pop_total * share : w.workforce_supply(corp, body);
             const float scalar = (demand > supply && demand > 0.0f) ? supply / demand : 1.0f;
-            report.workforce_contention[std::make_pair(corp, body)] = scalar;
+            note_grant(body, std::min(demand, supply), demand);
+            {
+                province_labour_row& row = report.province_labour[{ corp, province }];
+                row.body = body;
+                row.supply += supply;
+                row.demand += demand;
+                row.granted += std::min(demand, supply);
+            }
 
             // BL-614: clear the pool building by building. Uncontended, every
             // claim is granted in full — the factor is 1.0, exactly the scalar
@@ -2593,10 +2637,10 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             if (scalar >= 1.0f)
             {
                 for (const labour_claim& c : claims)
-                    if (c.body == body)
+                    if (c.body == body && c.province == province)
                     {
                         report.building_labour[c.id] = 1.0f;
-                        auto& acc = wage_signal_acc[{ c.nation, body }];
+                        auto& acc = wage_signal_acc[{ c.nation, province }];
                         acc.first  += c.demand * c.offered; // fully granted
                         acc.second += c.demand;
                     }
@@ -2610,7 +2654,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             // averaging the moment anything bids.
             pool_claims.clear();
             for (const labour_claim& c : claims)
-                if (c.body == body)
+                if (c.body == body && c.province == province)
                     pool_claims.push_back(&c);
             std::sort(pool_claims.begin(), pool_claims.end(),
                       [](const labour_claim* a, const labour_claim* b) {
@@ -2624,11 +2668,14 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 report.building_labour[c->id] =
                     (c->demand > 0.0f) ? alloc / c->demand : 1.0f;
                 remaining -= alloc;
-                auto& acc = wage_signal_acc[{ c->nation, body }];
+                auto& acc = wage_signal_acc[{ c->nation, province }];
                 acc.first  += alloc * c->offered; // paid at the offered rate (BL-614)
                 acc.second += alloc;
             }
         }
+        for (const auto& [body, gd] : body_grant)
+            report.workforce_contention[std::make_pair(corp, body)] =
+                (gd.second > 0.0f && gd.first < gd.second) ? gd.first / gd.second : 1.0f;
     }
 
     // ── Pass 1b (BL-613): the QUALIFIED pool, per (nation, body).
@@ -2904,8 +2951,18 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             {
                 building_component after = b;
                 after.workforce_target = next;
-                if (!state_commit_change(w, reg, solve_owner, b, after))
+                // BL-1843 fix round: the raise's haul bill rides with it, funded together
+                // (the gate reserved the bill at the target it funded).
+                float bill_rise = 0.0f, bill_committed = 0.0f;
+                {
+                    const std::shared_ptr<lp_route_cache> routes = tick_routes();
+                    bill_rise = lp_gate_bill(w, reg, *routes, after, solve_owner)
+                              - lp_gate_bill(w, reg, *routes, b, solve_owner);
+                }
+                if (!state_commit_change(w, reg, solve_owner, b, after, bill_rise, &bill_committed))
                     continue; // unfunded raise: the funded target stands
+                if (bill_committed > 0.0f)
+                    lp_reserved[building_id] += bill_committed;
             }
             b.workforce_target = next;
         }
@@ -2982,28 +3039,181 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // ── BL-1309: this tick's Logistic Points — each nation's pool from its
     // sources, each producing building's claim and grant (logistic_points.hpp).
     //
-    // BL-1445 (Ben, 2026-10-28; LOGISTICS.md § A unit's supply draws on the pool, and
-    // claims first): MOVEMENT TAKES NO LOGISTIC POINTS - a march is paid in days. What
-    // draws is each unit's SUPPLY, once a quarter, PAID AT THE CLOSEST ROAD of its
-    // network within 8 tiles (BL-1456; the resolver picks the tile,
-    // `unit_supply_draw_tile`): its requests are gathered here, before the resolve, so they claim ahead of every
-    // producer (NR-917 kept), and the share each was granted is what the one decay
-    // rule reads (`run_nation_garrison_upkeep`, through `lp_tick::supply_share`). The
-    // draw is priced in credits as it is granted (`charge_supply_draws`).
+    // BL-1445 (Ben, 2026-10-28): MOVEMENT TAKES NO LOGISTIC POINTS - a march is paid in
+    // days. What a unit costs is its SUPPLY: since BL-1843 a bill (below), billed before
+    // every producer (NR-917 kept), and the share it paid is what the one decay rule reads
+    // (`run_nation_garrison_upkeep`, through `lp_tick::supply_share`).
     //
     // BL-1463 (MILITARY.md § Recruits): FIRST the bases make the quarter's recruits from
     // their provinces' people; then every land unit below its establishment plans its
-    // refill from its pool, and the plan's recruits join its supply request, paid at the
-    // same road; after the resolve each receives its plan at the share it was granted
-    // (0 past the 8-tile draw).
+    // refill from its pool, and the plan's recruits join its supply bill, on the same
+    // haul; after the bill each receives its plan at the share it paid (0 past its roads).
     report.recruitment = run_recruitment(w, reg);
-    const std::vector<recruit_refill> refill_plan = plan_recruit_refills(w, reg);
+    const std::vector<recruit_refill> refill_plan = plan_recruit_refills(w, reg, tick_routes().get()); // BL-1843: on the bill's routes
     const std::vector<wing_refill> wing_plan = plan_wing_refills(w, reg); // Ben, 2026-10-31
-    report.logistic_points =
-        resolve_logistic_points(w, collect_supply_claims(w, reg, refill_plan, wing_plan));
-    charge_supply_draws(w, reg, report.logistic_points);
+    // BL-1843 (LP cost model; LOGISTICS.md § A unit pays its haul from the nearest road):
+    // the pool no longer serves a unit. Its supplies pay a BILL - quantity x haul weight,
+    // hauled from the market centre by road to the nearest road of its nation's network
+    // (within 6 tiles), then off-road to it - out of its nation's treasury, ascending unit
+    // id, BEFORE the production bill reserves its room (units claim first, NR-917 kept).
+    // An unpaid share is a shortage (`lp_supply_row::share_permille`).
+    report.logistic_points = resolve_logistic_points(w);
+    {
+        // BL-1843 fix round: the tick's routes (the network the gate funded the production
+        // bills on), shared with the production bill below.
+        lp_route_cache& unit_routes = *tick_routes();
+        bill_unit_supplies(w, reg, collect_supply_claims(w, reg, refill_plan, wing_plan), unit_routes,
+                           report.logistic_points, /*charge=*/true);
+        // NR-1370: what the gate held for the units and they did not pay is released.
+        for (auto& [nid, led] : w.state_ledger)
+        {
+            (void)nid;
+            led.committed            = std::max(0.0f, led.committed - led.unit_supply_reserved);
+            led.unit_supply_reserved = 0.0f;
+        }
+    }
     report.recruits_refilled = apply_recruit_refills(w, refill_plan, report.logistic_points, &report.refit);
     report.air_recruits_refilled = apply_wing_refills(w, reg, wing_plan, report.logistic_points);
+
+    // ── BL-1843 (LP cost model; LOGISTICS.md § Logistic Points, Ben 2026-12-06): THE BILL
+    // REPLACES THE POOL AS PRODUCTION'S GATE. The resolve above still runs - a unit's supply
+    // still draws its nation's pool (the army lane's to move) - but no producer is rationed
+    // by it any more. Each producing building instead owes a bill in credits for its
+    // production cargo (recipe outputs to its market centre, recipe inputs from it; upkeep
+    // goods and construction materials never pay), sized here at its run at this tick's
+    // labour, in ascending building id.
+    //
+    // THE FUNDING GATE ALREADY FUNDED IT (BL-1843 fix round; FINANCE.md, the funding gate):
+    // `plan_state_funding` bound each producer at its running cost PLUS its bill at a full
+    // labour grant, so the building that reaches here was funded with its bill and runs -
+    // BL-1482's earners at an empty treasury included. `lp_reserved` holds what the gate
+    // committed for each bill. A bill above its reservation (a route that moved since the
+    // gate) must fit the purse's uncommitted room, else the building idles UNPAID. A
+    // building with no haul route idles (NO_ROUTE), one whose bill is not a finite number
+    // idles (BAD_BILL) - and an idled building's reservation is released at once. A
+    // building whose haul weighs nothing, or whose market has no centre (nothing to haul
+    // to), owes 0 and runs, route or none. After production the bill is CHARGED on what
+    // ran (`lp_bill_charge` below), a sink.
+    //
+    // The reading lands on the pool's own rows (`lp_tick::buildings`), already on the save
+    // path, so no new persistent field: `need` the bill (planned here; after the charge,
+    // owed on what ran), `granted` what was charged, `coverage` 1 unless it idled for no
+    // route, `fraction` 1 ran and 0 idled (`lp_bill_status_of` names the cause, and
+    // `lp_bill_shortfall` what a charge fell short).
+    struct lp_bill_plan
+    {
+        entity_id owner       = null_entity;
+        float     planned     = 0.0f; ///< credits, at this tick's labour
+        float     out_planned = 0.0f; ///< output units at that run (the charge's base)
+    };
+    std::map<entity_id, lp_bill_plan> lp_bill_plans; // ascending building id
+    const auto commit_sum = [&w]() {
+        float sum = 0.0f;
+        for (const auto& [nid, led] : w.state_ledger) // std::map: ascending nation id
+        {
+            (void)nid;
+            sum += led.committed;
+        }
+        return sum;
+    };
+    for (const auto& [bid, r] : lp_reserved) // std::map: ascending building id
+    {
+        (void)bid;
+        report.lp_bill_reserved += r;
+    }
+    report.lp_bill_commit_before = commit_sum();
+    const auto release_reserved = [&](entity_id bid, entity_id owner) {
+        const auto rit = lp_reserved.find(bid);
+        if (rit == lp_reserved.end())
+            return 0.0f;
+        const float r = rit->second;
+        lp_reserved.erase(rit);
+        if (const auto lit = w.state_ledger.find(owner); lit != w.state_ledger.end())
+            lit->second.committed = std::max(0.0f, lit->second.committed - r);
+        return r;
+    };
+    std::map<entity_id, entity_id> lp_owner_of; // building -> owner, ascending
+    for (const entity_id corp : corp_ids)
+        if (const std::vector<entity_id>* a = assets_of(w, corp))
+            for (const entity_id bid : *a)
+                lp_owner_of.emplace(bid, corp);
+    {
+        // The network the gate funded the bills on (THE TICK'S ROUTES): a road laid or a
+        // cache dropped between the gate and here prices from the next tick.
+        const std::shared_ptr<lp_route_cache> lp_routes = tick_routes();
+        std::map<entity_id, float> room; // owner -> uncommitted room spent on bills over reservation
+        std::vector<lp_building_row> rows;
+        for (const auto& [bid, owner] : lp_owner_of)
+        {
+            const auto bit = w.buildings.find(bid);
+            if (bit == w.buildings.end())
+                continue;
+            const building_component& b = bit->second;
+            if (!lp_consumer(b))
+                continue; // not producing this tick: nothing to haul
+            const auto tit = w.tiles.find(b.tile);
+            if (tit == w.tiles.end())
+                continue;
+            const float lab = labour_for(bid, owner, building_body(w, b)); // lp_ready is false: labour only
+            float out_units = 0.0f;
+            const float weight = lp_building_haul_weight(w, reg, b, owner, lab, &out_units);
+            const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, b.type, b.target_resource);
+            const lp_haul_quote q =
+                lp_quote_tile(w, *lp_routes, owner, market_for_tile(w, b.tile), b.tile, rig);
+            const bool  hauls   = weight > 0.0f && !q.unanchored; // a 0 bill never idles for no route
+            const float bill    = (hauls && q.reachable) ? lp_bill_for(q, weight) : 0.0f;
+            const float reserve = [&] {
+                const auto it = lp_reserved.find(bid);
+                return (it != lp_reserved.end()) ? it->second : 0.0f;
+            }();
+            lp_building_row row;
+            row.building = bid;
+            row.owner    = owner;
+            const auto tn = w.tile_to_nation.find(b.tile);
+            row.nation   = (tn != w.tile_to_nation.end()) ? tn->second : null_entity;
+            row.cls      = lp_class::state;
+            row.granted  = 0.0f; // charged after production
+            bool runs = true;
+            if (hauls && !q.reachable)
+            {
+                runs         = false; // NO_ROUTE
+                row.need     = 0.0f;
+                row.coverage = 0.0f;
+            }
+            else if (!std::isfinite(bill))
+            {
+                runs         = false; // BAD_BILL: a reachable route priced at no finite number
+                row.need     = 0.0f;
+                row.coverage = 1.0f;
+            }
+            else
+            {
+                row.need     = bill;
+                row.coverage = 1.0f;
+                const float over = bill - reserve;
+                if (over > 0.0f)
+                {
+                    auto rit = room.find(owner);
+                    if (rit == room.end())
+                        rit = room.emplace(owner, std::max(0.0f, purse_room_ungated_of(w, owner))).first;
+                    if (over <= rit->second)
+                        rit->second -= over;
+                    else
+                        runs = false; // UNPAID: the bill outgrew its reservation and the purse
+                }
+            }
+            row.fraction = runs ? 1.0f : 0.0f;
+            rows.push_back(row);
+            if (runs)
+                lp_bill_plans.emplace(bid, lp_bill_plan{owner, row.need, out_units});
+            else
+                (void)release_reserved(bid, owner); // an idled building releases its commitment
+        }
+        report.logistic_points.buildings = std::move(rows);
+        report.logistic_points.fraction.clear();
+        for (const lp_building_row& r : report.logistic_points.buildings)
+            report.logistic_points.fraction[r.building] = r.fraction;
+    }
     lp_ready = true;
 
     // ── Pass 5 pre-pass, BL-1209 (MARKETS.md § Price resolution, "A short shelf
@@ -3214,6 +3424,55 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     report.building_row.reserve(report.buildings.size());
     for (std::size_t i = 0; i < report.buildings.size(); ++i)
         report.building_row.emplace(report.buildings[i].building, i);
+
+    // BL-1843: CHARGE THE BILL on what ran - the planned bill x the share of its planned
+    // output the building made (inputs move in proportion to outputs within a recipe), in
+    // ascending building id, out of the owner's purse. A sink: paid to nobody.
+    // BL-1843 fix round: what the funding gate RESERVED for the bill is charged in full and
+    // its commitment released (the gate funded it - an earner at an empty treasury may take
+    // the treasury briefly below zero, FINANCE.md, never clamped); only a part above the
+    // reservation is clamped to the purse's uncommitted room. The row then reads the bill
+    // OWED on what ran (`need`) against what was paid (`granted`): a clamp is a recorded
+    // shortfall (`lp_bill_shortfall`), never a silent one.
+    for (lp_building_row& row : report.logistic_points.buildings)
+    {
+        const auto pit = lp_bill_plans.find(row.building);
+        if (pit == lp_bill_plans.end())
+            continue;
+        const entity_id owner = pit->second.owner;
+        const float reserve = release_reserved(row.building, owner);
+        const auto rit = report.building_row.find(row.building);
+        const float made  = (rit != report.building_row.end()) ? report.buildings[rit->second].output_quantity : 0.0f;
+        const float share = (pit->second.out_planned > 0.0f)
+                                ? std::clamp(made / pit->second.out_planned, 0.0f, 1.0f)
+                                : 0.0f;
+        const float owed = pit->second.planned * share;
+        row.need = owed;
+        float paid = 0.0f;
+        if (float* purse = purse_of(w, owner); purse != nullptr && owed > 0.0f)
+        {
+            const float from_reserve = std::min(owed, reserve);
+            *purse -= from_reserve;
+            const float above = std::min(owed - from_reserve, std::max(0.0f, purse_room_ungated_of(w, owner)));
+            if (above > 0.0f)
+                *purse -= above;
+            paid = from_reserve + above;
+        }
+        row.granted = paid;
+        if (paid > 0.0f) // rule 6, "Surfaced": the bill is a line of the state ledger
+            w.state_ledger[owner].haul += paid;
+    }
+    // Every reservation left (a building the bill pass never saw run) is released.
+    for (auto it = lp_reserved.begin(); it != lp_reserved.end();)
+    {
+        const entity_id bid = it->first;
+        ++it;
+        if (const auto oit = lp_owner_of.find(bid); oit != lp_owner_of.end())
+            (void)release_reserved(bid, oit->second);
+        else
+            lp_reserved.erase(bid);
+    }
+    report.lp_bill_commit_after = commit_sum();
     phase_stamp(5); // production (pass 5, the row index)
 
     // BL-1227 (AI_OPPONENT.md § 2B; DISCOVERY.md, Ben 2026-10-08: a running plant
@@ -3795,37 +4054,34 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
 migration_tick run_population_migration(world& w, const recipe_registry& reg,
     const std::map<std::pair<entity_id, entity_id>, float>& clearing_wage)
 {
-    // BL-617 (docs/economy/POPULATION.md § Migration). See the header's doc
+    // BL-617 / BL-1840 (docs/economy/POPULATION.md § Migration). See the header's doc
     // comment for the model; every walk below is sorted and every head is an
     // integer, so the pass is replay-identical by construction.
     migration_tick t;
     const migration_params& mp = reg.migration();
-    // BL-1642 (the tick is a month): the rate is authored per month, but heads move
-    // whole and a centre's emigrant pool is floored, so a monthly floor would silence
-    // every centre whose month's share is under one head (the 100-299 k band) and
-    // change the calendar rate. The pass therefore runs once a quarter - on the
-    // first month of each - moving a quarter's worth (three months of the rate) at
-    // once: the old calendar flow exactly, heads conserved, no carried state.
-    if (((w.current_econ_tick % k_econ_ticks_per_quarter) + k_econ_ticks_per_quarter)
-            % k_econ_ticks_per_quarter != 0)
-        return t;
-    const int64_t rate_ppm = std::llround(static_cast<double>(mp.rate_permille)
-                                          * static_cast<double>(k_econ_ticks_per_quarter) * 1000.0);
-    if (rate_ppm <= 0 || w.population_centres.size() < 2)
+    // BL-1840 (Ben, 2026-12-06): the pass runs EVERY month at the authored monthly rate.
+    // Heads move whole, so each donor carries the share of a head its month did not send
+    // (`migration_carry_ppb`, billionths of a head) into the next month - a small centre
+    // still sheds at the rate instead of rounding to nothing. The quarterly gate that
+    // stood in for the carry (BL-1642) is retired.
+    constexpr int64_t k_head_ppb = 1000000000;
+    const int64_t rate_ppb = std::llround(static_cast<double>(mp.rate_permille) * 1.0e6);
+    if (rate_ppb <= 0 || w.population_centres.size() < 2)
         return t;
 
     struct centre_row
     {
         entity_id id;
-        entity_id nation; ///< null_entity = stateless (no tile_to_nation record).
         int       pop;
         double    attract;
     };
 
-    // Snapshot: per body, centres in ascending id. All flows are computed from
-    // this pre-pass state and applied at the end, so no flow sees another's
-    // effect within the tick.
-    std::map<entity_id, std::vector<centre_row>> by_body;
+    // Snapshot: per (body, nation), centres in ascending id. Migration stays inside the
+    // nation (Ben, 2026-12-06): no flow crosses a border, so no stance gate and no
+    // qualification moves with the people. A stateless centre (no tile_to_nation record)
+    // neither sends nor receives. All flows are computed from this pre-pass state and
+    // applied at the end, so no flow sees another's effect within the tick.
+    std::map<std::pair<entity_id, entity_id>, std::vector<centre_row>> groups;
     {
         std::vector<entity_id> ids;
         ids.reserve(w.population_centres.size());
@@ -3836,7 +4092,7 @@ migration_tick run_population_migration(world& w, const recipe_registry& reg,
         {
             const population_centre_component& pcc = w.population_centres.at(cid);
             if (pcc.razed)
-                continue; // BL-624: migration ignores a razed centre entirely —
+                continue; // BL-624: migration ignores a razed centre entirely -
                           // it sheds nobody (population 0) and RECEIVES nobody;
                           // re-settlement is the growth pass's reduced gate, not
                           // a migrant stream into ash.
@@ -3846,32 +4102,24 @@ migration_tick run_population_migration(world& w, const recipe_registry& reg,
             const auto tc_it = w.tiles.find(tit->second);
             if (tc_it == w.tiles.end())
                 continue;
-            const entity_id body = tc_it->second.body;
             const auto tn = w.tile_to_nation.find(tit->second);
-            const entity_id nation =
-                (tn != w.tile_to_nation.end()) ? tn->second : null_entity;
-            const auto wit = clearing_wage.find({ nation, body });
+            if (tn == w.tile_to_nation.end() || tn->second == null_entity)
+                continue; // stateless: outside every nation's migration
+            const entity_id body   = tc_it->second.body;
+            const entity_id nation = tn->second;
+            // BL-1745: the clearing wage of the centre's own province.
+            const auto wit = clearing_wage.find({ nation, w.provinces.province_of(tit->second) });
             const float wage = (wit != clearing_wage.end()) ? wit->second : 0.0f;
-            by_body[body].push_back({ cid, nation,
-                                      pcc.population,
-                                      static_cast<double>(pcc.habitability)
-                                          + static_cast<double>(mp.wage_weight) * wage });
+            groups[{ body, nation }].push_back({ cid,
+                                                 pcc.population,
+                                                 static_cast<double>(pcc.habitability)
+                                                     + static_cast<double>(mp.wage_weight) * wage });
         }
     }
 
-    // The nation ledger this pass conserves against: heads per nation, summed
-    // from the same snapshot (a nation's tracked heads are its centres').
-    std::map<entity_id, long long> nation_pop;
-    for (const auto& [body, rows] : by_body)
-        for (const centre_row& r : rows)
-            if (r.nation != null_entity)
-                nation_pop[r.nation] += r.pop;
+    std::map<entity_id, int> pop_delta; // per centre
 
-    std::map<entity_id, int>       pop_delta; // per centre
-    std::map<entity_id, long long> dP;        // per nation: heads
-    std::map<entity_id, double>    dQ;        // per nation: qualified heads
-
-    for (const auto& [body, rows] : by_body)
+    for (const auto& [key, rows] : groups)
     {
         if (rows.size() < 2)
             continue;
@@ -3896,114 +4144,63 @@ migration_tick run_population_migration(world& w, const recipe_registry& reg,
         {
             if (donor.attract >= mean)
                 continue;
-            // Integer emigrant pool; a centre never empties (cap at pop − 1).
-            int em = static_cast<int>(static_cast<int64_t>(donor.pop) * rate_ppm / 1000000);
-            em = std::min(em, donor.pop - 1);
-            if (em <= 0)
-                continue; // small centres shed nobody — the integer floor is deliberate
-
-            for (const centre_row* r : recv)
+            // The month's emigrant pool in billionths of a head, plus what last month
+            // carried. Whole heads leave; a centre never empties (cap at pop - 1).
+            uint32_t& carry = w.population_centres.at(donor.id).migration_carry_ppb;
+            const int64_t exact = static_cast<int64_t>(donor.pop) * rate_ppb + static_cast<int64_t>(carry);
+            int64_t em = exact / k_head_ppb;
+            const int64_t cap = std::max<int64_t>(0, static_cast<int64_t>(donor.pop) - 1);
+            if (em > cap)
             {
-                const int share = static_cast<int>(
-                    static_cast<double>(em) * ((r->attract - mean) / wsum));
-                if (share <= 0)
-                    continue; // floor division; the remainder stays home
+                em    = cap;
+                carry = 0; // capped: nothing owed beyond what the centre can give
+            }
+            else
+            {
+                carry = static_cast<uint32_t>(exact - em * k_head_ppb); // in [0, 1e9)
+            }
+            if (em <= 0)
+                continue;
 
-                // STANCE GATE (nation grain, riding the existing stance store —
-                // stance.hpp read with nation entity ids; no new relational
-                // state). Hostile either direction closes; friendship opens
-                // fully; otherwise the neutral throttle. Same-nation ungated;
-                // a stateless side gates neutral (no treaty with nobody).
-                int gate = 1000;
-                if (donor.nation != r->nation)
-                {
-                    if (donor.nation != null_entity && r->nation != null_entity)
-                    {
-                        if (is_hostile(w, donor.nation, r->nation)
-                            || is_hostile(w, r->nation, donor.nation))
-                            gate = 0;
-                        else if (are_friends(w, donor.nation, r->nation))
-                            gate = 1000;
-                        else
-                            gate = mp.neutral_gate_permille;
-                    }
-                    else
-                    {
-                        gate = mp.neutral_gate_permille;
-                    }
-                }
-                const int moved = share * gate / 1000;
-                if (moved <= 0)
-                {
-                    if (gate == 0)
-                        ++t.gated_closed;
+            // Split the whole heads across the receivers by largest remainder, so every
+            // head that left arrives somewhere (ties to the lower centre id - recv is in
+            // ascending id).
+            std::vector<int64_t> share(recv.size(), 0);
+            std::vector<double>  rem(recv.size(), 0.0);
+            int64_t given = 0;
+            for (std::size_t i = 0; i < recv.size(); ++i)
+            {
+                const double q = static_cast<double>(em) * ((recv[i]->attract - mean) / wsum);
+                share[i] = static_cast<int64_t>(q);
+                rem[i]   = q - static_cast<double>(share[i]);
+                given += share[i];
+            }
+            std::vector<std::size_t> order(recv.size());
+            for (std::size_t i = 0; i < order.size(); ++i)
+                order[i] = i;
+            std::stable_sort(order.begin(), order.end(),
+                             [&](std::size_t a, std::size_t b) { return rem[a] > rem[b]; });
+            for (std::size_t k = 0; given < em && k < order.size(); ++k, ++given)
+                ++share[order[k]];
+
+            for (std::size_t i = 0; i < recv.size(); ++i)
+            {
+                if (share[i] <= 0)
                     continue;
-                }
-
-                pop_delta[donor.id] -= moved;
-                pop_delta[r->id]    += moved;
+                const int moved = static_cast<int>(share[i]);
+                pop_delta[donor.id]    -= moved;
+                pop_delta[recv[i]->id] += moved;
                 ++t.flows;
                 t.moved += moved;
-
-                // BRAIN DRAIN (BL-613's fraction moves with the people). Only a
-                // CROSS-BORDER flow touches a ledger; a same-nation move
-                // redistributes heads the nation already holds.
-                if (donor.nation == r->nation)
-                    continue;
-                double q_origin = 0.0;
-                if (donor.nation != null_entity)
-                    if (const auto nit = w.nations.find(donor.nation); nit != w.nations.end())
-                        q_origin = static_cast<double>(nit->second.qualification);
-                double qmoved = static_cast<double>(moved)
-                              * std::min(1.0, q_origin
-                                                  * static_cast<double>(mp.qualified_selectivity));
-                if (donor.nation != null_entity)
-                {
-                    // Clamp to what the origin ledger actually holds, so the
-                    // debit can never manufacture negative qualified heads.
-                    const double avail =
-                        q_origin * static_cast<double>(nation_pop[donor.nation])
-                        + dQ[donor.nation];
-                    qmoved = std::min(qmoved, std::max(0.0, avail));
-                    dQ[donor.nation] -= qmoved;
-                    dP[donor.nation] -= moved;
-                }
-                if (r->nation != null_entity)
-                {
-                    // A stateless ORIGIN credits zero qualification (q_origin
-                    // stays 0 above): unknown people arrive unqualified.
-                    dQ[r->nation] += qmoved;
-                    dP[r->nation] += moved;
-                }
-                t.qualified_moved += static_cast<float>(qmoved);
             }
         }
     }
 
-    // Apply the centre deltas (ascending id — the map walk).
+    // Apply the centre deltas (ascending id - the map walk).
     for (const auto& [cid, d] : pop_delta)
     {
         auto& pcc = w.population_centres.at(cid);
         pcc.population += d; // >= 1 by the em cap above
-    }
-
-    // Re-derive each touched nation's fraction from its post-flow ledger.
-    // Ascending nation id; the arithmetic keeps the value in [0, 1] (movers
-    // carry at most 1 qualification each and the debit is availability-
-    // clamped), so the clamp below is belt-and-braces, not a rescue.
-    for (const auto& [nid, dp] : dP)
-    {
-        const auto nit = w.nations.find(nid);
-        if (nit == w.nations.end())
-            continue;
-        const long long p0 = nation_pop[nid];
-        const double    q0 = static_cast<double>(nit->second.qualification)
-                           * static_cast<double>(p0);
-        const long long p1 = p0 + dp;
-        const double    q1 = q0 + dQ[nid];
-        nit->second.qualification =
-            (p1 > 0) ? static_cast<float>(std::clamp(q1 / static_cast<double>(p1), 0.0, 1.0))
-                     : 0.0f;
     }
     return t;
 }
@@ -4915,7 +5112,21 @@ float unit_supply_need(const unit_component& u, const unit_upkeep_params& up)
     return need;
 }
 
-std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_registry& reg)
+float unit_supply_weight(const unit_component& u, const unit_upkeep_params& up)
+{
+    // BL-1843 (LOGISTICS.md § A unit pays its haul from the nearest road): the supplies'
+    // quantity, each good at its haul weight (`unit_supply_need`'s goods, weighted).
+    if (u.count <= 0)
+        return 0.0f;
+    const unit_upkeep_draw d = resolve_unit_upkeep(u, up);
+    float weight = 0.0f;
+    for (std::size_t r = 0; r < resource_count; ++r) // resource index order: a fixed sum
+        if (d.goods[r] > 0.0f)
+            weight += d.goods[r] * lp_haul_weight(static_cast<resource_type>(r));
+    return weight;
+}
+
+std::vector<lp_supply_claim> collect_supply_claims(world& w, const recipe_registry& reg)
 {
     return collect_supply_claims(w, reg, plan_recruit_refills(w, reg), plan_wing_refills(w, reg));
 }
@@ -4944,6 +5155,7 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
         c.unit = id;
         c.tile = u.position;
         c.need = unit_supply_need(u, up);
+        c.weight = unit_supply_weight(u, up); // BL-1843: the bill's base
         // BL-1463: the refill's recruits, paid at the same road as the supplies. The
         // plan is ascending unit id, as this walk is: a lower_bound finds the row.
         const auto pit = std::lower_bound(plan.begin(), plan.end(), id,
@@ -4954,16 +5166,18 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
             // equipment that refill its HP"; the request is their quantity): each
             // recruit carries his share of the unit's kit, so a recruit's points are
             // the authored rate plus the quantity of that share.
-            float kit_per_man = 0.0f;
-            for (const float q : refill_goods_per_man(w, u)) // resource order: a fixed sum
-                kit_per_man += q;
             // BL-1748: per ELEMENT, the authored rate read per reference man, so a whole
-            // unit's refill costs the points it did.
-            const float per_recruit = reg.military().recruits.lp_per_recruit * unit_reference_per_element(u)
-                                    + kit_per_man;
+            // unit's refill costs the points it did. BL-1843: each recruit's haul weight -
+            // the man at the recruit weight, his kit at its goods' (recruits.hpp, the one
+            // reading the plan prices too) - and his kit's credits, which the bill holds back
+            // for every recruit it grants.
+            float per_recruit = 0.0f;
+            c.weight_per_recruit = refill_haul_weight_per_recruit(w, reg, u, &per_recruit);
             c.need          += static_cast<float>(pit->planned) * per_recruit;
-            c.recruits       = pit->planned; // granted in whole recruits (logistic_points.cpp)
+            c.recruits       = pit->planned; // granted in whole recruits (bill_unit_supplies)
             c.lp_per_recruit = per_recruit;
+            c.weight            += static_cast<float>(pit->planned) * c.weight_per_recruit;
+            c.kit_cost_per_recruit = refill_kit_cost(w, u.owner, refill_goods_per_man(w, u));
         }
         // WHOSE POOL: THE UNIT'S OWN NATION'S, routed from its own sources - never the
         // ground's, which would fund an invasion out of the invaded nation's points.
@@ -4973,7 +5187,7 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
     }
     // BL-1463 (Ben, 2026-10-31): A WING REFILLS TOO. Each wing refilling this quarter
     // asks its planned air recruits x `lp_per_recruit`, routed from its airbase's tile -
-    // the closest road within 8 tiles, as a unit's supply is. Wings carry no supply
+    // the nearest road within 6 tiles (BL-1843), as a unit's supply is. Wings carry no supply
     // claim of their own (their upkeep draws goods at the airbase), so a wing claims
     // only while it refills, and a world with no wounded wing claims exactly as before.
     // Merged into the ONE ascending-id order the resolver serves (a wing's id is an
@@ -4990,6 +5204,10 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
             c.need           = static_cast<float>(r.planned) * lp_per;
             c.recruits       = r.planned;
             c.lp_per_recruit = lp_per;
+            c.weight_per_recruit = lp_per * lp_recruit_haul_weight; // BL-1843
+            c.weight             = static_cast<float>(r.planned) * c.weight_per_recruit;
+            if (const auto wit = w.wings.find(r.wing); wit != w.wings.end())
+                c.kit_cost_per_recruit = refill_kit_cost(w, r.nation, wing_refill_goods_per_recruit(reg, wit->second));
             claims.push_back(c);
         }
         std::stable_sort(claims.begin(), claims.end(),
@@ -4998,37 +5216,142 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
     return claims;
 }
 
-void charge_supply_draws(world& w, const recipe_registry& reg, const lp_tick& lp)
+void bill_unit_supplies(world& w, const recipe_registry& reg, const std::vector<lp_supply_claim>& claims,
+                        lp_route_cache& routes, lp_tick& out, bool charge)
 {
-    // THE PRICE (LOGISTICS.md § The cap/price split: "an army in the field is priced
-    // in credits by active LP", and since 2026-10-28 the active draw is a unit's
-    // supply, not its march). `active_lp_credit_per_unit_distance` x the points
-    // granted, charged to the unit's nation through its purse (BL-1402), capped at
-    // its uncommitted room so it never runs into debt (BL-1407). In the resolver's
-    // serving order (ascending unit id), so the cap binds the same units every run.
-    const float rate = reg.military().active_lp_credit_per_unit_distance;
-    if (!(rate > 0.0f))
-        return;
-    for (const lp_supply_row& s : lp.supplies)
+    // BL-1843 (LP cost model; LOGISTICS.md § A unit pays its haul from the nearest road,
+    // Ben 2026-12-06): THE SUPPLY BILL replaces the pool's supply share. Each claim, in the
+    // order given (ascending unit id), is quoted by `lp_quote_unit` - the market centre by
+    // road to the nearest road of its nation's network within 6 tiles, then off-road to the
+    // unit - and billed `weight x per_weight` credits, paid out of its nation's purse up to
+    // its uncommitted room (never into debt, BL-1407). The SHARE is what was paid over what
+    // was billed, per-mille: an unpaid bill is a shortage, and the stocks refill at that
+    // share (MILITARY.md § Carried supplies), visibly on the row. Past its roads, or with no
+    // haul route, the share is 0. A claim of no weight is whole (share 1000).
+    // @p charge false is a PREVIEW (the handoff's read, a harness): the purse is read, not
+    // moved. Deterministic: ascending claims, ascending nation rows, no hash-order sum.
+    lp_route_cache_prepare(w, &reg, routes);
+    out.supplies.clear();
+    out.supply_share.clear();
+    for (lp_nation_row& r : out.nations)
     {
-        if (!(s.granted > 0.0f))
-            continue;
-        // A row is a unit's, or (BL-1463) a refilling wing's.
-        entity_id owner = null_entity;
-        if (const auto uit = w.units.find(s.unit); uit != w.units.end())
-            owner = uit->second.owner;
-        else if (const auto wit = w.wings.find(s.unit); wit != w.wings.end())
-            owner = wit->second.owner;
-        if (owner == null_entity)
-            continue;
-        if (float* purse = purse_of(w, owner); purse != nullptr)
-        {
-            // A running cost of the supply draw: never capped by the settle's surplus gate.
-            const float cost = std::min(rate * s.granted, purse_room_ungated_of(w, owner));
-            if (cost > 0.0f)
-                *purse -= cost;
-        }
+        r.supply_claim   = 0.0f;
+        r.supply_granted = 0.0f;
     }
+    const auto nation_row = [&](entity_id nation) -> lp_nation_row& {
+        auto it = std::lower_bound(out.nations.begin(), out.nations.end(), nation,
+                                   [](const lp_nation_row& r, entity_id v) { return r.nation < v; });
+        if (it == out.nations.end() || it->nation != nation)
+        {
+            lp_nation_row row;
+            row.nation = nation;
+            it = out.nations.insert(it, row);
+        }
+        return *it;
+    };
+    std::map<entity_id, float> room; // nation -> purse room left this pass
+    std::map<entity_id, float> gated; // nation -> the refill's purse room (`purse_room_of`) left this pass
+    constexpr float k_share_eps = 1e-5f; // the share's one relative tolerance (as before)
+    for (const lp_supply_claim& c : claims)
+    {
+        lp_supply_row sr;
+        sr.unit   = c.unit;
+        sr.nation = c.nation;
+        sr.tile   = c.tile;
+        if (!(c.weight > 0.0f))
+        {
+            sr.share_permille     = 1000;
+            sr.recruits_delivered = std::max(0, c.recruits); // a bill of nothing is paid whole
+            sr.cover              = 1.0f;
+            out.supplies.push_back(sr);
+            out.supply_share[sr.unit] = sr.share_permille;
+            continue;
+        }
+        sr.share_permille = 0;
+        if (c.nation != null_entity && w.tiles.find(c.tile) != w.tiles.end())
+        {
+            const lp_unit_quote uq = lp_quote_unit(w, routes, c.nation, c.tile);
+            sr.paid_tile  = uq.road_tile;
+            sr.draw_steps = uq.steps;
+            if (uq.quote.reachable && std::isfinite(uq.quote.per_weight))
+            {
+                sr.cover = 1.0f;
+                const float bill = c.weight * uq.quote.per_weight;
+                sr.need = bill;
+                // NR-1370: the gate held the units' bill back before any producer; it is
+                // theirs to pay from, on top of the room the producers left.
+                float held_for_units = 0.0f;
+                if (charge)
+                    if (const auto lit = w.state_ledger.find(c.nation); lit != w.state_ledger.end())
+                        held_for_units = lit->second.unit_supply_reserved;
+                auto rit = room.find(c.nation);
+                if (rit == room.end())
+                    rit = room.emplace(c.nation, std::max(0.0f, purse_room_ungated_of(w, c.nation)) + held_for_units).first;
+                float paid = std::min(bill, rit->second);
+                const float ratio = bill > 0.0f ? std::clamp(paid / bill, 0.0f, 1.0f) : 1.0f;
+                sr.share_permille = ratio >= 1.0f - k_share_eps
+                    ? 1000
+                    : std::min(1000, static_cast<int>(std::floor((ratio + k_share_eps) * 1000.0f)));
+                // Under the settle's surplus cap the refill's room stays the gated purse alone:
+                // the hold came out of the ungated treasury (the chest included), and a recruit's
+                // kit is bought through `purse_room_of` (BL-1452's one purse gate).
+                auto git = gated.find(c.nation);
+                if (git == gated.end())
+                    git = gated.emplace(c.nation, std::max(0.0f, purse_room_of(w, c.nation))
+                                                      + (w.settle_build_gate ? 0.0f : held_for_units)).first;
+                // BL-1463: the refill arrives in WHOLE recruits at this share; the bill for
+                // the fraction of a recruit nobody receives is not paid.
+                if (c.recruits > 0)
+                    sr.recruits_delivered = static_cast<int>(
+                        static_cast<int64_t>(c.recruits) * sr.share_permille / 1000);
+                float held = 0.0f; // the granted recruits' kit credits, held back for the buy
+                if (c.recruits > 0 && bill > 0.0f)
+                {
+                    const float haul_each    = c.weight_per_recruit * uq.quote.per_weight;
+                    const float recruit_bill = static_cast<float>(c.recruits) * haul_each;
+                    // The supplies' part of what the share paid.
+                    const float supplies_paid = paid * std::clamp(1.0f - recruit_bill / bill, 0.0f, 1.0f);
+                    // BL-1843 (MILITARY.md § Land: "receives the whole recruits its granted
+                    // share pays for, each with his equipment"): a recruit is granted only
+                    // when the purse room a refill's kit is bought from (`purse_room_of`,
+                    // after what this pass has already taken) covers his haul AND his kit,
+                    // so the haul is never charged for a man who cannot then be equipped.
+                    const float each = haul_each + std::max(0.0f, c.kit_cost_per_recruit);
+                    if (each > 0.0f)
+                    {
+                        const float g = std::max(0.0f, git->second - supplies_paid);
+                        sr.recruits_delivered = std::min<int>(sr.recruits_delivered,
+                            static_cast<int>(std::floor(g / each + k_share_eps)));
+                    }
+                    paid = supplies_paid + static_cast<float>(sr.recruits_delivered) * haul_each;
+                    held = static_cast<float>(sr.recruits_delivered) * std::max(0.0f, c.kit_cost_per_recruit);
+                }
+                sr.granted   = paid;
+                rit->second  = std::max(0.0f, rit->second - paid - held);
+                git->second  = std::max(0.0f, git->second - paid - held);
+                if (charge && paid > 0.0f)
+                {
+                    if (float* purse = purse_of(w, c.nation); purse != nullptr)
+                        *purse -= paid; // a sink: paid to nobody
+                    w.state_ledger[c.nation].haul += paid; // rule 6, "Surfaced"
+                }
+            }
+            lp_nation_row& r = nation_row(c.nation);
+            r.supply_claim   += sr.need;
+            r.supply_granted += sr.granted;
+        }
+        out.supplies.push_back(sr);
+        out.supply_share[sr.unit] = sr.share_permille;
+    }
+}
+
+lp_tick preview_supply_bills(world& w, const recipe_registry& reg, const std::vector<lp_supply_claim>& claims,
+                             bool charge)
+{
+    lp_tick t = resolve_logistic_points(w);
+    lp_route_cache routes;
+    bill_unit_supplies(w, reg, claims, routes, t, charge);
+    return t;
 }
 
 float march_hop_cost(const world& w, const recipe_registry& reg, const unit_component& u,
@@ -5357,8 +5680,8 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
             {
                 points -= step_cost;
                 // No price per hop: the active Logistic Point draw, and the credits it
-                // is priced in, moved to the unit's quarterly supply (Ben, 2026-10-28;
-                // `charge_supply_draws`).
+                // is priced in, moved to the unit's supply (Ben, 2026-10-28; since BL-1843
+                // its haul bill, `bill_unit_supplies`). Movement pays nothing.
                 if (u.count > 0)
                 {
                     --occupancy[u.position][u.owner];

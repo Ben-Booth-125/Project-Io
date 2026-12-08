@@ -273,6 +273,11 @@ uint64_t world::state_hash(int tick) const
         fnv1a_u32(h, fm.into);
     }
 
+    // BL-1841: `carve_pricing` is NOT folded, on the partition's footing (world.hpp,
+    // NR-401): state_hash folds what a TICK may mutate, and the carve pricing is
+    // generation output no tick moves. What it prices lands in the markets, which
+    // are folded; its round trip is checked field for field (market_found_harness R4).
+
     // BL-1255: the rail track field — std::map, ascending tile — and the stations
     // a convoy rides. Folded only when the world carries track, so a world with
     // no rail hashes exactly as it did before the field existed.
@@ -1265,6 +1270,25 @@ uint64_t world::state_hash(int tick) const
                     fnv1a_u32(h, static_cast<uint32_t>(l.name.size()));
                     for (const char c : l.name)
                         fnv1a_u32(h, static_cast<uint8_t>(c));
+                }
+            }
+        }
+        // BL-1840: the migration carry - folded only where non-zero, so a world in
+        // which no centre has accrued a fraction of a migrant hashes as before.
+        {
+            std::vector<entity_id> cids;
+            for (const auto& [cid, pc] : population_centres)
+                if (pc.migration_carry_ppb != 0)
+                    cids.push_back(cid);
+            if (!cids.empty())
+            {
+                std::sort(cids.begin(), cids.end());
+                fnv1a_u32(h, 0x3C1Bu); // tag
+                fnv1a_u32(h, static_cast<uint32_t>(cids.size()));
+                for (const entity_id cid : cids)
+                {
+                    fnv1a_u32(h, cid);
+                    fnv1a_u32(h, population_centres.at(cid).migration_carry_ppb);
                 }
             }
         }

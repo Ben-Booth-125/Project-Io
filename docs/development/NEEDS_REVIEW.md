@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*188 entries — 93 open, 95 resolved.*
+*218 entries — 96 open, 122 resolved.*
 
 ---
 
@@ -961,6 +961,65 @@ Fix A as built also proposed neutral deposit tiles beside a rival's road, which 
 > **Recommendation:** Leave it out until a rival reaches another body, then decide with a measurement.
 
 *Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
+
+### NR-1322 — Monthly in-nation migration: heads split by largest remainder, and two dials left unread
+*decision taken on your behalf · raised 2026-12-06 · from Sprint 75, BL-1840 (migration own nation monthly), 2026-12-06*
+
+Migration now runs every month, inside each nation, with a per-centre carry. The carry is saved in a new trailing section, save v111 (reserved in save_version_reservations.jsonl). Three calls I took: (1) A donor's whole heads are split across receivers by largest remainder, so every head that leaves arrives somewhere. The old floor-per-receiver kept the remainder home, and a monthly pass would silence most flows that way. (2) The carry holds only the donor's fraction of a head. It is dropped when the pop-1 cap binds, and kept unchanged in a month the centre is not a donor. (3) The stance-gate and brain-drain dials (neutral_gate_permille, qualified_selectivity) are now unread. They stay in recipe_registry.hpp and the Lua loader, marked UNREAD in economy.lua, because this sprint may not stage recipe_registry.hpp.
+
+**Why it matters.** (1) changes how many heads move compared with a straight monthly port of the old arithmetic. (3) leaves two dead dials until someone removes them. Sprint 74 is also near the save format: v111 is reserved, but a merge must check that nothing else took 111.
+
+> **Recommendation:** Keep (1) and (2). Remove the two dials in a later pass that may touch recipe_registry.hpp.
+
+*Files: `src/world/economy_system.cpp`, `src/world/components.hpp`, `src/world/world_save.cpp`, `src/world/world_save.hpp`, `src/world/world.cpp`, `scripts/economy.lua`, `tools/verify/population_dynamics.cpp`, `tools/verify/save_roundtrip.cpp`*
+
+### NR-1323 — Distributed economy: 22 open calls the ruling left, grouped by item
+*question · raised 2026-12-06 · from Sprint 75, distributed-economy design (BL-1841 markets found and close, BL-1842 road to centre, BL-1843 LP cost model), 2026-12-06*
+
+Your ruling and its amendment are written into LOGISTICS.md, MARKETS.md, SUPPLY.md, TRADE.md, RESOURCES.md and LENSES.md. Each point it left open is an 'Open:' line in its section.
+
+BL-1841 (markets found and close):
+(1) What closing does to the closed centre's shelf stock and to trades set to or from it.
+(2) Whose markets a nation may close: its own only, or any centre on its ground.
+(3) Whether a rival nation closes markets. That would widen the AI grant, so it is raised here, not assumed.
+
+BL-1842 (road to centre):
+(4) How a tile picks among several centres: nearest by effective distance, or MARKETS.md's attraction rule (cost over pull, own nation x1.2).
+(5) The road-tier distance factor: reuse § 1's 1/(1 + 0.5 x tier), or a ladder of its own.
+(6) Whether a tile's off-road leg counts as an uncovered link.
+(7) Whether a route takes the cheaper of road and rail by itself, or the player chooses.
+(8) Whether a rail route's two road legs share one weakest link or take one each.
+(9) Whether a port is a hub, as a station is, or must stand at both markets.
+(10) Whether generation still joins every site to its capital's road component.
+
+BL-1843 (LP cost model):
+(11) The loading cost and the per-tile rate.
+(12) Each good's haul weight.
+(13) The depot and station level counts and each level's bonus.
+(14) The port's cut.
+(15) Whether upkeep goods and construction materials bought on the shelf pay the bill as inputs.
+(16) What happens to a building whose nation cannot pay this tick.
+(17) Whether a trade's bill replaces SUPPLY.md § Logistical cost or is charged beside it. Beside it, distance is billed twice.
+(18) Whether a unit's haul is billed from the nearest road tile to the unit, or from its market centre by way of that road.
+(19) What now triggers a rival at war to lay stations behind its armies. The AI_OPPONENT.md § 11 grant was written for a unit short of cover.
+(20) How an offshore rig is billed.
+(21) What the change to trade point upkeep is.
+(22) The lens coverage ramp's stops, how an uncovered road and a road at the floor read, and what colours a dash within 6 tiles.
+
+SIBLING DOCS still asserting the overturned claims, not edited in this pass: GLOSSARY.md (Truck depot makes points; Trade points calls LP a cap), MILITARY.md (the LP share/pool and the 8-tile rule), PRODUCTION.md ('A building needs a road' against 'roads are not mandatory'), NATION_GENERATION.md, CORPORATION_GENERATION.md, AI_OPPONENT.md § One pool, ACTIONS.md, ui/ledgers/construction.md, SELECTION.md, TOOLTIP.md, SYSTEMS.md. RULED 2026-12-06 (Ben), (1)-(3): (1) a closed market's stock is lost, its trades cancelled, its tiles join the nearest markets; (2) own nation only; (3) granted - written in MARKETS.md and AI_OPPONENT.md § 11. (4)-(22) stay open.
+
+**Why it matters.** BL-1841 needs (1)-(3) before it builds, BL-1842 needs (4)-(10), BL-1843 needs (11)-(22). The sibling docs will contradict the ruling until they are swept. PRODUCTION.md's 'a building needs a road' is the sharpest case.
+
+> **Recommendation:** Answer (1)-(3) first, so BL-1841 can start. For the rest, my readings are: (4) the attraction rule, since it already decides which market a tile clears in. (5) reuse § 1's factor. (7) the cheaper route by itself. (9) the port as a hub. (17) the bill replaces the old cost, never charged beside it. Sweep the sibling docs as part of BL-1841.
+
+*Files: `docs/economy/LOGISTICS.md`, `docs/economy/MARKETS.md`, `docs/economy/SUPPLY.md`, `docs/economy/TRADE.md`, `docs/economy/RESOURCES.md`, `docs/ui/LENSES.md`*
+
+### NR-1361 — Novelty flag: BL-1843 rebuilt the production gate and the trade haul
+*novel-work · raised 2026-12-08 · from BL-1843 core lane*
+
+The LP cost model replaced the production rationing gate and SUPPLY.md's trade haul cost, and reached into UI and harness files beyond the economy reading list. Owned by LOGISTICS.md § Logistic Points, so the scope was ruled; flagged because of its reach across the economy seam.
+
+> **Recommendation:** Acknowledge.
 
 ### NR-1340 — A base founded by one Lander cannot staff one building
 *question · raised 2026-12-06 · from Sprint 74, BL-1806 (space harness debt), the propellant loop's E2 row, 2026-12-06*
@@ -2301,6 +2360,313 @@ Profiling showed the market catchment rebuild (market_clearing.cpp attraction_fi
 > **RESOLVED.** Ben, 2026-12-06: keep it - the catchment repair and its memory cost (about 10-60 MB per body) are acceptable.
 
 *Files: `src/world/market_clearing.cpp`, `src/world/components.hpp`*
+
+### NR-1320 — LP seeding coverage: the M check now reads the seeding on its own world, and names every dark consumer's step
+*decision taken on your behalf · raised 2026-12-06 · from Sprint 75, BL-1636 (LP seeding coverage gap), 2026-12-06*
+
+lp_pool_harness M failed on seed 0: 3 consumers were dark at the gate. Seeding is not the cause. It reaches every consumer (0 dark when it ends, 0 counted unconnectable). Two ruled steps after it take the sources away. The kit's logistics cap leaves 2 dark on a major, and its own report says 2 buildings lose cover. The opening cut, stacked hubs and rail prune leave 1 dark on a minor that lost 4 buildings to the cut. I restated M in two parts. (1) Every consumer is reached when the seeding ends, read on that world. (2) Every consumer dark at the gate is attributed to the ruled step that took its source, and none to the seeding. The kit-cap count must not exceed what the kit itself reports. The finish pipeline and its harness mirror now record which consumers are dark after each step and print one line, '[lp] dark at the gate'.
+
+**Why it matters.** The check used to fail on darkness that two of your rulings cause on purpose: the kit cap ('cover never re-added', 2026-11-03) and the opening cut (2026-10-29). Reading it as a seeding defect would have pushed toward re-seeding after the cut, which overturns both.
+
+- Keep the restated M: seeding complete, dark consumers named against the cap and the cut
+- Re-seed after the cut so nothing is dark at the gate (overturns 'cover never re-added')
+
+> **Recommendation:** Keep the restated M. The distributed economy's cost model retires the capacity pool anyway, so this check is short-lived.
+
+> **RESOLVED.** Ben, 2026-12-06: keep the restated M.
+
+*Files: `src/world/logistic_points.cpp`, `src/world/logistic_points.hpp`, `src/world/finish_campaign_world.cpp`, `tools/verify/harness_params.hpp`, `tools/verify/lp_pool_harness.cpp`*
+
+### NR-1321 — Labour per province: four edge cases settled while building it
+*decision taken on your behalf · raised 2026-12-06 · from Sprint 75, BL-1745 (labour per province), 2026-12-06*
+
+Measured first, as you asked. Across the 16 library seeds, 0 of 8,975 generated buildings stand in a province with no centre, so I built without stopping. Four edge cases your ruling did not cover: (1) A body with no population centre at all keeps its authored workforce_supply figure, as ONE pool for the owner on that body. Harness fixtures and bodies the centre model does not reach depend on this. (2) Ground in no province (province 0) is one pool per (owner, body). (3) A centre on an unclaimed tile supplies nobody, because a pool is its owner nation's. Before, it fed every nation on the body through the building-count share. (4) Owner means the building's economic owner: its nation's centres in the province staff it, and a rival nation's centre in the same province gives it nothing. The per-body figure the economy panel, the budget and trade read (workforce_contention) is kept as granted ÷ demand over the owner's province pools. A new per-province report row (supply, demand, granted) is there for the labour bars of BL-1727 (labour pool legible).
+
+**Why it matters.** Each of these changes who staffs what on ground your ruling did not name. (3) can idle buildings that were staffed by stateless centres.
+
+> **Recommendation:** Keep all four.
+
+> **RESOLVED.** Ben, 2026-12-06: keep all four edge cases.
+
+*Files: `src/world/economy_system.cpp`, `src/world/economy_system.hpp`*
+
+### NR-1324 — Labour bars: a new verify read needs your grant, and a rival's allocation is shown as private
+*question · raised 2026-12-06 · from Sprint 75, BL-1727 (labour pool legible), 2026-12-06*
+
+The province card now draws the two labour bars and the Short line. Two calls need you.
+
+(1) A new verify read. verify.tile_card gains labour_drawn, labour_private, labour_headline, labour_short, labour_hover and the two bars' segments: each segment's label, figure and screen position. It reports only what the card draws, the same shape as the ninth grant's recipe-card reads. Still, a new read is a new widening, so it is raised rather than assumed. Without it, scripts/verify/province_labour.lua cannot aim at a segment.
+
+(2) A rival's province shows its supplied bar and the words 'Allocation private.' What a rival's buildings draw is commercial activity, and the activity fog hides it.
+
+**Why it matters.** (1) The io-standing-rules grant register is where every verify read is recorded, and a read added without a grant is the quiet precedent the register exists to stop. (2) It decides what the player learns about a rival's industry from the card.
+
+- Grant the labour reads and keep the rival's allocation private
+- Grant the reads; show a rival's allocation too
+- Refuse the reads (the capture-only check stays)
+
+> **Recommendation:** Grant the reads, and keep a rival's allocation private.
+
+> **RESOLVED.** Ben, 2026-12-06: grant the labour reads; a rival's allocation stays private. Written as the fourteenth verify grant in io-standing-rules.md.
+
+*Files: `src/core/verify_api.cpp`, `src/ui/selection_panel.cpp`, `scripts/verify/province_labour.lua`, `docs/ui/SELECTION.md`*
+
+### NR-1347 — Research pacing is back in band: close RESEARCH_PACING_REGRESSED and TECH_PACING_CALIBRATION?
+*question · raised 2026-12-06 · from Sprint 75, BL-1714 (research pacing regressed) and BL-1561 (tech pacing calibration), 2026-12-06*
+
+Re-measured on the sprint 75 branch. The pooled R0 sweep (node tools/verify/nation_tech_pool.js, 16 seeds, 577 nations): 577/577 reach DG-PR-EX-A within 96 quarters (100%); quarters to it p10 14, p50 16, p90 16. R0's thresholds are >= 90% in 96, median in [15, 21], p10 >= 12, so all three hold. nation_tech_harness on main (s75-base, single run) passes R0g, R0h and R0i, 76 passed, 0 failed. Research is flat (base 600 RP, economy 0 RP/credit), so this sprint's labour and migration changes cannot move it. Nodes held at the horizon, all nations: p10 14, p50 14, p90 18.
+
+**Why it matters.** BL-1714's symptom is answered by the research base 600 ruling, but its bisect of 6f433135..47bb959f (naming the mover) was never done. BL-1561's own target is about MAJORS' completed nodes (median 16-24, p10 >= 8). The pool reports all nations together (p50 14), so it does not settle that target.
+
+- A) Close both: R0g-i are the pacing contract and they hold.
+- B) Close BL-1714 (the regression is gone); keep BL-1561 open until the pool splits majors and reads their node median against 16-24.
+- C) Keep BL-1714 open for the bisect: name the commit that regressed pacing, even though the base change covers it.
+
+> **Recommendation:** B. The regression is gone, so a bisect would explain history without changing behaviour. The majors' node band has not been read.
+
+> **RESOLVED.** Ben, 2026-12-06: A - close both BL-1714 and BL-1561.
+
+*Files: `tools/verify/nation_tech_pool.js`, `tools/verify/nation_tech_harness.cpp`*
+
+### NR-1348 — Industry startups switch: the reading, on vs off (it ships off)
+*question · raised 2026-12-06 · from Sprint 75, BL-1673 (industry startups), 2026-12-06*
+
+Measured on the sprint 75 branch, switch off vs --startups. world_determinism: ALL PASS both ways, with digests identical to main (D98358EC277316E4). space_launch_census seed 0: first rival launch 2000 -> 1997; launches by 2015 5 -> 7; staffed rival pads at 2015 8 -> 11; nations banked >= 75 at 2015 6 -> 9. market_viability pooled over 16 seeds (off -> on): G1 83.7 -> 83.9 (target 85); G1t50 81.9 -> 80.5 (target 84); G1b 1.6 -> 1.4; G2 139.1 -> 138.4; G3 99.8 -> 99.8. G1 and G1t50 fail both ways. world_determinism gained a --startups flag to take this reading (1e5823000).
+
+**Why it matters.** Switched on, the space race opens about three years earlier with more launches, and market viability is essentially unchanged. G1t50 drops 1.4 points. Whether to ship it on is Ben's call.
+
+- A) Ship it on in a later sprint: the space gain is real and the market cost is inside the noise.
+- B) Keep it off until G1 and G1t50 pass off; then re-read.
+- C) Retire the switch.
+
+> **Recommendation:** B. G1 fails either way, so judge the switch once the market baseline is in band.
+
+> **RESOLVED.** Ben, 2026-12-06: A - ship the startups switch on, in a later sprint. BL-1673 stays open for that.
+
+*Files: `tools/verify/world_determinism.cpp`, `tools/verify/space_launch_census.cpp`, `tools/verify/market_viability.cpp`*
+
+### NR-1349 — LP seeding: island consumers no hub can connect fail M on seeds 2 and 7
+*question · raised 2026-12-06 · from Sprint 75, BL-1636 (LP seeding coverage gap), all-seeds lp_pool_harness, 2026-12-06*
+
+lp_pool_harness over the 16 library seeds: 14 pass, seeds 2 and 7 fail M. On both, the seeding itself leaves consumers dark: seed 7 has 7 'no hub could connect, 7 of them cut off' (2 still dark when seeding ends); seed 2 has 11 cut off. These are consumers on islands no hub's network reaches. The old M (gate uncovered == 0) failed those seeds too, so the restated M (NR-1320) does not cause it; it names the cause. Everywhere else, every consumer dark at the gate is attributed to the kit cap or the cut, summing exactly (e.g. seed 54: 35 = 27 kit cap + 8 cut).
+
+**Why it matters.** M says the seeding reaches every consumer on a nation's ground. A consumer on an island with no port path breaks that by geography, not by a bug. Either the seeding must bridge it (a port), or M should exempt the counted-unconnectable. Exempting is a test change, so it is Ben's call.
+
+- A) Seeding work: place a port hub to bridge any island that holds a nation's consumer.
+- B) M exempts consumers the seeding counts unconnectable, and asserts that count is reported.
+- C) Leave M failing on 2 and 7 as a known-geography marker.
+
+> **Recommendation:** A. Ben prefers honest constraints over clamping, and a stranded building is a real defect for the player.
+
+> **RESOLVED.** Ben, 2026-12-06: A - the seeding bridges a stranded island with a port; no exemption. Written in LOGISTICS.md § What generation must provide; work filed as BL-1845 (seeding bridges islands).
+
+*Files: `src/world/logistic_points.cpp`, `tools/verify/lp_pool_harness.cpp`*
+
+### NR-1350 — Minors open broke at the handoff: the reading for MINORS_OPEN_WHOLE, and which earning lever
+*question · raised 2026-12-06 · from Sprint 75, BL-1648 (minors open whole), treasury_census and opening_parity over 16 library seeds, 2026-12-06*
+
+treasury_census, 16 seeds, opening treasuries after finish. Main (f69142b00): 204 of 483 minors hold under 1 credit; 285 of 490 nations with a state bill are short of a year of it. Sprint 75 branch: 211 of 483 and 280 of 490. Per-seed minor medians run from -17 to 602 credits; every seed has minors in the red (min -95 to -891). After build (Pass 7) the same minors are solvent: only 0-6 per seed under 1 credit. The opening kit is identical on both trees. This sprint reconciled the wording only: the cut window is 48 monthly ticks (36 settle + 12), not sixteen (a2da0bb10). The earning lever is not built. opening_parity's minor medians agree: e.g. seed 0, minor treasury median 0, built median 8.
+
+**Why it matters.** The ruled lever is earning, never a mint, and there is more than one place it could live. Minors do bank across the spans; they lose it between build and the handoff, through the settle ticks' state bills and the opening cut. Which lever to pull changes the history, so it is Ben's call.
+
+- A) Earn more in the spans: raise the realm's endowment earn for minors in Exploration/Industrialisation, so their chests are larger going into the settle.
+- B) Cost less in the settle: minors' state bill during the 48 settle ticks scales with their earning, so the settle cannot drive a chest below its reserve.
+- C) Earn in the settle: minors' state buildings sell into the market during the settle ticks, so the chest refills as it pays.
+
+> **Recommendation:** C. It is the most legible: the chest falls because buildings pay wages and upkeep before they sell, and the fix is the economy running, not a new dial. It needs a reading first: where in the settle the minor chest goes negative.
+
+> **RESOLVED.** Ben, 2026-12-06: C - state buildings sell what they make through the settle. Written in NATION_GENERATION.md § Pass 7; BL-1648 carries the work.
+
+*Files: `src/world/finish_campaign_world.cpp`, `src/world/state_industry.cpp`, `tools/verify/treasury_census.cpp`, `tools/verify/opening_parity.cpp`*
+
+### NR-1351 — Labour per province fails the market viability gate: G1 88.7 to 83.7
+*question · raised 2026-12-06 · from Sprint 75, BL-1745 (labour per province), market_viability pooled over 16 seeds, bisected 2026-12-06*
+
+market_viability, 16 seeds pooled. Main (f69142b00): G1 88.5, G1t50 84.3, G1b 1.7, G2 150.3, G3 99.8 - all pass. After BL-1840 (migration own nation monthly, 697fef689): G1 88.7, G1t50 85.2, G1b 2.1, G2 147.0, G3 99.8 - all pass. After BL-1745 (d3d06cdb5) and on the branch tip: G1 83.7 (target 85), G1t50 81.9 (target 84), G1b 1.6, G2 139.1, G3 99.8 - G1 and G1t50 FAIL. The loss is not input starvation (G1b falls): processors idle for 'other' reasons rise from 211 to 270 at the handoff, and 93 fewer are built (1787 to 1694). The worst seeds: 7 (85.9 to 70.5), 17 (82.3 to 74.2), 60 (90.1 to 78.8, built 152 to 104), 63 (83.7 to 73.8), 27 (92.4 to 79.5). The census showed no building in a centreless province, so the loss is the border itself: a province's buildings can no longer draw on a neighbouring province's centre, and a stateless centre staffs nobody (NR-1321 (3)). world_determinism digests are unchanged, so its window does not reach the labour pass's effect. Nothing re-pinned.
+
+**Why it matters.** Ben ruled the design (labour does not cross a province border), and the gate he set for the economy now fails because of it. Either the world must adapt to the ruling, or the ruling bends.
+
+- A) Keep the ruling; make the world adapt: the AI and generation place processors where their own province's centre can staff them (placement reads the province pool, not the body's).
+- B) Keep the ruling; let migration answer the shortfall: the per-province clearing wage already draws people toward short provinces, so raise the in-nation migration rate and re-read.
+- C) Soften the ruling: a building may draw labour from an adjacent province of the same nation at a cost.
+- D) Accept the lower G1 and re-pin the target.
+
+> **Recommendation:** A, then re-read. A border-bound labour pool is only fair if siting knows about it. Before building, read the province labour rows on seeds 7, 17 and 60 to confirm the short provinces are where the idle processors stand.
+
+> **RESOLVED.** Ben, 2026-12-06, overturning his form answer A the same day: "Accept, re-pin" (option B - keep no crossing, accept the drop as the honest cost, re-pin G1 and G1t50). BL-1844 (siting reads province pool) cancelled; POPULATION.md now says the border's cost is accepted. Ben confirmed the re-pin directly in the sprint 75 session ("Yes, re-pin both"): market_viability G1 0.85 -> 0.837, G1t50 0.84 -> 0.819, only those two.
+
+*Files: `src/world/economy_system.cpp`, `tools/verify/market_viability.cpp`*
+
+### NR-1352 — Station levels above the first cut nothing: +400% already meets the 25% floor
+*question · raised 2026-12-06 · from Sprint 76 form (Ben, 2026-12-06), levels call on BL-1843 (LP cost model)*
+
+Ben ruled unlimited levels: a truck depot +50% a level, a railway station +400% a level, with diminishing returns from the add-then-divide rule. But the floor holds every tile's factor at 25% of the base or above. A level-1 station's +400% gives 1/(1+4) = 20%, already under the floor, so the rail leg sits at 25% from level 1. Levels 2 and up (+800%, +1200%) cut nothing at all, and only buy their building-cap cost. Depots reach the floor at +300%, their sixth level stacked on one tile.
+
+> **Recommendation:** A: it keeps the ruled +400% a level and the diminishing returns Ben named, with no new number. Calibration reads it either way.
+
+> **RESOLVED.** Ben, 2026-12-07: no floor on road or rail. Every level cuts a little more, by 1/(1+sum) alone. Written into LOGISTICS.md (§ The bill, § Depots cover roads, § Rail) and LENSES.md.
+
+### NR-1353 — Seed 7: five consumers on a full two-tile island no port can reach
+*question · raised 2026-12-06 · from BL-1845 (seeding bridges islands), commit 936c7cec3*
+
+The seeding now hops a stranded island home through the nation's own cut-off ground. Seed 2 passes lp_pool_harness M (11 cut off -> 0). Seed 7 goes 7 -> 5: those five consumers stand on tiles (14,1) and (14,2), a two-tile island inside the nation's own sea. Both tiles are at the building cap of 2 (processors, plus an extraction site on the second), and generation keeps the cap with no exemptions (BL-1500 ruling), so no port can stand there.
+
+> **Recommendation:** A: it keeps both rules and puts the fix where the crowding is made. It touches industry generation, outside BL-1845's files, so it would be a follow-up slice.
+
+> **RESOLVED.** Ben, 2026-12-08: close. Under NR-1362 the island's consumers wade (water is dear ground), so none is stranded: lp_pool_harness M passes on all 16 seeds, seed 7 included (527f58109). No port slot and no cap exemption.
+
+### NR-1354 — BL-1841's capital-market guarantee costs G1 about 6 points (83.7 -> 77.7)
+*question · raised 2026-12-07 · from BL-1841 (markets found and close), branch worktree-agent-ae89b507534c37f75 at 7d8f01cf4; diagnosis logs in that worktree's build_gen/verify/s76_1841/diag/*
+
+The verbs and the guarantee pass their own harness on 16 seeds, plus determinism and the save round-trip. But market_viability's full 16-seed run reads G1 77.7 and G1t50 76.0, under the 83.7 and 81.9 floors. Cause, traced on seed 28: the guarantee opens 1-11 extra market centres before the opening kit and state industry run. Those passes read the market layout, so recipe picks change, including at sites far from any capital. On seed 28, plants that made food rations now make steel in a market the body's coal (330 units, both makers idle) never reaches: 6 mills input-starved. Tried on 4 seeds against a like-for-like baseline (B 93.0/87.2): as committed 89.1/83.1; premium 1.0, 85.9/84.1 (no fix, noisy per seed); carving stock into the new market changes nothing (every shelf is empty at that point); opening the markets last, 58.5/76.2 (plants lose their labour grant - much worse).
+
+> **Recommendation:** B, with C if the verbs are wanted sooner. The guarantee is ruled design; the starved mills are a generation defect it exposes, not its cost. Re-pinning (A) would bake a starving opening into the floor.
+
+> **RESOLVED.** Ben, 2026-12-07: B - fix the recipe picks first (BL-1846, reach-aware recipe picks), then re-measure BL-1841 on top. Then (Ben, 2026-12-07, sprint 76 market form, after BL-1846 measured): BL-1846 alone read G1 84.7 / G1t50 81.85 -> "Merge, re-pin G1t50 to 81.8"; BL-1846 + BL-1841 read 80.68 / 80.19 -> "A: accept and re-pin to 80.7 / 80.2", pinned one decimal down to 80.6 / 80.1 so the run that set them passes. The remaining loss is unstaffed and decommissioned plants (19 of 1408 starved), not recipe picks.
+
+### NR-1355 — A capital that moves by cession loses its market guarantee
+*question · raised 2026-12-07 · from Cold review of BL-1841 (markets found and close), finding 2*
+
+MARKETS.md says a major's capital always holds a market. The guarantee runs at generation only. When a capital moves on cession (war.cpp, capital_after_cession), nothing opens a market on the new capital tile, and the old capital's market loses its protection: it now stands on the winner's ground, and the winner may close it.
+
+> **Recommendation:** A: it keeps the ruling true in play and reuses the same call.
+
+> **RESOLVED.** Ben, 2026-12-07: A - the new capital opens a market on cession (war.cpp calls ensure_major_capital_markets); the old capital market stands, closable by its owner. MARKETS.md § Market centres and seeding.
+
+### NR-1356 — May an occupier found or close markets on ground it only occupies?
+*question · raised 2026-12-07 · from Cold review of BL-1841 (markets found and close), finding 3*
+
+found_market and close_market read the tile's owner through tile_to_nation, which names the OCCUPIER during a war. So B, occupying A's non-capital market centre, can close it and destroy A's shelf stock, or found a market on A's occupied town.
+
+> **Recommendation:** A: 'only its own markets' reads as rightful ownership, and destroying an occupied market's stock is a war act the design has not granted.
+
+> **RESOLVED.** Ben, 2026-12-07: A - rightful owner only; both verbs read tile_legal_owner. MARKETS.md § Closing a market.
+
+### NR-1357 — Two close refusals the doc does not name: a space haul's market and a body's last market
+*question · raised 2026-12-07 · from Cold review of BL-1841 (markets found and close), finding 4*
+
+close_market refuses (1) any market a space haul names - including a HELD haul, which can sit indefinitely, so a market with an idle loaded Hauler can never be closed - and (2) the last market on its body. MARKETS.md § Closing a market names neither; it says every trade is cancelled with no exception.
+
+> **Recommendation:** B: it matches 'trades are cancelled' and removes the unclosable-market trap; a body with no market cannot clear at all, so the last-market refusal stands.
+
+> **RESOLVED.** Ben, 2026-12-07: A - keep both refusals (a market a space haul names; a body's last market) and write them into MARKETS.md § Closing a market.
+
+### NR-1358 — Sprint 76's market changes leave more majors losing money (opening_parity 30:4: 4 -> 11 of 64)
+*question · raised 2026-12-07 · from opening_parity before (786948f3c, sprint 76 start) vs after (BL-1845 + BL-1846 + BL-1841 merged), 16 seeds, pairs 20:4 and 30:4, 20 play quarters; pooled by scratchpad parity_pool.js*
+
+Parity holds: building spread median 1.51 -> 1.47 (20:4), 1.43 -> 1.44 (30:4); treasuries open equal. Workability falls. 20:4: majors losing money 9 -> 12 of 64, ending under 100 credits 5 -> 6, any red quarter 37 -> 45, median net 97.7 -> 102.7. 30:4: losing money 4 -> 11, ending under 100 credits 4 -> 13, any red quarter 27 -> 45, median net 150.4 -> 92.1, median end treasury 1696 -> 1187. Both runs FAIL the same pre-existing 'curve materials' row (unrelated). Consistent with market_viability's G1 drop (83.8 -> 80.7): more idle plants, less income.
+
+> **Recommendation:** B, cheaply: one seed trace says whether the new capital markets (empty catchments, 1.25 premium) are the loss; BL-1843's bill moves the same numbers, so a full re-tune now would be wasted.
+
+> **RESOLVED.** Ben, 2026-12-08: close (A). The losers are tiny majors the generation shape makes, three of them losing before the LP bill; the pooled rows are at or better than the sprint start. No generation item filed.
+
+### NR-1359 — A Logistic Point route may not use a station or port held by a nation at war with its owner
+*decision · raised 2026-12-08 · from BL-1842 (road to centre) agent report, flag 3; BL-1843 (LP cost model) brief*
+
+LOGISTICS.md does not say whose hubs a route may use. The convoy router lets any nation's station or port serve. Decided on Ben's behalf for BL-1843: any hub serves except one held by a nation at war with the route's owner, matching "a lane gives no route into a hostile port" (LOGISTICS.md, MILITARY.md § Sea, landings).
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Ben, 2026-12-08: A. Any station or port serves a route except one held by a nation at war with its owner. Written into LOGISTICS.md § Rail: a hub at each end.
+
+### NR-1360 — Five Logistic Point bill details decided in building BL-1843 (LP cost model)
+*decision · raised 2026-12-08 · from BL-1843 core lane report (merge 1217a6724)*
+
+The doc is silent on these; each was decided in the build. 1) Depots of every nation cut every route, a rival's or enemy's included; the war filter (NR-1359) covers stations and ports only. 2) A rail hop takes its WEAKER end station's levels. 3) The bill is reserved at a building's full planned run, so an input-short processor can idle for a reservation it would not have used. 4) A port's cut is flat (+400%), not per level. 5) Only the distance-best hub route is compared with the road on the cut bill; a longer but better-covered hub route is never searched. Constants (calibrated, in lp_bill.cpp pending a registry move): loading 0.02, rate 0.01 per effective distance; haul weights bulk 1.0, grain/crude 0.8, refined ~0.5, products 0.1-0.3, PGM 0.05, power 0. Seed 0 tick 1: extraction pays median 5.0% of output value, processing 0.8%.
+
+> **Recommendation:** Keep 2, 4, 5. Revisit 3 if the gates show processors idled unpaid with money in the purse. 1: align with NR-1359 (no hostile depot cut).
+
+> **RESOLVED.** Ben, 2026-12-08: change 1 - a depot held by a nation at war with the route's owner cuts nothing for it, matching NR-1359; keep 2, 3, 4 and 5 as built. Written into LOGISTICS.md § Rail: a hub at each end; the code is BL-1851 (LP rulings).
+
+### NR-1362 — A haul may cross open sea with no port: the off-road leg prices water, so "no route" almost never happens
+*question · raised 2026-12-08 · from Cold review of BL-1842/BL-1843 core (finding 7)*
+
+The effective distance reuses the catchment walk (LOGISTICS.md § 3b, Ben 2026-10-23 NR-1050): an off-road step costs 3 x the ground weight, and water is crossable at the sea-leg weight. So a building on an island with no port still routes to a market across the sea, at an off-road price, with no port at either end. The bill is dear there, never refused. Consequences: "a port route needs a port at both ends" has an uncut bypass; no_haul_route fires only for unanchored markets, another body, or a rig with no port; NR-1349 (no consumer stranded, count must be zero) can no longer be measured, since nothing is stranded.
+
+> **Recommendation:** B: it keeps "a port at both ends" true, and generation already bridges islands with a port (NR-1349). C moves every catchment and is a larger change.
+
+> **RESOLVED.** Ben, 2026-12-08: A. Keep as is: water is dear ground on the off-road leg, and a port is a large cut, never a gate. Written into LOGISTICS.md § Rail: a hub at each end.
+
+### NR-1363 — Generation lays almost no depots: one depot runs at ~5.3 cr/tick and cuts less than that
+*question · raised 2026-12-08 · from BL-1843 generation lane (merge cf1f51f94)*
+
+Generation now lays a capital depot, bridges islands with ports, then places a further depot only where its cut to the bill exceeds its running cost (state_building_cost_bound, ~5.3 cr/tick). A world's whole opening bill is 140-250 cr/tick, so on 14 of 16 seeds no further depot pays; seeds 92 and 54 get one each (cut 6.7 and 6.0). The opening network is therefore bare of depots, and the doc says each depot level should be "clearly worth building".
+
+> **Recommendation:** Read the gates first (market_viability, opening_parity, haulage): the bill's size is calibrated against them, and A follows from them if traffic holds. Decide after the reading.
+
+> **RESOLVED.** Ben, 2026-12-08: C. A bare opening network is right; depots come to pay as traffic grows. No recalibration. The final gates (527f58109) held: G1 82.6, far-trade haulage no collapse.
+
+### NR-1364 — Island bridge ports are taken back by the kit cap: up to 12 buildings wade at the gate
+*question · raised 2026-12-08 · from BL-1843 generation lane*
+
+The seeding bridges every island building with a port pair (NR-1349: none stranded). The major kit cap then keeps one port slot, so bridge ports go and buildings fall back to wading (the off-road walk over water, ruled legal by NR-1362). Wading at the gate per seed: 0-12 (seed 27: 12). No building is without a route.
+
+> **Recommendation:** B, since NR-1362 makes wading a priced route, not a stranding; revisit if the island bills read as punishing in the gates.
+
+> **RESOLVED.** Ben, 2026-12-08: B. Wading after the kit cap is fine; NR-1362 makes it a priced route, not a stranding.
+
+### NR-1365 — Novelty flag: generation places depots by a greedy cut-beats-cost planner
+*novel-work · raised 2026-12-08 · from BL-1843 generation lane*
+
+A new design decision, now written in LOGISTICS.md § What generation must provide: after a capital depot and island ports, a depot is laid only where its bill cut exceeds its running cost (greedy per nation, cap 64).
+
+> **Recommendation:** Acknowledge.
+
+> **RESOLVED.** Ben, 2026-12-08: acknowledged.
+
+### NR-1366 — Unit supply bill: billed from the market its road clears in; a held port counts as road; fed is yes/no
+*decision · raised 2026-12-08 · from BL-1843 army + rival lane (merge 0e2d0175c)*
+
+Decided in the build. 1) A unit is billed from the market centre its nearest road tile clears in (the catchment, any nation), so a unit on occupied ground may be billed from an enemy's centre. 2) An open port its nation holds counts as that nation's road, so a landed army is fed through it; a neutral's port does not (retires sea_theatre L21h). 3) Within 6 tiles of a road a unit is fed whole, beyond it cover 0; the rival's march price and push break-even become yes/no. Calibrated: lp_recruit_haul_weight 0.5.
+
+> **Recommendation:** 1: own nation's nearest centre reads truer (an enemy market does not feed your army). 2, 3: keep.
+
+> **RESOLVED.** Ben, 2026-12-08: a unit is billed from its own nation's nearest market centre, never an enemy's; 2 (a held port is road) and 3 (fed within 6, yes or no) kept. Written into LOGISTICS.md § A unit pays its haul from the nearest road; the code is BL-1851 (LP rulings).
+
+### NR-1367 — The war-hub grant still lays the pool-era chain: re-rule what a rival lays when its front's bill is high
+*question · raised 2026-12-08 · from BL-1843 army + rival lane*
+
+AI_OPPONENT.md § 11 "AI lays stations to feed its armies at war": the trigger is now the bill (a front's supply bill passes 2% of the nation's income, k_war_hub_bill_income_share, uncalibrated). What it lays is unchanged: the lp_plan_chain prefix, hubs placed for the retired pool, some off any road and cutting no bill. Changing what it lays would widen the grant, so it was left.
+
+> **Recommendation:** A: under the bill, a hub off the road buys nothing.
+
+> **RESOLVED.** Ben, 2026-12-08: A. A rival at war lays truck depots on the road tiles its front's haul crosses, the least-covered first, and stations where rail serves the front. Written into AI_OPPONENT.md § 11 (the war-hub grant) and LOGISTICS.md; the code is BL-1851 (LP rulings).
+
+### NR-1368 — Novelty flag: the rival scorer lays one depot with a build when the depot cuts its bill
+*novel-work · raised 2026-12-08 · from BL-1843 army + rival lane*
+
+A new reading of the 2026-10-15 grant ("builds logistics sources where it builds") with LOGISTICS.md rule 3 (a rival must be able to build the cut): with a build it is placing, on its own ground, the rival lays one truck depot on the nearest own road tile within 6 if it lowers the bill and the score with it beats the score without. Never on the player's ground.
+
+> **Recommendation:** Confirm.
+
+> **RESOLVED.** Ben, 2026-12-08: acknowledged; it sits inside the 2026-10-15 grant.
+
+### NR-1369 — Logistics lens under the bill: ramp stops chosen, within-reach dash colour still open, pale-ash contrast to check
+*decision · raised 2026-12-08 · from BL-1843 lens + cards lane (merge f5f07f191)*
+
+Chosen in band and written into LENSES.md: depot-cover ramp +50% (184,218,122), +100% (116,198,100), +150% (54,166,90), +200% and up (22,122,72), saturating at +200%; an uncovered road is pale ash (226,218,200). The key carries the haul bill (planned, charged, billed, unpaid/no-route). Still open in LENSES.md: the within-reach off-road dash colour, now drawn from the last paid supply share or green as a forecast. Pale ash sits close to the white province outline at mid zoom (capture logistics_uncovered_tile_card.png).
+
+> **Recommendation:** Keep the ramp; the dash reads the unit's paid supply share (now the bill's share); judge pale ash at the live click.
+
+> **RESOLVED.** Ben, 2026-12-08: keep the ramp; the within-reach dash reads the unit's paid supply share; judge pale ash at the live click (sprint-76 R11).
+
+### NR-1370 — Units now claim after production's reserved bills, against NR-917's "units claim first"
+*question · raised 2026-12-08 · from BL-1843 fix round (197e7933c)*
+
+The fix round put each building's haul bill inside the state funding gate (plan_state_funding), so production reserves its bills before the tick. Unit supply bills are paid afterwards from what is left. NR-917 ruled that units claim first. Under the old pool that meant an army jumped the queue for points; LOGISTICS.md now says "guns and butter compete in credits... there is no queue for an army's supply to jump".
+
+> **Recommendation:** B, to keep NR-917's intent that an army at war is not starved by its own factories; LOGISTICS.md's "no queue" reads as about rationing, not payment order. Your call.
+
+> **RESOLVED.** Ben, 2026-12-08: B. Units are paid first, keeping NR-917: unit supply bills are met before the funding gate reserves production's haul. Written into LOGISTICS.md § A unit pays its haul from the nearest road; the code is BL-1851 (LP rulings).
+
+### NR-1371 — Novelty flag: a per-tick derived cache slot on the world (world_derived_slot) shared across systems
+*novel-work · raised 2026-12-08 · from BL-1843 fix round*
+
+One route cache with a quote memo lives on the world from the funding gate to the end of run_trades and is shared by the gate, the economy pass, unit supplies, run_trades and trade quotes; the step table caches per body on catchment_generation. Derived, never saved; a continued and a loaded world answer alike. Cut the economy step on seed 0 from 2401 to 1444 ms (1979 ms with the other lanes).
+
+> **Recommendation:** Acknowledge.
+
+> **RESOLVED.** Ben, 2026-12-08: acknowledged.
 
 ### NR-1345 — Space design doors open on the site's first hull
 *decision taken on your behalf · raised 2026-12-06 · from Sprint 74, BL-1805 (space design doors), 2026-12-06*

@@ -169,23 +169,20 @@ Cuts v0.3.0 when the three land; v0.3.0 was judged reached on 2026-11-10 and nev
 
 Takes the open tail of sprints 65 (near space), 67 (launch fix) and 70 (space you can play); they close with it at the v0.4.0 cut.
 
-### Sprint 75 — The economy holds (v0.5.0)
-*Open · opened 2026-12-06 · Claude (Ben, 2026-12-06: group the open backlog into versions and open lanes)*
+### Sprint 76 — The distributed economy (v0.5.0)
+*Open · opened 2026-12-06 · Claude (Ben, 2026-12-06: close sprint 75, open the distributed economy in the same session)*
 
-**Goal.** The economy's open faults fixed and its calibrations ruled: labour per province and legible, research inside its band, rivals start the industries a deep chain needs, Logistic Point seeding and coverage agree, the reach field never stale.
+**Goal.** The economy distributes onto market centres instead of the capital: markets are founded and closed in play, a tile is served by the nearest centre of any nation by road, and Logistic Points become a credit bill on hauled quantity that depots, stations and ports cut - with no island stranded by geography.
 
 **Planned.**
-- BL-1714 (RESEARCH_PACING_REGRESSED)
-- BL-1561 (TECH_PACING_CALIBRATION)
-- BL-1673 (INDUSTRY_STARTUPS)
-- BL-1636 (LP_SEEDING_COVERAGE_GAP)
-- BL-1648 (MINORS_OPEN_WHOLE)
-- BL-1649 (NETWORK_UPKEEP_FIXTURE)
-- BL-1839 (CENTRE_FOUNDING_STALE_REACH)
-- BL-1745 (LABOUR_PER_PROVINCE)
-- BL-1727 (LABOUR_POOL_LEGIBLE)
+- BL-1841 (MARKETS_FOUND_AND_CLOSE)
+- BL-1845 (SEEDING_BRIDGES_ISLANDS)
+- BL-1842 (ROAD_TO_CENTRE)
+- BL-1843 (LP_COST_MODEL)
 
-Inserted between near and far space (Ben, 2026-12-06); far space becomes v0.6.0, generation v0.7.0.
+Built on claude/sprint-75-economy-126487 after sprint 75 closed, unmerged.
+
+A world-mover sprint: market_viability, opening_parity, world_determinism, lp_pool_harness and haulage_measure read before and after; no re-pin without Ben.
 
 ## Where things stand
 
@@ -276,16 +273,17 @@ Inserted between near and far space (Ben, 2026-12-06); far space becomes v0.6.0,
 | 64 | The war at sea | CLOSED 2026-11-10; v0.2.5 cut with sprints 61 to 64. 16 of 17 items delivered and archived; one carried (price falls as supply vanishes). Ships patrol, escort, raid, blockade and land armies for every nation; forces are paid, equipped and sized from income. Merged onto main the same day (world save v88, envelope v29). The re-bless is set aside on Ben's word. |
 | 68 | Map fidelity | CLOSED 2026-11-17. 20 of 21 items delivered, one closed unbuilt (compressed ground textures, NR-1237). The ground went 3D mid-sprint on Ben's word: a lit heightmesh under a camera whose tilt follows zoom, marks draped, markers standing, buildings and trees as geometry, and the flat ground retired with --verify capturing on the GPU renderer. On branch claude/rendering-sprint; not merged. |
 | 69 | UI restyle: the chrome | CLOSED 2026-12-03. All six items delivered: the style standard, one chrome frame on every shell panel, the card form on every hover card and tooltip, the full tech card and the terraced basin. Live click passed in the Release build; merged onto main and pushed. |
+| 75 | The economy holds (v0.5.0) | CLOSED 2026-12-06 on claude/sprint-75-economy-126487, unmerged and unpushed. Eight items delivered and two re-measured and closed; BL-1648 and BL-1673 left open, unscheduled. market_viability G1/G1t50 re-pinned 83.7/81.9 (Ben, NR-1351). |
 | 65 | Near space (v0.4.0) | gated on NR-1203 (trade wall): every item built except BL-1630 (launch goods supply); spectate shows 0 rival launches (BL-1593, NEXT_SESSION.md) |
 | 66 | Far space (v0.6.0) | open: every item built except BL-1611 (far-space spectator check), gated on NR-1203; four live clicks owed (NEXT_SESSION.md) |
 | 67 | Launch fix and space calls | open: boost (BL-1637), generated body mass (BL-1638), probe retirement (BL-1639) in lanes; B measured for NR-1203 |
 | 70 | Space you can play | open: designed from Ben's space playtest; four layout and rule calls (NR-1281..1284) gate the UI items; the fix round (BL-1785..1791) runs ahead of it |
 | 73 | Military close (v0.3.0) | open: three items left; cuts v0.3.0 |
 | 74 | Near space close (v0.4.0) | open: the near-space tail of sprints 65, 67 and 70; cuts v0.4.0 |
-| 75 | The economy holds (v0.5.0) | open: BL-1745 waits on four design calls; the rest can build |
+| 76 | The distributed economy (v0.5.0) | open: BL-1841 and BL-1845 unblocked; BL-1842 and BL-1843 wait on the Opens in LOGISTICS.md |
 
-**Next up.** SPRINT 61 CLOSED 2026-11-05 (no version cut). v0.3.0 needs the naval system and a playtest with a few wars. BL-1470 (sentiment contributors) passed its live click 2026-11-05; BL-1490 (province resource clip) waits on BL-1495 (UI scale down); BL-1494 (new-library tick-50 stall) leads the economy work. SPRINT 63 (UI, QOL and the opening) OPEN 2026-11-05: Ben's playtest list is filed; the payback census has read: research is the missing money and the door quotes mirages on scarce goods.
+**Next up.** SPRINT 75 CLOSED 2026-12-06 (branch claude/sprint-75-economy-126487, unmerged). SPRINT 76 (the distributed economy) OPEN 2026-12-06 on the same branch: BL-1841 and BL-1845 first; BL-1842 and BL-1843 wait on the LOGISTICS.md Opens.
 
 **The standing debt out of P1**, worth repeating here because it spans four items: nothing built in that sprint was ever *rendered*. The session ran in a container that cannot build the GUI, so every UI half is compile-clean and arithmetically checked and visually unseen, and no golden was blessed. For a sprint whose own method note is *build it, look at it, then rule*, that is the thing to fix first.
 
-*85 sprints archived cold; 7 open/gated in the hot store.*
+*86 sprints archived cold; 7 open/gated in the hot store.*

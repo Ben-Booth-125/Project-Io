@@ -22,7 +22,8 @@
 //     inventory first (the shipped world has no corporation before the search,
 //     so no pool exists to move): body-wide stock agrees before and after, no
 //     pool is left keyed by a market that folded, and EVERY TILE OF A FOLDED
-//     MARKET ROUTES TO ITS ABSORBER (`market_fold_tally::catchment_misrouted`
+//     MARKET ROUTES TO A STANDING MARKET, every other tile where it did
+//     (Ben, 2026-12-07; `market_fold_tally::catchment_misrouted`
 //     is 0);
 //   * the water gate: folds whose reach crossed water, under the port gate the
 //     carve applies (its own ported set, from generation_report::ported_market_centres), and -- at the committed reach -- with water ungated, so

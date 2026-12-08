@@ -203,16 +203,15 @@ a tile keep the shared header (§ Layout & chrome).
    - **A figure row, between the title and the grid** — five glyph cells across, each a
      figure with its words in its hover, never a labelled list (Ben, 2026-11-20: "a grid with
      glyphs above the list of buildings, capacity can go next to logistics points usage, and we
-     can use tooltips rather than listing it"). The Logistic Points cells answer Ben's
-     2026-10-16 ask ("show the number of logistics points provided, and the number consumed by
-     that tile"; BL-1354, tile logistics section), read off the tick's own resolve
-     (`LOGISTICS.md` § Logistic Points), never re-derived:
-     - **Made** (the logistics-hub glyph) — what a source standing on this tile (depot, station
-       or port) makes this tick, upkeep folded in; a dash where no source stands.
-     - **Used** (the Logistics lens's truck) — the points granted to this tile's producing
-       buildings, the figure alone (Ben, 2026-11-25: "drop the logistics points needed and just
-       display used"); glyph and figure turn the warning colour when granted falls short of need,
-       and the need is read in the hover.
+     can use tooltips rather than listing it"). The two Logistics cells answer Ben's 2026-10-16
+     ask (BL-1354, tile logistics section) in the bill's terms: Logistic Points are a credit
+     bill, not a pool (`LOGISTICS.md` § Logistic Points), and the bill is **surfaced** (§ Rules a
+     cut keeps, 6), read off the tick's own bill rows, never re-derived:
+     - **Cut** (the truck-depot glyph) — the summed truck-depot bonus on this tile's road,
+       "+0%" on a road no depot covers; a dash off the road.
+     - **Bill** (the Logistics lens's truck) — this tick's haul bill of the tile's producing
+       buildings, in credits; glyph and figure turn the warning colour when one of them idled
+       because the bill went unpaid or it has no haul route.
      The five cells spread across the whole row at equal gaps, the first flush left and the last
      flush right (Ben, 2026-11-25: "space out the buttons on the tile header now so they fill the
      whole space"); each hover runs to the next cell's start.
@@ -232,12 +231,15 @@ a tile keep the shared header (§ Layout & chrome).
        anyone. Warning-coloured when any building is granted less than it wants. Its hover lists
        each building's workers against its want. Like **Used**, it counts the player's own
        buildings only, and names how many rival buildings it left out.
-     Hovering either Logistic Points cell opens the detail: **whose pool** this ground draws on — every building
-     on a nation's ground draws *that nation's* pool, and is that nation's — with the pool and its
-     claim; the **coverage** a building here would get (`lp_coverage_at`, the one genuinely
-     per-tile figure, meaningful on an empty tile too); and one line per source and per
-     consuming building. Ground no nation holds feeds no pool, and the detail says so.
-     **Uses counts the player's own buildings only**: a rival building's need is its run rate,
+     Hovering **Cut** names the depot levels behind it, the transport left after the cut as a
+     share of its base, and a station's levels and rail cut where one stands. Hovering **Bill**
+     gives the bill planned and charged, one line per building — its bill, or its idle cause in
+     the loss colour ("the treasury could not pay", "no haul route to its market") — and the
+     tile's **route** to its market centre as the bill prices it: by road, rail or port, the
+     effective distance, and what the weakest link leaves of the transport (meaningful on an
+     empty tile too). The expanded building card carries the same bill and route in its Haul
+     line and its route column (§ The building element's layout).
+     **The bill counts the player's own buildings only**: a rival building's bill is its run rate,
      which the competitor-visibility rule keeps private (DISCOVERY.md), so the detail names how
      many rival buildings were left out rather than folding them into the figure. Spectator god
      view counts every building, as it opens every rival card.
@@ -303,6 +305,12 @@ a tile keep the shared header (§ Layout & chrome).
      bottom**, its Road fold open. A road is laid outward from a tile that carries one
      (`../economy/LOGISTICS.md`), so the press lays nothing itself: it takes the player to where
      roads are built.
+   - **Found market** (BL-1841 (markets found and close); `../economy/MARKETS.md` § Markets are
+     founded and closed): on a tile carrying a population centre, a full-width press under the
+     heading founds a market centred on it (`found_market`). The materials stand under it at rest,
+     a short good in the loss colour. It is never hidden on such a tile: an Outpost, foreign or
+     occupied ground, a centre already holding a market, or short materials dim it, and its hover
+     card names the refusal, then each material against what the nation holds.
    - **No row** says why in the placement rules' own words: the tile's shared gate where one
      refused every building (not your nation's ground, a site already under way, no road reaches
      it, the province full, out of logistics reach), else the first building's refusal.
@@ -462,19 +470,52 @@ A building is **not a layout of its own** (Ben, 2026-10-13): it is the tile card
 stack **expanded in place** (§ Multi-building tiles). Player-owned and rival buildings alike.
 The preview and the province card do not move; two columns change.
 
+**Two columns and a slim action rail (Ben, 2026-12-08).** The building card took one narrow
+column while the action grid beside it stood half empty — three of its six cells reserved. So a
+selected building's action grid shrinks to a **slim rail** (item 2) and the card takes the width
+it frees, laid out as **two columns**, each answering one question:
+
+- **Production — what does it make, and is it running?** The narrower column: the header row,
+  the production method (a dropdown on the player's processing building), the status line, the
+  recipe rows, and the workforce row set a little below them.
+- **Money — does it pay?** A table, and every figure in it the **whole stack's**: the total
+  across the buildings of the selected building's product on its tile, never the tile's other
+  products (one building's reading understated a stack). **Net / building** (the net shared
+  across the stack) over **Net** (the stack's net per month), both coloured by sign; then **one
+  row per good**, each output and then each input: its glyph and name, the month's quantity,
+  the unit price at the market its tile clears in (an input its shelf holds none of is marked
+  as imported at the ceiling price) and the total, an input's negative; then **wages,
+  maintenance and haul**. A good row's hover is **that good's row of the Market ledger's Goods
+  table** (shelf, price, body average, against base, the two-year line), and a press on it
+  opens the Market ledger there, aimed at that market and good — a toggle, as every door is.
+  No net-over-time chart (it was a placeholder curve, NR-249).
+
+There is no Route column (Ben, 2026-12-08): the route to the market centre rides on the Haul
+row's hover, below.
+
+**The Haul row's hover explains the bill (Ben, 2026-12-08: "formula and route only").** It gives
+the bill's formula, `quantity × haul weight × (loading + rate × effective distance × transport
+factor)` (`../economy/LOGISTICS.md` § Logistic Points), with this building's own terms filled
+in — the loading, the rate, the effective distance and the weakest link's factor — then the
+route in one line. It lists no per-good cargo. The figure is per month, as every money figure on
+the card is.
+
+The columns below keep their content; only their place on the card moves. A rival's card stays
+the header, owner name and the `private` row, in the first column alone.
+
 1. **The tile column becomes the building's card** — one card, no pager, laid out to the
-   card's height with no scrollbar (Ben, 2026-10-13, round 2). Top to bottom:
+   card's height with no scrollbar (Ben, 2026-10-13, round 2). In its two columns:
    - **The header row** — an unlabelled **‹** back control, the building name, and the
      **number of buildings** in the stack (*Steel Mill ×3*).
    - **The production method** — the stack's active recipe by name (an extraction site names
      the good it extracts), then the status line: the **running state with its reason**
      (*Running*; *Idle — input short: Steel, over the fair-price ceiling*), or the construction
      rate and ETA while it is still building — never a bare "Operating.".
-   - **The profit row** — **left**, a short **net-over-time line chart** ("Net, 6 mo.", the
-     honest placeholder series anchored to the live estimate, since no per-building profit
-     history is tracked — NR-249); **right**, the **net profit per month** as one figure,
-     coloured by sign, with **expenses per month** below it as one figure. Hovering expenses
-     splits it into `input_cost` / `maintenance` / `wages` (NR-248). The column chart of
+   - **The profit row** — the Money column, every figure the whole stack's total:
+     **Net / building** over **Net** (the stack's net profit per month), coloured by sign,
+     then one row per output and input good (quantity, price, total), then wages,
+     maintenance and haul (NR-248's split, drawn rather than hovered).
+     The net-over-time line chart is retired (Ben, 2026-12-08). The column chart of
      revenue against stacked expenses and the Inputs bar chart are retired: one number says
      what the column pair said, in a fraction of the height.
    - **The recipe (Ben, 2026-11-05)** — the recipe the building runs, as rows: its **inputs and
@@ -506,16 +547,20 @@ The preview and the province card do not move; two columns change.
    it must not show.
 
    The card holds ONE lever, the method (Ben, 2026-11-11; `../economy/PRODUCTION.md` § One
-   building per product). Beneath the method line, the
-   player's own processing building shows one press per legal step from its stack's method — its
-   upgrade, its variants — each saying what it is and what it costs the whole stack
-   ("Upgrade to Bessemer Converter - 100 cr for the 2 buildings here, one way"). A building with
-   one method shows none. The press is the Construction ledger's Buildings-view grid's own, so the
-   two surfaces cannot disagree, and a refused press is said beneath it. The workforce slider the
+   building per product). On the player's own processing building it is a **dropdown above the
+   status line** (Ben, 2026-12-08), in place of the method line: its face is the stack's method,
+   and its list holds that method and each legal step from it — its upgrade, its variants — each
+   saying what it is and what it costs the whole stack ("Upgrade to Bessemer Converter - 100 cr
+   for the 2 buildings here, one way"). A building with one method, or a stack still retooling,
+   draws it closed, its hover saying why. Choosing a step is the Construction ledger's
+   Buildings-view grid's own press, so the two surfaces cannot disagree, and a refusal is said
+   beneath it. Any other building names its method as text. The workforce slider the
    card briefly carried (2026-10-13, round 2) stays retired with player workforce control.
 
-2. **The action grid retargets to the building** — the same 2×3 cell layout, now holding
-   three building-level actions. This is the element's designated place to ACT; the cards are
+2. **The action grid retargets to the building as a slim rail** (Ben, 2026-12-08) — one column
+   of three cells, holding the three building-level actions, in place of the 2×3 grid that took
+   the tile's third column (its Build-here list) while a building was expanded. The reserved
+   cells that grid carried are dropped, not drawn; the card takes the rest of the column. This is the element's designated place to ACT; the cards are
    where it presents. The back control (or any selection elsewhere) returns the grid to the
    tile's actions.
    - **Mothball** (`glyph_mothball`, a box with a line through it) — flips `decommissioned`
@@ -527,10 +572,7 @@ The preview and the province card do not move; two columns change.
      then defers through `ui_state::construction.pending_demolish` for `app::render` to execute
      (`demolish_building`) — erasing mid-draw would dangle the `building_component&` the grid
      is reading.
-   - **Reserved**, in Mothball's column one row down — the cell the Auto control held until
-     player workforce control retired (Ben, 2026-10-13; `../economy/PRODUCTION.md` § Workforce
-     target and the auto-solver). The game sets the target; the card reads it.
-   - **Open in ledger** (`glyph_roster`, a panel outline with one row picked out), beside that reserved cell —
+   - **Open in ledger** (`glyph_roster`, a panel outline with one row picked out), the rail's third cell —
      opens the Construction ledger's **Buildings** view **aimed** at this building: its type
      group expanded and the building selected, so the levers that left the centre are on screen
      in one press. It exists because the lever move would otherwise leave a building selected on
@@ -541,8 +583,7 @@ The preview and the province card do not move; two columns change.
    Mothball and Dismantle are both disabled with "Competitor building - intel only" for a
    rival. **Open in ledger is ABSENT on a rival's card**, not merely disabled: the Buildings view
    is the player's estate, so a rival building has no row for the button to aim at. Its cell
-   falls back to `glyph_reserved`, so the grid keeps its shape and nothing reflows. **Three slots
-   are reserved** (`glyph_reserved`).
+   falls back to `glyph_reserved`, so the rail keeps its three cells and nothing reflows.
 
 ### The unit element's layout
 
@@ -942,6 +983,23 @@ mis-route a card.
 
 An ocean or otherwise unpartitioned tile has no province. It still selects as a tile, with the
 province-grain sections saying so and falling back to the tile's own figures where one exists.
+
+#### The province card's labour bars (Ben, 2026-11-22; BL-1727 (labour pool legible))
+
+Above the province's resource table, the card answers *where does this province's labour come
+from, and where does it go?* — the pool being the province, its owner nation's (POPULATION.md
+§ The labour pool). Two stacked bars and one line:
+
+- **Supplied** — the owner's labour in the province, split by the population centre it comes from.
+  There is no rural segment: the model has no rural labour.
+- **Allocated** — what the province's buildings draw, by building type: the top four and *other*,
+  with an **idle** segment for supply nobody draws.
+- **Short:** the most short-staffed building and its shortfall.
+
+Figures are in workers (`12.4k`), never labour units. Hovering a segment names it and gives its
+figure (TOOLTIP.md). A rival's province shows its supplied bar only, with *Allocation private*:
+what a rival's buildings draw is commercial activity, behind the activity fog (DISCOVERY.md).
+No tile-card version: the province bars beside the tile card answer it.
 ### The battle element
 
 **A live battle selects ahead of everything else** (BL-469, battle card). `draw_battle_selection`

@@ -514,7 +514,8 @@ float input_reach_haul(world& w, const recipe_registry& reg, input_reach& ir,
     const auto key = std::make_pair(src_market, dst_market);
     if (const auto it = ir.haul.find(key); it != ir.haul.end())
         return it->second;
-    const convoy_leg leg = price_market_leg(w, reg, ir.nodes, src_market, dst_market, 1.0f);
+    const convoy_leg leg = price_market_leg(w, reg, ir.nodes, src_market, dst_market, 1.0f,
+                                            null_entity, &ir.lp_routes);
     const float h = (leg.viable && std::isfinite(leg.cost) && leg.cost >= 0.0f) ? leg.cost : -1.0f;
     ir.haul.emplace(key, h);
     return h;
@@ -552,9 +553,11 @@ bool market_within_reach(world& w, const recipe_registry& reg, input_reach& ir,
     const auto dit = w.markets.find(dst_market);
     if (sit == w.markets.end() || dit == w.markets.end())
         return false;
-    const float h = input_reach_haul(w, reg, ir, src_market, dst_market);
-    if (h < 0.0f)
+    const float per_weight = input_reach_haul(w, reg, ir, src_market, dst_market);
+    if (per_weight < 0.0f)
         return false;
+    // BL-1843: the haul of a unit of THIS good - the bill per unit of weight times its weight.
+    const float h = per_weight * lp_haul_weight(static_cast<resource_type>(r));
     // THE DISPATCHER'S OWN GATE (export_market_shelves / dispatch_convoys):
     // a unit moves from src to dst only when dst's price, net of the haul,
     // beats src's by the dispatch margin.

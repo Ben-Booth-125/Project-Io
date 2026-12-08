@@ -265,6 +265,11 @@ static void test_agglomeration_and_pool()
         w.nations[corp].state_assets.push_back(bid);
     };
 
+    // BL-1745 (labour per province): a pool is its owner nation's - the centres on the
+    // owner's tiles staff its buildings - so the fixture's ground is the owner's.
+    w.tile_to_nation[tile_low]  = corp;
+    w.tile_to_nation[tile_high] = corp;
+
     // One extractor on each body.
     add_extractor(tile_low);
     add_extractor(tile_high);
@@ -351,6 +356,7 @@ static void test_habitability_scalar()
         tc.grid_y = 0;
         w.tiles[tile] = tc;
     }
+    w.tile_to_nation[tile] = corp; // BL-1745: the pool is the owner's centres'
 
     // Pop centre with habitability 0.3 (below the 0.6 threshold).
     {

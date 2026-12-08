@@ -95,6 +95,7 @@
 #include "entity.hpp"
 #include "components.hpp"    // resource_count
 #include "supply_system.hpp" // logistics_nodes, price_market_leg
+#include "lp_bill.hpp"       // BL-1843: the haul is the Logistic Point bill
 
 #include <array>
 #include <map>
@@ -114,8 +115,12 @@ class recipe_registry;
 struct input_reach
 {
     logistics_nodes                                  nodes;
-    /// Per-unit haul of a market pair (src, dst); < 0 = no viable leg.
+    /// Per-unit haul of a market pair (src, dst); < 0 = no viable leg. BL-1843: the
+    /// Logistic Point bill per unit of HAUL WEIGHT (`price_market_leg`); a good's haul is
+    /// this times its `lp_haul_weight`.
     std::map<std::pair<entity_id, entity_id>, float> haul;
+    /// BL-1843: the bill's route fields, built once for this reach's life.
+    lp_route_cache lp_routes;
     /// The dispatcher's export margin (`logistics.dispatch_margin`).
     float                                            dispatch_margin = 0.0f;
     /// Fair-price ceiling multiple (`price_band().reservation_mult`).
@@ -247,8 +252,8 @@ bool building_produces(const world& w, const recipe_registry& reg,
 /// is decommissioned, under construction, unlaboured, or does not take @p r.
 float building_draw(const recipe_registry& reg, const building_component& b, std::size_t r);
 
-/// Per-unit haul from market @p src to market @p dst (memoised); 0 when they
-/// are the same market; < 0 when no viable leg exists.
+/// Per-unit haul from market @p src to market @p dst (memoised), per unit of HAUL WEIGHT (BL-1843:
+/// the Logistic Point bill); 0 when they are the same market; < 0 when no viable leg exists.
 float input_reach_haul(world& w, const recipe_registry& reg, input_reach& ir,
                        entity_id src_market, entity_id dst_market);
 

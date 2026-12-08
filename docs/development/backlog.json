@@ -39,7 +39,7 @@
    "design": "Ben, 2026-11-05, on the rendering pass: a lighter palette across the tileset. TODAY (RENDERING § Art direction and palette): the bake is held to luminance p10 about 26, p50 about 55, p90 about 106, p99 about 155; median ground about (55, 56, 51), khaki fields about (100, 83, 53), forest about (41-51, 43-54, 27-35), deep sea about (21, 42, 50). OPEN, for Ben at a live look (Rule 0b): how much lighter, whether water and shadow lift too, and whether the map lifts by base colours or by the grade pass. Base entries live in palette::ground_tile_colour; the near-future grade is a separable final pass, so a grade trial is cheap. Do alongside TILE_RES_96 and POINTED_TREES so it is judged once, at the real resolution. GLOBAL_STYLE_SHEET (Joe's) carries the visual-language exploration. Check: new percentile targets in ground_bake_check, goldens, live look. Carried at the sprint 63 close (2026-11-10): not built; waits on Ben's live look."
   },
   {
-   "glyph": "○",
+   "glyph": "✓",
    "sprint": 75,
    "version_goal": "v0.5.0",
    "written": "2026-11-09",
@@ -48,7 +48,7 @@
    "requires": [],
    "priority": "B",
    "difficulty": 2,
-   "status": "proposed",
+   "status": "complete",
    "category": "Economy",
    "id": "BL-1561",
    "short_name": "TECH_PACING_CALIBRATION",
@@ -57,7 +57,7 @@
     "tools/verify/nation_tech_harness.cpp"
    ],
    "title": "Tech pacing below its band",
-   "design": "Measured 2026-11-09, 16 seeds, 577 nations: majors' completed nodes median 15, p10 6, against targets 16-24 and at least 8. The before-sprint tree read 15 and 5, so this is not a sprint 63 regression. A calibration for a later sprint, after Ben's opening playtest. Carried at the sprint 63 close (2026-11-10): a later calibration, after the opening playtest.",
+   "design": "Measured 2026-11-09, 16 seeds, 577 nations: majors' completed nodes median 15, p10 6, against targets 16-24 and at least 8. The before-sprint tree read 15 and 5, so this is not a sprint 63 regression. A calibration for a later sprint, after Ben's opening playtest. Carried at the sprint 63 close (2026-11-10): a later calibration, after the opening playtest. CLOSED (Ben, 2026-12-06, NR-1347 A): R0g-i in band on the pooled sweep.",
    "author": "main session (Ben, 2026-11-09)"
   },
   {
@@ -113,8 +113,8 @@
    "completed": "2026-12-06"
   },
   {
-   "status": "designed",
-   "glyph": "○",
+   "status": "complete",
+   "glyph": "✓",
    "version_goal": "v0.5.0",
    "written": "2026-11-10",
    "parked": false,
@@ -134,7 +134,7 @@
     "tools/verify/lp_pool_harness.cpp"
    ],
    "title": "Logistic Point seeding reports every hub connected, yet a few consumers on a nation's ground stay uncovered",
-   "design": "lp_pool_harness \"M seed 0: every consumer on a nation's ground is reached after seeding\" passes at 61aaa8e7 (306 of 306) and fails from merge d9996661 BL-1473 (major opening kit): 7 of 290 uncovered then, 3 of 365 at the space branch tip, while the seeding log says \"0 no hub could connect, 0 cut off\". The retry loop (logistic_points.cpp ~2326) and the coverage read (lp_seed_read ~2555) disagree. Suspects: dcc117ee (own-market want, calibrated feed, logistics cap) and the kit logistics cap in opening_kit.cpp, which NR-1128 says keeps capital-stacked hubs out of the hub slots. Fix so seeding and coverage agree; a world-mover, so digests may move."
+   "design": "lp_pool_harness \"M seed 0: every consumer on a nation's ground is reached after seeding\" passes at 61aaa8e7 (306 of 306) and fails from merge d9996661 BL-1473 (major opening kit): 7 of 290 uncovered then, 3 of 365 at the space branch tip, while the seeding log says \"0 no hub could connect, 0 cut off\". The retry loop (logistic_points.cpp ~2326) and the coverage read (lp_seed_read ~2555) disagree. Suspects: dcc117ee (own-market want, calibrated feed, logistics cap) and the kit logistics cap in opening_kit.cpp, which NR-1128 says keeps capital-stacked hubs out of the hub slots. Fix so seeding and coverage agree; a world-mover, so digests may move. RESOLVED 2026-12-06 (21ace0f0b): seeding reaches every consumer; dark consumers at the gate named against the kit cap (2) and the opening cut (1) on seed 0; M restated (NR-1320)."
   },
   {
    "status": "complete",
@@ -163,14 +163,14 @@
    "completed": "2026-12-06"
   },
   {
-   "glyph": "○",
-   "sprint": 75,
+   "glyph": "~",
+   "sprint": null,
    "version_goal": "v0.5.0",
    "written": "2026-11-12",
    "parked": false,
    "blocked_on": null,
    "requires": [],
-   "status": "proposed",
+   "status": "designed",
    "author": "main session (Ben, 2026-11-12)",
    "id": "BL-1648",
    "short_name": "MINORS_OPEN_WHOLE",
@@ -183,17 +183,17 @@
     "src/world/state_industry.cpp",
     "src/world/history_sim.cpp"
    ],
-   "design": "NATION_GENERATION.md § Pass 7, The cut is the exception (Ben, 2026-11-12). Seed 0 on main: the cut opened 22 of 41 nations smaller (40 state buildings unbuilt, 22 bases); seed 28: 10 of 21. The lever is the earning lever (realms bank more across the spans), never a mint. Note the doc still says sixteen ticks for the cut window while the code reads 48 (the monthly tick); reconcile the wording. Read with treasury_census and opening_parity's minor medians."
+   "design": "NATION_GENERATION.md § Pass 7, The cut is the exception (Ben, 2026-11-12). Seed 0 on main: the cut opened 22 of 41 nations smaller (40 state buildings unbuilt, 22 bases); seed 28: 10 of 21. The lever is the earning lever (realms bank more across the spans), never a mint. Note the doc still says sixteen ticks for the cut window while the code reads 48 (the monthly tick); reconcile the wording. Read with treasury_census and opening_parity's minor medians. RULED (Ben, 2026-12-06, NR-1350 C): the lever is the settle's own selling - state buildings sell what they make into their market through the settle ticks (NATION_GENERATION.md § Pass 7). Reading 2026-12-06: 211 of 483 minors under 1 cr after finish (main 204), solvent after build. WORK: find where in the settle the minor chest goes negative, make the settle sell, re-read treasury_census. TAKEN OFF SPRINT 75 (Ben, 2026-12-06): left open, unscheduled, when the sprint closed; lever C (state buildings sell in the settle) is chosen and unbuilt."
   },
   {
-   "glyph": "○",
+   "glyph": "✓",
    "sprint": 75,
    "version_goal": "v0.5.0",
    "written": "2026-11-13",
    "parked": false,
    "blocked_on": null,
    "requires": [],
-   "status": "proposed",
+   "status": "complete",
    "author": "main session (2026-11-13)",
    "id": "BL-1649",
    "short_name": "NETWORK_UPKEEP_FIXTURE",
@@ -206,11 +206,11 @@
     "tools/verify/nation_budget_harness.cpp",
     "src/world/network_upkeep.cpp"
    ],
-   "design": "Eight checks (R9a, b, c, h, j, k, l, m) fail on main at 6655ad6d, before any BL-1647 change: the derived bill is 38 stone / 19 timber, not the fixture's 16 / 8, and the roaded tile on unowned ground bills the nation holding the other end. Likely cause: the edge-counted road bill (count_road_edges_by_nation, BL-1340) replaced the per-tile count the fixture was written for. Read network_upkeep.cpp against LOGISTICS.md and decide which is right: re-derive the fixture's expected bill from the edge rule, or fix the bill. Never loosen a check to pass."
+   "design": "Eight checks (R9a, b, c, h, j, k, l, m) fail on main at 6655ad6d, before any BL-1647 change: the derived bill is 38 stone / 19 timber, not the fixture's 16 / 8, and the roaded tile on unowned ground bills the nation holding the other end. Likely cause: the edge-counted road bill (count_road_edges_by_nation, BL-1340) replaced the per-tile count the fixture was written for. Read network_upkeep.cpp against LOGISTICS.md and decide which is right: re-derive the fixture's expected bill from the edge rule, or fix the bill. Never loosen a check to pass. RESOLVED 2026-12-06 (sprint 75): the bill was right and the fixture wrong. network_upkeep.cpp bills through count_road_edges_by_nation, which is LOGISTICS.md's rule (a road is an edge, counted once; an edge with one end on unclaimed ground is the nation's at the other end; review of 0831de6d). The fixture painted every side of each tile (road_edges_on_every_side), six unmirrored half-edges a tile, so the counter billed three per tile: 38/19. It now lays real crossings through lay_road_edge (a four-tile wrap ring of Track, one Highway, one Road between unclaimed tiles) and asserts road_edges_mirrored; the 16/8 bill and every downstream figure stand unchanged. R9o added: a frontier crossing whose canonical half is unclaimed bills the owned end's nation (16/8 -> 18/9). LOGISTICS.md § 4a's 'road tile by level' wording restated as edges. nation_budget_harness 76/76."
   },
   {
    "glyph": "○",
-   "sprint": 75,
+   "sprint": null,
    "version_goal": "v0.5.0",
    "written": "2026-11-16",
    "parked": false,
@@ -232,7 +232,7 @@
     "docs/politics/NATIONS.md",
     "docs/ai/AI_OPPONENT.md"
    ],
-   "design": "Design: NATIONS.md § 3, 'A rival starts new industries'; the grant is AI_OPPONENT.md § 11, 'A rival may start a new industry' (Ben, 2026-11-16: 'encourage the AI to attempt to startup new industries even when they are not the most profitable'; 'waive supply and arrival'; 'build behind a switch and measure'). Cause: NR-1229's trace - every level under spacecraft components is starved of spare input and demand reaches only the top. Work: a startup candidate in the processor walk behind industry_startup_enabled() (off: byte-identical), measured by space_launch_census --startups (rival launches, chain plants), market_viability and world_determinism; the switch is turned on only on Ben's go after the reading. Calibration (in band): one startup an evaluation; a product is new when no processor of its group stands or builds on the nation's own ground; profit positive once fed."
+   "design": "Design: NATIONS.md § 3, 'A rival starts new industries'; the grant is AI_OPPONENT.md § 11, 'A rival may start a new industry' (Ben, 2026-11-16: 'encourage the AI to attempt to startup new industries even when they are not the most profitable'; 'waive supply and arrival'; 'build behind a switch and measure'). Cause: NR-1229's trace - every level under spacecraft components is starved of spare input and demand reaches only the top. Work: a startup candidate in the processor walk behind industry_startup_enabled() (off: byte-identical), measured by space_launch_census --startups (rival launches, chain plants), market_viability and world_determinism; the switch is turned on only on Ben's go after the reading. Calibration (in band): one startup an evaluation; a product is new when no processor of its group stands or builds on the nation's own ground; profit positive once fed. RULED (Ben, 2026-12-06, NR-1348 A): ship the switch ON in a later sprint. Reading: first rival launch 2000 -> 1997, launches by 2015 5 -> 7, market_viability flat, world_determinism passes. TAKEN OFF SPRINT 75 (Ben, 2026-12-06): left open, unscheduled, when the sprint closed; the switch ships off; turning it on is later work."
   },
   {
    "glyph": "~",
@@ -308,7 +308,7 @@
    "design": "MILITARY.md § Carried supplies: a fuelled vehicle carries a fourth stock, and an empty tank cannot march. The stat grid (src/ui/stat_grid.cpp) shows food, ammunition and equipment only, so a player's armour march is refused (rejected_state) with nothing on screen saying why. WORK: a fuel row beside the three (hidden for a unit that carries none), the bought shares if the row has room, and the march refusal's reason; question_log entry; a live click."
   },
   {
-   "glyph": "~",
+   "glyph": "✓",
    "sprint": 75,
    "version_goal": "v0.5.0",
    "written": "2026-11-19",
@@ -317,7 +317,7 @@
    "requires": [],
    "author": "Claude (found running nation_tech_harness for BL-1678, 2026-11-19)",
    "category": "Research",
-   "status": "designed",
+   "status": "complete",
    "authority_doc": "docs/economy/RESEARCH.md",
    "id": "BL-1714",
    "short_name": "RESEARCH_PACING_REGRESSED",
@@ -328,17 +328,15 @@
     "tools/verify/nation_tech_harness.cpp",
     "src/world/nation_tech.cpp"
    ],
-   "design": "RESEARCH.md § Cost (Ruling 2026-11-13, 6f433135: median first ring-2 major ~112 months, R0g-i passing). At HEAD 47bb959f nation_tech_harness R0g FAILS: 2 of 480 nations reach DG-PR-EX-A within 96 quarters, median 97 (= never), live RP/quarter p50 100. Measured identically with and without BL-1678 (stocks are bought), so it predates that work; 45 commits on main since the re-pin. WORK: bisect 6f433135..47bb959f with nation_tech_harness (one run ~10 min), name the mover, then fix the cause or bring Ben the re-pin. Never weaken R0g to pass. NOTE 2026-12-06 (backlog status sweep): the symptom is answered by BL-1778 (research base 600, 7644fff03); the bisect of 6f433135..47bb959f and the cause are still owed."
+   "design": "RESEARCH.md § Cost (Ruling 2026-11-13, 6f433135: median first ring-2 major ~112 months, R0g-i passing). At HEAD 47bb959f nation_tech_harness R0g FAILS: 2 of 480 nations reach DG-PR-EX-A within 96 quarters, median 97 (= never), live RP/quarter p50 100. Measured identically with and without BL-1678 (stocks are bought), so it predates that work; 45 commits on main since the re-pin. WORK: bisect 6f433135..47bb959f with nation_tech_harness (one run ~10 min), name the mover, then fix the cause or bring Ben the re-pin. Never weaken R0g to pass. NOTE 2026-12-06 (backlog status sweep): the symptom is answered by BL-1778 (research base 600, 7644fff03); the bisect of 6f433135..47bb959f and the cause are still owed. CLOSED (Ben, 2026-12-06, NR-1347 A): pooled R0 over 16 seeds - 100% reach DG-PR-EX-A in 96 quarters, median 16, p10 14; R0g-i pass on main. The bisect is not pursued."
   },
   {
-   "glyph": "~",
+   "glyph": "✓",
    "sprint": 75,
    "version_goal": "v0.5.0",
    "written": "2026-11-22",
    "parked": false,
-   "blocked_on": [
-    "BL-1745"
-   ],
+   "blocked_on": null,
    "requires": [
     "BL-1745"
    ],
@@ -347,15 +345,15 @@
    "difficulty": 3,
    "files": [],
    "category": "UI",
-   "status": "design-owed",
+   "status": "complete",
    "authority_doc": "docs/economy/POPULATION.md",
    "id": "BL-1727",
    "short_name": "LABOUR_POOL_LEGIBLE",
    "title": "The selection element shows where a labour pool comes from and where it is allocated",
-   "design": "PLAYTEST 2 LANE H (selection & shell). Ben: \"We need to increase visibility on where the labour pool is coming from and where it's allocated in the selection element. Let me know what ideas you have. Perhaps this can go above the resource table for provinces.\" DESIGN OWED: Claude proposes; Ben picks. POPULATION.md owns labour supply and contention; SELECTION.md owns the card. Answer the surface's question in question_log.json first. FORM PICKED (Ben, 2026-11-22): two stacked bars above the province resource table. Bar 1 \"supplied\", split by source population centre (plus rural); bar 2 \"allocated\", split by building class, with an idle segment. Below them, one line naming the most short-staffed building. Hover a segment for names and figures. Example: \"Labour 12.4k supplied / [Velka 7.1k | Oruth 3.9k | rural 1.4k] / [Mines 5.2k | Mills 4.8k | Depot 0.9k | idle 1.5k] / Short: Steel Mill -0.6k\". Still to design: the tile card's version, and where the source split comes from. CALLS TAKEN (Ben, 2026-11-22, lane H form): the labour pool becomes PER PROVINCE first (BL-1745 (labour per province)) - the bars wait for it, since a province's bars over a body-wide pool would show a split the model does not make. Units: labour units (a building staffed in full takes 1; a town supplies 3). No rural segment: the model has no rural labour, and none is filed. Allocated bar: by building type, the top four plus 'other', with an idle segment. No tile-card version: the province bars beside it are enough (the tile's own workforce figure is BL-1725 (tile population in header))."
+   "design": "PLAYTEST 2 LANE H (selection & shell). Ben: \"We need to increase visibility on where the labour pool is coming from and where it's allocated in the selection element. Let me know what ideas you have. Perhaps this can go above the resource table for provinces.\" DESIGN OWED: Claude proposes; Ben picks. POPULATION.md owns labour supply and contention; SELECTION.md owns the card. Answer the surface's question in question_log.json first. FORM PICKED (Ben, 2026-11-22): two stacked bars above the province resource table. Bar 1 \"supplied\", split by source population centre (plus rural); bar 2 \"allocated\", split by building class, with an idle segment. Below them, one line naming the most short-staffed building. Hover a segment for names and figures. Example: \"Labour 12.4k supplied / [Velka 7.1k | Oruth 3.9k | rural 1.4k] / [Mines 5.2k | Mills 4.8k | Depot 0.9k | idle 1.5k] / Short: Steel Mill -0.6k\". Still to design: the tile card's version, and where the source split comes from. CALLS TAKEN (Ben, 2026-11-22, lane H form): the labour pool becomes PER PROVINCE first (BL-1745 (labour per province)) - the bars wait for it, since a province's bars over a body-wide pool would show a split the model does not make. Units: labour units (a building staffed in full takes 1; a town supplies 3). No rural segment: the model has no rural labour, and none is filed. Allocated bar: by building type, the top four plus 'other', with an idle segment. No tile-card version: the province bars beside it are enough (the tile's own workforce figure is BL-1725 (tile population in header)). LIVE CLICK PASSED (2026-12-06, sprint 75, release build): own province card draws both bars and the Short line, every segment hovers with names and figures; a rival province shows the supplied bar and 'Allocation private.' only (requirement R9)."
   },
   {
-   "glyph": "~",
+   "glyph": "✓",
    "sprint": 75,
    "version_goal": "v0.5.0",
    "written": "2026-11-22",
@@ -369,12 +367,12 @@
     "src/world/economy_system.cpp"
    ],
    "category": "Economy",
-   "status": "design-owed",
+   "status": "complete",
    "authority_doc": "docs/economy/POPULATION.md",
    "id": "BL-1745",
    "short_name": "LABOUR_PER_PROVINCE",
    "title": "The labour pool is held per province, not per (nation, body)",
-   "design": "Ben, 2026-11-22 (lane H form, answering BL-1727 (labour pool legible)): \"Make labour per province\". Today the pool is per (nation, body): supply is every centre on the body at labour_by_scale 1/3/10/30/100, apportioned to a nation by its share of the body's BUILDING COUNT - so a rival's centres feed the player's pool, and no province has a pool of its own to show. WORK: the pool's grain becomes the province - supply from the centres standing in it, demand from the producing buildings standing in it, contention (wage order) cleared inside it. DESIGN OWED before build (Ben's calls): (1) does labour cross a province border at all - none, to neighbours, or along the road/logistics network at a cost (LOGISTICS.md); (2) what replaces the building-count share between nations when a province's ground is one nation's; (3) the qualified pool (BL-613) - per province too, or stays national; (4) what a province with buildings and no centre gets (today's workforce_supply fallback is per body). Determinism and save format: the report keys change (workforce_contention per province), and the clearing-wage signal migration reads (BL-617) moves with it. A world-mover: measure with market-viability and opening-parity before and after. POPULATION.md § The labour pool carries the ruling."
+   "design": "Ben, 2026-11-22 (lane H form, answering BL-1727 (labour pool legible)): \"Make labour per province\". Today the pool is per (nation, body): supply is every centre on the body at labour_by_scale 1/3/10/30/100, apportioned to a nation by its share of the body's BUILDING COUNT - so a rival's centres feed the player's pool, and no province has a pool of its own to show. WORK: the pool's grain becomes the province - supply from the centres standing in it, demand from the producing buildings standing in it, contention (wage order) cleared inside it. DESIGN OWED before build (Ben's calls): (1) does labour cross a province border at all - none, to neighbours, or along the road/logistics network at a cost (LOGISTICS.md); (2) what replaces the building-count share between nations when a province's ground is one nation's; (3) the qualified pool (BL-613) - per province too, or stays national; (4) what a province with buildings and no centre gets (today's workforce_supply fallback is per body). Determinism and save format: the report keys change (workforce_contention per province), and the clearing-wage signal migration reads (BL-617) moves with it. A world-mover: measure with market-viability and opening-parity before and after. POPULATION.md § The labour pool carries the ruling. CALLS TAKEN (Ben, 2026-12-06, form): labour does not cross a province border; a province's pool is its owner nation's (the building-count share retires); a province with buildings and no centre has no labour; the qualified pool stays national; the clearing wage is per province and is what migration reads. Written into POPULATION.md § The labour pool. Migration itself changes under BL-1840 (migration own nation monthly). FIRST: measure how many generated buildings stand in a province with no centre on the library seeds - they go idle under this rule; bring the count to Ben before building if it is large. RESOLVED 2026-12-06 (d3d06cdb5): census 0 of 8,975 buildings in centreless provinces; pool per (owner, province); NR-1321."
   },
   {
    "glyph": "○",
@@ -506,7 +504,7 @@
    "design": "Found 2026-12-04 at the sprint 71 merge. military_ledger.lua section 4 prints 'FAIL no live Raise press even with the loan': the read reports 0 land Raise rows though the roster draws 7. Likely cause: obsolete land rows are hidden by default (Recruit's Show obsolete, 2026-10-27), so the verify world's Land tab draws no Raise row. The script's fail() prints instead of asserting, so the run reads 0 failures. Fix: make fail() a verify.expect, and aim the press at a row the tab actually draws (tick Show obsolete or pick a modern row). Predates sprint 71."
   },
   {
-   "glyph": "○",
+   "glyph": "✓",
    "sprint": 75,
    "version_goal": "v0.5.0",
    "written": "2026-12-05",
@@ -515,7 +513,7 @@
    "requires": [],
    "author": "Claude (road-lay cache repair lane, 2026-12-05)",
    "category": "Economy",
-   "status": "open",
+   "status": "complete",
    "priority": "B",
    "authority_doc": "docs/economy/LOGISTICS.md",
    "id": "BL-1839",
@@ -526,7 +524,351 @@
     "src/world/economy_system.cpp",
     "src/world/logistics.hpp"
    ],
-   "design": "Found by the road-lay cache repair (2026-12-05). complete_centre_works (called from economy_system.cpp ~1883) founds a population centre, which adds a supply anchor, but calls no invalidate_logistics_caches, so body_reach_cost stays stale until the next full clear. Every road lay used to clear everything and hid it; the repair keeps the old answers exactly by dropping the reach field when the anchor set no longer matches its zero cells. The fix is a clear (or a reach repair) at centre founding, per world.hpp invalidation contract. It moves the world: measure and report, no re-bless without Ben."
+   "design": "Found by the road-lay cache repair (2026-12-05). complete_centre_works (called from economy_system.cpp ~1883) founds a population centre, which adds a supply anchor, but calls no invalidate_logistics_caches, so body_reach_cost stays stale until the next full clear. Every road lay used to clear everything and hid it; the repair keeps the old answers exactly by dropping the reach field when the anchor set no longer matches its zero cells. The fix is a clear (or a reach repair) at centre founding, per world.hpp invalidation contract. It moves the world: measure and report, no re-bless without Ben. RESOLVED 2026-12-06 (97b564644): the founding branch calls invalidate_logistics_caches; road_cache_audit seeds 0/46 state hashes and world_determinism digests identical to main - no movement."
+  },
+  {
+   "glyph": "✓",
+   "sprint": 75,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-06",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (Ben, 2026-12-06, answering the labour-per-province form)",
+   "category": "Economy",
+   "status": "complete",
+   "priority": "B",
+   "authority_doc": "docs/economy/POPULATION.md",
+   "id": "BL-1840",
+   "short_name": "MIGRATION_OWN_NATION_MONTHLY",
+   "difficulty": 2,
+   "title": "Migration stays inside the nation and runs every month",
+   "files": [
+    "src/world/economy_system.cpp",
+    "src/world/world_save.cpp"
+   ],
+   "design": "Ben, 2026-12-06: \"Let's change migration to just own nation. Also change it to monthly, it must've been left as quarterly as an error.\" POPULATION.md § Migration carries the ruling. WORK in run_population_migration (economy_system.cpp ~3795): (1) the flow runs between a nation's own centres on a body only - no inter-nation flow at any stance, no qualification transfer (a nation-grain fraction is unchanged by moves inside it); stateless centres neither send nor receive. (2) It runs every month: the quarterly gate (BL-1642) retires; a centre's sub-one-person monthly share is carried per centre to the next month (a persistent field, with its save/load path and a world_save_version bump), so the calendar rate is unchanged and small centres are not silenced. (3) Attractiveness reads the clearing wage of the centre's own province once BL-1745 (labour per province) lands; until then the (nation, body) wage. A world-mover: measure with market_viability, opening_parity and world_determinism; report movement, no re-pin without Ben. RESOLVED 2026-12-06 (697fef689): in-nation, monthly, carried; save v111; NR-1322."
+  },
+  {
+   "glyph": "✓",
+   "sprint": 76,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-06",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (design form, 2026-12-06); filed by Claude",
+   "category": "Economy",
+   "status": "complete",
+   "priority": "A",
+   "authority_doc": "docs/economy/MARKETS.md",
+   "id": "BL-1841",
+   "short_name": "MARKETS_FOUND_AND_CLOSE",
+   "difficulty": 3,
+   "title": "Markets are founded and closed in play; a major capital always holds a market",
+   "files": [
+    "src/world/market_clearing.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/components.hpp",
+    "src/world/world_save.cpp"
+   ],
+   "design": "Ben, 2026-12-06 (design form): market centres are distributed; the economy no longer centralises at the capital. MARKETS.md § Markets are founded and closed and § Market centres and seeding carry the design. WORK: (1) a found-market verb: on a population centre of Town size or larger (scale 2+), priced in materials, for the player and (per the 2026-10-16 ruling) a rival nation; (2) a close-market verb that runs the gravity fold of § Market centres as a play verb, the closed catchment passing to the absorbing neighbour; (3) a major nation's capital always holds a market on its own tile, majors only, never folded by generation and never closable in play; (4) no extra force sets the count - the tradeoff (haul length vs shelf depth and price steadiness, double loading plus a trade leg between own markets) comes from the cost model. Open questions in MARKETS.md (closing's effect on shelf stock and trades, whose markets a nation may close, whether a rival closes - a new AI widening, raised not assumed) are Ben's before build. Verbs update docs/ai/ACTIONS.json. Save-format seam: a closed market's state must round-trip. A world-mover: measure market_viability and opening_parity; no re-pin without Ben. RULED (Ben, 2026-12-06, NR-1323 (1)-(3)): closing loses the shelf stock and cancels trades to or from it; the tiles join the nearest markets; a nation closes only its own markets; rival nations may close their own (granted, AI_OPPONENT.md § 11). Unblocked."
+  },
+  {
+   "glyph": "✓",
+   "sprint": 76,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-06",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1841"
+   ],
+   "author": "Ben (design form, 2026-12-06); filed by Claude",
+   "category": "Economy",
+   "status": "complete",
+   "priority": "A",
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "id": "BL-1842",
+   "short_name": "ROAD_TO_CENTRE",
+   "difficulty": 3,
+   "title": "Owning market: any nation's centre, distance reduced by road tier; rail stations and ports are hubs",
+   "files": [
+    "src/world/logistics.cpp",
+    "src/world/logistics.hpp",
+    "src/world/market_clearing.cpp",
+    "src/world/supply_system.cpp"
+   ],
+   "design": "Ben, 2026-12-06 (design form, amended same day): LOGISTICS.md § Logistic Points, 'The owning market' and 'Rail: a hub at each end', carry the design. WORK: (1) a producing tile is served by a market centre of ANY nation; roads are not required to produce - a road reduces the effective distance to the centre by its tier (network cost where roaded, the § 3b off-road leg where not); (2) effective distance is a per-tile read the cost model (the next item) bills; (3) a railway station is a hub: a tile reaches a market by road -> station -> rail -> station -> road, each length road or rail; a rail trade runs between stations its two markets reach by road; ports work like rail (a port at both ends, sea lanes between). Open in LOGISTICS.md and Ben's before build: how a tile picks among several centres (nearest by effective distance vs the standing catchment attraction), the road-tier distance factors, whether a route takes the cheaper of road and rail itself, whether a port is a hub. Retires the capital-anchored chain (2026-10-21) from the routing code. Determinism: a pure function of tiles, centres and the network. RULED (Ben, 2026-12-06, sprint 76 form; LOGISTICS.md): a tile picks its centre by the catchment attraction; the road factor is 1/(1+0.5 tier); a route takes the cheaper of road and rail itself, each road leg its own weakest link; a port is a hub like a station. Unblocked once BL-1841 lands. DELIVERED 2026-12-08: centre_route.{hpp,cpp} (merge d92b6c605), consumed by BL-1843 (LP cost model); route_to_centre_fixture 30/30."
+  },
+  {
+   "glyph": "✓",
+   "sprint": 76,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-06",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1842"
+   ],
+   "author": "Ben (design form, 2026-12-06); filed by Claude",
+   "category": "Economy",
+   "status": "complete",
+   "priority": "A",
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "id": "BL-1843",
+   "short_name": "LP_COST_MODEL",
+   "difficulty": 5,
+   "title": "Logistic Points become a credit cost: weakest-link depot cover, rail cut, no floor, haul weights, 6-tile army supply, lens, generation",
+   "files": [
+    "src/world/logistic_points.cpp",
+    "src/world/logistic_points.hpp",
+    "src/world/economy_system.cpp",
+    "src/world/supply_system.cpp",
+    "src/ui/body_surface_canvas.cpp",
+    "src/world/finish_campaign_world.cpp",
+    "scripts/economy.lua"
+   ],
+   "design": "Ben, 2026-12-06 (design form, amended same day): LOGISTICS.md § Logistic Points carries the design; it replaces the per-nation capacity pool (2026-10-14), the capital anchor (2026-10-21) and constraint 3 (distance never raises the bill). WORK: (1) the bill, in credits, a sink, paid by the owning nation: quantity x haul_weight x (loading + rate x effective_distance x transport_factor), for a building's outputs to its market centre and inputs from it; trades pay it with the source centre standing as the producing tile; (2) a truck depot stands on a road tile and covers road tiles within 6 along the road with +50%; each road tile carries the summed bonus; factor = 1/(1+sum), no floor (Ben, 2026-12-07, NR-1352); a route's cut is its WEAKEST covered road tile (Ben: \"having a robust network is still important\"); a railway station gives +400% on the rail leg; depots and stations have several levels; (3) per-good haul weights (bulk heavy: ore, coal, stone, grain) and the goods rebalance so hauling costs are realistic (RESOURCES.md § Haul weight); (4) army supply: a unit pays the haul of its supplies from the nearest road, and stands up to 6 tiles from a road before supply shortages (replaces 8); movement pays nothing; (5) the Logistics lens shows depot coverage on roads, greener for more (stacked) - LENSES.md § Logistics lens; (6) generation provides every major capital's market on its tile and an opening road/depot/station layout fitted to the bill (LOGISTICS.md § What generation must provide). Many Opens in LOGISTICS.md (loading cost, rate, haul weights, level values, port cut, whether the bill replaces SUPPLY.md's haul cost or is charged beside it, unpayable bills, rig billing, AI station-laying trigger) are Ben's before build. RISK to measure, not a reason to refuse: NR-620 saw convoy traffic fall 73% when distance was priced - read haulage_measure against its baseline before and after (goldens cannot see trade). Save-format and determinism seam; Full mode; world-mover: market_viability, opening_parity, world_determinism; no re-pin without Ben. RULED (Ben, 2026-12-06, sprint 76 form; LOGISTICS.md): numbers calibrated by Claude against market_viability and haulage_measure and reported; only production cargo pays; an unpaid bill idles the building; the off-road leg is uncovered; levels unlimited (+50%/level depot, +400%/level station) under the building cap; the trade bill replaces SUPPLY.md's haul cost; a unit's haul runs from its market centre by road; a rival lays stations when a front's supply bill passes a share of income; a rig bills through its port as a sea leg. NR-1352 RULED (Ben, 2026-12-07): no floor on road or rail."
+  },
+  {
+   "glyph": "✗",
+   "sprint": 75,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-06",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (sprint 75 calls form, 2026-12-06); filed by Claude",
+   "status": "cancelled",
+   "category": "Economy",
+   "priority": "A",
+   "authority_doc": "docs/economy/POPULATION.md",
+   "id": "BL-1844",
+   "short_name": "SITING_READS_PROVINCE_POOL",
+   "difficulty": 3,
+   "title": "Siting reads the province labour pool, so labour per province stops idling processors",
+   "files": [
+    "src/world/corp_ai.cpp",
+    "src/world/state_industry.cpp",
+    "src/world/placement_rules.cpp",
+    "tools/verify/market_viability.cpp"
+   ],
+   "design": "Ben, 2026-12-06 (NR-1351 A): POPULATION.md § the pool's rules, 'Siting reads the province pool'. Labour per province (BL-1745) dropped market_viability G1 88.7 -> 83.7 and G1t50 85.2 -> 81.9 (bisected; 'other' idle 211 -> 270, 93 fewer built; worst seeds 7, 17, 60, 63, 27). WORK: first read the province labour rows on seeds 7, 17 and 60 to confirm the short provinces hold the idle processors; then make every placer (generation's state industry, the rival scorer, the site finder) weigh the province's spare labour, not the body's. Keep corp_ai.cpp edits minimal and inside the existing grant (siting is already scored; this changes an input, not the action set). World-mover: market_viability, opening_parity, world_determinism; no re-pin without Ben. CANCELLED (Ben, 2026-12-06, NR-1351 overturned: \"Accept, re-pin\"): the G1 drop is accepted as the honest cost of the province border; no siting change."
+  },
+  {
+   "glyph": "✓",
+   "sprint": 76,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-06",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (sprint 75 calls form, 2026-12-06); filed by Claude",
+   "status": "complete",
+   "category": "Logistics",
+   "priority": "B",
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "id": "BL-1845",
+   "short_name": "SEEDING_BRIDGES_ISLANDS",
+   "difficulty": 2,
+   "title": "The Logistic Point seeding bridges a stranded island with a port",
+   "files": [
+    "src/world/logistic_points.cpp",
+    "tools/verify/lp_pool_harness.cpp"
+   ],
+   "design": "Ben, 2026-12-06 (NR-1349 A): LOGISTICS.md § What generation must provide, 'No consumer is stranded by geography'. lp_pool_harness M fails on seeds 2 (11 cut off) and 7 (7 cut off): consumers on islands no hub's network reaches. WORK: when the seeding counts a nation's consumer unconnectable, land a port to bridge its island; M passes on all 16 library seeds with no exemption. Note BL-1843 (LP cost model) retires the pool, so build this so the port survives the cost model (a port at both ends cuts the haul there too). World-mover: lp_pool_harness all seeds, world_determinism, market_viability."
+  },
+  {
+   "glyph": "✓",
+   "sprint": 76,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-07",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (NR-1354 option B, 2026-12-07); filed by Claude",
+   "category": "Generation",
+   "status": "complete",
+   "priority": "A",
+   "authority_doc": "docs/generation/CORPORATION_GENERATION.md",
+   "id": "BL-1846",
+   "short_name": "REACH_AWARE_RECIPE_PICKS",
+   "difficulty": 3,
+   "title": "Industry generation seats a recipe only where its inputs reach its market",
+   "files": [
+    "src/world/state_industry.cpp",
+    "src/world/corporation_generation.cpp",
+    "src/world/opening_kit.cpp"
+   ],
+   "design": "Ben, 2026-12-07 (NR-1354, option B): BL-1841's capital-market guarantee opens 1-11 extra centres before industry generation; recipe picks re-cut and some seat on recipes their market cannot feed (seed 28: six state steel mills starve for coal while the body holds 330). CORPORATION_GENERATION.md (the recipe bends before the building goes) owns the rule. WORK: find which pass seats the starving plants and why its reach check passes, make the pick honest at its source; no forced outcome, no capital special case. Measure market_viability full tier on the sprint branch, with the fix, and with BL-1841 on top (floors G1 83.7, G1t50 81.9); world_determinism twice; lp_pool and market_found harnesses. Gates BL-1841's merge. DELIVERED 2026-12-07: 5ae0740b5 + arms-rank fix 071b7b8f6; kit slots take the anchor nearest their feed (Ben, 2026-12-07). Alone: G1 84.7 / G1t50 81.85 (G1t50 floor re-pinned 81.8)."
+  },
+  {
+   "glyph": "✓",
+   "sprint": 76,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-07",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (2026-12-07, catchment options, B); filed by Claude",
+   "category": "Economy",
+   "status": "complete",
+   "priority": "A",
+   "authority_doc": "docs/economy/MARKETS.md",
+   "id": "BL-1847",
+   "short_name": "RETIRE_FOLD_GHOSTS",
+   "difficulty": 2,
+   "title": "A folded market's centre pulls nothing: its tiles join the nearest standing market",
+   "files": [
+    "src/world/market_fold.cpp",
+    "src/world/market_fold.hpp",
+    "src/world/world.hpp",
+    "tools/verify/market_fold_fixture.cpp",
+    "tools/verify/market_gravity_ladder.cpp",
+    "tools/verify/save_roundtrip.cpp"
+   ],
+   "design": "Ben, 2026-12-07 (option B of four): MARKETS.md § Market centres and seeding owns the rule; it overturns the 2026-09-25 \"catchment passes whole\". An ad hoc probe (tools/verify/catchment_border_probe.cpp) found 563 folded centres against 25 standing markets on seed 0; folded centres won their surroundings for foreign absorbers, so majors kept 2-19% of their ground in their own markets and capital markets held 3-18 tiles (24-491 with no folded centres). WORK: fold_market_into writes no routing record; the fold catchment check reads \"folded tiles reach a standing market, others unmoved\". World-mover: measure market_viability full tier and opening_parity; report movement, re-pin nothing without Ben. Old saves keep their records (read path unchanged). DELIVERED 2026-12-08: G1 82.7 / G1t50 81.3 (floors 80.6 / 80.1 untouched); opening_parity back above the sprint-76 start (NR-1358)."
+  },
+  {
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-08",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1843"
+   ],
+   "author": "main session (sprint 76 close of BL-1843); filed by Claude",
+   "status": "designed",
+   "glyph": "✓",
+   "category": "Economy",
+   "priority": "A",
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "id": "BL-1848",
+   "short_name": "LP_BILL_PERF",
+   "difficulty": 3,
+   "title": "Make the Logistic Point bill cheap: the tree runs about 3x slower since the bill",
+   "files": [
+    "src/world/lp_bill.cpp",
+    "src/world/centre_route.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/corp_ai.cpp"
+   ],
+   "design": "Measured 2026-12-08: market_viability 16 seeds 19 min -> 57 min wall; haulage_measure --far-trade 3 -> 9 min; lp_pool_harness 18 -> 32 min; seed-0 economy step ~2.0 s. The shared per-tick route cache (NR-1371) already cut the core from 2.4 s to 1.4 s; the rest sits in the unit bill, generation's depot planner, and AI evaluations. WORK: profile one seed, then cut the hot path (fields per centre per tick, the exact cover-level search, the planner's apply/undo pricing). Determinism unchanged; a pure speed change must leave state_hash byte-identical over N ticks."
+  },
+  {
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-08",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1843"
+   ],
+   "author": "main session (sprint 76 close of BL-1843); filed by Claude",
+   "status": "designed",
+   "glyph": "✓",
+   "category": "Tooling",
+   "priority": "B",
+   "authority_doc": "docs/development/DEVELOPMENT_PRACTICES.md",
+   "id": "BL-1849",
+   "short_name": "LP_HARNESS_LEFTOVERS",
+   "difficulty": 2,
+   "title": "Settle the harness rows left failing after the bill",
+   "files": [
+    "tools/verify/state_industry_harness.cpp",
+    "tools/verify/fronts_harness.cpp",
+    "tools/verify/recruits_harness.cpp",
+    "tools/verify/unit_upkeep.cpp",
+    "tools/verify/corp_ai_harness.cpp",
+    "tools/verify/logistic_points_harness.cpp"
+   ],
+   "design": "After BL-1843 (LP cost model): state_industry S2/S2b-nonneg assert a treasury never below zero, which FINANCE.md (Ben, 2026-11-05) overturned -> rewrite; S7 v47 reads a stream carrying v53+ road edges -> fix the fixture; fronts F13j premise unreachable under binary 6-tile cover (push_target_fed fronts.cpp:975) -> rewrite or retire with Ben; recruits R0, unit_upkeep U14a/b, corp_ai BL-202 R1/R2 and BL-1187 R9, logistic_points lp_plan_chain planner rows fail on c515788fc too -> diagnose each. Also owed: a port-less offshore rig fixture for \"no haul route\". Never weaken a row."
+  },
+  {
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-08",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1843"
+   ],
+   "author": "main session (sprint 76 close of BL-1843); filed by Claude",
+   "status": "designed",
+   "glyph": "✓",
+   "category": "Economy",
+   "priority": "B",
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "id": "BL-1850",
+   "short_name": "LP_BILL_SURFACED",
+   "difficulty": 2,
+   "title": "Finish surfacing the bill: dashboard haul line, bad-bill reason, read-only twins, constants in the registry",
+   "files": [
+    "src/ui/corporation_dashboard.cpp",
+    "src/ui/building_state.cpp",
+    "src/world/state_industry.cpp",
+    "src/world/lp_bill.cpp",
+    "scripts/economy.lua",
+    "src/world/recipe_registry.hpp"
+   ],
+   "design": "LOGISTICS.md rule 6 (surfaced). After BL-1843: the haul sits on state_tick_ledger::haul but no UI line draws it (fill_nation_rollups); the UI shows bad_bill as no-route and never shows a charge shortfall (lp_bill_shortfall); the read-only twins state_gate_would_idle and state_first_tick_bill leave the bill out; loading/rate/port cut/haul weights live in lp_bill.cpp, owed in economy.lua via registry fields (recipe_registry.hpp is never staged by lanes: do it in the main session with care); active_lp_credit_per_unit_distance is parsed but unread; the vestigial pool code (resolve_logistic_points pool and sources, lp_distance_field, lp_trade_*) is a deletion candidate once no row reads it. Live click owed with BL-1843."
+  },
+  {
+   "glyph": "✓",
+   "sprint": 76,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-08",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1843"
+   ],
+   "author": "Ben (NR rulings, 2026-12-08); filed by Claude",
+   "category": "Economy",
+   "status": "complete",
+   "priority": "B",
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "id": "BL-1851",
+   "short_name": "LP_RULINGS",
+   "difficulty": 3,
+   "title": "LP bill rulings: no hostile depot cut, units billed from their own nation's centre and paid first, the war-hub grant lays the cut",
+   "files": [
+    "src/world/lp_bill.cpp",
+    "src/world/lp_bill.hpp",
+    "src/world/logistic_points.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/corp_ai.cpp"
+   ],
+   "design": "Ben, 2026-12-08 (NR-1360, NR-1366, NR-1367, NR-1370): LOGISTICS.md § Rail: a hub at each end and § A unit pays its haul from the nearest road, and AI_OPPONENT.md § 11 (AI lays stations to feed its armies at war), carry the design. WORK: (1) a depot held by a nation at war with a route's owner cuts nothing on that route (the war filter of NR-1359 extended from hubs to depots). (2) a unit's supplies are billed from its own nation's nearest market centre, never the catchment's centre where that is another nation's. (3) unit supply bills are paid before plan_state_funding reserves production's haul (NR-917 kept). (4) the war-hub grant lays truck depots on the road tiles its front's haul crosses, least-covered first, and stations where rail serves the front, in place of the lp_plan_chain prefix; corp_ai.cpp edits minimal. VERIFY: lp_bill_fixture rows for (1) and (2); a payment-order row for (3); a rival-at-war row for (4); world_determinism; market_viability, opening_parity and far-trade haulage read, movement reported, no re-pin. DELIVERED 2026-12-08: lp_owner_view (an enemy's depots cut nothing), lp_quote_unit (catchment if own, else the cheapest own market; memoised), state_tick_ledger::unit_supply_reserved (held before producers, released after the bill), score_nation_war_hub lays the cut (a station at the rail hop's weaker end, whole-side depot sets, off-road sides skipped); lp_bill_fixture B16-B18, corp_ai_harness WH1-WH9, unit_upkeep U14m recast to NR-1366."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-08",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1843"
+   ],
+   "author": "Ben (building card form, 2026-12-08); filed by Claude",
+   "category": "UI",
+   "status": "complete",
+   "priority": "B",
+   "authority_doc": "docs/ui/SELECTION.md",
+   "id": "BL-1852",
+   "short_name": "BUILDING_CARD_3COL",
+   "difficulty": 3,
+   "title": "Building card in three columns with a slim action rail; the Haul line's hover explains the bill",
+   "files": [
+    "src/ui/selection_panel.cpp",
+    "src/ui/selection_card.cpp",
+    "src/core/verify_api.cpp",
+    "scripts/verify/building_recipe_rows.lua"
+   ],
+   "design": "Ben, 2026-12-08 (building card form: layout B, haul tooltip 'formula and route only', no depot hint): SELECTION.md § The building element's layout carries the design. WORK: (1) a selected building's action grid becomes a one-column rail of three cells (Mothball, Dismantle, Open in ledger; a rival's third cell reserved); the card takes the freed width. (2) the card lays out three columns: Production (header, method and presses, status, recipe rows, workforce), Money (net per month, the 6-month line, expenses per month one line each: inputs, wages, maintenance, haul), Route (market, road/rail/port, effective distance, weakest link's factor; the loss colour for no route or unpaid). (3) the Haul line's hover gives the bill formula with this building's loading, rate, distance and factor, then the route; no per-good cargo, no depot hint. Every money figure per month (one economy tick is a month). VERIFY: the card fits with no scroll (card_scroll_max 0) at 1720 and 1920 wide; building_recipe_rows.lua and building_profit.lua still pass; a rival card shows only header, owner and private; a live click on the three rail presses and the Haul hover. REVISED IN THE LIVE CLICK (Ben, 2026-12-08): the 6-month line dropped; the Route column dropped (the route rides on the Haul hover); TWO columns, Production narrower with the workforce lowered, and Money a per-good table (glyph and name, quantity, price, total) under Net / building and Net, then wages, maintenance, haul - every figure the whole product stack's; a good row's hover is its Market ledger Goods row and a press opens the ledger there; the method is a dropdown above the status line."
   }
  ]
 }

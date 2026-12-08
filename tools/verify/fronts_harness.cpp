@@ -40,6 +40,7 @@
 #include "world/fronts.hpp"
 #include "world/hex_neighbors.hpp"
 #include "world/logistics.hpp" // lay_road_edge (F10f)
+#include "world/logistic_points.hpp" // BL-1843: lp_offroad_draw_steps (F13kk)
 #include "world/nation_generation.hpp" // BL-1540: unit_tile_cover_permille
 #include "world/province.hpp"
 #include "world/recipe_registry.hpp"
@@ -330,6 +331,12 @@ void feed(fixture& f)
         bc.type = building_type::inland_logistics_hub;
         bc.tile = f.at(x, 2);
         f.w.buildings[b] = bc;
+        // BL-1843 (LOGISTICS.md § A unit pays its haul from the nearest road): a unit is fed
+        // within 6 tiles of a ROAD of its network, so the hub's tile carries one. Laid edge by
+        // edge (`lay_road_edge` writes the neighbour's facing side too): a one-sided road
+        // breaks the mirror invariant, and the reader refuses such a stream (F11i/n/o/r).
+        for (int side = 0; side < 6; ++side)
+            (void)lay_road_edge(f.w, f.at(x, 2), side, 1);
     }
 }
 
@@ -1411,6 +1418,16 @@ int main()
         // Saved mid-occupation: by value, hash and bytes.
         const std::string b = to_bytes(f.w);
         world back;
+        {
+            world probe_back;
+            const bool rd = from_bytes(b, probe_back);
+            const std::string b2 = rd ? to_bytes(probe_back) : std::string();
+            std::size_t first_diff = 0;
+            while (first_diff < b.size() && first_diff < b2.size() && b[first_diff] == b2[first_diff]) ++first_diff;
+            std::printf("  [info] F11i: read %d, rightful %d, bytes %zu vs %zu (first difference at %zu), hash %d\n",
+                        rd ? 1 : 0, rd && probe_back.tile_rightful_owner == f.w.tile_rightful_owner ? 1 : 0,
+                        b.size(), b2.size(), first_diff, rd && probe_back.state_hash(7) == f.w.state_hash(7) ? 1 : 0);
+        }
         check(from_bytes(b, back) && back.tile_rightful_owner == f.w.tile_rightful_owner && to_bytes(back) == b
                   && back.state_hash(7) == f.w.state_hash(7),
               "F11i the layer round-trips by value, bytes and hash");
@@ -1829,6 +1846,7 @@ int main()
             bc.type = building_type::inland_logistics_hub;
             bc.tile = tile;
             f.w.buildings[b] = bc;
+            f.w.tiles.at(tile).road_edges = road_edges_on_every_side(1); // BL-1843: fed from a road
         };
         const auto add_wide_unit = [](wide& f, entity_id owner, entity_id tile, int men) {
             const entity_id u = f.w.create_entity();
@@ -2132,8 +2150,8 @@ int main()
             check(not_taken(false), "F13t a goal a merge removed is not taken: the war keeps its reason");
         }
         // (j, j2, j3) A unit that cannot stand fed. The nation's fed ground all holds hostile
-        // stacks, so no march goes there; the unit stands on a road's fading end (a price), and the
-        // push's tile is past every road (a dearer one). It pays only what the march adds, and that
+        // stacks, so no march goes there; the unit stands by a road on a thin shelf (a price;
+        // BL-1843 retired the road's fade), and the push's tile is past every road (a dearer one). It pays only what the march adds, and that
         // is under plain ground's worth; with the fed ground free it has no such credit.
         {
             const auto fading = [&](bool fed_free, bool hostile, int* here_cover, int* there_cover) {
@@ -2144,17 +2162,25 @@ int main()
                 for (int k = 0; k <= 11; ++k)
                     f.w.tiles.at(f.at((col + k) % WW, 0)).road_edges = road_edges_on_every_side(1);
                 const entity_id u = add_wide_unit(f, f.A, f.at((col + 13) % WW, 0), 40);
+                // BL-1843 (LP cost model): the road's cover no longer fades - within 6 of a road a
+                // unit's cover is whole, past it 0. The PRICE between the two now comes from the
+                // shelf (BL-1678: the cover a march is priced at is the lower of the road's and
+                // the share of its rations the shelf last sold it): the unit stands 2 past the
+                // road's end, on fed road ground, its shelf selling it a sixth of its rations
+                // (166, the price the old fade gave it here: what the march adds is unchanged).
+                f.w.units.at(u).food_bought_permille = 166;
                 const entity_id foe = hostile ? f.B : f.C;
                 if (!fed_free)
                     for (int y = 0; y < 3; ++y)
                         for (int x = 0; x < WW; ++x)
-                            if (cover_at(f.w, f.A, f.at(x, y)) >= 667)
+                            if (f.at(x, y) != f.w.units.at(u).position && cover_at(f.w, f.A, f.at(x, y)) >= 667)
                                 (void)add_wide_unit(f, foe, f.at(x, y), 1);
                 (void)declare_hostile(f.w, f.A, foe);
+                const int bought = f.w.units.at(u).food_bought_permille;
                 if (here_cover != nullptr)
-                    *here_cover = cover_at(f.w, f.A, f.w.units.at(u).position);
+                    *here_cover = std::min(cover_at(f.w, f.A, f.w.units.at(u).position), bought);
                 if (there_cover != nullptr)
-                    *there_cover = cover_at(f.w, f.A, f.at(slot, 3));
+                    *there_cover = std::min(cover_at(f.w, f.A, f.at(slot, 3)), bought);
                 score_once(f.w);
                 return std::make_pair(pushing(f), f.w.units.at(u).front != null_entity);
             };
@@ -2162,9 +2188,10 @@ int main()
             const auto stuck = fading(false, true, &here, &there);
             const auto freed = fading(true, true, nullptr, nullptr);
             const auto calm = fading(false, false, nullptr, nullptr);
-            std::printf("  [info] cover where it stands %d, at the push's tile %d\n", here, there);
+            std::printf("  [info] cover where it stands %d, at the push's tile %d (road and shelf, the lower)\n", here, there);
             check(here > 0 && here < 667 && there < here && stuck.first,
-                  "F13j no fed ground a march would take, here != there: it pays only what the march adds, and pushes");
+                  "F13j no fed ground a march would take, here != there (its road whole, its shelf a sixth; the push "
+                  "past every road): it pays only what the march adds, and pushes");
             (void)freed;
             (void)fading(true, true, nullptr, nullptr);
             check(!last_unfed, "F13j2 the same ground with fed ground free: no unit is sent onto the unfed tile (BL-1707)");
@@ -2392,6 +2419,11 @@ int main()
             wide f; recipe_registry rr = reg; wall_world(f, rr);
             f.w.nations.at(f.A).capital_tile = f.at(0, 0);
             add_hub(f, f.at(0, 0));
+            // BL-1843 (LP cost model): fed ground is within 6 of a ROAD, so the capital's road
+            // runs along its row (columns -4..4) to put more than eight fed tiles inside the ring
+            // - and none outside it, the ring's wall standing at +-10.
+            for (int x = -4; x <= 4; ++x)
+                f.w.tiles.at(f.at((x + WW) % WW, 0)).road_edges = road_edges_on_every_side(1);
             const auto mountain = [&](int x, int y) { f.w.tiles.at(f.at((x + WW) % WW, y)).landform = terrain_landform::mountain; };
             for (int x = -10; x <= 10; ++x)
                 mountain(x, 3);
@@ -2500,14 +2532,22 @@ int main()
             if (d < -WW / 2) d += WW;
             const int hub_col = (lx + d / 2 + WW) % WW;
             add_hub(f, f.at(hub_col, 2));
+            // BL-1843 (LP cost model): a unit is fed within 6 of a ROAD, not by a hub's fading
+            // reach, so the road runs along row 2 from the lone slot's column to the second's:
+            // both stand fed, and the slot the member is respaced onto lies past it.
+            for (int k = 0; k <= std::abs(d); ++k)
+                f.w.tiles.at(f.at((lx + (d < 0 ? -k : k) + WW) % WW, 2)).road_edges = road_edges_on_every_side(1);
             const entity_id a = add_wide_unit(f, f.A, lone, 40);
             (void)cmd_assign(f.w, reg, f.A, a, fr.key);
             const entity_id b = add_wide_unit(f, f.A, f.at(hub_col, 0), 40); // the higher id: slot 1 of 2
             const entity_id first = front_hold_slot(f.w, reg, probe, fr, 0, 2);
             const int c_second = cover_at(f.w, f.A, second), c_first = cover_at(f.w, f.A, first);
-            std::printf("  [info] joiner's own slot cover %d, the member respaced onto cover %d\n", c_second, c_first);
+            const int c_lone = cover_at(f.w, f.A, lone);
+            std::printf("  [info] joiner's own slot cover %d, the lone member's %d, the member respaced onto cover %d\n",
+                        c_second, c_lone, c_first);
             score_once(f.w);
-            check(c_second >= 667 && c_first < 667 && f.w.units.at(b).front == null_entity && f.w.units.at(a).front == fr.key,
+            check(c_second >= 667 && c_lone >= 667 && c_first < 667 && f.w.units.at(b).front == null_entity
+                      && f.w.units.at(a).front == fr.key,
                   "F13hh its own slot fed, the member respaced onto priced ground: refused on the sum alone");
         }
         // (ii) No slot at all on a no-reason front: where it stands is priced, and it comes off.
@@ -2626,8 +2666,10 @@ int main()
                 const int slot = (far_column(f) + WW / 2) % WW;
                 const entity_id target = f.at(slot, 3);
                 int hub_col = -1;
+                // BL-1843 (LP cost model): a unit is fed within 6 of a road (the 8-tile draw is
+                // retired), so the road stands just past 6 from the target and within 6 of the stand.
                 for (int k = 1; k < 20 && hub_col < 0; ++k)
-                    if (tile_hex_steps(f.w, target, f.at((slot + k) % WW, 1)) > 8)
+                    if (tile_hex_steps(f.w, target, f.at((slot + k) % WW, 1)) > lp_offroad_draw_steps)
                         hub_col = (slot + k) % WW;
                 add_hub(f, f.at(hub_col, 1));
                 const entity_id stand = f.at((slot + 1) % WW, 2);
@@ -2649,7 +2691,7 @@ int main()
             bool v1 = false, v2 = false, v3 = false;
             const bool whole = fed_stand(1000, 1000, v1), rationed = fed_stand(0, 1000, v2);
             const bool sized = fed_stand(1000, 850, v3);
-            check(v1 && v2 && whole == rationed, "F13kk the same force and cover, the pool whole or exhausted: the same decision");
+            check(v1 && v2 && whole == rationed, "F13kk the same force and cover, its supply bill paid whole or not at all (share 1000 or 0): the same decision");
             bool vw = false, vs = false;
             (void)fed_stand(1000, 1000, vw);
             const bool unfed_whole = last_unfed;

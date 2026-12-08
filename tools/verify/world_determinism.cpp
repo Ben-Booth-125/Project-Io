@@ -40,6 +40,7 @@
 // rows still build bare worlds; the prehistory-ON rows (R3) build with scripts/works.lua.
 
 #include "world/components.hpp"
+#include "world/corp_ai.hpp"     // BL-1673: industry_startup_enabled (--startups)
 #include "world/era_minus_one.hpp" // BL-754: the per-pass clock rides the fixture
 #include "world/hard_coded_world.hpp"
 #include "harness_params.hpp"
@@ -200,8 +201,17 @@ world timed_world(const world_params& p, generation_report* rep, const char* wha
 
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
+    // BL-1673 (industry startups, Ben 2026-11-16: "build behind a switch and measure"): --startups
+    // turns the startup candidate on for the whole run, so its digests can be read against the
+    // default (off). A measurement flag only; the ctest invocation passes nothing.
+    for (int i = 1; i < argc; ++i)
+        if (std::string(argv[i]) == "--startups")
+        {
+            industry_startup_enabled() = true;
+            std::printf("BL-1673: industry startups ON for this run\n");
+        }
     lua_state lua;
     lua.load("scripts/works.lua");
     g_works.load_from_lua(lua);

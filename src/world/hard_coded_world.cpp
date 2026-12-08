@@ -19,6 +19,7 @@
 #include "sim_terrain_build.hpp" // build_sim_terrain for the sim's terrain view
 #include "law.hpp" // BL-343: seed_prototype_laws
 #include "market_fold.hpp"      // BL-1125: markets can die
+#include "market_found.hpp"     // BL-1841: the carve pricing and the capital premium, shared
 #include "history_pattern_detectors.hpp"  // BL-1286: the pattern tags on the report
 #include "nation_generation.hpp"
 #include "orbital_system.hpp"
@@ -3215,6 +3216,22 @@ void run_tail(generation_cursor& c)
             .body       = kepler,
             .base_price = gen_cfg.kepler_base_price,
         };
+        // BL-1841 (markets found and close): HOW THE CARVE PRICES, RECORDED, so a
+        // market opened after it (a major's capital market at the finish, a
+        // found_market in play) is priced the same way. world_gen.lua is not held in
+        // play; the world carries what it needs (market_carve_pricing, saved v112).
+        {
+            market_carve_pricing& cp = w.carve_pricing;
+            cp = market_carve_pricing{};
+            cp.body                  = kepler;
+            cp.base_price            = gen_cfg.kepler_base_price;
+            cp.endemic_source_price  = gen_cfg.endemic.source_price;
+            cp.endemic_distance_gain = gen_cfg.endemic.distance_gain;
+            for (const endemic_good& e : kepler_pl.endemics)
+                cp.endemics.push_back(static_cast<uint8_t>(e.good));
+            std::sort(cp.endemics.begin(), cp.endemics.end());
+            cp.endemics.erase(std::unique(cp.endemics.begin(), cp.endemics.end()), cp.endemics.end());
+        }
 
         // Per-nation tradeable-resource concentration = mean raw-deposit richness
         // per owned tile over the tradeable subset. Classified against the
@@ -3546,8 +3563,9 @@ void run_tail(generation_cursor& c)
         // On the whole home-body set — the capital shells and the carve, after
         // the junction rule has lowered every gate it lowers — so the rule
         // removes from the set the emergence produced, never from a part.
-        // A folded market's catchment, inventory and pools pass to its
-        // absorber (market_fold.hpp).
+        // A folded market's inventory passes to its absorber; its centre pulls
+        // nothing after, so its tiles join the nearest standing markets (Ben,
+        // 2026-12-07; market_fold.hpp).
         //
         // 1. TWINS FOLD. A market centred on the same tile as a lower-id one
         //    folds into it: two centres whose best site is the same tile have
@@ -3656,7 +3674,6 @@ void run_tail(generation_cursor& c)
             const float source_price   = gen_cfg.endemic.source_price;  ///< Cheap where it grows.
             const float distance_gain  = gen_cfg.endemic.distance_gain; ///< Multiplier across the globe.
             constexpr int   gw = home_grid_width, gh = home_grid_height;
-            const float half_diag = std::sqrt(static_cast<float>((gw / 2) * (gw / 2) + gh * gh));
 
             for (const endemic_good& e : kepler_pl.endemics)
             {
@@ -3679,23 +3696,13 @@ void run_tail(generation_cursor& c)
 
                     // An unanchored market has no location, so it prices at the
                     // midpoint rather than pretending to a distance it does not have.
-                    float norm = 0.5f;
+                    // BL-1841: the arithmetic is shared with every market opened after
+                    // the carve (market_found.hpp), so the two can never drift apart.
                     const auto tit = w.tiles.find(mc.centre_tile);
-                    if (tit != w.tiles.end())
-                    {
-                        float best = half_diag;
-                        for (const auto& [sx, sy] : sources)
-                        {
-                            int dc = std::abs(tit->second.grid_x - sx);
-                            if (dc > gw / 2) dc = gw - dc; // the surface wraps
-                            const int dr = std::abs(tit->second.grid_y - sy);
-                            const float d = std::sqrt(static_cast<float>(dc * dc + dr * dr));
-                            best = std::min(best, d);
-                        }
-                        norm = std::min(1.0f, best / half_diag);
-                    }
-
-                    mc.base_price[ri] = source_price * (1.0f + distance_gain * norm);
+                    const bool anchored = tit != w.tiles.end();
+                    mc.base_price[ri] = carve_endemic_base_price(
+                        source_price, distance_gain, gw, gh, sources, anchored,
+                        anchored ? tit->second.grid_x : 0, anchored ? tit->second.grid_y : 0);
                     mc.price[ri]      = mc.base_price[ri];
                 }
             }
@@ -3723,7 +3730,8 @@ void run_tail(generation_cursor& c)
     // ceiling (10x), so a capital's steel can still be undercut by a haul from
     // a carve market.
     {
-        constexpr float kCapitalMarketPricePremium = 1.25f; // authored, tunable (NR-916)
+        // BL-1841: the constant is shared with a major's capital market (market_found.hpp).
+        constexpr float kCapitalMarketPricePremium = k_capital_market_price_premium; // authored, tunable (NR-916)
         for (const entity_id sid : capital_market_shells)
         {
             const auto sit = w.markets.find(sid);

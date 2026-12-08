@@ -1,5 +1,19 @@
 # REFINED — active worklist
 
+## Sprint 76 (the distributed economy, v0.5.0) — opened 2026-12-06
+
+Ben, 2026-12-06: close sprint 75, build the distributed economy in the same session, on
+claude/sprint-75-economy-126487. Calls ruled the same day (LOGISTICS.md; NR-1352 open). Requirements: sprint-76-economy.
+
+- [ ] BL-1841 T1: a major's capital always holds a market on its own tile; twin and gravity folds never fold or absorb it.
+- [ ] BL-1841 T2: found_market verb - a Town+ centre on the actor's own ground with no market; materials off the shelves; priced as a carve market.
+- [ ] BL-1841 T3: close_market verb - own markets only, never a major's capital; stock lost, trades to/from cancelled, tiles re-route to the nearest markets; a refusal mutates nothing.
+- [ ] BL-1841 T4: founded and closed markets round-trip the save.
+- [ ] BL-1841 T5: ACTIONS.json entries; the market ledger's Found and Close controls; live click.
+- [ ] BL-1841 T6: measured before/after - market_viability, opening_parity, world_determinism.
+- [ ] BL-1845 (seeding bridges islands): a port bridges an unconnectable island; lp_pool_harness M passes all 16 seeds.
+- HELD: BL-1842 (road to centre) after BL-1841; BL-1843 (LP cost model) after BL-1842, NR-1352 open.
+
 ## BL-1773 (war stations) — opened 2026-11-28
 
 Ben, 2026-11-28: the AI builds truck stations in wartime, so pushes into taken ground stay fed.

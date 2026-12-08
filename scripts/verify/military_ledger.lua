@@ -30,8 +30,11 @@ verify.set_overlay("none")
 verify.mouse(-1, -1)
 verify.frames(3)
 
-local function fail(msg) print("military_ledger: FAIL " .. msg) end
-local function ok(msg)   print("military_ledger: PASS " .. msg) end
+-- A FAIL counts (BL-1833): it goes through verify.expect, so the run's failure total
+-- and its exit code carry it. A fail that only printed let section 4 report "no live
+-- Raise press" for weeks under a run that read 0 failures.
+local function fail(msg) verify.expect(false, "military_ledger: " .. msg) end
+local function ok(msg)   verify.expect(true, "military_ledger: " .. msg) end
 
 local function open_panel() return verify.pointer_target().open_panel end
 
@@ -198,36 +201,69 @@ if land_pool then
 end
 
 -- 4. A Raise press through the real control. Lend and stock as the fixtures do,
---    then press the first live row; repay after.
+--    then press a live row; repay after.
+--
+--    The loan is lent against a FLOOR of treasury ROOM, not a flat sum (BL-1833):
+--    a Raise is gated on the purse room (purse_room_of: the treasury less what the
+--    nation has committed), and measured 2026-12-06 a flat +5000 on top of the
+--    fixture's base left every row "The treasury cannot cover it." - the room the
+--    gate reads stayed under one ~Cr 500 hire. So read the room the gate reads
+--    (rail_state's uncommitted treasury, the same rule) and lend what lifts it to
+--    the floor; the repayment below subtracts exactly what was lent.
+local ROOM_FLOOR = 5000.0
+local room0 = verify.rail_state().treasury
 local LOAN = 5000.0
 verify.set_balance(verify.player_balance() + LOAN)
+local room1 = verify.rail_state().treasury
+if room1 < ROOM_FLOOR then
+    local top = ROOM_FLOOR - room1
+    verify.set_balance(verify.player_balance() + top)
+    LOAN = LOAN + top
+end
+print(string.format("military_ledger: treasury room %.0f -> %.0f after a loan of %.0f",
+                    room0, verify.rail_state().treasury, LOAN))
 verify.grant_stock("iron_ore", 50)
 verify.grant_stock("agricultural_produce", 50)
 verify.grant_stock("coal", 50)
+-- AND THE KIT. The modern rows the Land tab draws are raised on their class's design
+-- kit, bought off the home shelf, and measured 2026-12-06 that shelf held none: every
+-- row read "Short of Small Arms / Armoured Vehicles / Artillery Pieces (0 of n)".
+-- The axis goods above are what the older rows wanted; the kit is what these do.
+verify.grant_stock("small_arms", 10)
+verify.grant_stock("armoured_vehicles", 10)
+verify.grant_stock("artillery_pieces", 10)
 verify.frames(2)
 led = verify.military_ledger()
--- The pools open empty (bases make recruits once a quarter): a fieldable row's Raise
--- is then off with the seam's words, and they quote the header's own held figure.
+for _, r in ipairs(led.raises) do
+    print(string.format("  row %2d %-22s %s price %.0f needs %d recruits %s", r.row, r.name,
+                        r.enabled and "LIVE " or "off  ", r.price, r.recruits, r.reason))
+end
+-- A HIRE SPENDS ITS MEN: its class's establishment (BL-1748; 1000 for a rifle unit,
+-- 200 for a tank unit). A fieldable row the pool cannot fill has its Raise off with
+-- the seam's words, and they quote the row's need and the header's own held figure.
 local held = verify.header_recruits().land.held
 local quoted = nil
 for _, r in ipairs(led.raises) do
     if r.fieldable and r.reason:find("recruits; the pool holds", 1, true) then quoted = r; break end
 end
-if held < 50 then
-    if quoted and quoted.reason:find("the pool holds " .. held .. ".", 1, true) then
-        ok("a Raise short of recruits quotes the header's held figure (" .. quoted.reason .. ")") else
-        fail("no Raise reason quotes the header's held " .. held ..
-             (quoted and (": '" .. quoted.reason .. "'") or "")) end
-    -- Stage the recruits one hire spends (verify-only), and the header follows.
-    verify.grant_recruits("land", 50 - held)
+if quoted then
+    if quoted.reason:find("Needs " .. quoted.recruits .. " recruits; the pool holds " .. held .. ".", 1, true) then
+        ok("a Raise short of recruits quotes its need and the header's held figure (" .. quoted.reason .. ")") else
+        fail("the short Raise does not quote need " .. quoted.recruits .. " and the header's held " .. held ..
+             ": '" .. quoted.reason .. "'") end
+    -- Stage the recruits that row's hire spends (verify-only), and the header follows.
+    verify.grant_recruits("land", quoted.recruits - held)
     verify.frames(2)
     led = verify.military_ledger()
     check_pool("land")
+else
+    print("military_ledger: the land pool (" .. held .. ") covers every fieldable row; no shortfall to quote")
 end
 held = verify.header_recruits().land.held
+-- The row to press: the short row just staged for, else the first live row.
 local target = nil
 for _, r in ipairs(led.raises) do
-    if r.enabled then target = r; break end
+    if r.enabled and (quoted == nil or r.row == quoted.row) then target = r; break end
 end
 if target then
     local units_before = 0
@@ -242,13 +278,28 @@ if target then
                         target.name, led.message, units_before, units_after, led.queue_rows))
     if led.message ~= "" then ok("the Raise press reached the hire seam") else
         fail("the Raise press produced no answer") end
-    -- The hire spent its men: the header drops by 50 and still reads the world.
+    -- The hire spent its men: the header drops by the row's need and still reads the world.
     local after = check_pool("land")
     if led.message ~= "Unit mustering." then
         fail("the Raise was refused ('" .. led.message .. "'), so no recruits were spent")
-    elseif after and after.held == held - 50 then ok("the hire spent 50 recruits off the header's pool") else
-        fail("the header's land pool did not drop by 50 after the hire (" .. held .. " -> " ..
+    elseif after and after.held == held - target.recruits then
+        ok("the hire spent its " .. target.recruits .. " recruits off the header's pool") else
+        fail("the header's land pool did not drop by " .. target.recruits .. " after the hire (" .. held .. " -> " ..
              tostring(after and after.held) .. ")") end
+    -- The spent pool can no longer fill that row again: its Raise is off with the
+    -- seam's words, quoting the row's need and the header's held figure. (Checked here
+    -- when the pool opened deep enough that no row was short before the press.)
+    if quoted == nil and after and after.held < target.recruits then
+        verify.frames(2)
+        led = verify.military_ledger()
+        local again = nil
+        for _, r in ipairs(led.raises) do if r.row == target.row then again = r end end
+        local want = "Needs " .. target.recruits .. " recruits; the pool holds " .. after.held .. "."
+        if again and not again.enabled and again.reason == want then
+            ok("the spent pool turns the row's Raise off, quoting '" .. want .. "'") else
+            fail("after the hire the row should read '" .. want .. "', it reads '" ..
+                 tostring(again and again.reason) .. "'") end
+    end
     verify.capture("military_ledger_raise")
 else
     fail("no live Raise press even with the loan")

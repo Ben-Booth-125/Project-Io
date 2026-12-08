@@ -56,7 +56,9 @@ before any other building (`NATIONS.md` § What a nation owns).
 (under one credit) still runs the nation's buildings that pay for themselves, so its income can
 restart. A building earns when what it makes, at its own staffing and at its market's posted
 prices, is worth more than its running bill — the bill the funding gate reads for it: maintenance,
-wages, a full run's inputs and its upkeep goods, at the same posted prices. Of the buildings the
+wages, a full run's inputs and its upkeep goods, at the same posted prices, and its Logistic Point
+haul bill at a full run (`LOGISTICS.md` § The bill). The gate funds a building with its haul bill or
+not at all, so the one rule decides who runs. Of the buildings the
 empty treasury would idle, the earners are taken cheapest bill first (ties by building id), and
 each is admitted while the admitted set's summed bill stays within its summed earnings. Everything
 else idles as before. It is the money loop, so it holds for every nation, the player's included.

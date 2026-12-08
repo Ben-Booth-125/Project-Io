@@ -1281,7 +1281,10 @@ economy = {
         -- production (NR-917). There is no second rate to author: one point admits one
         -- unit of goods, as a shipment's cargo does (LOGISTICS.md settled rule 3).
         --
-        -- PRICE. active_lp_credit_per_unit_distance is argued against
+        -- RETIRED BY BL-1843 (LP cost model): a unit's supplies now pay the haul BILL
+        -- (bill_unit_supplies; LOGISTICS.md § A unit pays its haul from the nearest road), and
+        -- nothing reads this rate. It stays parsed until the registry header drops it (owed).
+        -- PRICE (historical). active_lp_credit_per_unit_distance is argued against
         -- logistics.base_cost_per_unit_distance.land (0.02, below) rather
         -- than guessed - same "credits per unit-distance" shape the convoy
         -- layer already prices with, doubled to 0.04 for an army's escort and
@@ -1802,17 +1805,18 @@ economy = {
     },
 
     -- BL-617 (population migration; docs/economy/POPULATION.md § Migration).
-    -- A deterministic per-tick flow moves heads from low- toward high-
-    -- attractiveness centres on each body, stance-gated between nations,
-    -- carrying qualification (brain drain). First-cut-then-tune (NR-600):
+    -- A deterministic monthly flow moves heads from low- toward high-
+    -- attractiveness centres of ONE nation on each body (BL-1840, Ben
+    -- 2026-12-06: no flow between nations, none from or to a stateless
+    -- centre, each donor carrying its share of a head). First-cut-then-tune (NR-600):
     -- the shape is the design, every number here is a dial. The loader
     -- REJECTS out-of-range values (permille outside [0,1000], wage_weight
     -- non-finite/negative, selectivity below 1) rather than clamping.
     migration = {
-        rate_permille         = 3.333333, -- share of a below-mean centre's heads seeking to move per tick (month; a quarter 10)
-        neutral_gate_permille = 250,  -- throttle between NEUTRAL nations (friendly 1000, hostile 0)
+        rate_permille         = 3.333333, -- share of a below-mean centre's heads seeking to move per month, the fraction of a head carried
+        neutral_gate_permille = 250,  -- UNREAD since BL-1840 (no flow crosses a border); kept for the loader
         wage_weight           = 0.06, -- credits -> attractiveness on the clearing-wage signal
-        qualified_selectivity = 1.5,  -- movers skew qualified: migrants carry min(1, origin_q x this)
+        qualified_selectivity = 1.5,  -- UNREAD since BL-1840 (qualification never moves); kept for the loader
     },
 
     -- BL-340/BL-365: background-industrial demand for the mid-chain processing
@@ -2383,6 +2387,14 @@ economy = {
 -- A short coastal hop still loses to a road; a long crossing wins. The BL-148
 -- city discount on a land leg (up to 50%) can take a highway below the sea rate
 -- again (0.0040): a road through cities is the one land haul sea never beats.
+--
+-- BL-1843 (LP cost model; LOGISTICS.md § Logistic Points): a SAME-BODY trade no
+-- longer PAYS these rates, the port and station handling or the node discount -
+-- it pays the Logistic Point bill. They still choose a convoy's legs and ports
+-- (the router) and price the space lane. The bill's own constants - loading
+-- 0.02, rate 0.01 per unit of effective distance, the port cut +400% and every
+-- good's haul weight (RESOURCES.md § Haul weight) - are calibrated, BL-1843, and
+-- live in src/world/lp_bill.{hpp,cpp} until the registry reads them from here.
 logistics = {
     base_cost_per_unit_distance = {
         land  = 0.006667,

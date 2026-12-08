@@ -1830,6 +1830,31 @@ struct folded_market
     }
 };
 
+/// BL-1841 (markets found and close) — HOW GENERATION PRICED ITS CARVE MARKETS,
+/// kept so a market opened later (a major's capital market at the finish, a
+/// `found_market` in play) is priced exactly as the carve priced its own
+/// (MARKETS.md § Market centres and seeding): the template base price for
+/// every good, and each endemic good by distance from where it grows,
+/// `source_price x (1 + distance_gain x norm)`. The inputs live in
+/// world_gen.lua, which play does not hold, so generation records them here.
+/// `body` null: nothing recorded (a fixture with no carve, a pre-v112 stream),
+/// and nothing can be priced like a carve market. SERIALISED (v112).
+struct market_carve_pricing
+{
+    entity_id body = null_entity;                    ///< The body the carve ran on (the home body).
+    std::array<float, resource_count> base_price{};  ///< Template base price per resource (0 = unpriced).
+    std::vector<uint8_t>  endemics;                ///< Endemic goods (resource ids), ascending, distinct.
+    float endemic_source_price  = 0.0f;              ///< Price at the source tile.
+    float endemic_distance_gain = 0.0f;              ///< Multiplier across the globe (half-diagonal = 1).
+
+    bool operator==(const market_carve_pricing& o) const
+    {
+        return body == o.body && base_price == o.base_price && endemics == o.endemics
+            && endemic_source_price == o.endemic_source_price
+            && endemic_distance_gain == o.endemic_distance_gain;
+    }
+};
+
 /// BL-1125 — a body's catchment raster: the market every tile routes to, in
 /// raster order (grid_y * grid_width + grid_x). A DERIVED CACHE behind
 /// `market_for_tile`, never saved: a pure function of the body's standing
@@ -2003,6 +2028,14 @@ struct population_centre_component
     /// (world_save_version 82, a trailing section, only where non-zero); an older
     /// stream loads every carry at 0.
     float growth_carry = 0.0f;
+
+    /// BL-1840 (migration own nation monthly; Ben, 2026-12-06; POPULATION.md § Migration):
+    /// the share of one head (a thousand people) this centre's emigrant pool has accrued
+    /// and not yet sent, in billionths, always in [0, 1e9). Migration runs every month and
+    /// a small centre's month is under one head, so the fraction is carried rather than
+    /// floored away. Saved (world_save_version 111, a trailing section, only where
+    /// non-zero) and hashed only where non-zero; an older stream loads every carry at 0.
+    uint32_t migration_carry_ppb = 0;
 };
 
 /// Deployable unit stub. Faction AI and transport are deferred; the combat

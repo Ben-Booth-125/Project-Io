@@ -1,6 +1,21 @@
 #pragma once
 
 // ---------------------------------------------------------------------------
+// BL-1843 (LP cost model; LOGISTICS.md § Logistic Points, Ben 2026-12-06): LOGISTIC
+// POINTS ARE A COST, NOT A CAPACITY. The pool below NO LONGER GATES PRODUCTION nor caps a
+// trade's cargo: the economy step bills each producing building in credits (lp_bill.hpp)
+// and writes that reading over `lp_tick::buildings` and `fraction` (need = the planned
+// bill, granted = what was charged, coverage = 1 with a haul route, fraction = 1 paid /
+// 0 idled); a same-body trade pays the bill as its haul (`price_trade_leg`). What still
+// reads the pool, for the follow-on lanes to move: a UNIT's supply claims and their share
+// (the army lane: the 6-tile rule and the unit's haul bill), the Logistics and Throughput
+// lenses (`lp_route_flow`, `lp_points_reaching`, `lp_coverage_at`), generation's
+// garrison chain (`seed_logistics_sources` step 1b) and the chain plan (`lp_plan_chain`),
+// the rival scorer's chain sourcing (corp_ai.cpp), and the tile card's pool lines. The
+// text below describes the pool as it still runs for those readers.
+// ---------------------------------------------------------------------------
+//
+// ---------------------------------------------------------------------------
 // Logistic Points — ONE POOL PER NATION (BL-1309; LOGISTICS.md § Logistic
 // Points, "One pool, made by buildings, consumed by production", Ben 2026-10-14)
 // ---------------------------------------------------------------------------
@@ -209,42 +224,55 @@ struct lp_source_row
     bool       connected = true;
 };
 
-/// One unit's supply request, handed IN by the economy step (BL-1445,
-/// `collect_supply_claims`), which owns what a unit's supplies are. Served in the
-/// order given (ascending unit id).
+/// One unit's supplies, handed IN by the economy step (BL-1445, `collect_supply_claims`),
+/// which owns what a unit's supplies are. BL-1843 (LP cost model; LOGISTICS.md § A unit
+/// pays its haul from the nearest road): no pool serves it any more - the claim is BILLED
+/// (`bill_unit_supplies`, economy_system.hpp) at quantity x haul weight, in the order
+/// given (ascending unit id), from its nation's treasury. A transient, never saved.
 struct lp_supply_claim
 {
     entity_id unit   = null_entity;
-    entity_id nation = null_entity; ///< the unit's own nation, whose pool serves it; null = no pool
-    entity_id tile   = null_entity; ///< the tile it stands on; the request is PAID at `unit_supply_draw_tile` of it (BL-1456)
-    float     need   = 0.0f;        ///< the quantity of its supplies this quarter
+    entity_id nation = null_entity; ///< the unit's own nation, whose treasury pays; null = none pays
+    entity_id tile   = null_entity; ///< the tile it stands on; hauled to from `unit_supply_draw_tile` of it
+    float     need   = 0.0f;        ///< the quantity of its supplies this tick
     /// BL-1463 (MILITARY.md § Recruits): the recruits the unit plans to refill this
-    /// quarter, and what each costs. `need` INCLUDES recruits x lp_per_recruit. The
-    /// refill is granted in WHOLE recruits: the unit receives floor(recruits x share /
-    /// 1000), and the grant is trimmed so the pool pays only for those
+    /// tick, and the quantity each carries. `need` INCLUDES recruits x lp_per_recruit.
+    /// The refill is granted in WHOLE recruits: the unit receives floor(recruits x share
+    /// / 1000), and the bill is trimmed so the treasury pays only for those
     /// (`lp_supply_row::recruits_delivered`).
     int       recruits       = 0;
     float     lp_per_recruit = 0.0f;
+    /// BL-1843: the HAUL WEIGHT of the supplies (each good's quantity x `lp_haul_weight`,
+    /// recruits included) - the bill's base - and each recruit's share of it.
+    float     weight             = 0.0f;
+    float     weight_per_recruit = 0.0f;
+    /// BL-1843 (MILITARY.md § Land: "each with his equipment"): what ONE recruit's goods
+    /// cost at the highest price his nation's shelves post. The bill grants a recruit only
+    /// when the purse covers his haul AND this, holding this back for the buy after it,
+    /// so it never charges the haul of a man whose kit cannot then be bought.
+    float     kit_cost_per_recruit = 0.0f;
 };
 
-/// One unit's answer.
+/// One unit's answer. BL-1843 (LP cost model): a BILL row, `bill_unit_supplies`.
 struct lp_supply_row
 {
     entity_id unit    = null_entity;
     entity_id nation  = null_entity;
     entity_id tile    = null_entity;
-    float     need    = 0.0f;
-    float     cover   = 0.0f; ///< the tile's routed cover from the nation's sources, [0,1]
-    float     granted = 0.0f; ///< <= need x cover, and what the pool had left
-    /// BL-1456 (Ben, 2026-10-29; LOGISTICS.md § A unit draws off the road): the tile the
-    /// request was PAID at - the unit's own tile when its network reaches it, else the
-    /// closest tile of its network within `lp_offroad_draw_steps` steps over crossable
-    /// land (`unit_supply_draw_tile`), else null (past its roads: share 0). `cover` is
-    /// this tile's. Recomputed every resolve, never saved.
+    float     need    = 0.0f; ///< BL-1843: the supply bill, credits (quantity x haul weight x the route's rate)
+    float     cover   = 0.0f; ///< BL-1843: 1 with a haul route (a road of its network within reach), else 0
+    float     granted = 0.0f; ///< BL-1843: the credits the treasury paid, <= need
+    /// BL-1456 / BL-1843 (LOGISTICS.md § A unit pays its haul from the nearest road): the
+    /// ROAD TILE the haul reaches - the unit's own tile when it is a road of its nation's
+    /// network (owned or occupied), else the closest such tile within
+    /// `lp_offroad_draw_steps` (6) steps over crossable land (`unit_supply_draw_tile`),
+    /// else null (past its roads: share 0). Recomputed every tick.
     entity_id paid_tile  = null_entity;
     /// Steps from the unit's tile to `paid_tile` (0 on the network); -1 with no paid tile.
     int       draw_steps = -1;
-    /// granted / need in integer per-mille (truncated); 1000 for a request of zero.
+    /// granted / need in integer per-mille (truncated); 1000 for a bill of zero, 0 past
+    /// its roads or with no haul route. An unpaid bill is a SHORTAGE: the share the
+    /// treasury could not pay is the share the stocks are not refilled.
     /// The share `run_nation_garrison_upkeep` folds into the one decay rule.
     int       share_permille = 1000;
     /// BL-1463: the whole recruits this request's refill delivers - floor(recruits x
@@ -362,12 +390,10 @@ std::unordered_map<entity_id, float> lp_distance_field(world& w, entity_id body,
 
 /// Resolve this tick's pools, claims and grants. Pure; mutates only caches.
 ///
-/// @param supplies BL-1445: the units' supply requests, in the order they are to be
-///        served (ascending unit id). Each is routed on its tile and served need x
-///        cover while its nation's pool lasts, before any producer claims, so
-///        production sees `pool - supply_granted`. Empty (the default) is a tick with
-///        no unit, and leaves every grant exactly as it was before supply joined.
-lp_tick resolve_logistic_points(world& w, const std::vector<lp_supply_claim>& supplies = {});
+/// BL-1843 (LP cost model): a unit's supply no longer claims on the pool - its supplies
+/// pay a bill (`bill_unit_supplies`, economy_system.hpp), which fills `supplies` and
+/// `supply_share` after this resolve. Here they stay empty.
+lp_tick resolve_logistic_points(world& w);
 
 /// One running source as routing reads it (BL-1356).
 struct lp_source_ref
@@ -428,14 +454,22 @@ struct lp_route
 lp_route lp_route_to(world& w, lp_reach_memo& memo, entity_id nation, entity_id body,
                      entity_id tile);
 
-/// BL-1456 (Ben, 2026-10-29; LOGISTICS.md § A unit draws off the road, up to 8 tiles from
-/// it): how far a unit may stand from its network and still draw its supply.
-inline constexpr int lp_offroad_draw_steps = 8;
+/// BL-1843 (Ben, 2026-12-06; LOGISTICS.md § A unit pays its haul from the nearest road):
+/// "A unit may stand up to 6 tiles from a road of its nation's network; beyond that it
+/// suffers supply shortages. The 6 replaces the 8-tile off-road draw." Ruled. The one
+/// constant (`k_unit_draw_reach_tiles` is this).
+inline constexpr int lp_offroad_draw_steps = 6;
 
-/// WHERE A UNIT'S SUPPLY IS PAID (BL-1456). @p unit_tile itself when @p nation's network
-/// reaches it (`lp_route_to`'s `reached`: a connected source of the nation reaches the
-/// tile - the resolver's one test of "on the network"); else the CLOSEST tile the network
-/// reaches within @p max_steps steps of it over crossable land - a breadth-first walk
+/// BL-1843: is @p tile a ROAD OF @p nation's NETWORK, for a unit's haul - a tile @p nation
+/// holds (`world::tile_controller`: its own, or ground it occupies - "occupied ground is the
+/// occupier's road", Ben 2026-11-28) carrying a road edge, or a standing open port
+/// (`body_active_port_tiles`: "a port it occupies serves it as its own"). Pure but for the
+/// port cache.
+bool lp_unit_road_tile(world& w, entity_id nation, entity_id tile);
+
+/// WHERE A UNIT'S SUPPLY IS HAULED TO (BL-1456, re-ruled by BL-1843). @p unit_tile itself
+/// when it is a road of @p nation's network (`lp_unit_road_tile`); else the CLOSEST such
+/// road tile within @p max_steps steps of it over crossable land - a breadth-first walk
 /// across the four cost-walk sides (`road_side_is_crossable`, the walk a retreat and every
 /// cost walk takes), entering only land tiles, so a water gap is no step - ties to the
 /// lowest tile id. null_entity when none is in bound: the unit is past its roads and
@@ -579,82 +613,102 @@ std::unordered_map<entity_id, lp_flow> lp_route_flow(world& w, lp_reach_memo& me
 bool lp_share_rule_valid(const std::array<float, lp_class_count>& share);
 
 // ---------------------------------------------------------------------------
-// Generation: seed sources so the 1960 world produces (BL-1309)
+// Generation: the opening's logistics, laid FOR THE BILL (BL-1843; LOGISTICS.md § What
+// generation must provide)
 // ---------------------------------------------------------------------------
+// Logistic Points are a credit bill, so the seeding no longer lays a pool's chain out from
+// the capital to cover every consumer, and no longer stacks hubs against a pool shortfall
+// (`stack_logistics_hubs` is retired). It lays, in order:
+//   0. EVERY CAPITAL HOLDS ITS DEPOT - the capital's free source (state_industry.hpp
+//      `capital_free_source`). A major's capital holds its market centre, so the haul of its
+//      market converges on the road tiles that depot covers.
+//   1. A HAUL ROUTE FOR EVERY CONSUMER (NR-1349, "No consumer is stranded by geography"):
+//      an offshore rig with no port of its own in reach gets one; a building whose cheapest
+//      route to its market centre still crosses water on foot gets a PORT PAIR - one on its
+//      own ground's shore, one on the shore of the ground holding its centre, nearest by
+//      sea, each roaded into its network - so the haul goes by sea. The seeding's own count
+//      of consumers left with no haul route (`stranded`) must be zero.
+//   1b. THE ARMIES' POOL DRAW (BL-1452, kept for the unit draw, which still reads the pool:
+//      the army lane's to retire) - the hub chain toward each garrison post.
+//   2. DEPOTS WHERE THEY PAY FOR THEMSELVES IN BILL: per nation, greedily, the depots that
+//      complete the cover of one consumer's road legs (a route's cut is its weakest road
+//      tile's, so a depot short of a whole leg cuts nothing) - the set whose cut to the
+//      nation's whole nominal bill most exceeds the depots' own running bound - while one
+//      cuts more than it costs. Needs the registry (the weights and the depot's price):
+//      without one, none is laid.
 struct lp_seed_report
 {
     int nations          = 0;
-    int hubs_placed      = 0;
-    int consumers        = 0;
-    int nobodys_ground   = 0; ///< consumers on no nation's ground (no pool, produce nothing)
-    int fully_covered    = 0; ///< after seeding: coverage 1
-    int partly_covered   = 0;
-    int uncovered        = 0;
-    float need_total     = 0.0f;
-    float pool_total     = 0.0f;
-    float granted_total  = 0.0f;
-    int   sources_by_net[lp_network_count] = {0, 0, 0};
+    int hubs_placed      = 0; ///< every inland hub (depot) the seeding stood, for any reason
+    /// THE READING (`lp_seed_read`), on the world as it stands when it was taken.
+    int consumers        = 0; ///< producing buildings
+    int nobodys_ground   = 0; ///< of them, on no nation's ground (billed to no nation's road)
+    int routed           = 0; ///< of the rest, with a haul route to their market centre
+    int no_route         = 0; ///< ...with none: the bill idles them (rig with no port, no centre)
+    int wading           = 0; ///< routed, but the cheapest route crosses water on foot
+    int cut_routes       = 0; ///< routed, every road leg under a depot's cut
+    float bill_total     = 0.0f; ///< credits a tick at nominal runs (with the registry only)
+    int   sources_by_net[lp_network_count] = {0, 0, 0}; ///< running depots, stations, ports
     /// Sources standing but idled by the state funding gate at the first tick
     /// (a state hub, station or port its treasury cannot fund): not counted in
-    /// `sources_by_net`, and reaching nobody. Filled by `lp_seed_read_at_gate`.
+    /// `sources_by_net`, and cutting nobody's bill. Filled by `lp_seed_read_at_gate`.
     int   gate_idled_sources = 0;
-    /// BL-1356: consumers no hub could be placed for - the centre does not reach
-    /// them at full strength, and a hub on their own tile would not reach the centre
-    /// (Ben's rule B), so it would deliver nothing. Left uncovered, counted here.
-    int   unconnectable = 0;
-    /// Of those, the ones on ground CUT OFF from their capital: no path of the nation's
-    /// own dry tiles joins them (an island, or a holding beyond water or a neighbour).
-    /// A road hub's chain cannot cross that, whatever its reach.
-    int   unconnectable_cut_off = 0;
-    /// BL-1367: the building ids counted in `unconnectable`, ascending - so the coverage
-    /// census checks each uncovered consumer against the seeding's own reason, not a count.
-    std::vector<entity_id> unconnectable_ids;
-    /// BL-1452 (LOGISTICS.md § Where generation puts the sources, Ben 2026-10-29: logistics
-    /// serves the armies from generation): the garrison posts the seeding counted as
-    /// requests, the ones whose ground its sources had to be laid toward, and the ones
-    /// still past the draw after it.
-    int garrison_posts        = 0;
-    int garrison_posts_served = 0; ///< not within the draw before the seeding laid toward them
-    int garrison_posts_short  = 0; ///< still past the draw afterwards
-    /// BL-1356: ports laid to bridge ground cut off from its capital by water, and the
-    /// islands so bridged (a home port, where none was connected, plus an island port).
-    int   ports_placed    = 0;
-    int   islands_bridged = 0;
-    /// The port link (Ben, 2026-10-25): road crossings laid to join each link's ports to
-    /// the network on their own coasts, and a linked island's stray fragments to its port.
-    int   link_crossings  = 0;
+    /// THE SEEDING'S OWN COUNT (NR-1349): consumers on a nation's ground the seeding left
+    /// with NO haul route - zero is the contract - ascending ids; and those still wading.
+    int   stranded = 0;
+    std::vector<entity_id> stranded_ids;
+    int   stranded_wading = 0;
+    /// Step 1: ports laid (rig ports and bridge ports both, and the garrison chain's), the
+    /// rig ports alone, and the islands a port pair bridged.
+    int   ports_placed     = 0;
+    int   rig_ports_placed = 0;
+    int   islands_bridged  = 0;
+    /// BL-1845: of `islands_bridged`, stepping stones (the garrison chain's bridge only).
+    int   islands_hopped   = 0;
+    /// Road crossings laid to join each port the seeding stood to the network on its coast.
+    int   link_crossings   = 0;
     /// Every port lays lanes (Ben, 2026-10-25): lanes the seeding laid between ports
     /// (its opening pass over the standing ports, and each port it landed), the tiles they
     /// added to the water, and pairs within fifty no sea walk joins.
     int   port_lanes_laid        = 0;
     int   port_lane_tiles        = 0;
     int   port_lanes_unreachable = 0;
-    /// Stacked hubs (Ben, 2026-10-26; `stack_logistics_hubs`): hubs stood on a tile
-    /// already holding a source, at capitals and at market centres; the tiles that
-    /// took any; and the hubs wanted but refused by the tile's stack cap or by the
-    /// nation's funding (its whole first-tick state bill must still fit its treasury).
-    int   hubs_stacked_capital   = 0;
-    int   hubs_stacked_centre    = 0;
-    int   stacked_tiles          = 0;
-    int   stack_refused_cap      = 0;
-    int   stack_refused_funds    = 0;
-    /// BL-1500 (PRODUCTION.md, Ben 2026-11-05: generation obeys the cap with no exemptions).
-    /// A source's tile choice is steered off a full tile (`placeable`), so most of the rule's
-    /// effect is a hub standing next door. These count what could NOT be steered: a source
-    /// asked for by name on a tile with no room, and a capital left without its source.
+    /// Step 2: depots laid for the bill, the nominal bill they cut (credits a tick) and
+    /// what they cost to run (their summed running bound, credits a tick).
+    int   depots_for_bill = 0;
+    float depot_cut       = 0.0f;
+    float depot_cost      = 0.0f;
+    /// A calibration reading: of the moves the seeding refused because they cost more than
+    /// they cut, the one with the highest cut-to-cost ratio - its cut and its cost.
+    float depot_near_cut  = 0.0f;
+    float depot_near_cost = 0.0f;
+    /// BL-1452: the garrison posts the seeding counted, the ones its hubs were laid
+    /// toward, and the ones still past the draw after it (the pool's unit draw).
+    int garrison_posts        = 0;
+    int garrison_posts_served = 0;
+    int garrison_posts_short  = 0;
+    /// BL-1500 (PRODUCTION.md, Ben 2026-11-05: generation obeys the cap with no exemptions):
+    /// a source asked for on a tile with no room, and a capital left without its source.
     int   sources_refused_cap    = 0; // distinct tiles a source was refused on: full
     int   capital_source_refused = 0;
+    /// BL-1636, carried to the bill: the consumers with NO HAUL ROUTE when this report was
+    /// last read (`lp_seed_read`), ascending.
+    std::vector<entity_id> no_route_ids;
+    /// THE SEEDING IS READ ON ITS OWN WORLD. The fold's later steps remove nodes the seeding
+    /// stood - the kit's logistics cap takes up a major's nodes past its slots (Ben,
+    /// 2026-11-03) and the opening cut leaves unbuilt what a poor chest cannot run (Ben,
+    /// 2026-10-29) - and a port taken up can take a route with it. `no_route_at_seeding` is
+    /// `no_route_ids` as the seeding left them; the gate's are then each named against the
+    /// step after which they lost their route and stayed without one.
+    std::vector<entity_id> no_route_at_seeding;
+    int   no_route_by_seeding = 0; ///< no route at the gate, and none when the seeding ended
+    int   no_route_by_kit_cap = 0; ///< ...lost it at the kit's logistics cap
+    int   no_route_by_cut     = 0; ///< ...at the reserve, opening cut or rail prune
+    int   no_route_by_gate    = 0; ///< ...only once the funding gate idles what it cannot fund
 };
 
-/// Place logistics sources at the fold so every producing building on a nation's ground is
-/// covered and every pool meets its need with margin (LOGISTICS.md § Where generation puts the
-/// sources). BL-1356: a source delivers only on the chain back to its nation's capital, so hubs
-/// are laid OUTWARD along that chain to each consumer, steered over the nation's own dry ground;
-/// ground cut off from the capital by water is bridged by a pair of ports; pool hubs stand only
-/// where they join the chain. Owned by the nation (state industry) for a major, else by the
-/// consumer's owner. Complete and zero-staffed, as every generated holding is. Deterministic.
-/// A UNIT DRAWS OFF THE ROAD (Ben, 2026-10-29; LOGISTICS.md § A unit draws off the road):
-/// its supply is drawn at the closest road its network reaches within this many tiles.
+/// A UNIT PAYS ITS HAUL FROM THE NEAREST ROAD (BL-1843; LOGISTICS.md): a unit may stand up
+/// to this many tiles from a road of its nation's network (6, Ben 2026-12-06).
 inline constexpr int k_unit_draw_reach_tiles = lp_offroad_draw_steps; // one constant (BL-1456)
 
 /// THE ONE DRAW PREDICATE (BL-1452): can a unit of @p nation standing on @p tile draw
@@ -666,38 +720,35 @@ inline constexpr int k_unit_draw_reach_tiles = lp_offroad_draw_steps; // one con
 bool unit_tile_within_draw(world& w, entity_id nation, entity_id tile,
                            const std::function<bool(entity_id)>& has_cover);
 
-lp_seed_report seed_logistics_sources(world& w);
+/// Lay the opening's logistics for the bill (the steps above). Nodes are the nation's own
+/// (state industry), complete and zero-staffed, as every generated holding is. Ascending
+/// ids throughout; deterministic. @p reg: the registry, for step 2 and the bill reading;
+/// null lays no depot for the bill and reads no bill.
+lp_seed_report seed_logistics_sources(world& w, const recipe_registry* reg = nullptr);
 
-/// The seeding's READING (consumers, coverage, pool, grant), refilled on @p w
-/// as it stands. `seed_logistics_sources` ends with it.
-void lp_seed_read(world& w, lp_seed_report& rep);
+/// The seeding's READING (consumers, their haul routes, the nominal bill with @p reg),
+/// refilled on @p w as it stands. `seed_logistics_sources` ends with it.
+void lp_seed_read(world& w, lp_seed_report& rep, const recipe_registry* reg = nullptr);
+
+/// BL-1636, carried to the bill: the consumers on a nation's ground with NO HAUL ROUTE on
+/// @p w as it stands, ascending - `lp_seed_read`'s `no_route_ids` on a scratch report. A
+/// reading only: it writes nothing to the world but the logistics caches.
+std::vector<entity_id> lp_no_route_consumers(world& w);
+
+/// Name each consumer in @p rep's `no_route_ids` (the gate read) against the step after
+/// which it lost its route and stayed without one: still without after the reserve, opening
+/// cut and rail prune (@p after_cut) - and after the kit's cap (@p after_cap) - and at the
+/// seeding's end (`no_route_at_seeding`) is the seeding's; and so on back. Fills
+/// `no_route_by_*`. The fold (finish_campaign_world) and its harness mirror
+/// (harness_params.hpp) both call it.
+void lp_attribute_no_route(lp_seed_report& rep, const std::vector<entity_id>& after_cap,
+                           const std::vector<entity_id>& after_cut);
 
 /// The reading AT THE FUNDING GATE (BL-1382 economy follow-up, Ben 2026-10-19):
-/// a state source the gate will idle at the first tick (`state_gate_would_idle`)
-/// is not a running source, so the reading is retaken with every state building
-/// the gate would idle counted idle — restored afterwards, nothing else
-/// written — and `gate_idled_sources` says how many sources that removed. The
-/// fold calls it after the state reserve, so the printed line is what the first
-/// tick will run.
+/// a state node the gate will idle at the first tick (`state_gate_would_idle`) neither
+/// cuts a bill nor carries a hub route, so the reading is retaken with every state
+/// building the gate would idle counted idle - restored afterwards, nothing else
+/// written - and `gate_idled_sources` says how many nodes that removed.
 void lp_seed_read_at_gate(world& w, const recipe_registry& reg, lp_seed_report& rep);
-
-/// STACKED HUBS WHERE THE NEED WARRANTS (Ben, 2026-10-26: "allow multiple levels of
-/// logistics hubs from generation, especially at the capital"; LOGISTICS.md § Where
-/// generation puts the sources). After the seeding and the founding reserve: for each
-/// nation (ascending id), at its capital first and then at each market centre on its
-/// ground that already holds a connected road hub (ascending market id), the routed
-/// requests crossing that tile (`lp_route_flow`'s `requested`) are set against what the
-/// chain makes available there; the shortfall is met by further road hubs on the same
-/// tile, one per `lp_source_points[road]`. Each is refused when the tile's
-/// non-extraction stack cap is full, or when the nation's treasury would no longer carry
-/// its whole first-tick state bill (`state_first_tick_bill`) with the hub's bound added -
-/// so the funding gate funds the hub and everything it funded before. Nation-owned,
-/// complete, staffed full.
-/// One flow reading per nation, taken before any stacking: RNG-free and order-free.
-/// BL-1473: with @p cap_majors (a major opening kit caps their logistics), a major stacks
-/// only at its capital -- its source -- never at a market centre, so the cap holds.
-void stack_logistics_hubs(world& w, const recipe_registry& reg, lp_seed_report& rep,
-                          bool cap_majors = false);
-#define LP_HAS_STACK_HUBS 1 // lp_coverage_census reads it to build against an older tree
 
 void print_lp_seed_report(const lp_seed_report& r);

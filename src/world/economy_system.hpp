@@ -305,6 +305,15 @@ struct shelf_ration_row
     float         run      = 0.0f;
 };
 
+/// BL-1745: one province's ordinary labour pool for one owner nation, one tick.
+struct province_labour_row
+{
+    entity_id body    = null_entity;
+    float     supply  = 0.0f; ///< Labour units the owner's centres in the province give.
+    float     demand  = 0.0f; ///< Labour units the owner's producing buildings there want.
+    float     granted = 0.0f; ///< min(supply, demand).
+};
+
 /// BL-1209 — the phase's own check of the invariant, report-only: after the
 /// top-up, how many admitted draws on a contended shelf could STILL run more off
 /// what the shelves hold (must be 0), and how many top-ups the phase took.
@@ -331,6 +340,15 @@ struct economy_report
     /// BL-1309: this tick's Logistic Points — every nation's pool, every
     /// producing building's need, coverage and grant (logistic_points.hpp).
     lp_tick logistic_points;
+
+    /// BL-1843 fix round: THE BILL'S COMMITMENT LEDGER for this tick, a reading (derived,
+    /// never saved): what the funding gate (and a funded raise) reserved for Logistic Point
+    /// bills, and every nation's summed `state_ledger` commitment just before the bill pass
+    /// and just after the charge. Each reservation is charged or released in the pass, so
+    /// `after = before - reserved` (a nation's commitment never reads below 0).
+    float lp_bill_reserved      = 0.0f;
+    float lp_bill_commit_before = 0.0f;
+    float lp_bill_commit_after  = 0.0f;
 
     /// BL-1463 (MILITARY.md § Recruits): what the bases made this quarter, and the
     /// recruits the refills delivered at their granted share.
@@ -477,6 +495,14 @@ struct economy_report
     /// is contended and allocation ran by offered wage
     /// (docs/economy/POPULATION.md § Contention).
     std::map<std::pair<entity_id, entity_id>, float> workforce_contention;
+
+    /// BL-1745 (labour per province; POPULATION.md § The labour pool): per (owner
+    /// nation, province) - province 0 for ground in no province, and for a body no
+    /// centre reaches - the ordinary pool this tick: its supply (the labour of the
+    /// owner's centres standing in the province), its demand and what was granted, in
+    /// labour units. The pool `workforce_contention` aggregates per body. Derived each
+    /// tick, never saved.
+    std::map<std::pair<entity_id, uint32_t>, province_labour_row> province_labour;
 
     /// BL-614 (wage competition): per BUILDING, the labour-allocation factor
     /// applied this tick — the fraction of `workforce_assigned` the pool
@@ -769,43 +795,37 @@ struct migration_tick
 {
     int   moved           = 0;    ///< Heads (thousands) that changed centre this tick.
     int   flows           = 0;    ///< Donor→receiver pair flows that moved at least one head.
-    int   gated_closed    = 0;    ///< Pair flows zeroed by a hostile stance gate.
-    float qualified_moved = 0.0f; ///< Qualified heads (thousands) that crossed a nation border.
+    int   gated_closed    = 0;    ///< Always 0 since BL-1840: no flow crosses a border to gate.
+    float qualified_moved = 0.0f; ///< Always 0 since BL-1840: qualification never moves.
 };
 
-/// BL-617's per-tick migration resolution (docs/economy/POPULATION.md
+/// BL-617's migration resolution, run every month (BL-1840; docs/economy/POPULATION.md
 /// § Migration). Runs inside run_economy_step after the growth/decline pass;
 /// exported so a harness can drive it directly with a hand-built wage map.
 ///
-/// PER BODY: centres are snapshotted in ascending id, each with an
-/// attractiveness `habitability + wage_weight × clearing_wage(nation, body)`
-/// (the wage term is the allocation-weighted mean OFFERED wage the BL-614 wage
-/// pass actually granted labour at, per (nation, body); 0 where no labour
-/// cleared). Every centre below the body's mean attractiveness emits
-/// `pop × rate_permille / 1000` heads (integer, capped at pop − 1, so a centre
-/// never empties), split across the above-mean centres in proportion to their
-/// excess attractiveness — floor division; the remainder stays home.
+/// PER (BODY, NATION): migration stays inside the nation (Ben, 2026-12-06). A
+/// nation's centres on one body are snapshotted in ascending id, each with an
+/// attractiveness `habitability + wage_weight x clearing_wage(nation, province)` (the
+/// wage term is the allocation-weighted mean OFFERED wage the BL-614 wage pass
+/// granted labour at; 0 where no labour cleared). Every centre below the group's
+/// mean attractiveness adds `pop x rate_permille / 1000` heads to its emigrant pool,
+/// plus the share of a head it carried from last month (`migration_carry_ppb`);
+/// the whole heads leave (capped at pop - 1, so a centre never empties) and the
+/// fraction is carried. The heads split across the above-mean centres in proportion
+/// to their excess attractiveness by largest remainder, so every head that leaves
+/// arrives.
 ///
-/// BETWEEN NATIONS each pair flow is STANCE-GATED against the existing stance
-/// store (stance.hpp, read with NATION entity ids — nation stance rides the
-/// same tables; nothing declares nation rows yet, so live flows clear at the
-/// neutral throttle): hostile either direction closes the flow (×0), a
-/// friendship row opens it fully (×1000), otherwise the neutral permille
-/// applies. Same-nation moves are ungated. A flow with a stateless side is
-/// neutral-gated (no treaty is possible with nobody).
+/// No flow crosses a nation border, so there is no stance gate and no
+/// qualification moves (the qualified pool stays national). A stateless centre (no
+/// owner) neither sends nor receives; a razed one is ignored. `gated_closed` and
+/// `qualified_moved` therefore stay 0.
 ///
-/// BRAIN DRAIN: migrants carry `min(1, origin_q × qualified_selectivity)`
-/// qualification each. A cross-border flow debits the origin nation's ledger
-/// (fraction × centre-headcount) and credits the destination's, conserving
-/// qualified heads exactly (the debit is clamped to what the origin actually
-/// holds); each touched nation's `qualification` fraction is re-derived from
-/// its post-flow ledger. Same-nation moves touch no ledger.
-///
-/// Deterministic: sorted bodies, sorted centres, integer head arithmetic, all
+/// Deterministic: sorted groups, sorted centres, integer head arithmetic, all
 /// float accumulation in fixed order, no RNG anywhere.
 ///
-/// @param clearing_wage Per (nation, body): the allocation-weighted mean paid
-///        wage from this tick's wage pass. run_economy_step computes and
+/// @param clearing_wage Per (nation, province) since BL-1745 (labour per province):
+///        the allocation-weighted mean paid wage from this tick's wage pass; a
+///        centre reads its own province's. run_economy_step computes and
 ///        passes its own; a harness may hand-build one.
 migration_tick run_population_migration(world& w, const recipe_registry& reg,
     const std::map<std::pair<entity_id, entity_id>, float>& clearing_wage);
@@ -1043,7 +1063,7 @@ bool march_glide_point(const world& w, const recipe_registry& reg, const unit_co
 /// MOVEMENT TAKES NO LOGISTIC POINTS (Ben, 2026-10-28; MILITARY.md § Marching): a march
 /// is paid in days, never in points or a per-hop price, so an order given mid-quarter
 /// moves at once. What a unit costs the network is its supply, drawn once a quarter at
-/// the closest road of its network within 8 tiles (`collect_supply_claims`; LOGISTICS.md § A unit draws
+/// the nearest road of its network within 6 tiles (`bill_unit_supplies`; LOGISTICS.md § A unit pays its haul
 /// off the road).
 ///
 /// A march that reaches a tile a hostile nation's units hold registers an ATTACK on
@@ -1063,26 +1083,42 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
 /// 0 for a unit with no men. What its Logistic Point request asks.
 float unit_supply_need(const unit_component& u, const unit_upkeep_params& up);
 
-/// BL-1445: every unit's supply request for the quarter, in ASCENDING UNIT ID - its
-/// supplies' quantity (`unit_supply_need`), from the tile it stands on, from its own
-/// nation's pool. Handed to `resolve_logistic_points`, which pays each at the closest
-/// road of the unit's network within 8 tiles (`unit_supply_draw_tile`, BL-1456) and
-/// serves it ahead of every producer (NR-917).
+/// BL-1843: the HAUL WEIGHT of a unit's supplies - `unit_supply_need`'s goods, each at
+/// its `lp_haul_weight` (lp_bill.hpp). The bill's base, recruits aside.
+float unit_supply_weight(const unit_component& u, const unit_upkeep_params& up);
+
+/// BL-1445 / BL-1843: every unit's supplies this tick, in ASCENDING UNIT ID - the quantity
+/// (`unit_supply_need`) and its haul weight (`unit_supply_weight`), from the tile it stands
+/// on, for its own nation's treasury to pay (`bill_unit_supplies`).
 ///
-/// BL-1463 (MILITARY.md § Recruits): a unit refilling from its pool this quarter asks,
-/// beside its supplies, its planned recruits x `lp_per_recruit` - paid at the same road,
-/// at the same share. The form without @p plan computes the quarter's plan itself
-/// (`plan_recruit_refills`), so every caller sees the same request the step makes.
-std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_registry& reg);
+/// BL-1463 (MILITARY.md § Recruits): a unit refilling this tick adds its planned recruits,
+/// each with his kit, to the quantity and the weight - billed on the same haul, at the same
+/// share. The form without @p plan computes the plan itself (`plan_recruit_refills`), so
+/// every caller sees the claims the step makes.
+std::vector<lp_supply_claim> collect_supply_claims(world& w, const recipe_registry& reg); // plans on a route cache
 std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_registry& reg,
                                                    const std::vector<recruit_refill>& plan,
                                                    const std::vector<wing_refill>& wing_plan = {});
 
-/// BL-1445: the credit price of the quarter's supply draws - `active_lp_credit_per_
-/// unit_distance` x each unit's granted points, charged to its nation (capped at its
-/// uncommitted treasury), in the resolver's serving order (LOGISTICS.md § The cap/price
-/// split: an army in the field is priced in credits by active LP).
-void charge_supply_draws(world& w, const recipe_registry& reg, const lp_tick& lp);
+struct lp_route_cache;
+
+/// BL-1843 (LP cost model; LOGISTICS.md § A unit pays its haul from the nearest road, Ben
+/// 2026-12-06): THE SUPPLY BILL, replacing the pool's supply share (`resolve_logistic_points`'
+/// step 1b and `charge_supply_draws`, both retired). Each claim, ascending, is quoted by
+/// `lp_quote_unit` (lp_bill.hpp: its market centre by road to the nearest road of its
+/// nation's network within 6 tiles, then off-road to the unit) and billed weight x
+/// per_weight credits, paid by its nation's purse up to its uncommitted room. Fills
+/// @p out's `supplies` (need = the bill, granted = paid, cover 1 with a route, the road
+/// tile and its steps), `supply_share` (paid / billed per-mille: an unpaid bill is a
+/// shortage; 0 past its roads) and each nation row's `supply_claim` / `supply_granted`
+/// (credits). @p charge false reads the purse without moving it (a preview). Deterministic.
+void bill_unit_supplies(world& w, const recipe_registry& reg, const std::vector<lp_supply_claim>& claims,
+                        lp_route_cache& routes, lp_tick& out, bool charge);
+
+/// The one-call form for a reader with no tick in hand (the handoff, a harness):
+/// `resolve_logistic_points` then `bill_unit_supplies` on a fresh cache.
+lp_tick preview_supply_bills(world& w, const recipe_registry& reg, const std::vector<lp_supply_claim>& claims,
+                             bool charge = false);
 
 /// What one day of the military pass did.
 struct military_day_result

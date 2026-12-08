@@ -1,5 +1,6 @@
 #include "corp_ai.hpp"
-#include "logistic_points.hpp" // BL-1309: lp_coverage_at
+#include "logistic_points.hpp" // BL-1309: lp_plan_chain, lp_site_request_tile
+#include "lp_bill.hpp"         // BL-1843: the bill a site, a front and a depot are scored on
 
 #include "budget_system.hpp"  // compute_building_opex, body_mean_habitability
 #include "construction.hpp"   // construction_capex (BL-1066: the scorer prices a build as the gate does)
@@ -327,8 +328,10 @@ struct candidate
     /// stands beyond its host nation's Logistic Point reach, so it is scored and
     /// paid WITH a logistics hub beside it, built right after it applies.
     bool                  needs_source = false;
-    /// BL-1395: the hubs the build was priced with (its chain); never more are laid.
+    /// BL-1395: the hubs the build was priced with; never more are laid. BL-1843: 0 or 1.
     int                   chain_hubs   = 0;
+    /// BL-1843: the road tile of the depot the build was priced with (it cuts the site's bill).
+    entity_id             depot_tile   = null_entity;
     /// BL-1651 (Ben, 2026-11-15): a producing build's forecast inputs, so a nation's
     /// pick can be re-asked after an earlier build of the SAME evaluation landed - with
     /// no build limit, two plants scored against one spare would both draw it.
@@ -1670,9 +1673,10 @@ bool pair_holds_ground(const world& w, entity_id a, entity_id b, entity_id body)
     return false;
 }
 
-/// BL-1540: how far from a goal the ground on the way to it is worth the goal, in hex steps. The
-/// off-road draw's own reach, 8: past it a march toward the goal is ordinary ground (header above).
-constexpr int k_goal_way_steps = lp_offroad_draw_steps;
+/// BL-1540: how far from a goal the ground on the way to it is worth the goal, in hex steps:
+/// 8 (MILITARY.md § Fronts, "the ground within 8 steps of it"). It was read off the off-road
+/// draw's reach; BL-1843 moved that to 6 and the doc keeps the goal's 8, so it stands alone.
+constexpr int k_goal_way_steps = 8;
 constexpr int64_t k_ground_worth_permille = 500, k_goal_worth_permille = 1000;
 
 /// BL-1540: what taking @p tile is worth, per-mille of the men who take it (header above).
@@ -3816,22 +3820,29 @@ space_ground_pick score_nation_space_ground(world& w, const recipe_registry& reg
 // nothing wider:
 //
 //   WHO. A non-player nation at war with any nation. Never the player's nation.
-//   WHY. Its own land units that stand on ground it HOLDS (its own, or ground it
-//   occupies - BL-1772) and draw less than full Logistic Point cover there: past their
-//   roads, or paid at a road the chain covers short. Each such tile scores the
-//   shortfall summed over its units (1 - cover per unit).
-//   WHAT. The hub chain that brings the worst tile to full cover, by the rule every
-//   chain is laid by (`lp_plan_chain`), on the nation's held ground the build door
-//   admits. Highest score first, ties to the lowest tile id; the first tile a chain can
-//   reach is the one taken.
-//   HOW FAR. The whole chain is planned; this tick lays its PREFIX the build door admits
-//   now (the door's reach runs from completed sources). The rest waits for those to stand.
-//   WHEN PAID. The uncommitted treasury holds the prefix's capex (1x). One decision:
-//   priced and laid in the tick it is chosen, in the plan's order, the first refusal
-//   ending it; nothing carried - a later evaluation plans again from the world.
-//   BRAKE. No new chain while a hub of its own is still being built on that body.
+//   WHY. Re-ruled by BL-1843 (Ben, 2026-12-06): a FRONT whose land units, standing on
+//   ground it HOLDS (its own, or ground it occupies - BL-1772), run a supply bill past
+//   `k_war_hub_bill_income_share` of the nation's income. Each such tile scores its
+//   units' bill summed.
+//   WHAT. Re-ruled (Ben, 2026-12-08, NR-1367): THE CUT, not the pool-era chain. On the
+//   route the worst tile's supplies are hauled by (`lp_unit_quote::route`): where rail
+//   serves the front, a railway station level at its rail hop's weaker end; and on each
+//   road side, the truck depots that raise every one of its least-covered road tiles one
+//   level (the weakest link is per side, so a part of a side buys nothing) - every site on
+//   ground it holds that the build door admits. Highest-scoring tile first, ties to the
+//   lowest tile id; the first tile with a cut to lay is the one taken.
+//   HOW FAR. One level of cut an evaluation: the next reads the raised cover from the world.
+//   WHEN PAID. The uncommitted treasury holds the set's capex (1x). One decision: priced
+//   and laid in the tick it is chosen, in order, the first refusal ending it; nothing carried.
+//   BRAKE. No new hub while a depot or station of its own is still being built on that body.
 // Pure arithmetic on sorted ids; no RNG.
 // ---------------------------------------------------------------------------
+
+/// BL-1843 (Ben, 2026-12-06: "the chain is laid when a front's supply bill passes a share of the
+/// nation's income (calibrated)"): the share, of the nation's last monthly return's income, a
+/// front's monthly supply bill must pass before the chain is laid. calibrated, BL-1843 - unmeasured
+/// against a war census in this lane; read it before trusting it.
+constexpr float k_war_hub_bill_income_share = 0.02f;
 
 war_hub_pick score_nation_war_hub(world& w, const recipe_registry& reg, entity_id nation, int tick, bool apply)
 {
@@ -3862,50 +3873,79 @@ war_hub_pick score_nation_war_hub(world& w, const recipe_registry& reg, entity_i
             return pick;
         }
     }
-    if (!reg.building_available(building_type::inland_logistics_hub))
+    if (!reg.building_available(building_type::inland_logistics_hub)
+        && !reg.building_available(building_type::railway_station))
     {
         pick.block = war_hub_block::no_site;
         return pick;
     }
 
-    // The bodies with a hub of its own still being built: no new chain there.
+    // The bodies with a depot or station of its own still being built: no new hub there.
     std::set<entity_id> building_on;
     for (const entity_id bid : w.nations.at(nation).state_assets)
     {
         const auto bit = w.buildings.find(bid);
         if (bit == w.buildings.end() || bit->second.decommissioned
-            || bit->second.type != building_type::inland_logistics_hub || bit->second.ticks_remaining <= 0)
+            || (bit->second.type != building_type::inland_logistics_hub
+                && bit->second.type != building_type::railway_station)
+            || bit->second.ticks_remaining <= 0)
             continue;
         if (const auto bt = w.tiles.find(bit->second.tile); bt != w.tiles.end())
             building_on.insert(bt->second.body);
     }
 
-    // The short tiles: ascending unit id, each land unit on ground the nation holds.
-    lp_reach_memo memo;
+    // THE TRIGGER, RE-RULED (Ben, 2026-12-06, sprint 76 form; LOGISTICS.md § A unit pays its
+    // haul from the nearest road): with Logistic Points a bill, no front lacks cover, so the
+    // chain is laid when A FRONT'S SUPPLY BILL PASSES A SHARE OF THE NATION'S INCOME
+    // (`k_war_hub_bill_income_share`). A front's bill: the summed supply bill of its land
+    // units standing on ground the nation holds (`lp_quote_unit` x `unit_supply_weight`,
+    // the bill pass's own arithmetic, refills aside). Income: the nation's last return.
+    // The units that ask are those of the fronts past the share; each tile scores its
+    // units' bill summed. A unit past its roads has no haul to cut, so it asks nothing here.
+    lp_route_cache bill_routes;
+    lp_route_cache_prepare(w, &reg, bill_routes);
+    const unit_upkeep_params& upk = reg.military().upkeep;
     const auto& rows = unit_roster_table();
     std::vector<entity_id> ids;
     for (const auto& [uid, u] : w.units)
         if (u.owner == nation && u.count > 0)
             ids.push_back(uid);
     std::sort(ids.begin(), ids.end());
-    std::map<entity_id, float> short_at;
+    std::map<entity_id, float> front_bill;                          // front key -> its bill
+    std::vector<std::tuple<entity_id, entity_id, float>> billed;     // (front, tile, bill), ascending unit id
+    std::map<entity_id, centre_route> route_at;                      // tile -> its lowest-id unit's haul route
     for (const entity_id uid : ids)
     {
         const unit_component& u = w.units.at(uid);
         if (u.type >= rows.size() || (rows[u.type].domains & domain_bit(traversal_domain::land)) == 0)
             continue;
+        if (u.front == null_entity)
+            continue; // not on a front: the trigger is a front's
         const auto tit = w.tiles.find(u.position);
         if (tit == w.tiles.end() || w.tile_controller(u.position) != nation)
             continue;
         if (building_on.count(tit->second.body) != 0)
             continue;
-        const entity_id paid = unit_supply_draw_tile(w, memo, nation, u.position);
-        const float cover = paid == null_entity
-            ? 0.0f
-            : std::clamp(lp_route_to(w, memo, nation, w.tiles.at(paid).body, paid).cover, 0.0f, 1.0f);
-        if (cover >= 1.0f - 1e-5f)
+        const lp_unit_quote uq = lp_quote_unit(w, bill_routes, nation, u.position);
+        if (!uq.quote.reachable)
             continue;
-        short_at[u.position] += 1.0f - cover;
+        const float bill = lp_bill_for(uq.quote, unit_supply_weight(u, upk));
+        if (!(bill > 0.0f) || !std::isfinite(bill))
+            continue;
+        front_bill[u.front] += bill;
+        billed.emplace_back(u.front, u.position, bill);
+        route_at.emplace(u.position, uq.route);
+    }
+    float income = 0.0f;
+    if (const auto nit = w.nations.find(nation); nit != w.nations.end() && !nit->second.returns.empty())
+        income = std::max(0.0f, nit->second.returns.back().income);
+    const float threshold = k_war_hub_bill_income_share * income;
+    std::map<entity_id, float> short_at;
+    for (const auto& [front, tile, bill] : billed)
+    {
+        if (!(front_bill.at(front) > threshold))
+            continue;
+        short_at[tile] += bill;
         ++pick.short_units;
     }
     if (short_at.empty())
@@ -3918,58 +3958,145 @@ war_hub_pick score_nation_war_hub(world& w, const recipe_registry& reg, entity_i
         order.emplace_back(-s, tile);
     std::sort(order.begin(), order.end());
 
-    const auto gate = reg.placement_gate_for(building_type::inland_logistics_hub, corp_command{}.recipe);
+    // THE CUT (Ben, 2026-12-08, NR-1367): the sites on a tile's haul route, in the order the
+    // ruling names - a station level where rail serves the front, then depots on its road
+    // tiles, least-covered first. Read under the nation's own view of the cover (an enemy's
+    // depot cuts nothing for it, NR-1360).
+    const lp_cover_map& cover = lp_owner_view(w, bill_routes, nation).cover;
     const float max_reach = reg.construction().max_logistics_reach;
-    const auto plan_for = [&](entity_id target) {
-        const entity_id body = w.tiles.at(target).body;
-        body_reach_field(w, body); // the door builds it before its check; so do we
-        // The WHOLE chain is planned past the door's reach (a negative budget lifts only
-        // the reach rule); what is laid this tick is its prefix the door admits now.
-        const auto may_place = [&](entity_id t) {
-            return w.tile_controller(t) == nation
-                && !placement_rules::tile_has_site_under_construction(w, t)
-                && placement_rules::can_place_in_world(w, t, building_type::inland_logistics_hub,
-                                                       resource_type::iron_ore, -1.0f, nation, gate).ok();
-        };
-        return lp_plan_chain(w, memo, nation, body, target, may_place);
+    const bool depots_ok   = reg.building_available(building_type::inland_logistics_hub);
+    const bool stations_ok = reg.building_available(building_type::railway_station);
+    const auto admits = [&](entity_id t, building_type type) {
+        if (w.tile_controller(t) != nation || placement_rules::tile_has_site_under_construction(w, t))
+            return false;
+        const auto gate = reg.placement_gate_for(type, corp_command{}.recipe);
+        return placement_rules::can_place_in_world(w, t, type, resource_type::iron_ore, max_reach, nation, gate).ok();
     };
-    lp_chain_plan plan;
+    // THE CUT ONE DECISION LAYS on a route: per ROAD SIDE (the road legs between two hub
+    // ends - the weakest link is per side), depots enough to raise every one of its
+    // least-covered road tiles one level, walking the side from the front's end: the first
+    // weakest tile not yet raised takes a depot up to `lp_depot_cover_steps` further along
+    // (nearest that far first, then back toward it), the first site the door admits. A side
+    // that cannot be raised whole is left as it is - a part of it buys nothing. Where rail
+    // serves (the first rail hop), a station level at its end with fewer levels (the front's
+    // end on a tie): the hop's cut is its weaker end's.
+    const auto levels_at = [&](entity_id t) {
+        const auto it = cover.station_levels.find(t);
+        return it != cover.station_levels.end() ? it->second : 0;
+    };
+    const auto cut_on = [&](const centre_route& r) {
+        std::vector<std::pair<entity_id, building_type>> out;
+        bool asked = false; // the route has a side or a hop to cut
+        if (!r.reachable)
+            return std::make_pair(out, asked);
+        if (stations_ok)
+            for (const centre_route_leg& leg : r.legs)
+                if (leg.kind == centre_leg_kind::rail)
+                {
+                    asked = true;
+                    const entity_id end = levels_at(leg.hub_to) < levels_at(leg.hub_from) ? leg.hub_to : leg.hub_from;
+                    if (end != null_entity && admits(end, building_type::railway_station))
+                        out.emplace_back(end, building_type::railway_station);
+                    break;
+                }
+        if (!depots_ok)
+            return std::make_pair(out, asked);
+        // A side with any off-road step takes factor 1 whatever covers its roads
+        // (`lp_quote_route`): no depot buys it anything, so it asks for none.
+        std::vector<std::vector<entity_id>> sides(1);
+        std::vector<bool> off_side(1, false);
+        for (const centre_route_leg& leg : r.legs)
+        {
+            if (leg.kind == centre_leg_kind::road)
+            {
+                for (const entity_id t : leg.tiles)
+                    if (sides.back().empty() || sides.back().back() != t)
+                        sides.back().push_back(t);
+            }
+            else if (leg.kind == centre_leg_kind::off_road)
+                off_side.back() = true;
+            else
+            {
+                sides.emplace_back();
+                off_side.push_back(false);
+            }
+        }
+        for (std::size_t si = 0; si < sides.size(); ++si)
+        {
+            const std::vector<entity_id>& side = sides[si];
+            if (side.empty() || off_side[si])
+                continue;
+            asked = true;
+            const auto bonus = [&](entity_id t) {
+                const auto it = cover.road_bonus.find(t);
+                return it != cover.road_bonus.end() ? it->second : 0.0f;
+            };
+            float least = bonus(side.front());
+            for (const entity_id t : side)
+                least = std::min(least, bonus(t));
+            std::set<entity_id> raised;
+            std::vector<entity_id> spots;
+            bool whole = true;
+            const int n = static_cast<int>(side.size());
+            for (int k = 0; k < n && whole; ++k)
+            {
+                const entity_id t = side[static_cast<std::size_t>(k)];
+                if (bonus(t) != least || raised.count(t) != 0)
+                    continue;
+                entity_id spot = null_entity;
+                std::vector<int> tries;
+                for (int d = lp_depot_cover_steps; d >= 0; --d)
+                    if (k + d < n) tries.push_back(k + d);
+                for (int d = 1; d <= lp_depot_cover_steps; ++d)
+                    if (k - d >= 0) tries.push_back(k - d);
+                for (const int at : tries)
+                {
+                    const entity_id cand = side[static_cast<std::size_t>(at)];
+                    if (!admits(cand, building_type::inland_logistics_hub))
+                        continue;
+                    const std::vector<entity_id> reach = lp_depot_cover_tiles(w, cand);
+                    if (std::find(reach.begin(), reach.end(), t) == reach.end())
+                        continue;
+                    spot = cand;
+                    raised.insert(reach.begin(), reach.end());
+                    break;
+                }
+                if (spot == null_entity)
+                    whole = false;
+                else
+                    spots.push_back(spot);
+            }
+            if (whole)
+                for (const entity_id t : spots)
+                    out.emplace_back(t, building_type::inland_logistics_hub);
+        }
+        return std::make_pair(out, asked);
+    };
+    std::vector<std::pair<entity_id, building_type>> lay;
+    bool any_site = false;
     for (const auto& [neg, tile] : order)
     {
-        lp_chain_plan p = plan_for(tile);
-        if (p.reachable && !p.tiles.empty())
-        {
-            plan = std::move(p);
-            pick.target = tile;
-            pick.score  = -neg;
-            break;
-        }
+        const auto rit = route_at.find(tile);
+        if (rit == route_at.end())
+            continue;
+        auto [sites, asked] = cut_on(rit->second);
+        any_site = any_site || asked;
+        if (sites.empty())
+            continue;
+        lay = std::move(sites);
+        pick.target = tile;
+        pick.score  = -neg;
+        break;
     }
-    if (pick.target == null_entity)
+    if (lay.empty())
     {
-        pick.block = war_hub_block::no_site;
+        pick.block = any_site ? war_hub_block::door : war_hub_block::no_site;
         return pick;
     }
-    // THE PREFIX (Ben, 2026-11-28): the hubs, in the plan's order, the build door admits
-    // against the world as it stands - its reach is from COMPLETED sources, so a hub laid
-    // this tick does not move it. The rest wait for these to stand (the brake above).
-    pick.planned = static_cast<int>(plan.tiles.size());
-    std::vector<entity_id> prefix;
-    for (const entity_id t : plan.tiles)
-    {
-        if (!placement_rules::can_place_in_world(w, t, building_type::inland_logistics_hub,
-                                                 resource_type::iron_ore, max_reach, nation, gate).ok())
-            break;
-        prefix.push_back(t);
-    }
-    if (prefix.empty())
-    {
-        pick.block = war_hub_block::door;
-        return pick;
-    }
-    pick.hubs = static_cast<int>(prefix.size());
-    for (const entity_id t : prefix)
-        pick.cost += construction_capex(w, reg, t, building_type::inland_logistics_hub, resource_type::iron_ore);
+    pick.planned = static_cast<int>(lay.size());
+    pick.hubs    = static_cast<int>(lay.size());
+    for (const auto& [t, type] : lay)
+        pick.cost += construction_capex(w, reg, t, type, resource_type::iron_ore);
     // 1x (Ben, 2026-11-28): the treasury holds what this tick's hubs cost.
     if (!(state_uncommitted_treasury(w, nation) >= pick.cost))
     {
@@ -3981,16 +4108,13 @@ war_hub_pick score_nation_war_hub(world& w, const recipe_registry& reg, entity_i
         pick.block = war_hub_block::none;
         return pick;
     }
-    // Laid as priced, in the plan's order, through the build verb. Not re-planned: a hub
-    // laid this tick is a site, not yet a source, so a re-plan would not see it and would
-    // lay its neighbour. Every prefix tile passed the door against the world as it
-    // stands; the first refusal ends the chain, and nothing is carried to a later tick -
-    // the next evaluation after these stand plans again from the world.
-    for (const entity_id spot : prefix)
+    // Laid as priced, in order, through the build verb; the first refusal ends it and
+    // nothing is carried - a later evaluation reads the cut from the world.
+    for (const auto& [t, type] : lay)
     {
         corp_command hc;
         hc.tick = tick; hc.corp = nation; hc.as_nation = nation;
-        hc.verb = corp_verb::build; hc.type = building_type::inland_logistics_hub; hc.tile = spot;
+        hc.verb = corp_verb::build; hc.type = type; hc.tile = t;
         if (apply_corp_command(w, reg, hc) != corp_command_result::applied)
             break;
         ++pick.laid;
@@ -5244,95 +5368,120 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             }
         }
 
-        // BL-1309 grant (AI_OPPONENT.md § 11, Ben 2026-10-15): a producing build
-        // beyond its host nation's Logistic Point reach is scored with the capex of
-        // the hub that would bring it into reach, and that hub is built with it.
-        // Never for the player's corporation or its nation's champion.
+        // BL-1843 (LP cost model; LOGISTICS.md § Logistic Points, Ben 2026-12-06): A SITE IS
+        // SCORED ON ITS BILL. Logistic Points no longer ration production, so the pool's
+        // chain to full cover (BL-1309 / BL-1395, `lp_plan_chain`) no longer gates a build.
+        // Instead a producing build reads the bill it would pay (`lp_quote_tile`, the bill
+        // pass's own quote, rigs through their port): a site with NO HAUL ROUTE is not a
+        // candidate (it would idle every tick), and its expected bill per tick - its full
+        // run's cargo x haul weight x the route's rate - comes off its net.
         //
-        // BL-1395 grant (§ 11, Ben 2026-10-21, NR-1059): since BL-1356 a hub covers a
-        // site only on the chain back to its nation's capital, so the build is priced
-        // at the WHOLE chain lp_plan_chain lays - the rule generation uses - and that
-        // chain is laid with it, in the same decision. A site no chain can reach is not
-        // a candidate at all (it would cost upkeep and produce nothing). On the PLAYER's
-        // nation's ground the earlier grant stands unwidened: at most the one hub it
-        // always allowed, never a chain ("not admitted: any chain for the player's nation").
-        lp_reach_memo lp_memo;
+        // THE CUT (LOGISTICS.md rule 3, "a rival must be able to build the cut"; the 2026-10-15
+        // grant: a source built WHERE IT BUILDS, for what that build needs): one truck depot
+        // on the road tile nearest the site (a road of the site's nation within 6 steps), if
+        // the depot would lower the site's bill - the cover read as if it stood
+        // (`lp_cover_add_depot`), the weakest-link rule unchanged, so a depot that leaves a
+        // stretch uncovered cuts nothing and is never chosen. The build takes the depot when
+        // its score with the depot's capex and the cut bill beats its score without; the
+        // depot is then laid with it in the same decision, through the same build verb.
+        // Never for the player's nation or on its ground (NR-1060).
+        lp_route_cache lp_bill_routes;
+        lp_route_cache_prepare(w, &reg, lp_bill_routes);
         const entity_id lp_player_nation = player_nation(w);
         const bool lp_may_source = !actor.is_player
             && (lp_player_nation == null_entity || champion_of(w, lp_player_nation) != corp);
-        // The hubs a rival build on @p tile needs, or unreachable. A hub tile must pass
-        // the build verb's OWN door (construct_for: logistics reach from COMPLETED
-        // anchors, the era and placement gates) - a hub laid this tick is not yet an
-        // anchor, so a chain longer than the door admits today plans as unreachable and
-        // the site is skipped, never half-laid (cold review). Never the build's own tile.
-        // Memoised per tile for this evaluation; cleared with lp_memo when a hub is laid.
-        std::map<entity_id, lp_chain_plan> lp_plans;
-        const auto chain_for = [&](entity_id tile) -> lp_chain_plan {
-            if (const auto it = lp_plans.find(tile); it != lp_plans.end())
-                return it->second;
-            lp_chain_plan none;
-            const auto tn = w.tile_to_nation.find(tile);
-            const auto tt = w.tiles.find(tile);
-            if (tn == w.tile_to_nation.end() || tt == w.tiles.end())
-                return none;
-            const entity_id nation = tn->second;
-            const entity_id body   = tt->second.body;
-            body_reach_field(w, body); // the door builds it before its check; so do we
-            const auto gate = reg.placement_gate_for(building_type::inland_logistics_hub,
-                                                     corp_command{}.recipe);
-            const float max_reach = reg.construction().max_logistics_reach;
-            const auto may_place = [&](entity_id t) {
-                const auto nn = w.tile_to_nation.find(t);
-                return t != tile && nn != w.tile_to_nation.end() && nn->second == nation
-                    && placement_rules::can_place_in_world(w, t, building_type::inland_logistics_hub,
-                                                           resource_type::iron_ore, max_reach, corp,
-                                                           gate).ok();
-            };
-            const lp_chain_plan plan = lp_plan_chain(w, lp_memo, nation, body, tile, may_place);
-            lp_plans.emplace(tile, plan);
-            return plan;
+        struct sourcing
+        {
+            bool      reachable = true;
+            float     bill      = 0.0f;       ///< expected bill per tick, no depot
+            int       hubs      = 0;          ///< 1 when the depot is worth taking
+            float     capex     = 0.0f;       ///< the depot's capex
+            float     bill_cut  = 0.0f;       ///< the bill with the depot
+            entity_id depot     = null_entity;
         };
-        // What sourcing a build on @p tile costs: `hubs` hub(s) at `capex`, or
-        // unreachable (the caller skips the site). On the PLAYER's nation's ground the
-        // 2026-10-15 grant stands exactly as it was - one hub if the site is short of
-        // full coverage, laid on the tile or a neighbour - and no chain is planned
-        // there, pending Ben's reading of "any chain for the player's nation" (NR-1060).
-        struct sourcing { bool reachable = true; int hubs = 0; float capex = 0.0f; bool legacy = false; };
-        const auto source_capex = [&](entity_id tile) -> sourcing {
+        // @p weight: the site's haul weight per tick at a full run.
+        const auto source_capex = [&](entity_id tile, building_type type, resource_type target,
+                                      float weight) -> sourcing {
             sourcing out;
+            const auto tt = w.tiles.find(tile);
+            if (tt == w.tiles.end())
+            {
+                out.reachable = false;
+                return out;
+            }
+            const bool rig = placement_rules::is_offshore_rig(tt->second.substrate, type, target);
+            const lp_haul_quote q = lp_quote_tile(w, lp_bill_routes, corp, market_for_tile(w, tile), tile, rig);
+            if (!q.reachable)
+            {
+                out.reachable = false;
+                return out;
+            }
+            out.bill = lp_bill_for(q, std::max(0.0f, weight));
             const auto tn = w.tile_to_nation.find(tile);
-            if (!lp_may_source || tn == w.tile_to_nation.end())
+            if (!lp_may_source || rig || tn == w.tile_to_nation.end() || tn->second == lp_player_nation
+                || !(out.bill > 0.0f) || !(q.weakest_road_factor >= 1.0f) || !(q.transport > 0.0f))
+                return out; // nothing a depot here could cut (already cut, or no road leg to cut)
+            int steps = -1;
+            const entity_id spot = unit_supply_draw_tile(
+                w, [&](entity_id t) { return t != tile && lp_unit_road_tile(w, tn->second, t); },
+                tile, lp_offroad_draw_steps, &steps);
+            if (spot == null_entity || placement_rules::tile_has_site_under_construction(w, spot))
                 return out;
-            // BL-1522: a rig on shelf sea is supplied at its own port, so the chain it
-            // needs is the chain to THAT port tile (lp_site_request_tile, the resolver's
-            // rule); no port in reach, unreachable.
-            tile = lp_site_request_tile(w, tn->second, tile, &lp_memo);
-            if (tile == null_entity)
+            body_reach_field(w, tt->second.body); // the door builds it before its check; so do we
+            const auto gate = reg.placement_gate_for(building_type::inland_logistics_hub, corp_command{}.recipe);
+            if (!placement_rules::can_place_in_world(w, spot, building_type::inland_logistics_hub,
+                                                     resource_type::iron_ore,
+                                                     reg.construction().max_logistics_reach, corp, gate).ok())
+                return out;
+            lp_cover_map with = lp_owner_view(w, lp_bill_routes, corp).cover; // NR-1360: no enemy depot's cut
+            lp_cover_add_depot(w, with, spot);
+            // The site's routes read off the standing field, priced against the cover WITH the
+            // depot (`lp_quote_route(cover, ..)`, the planner's form). Not a second
+            // `lp_quote_tile` on a swapped cover: the cache memoises each tile's quote (and its
+            // field and cut spec), so that read returned the depot-less bill and no depot ever cut.
+            float cut = out.bill;
+            if (const auto mit = w.markets.find(market_for_tile(w, tile));
+                mit != w.markets.end() && mit->second.centre_tile != null_entity)
             {
-                out.reachable = false;
-                return out;
+                const centre_route_field& f = lp_route_field(w, lp_bill_routes, corp, mit->second.centre_tile);
+                float pw = std::numeric_limits<float>::infinity();
+                for (const centre_route_pick pick : {centre_route_pick::road, centre_route_pick::hub})
+                {
+                    const centre_route r = centre_route_from_field(w, f, tile, pick);
+                    if (r.reachable)
+                        pw = std::min(pw, lp_quote_route(with, r).per_weight);
+                }
+                if (std::isfinite(pw))
+                    cut = std::min(out.bill, std::max(0.0f, weight) * pw);
             }
-            if (tn->second == lp_player_nation)
-            {
-                out.legacy = true;
-                if (lp_coverage_at(w, lp_memo, tile) >= 1.0f)
-                    return out;
-                out.hubs  = 1;
-                out.capex = construction_capex(w, reg, tile, building_type::inland_logistics_hub,
-                                               resource_type::iron_ore);
+            if (!(cut < out.bill))
                 return out;
-            }
-            const lp_chain_plan plan = chain_for(tile);
-            if (!plan.reachable)
-            {
-                out.reachable = false;
-                return out;
-            }
-            out.hubs = static_cast<int>(plan.tiles.size());
-            for (const entity_id t : plan.tiles)
-                out.capex += construction_capex(w, reg, t, building_type::inland_logistics_hub,
-                                                resource_type::iron_ore);
+            out.hubs     = 1;
+            out.depot    = spot;
+            out.bill_cut = cut;
+            out.capex    = construction_capex(w, reg, spot, building_type::inland_logistics_hub,
+                                              resource_type::iron_ore);
             return out;
+        };
+        // The build's score with and without the depot: the better is taken (the depot only
+        // when it pays for itself in the same return-on-capital the build is ranked by).
+        const auto sourced_score = [](float net, float capex, const sourcing& src, bool& take_depot,
+                                      float& spend) {
+            const float plain = (net - src.bill) / capex;
+            take_depot = false;
+            spend      = capex;
+            if (src.hubs > 0)
+            {
+                const float all  = capex + src.capex;
+                const float with = (net - src.bill_cut) / all;
+                if (with > plain)
+                {
+                    take_depot = true;
+                    spend      = all;
+                    return with;
+                }
+            }
+            return plain;
         };
 
         // BL-1187: the producer index describes the buildings when it was
@@ -5578,19 +5727,23 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 // industrial warm start, 15,549 build candidates — quadratic
                 // median 13.54 / max 1884.33, linear median 0.106 / max 2.81.
                 {
-                    // BL-1309 / BL-1395: the hub chain that brings an out-of-reach site
-                    // into reach; a site no chain can reach is not a candidate.
-                    const auto src = source_capex(s.tile);
+                    // BL-1843: the site's bill comes off its net; a site with no haul
+                    // route is not a candidate; a depot is taken where it cuts the bill.
+                    const auto src = source_capex(s.tile, building_type::extraction_site, s.target,
+                                                  added_rate * lp_haul_weight(s.target));
                     if (!src.reachable)
                     {
                         trace(extraction_trace_outcome::no_chain, net, 0.0f);
                         continue;
                     }
-                    c.needs_source  = src.hubs > 0;
-                    c.chain_hubs    = src.hubs;
-                    const float all = capex + src.capex;
-                    c.score  = (net / all) * focus_weight(actor.focus, corp_verb::build) * jitter * glut;
-                    c.spend  = all;
+                    bool take_depot = false;
+                    float spend = capex;
+                    const float rate = sourced_score(net, capex, src, take_depot, spend);
+                    c.needs_source  = take_depot;
+                    c.chain_hubs    = take_depot ? 1 : 0;
+                    c.depot_tile    = take_depot ? src.depot : null_entity;
+                    c.score  = rate * focus_weight(actor.focus, corp_verb::build) * jitter * glut;
+                    c.spend  = spend;
                 }
                 c.glut_rate    = added_rate;
                 c.glut_horizon = horizon;
@@ -6127,16 +6280,25 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     // step 2 was taken ONCE for both rather than forked here. See
                     // that candidate for the full reasoning.
                     {
-                        // BL-1309 / BL-1395: the hub chain that brings an out-of-reach
-                        // plant into reach; a plant no chain can reach is not a candidate.
-                        const auto src = source_capex(tile);
+                        // BL-1843: the plant's bill (its recipe's outputs and inputs at a
+                        // full run, each at its haul weight) comes off its net; no haul
+                        // route, no candidate; a depot is taken where it cuts the bill.
+                        float weight = 0.0f;
+                        if (const recipe* br = reg.get_recipe(best_recipe); br != nullptr)
+                            for (std::size_t r = 0; r < resource_count; ++r) // resource order: a fixed sum
+                                weight += batches * (br->outputs[r] + br->inputs[r])
+                                        * lp_haul_weight(static_cast<resource_type>(r));
+                        const auto src = source_capex(tile, building_type::processing_facility, target, weight);
                         if (!src.reachable)
                             continue;
-                        c.needs_source  = src.hubs > 0;
-                        c.chain_hubs    = src.hubs;
-                        const float all = capex + src.capex;
-                        c.score  = (net / all) * focus_weight(actor.focus, corp_verb::build) * jitter * glut;
-                        c.spend  = all;
+                        bool take_depot = false;
+                        float spend = capex;
+                        const float rate = sourced_score(net, capex, src, take_depot, spend);
+                        c.needs_source  = take_depot;
+                        c.chain_hubs    = take_depot ? 1 : 0;
+                        c.depot_tile    = take_depot ? src.depot : null_entity;
+                        c.score  = rate * focus_weight(actor.focus, corp_verb::build) * jitter * glut;
+                        c.spend  = spend;
                     }
                     c.reason = corp_decision_reason::best_build;
                     c.bucket = bucket_for_reason(c.reason);
@@ -7132,10 +7294,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         // The estimate reads what the LAST tick actually left over, never the
         // standing shelf: a good's SPARE on a market is what landed there less
         // everything its buyers wanted (`supply - demand - hauler_want`), and
-        // a route on the body is filled no further than the Logistic Points the
-        // market's anchor still had after the last trade pass
-        // (`market_component::trade_lp_spare`; BL-1361 brought the shipment's draw
-        // back, so the grant's reading stands again). A market whose spare cannot
+        // each route's margin is net of its haul BILL (BL-1843: no pool caps a
+        // shipment any more, so no Logistic Point spare caps the estimate). A market whose spare cannot
         // carry the Marketplace's own upkeep is no site: a Marketplace makes no
         // points on a tick its upkeep goes unmet.
         // One at a time: none while another of its trade buildings is still
@@ -7198,17 +7358,11 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     if (!upkeep_on_shelf)
                         continue;
                     rank_trade_routes(w, reg, mp_nodes, mp_memo, corp, std::vector<entity_id>{mid}, routes);
-                    float lp_left  = um.trade_lp_spare;
-                    // BL-1361 (cold review): each shipment leaving here carries at most
-                    // the anchor's cover x its cargo, so the estimate scales by it too.
-                    // A place's cover, read off this tick's resolve; 1 where none ran.
-                    float lp_cover = 1.0f;
-                    if (report.logistic_points.resolved)
-                    {
-                        const auto ait = report.logistic_points.trade_anchors.find(mid);
-                        lp_cover = ait != report.logistic_points.trade_anchors.end()
-                                       ? std::clamp(ait->second.cover, 0.0f, 1.0f) : 0.0f;
-                    }
+                    // BL-1843 (LP cost model; LOGISTICS.md § Rail: "Trades pay the same bill"):
+                    // the pool no longer caps a shipment, so neither does the estimate. The
+                    // haul is the trade's BILL, already inside each route's margin
+                    // (`rank_trade_routes` prices it through `price_trade_leg` ->
+                    // `lp_quote_trade`), exactly as the commit path charges it.
                     float pts_left = mp_pts;
                     float earn     = 0.0f;
                     for (const trade_route_offer& o : routes)
@@ -7217,24 +7371,11 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                             break;
                         const float cap  = tp.capacity[o.r];
                         const float room = trade_room(w, reg, o.b, o.r, o.landed);
-                        // A leg on the body (land or sea) draws the anchor's Logistic
-                        // Points (BL-1361); a space lane draws none.
-                        const bool on_body = w.markets.at(o.b).body == um.body;
-                        // `lp_left` is POINTS, and a unit costs its base value over the
-                        // value a point carries (LOGISTICS.md, "Points are drawn by
-                        // value"), as the shipment's own draw prices it.
-                        const float lp_value = tp.lp_value_per_point;
-                        const float lp_per_unit = (lp_value > 0.0f && um.base_price[o.r] > 0.0f)
-                                                      ? um.base_price[o.r] / lp_value : 1.0f;
-                        float units = std::min({pts_left * cap, spare[o.r], room});
-                        if (on_body)
-                            units = std::min(units * lp_cover, lp_left / lp_per_unit);
+                        const float units = std::min({pts_left * cap, spare[o.r], room});
                         if (!(units > 1e-4f) || !(cap > 0.0f))
                             continue;
                         earn       += o.margin_per_unit * units;
                         spare[o.r] -= units;
-                        if (on_body)
-                            lp_left -= units * lp_per_unit;
                         pts_left   -= units / cap;
                     }
                     const float net = earn - mex.maintenance - mex.base_wage * mp_wf - upkeep_cost;
@@ -7929,86 +8070,23 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             // than it was priced with. A hub the verb refuses ends it: nothing is carried
             // to a later tick. On the player's nation's ground: the 2026-10-15 rule as it
             // was - one hub, on the tile or the first land neighbour that takes it.
-            if (is_build && c.needs_source && built != null_entity && lp_may_source)
+            if (is_build && c.needs_source && built != null_entity && lp_may_source
+                && c.depot_tile != null_entity)
             {
-                lp_memo.clear();
-                lp_plans.clear();
-                const auto lay_hub = [&](entity_id spot) {
-                    corp_command hc;
-                    hc.tick = c.cmd.tick; hc.corp = c.cmd.corp; hc.as_nation = c.cmd.as_nation;
-                    hc.verb = corp_verb::build; hc.type = building_type::inland_logistics_hub; hc.tile = spot;
-                    entity_id hub = null_entity;
-                    if (apply_corp_command(w, reg, hc, &hub) != corp_command_result::applied)
-                        return false;
-                    lp_memo.clear();
-                    lp_plans.clear();
+                // BL-1843: the one depot the build was priced with, laid in the same decision
+                // through the same verb; a refusal ends it, nothing carried to a later tick.
+                corp_command hc;
+                hc.tick = c.cmd.tick; hc.corp = c.cmd.corp; hc.as_nation = c.cmd.as_nation;
+                hc.verb = corp_verb::build; hc.type = building_type::inland_logistics_hub; hc.tile = c.depot_tile;
+                entity_id hub = null_entity;
+                if (!placement_rules::tile_has_site_under_construction(w, c.depot_tile)
+                    && apply_corp_command(w, reg, hc, &hub) == corp_command_result::applied)
+                {
+                    lp_bill_routes = lp_route_cache{};
+                    lp_route_cache_prepare(w, &reg, lp_bill_routes);
                     agency_event hev{};
-                    hev.corp = corp; hev.building = hub; hev.what = agency_event::kind::built; hev.tile = spot;
+                    hev.corp = corp; hev.building = hub; hev.what = agency_event::kind::built; hev.tile = c.depot_tile;
                     report.agency_events.push_back(hev);
-                    return true;
-                };
-                const auto tn = w.tile_to_nation.find(c.cmd.tile);
-                const bool legacy = tn != w.tile_to_nation.end() && tn->second == lp_player_nation;
-                // BL-1522: a rig is supplied only through its own port, so a hub laid on
-                // or beside its water tile would feed nothing: the legacy grant lays none
-                // for a rig (the port is what supplies it).
-                const bool rig_build = [&] {
-                    const auto rt = w.tiles.find(c.cmd.tile);
-                    return rt != w.tiles.end()
-                        && placement_rules::is_offshore_rig(rt->second.substrate, c.cmd.type, c.cmd.target);
-                }();
-                if (legacy)
-                {
-                    if (!rig_build && lp_coverage_at(w, lp_memo, c.cmd.tile) < 1.0f)
-                    {
-                        std::vector<entity_id> spots = {c.cmd.tile};
-                        const auto tt = w.tiles.find(c.cmd.tile);
-                        if (tt != w.tiles.end())
-                        {
-                            const auto bit = w.bodies.find(tt->second.body);
-                            if (bit != w.bodies.end())
-                            {
-                                const int gw = bit->second.grid_width, gh = bit->second.grid_height;
-                                const int x = tt->second.grid_x, y = tt->second.grid_y;
-                                const std::vector<entity_id>& grid = body_tile_grid(w, tt->second.body);
-                                const int cand[4] = {y > 0 ? (y - 1) * gw + x : -1, y * gw + (x + 1) % gw,
-                                                     y + 1 < gh ? (y + 1) * gw + x : -1, y * gw + (x + gw - 1) % gw};
-                                for (const int ci : cand)
-                                {
-                                    if (ci < 0 || static_cast<std::size_t>(ci) >= grid.size()) continue;
-                                    const entity_id nt = grid[static_cast<std::size_t>(ci)];
-                                    const auto nn = w.tile_to_nation.find(nt);
-                                    if (nt != null_entity && nn != w.tile_to_nation.end() && nn->second == tn->second)
-                                        spots.push_back(nt);
-                                }
-                            }
-                        }
-                        // ONE SITE PER TILE (Ben, 2026-10-26): a tile already holding a
-                        // site under construction — the build's own tile, once the build
-                        // is durative — is never proposed for the hub.
-                        for (const entity_id spot : spots)
-                            if (!placement_rules::tile_has_site_under_construction(w, spot)
-                                && lay_hub(spot))
-                                break;
-                    }
-                }
-                else
-                {
-                    for (int laid = 0; laid < c.chain_hubs; ++laid)
-                    {
-                        if (lp_coverage_at(w, lp_memo, c.cmd.tile) >= 1.0f)
-                            break;
-                        // BL-1522: a rig's chain runs to its port (source_capex priced it so),
-                        // the resolver's rule (lp_request_tile).
-                        const entity_id chain_target = (tn != w.tile_to_nation.end())
-                            ? lp_request_tile(w, tn->second, c.cmd.tile, c.cmd.type, c.cmd.target, &lp_memo)
-                            : (rig_build ? null_entity : c.cmd.tile);
-                        if (chain_target == null_entity)
-                            break;
-                        const lp_chain_plan plan = chain_for(chain_target);
-                        if (!plan.reachable || plan.tiles.empty() || !lay_hub(plan.tiles.front()))
-                            break;
-                    }
                 }
             }
             if (is_dial)   ++(is_state_dial ? state_dials : dials);

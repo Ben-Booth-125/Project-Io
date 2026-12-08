@@ -2,7 +2,9 @@
 
 #include "world/corporation_generation_detail.hpp" // the Pass 3 helpers, shared not copied
 #include "world/input_reach.hpp"
-#include "world/logistic_points.hpp" // lp_coverage_at, lp_consumer -- the logistics cap's cover read
+#include "world/logistic_points.hpp" // lp_consumer, lp_source_network
+#include "world/lp_bill.hpp"         // BL-1843: the cap keeps the nodes that cut the kit's bill
+#include "world/centre_route.hpp"    // BL-1843: a kit building's two routes, read once
 #include "world/logistics.hpp"       // invalidate_logistics_caches
 #include "world/economy_system.hpp"  // k_loss_streak_to_idle -- the kit input stock (BL-1487)
 #include "world/market_clearing.hpp" // market_for_tile
@@ -549,6 +551,18 @@ entity_id place_processor(kit_layer& L, major_kit& mk, const std::vector<int>& c
         for (std::size_t r = 0; r < resource_count; ++r)
             mk.want.want[r] += mk.prospective[r];
     }
+    // NEAREST ITS FEED (CORPORATION_GENERATION.md § Pass 3, "the recipe bends before the
+    // building goes"): every anchor place is read, and the slot takes the place whose best
+    // candidate is fed nearest -- its own holdings, then its own market, then reach -- ties
+    // to the anchor order, the capital first. A place fed by reach alone no longer takes the
+    // slot while a later place feeds it from its own market.
+    // Ranks are 2 x the chain tier, so an unfed arms works can sit BETWEEN reach and none
+    // (last among the feasible) without tying a reach-fed recipe at a later place.
+    constexpr int k_rank_none      = 2 * chain_tier_none;
+    constexpr int k_rank_arms_idle = 2 * chain_tier_none - 1;
+    int       took_tier = k_rank_none;
+    int       took_i    = -1;
+    entity_id took_site = null_entity;
     for (const entity_id place : mk.places)
     {
         auto nit = mk.nearest.find(place);
@@ -586,7 +600,7 @@ entity_id place_processor(kit_layer& L, major_kit& mk, const std::vector<int>& c
         const entity_id bid    = author_building(L.w, site, building_type::processing_facility, L.occ);
         const entity_id market = market_for_tile(L.w, site);
         chain_begin_decision(L.w, L.reg, L.cr);
-        int best = -1, best_tier = chain_tier_none;
+        int best = -1, best_tier = k_rank_none;
         for (const int i : gated)
         {
             const recipe& rc = L.reg.recipe_at(building_type::processing_facility, i);
@@ -605,7 +619,8 @@ entity_id place_processor(kit_layer& L, major_kit& mk, const std::vector<int>& c
             int t = chain_recipe_placeable(L.w, L.reg, L.cr, bid, market, rc, &mk.own);
             // The same ruling, for the feed: a works whose steel or machinery is not yet in
             // reach still opens, idle, and runs when they arrive. Last among the feasible.
-            if (t == chain_tier_none && arms)
+            const bool arms_idle = (t == chain_tier_none && arms);
+            if (arms_idle)
                 t = chain_tier_none - 1;
             if (t == chain_tier_none && why)
             {
@@ -631,26 +646,33 @@ entity_id place_processor(kit_layer& L, major_kit& mk, const std::vector<int>& c
                     }
                 }
             }
-            if (t < best_tier)
+            const int rank = arms_idle ? k_rank_arms_idle : 2 * t;
+            if (rank < best_tier)
             {
-                best_tier = t;
+                best_tier = rank;
                 best      = i;
             }
         }
-        if (best < 0)
+        chain_unplace(L.w, bid, L.occ);
+        if (best >= 0 && best_tier < took_tier)
         {
-            chain_unplace(L.w, bid, L.occ);
-            continue;
+            took_tier = best_tier;
+            took_i    = best;
+            took_site = site;
+            if (best_tier == 2 * chain_tier_own)
+                break; // nothing is fed nearer; a later place only ties
         }
-        const recipe& took = L.reg.recipe_at(building_type::processing_facility, best);
-        L.w.buildings.at(bid).recipe = L.reg.recipe_id(took.name);
-        mk.want.book(L.w, L.reg, took);
-        own_it(L.w, mk, bid);
-        mk.processors.push_back(bid);
-        chosen = best;
-        return bid;
     }
-    return null_entity;
+    if (took_i < 0)
+        return null_entity;
+    const entity_id bid = author_building(L.w, took_site, building_type::processing_facility, L.occ);
+    const recipe& took  = L.reg.recipe_at(building_type::processing_facility, took_i);
+    L.w.buildings.at(bid).recipe = L.reg.recipe_id(took.name);
+    mk.want.book(L.w, L.reg, took);
+    own_it(L.w, mk, bid);
+    mk.processors.push_back(bid);
+    chosen = took_i;
+    return bid;
 }
 
 /// Place one civic building on the tile nearest the capital that admits it.
@@ -1193,6 +1215,21 @@ constexpr building_type k_node_type[3] = { building_type::port, building_type::r
 /// each try authors the plant and runs the Pass 3 chain test there.
 constexpr std::size_t k_resite_processor_tries = 48;
 
+/// BL-1843 (LOGISTICS.md § Logistic Points): does a building of @p type / @p target standing
+/// on @p tile have a HAUL ROUTE to its market centre - the bill's one gate besides the purse.
+/// Its route's owner is the ground's nation (its enemies' hubs refused); a shelf rig routes
+/// through its own port. What "cover" now means to the cap and the re-site.
+bool has_haul_route(world& w, lp_route_cache& c, entity_id tile, building_type type, resource_type target)
+{
+    const auto tit = w.tiles.find(tile);
+    if (tit == w.tiles.end())
+        return false;
+    const auto nit = w.tile_to_nation.find(tile);
+    const entity_id owner = (nit != w.tile_to_nation.end()) ? nit->second : null_entity;
+    const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, type, target);
+    return lp_quote_tile(w, c, owner, market_for_tile(w, tile), tile, rig).reachable;
+}
+
 /// KIT WITHIN REACH (Ben, 2026-11-04: "Place within reach too"). The kit is laid
 /// against the network the history left; the cap then takes most of it up. Each kit
 /// extractor or processor the capped network leaves without cover is taken up and
@@ -1209,8 +1246,13 @@ void resite_uncovered_kit(world& w, const recipe_registry& reg, opening_kit_repo
     for (const auto& [bid, b] : w.buildings) // additive counts: order-free
         occ.add(b);
     occ.hold_capital_slots(w);
-    lp_reach_memo memo; // the sources do not change below: one memo for the pass
-    const auto covered_at = [&](entity_id tid) { return lp_coverage_at(w, memo, tid); };
+    // BL-1843: "covered" is a haul route to the market centre (the bill rations nothing, so
+    // the route is what a building can lack). Nodes and roads do not change below: one cache.
+    lp_route_cache routes;
+    lp_route_cache_prepare(w, &reg, routes);
+    const auto routed_at = [&](entity_id tid, building_type type, resource_type target) {
+        return has_haul_route(w, routes, tid, type, target);
+    };
 
     for (opening_kit_major& m : rep.per_major)
     {
@@ -1237,7 +1279,7 @@ void resite_uncovered_kit(world& w, const recipe_registry& reg, opening_kit_repo
             {
                 const auto bit = w.buildings.find(r.building);
                 if (bit == w.buildings.end() || !lp_consumer(bit->second)
-                    || covered_at(bit->second.tile) > 0.0f)
+                    || routed_at(bit->second.tile, bit->second.type, bit->second.target_resource))
                     continue;
                 const building_component old = bit->second;
                 if (pass == 0 && old.type == building_type::extraction_site)
@@ -1252,7 +1294,7 @@ void resite_uncovered_kit(world& w, const recipe_registry& reg, opening_kit_repo
                         if (dig_site_of(w, tid, tc, good) != tier
                             || !occ.has_room(tc, tid, building_type::extraction_site, good))
                             continue;
-                        const float cover = covered_at(tid);
+                        const float cover = routed_at(tid, building_type::extraction_site, good) ? 1.0f : 0.0f;
                         if (!(cover > 0.0f))
                             continue;
                         const float rich = tc.resource_deposit[static_cast<std::size_t>(good)];
@@ -1291,6 +1333,11 @@ void resite_uncovered_kit(world& w, const recipe_registry& reg, opening_kit_repo
                     input_reach cr = make_input_reach(w, reg);
                     entity_id fresh = null_entity;
                     std::size_t tries = 0;
+                    // Nearest its feed, as the kit's first placement: of the covered tiles
+                    // tried, the one whose feed is nearest (own, market, reach), ties to the
+                    // nearer tile -- not the first tile any reach admits.
+                    entity_id best_tid = null_entity;
+                    int best_tier = chain_tier_none;
                     for (const entity_id tid : tiles_nearest(w, g, old_tile))
                     {
                         if (tries >= k_resite_processor_tries)
@@ -1298,7 +1345,7 @@ void resite_uncovered_kit(world& w, const recipe_registry& reg, opening_kit_repo
                         const tile_component& tc = w.tiles.at(tid);
                         if (!placement_rules::can_place(tc, building_type::processing_facility, k_no_target)
                             || !occ.has_room(tc, tid, building_type::processing_facility, k_no_target)
-                            || !(covered_at(tid) > 0.0f)
+                            || !routed_at(tid, building_type::processing_facility, k_no_target)
                             || !placement_rules::can_place_in_world(w, tid, building_type::processing_facility,
                                                                     k_no_target, -1.0f, null_entity, gate))
                             continue;
@@ -1306,13 +1353,20 @@ void resite_uncovered_kit(world& w, const recipe_registry& reg, opening_kit_repo
                         const entity_id bid = author_building(w, tid, building_type::processing_facility, occ);
                         w.buildings.at(bid).recipe = old.recipe;
                         chain_begin_decision(w, reg, cr);
-                        if (chain_recipe_placeable(w, reg, cr, bid, market_for_tile(w, tid), *rc, &own)
-                            != chain_tier_none)
-                        {
-                            fresh = bid;
-                            break;
-                        }
+                        const int t = chain_recipe_placeable(w, reg, cr, bid, market_for_tile(w, tid), *rc, &own);
                         chain_unplace(w, bid, occ);
+                        if (t < best_tier)
+                        {
+                            best_tier = t;
+                            best_tid  = tid;
+                            if (t == chain_tier_own)
+                                break;
+                        }
+                    }
+                    if (best_tid != null_entity)
+                    {
+                        fresh = author_building(w, best_tid, building_type::processing_facility, occ);
+                        w.buildings.at(fresh).recipe = old.recipe;
                     }
                     if (fresh == null_entity)
                     {
@@ -1360,7 +1414,8 @@ int count_uncovered_buildings(world& w, entity_id nation, bool include_idled)
         return 0;
     std::vector<entity_id> bids = nit->second.state_assets;
     std::sort(bids.begin(), bids.end());
-    lp_reach_memo memo;
+    lp_route_cache routes; // BL-1843: "uncovered" is no haul route to the market centre
+    lp_route_cache_prepare(w, nullptr, routes);
     int n = 0;
     for (const entity_id bid : bids)
     {
@@ -1373,7 +1428,7 @@ int count_uncovered_buildings(world& w, entity_id nation, bool include_idled)
                 || b.type == building_type::processing_facility);
         if (!lp_consumer(b) && !idled_consumer)
             continue;
-        if (!(lp_coverage_at(w, memo, bit->second.tile) > 0.0f))
+        if (!has_haul_route(w, routes, b.tile, b.type, b.target_resource))
             ++n;
     }
     return n;
@@ -1451,62 +1506,79 @@ void cap_major_logistics(world& w, const recipe_registry& reg, const opening_kit
             return false;
         };
 
-        // KIT COVER FIRST (Ben, 2026-11-04: "Keep covering nodes"): before the seeding's
-        // order fills the slots, the standing node that brings the most of the kit's
-        // buildings under cover is kept, again and again while one adds any, each into
-        // its own type's slot or, that full, the nearest slot up its ladder. Cover is read
-        // as `lp_route_to` reads it - a kept node's own reach touches the building and
-        // the node is on the chain to the capital - over the kept set alone, so the
-        // nodes about to be taken up count for nothing. Ties go to the seeding's order.
+        // KIT COVER FIRST (Ben, 2026-11-04: "Keep covering nodes"), READ AS THE BILL (BL-1843;
+        // LOGISTICS.md § Logistic Points): before the seeding's order fills the slots, the
+        // standing node that cuts the kit's nominal bill most is kept, again and again while
+        // one cuts any, each into its own type's slot or, that full, the nearest slot up its
+        // ladder. The kit's bill is each kit building's nominal haul weight
+        // (`lp_nominal_haul_weight`) times the cheaper of its two routes to its centre, read
+        // once on the world as it stands, priced against the cover of the KEPT set alone - its
+        // depots' road cover and its stations' levels - so the nodes about to be taken up cut
+        // nothing. (A route that boards at a port or station about to be taken up is read as
+        // it stands: the measure prices a node's cut, not the route it carries.) Ties go to
+        // the seeding's order.
         {
-            std::vector<entity_id> kit_tiles;
+            lp_route_cache kc;
+            lp_route_cache_prepare(w, &reg, kc);
+            struct kit_haul
+            {
+                float        weight = 0.0f;
+                centre_route road, hub;
+            };
+            std::vector<kit_haul> hauls;
+            std::vector<entity_id> kit_bids;
             for (const opening_kit_slot_record& r : m.slots)
                 if (const auto bit = w.buildings.find(r.building);
                     bit != w.buildings.end() && lp_consumer(bit->second))
-                    kit_tiles.push_back(bit->second.tile);
-            std::sort(kit_tiles.begin(), kit_tiles.end());
-            kit_tiles.erase(std::unique(kit_tiles.begin(), kit_tiles.end()), kit_tiles.end());
-
-            std::vector<lp_network> net(nodes.size(), lp_network::road);
-            std::vector<std::unordered_map<entity_id, float>> field(nodes.size());
-            for (std::size_t i = 0; i < nodes.size(); ++i)
+                    kit_bids.push_back(r.building);
+            std::sort(kit_bids.begin(), kit_bids.end());
+            kit_bids.erase(std::unique(kit_bids.begin(), kit_bids.end()), kit_bids.end());
+            for (const entity_id bid : kit_bids)
             {
-                (void)lp_source_network(w.buildings.at(nodes[i].bid).type, net[i]);
-                field[i] = lp_distance_field(w, g.body, net[i], { nodes[i].tile });
+                const building_component& b = w.buildings.at(bid);
+                const tile_component& tc = w.tiles.at(b.tile);
+                if (placement_rules::is_offshore_rig(tc.substrate, b.type, b.target_resource))
+                    continue;
+                const auto mit = w.markets.find(market_for_tile(w, b.tile));
+                if (mit == w.markets.end() || mit->second.centre_tile == null_entity
+                    || mit->second.centre_tile == b.tile)
+                    continue;
+                kit_haul h;
+                h.weight = lp_nominal_haul_weight(w, reg, b);
+                if (!(h.weight > 0.0f))
+                    continue;
+                const centre_route_field& f = lp_route_field(w, kc, m.nation, mit->second.centre_tile);
+                h.road = centre_route_from_field(w, f, b.tile, centre_route_pick::road);
+                h.hub  = centre_route_from_field(w, f, b.tile, centre_route_pick::hub);
+                if (h.road.reachable || h.hub.reachable)
+                    hauls.push_back(std::move(h));
             }
-            const auto reaches = [&](std::size_t i, entity_id tile) {
-                const auto d = field[i].find(tile);
-                return d != field[i].end() && lp_reach(net[i], d->second) > 0.0f;
-            };
-            // The kit tiles the set @p kept covers: the chain closed outward from the
-            // capital (a link counts either way, as `memo_chain`'s), then each tile any
-            // chained node reaches.
-            const auto covered = [&](const std::vector<std::size_t>& kept) {
-                std::vector<std::size_t> chain;
-                std::vector<char> in(kept.size(), 0);
-                for (bool grew = true; grew;)
+            std::vector<std::vector<entity_id>> node_cover(nodes.size());
+            for (std::size_t i = 0; i < nodes.size(); ++i)
+                if (nodes[i].slot == 2)
+                    node_cover[i] = lp_depot_cover_tiles(w, nodes[i].tile);
+            // The kit's nominal bill under the cover of the set @p kept.
+            const auto bill = [&](const std::vector<std::size_t>& kept) {
+                lp_cover_map cv;
+                for (const std::size_t i : kept)
                 {
-                    grew = false;
-                    for (std::size_t k = 0; k < kept.size(); ++k)
-                    {
-                        if (in[k])
-                            continue;
-                        const std::size_t i = kept[k];
-                        bool joins = reaches(i, g.capital);
-                        for (std::size_t c = 0; c < chain.size() && !joins; ++c)
-                            joins = reaches(i, nodes[chain[c]].tile) || reaches(chain[c], nodes[i].tile);
-                        if (!joins)
-                            continue;
-                        in[k] = 1;
-                        chain.push_back(i);
-                        grew = true;
-                    }
+                    if (nodes[i].slot == 2)
+                        for (const entity_id t : node_cover[i])
+                            cv.road_bonus[t] += lp_depot_bonus_per_level;
+                    else if (nodes[i].slot == 1)
+                        ++cv.station_levels[nodes[i].tile];
                 }
-                int n = 0;
-                for (const entity_id t : kit_tiles)
-                    for (const std::size_t i : chain)
-                        if (reaches(i, t)) { ++n; break; }
-                return n;
+                float total = 0.0f;
+                for (const kit_haul& h : hauls)
+                {
+                    float pw = std::numeric_limits<float>::infinity();
+                    if (h.road.reachable)
+                        pw = std::min(pw, lp_quote_route(cv, h.road).per_weight);
+                    if (h.hub.reachable)
+                        pw = std::min(pw, lp_quote_route(cv, h.hub).per_weight);
+                    total += h.weight * pw;
+                }
+                return total;
             };
             const auto slot_for = [&](std::size_t i) {
                 for (int s = nodes[i].slot; s >= 0; --s)
@@ -1518,17 +1590,17 @@ void cap_major_logistics(world& w, const recipe_registry& reg, const opening_kit
             for (std::size_t i = 0; i < nodes.size(); ++i)
                 if (used[i])
                     kept.push_back(i);
-            int base = covered(kept);
+            float base = bill(kept);
             for (;;)
             {
                 std::size_t best = nodes.size();
-                int best_gain = 0;
+                float best_gain = 0.0f;
                 for (std::size_t i = 0; i < nodes.size(); ++i)
                 {
                     if (used[i] || slot_for(i) < 0)
                         continue;
                     kept.push_back(i);
-                    const int gain = covered(kept) - base;
+                    const float gain = base - bill(kept);
                     kept.pop_back();
                     if (gain > best_gain)
                     {
@@ -1536,9 +1608,10 @@ void cap_major_logistics(world& w, const recipe_registry& reg, const opening_kit
                         best      = i;
                     }
                 }
-                // No one node adds cover: a PAIR may, a bridge onto the chain and the node
-                // beyond it that reaches the kit (a bridge alone adds nothing). The pair
-                // adding the most is kept, both nodes, when the slots hold both.
+                // No one node cuts the bill: a PAIR may - two depots that between them cover
+                // a whole road leg (a route's cut is its weakest road tile's, so either alone
+                // cuts nothing). The pair cutting the most is kept, both nodes, when the
+                // slots hold both.
                 std::size_t second = nodes.size();
                 if (best == nodes.size())
                     for (std::size_t i = 0; i < nodes.size(); ++i)
@@ -1554,7 +1627,7 @@ void cap_major_logistics(world& w, const recipe_registry& reg, const opening_kit
                             if (used[j] || slot_for(j) < 0)
                                 continue;
                             kept.push_back(j);
-                            const int gain = covered(kept) - base;
+                            const float gain = base - bill(kept);
                             kept.pop_back();
                             if (gain > best_gain)
                             {
@@ -1583,7 +1656,7 @@ void cap_major_logistics(world& w, const recipe_registry& reg, const opening_kit
                         m.logistics_note += std::string(" ") + node_name(s) + "<-standing "
                                           + node_name(nodes[pick].slot);
                 }
-                base += best_gain;
+                base = bill(kept);
             }
         }
 

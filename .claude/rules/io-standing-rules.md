@@ -105,6 +105,12 @@ rule has a fuller authority, it is cited — this file does not redefine it.
   and `verify.select_station` may set what they name for a fixture. Reason: a right-click must aim
   at a ring's drawn point, and the tilt and the prospect brightness can only be checked as drawn.
   Verify-only, behind `--verify`.
+  **Fourteenth (Ben, 2026-12-06, NR-1324):** `verify.tile_card` may add `labour_drawn`,
+  `labour_private`, `labour_headline`, `labour_short`, `labour_hover` and the two labour bars'
+  segments (each segment's label, figure and screen position), and nothing else: what the province
+  card draws. A rival nation's allocation stays private: its province shows the supplied bar and
+  "Allocation private.", and the read reports no more. Reason: `province_labour.lua` cannot aim at
+  a segment it cannot find. Verify-only, behind `--verify`.
 - Do **not** use unprotected sol2 calls where errors can occur.
 - Do **not** add SQLite — flat binary serialisation is correct for the prototype.
 - Do **not** build AI faction behaviour beyond the data-model minimum stub. A **register of

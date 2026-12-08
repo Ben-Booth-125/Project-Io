@@ -2,37 +2,41 @@
 // Headless Logistic Points harness (BL-1352, LP_ONE_SYSTEM; BL-1445 supply draw)
 // No SDL / Lua / ImGui — builds over the world/* logic alone.
 // ---------------------------------------------------------------------------
-// LOGISTICS.md § Logistic Points is the authority, and § How a tile's points get
-// to it holds the rule under test: "A unit's supply draws on the pool, and claims
-// first" (Ben, 2026-10-28, overturning the 2026-10-16 march draw). Movement takes
-// no points; once a quarter each unit requests its supplies' QUANTITY at the tile
-// it stands on, routed on its own nation's sources like a building's request, and
-// served ahead of every producer. The draw is priced in credits as it is granted.
+// LOGISTICS.md § Logistic Points is the authority (BL-1843, Ben 2026-12-06): Logistic
+// Points are a COST, not a capacity. § A unit pays its haul from the nearest road holds
+// the unit rule under test: a unit pays the haul of its supplies, by weight, from its
+// market centre by road to the nearest road of its nation within 6 tiles, then the
+// off-road leg; a purse short of the bill pays a share (paid / billed); movement pays
+// nothing. The pool rows below L1/L7/L10 still read the vestigial pool fields.
 //
 //   L1  ONE SYSTEM: a city makes NO points (LOGISTICS.md, "Cities make none"),
 //       a running hub does, and a nation's pool is exactly its sources' points.
-//   L2  A covered unit: its request (heads x goods per head) is granted whole at
-//       share 1000, recorded on the nation's row, and priced (rate x granted); its
-//       march moves on no points and pays nothing.
-//   L3  A short pool grants the request at a share (granted / need, per-mille),
-//       never refused whole; the march moves regardless.
-//   L4  WHERE AND WHOSE: no source grants nothing (and the unit still marches); a
-//       unit past its roads (cover 0) is unfed while one on its hub is fed; an
-//       invader is routed on its OWN sources and never draws its victim's pool; an
-//       ownerless unit has no pool; a request of zero is fully granted.
-//   L5  CONTENTION in ascending unit id, identically across two independent runs.
-//   L6  SUPPLY CLAIMS FIRST: production's fraction falls by exactly the points the
-//       supply took; a march adds no claim; the same scenario twice agrees.
-//   L11 OFF THE ROAD (BL-1456): on the network a unit is paid at its own tile; off
-//       it, at the closest tile its network reaches within 8 steps over crossable
-//       land, ties to the lowest id; 8 off is served and 9 is not; another nation's
-//       road does not count; a water gap is no step; two runs agree bit for bit.
+//   L2  A unit on its road is billed weight x the route's rate, paid whole (share
+//       1000), recorded on the nation's row and debited; its march pays nothing.
+//   L3  A purse short of the bill pays a share (paid / billed, per-mille), spent to
+//       zero; the march moves regardless; a hair-short purse reads 1000.
+//   L4  WHERE AND WHOSE: no road, a unit past 6, the invader (billed on its own
+//       roads, its own purse), an ownerless unit, a zero bill.
+//   L5  CONTENTION for a short purse in ascending unit id, identically twice.
+//   L6  A march adds nothing to the bill; nothing carries over between ticks.
+//   L7  Road-tier reach fields and rail lines (the vestigial pool fields; the rail
+//       fade rows retired); the sea measure.
+//   L8  THE SEEDING FOR THE BILL: every consumer has a haul route, islands bridged by
+//       a port pair, a frontier no strand; the chain planner (still read by the
+//       war-hub grant). Pool coverage of production retired.
+//   L9  A TRADE PAYS ITS BILL: nothing trimmed for points; refused only by solvency.
+//   L10 Every port lays lanes.
+//   L11 OFF THE ROAD (BL-1843): a unit is paid from the nearest road tile of its
+//       nation within 6 steps, the off-road leg priced; 6 off is fed and 7 is not;
+//       another nation's road does not count; a water gap; two runs agree bit for bit.
 //
 // The process exits non-zero if any assertion FAILs.
 
 #include "world/economy_system.hpp"
 #include "world/logistic_points.hpp"
 #include "world/logistics.hpp"
+#include "world/lp_bill.hpp"      // BL-1843: the haul bill, its loading and haul weights
+#include "world/market_clearing.hpp" // BL-1843: k_offroad_leg_per_tile, market_for_tile
 #include "world/recipe_registry.hpp"
 #include "world/road_generation.hpp" // L10: every port lays lanes (Ben, 2026-10-25)
 #include "world/river_generation.hpp" // hex_side_for_offset - L7 lays its roads by side
@@ -40,8 +44,10 @@
 #include "world/supply_system.hpp" // BL-1361: commit_trade_shipment, convoy_leg
 #include "world/world.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <cstdio>
 #include <string>
 #include <utility>
@@ -235,8 +241,7 @@ struct supply_tick_result
 supply_tick_result supply_tick(world& w, const recipe_registry& reg)
 {
     supply_tick_result out;
-    out.lp    = resolve_logistic_points(w, collect_supply_claims(w, reg));
-    charge_supply_draws(w, reg, out.lp);
+    out.lp    = preview_supply_bills(w, reg, collect_supply_claims(w, reg), /*charge=*/true); // BL-1843: the bill, charged
     out.march = run_unit_march(w, reg, /*day_tick=*/1);
     return out;
 }
@@ -268,6 +273,19 @@ float fraction_of(const lp_tick& t, entity_id building)
     const auto it = t.fraction.find(building);
     return it != t.fraction.end() ? it->second : -1.0f;
 }
+
+/// BL-1843: a market whose centre stands on @p centre - what a unit's haul is billed from.
+entity_id add_bill_market(world& w, entity_id body, entity_id centre)
+{
+    const entity_id m = w.create_entity();
+    market_component mc{};
+    mc.body        = body;
+    mc.centre_tile = centre;
+    w.markets[m]   = mc;
+    return m;
+}
+
+void lay_row_road(world& w, entity_id body, int from, int to); // below, before L11
 
 } // namespace
 
@@ -306,287 +324,318 @@ void l1_one_system()
 }
 
 // ---------------------------------------------------------------------------
-// L2 — a covered unit's supply is granted whole, priced, and recorded; its march
-// takes no points
+// L2 - BL-1843 (LP cost model; LOGISTICS.md § A unit pays its haul from the nearest road):
+// a unit on a road of its nation's network pays its supply BILL whole - quantity x haul
+// weight x the haul's rate, from its market centre - charged and recorded; its march pays
+// nothing.
 // ---------------------------------------------------------------------------
+
+/// The haul weight of @p u's supplies, read independently of the bill pass: each good's
+/// authored draw per head x heads x its haul weight (`lp_haul_weight`).
+float supplies_weight(const recipe_registry& reg, int heads)
+{
+    float wsum = 0.0f;
+    const unit_upkeep_params& up = reg.military().upkeep;
+    for (std::size_t r = 0; r < resource_count; ++r)
+        wsum += static_cast<float>(heads) * up.goods_per_head[r] * lp_haul_weight(static_cast<resource_type>(r));
+    return wsum;
+}
 
 void l2_granted_draw()
 {
-    std::printf("\n-- L2  a unit on a covered tile: its supply granted whole, priced, recorded --\n");
+    std::printf("\n-- L2  a unit on its road: its supply bill paid whole, charged, recorded; the march pays nothing --\n");
 
     world w;
     const entity_id body   = make_row_body(w, 10);
     const entity_id nation = add_nation(w, body, 0, 9);
-    add_hub(w, tile_at(w, body, 0));
-    const entity_id corp = add_corp(w, "Mover", 1000.0f, nation);
-    const entity_id unit = add_unit(w, corp, tile_at(w, body, 0), /*count=*/50); // on the hub's tile
-    order_along_row(w, unit, body, 0, 3);
+    lay_row_road(w, body, 2, 3);                  // a road edge 2-3: column 2 is a road of its network
+    add_bill_market(w, body, tile_at(w, body, 2)); // the market centre on the unit's tile
+    const entity_id corp = add_corp(w, "Mover", 1.0f, nation); // a purse well over the bill, small enough
+    const entity_id unit = add_unit(w, corp, tile_at(w, body, 2), /*count=*/50); // for float to see it move
+    order_along_row(w, unit, body, 2, 0); // west, off the road
 
     const recipe_registry reg = make_registry(/*march_pts=*/2.0f, /*credit=*/0.1f, /*food=*/0.01f);
     const float balance_before = w.nations.at(corp).treasury;
+    const float weight = supplies_weight(reg, 50);
+    const float owed   = weight * lp_bill_loading; // on the centre: the loading alone
 
     const supply_tick_result t = supply_tick(w, reg);
 
     const lp_supply_row* s = supply_row(t.lp, unit);
-    std::printf("        need %.3f, cover %.3f, granted %.3f, share %d\n",
-                s ? s->need : -1.0f, s ? s->cover : -1.0f, s ? s->granted : -1.0f, share_of(t.lp, unit));
-    check(s != nullptr && approx(s->need, 0.5f), "the request is its supplies' quantity: 50 heads x 0.01 = 0.5");
-    check(s != nullptr && approx(s->cover, 1.0f) && approx(s->granted, 0.5f) && share_of(t.lp, unit) == 1000,
-          "on its nation's hub tile the cover is full: granted whole, share 1000");
+    std::printf("        bill %.6f (owed %.6f), cover %.3f, paid %.6f, share %d\n",
+                s ? s->need : -1.0f, owed, s ? s->cover : -1.0f, s ? s->granted : -1.0f, share_of(t.lp, unit));
+    check(approx(weight, 0.5f * lp_haul_weight(resource_type::food_rations), 1e-6f) && weight > 0.0f,
+          "the haul weight is its supplies' quantity (50 heads x 0.01 rations) x the rations' haul weight");
+    check(s != nullptr && owed > 0.0f && approx(s->need, owed, 1e-6f),
+          "the bill is that weight x the haul's rate - on its market centre, the loading alone");
+    check(s != nullptr && approx(s->cover, 1.0f) && approx(s->granted, s->need, 1e-7f) && share_of(t.lp, unit) == 1000,
+          "on a road of its nation's network, a purse that holds it pays the bill whole: share 1000");
     const lp_nation_row* r = nation_row(t.lp, nation);
-    check(r != nullptr && approx(r->supply_claim, 0.5f) && approx(r->supply_granted, 0.5f),
-          "the nation's row records the claim and the grant");
+    check(r != nullptr && s != nullptr && approx(r->supply_claim, s->need, 1e-7f) && approx(r->supply_granted, s->need, 1e-7f),
+          "the nation's row records the bill and what it paid, in credits");
     const float paid = balance_before - w.nations.at(corp).treasury;
-    check(approx(paid, 0.1f * 0.5f, 1e-3f),
-          "credits debited = price x the points granted (0.05), and nothing for the march");
-    check(w.units.at(unit).position == tile_at(w, body, 2),
-          "the march moved two plains tiles in the day on no points at all");
+    check(s != nullptr && approx(paid, s->need, 1e-5f),
+          "the treasury is debited exactly the bill (a sink), and nothing for the march");
+    check(w.units.at(unit).position == tile_at(w, body, 0),
+          "the march moved two plains tiles in the day and paid nothing for them");
 }
 
 // ---------------------------------------------------------------------------
-// L3 — a pool that covers part of the request grants that share; the march is
-// untouched
+// L3 - a purse short of the bill pays a SHARE (paid / billed); the march is untouched
 // ---------------------------------------------------------------------------
 
 void l3_short_pool_grants_a_share()
 {
-    std::printf("\n-- L3  a short pool: the supply granted at a share; the march moves anyway --\n");
+    std::printf("\n-- L3  a short purse: the bill paid at a share; the march moves anyway --\n");
 
     world w;
-    const entity_id body   = make_row_body(w, 10);
-    const entity_id nation = add_nation(w, body, 0, 9);
-    // A hub whose upkeep is unmet to the point of making almost nothing: a pool of 1.2
-    // points against a request of 2.0 (200 heads x 0.01).
-    const entity_id hub = add_hub(w, tile_at(w, body, 0));
-    w.buildings.at(hub).supply_factor_permille = 10; // 1% of 120 = 1.2 points
+    const entity_id body   = make_row_body(w, 12);
+    const entity_id nation = add_nation(w, body, 0, 11);
+    lay_row_road(w, body, 8, 9);
+    add_bill_market(w, body, tile_at(w, body, 8));
     const entity_id corp = add_corp(w, "Short", 1000.0f, nation);
-    const entity_id unit = add_unit(w, corp, tile_at(w, body, 0), /*count=*/200);
-    order_along_row(w, unit, body, 0, 6);
+    const entity_id unit = add_unit(w, corp, tile_at(w, body, 8), /*count=*/200);
+    order_along_row(w, unit, body, 8, 2);
 
     const recipe_registry reg = make_registry(/*march_pts=*/3.0f, /*credit=*/0.0f, /*food=*/0.01f);
+    // The bill, read on a preview with the whole purse (nothing charged).
+    const lp_tick whole = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
+    const lp_supply_row* ws = supply_row(whole, unit);
+    const float bill = ws != nullptr ? ws->need : 0.0f;
+    w.nations.at(nation).treasury = 0.6f * bill; // a purse holding 60% of it
     const supply_tick_result t = supply_tick(w, reg);
 
     const lp_supply_row* s = supply_row(t.lp, unit);
-    std::printf("        need %.3f, granted %.3f, share %d\n",
+    std::printf("        bill %.6f, paid %.6f, share %d\n",
                 s ? s->need : -1.0f, s ? s->granted : -1.0f, share_of(t.lp, unit));
-    check(s != nullptr && approx(s->need, 2.0f) && approx(s->granted, 1.2f, 1e-4f),
-          "the request takes what the pool holds - 1.2 of 2.0, not refused whole");
-    check(share_of(t.lp, unit) == 600, "the granted share is 600 per-mille");
-    check(w.units.at(unit).position == tile_at(w, body, 3),
-          "the march is not refused: three tiles on a pool already spent on supply");
+    check(s != nullptr && bill > 0.0f && approx(s->need, bill, 1e-7f) && approx(s->granted, 0.6f * bill, 1e-6f * std::max(1.0f, bill)),
+          "a purse short of the bill pays what it holds - 0.6 of it, not refused whole");
+    check(share_of(t.lp, unit) == 600, "the paid share is 600 per-mille: the 40% unpaid is a shortage");
+    check(w.nations.at(nation).treasury >= 0.0f && w.nations.at(nation).treasury < 1e-6f * std::max(1.0f, bill),
+          "and the purse is spent to nothing, never into debt");
+    check(w.units.at(unit).position == tile_at(w, body, 5),
+          "the march is not refused: three tiles on a purse already spent on supply");
 
-    // A grant a float HAIR under the whole request reads as whole (cold review): a pool
-    // of 1.2 against a request of 100 x 0.012 (1.2 in arithmetic, a few ulps over it in
-    // float) must give 1000, not 999 for ever.
+    // A payment a float HAIR under the whole bill reads as whole (cold review): a purse one
+    // ulp short of the bill must give 1000, not 999 for ever.
     {
         world h;
         const entity_id hb = make_row_body(h, 6);
         const entity_id hn = add_nation(h, hb, 0, 5);
-        const entity_id hh = add_hub(h, tile_at(h, hb, 0));
-        h.buildings.at(hh).supply_factor_permille = 10; // 1.2 points
+        lay_row_road(h, hb, 0, 1);
+        add_bill_market(h, hb, tile_at(h, hb, 0));
         const entity_id hu = add_unit(h, hn, tile_at(h, hb, 0), /*count=*/100);
         const recipe_registry hr = make_registry(1.0f, 0.0f, /*food=*/0.012f);
-        const lp_tick ht = resolve_logistic_points(h, collect_supply_claims(h, hr));
+        const lp_tick hw = preview_supply_bills(h, hr, collect_supply_claims(h, hr));
+        const lp_supply_row* hws = supply_row(hw, hu);
+        const float hbill = hws != nullptr ? hws->need : 0.0f;
+        h.nations.at(hn).treasury = std::nextafter(hbill, 0.0f);
+        const lp_tick ht = preview_supply_bills(h, hr, collect_supply_claims(h, hr));
         const lp_supply_row* hs = supply_row(ht, hu);
-        std::printf("        hair: need %.9f, granted %.9f, share %d\n",
+        std::printf("        hair: bill %.9f, paid %.9f, share %d\n",
                     hs ? hs->need : -1.0f, hs ? hs->granted : -1.0f, share_of(ht, hu));
-        check(share_of(ht, hu) == 1000, "a grant within 1e-5 of the request reads 1000, not 999");
+        check(hbill > 0.0f && hs != nullptr && hs->granted < hs->need && share_of(ht, hu) == 1000,
+              "a payment within 1e-5 of the bill reads 1000, not 999");
     }
 }
 
 // ---------------------------------------------------------------------------
-// L4 — where the request is scored, and whose pool serves it
+// L4 - where the bill is read, and whose purse pays it
 // ---------------------------------------------------------------------------
 
 void l4_whose_pool()
 {
-    std::printf("\n-- L4  scored at the unit's tile, from its own nation's pool --\n");
+    std::printf("\n-- L4  billed from the unit's own road, paid by its own nation --\n");
 
-    // (a) A nation with NO SOURCE grants nothing - and its unit still marches.
+    // (a) A nation with NO ROAD bills nothing - its unit is past its roads - and the unit
+    // still marches. A market centre stands, so the missing road is the only cause.
     {
         world w;
         const entity_id body   = make_row_body(w, 8);
-        const entity_id nation = add_nation(w, body, 0, 7); // ground held, no source on it
-        add_city(w, tile_at(w, body, 3));                   // and a city, which makes nothing
-        const entity_id corp = add_corp(w, "Sourceless", 10000.0f, nation);
+        const entity_id nation = add_nation(w, body, 0, 7); // ground held, no road on it
+        add_city(w, tile_at(w, body, 3));                   // and a city, which is no road
+        add_hub(w, tile_at(w, body, 3));                    // nor is a depot standing off the road
+        add_bill_market(w, body, tile_at(w, body, 3));
+        const entity_id corp = add_corp(w, "Roadless", 10000.0f, nation);
         const entity_id unit = add_unit(w, corp, tile_at(w, body, 1));
         order_along_row(w, unit, body, 1, 5);
         const recipe_registry reg = make_registry(1.0f, 0.1f);
         const supply_tick_result t = supply_tick(w, reg);
-        check(share_of(t.lp, unit) == 0, "a nation with no source grants its unit's supply nothing");
+        const lp_supply_row* s = supply_row(t.lp, unit);
+        check(share_of(t.lp, unit) == 0 && s != nullptr && s->paid_tile == null_entity && approx(s->cover, 0.0f),
+              "a nation with no road feeds its unit nothing: past its roads, share 0");
         check(w.units.at(unit).position == tile_at(w, body, 2), "and the unit marches all the same");
     }
 
-    // (b) PAST THE ROADS, UNFED. Its own nation's hub at column 0, no road: the hub's
-    // points reach only its own tile (Ben, 2026-10-24: off the network a step is
-    // impassable), so a unit out in the wilderness asks on a tile no source reaches.
-    // BL-1456: "out in the wilderness" is MORE THAN 8 TILES from the network - a unit
-    // 6 tiles off would draw at the hub (L11) - so the row is 24 wide and the unit 10
-    // tiles from the hub either way round the wrap (10 east, 14 west).
+    // (b) PAST THE ROADS, UNFED. Its own nation's road 0-1 and its centre at 0; a unit 10
+    // tiles out (east; 14 round the wrap) is more than 6 from it, one on the road is not.
     {
         world w;
         const entity_id body   = make_row_body(w, 24);
         const entity_id nation = add_nation(w, body, 0, 2); // columns 3..23 belong to nobody
-        add_hub(w, tile_at(w, body, 0));
+        lay_row_road(w, body, 0, 1);
+        add_bill_market(w, body, tile_at(w, body, 0));
         const entity_id corp = add_corp(w, "Expedition", 10000.0f, nation);
         const entity_id far  = add_unit(w, corp, tile_at(w, body, 10)); // out in the wilderness
-        const entity_id home = add_unit(w, corp, tile_at(w, body, 0)); // on the hub
+        const entity_id home = add_unit(w, corp, tile_at(w, body, 0));  // on its road
         order_along_row(w, far, body, 10, 13);
         const recipe_registry reg = make_registry(/*march_pts=*/2.0f, /*credit=*/0.0f);
         const supply_tick_result t = supply_tick(w, reg);
         const lp_supply_row* s = supply_row(t.lp, far);
         check(s != nullptr && approx(s->cover, 0.0f) && share_of(t.lp, far) == 0,
-              "a unit on a tile its network does not reach is granted nothing (cover 0, share 0)");
-        check(share_of(t.lp, home) == 1000, "while one on its hub's tile is granted whole");
+              "a unit more than 6 tiles from any road of its network is fed nothing (cover 0, share 0)");
+        check(share_of(t.lp, home) == 1000, "while one on its road is fed whole");
         check(w.units.at(far).position == tile_at(w, body, 12),
-              "the far unit is not stranded: it marches two tiles, on no points");
+              "the far unit is not stranded: it marches two tiles, and pays nothing for them");
     }
 
-    // (c) AN INVADER DRAWS ITS OWN POOL, at its own network's cover. Two nations, a hub
-    // each; the invader stands on the defender's hub tile. The defender's network covers
-    // that tile, the attacker's does not: the attacker's unit is unfed, and the
-    // defender's pool is untouched. BL-1456: the row is 30 wide, so the attacker's own
-    // hub is 11 tiles from the invader (19 round the wrap) - past its 8, not one step
-    // across the wrap, where it would draw at its own hub (L11).
+    // (c) AN INVADER IS FED FROM ITS OWN ROADS. Two nations, a road and a centre each; the
+    // invader stands on the defender's road (no war: the tile is not its to occupy). The
+    // defender's road is no road of the attacker's, and the attacker's own is 10 tiles off
+    // (19 round the wrap): the attacker's unit is unfed, and the defender pays nothing.
     {
         world w;
         const entity_id body     = make_row_body(w, 30);
         const entity_id attacker = add_nation(w, body, 0, 5,  "Attacker");
         const entity_id defender = add_nation(w, body, 6, 11, "Defender");
-        add_hub(w, tile_at(w, body, 0));  // attacker's
-        add_hub(w, tile_at(w, body, 11)); // defender's
+        lay_row_road(w, body, 0, 1);   // attacker's
+        lay_row_road(w, body, 10, 11); // defender's
+        add_bill_market(w, body, tile_at(w, body, 0));
+        add_bill_market(w, body, tile_at(w, body, 11));
         const entity_id corp = add_corp(w, "Invader", 10000.0f, attacker);
-        const entity_id unit = add_unit(w, corp, tile_at(w, body, 11)); // on defender's hub
+        const entity_id unit = add_unit(w, corp, tile_at(w, body, 11)); // on the defender's road
         const recipe_registry reg = make_registry(/*march_pts=*/2.0f, /*credit=*/0.0f);
         const supply_tick_result t = supply_tick(w, reg);
         const lp_nation_row* ar = nation_row(t.lp, attacker);
         const lp_nation_row* dr = nation_row(t.lp, defender);
         check(share_of(t.lp, unit) == 0 && ar != nullptr && approx(ar->supply_granted, 0.0f),
-              "the invader's request is routed on the ATTACKER's sources, which do not reach it");
-        check(dr != nullptr && approx(dr->supply_granted, 0.0f) && approx(dr->supply_claim, 0.0f),
-              "and the defender's pool is untouched - an invasion is not funded by its victim");
+              "the invader is fed only from the ATTACKER's roads, which do not reach it");
+        check(dr == nullptr || (approx(dr->supply_granted, 0.0f) && approx(dr->supply_claim, 0.0f)),
+              "and the defender's treasury pays nothing - an invasion is not funded by its victim");
     }
 
-    // (d) An OWNERLESS unit - no nation - has no pool.
+    // (d) An OWNERLESS unit - no nation - has no purse.
     {
         world w;
         const entity_id body = make_row_body(w, 8);
         add_nation(w, body, 0, 7);
-        add_hub(w, tile_at(w, body, 0));
+        lay_row_road(w, body, 0, 1);
+        add_bill_market(w, body, tile_at(w, body, 0));
         const entity_id unit = add_unit(w, /*corp=*/null_entity, tile_at(w, body, 0));
         const recipe_registry reg = make_registry(1.0f, 0.1f);
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
-        check(share_of(t, unit) == 0, "a unit belonging to nobody has no pool to draw");
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
+        check(share_of(t, unit) == 0, "a unit belonging to nobody has no purse to pay its bill");
         check(t.nations.empty() || approx(t.nations.front().supply_granted, 0.0f),
-              "and draws no one else's points");
+              "and no one else's purse pays it");
     }
 
-    // (e) A request of ZERO is fully granted - nothing asked, nothing short.
+    // (e) A bill of ZERO is paid whole - nothing hauled, nothing short.
     {
         world w;
         const entity_id body   = make_row_body(w, 8);
-        const entity_id nation = add_nation(w, body, 0, 7); // no source at all
+        const entity_id nation = add_nation(w, body, 0, 7); // no road at all
         const entity_id unit   = add_unit(w, nation, tile_at(w, body, 3));
         const recipe_registry reg = make_registry(1.0f, 0.1f, /*food=*/0.0f);
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
-        check(share_of(t, unit) == 1000, "a unit whose supplies need nothing has share 1000, even unreached");
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
+        check(share_of(t, unit) == 1000, "a unit whose supplies weigh nothing has share 1000, even unreached");
     }
 }
 
 // ---------------------------------------------------------------------------
-// L5 — contention resolves in ascending unit id, reproducibly
+// L5 - contention for a short purse resolves in ascending unit id, reproducibly
 // ---------------------------------------------------------------------------
 
 void l5_contention_order()
 {
-    std::printf("\n-- L5  contention: served in ascending unit id, twice alike --\n");
+    std::printf("\n-- L5  contention: a short purse pays in ascending unit id, twice alike --\n");
 
-    // Two units of one nation on its hub's tile, each asking 1.0 against a pool of 1.2.
-    const auto run = [](int* out_low, int* out_high) {
+    // Two units of one nation on its road (the centre), each billed b; the purse holds 1.2 b.
+    const auto run = [](int* out_low, int* out_high, float* out_bill) {
         world w;
         const entity_id body   = make_row_body(w, 10);
         const entity_id nation = add_nation(w, body, 0, 9);
-        const entity_id hub    = add_hub(w, tile_at(w, body, 0));
-        w.buildings.at(hub).supply_factor_permille = 10; // 1.2 points
+        lay_row_road(w, body, 0, 1);
+        add_bill_market(w, body, tile_at(w, body, 0));
         const entity_id lo = add_unit(w, nation, tile_at(w, body, 0), 100);
         const entity_id hi = add_unit(w, nation, tile_at(w, body, 0), 100);
         const recipe_registry reg = make_registry(/*march_pts=*/2.0f, /*credit=*/0.0f, 0.01f);
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick whole = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
+        const lp_supply_row* s = supply_row(whole, lo);
+        const float b = s != nullptr ? s->need : 0.0f;
+        w.nations.at(nation).treasury = 1.2f * b;
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         *out_low  = share_of(t, lo);
         *out_high = share_of(t, hi);
+        *out_bill = b;
         const lp_nation_row* r = nation_row(t, nation);
         return r != nullptr ? r->supply_granted : -1.0f;
     };
 
     int lo1 = 0, hi1 = 0, lo2 = 0, hi2 = 0;
-    const float g1 = run(&lo1, &hi1);
-    const float g2 = run(&lo2, &hi2);
-    std::printf("        lower id share %d, higher id share %d, granted %.3f\n", lo1, hi1, g1);
-    check(lo1 == 1000 && hi1 == 200, "the lower id is served whole (1000), the higher takes the 0.2 left (200)");
-    check(approx(g1, 1.2f, 1e-4f), "and the pool is spent exactly");
-    check(lo1 == lo2 && hi1 == hi2 && g1 == g2, "two independent runs of the same scenario resolve identically");
+    float b1 = 0.0f, b2 = 0.0f;
+    const float g1 = run(&lo1, &hi1, &b1);
+    const float g2 = run(&lo2, &hi2, &b2);
+    std::printf("        lower id share %d, higher id share %d, paid %.6f of a purse of %.6f\n", lo1, hi1, g1, 1.2f * b1);
+    check(b1 > 0.0f && lo1 == 1000 && hi1 == 200, "the lower id is paid whole (1000), the higher the 0.2 left (200)");
+    check(approx(g1, 1.2f * b1, 1e-6f * std::max(1.0f, b1)), "and the purse is spent exactly");
+    check(lo1 == lo2 && hi1 == hi2 && g1 == g2 && b1 == b2, "two independent runs of the same scenario resolve identically");
 }
 
 // ---------------------------------------------------------------------------
-// L6 — supply claims first; a march claims nothing; nothing carries over
+// L6 - a march adds nothing to the bill; nothing carries over
 // ---------------------------------------------------------------------------
+// BL-1843 RETIRED the old L6 subject ("a unit's supply claims FIRST on the pool, before
+// production's fraction"): the pool rations nothing, so there is no queue for a supply claim
+// to jump (LOGISTICS.md: "Guns and butter compete in credits"). What stays of it is the
+// march's half: movement pays nothing (§ A unit pays its haul, "Movement pays nothing").
 
 void l6_supply_claims_first()
 {
-    std::printf("\n-- L6  supply claims before production; a march claims nothing; no carry-over --\n");
+    std::printf("\n-- L6  a march adds nothing to the bill; no carry-over --\n");
 
-    // One nation, one hub, one producing building asking for more points than the
-    // pool holds, so production is already short and every point a unit's supply takes
-    // is a point production does not get.
-    const auto build = [](world& w, bool with_unit, bool marching, entity_id* out_consumer) {
+    const auto build = [](world& w, bool marching, entity_id* out_unit) {
         const entity_id body   = make_row_body(w, 10);
         const entity_id nation = add_nation(w, body, 0, 9);
-        add_hub(w, tile_at(w, body, 0));
-        const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        // need = 10 x 30 x 1.0 = 300 points against a pool of 120: short either way.
-        *out_consumer = add_consumer(w, tile_at(w, body, 0), corp, /*assigned=*/30.0f,
-                                     /*target=*/100.0f);
-        if (with_unit)
-        {
-            const entity_id unit = add_unit(w, nation, tile_at(w, body, 0), /*count=*/300); // asks 3.0
-            if (marching)
-                order_along_row(w, unit, body, 0, 6);
-        }
+        lay_row_road(w, body, 0, 1);
+        add_bill_market(w, body, tile_at(w, body, 0));
+        (void)add_corp(w, "Producer", 100000.0f, nation);
+        *out_unit = add_unit(w, nation, tile_at(w, body, 0), /*count=*/300);
+        if (marching)
+            order_along_row(w, *out_unit, body, 0, 6);
+    };
+    const recipe_registry reg = make_registry(/*march_pts=*/12.0f, /*credit=*/0.0f, /*food=*/0.01f);
+    const auto bill_of = [](const lp_tick& t, entity_id u, float* paid) {
+        const lp_supply_row* s = supply_row(t, u);
+        *paid = s != nullptr ? s->granted : -1.0f;
+        return s != nullptr ? s->need : -1.0f;
     };
 
-    const recipe_registry reg = make_registry(/*march_pts=*/12.0f, /*credit=*/0.0f, /*food=*/0.01f);
-
-    world quiet;    entity_id quiet_consumer = null_entity;
-    build(quiet, false, false, &quiet_consumer);
-    const supply_tick_result tq = supply_tick(quiet, reg);
-
-    world standing; entity_id standing_consumer = null_entity;
-    build(standing, true, false, &standing_consumer);
+    world standing; entity_id us = null_entity;
+    build(standing, false, &us);
+    const float t0 = standing.nations.begin()->second.treasury;
     const supply_tick_result ts = supply_tick(standing, reg);
-
-    world marching; entity_id marching_consumer = null_entity;
-    build(marching, true, true, &marching_consumer);
+    world marching; entity_id um = null_entity;
+    build(marching, true, &um);
     const supply_tick_result tm = supply_tick(marching, reg);
-
-    const float f_quiet    = fraction_of(tq.lp, quiet_consumer);
-    const float f_standing = fraction_of(ts.lp, standing_consumer);
-    const float f_marching = fraction_of(tm.lp, marching_consumer);
-    std::printf("        production fraction: no unit %.4f, a standing unit %.4f, a marching unit %.4f\n",
-                f_quiet, f_standing, f_marching);
-
-    check(approx(f_quiet, lp_source_points[0] / 300.0f, 1e-3f),
-          "no unit: the fraction is the whole pool over the claim (120/300)");
-    check(approx(f_standing, (lp_source_points[0] - 3.0f) / 300.0f, 1e-3f),
-          "a unit's supply claims FIRST: production gets the pool less its 3 points (117/300)");
-    check(approx(f_marching, f_standing, 1e-6f),
-          "a march adds no claim: the marching unit's world grants production exactly the standing one's");
+    float ps = 0.0f, pm = 0.0f;
+    const float bs = bill_of(ts.lp, us, &ps), bm = bill_of(tm.lp, um, &pm);
+    float spent_s = 0.0f, spent_m = 0.0f;
+    for (const auto& [nid, nc] : standing.nations) spent_s += t0 - nc.treasury;
+    for (const auto& [nid, nc] : marching.nations) spent_m += t0 - nc.treasury;
+    std::printf("        bill standing %.6f, marching %.6f; spent %.6f vs %.6f; the marcher at column %d\n",
+                bs, bm, spent_s, spent_m, marching.tiles.at(marching.units.at(um).position).grid_x);
+    check(bs > 0.0f && std::memcmp(&bs, &bm, sizeof bs) == 0 && std::memcmp(&ps, &pm, sizeof ps) == 0
+              && approx(spent_s, spent_m, 1e-6f) && marching.tiles.at(marching.units.at(um).position).grid_x != 0,
+          "a march adds nothing: the marching unit's world bills and pays exactly the standing one's, and it moved");
 
     // NO CARRY-OVER: a second, identically built world in the same process.
-    world repeat; entity_id repeat_consumer = null_entity;
-    build(repeat, true, true, &repeat_consumer);
+    world repeat; entity_id ur = null_entity;
+    build(repeat, true, &ur);
     const supply_tick_result tr = supply_tick(repeat, reg);
-    check(approx(fraction_of(tr.lp, repeat_consumer), f_marching, 1e-6f),
-          "the identical scenario run again gives the identical grant: a rate, not a stock");
+    float pr = 0.0f;
+    const float br = bill_of(tr.lp, ur, &pr);
+    check(std::memcmp(&br, &bm, sizeof br) == 0 && std::memcmp(&pr, &pm, sizeof pr) == 0,
+          "the identical scenario run again bills the identical amount: a rate, not a stock");
 }
 
 // L7 - BL-1360 (Ben, 2026-10-16; LOGISTICS.md § One pool): a better road carries
@@ -661,9 +710,8 @@ void l7_reach_by_tier_and_rail()
     check(approx(dist_at(0), 0.0f), "rail: the station's own tile is served");
     check(approx(dist_at(15), 15.0f) && approx(lp_reach(lp_network::rail, 15.0f), 1.0f),
           "rail: a station 15 steps down the line is served at full strength");
-    check(approx(dist_at(24), 24.0f) && approx(lp_reach(lp_network::rail, 24.0f), 0.5f, 1e-3f),
-          "rail: a station 24 steps down the line is past the 20 and fading (half)");
-    check(dist_at(31) < 0.0f, "rail: a station 31 steps away is beyond 20 + 8 and not served");
+    // Retired (BL-1843, LOGISTICS.md § Rail: a hub at each end): rail has no reach and no fade -
+    // the 24-step "fading" and 31-step "beyond 20 + 8" rows; the rail route is lp_bill_fixture B5/B6.
     check(dist_at(7) < 0.0f && dist_at(20) < 0.0f,
           "rail: track the line merely PASSES (7, 20) is never served");
     check(dist_at(45) < 0.0f, "rail: ground off the line is never served");
@@ -812,20 +860,8 @@ void l8_routed_requests()
 {
     std::printf("\n-- L8: requests are routed (BL-1356)\n");
 
-    // NO CAPITAL ON THIS BODY: nothing to be connected back to, so every source passes
-    // the test there - the same isolated hub that supplies nothing below supplies here.
-    {
-        world w;
-        const entity_id body   = make_row_body(w, 60);
-        const entity_id nation = add_nation(w, body, 0, 59); // capital_tile left null
-        const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        add_hub(w, tile_at(w, body, 20));
-        const entity_id c = add_consumer(w, tile_at(w, body, 21), corp, 10.0f, 100.0f);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, c);
-        check(r != nullptr && approx(r->coverage, 1.0f),
-              "no capital on the body: every source passes, so a lone hub supplies in full");
-    }
+    // Retired (BL-1843): "no capital on the body, a lone hub supplies in full" - pool coverage
+    // of production is gone (LOGISTICS.md § Logistic Points: nothing is rationed).
 
     // ONLY CONNECTED SOURCES FEED THE POOL (Ben, 2026-10-21, NR-1057): a hub at the
     // capital and a second, isolated, far down the row - the pool is the first's alone.
@@ -849,53 +885,35 @@ void l8_routed_requests()
               "an isolated hub adds nothing to the pool: it is the connected hub's points alone");
     }
 
-    // A LINK COUNTS EITHER WAY (Ben, 2026-10-21, NR-1058): a station's own field holds
-    // only stations, so it can join the chain only because a CONNECTED road hub's reach
-    // covers its tile - and then the line carries the chain to the station down it.
-    for (const bool hub : {false, true})
-    {
-        world w;
-        const entity_id body   = make_row_body(w, 60);
-        const entity_id nation = add_nation(w, body, 0, 59);
-        set_capital(w, nation, tile_at(w, body, 0));
-        for (int col = 5; col <= 25; ++col)
-            w.rail_track[tile_at(w, body, col)] = nation;
-        add_building(w, tile_at(w, body, 5), building_type::railway_station);
-        add_building(w, tile_at(w, body, 20), building_type::railway_station);
-        if (hub)
-            add_hub(w, tile_at(w, body, 3)); // touches the capital (9) and the station at 5 (6)
-        const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        const entity_id c = add_consumer(w, tile_at(w, body, 20), corp, 10.0f, 100.0f);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, c);
-        check(r != nullptr && approx(r->coverage, hub ? 1.0f : 0.0f),
-              hub ? "a connected road hub covering a station puts the line on the chain, and its far station supplies"
-                  : "the same line with no connected source covering it supplies nothing");
-    }
+    // Retired (BL-1843): "a connected road hub puts the line on the chain" and its no-hub twin -
+    // the chain to the capital is replaced (LOGISTICS.md § Logistic Points); a station is a hub
+    // at each end of a rail leg (§ Rail: a hub at each end), lp_bill_fixture B5/B6.
 
-    // GENERATION LAYS THE CHAIN: a consumer 25 tiles from the capital, no hub anywhere.
-    // One hub reaches 4 unroaded tiles, so covering it takes a chain laid outward.
+    // BL-1843 (LP cost model): THE SEEDING LAYS FOR THE BILL (LOGISTICS.md § What generation
+    // must provide). The pool chain to every consumer is retired: a far consumer with a
+    // market at the capital is given its capital's depot and NO chain (no registry here, so
+    // no depot for the bill either), and it has a haul route - nothing is stranded.
     {
         world w;
         const entity_id body   = make_row_body(w, 60);
         const entity_id nation = add_nation(w, body, 0, 59);
         set_capital(w, nation, tile_at(w, body, 0));
+        add_market(w, body, tile_at(w, body, 0));
         const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        const entity_id c = add_consumer(w, tile_at(w, body, 25), corp, 10.0f, 100.0f);
+        (void)add_consumer(w, tile_at(w, body, 25), corp, 10.0f, 100.0f);
         const lp_seed_report rep = seed_logistics_sources(w);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, c);
-        check(r != nullptr && approx(r->coverage, 1.0f) && rep.unconnectable == 0,
-              "generation lays a chain out from the capital to a far consumer and covers it");
-        check(rep.hubs_placed >= 2,
-              "and it took more than one hub (a chain, not a single isolated one)");
+        check(rep.stranded == 0 && rep.stranded_wading == 0 && rep.routed == 1 && rep.no_route == 0,
+              "the seeding leaves a far consumer with a haul route to its centre (nothing stranded)");
+        check(rep.hubs_placed == 1 && rep.depots_for_bill == 0,
+              "and lays only the capital's depot: no pool chain out to the consumer");
     }
 
-    // THE SEA BRIDGE: the consumer's own nation holds an island across a five-tile strait
-    // (columns 20-24 water, and 45-59 so the row's wrap is a wider sea). The road chain
-    // reaches the home shore and can go no further; generation lands a home port on the
-    // shore NEAREST the island by sea (column 19, 8 away - not the capital tile, 18 away
-    // round the wrap) and an island port, then lays the road chain on to the consumer.
+    // THE SEA BRIDGE, FOR THE BILL (NR-1349: "No consumer is stranded by geography"): the
+    // consumer's own nation holds an island across a five-tile strait (columns 20-24 water,
+    // and 45-59 so the row's wrap is a wider sea), its market centre at the capital. Its
+    // route wades the strait on foot; the seeding lands a home port on the shore NEAREST the
+    // island by sea (column 19, not the capital round the wrap) and an island port, and the
+    // route goes by sea.
     {
         world w;
         const entity_id body   = make_row_body(w, 60);
@@ -905,18 +923,14 @@ void l8_routed_requests()
             w.tiles.at(tile_at(w, body, col)).substrate = terrain_substrate::coast;
         const entity_id nation = add_nation(w, body, 0, 59);
         set_capital(w, nation, tile_at(w, body, 0));
+        add_market(w, body, tile_at(w, body, 0));
         const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        const entity_id c = add_consumer(w, tile_at(w, body, 35), corp, 10.0f, 100.0f);
+        (void)add_consumer(w, tile_at(w, body, 35), corp, 10.0f, 100.0f);
         const lp_seed_report rep = seed_logistics_sources(w);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, c);
-        std::printf("        (bridge fixture: hubs %d, ports %d, bridged %d, unconnectable %d, cut off %d, coverage %.2f)\n",
-                    rep.hubs_placed, rep.ports_placed, rep.islands_bridged, rep.unconnectable,
-                    rep.unconnectable_cut_off, r ? static_cast<double>(r->coverage) : -1.0);
-        check(r != nullptr && approx(r->coverage, 1.0f) && rep.unconnectable == 0,
-              "generation bridges a strait by sea and covers a consumer cut off from the capital");
-        check(rep.islands_bridged == 1 && rep.ports_placed == 2,
-              "with one bridge: a home port and an island port");
+        std::printf("        (bridge fixture: hubs %d, ports %d, bridged %d, stranded %d, still wading %d)\n",
+                    rep.hubs_placed, rep.ports_placed, rep.islands_bridged, rep.stranded, rep.stranded_wading);
+        check(rep.stranded == 0 && rep.stranded_wading == 0 && rep.islands_bridged == 1 && rep.ports_placed == 2,
+              "the seeding bridges a strait the haul would wade with a port pair, and the route goes by sea");
         bool home_at_19 = false;
         for (const auto& [bid, bb] : w.buildings)
             if (bb.type == building_type::port && bb.tile == tile_at(w, body, 19))
@@ -924,16 +938,15 @@ void l8_routed_requests()
         check(home_at_19, "the home port stands on the shore nearest the island by sea (column 19)");
     }
 
-    // ISLAND-HOPPING, IN EITHER ID ORDER (cold review): the far island I2 (155-169) is
-    // beyond any port's reach of the capital's coast but within reach of I1 (80-94). Its
-    // consumer is made FIRST (the lower id), so the first pass tries I2 before I1 exists
-    // on the chain and fails; the second pass, after I1 is bridged, bridges I2 from it.
+    // TWO ISLANDS, IN EITHER ID ORDER: the far island's consumer is made first. The bill's
+    // sea leg prices any crossing the water joins, so each island is bridged to the
+    // capital's shore directly - no stepping stone, no second pass. The capital (and its
+    // market) stands at column 5, inland: the home ground's west shore (column 0, the sea
+    // round the row's wrap) is the far island's only direct water to home, and a capital's
+    // depot standing on it would leave that shore no tile to take a port (with the capital on
+    // column 0 the far island stays wading - reported, BL-1843 harness rows).
     {
         world w;
-        // Two ports are laned only within fifty (Ben, 2026-10-25; BL-1396's reach of 100
-        // set the old gaps at 60, which no lane now crosses). I1 sits 40 sea tiles off the
-        // capital's coast (in reach), I2 another 40 beyond I1 (in reach of I1, 95 from the
-        // capital's shore: no lane), and 170 tiles of sea round the wrap back to column 0.
         const entity_id body = make_row_body(w, 300);
         for (int col = 20; col <= 59; ++col)
             w.tiles.at(tile_at(w, body, col)).substrate = terrain_substrate::coast;
@@ -942,22 +955,25 @@ void l8_routed_requests()
         for (int col = 130; col <= 299; ++col)
             w.tiles.at(tile_at(w, body, col)).substrate = terrain_substrate::coast;
         const entity_id nation = add_nation(w, body, 0, 299);
-        set_capital(w, nation, tile_at(w, body, 0));
+        set_capital(w, nation, tile_at(w, body, 5));
+        add_market(w, body, tile_at(w, body, 5));
         const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        const entity_id far  = add_consumer(w, tile_at(w, body, 122), corp, 10.0f, 100.0f); // I2, first
-        const entity_id near = add_consumer(w, tile_at(w, body, 67), corp, 10.0f, 100.0f);  // I1
+        (void)add_consumer(w, tile_at(w, body, 122), corp, 10.0f, 100.0f); // the far island, first
+        (void)add_consumer(w, tile_at(w, body, 67), corp, 10.0f, 100.0f);  // the near one
         const lp_seed_report rep = seed_logistics_sources(w);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* rf = row_of(t, far);
-        const lp_building_row* rn = row_of(t, near);
-        check(rf != nullptr && rn != nullptr && approx(rf->coverage, 1.0f) && approx(rn->coverage, 1.0f)
-                  && rep.islands_bridged == 2 && rep.unconnectable == 0,
-              "island-hopping: the far island is bridged from the near one, whatever order the ids put them in");
+        std::printf("        (two islands: hubs %d, ports %d, bridged %d, routed %d, no route %d, stranded %d, still wading %d; ports at",
+                    rep.hubs_placed, rep.ports_placed, rep.islands_bridged, rep.routed, rep.no_route,
+                    rep.stranded, rep.stranded_wading);
+        for (const auto& [bid, bb] : w.buildings)
+            if (bb.type == building_type::port)
+                std::printf(" %d", w.tiles.at(bb.tile).grid_x);
+        std::printf(")\n");
+        check(rep.islands_bridged == 2 && rep.stranded == 0 && rep.stranded_wading == 0,
+              "two islands are each bridged, whatever order the ids put them in, and neither wades");
     }
 
-    // A SEA TOO WIDE: the island lies 120 tiles of water out (and 100 round the wrap) -
-    // beyond a port's reach, which fades to nothing at 100 (BL-1396) - so no bridge is
-    // placed and the consumer is counted as cut off, with no dead ports.
+    // A WIDE SEA IS STILL BRIDGED: the island lies 120 tiles of water out. The bill's sea leg
+    // has no range, so the port pair stands and nothing wades.
     {
         world w;
         const entity_id body = make_row_body(w, 260);
@@ -967,11 +983,12 @@ void l8_routed_requests()
             w.tiles.at(tile_at(w, body, col)).substrate = terrain_substrate::coast;
         const entity_id nation = add_nation(w, body, 0, 259);
         set_capital(w, nation, tile_at(w, body, 0));
+        add_market(w, body, tile_at(w, body, 0));
         const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
         add_consumer(w, tile_at(w, body, 150), corp, 10.0f, 100.0f);
         const lp_seed_report rep = seed_logistics_sources(w);
-        check(rep.unconnectable == 1 && rep.unconnectable_cut_off == 1 && rep.ports_placed == 0,
-              "a sea wider than a port's reach: counted as cut off, and no port placed that would deliver nothing");
+        check(rep.islands_bridged == 1 && rep.ports_placed == 2 && rep.stranded == 0 && rep.stranded_wading == 0,
+              "a sea wider than the old port reach is bridged all the same: the bill prices the crossing");
     }
 
     // THE PLANNER (BL-1395): the chain lp_plan_chain proposes for a far consumer, built
@@ -1016,9 +1033,9 @@ void l8_routed_requests()
               "a target no legal chain can reach is planned as nothing - no hub that would deliver nothing");
     }
 
-    // THE CHAIN STOPS AT A FRONTIER: the consumer's own nation holds both ends of the row
-    // but another nation holds the ground between (both ways round the wrap), so no hub
-    // of its nation can carry the chain to it. Left uncovered and counted, not faked.
+    // A FRONTIER IS NO STRAND (BL-1843): the consumer's own nation holds both ends of the row
+    // and another nation the ground between. The bill's route walks any nation's dry ground
+    // off-road, so the consumer has a haul route over land - routed, no port laid.
     {
         world w;
         const entity_id body = make_row_body(w, 60);
@@ -1037,222 +1054,41 @@ void l8_routed_requests()
             w.nations.at(b).tiles.push_back(t2);
         }
         set_capital(w, a, tile_at(w, body, 0));
+        add_market(w, body, tile_at(w, body, 0));
         const entity_id corp = add_corp(w, "Producer", 100000.0f, a);
-        const entity_id c = add_consumer(w, tile_at(w, body, 45), corp, 10.0f, 100.0f);
+        (void)add_consumer(w, tile_at(w, body, 45), corp, 10.0f, 100.0f);
         const lp_seed_report rep = seed_logistics_sources(w);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, c);
-        check(r != nullptr && approx(r->coverage, 0.0f) && rep.unconnectable == 1
-                  && rep.unconnectable_cut_off == 1 && rep.ports_placed == 0,
-              "a consumer the chain cannot reach across another nation's ground is left uncovered and counted");
+        check(rep.stranded == 0 && rep.stranded_wading == 0 && rep.ports_placed == 0,
+              "a consumer past another nation's ground has a haul route over land: nothing stranded, no port");
     }
 
-    // CONNECTED BACK (the chain to the capital, Ben 2026-10-20/21): a hub touching
-    // neither the capital nor a connected source supplies nothing, though it reaches the
-    // building; one that touches the capital does; and one touching a CONNECTED hub too.
-    {
-        world w;
-        const entity_id body   = make_row_body(w, 60);
-        const entity_id nation = add_nation(w, body, 0, 59);
-        set_capital(w, nation, tile_at(w, body, 0));
-        add_market(w, body, tile_at(w, body, 50)); // NOT the anchor
-        const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        add_hub(w, tile_at(w, body, 20));
-        const entity_id far = add_consumer(w, tile_at(w, body, 21), corp, 10.0f, 100.0f);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, far);
-        check(r != nullptr && approx(r->coverage, 0.0f) && approx(r->granted, 0.0f),
-              "an isolated hub (no chain back to the capital) supplies nothing");
-    }
-    {
-        world w;
-        const entity_id body   = make_row_body(w, 60);
-        const entity_id nation = add_nation(w, body, 0, 59);
-        set_capital(w, nation, tile_at(w, body, 0));
-        add_market(w, body, tile_at(w, body, 50)); // NOT the anchor
-        const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        add_hub(w, tile_at(w, body, 3)); // 9 from the capital: fading, but touching it
-        const entity_id near = add_consumer(w, tile_at(w, body, 5), corp, 10.0f, 100.0f);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, near);
-        check(r != nullptr && approx(r->coverage, 1.0f) && approx(r->fraction, 1.0f),
-              "a hub whose reach touches the capital supplies the building it reaches, in full");
-    }
-    for (const bool link : {false, true})
-    {
-        // The hub at 6 is 18 from the capital (beyond its 12) but 9 from the hub at 3,
-        // which touches the capital: with that link it is connected, without it isolated.
-        world w;
-        const entity_id body   = make_row_body(w, 60);
-        const entity_id nation = add_nation(w, body, 0, 59);
-        set_capital(w, nation, tile_at(w, body, 0));
-        add_market(w, body, tile_at(w, body, 50)); // NOT the anchor
-        const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        if (link)
-            add_hub(w, tile_at(w, body, 3));
-        add_hub(w, tile_at(w, body, 6));
-        const entity_id c = add_consumer(w, tile_at(w, body, 8), corp, 10.0f, 100.0f);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, c);
-        check(r != nullptr && approx(r->coverage, link ? 1.0f : 0.0f),
-              link ? "a hub touching a CONNECTED hub joins the chain and supplies in full"
-                   : "the same hub with no link back to the capital supplies nothing");
-    }
-
-    // TOP-UP (rule A on the fade): each source carries reach x the request, and the
-    // next tops up. Two hubs each at half strength cover the whole request; one does not.
-    for (const bool both : {false, true})
-    {
-        world w;
-        const entity_id body   = make_row_body(w, 60);
-        const entity_id nation = add_nation(w, body, 0, 59);
-        set_capital(w, nation, tile_at(w, body, 10));
-        add_market(w, body, tile_at(w, body, 50)); // NOT the anchor
-        const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        add_hub(w, tile_at(w, body, 7)); // 9 away: half strength
-        if (both)
-            add_hub(w, tile_at(w, body, 13)); // 9 away the other side: half strength
-        const entity_id c = add_consumer(w, tile_at(w, body, 10), corp, 10.0f, 100.0f);
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* r = row_of(t, c);
-        check(r != nullptr && approx(r->coverage, both ? 1.0f : 0.5f, 1e-3f),
-              both ? "two half-strength sources top each other up to the whole request"
-                   : "one half-strength source carries half the request");
-    }
-
-    // THE QUEUE: when the pool is short, the request inside the falloff is met whole
-    // and the one beyond it gets what is left - not both the same thin share. The
-    // far request's claim is its routed share (half its need), never more: distance
-    // orders the queue and never raises the bill.
-    {
-        world w;
-        const entity_id body   = make_row_body(w, 60);
-        const entity_id nation = add_nation(w, body, 0, 59);
-        set_capital(w, nation, tile_at(w, body, 10));
-        add_market(w, body, tile_at(w, body, 50)); // NOT the anchor
-        const entity_id corp = add_corp(w, "Producer", 100000.0f, nation);
-        add_hub(w, tile_at(w, body, 10)); // pool lp_source_points[0] = 120
-        const entity_id near = add_consumer(w, tile_at(w, body, 10), corp, 10.0f, 100.0f); // need 100, full
-        const entity_id far  = add_consumer(w, tile_at(w, body, 13), corp, 10.0f, 100.0f); // need 100, half
-        const lp_tick t = resolve_logistic_points(w);
-        const lp_building_row* rn = row_of(t, near);
-        const lp_building_row* rf = row_of(t, far);
-        const float pool = lp_source_points[0];
-        check(rn != nullptr && approx(rn->granted, 100.0f, 1e-2f),
-              "a short pool meets the request inside the falloff whole (100 of 100)");
-        check(rf != nullptr && approx(rf->granted, pool - 100.0f, 1e-2f),
-              "and the request beyond it gets what is left (20), not a pro-rata share");
-        float total = 0.0f;
-        for (const lp_nation_row& n : t.nations)
-            if (n.nation == nation)
-                total = n.granted[0] + n.granted[1] + n.granted[2];
-        check(approx(total, pool, 1e-2f), "the nation's ledger reports exactly what the queue handed out");
-    }
+    // CONNECTED BACK (the chain to the capital, Ben 2026-10-20/21) is retired by BL-1843: the
+    // three "supplies" rows (isolated hub, a hub touching the capital, a hub touching a
+    // connected hub) read pool coverage of production, which no longer exists - a building
+    // pays its bill and produces whole (LOGISTICS.md § Logistic Points). Retired below.
+    // Also retired with it: TOP-UP ("two half-strength sources top each other up") and THE
+    // QUEUE ("a short pool meets the request inside the falloff whole", "the request beyond
+    // it gets what is left", "the nation's ledger reports what the queue handed out") - the
+    // pool and its queue are gone; a short PURSE is the share rule (L3, L5).
 }
 
-// L9 - A SHIPMENT DRAWS POINTS AGAIN (BL-1361; LOGISTICS.md § How a tile's points get
-// to it, "A shipment draws points again", Ben 2026-10-16): by cargo quantity, one
-// point a unit, at the anchor it leaves (its source market's centre), from what the
-// march and production LEFT in that ground's nation's pool; the cover there caps the
-// share; never refused whole while any is admitted; nobody's ground admits nothing.
+// L9 - A TRADE PAYS ITS BILL; NOTHING IS TRIMMED FOR POINTS (BL-1843; LOGISTICS.md § Logistic
+// Points: "a cost, not a capacity"; § Rail: "Trades pay the same bill, the market centre standing
+// as the producing tile"). The pot a shipment drew from what production left (BL-1361) is
+// retired with the pool: its rows - the anchor's pot, the trimmed cargo, the half-cover share,
+// the sub-unit crumb, the share rule's state and champion pots, and "supply, production, trade"
+// - are gone. What a shipment must still do: send the cargo the shelf holds, whole; pay the
+// leg's priced haul (its `cost` IS the bill, `price_trade_leg`) out of the trader's purse now;
+// and be refused - mutating nothing - only by the solvency gate, never "for want of points".
 void l9_shipment_draws()
 {
-    std::printf("\n--- L9 a shipment draws what production left, by cargo ---\n");
-    const float pool = lp_source_points[0]; // one hub: 120
-
-    // The resolver's answer: pool 120, production claims 100, 20 left for trade.
-    {
-        world w;
-        const entity_id body   = make_row_body(w, 60);
-        const entity_id nation = add_nation(w, body, 0, 39); // 40..59 is nobody's
-        set_capital(w, nation, tile_at(w, body, 10));
-        const entity_id m_near = add_market(w, body, tile_at(w, body, 10)); // full cover
-        const entity_id m_fade = add_market(w, body, tile_at(w, body, 13)); // half (L8)
-        const entity_id m_none = add_market(w, body, tile_at(w, body, 50)); // nobody's ground
-        const entity_id corp = add_corp(w, "Trader", 100000.0f, nation);
-        add_hub(w, tile_at(w, body, 10));
-        add_consumer(w, tile_at(w, body, 10), corp, 10.0f, 100.0f); // need 100, full
-        lp_tick t = resolve_logistic_points(w);
-        const float left = pool - 100.0f;
-        check(t.resolved, "the resolve marks its tick resolved");
-        check(approx(lp_trade_left(t, m_near), left, 1e-3f),
-              "what production left (120 - 100 = 20) is what the anchor still admits");
-        check(approx(lp_trade_admit(w, t, corp, m_near, 50.0f), left, 1e-3f),
-              "a 50-unit cargo is TRIMMED to the 20 the anchor admits, not refused whole");
-        check(approx(lp_trade_admit(w, t, corp, m_near, 8.0f), 8.0f, 1e-3f),
-              "a cargo inside what is left is admitted whole: one point a unit");
-        check(approx(lp_trade_admit(w, t, corp, m_fade, 10.0f), 5.0f, 1e-2f),
-              "at a half-cover anchor a 10-unit cargo carries half: the fade caps the share");
-        check(lp_trade_admit(w, t, corp, m_none, 10.0f) == 0.0f,
-              "an anchor on nobody's ground draws on no pool and admits nothing");
-        check(approx(lp_trade_admit(w, t, corp, m_fade, 0.8f), 0.4f, 1e-4f),
-              "a sub-unit cargo at a half-cover anchor carries its covered half, not nothing");
-        lp_trade_draw(w, t, corp, m_near, 19.5f);
-        check(approx(lp_trade_left(t, m_near), 0.5f, 1e-3f), "a drawn shipment comes off the pot");
-        check(lp_trade_admit(w, t, corp, m_near, 50.0f) == 0.0f,
-              "an anchor's last crumb (0.5) does not make a convoy of a larger cargo");
-        check(approx(lp_trade_admit(w, t, corp, m_near, 0.4f), 0.4f, 1e-4f),
-              "but a cargo smaller than one unit still goes while the pot holds it");
-        float drawn = -1.0f;
-        for (const lp_nation_row& n : t.nations)
-            if (n.nation == nation)
-                drawn = n.trade_drawn;
-        check(approx(drawn, 19.5f, 1e-3f), "the nation's row records what shipments drew");
-    }
-
-    // Under a SHARE RULE each class keeps what it did not spend: state 1/2, champion
-    // 1/2 of 120 (the nation's one firm is its champion); the champion's consumer needs
-    // 100, takes its 60 and 40 spilled from the state's half, so the 20 left is the
-    // STATE's, and the champion's shipment admits none.
-    {
-        world w;
-        const entity_id body   = make_row_body(w, 60);
+    std::printf("\n--- L9 a trade pays its haul bill and is never trimmed for points (BL-1843) ---\n");
+    const auto scene = [](world& w, entity_id& body, entity_id& a, entity_id& b, entity_id& corp, float purse) {
+        body = make_row_body(w, 60);
         const entity_id nation = add_nation(w, body, 0, 59);
         set_capital(w, nation, tile_at(w, body, 10));
-        auto& rule = w.nations.at(nation).lp_shares;
-        rule.set   = true;
-        rule.share = {0.5f, 0.5f, 0.0f};
-        const entity_id m    = add_market(w, body, tile_at(w, body, 10));
-        const entity_id firm = add_corp(w, "Firm", 100000.0f, nation);
-        add_hub(w, tile_at(w, body, 10));
-        add_consumer(w, tile_at(w, body, 10), firm, 10.0f, 100.0f);
-        const lp_tick t = resolve_logistic_points(w);
-        check(lp_trade_admit(w, t, firm, m, 10.0f) == 0.0f,
-              "a share rule: the champion spent its pot (and the spill), so its shipment admits none");
-        check(approx(lp_trade_admit(w, t, nation, m, 50.0f), pool - 100.0f, 1e-3f),
-              "the state's unspent 20 stays the state's to ship");
-    }
-
-    // SUPPLY, PRODUCTION, TRADE: a supply claim of 50 and a consumer of 50 against 120
-    // leave a shipment 20.
-    {
-        world w;
-        const entity_id body   = make_row_body(w, 60);
-        const entity_id nation = add_nation(w, body, 0, 59);
-        set_capital(w, nation, tile_at(w, body, 10));
-        const entity_id m    = add_market(w, body, tile_at(w, body, 10));
-        const entity_id corp = add_corp(w, "Trader", 100000.0f, nation);
-        add_hub(w, tile_at(w, body, 10));
-        add_consumer(w, tile_at(w, body, 10), corp, 5.0f, 100.0f); // need 50
-        lp_supply_claim sc;
-        sc.unit   = w.create_entity();
-        sc.nation = nation;
-        sc.tile   = tile_at(w, body, 10); // the hub's tile: full cover
-        sc.need   = 50.0f;
-        const lp_tick t = resolve_logistic_points(w, {sc});
-        check(approx(lp_trade_admit(w, t, corp, m, 100.0f), pool - 50.0f - 50.0f, 1e-3f),
-              "a unit's supply claims first, production next, and a shipment draws what both left (20)");
-    }
-
-    // Through the one place a shipment is committed: trimmed, drawn, then refused with
-    // the refusal named and nothing mutated.
-    {
-        world w;
-        const entity_id body   = make_row_body(w, 60);
-        const entity_id nation = add_nation(w, body, 0, 59);
-        set_capital(w, nation, tile_at(w, body, 10));
-        const entity_id a = add_market(w, body, tile_at(w, body, 10));
-        const entity_id b = add_market(w, body, tile_at(w, body, 30));
+        a = add_market(w, body, tile_at(w, body, 10));
+        b = add_market(w, body, tile_at(w, body, 30));
         for (const entity_id m : {a, b})
         {
             market_component& mc = w.markets.at(m);
@@ -1260,32 +1096,49 @@ void l9_shipment_draws()
             mc.price         = mc.base_price;
         }
         w.markets.at(a).inventory[0] = 100.0f;
-        const entity_id corp = add_corp(w, "Trader", 100000.0f, nation);
+        corp = add_corp(w, "Trader", purse, nation);
         add_hub(w, tile_at(w, body, 10));
-        add_consumer(w, tile_at(w, body, 10), corp, 10.0f, 100.0f); // leaves 20
+        add_consumer(w, tile_at(w, body, 10), corp, 10.0f, 100.0f); // a producer the old pot served first
+    };
+    convoy_leg leg;
+    leg.viable = true;
+    leg.mode   = convoy_mode::land;
+    leg.cost   = 5.0f;
+    {
+        world w;
+        entity_id body, a, b, corp;
+        scene(w, body, a, b, corp, 100000.0f);
         recipe_registry reg;
-        convoy_leg leg;
-        leg.viable = true;
-        leg.mode   = convoy_mode::land;
-        leg.cost   = 5.0f;
-        economy_report rep; // unresolved: the commit resolves it
+        economy_report rep;
         bool  refused = false;
         float sent    = 0.0f;
         const bool ok = commit_trade_shipment(w, reg, rep, corp, a, b, 0, 50.0f, leg, &refused, &sent);
-        check(ok && approx(sent, pool - 100.0f, 1e-3f) && !refused,
-              "a 50-unit trade sends the 20 the anchor admits");
-        check(w.convoys.size() == 1 && approx(w.convoys.front().cargo_qty, sent, 1e-4f),
-              "and the convoy carries exactly that");
-        check(approx(w.nations.at(corp).treasury, 100000.0f - 5.0f * (sent / 50.0f), 1e-2f),
-              "a trimmed cargo pays its share of the haul and no more");
-        const float shelf = w.markets.at(a).inventory[0];
-        const float bal   = w.nations.at(corp).treasury;
+        check(ok && approx(sent, 50.0f, 1e-4f) && !refused,
+              "a 50-unit trade sends all 50: no pot trims it (the old anchor admitted 20)");
+        check(w.convoys.size() == 1 && approx(w.convoys.front().cargo_qty, 50.0f, 1e-4f)
+                  && approx(w.convoys.front().cost_paid, leg.cost, 1e-5f),
+              "and the convoy carries exactly that, its haul the leg's whole priced bill");
+        check(approx(w.nations.at(corp).treasury, 100000.0f - leg.cost, 1e-2f),
+              "the purse pays the haul bill now (the purchase at the clear)");
         refused = false;
         const bool again = commit_trade_shipment(w, reg, rep, corp, a, b, 0, 10.0f, leg, &refused, &sent);
-        check(!again && refused, "with the pot spent the next shipment is refused, for want of points");
-        check(w.convoys.size() == 1 && w.markets.at(a).inventory[0] == shelf
-                  && w.nations.at(corp).treasury == bal,
-              "and the refusal mutates nothing");
+        check(again && !refused && approx(sent, 10.0f, 1e-4f) && w.convoys.size() == 2,
+              "a second shipment goes too: there is no pot to spend, so none is refused for want of points");
+    }
+    {
+        // The one refusal left: a purse short of the haul plus the purchase (5 + 50 x 1).
+        world w;
+        entity_id body, a, b, corp;
+        scene(w, body, a, b, corp, 54.0f);
+        recipe_registry reg;
+        economy_report rep;
+        bool  refused = false;
+        float sent    = -1.0f;
+        const float shelf = w.markets.at(a).inventory[0];
+        const bool ok = commit_trade_shipment(w, reg, rep, corp, a, b, 0, 50.0f, leg, &refused, &sent);
+        check(!ok && !refused && w.convoys.empty() && w.markets.at(a).inventory[0] == shelf
+                  && w.nations.at(corp).treasury == 54.0f && rep.purchases.empty(),
+              "a purse short of the haul and the purchase ships nothing, and the refusal mutates nothing");
     }
 }
 
@@ -1563,26 +1416,34 @@ int column_of(world& w, entity_id tile)
 
 void l11_offroad_draw()
 {
-    std::printf("\n-- L11  BL-1456: a unit draws off the road, up to 8 tiles from it --\n");
+    // BL-1843 (LP cost model; LOGISTICS.md § A unit pays its haul from the nearest road, Ben
+    // 2026-12-06): "A unit may stand up to 6 tiles from a road of its nation's network ...
+    // The 6 replaces the 8-tile off-road draw." Its supplies pay the whole walk - the centre
+    // to the nearest road tile, then the off-road leg at the § 3b rate.
+    std::printf("\n-- L11  a unit is hauled to off the road, up to 6 tiles from it --\n");
     const recipe_registry reg = make_registry(/*march_pts=*/1.0f, /*credit=*/0.0f, /*food=*/0.01f);
 
-    // (a) ON THE ROAD: scored at its own tile. A hub at column 4, a road 4..10; one unit
-    // on the hub, one on the road's far end.
+    // (a) ON THE ROAD: hauled to its own tile. A road 4..10, the market centre at 4; one unit
+    // on the centre, one on the road's far end.
     {
         world w;
         const entity_id body   = make_row_body(w, 40);
         const entity_id nation = add_nation(w, body, 0, 39);
+        w.nations.at(nation).treasury = 1.0f; // a purse that holds its bills
         add_hub(w, tile_at(w, body, 4));
         lay_row_road(w, body, 4, 10);
+        add_bill_market(w, body, tile_at(w, body, 4));
         const entity_id on_hub  = add_unit(w, nation, tile_at(w, body, 4));
         const entity_id on_road = add_unit(w, nation, tile_at(w, body, 10));
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         const lp_supply_row* a = supply_row(t, on_hub);
         const lp_supply_row* b = supply_row(t, on_road);
         check(a && a->paid_tile == a->tile && a->draw_steps == 0 && share_of(t, on_hub) == 1000,
-              "on the hub's tile: paid at its own tile, 0 steps, share 1000");
+              "on the centre's road tile: hauled to its own tile, 0 steps, share 1000");
         check(b && b->paid_tile == b->tile && b->draw_steps == 0 && share_of(t, on_road) == 1000,
-              "on the road 6 steps out: paid at its own tile, 0 steps, full cover");
+              "on the road 6 steps out: hauled to its own tile, 0 steps, paid whole");
+        check(a && b && b->need > a->need,
+              "the road's far end pays the longer haul: its bill is the larger");
         lp_reach_memo memo;
         int steps = -2;
         check(unit_supply_draw_tile(w, memo, nation, tile_at(w, body, 10), lp_offroad_draw_steps, &steps)
@@ -1590,117 +1451,138 @@ void l11_offroad_draw()
               "unit_supply_draw_tile answers the same on its own");
     }
 
-    // (b) THREE OFF: the closest road, ties to the lowest id. Two roads of one nation:
-    // hub A at 4 with road 4..10, hub B at 22 with road 16..22 (each end 6 road steps
-    // from its hub, so both are reached at full strength). A unit at 13 is 3 steps
-    // from both column 10 and column 16 - the tie goes to 10, the lower id; a unit at 14
-    // is 2 from 16 and 4 from 10, so the nearer wins whatever its id.
+    // (b) THREE OFF: the closest road, ties to the lowest id. Two roads of one nation, 4..10
+    // and 16..22, the centre at 4. A unit at 13 is 3 steps from both column 10 and column 16 -
+    // the tie goes to 10, the lower id; a unit at 14 is 2 from 16 and 4 from 10, so the nearer
+    // wins whatever its id. A third unit stands ON column 10, so the off-road leg's price can
+    // be read: the same route, plus three steps at the § 3b rate.
     {
         world w;
         const entity_id body   = make_row_body(w, 40);
         const entity_id nation = add_nation(w, body, 0, 39);
-        add_hub(w, tile_at(w, body, 4));
-        add_hub(w, tile_at(w, body, 22));
-        lay_row_road(w, body, 4, 10);
+        w.nations.at(nation).treasury = 1.0f; // a purse that holds its bills
+        lay_row_road(w, body, 4, 10); // no depot on either: every road tile uncut (factor 1)
         lay_row_road(w, body, 16, 22);
+        add_bill_market(w, body, tile_at(w, body, 4));
         const entity_id tie  = add_unit(w, nation, tile_at(w, body, 13));
         const entity_id near = add_unit(w, nation, tile_at(w, body, 14));
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const entity_id on10 = add_unit(w, nation, tile_at(w, body, 10));
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         const lp_supply_row* a = supply_row(t, tie);
         const lp_supply_row* b = supply_row(t, near);
+        const lp_supply_row* o = supply_row(t, on10);
         std::printf("        tie: paid col %d at %d steps, cover %.3f, share %d; near: paid col %d at %d steps\n",
                     a ? column_of(w, a->paid_tile) : -1, a ? a->draw_steps : -9, a ? a->cover : -1.0f,
                     share_of(t, tie), b ? column_of(w, b->paid_tile) : -1, b ? b->draw_steps : -9);
         check(a && a->paid_tile == tile_at(w, body, 10) && a->draw_steps == 3,
-              "3 tiles off, equidistant from columns 10 and 16: paid at 10, the lower tile id");
+              "3 tiles off, equidistant from columns 10 and 16: hauled to 10, the lower tile id");
         check(a && approx(a->cover, 1.0f) && share_of(t, tie) == 1000,
-              "and served by column 10's own cover (6 road steps from its hub: full), whole");
+              "and fed whole there: within 6 of its road, a haul route, the bill paid");
         check(b && b->paid_tile == tile_at(w, body, 16) && b->draw_steps == 2,
-              "2 from column 16 and 4 from column 10: paid at the nearer, 16, though its id is higher");
-        check(a && approx(a->need, 0.5f), "the request is still its supplies' quantity (50 x 0.01), charged there");
+              "2 from column 16 and 4 from column 10: hauled to the nearer, 16, though its id is higher");
+        // The off-road leg: the unit at 13 and the one on 10 share the route from the centre to
+        // column 10 (no depot covers it, so factor 1 either way); the leg adds three steps of
+        // plains at k_offroad_leg_per_tile each, billed at the rate on its haul weight.
+        const float weight = supplies_weight(reg, 50);
+        const float leg    = 3.0f * k_offroad_leg_per_tile * tile_traversal_cost(w.tiles.at(tile_at(w, body, 13)));
+        const float extra  = (a && o) ? a->need - o->need : -1.0f;
+        std::printf("        off-road leg: bill %.6f vs %.6f on the road, extra %.6f, owed %.6f\n",
+                    a ? a->need : -1.0f, o ? o->need : -1.0f, extra, weight * lp_bill_rate * leg);
+        check(a && o && weight > 0.0f && approx(extra, weight * lp_bill_rate * leg, 1e-5f),
+              "the off-road leg is billed on top: three steps at the § 3b rate, uncut (an uncovered link)");
     }
 
-    // (c) EXACTLY 8 IS SERVED, 9 DRAWS NOTHING. Hub at 0, road 0..2.
+    // (c) EXACTLY 6 IS FED, 7 IS NOT. A road 0..2, the centre at 0.
     {
         world w;
         const entity_id body   = make_row_body(w, 40);
         const entity_id nation = add_nation(w, body, 0, 39);
+        w.nations.at(nation).treasury = 1.0f; // a purse that holds its bills
         add_hub(w, tile_at(w, body, 0));
         lay_row_road(w, body, 0, 2);
-        const entity_id eight = add_unit(w, nation, tile_at(w, body, 10));
-        const entity_id nine  = add_unit(w, nation, tile_at(w, body, 11));
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
-        const lp_supply_row* a = supply_row(t, eight);
-        const lp_supply_row* b = supply_row(t, nine);
-        std::printf("        8 off: paid col %d, share %d; 9 off: paid %s, cover %.3f, share %d\n",
-                    a ? column_of(w, a->paid_tile) : -1, share_of(t, eight),
+        add_bill_market(w, body, tile_at(w, body, 0));
+        const entity_id six   = add_unit(w, nation, tile_at(w, body, 8));
+        const entity_id seven = add_unit(w, nation, tile_at(w, body, 9));
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
+        const lp_supply_row* a = supply_row(t, six);
+        const lp_supply_row* b = supply_row(t, seven);
+        std::printf("        6 off: paid col %d, share %d; 7 off: paid %s, cover %.3f, share %d\n",
+                    a ? column_of(w, a->paid_tile) : -1, share_of(t, six),
                     (b && b->paid_tile == null_entity) ? "none" : "SOME", b ? b->cover : -1.0f,
-                    share_of(t, nine));
-        check(a && a->paid_tile == tile_at(w, body, 2) && a->draw_steps == 8 && share_of(t, eight) == 1000,
-              "exactly 8 tiles off: served, at the road's end (column 2), whole");
+                    share_of(t, seven));
+        check(a && a->paid_tile == tile_at(w, body, 2) && a->draw_steps == 6 && share_of(t, six) == 1000,
+              "exactly 6 tiles off: fed, hauled to the road's end (column 2), whole");
         check(b && b->paid_tile == null_entity && b->draw_steps == -1 && approx(b->cover, 0.0f)
-                  && share_of(t, nine) == 0,
-              "9 tiles off: no paid tile, cover 0, share 0 - past its roads");
+                  && share_of(t, seven) == 0,
+              "7 tiles off: no road tile, cover 0, share 0 - past its roads");
         const lp_nation_row* r = nation_row(t, nation);
-        check(r && approx(r->supply_claim, 1.0f) && approx(r->supply_granted, 0.5f),
-              "the nation's row: both asked (1.0), only the one within 8 was granted (0.5)");
+        check(r && a && a->need > 0.0f && approx(r->supply_claim, a->need, 1e-7f) && approx(r->supply_granted, a->need, 1e-7f),
+              "the nation's row: only the one within 6 is billed, and paid");
         lp_reach_memo memo;
         int steps = -2;
-        check(unit_supply_draw_tile(w, memo, nation, tile_at(w, body, 11), 32, &steps)
-                  == tile_at(w, body, 2) && steps == 9,
-              "a wider bound (the lens's display search) finds the same road at 9 steps");
+        check(unit_supply_draw_tile(w, memo, nation, tile_at(w, body, 9), 32, &steps)
+                  == tile_at(w, body, 2) && steps == 7,
+              "a wider bound (the lens's display search) finds the same road at 7 steps");
     }
 
-    // (d) ANOTHER NATION'S ROAD DOES NOT COUNT. A holds 0..19 with a lone hub at 0 (no
-    // road); B holds 20..39 with a hub at 25 and a road 22..28. A unit of A at 19 is 3
-    // steps from B's road and 19 from its own hub: it draws nothing. B's unit at 18, 4
-    // off, draws at B's road.
+    // (d) ANOTHER NATION'S ROAD DOES NOT COUNT. A holds 0..19 with a road 0..1; B holds 20..39
+    // with a road 22..28 and its centre at 25. A unit of A at 19 is 3 steps from B's road and
+    // 18 from its own: it is fed nothing. B's unit at 18, 4 off, is hauled to B's road.
     {
         world w;
         const entity_id body = make_row_body(w, 40);
         const entity_id a_n  = add_nation(w, body, 0, 19, "A");
         const entity_id b_n  = add_nation(w, body, 20, 39, "B");
-        add_hub(w, tile_at(w, body, 0));
-        add_hub(w, tile_at(w, body, 25));
+        w.nations.at(a_n).treasury = 1.0f; // purses that hold their bills
+        w.nations.at(b_n).treasury = 1.0f;
+        lay_row_road(w, body, 0, 1);
         lay_row_road(w, body, 22, 28);
+        add_bill_market(w, body, tile_at(w, body, 0));
+        add_bill_market(w, body, tile_at(w, body, 25));
         const entity_id ua = add_unit(w, a_n, tile_at(w, body, 19));
         const entity_id ub = add_unit(w, b_n, tile_at(w, body, 18));
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         const lp_supply_row* a = supply_row(t, ua);
         const lp_supply_row* b = supply_row(t, ub);
         check(a && a->paid_tile == null_entity && share_of(t, ua) == 0,
-              "3 tiles from another nation's road, 19 from its own hub: draws nothing");
-        check(b && b->paid_tile == tile_at(w, body, 22) && b->draw_steps == 4,
-              "while that road's own nation's unit, 4 off, is paid there");
+              "3 tiles from another nation's road, 18 from its own: fed nothing");
+        check(b && b->paid_tile == tile_at(w, body, 22) && b->draw_steps == 4 && share_of(t, ub) == 1000,
+              "while that road's own nation's unit, 4 off, is hauled to it and fed");
         const lp_nation_row* br = nation_row(t, b_n);
-        check(br && approx(br->supply_claim, 0.5f), "and B's pool carries only B's request");
+        const lp_nation_row* ar = nation_row(t, a_n);
+        check(br && b && b->need > 0.0f && approx(br->supply_claim, b->need, 1e-7f)
+                  && (ar == nullptr || approx(ar->supply_claim, 0.0f)),
+              "and B's treasury carries only B's bill; A owes nothing for a unit it cannot reach");
     }
 
-    // (e) A WATER GAP IS NOT CROSSABLE LAND. Hub at 0, road 0..3, a unit at 8 (5 off).
-    // With columns 5 and 6 water it has no land path within 8 (round the wrap is 32).
+    // (e) A WATER GAP IS NOT CROSSABLE LAND. Road 0..3, a unit at 8 (5 off). With columns 5
+    // and 6 water it has no land path within 6 (round the wrap is 32).
     {
         const auto paid = [&](bool water) {
             world w;
             const entity_id body   = make_row_body(w, 40);
             const entity_id nation = add_nation(w, body, 0, 39);
+            w.nations.at(nation).treasury = 1.0f; // a purse that holds its bills
             add_hub(w, tile_at(w, body, 0));
             lay_row_road(w, body, 0, 3);
+            add_bill_market(w, body, tile_at(w, body, 0));
             if (water)
                 for (int c = 5; c <= 6; ++c)
                     w.tiles.at(tile_at(w, body, c)).substrate = terrain_substrate::coast;
             const entity_id u = add_unit(w, nation, tile_at(w, body, 8));
-            const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+            const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
             const lp_supply_row* s = supply_row(t, u);
             return s ? column_of(w, s->paid_tile) : -2;
         };
         const int dry = paid(false), wet = paid(true);
         std::printf("        dry: paid col %d; across water: paid col %d\n", dry, wet);
-        check(dry == 3, "over dry land, 5 off: paid at the road's end (column 3)");
-        check(wet == -1, "with a water gap between: no land path within 8, nothing paid");
+        check(dry == 3, "over dry land, 5 off: hauled to the road's end (column 3)");
+        check(wet == -1, "with a water gap between: no land path within 6, nothing fed");
     }
 
-    // (f) TWO RUNS, BYTE-IDENTICAL. A scenario mixing every case above, resolved in two
-    // independently built worlds; every supply row compared field by field, bitwise.
+    // (f) TWO RUNS, BYTE-IDENTICAL. A scenario mixing every case above - A's purse short of
+    // its bills, so shares fall in ascending unit id - resolved in two independently built
+    // worlds; every supply row compared field by field, bitwise.
     {
         const auto run = []() {
             const recipe_registry r = make_registry(1.0f, 0.0f, 0.01f);
@@ -1708,14 +1590,15 @@ void l11_offroad_draw()
             const entity_id body = make_row_body(w, 40);
             const entity_id a_n  = add_nation(w, body, 0, 19, "A");
             const entity_id b_n  = add_nation(w, body, 20, 39, "B");
-            const entity_id hub  = add_hub(w, tile_at(w, body, 4));
-            w.buildings.at(hub).supply_factor_permille = 20; // 2.4 points: a short pool
-            add_hub(w, tile_at(w, body, 30));
+            w.nations.at(a_n).treasury = 0.004f; // short of A's bills
+            w.nations.at(b_n).treasury = 1000.0f;
             lay_row_road(w, body, 4, 10);
             lay_row_road(w, body, 24, 30);
+            add_bill_market(w, body, tile_at(w, body, 4));
+            add_bill_market(w, body, tile_at(w, body, 30));
             for (int c : {4, 7, 13, 18, 19, 21, 27, 35})
                 add_unit(w, c < 20 ? a_n : b_n, tile_at(w, body, c), 100);
-            return resolve_logistic_points(w, collect_supply_claims(w, r)).supplies;
+            return preview_supply_bills(w, r, collect_supply_claims(w, r)).supplies;
         };
         const std::vector<lp_supply_row> x = run(), y = run();
         bool same = x.size() == y.size() && !x.empty();
@@ -1726,56 +1609,53 @@ void l11_offroad_draw()
                 && std::memcmp(&x[i].cover, &y[i].cover, sizeof(float)) == 0
                 && std::memcmp(&x[i].granted, &y[i].granted, sizeof(float)) == 0
                 && x[i].share_permille == y[i].share_permille;
-        int paid = 0;
+        int paid = 0, partial = 0;
         for (const lp_supply_row& s : x)
+        {
             if (s.paid_tile != null_entity)
                 ++paid;
-        std::printf("        %zu rows, %d paid somewhere\n", x.size(), paid);
+            if (s.share_permille > 0 && s.share_permille < 1000)
+                ++partial;
+        }
+        std::printf("        %zu rows, %d hauled somewhere, %d paid in part\n", x.size(), paid, partial);
         check(same, "two independent runs resolve every supply row bit for bit alike");
     }
 
-    // (g) THE LENS'S SHORTCUT IS ROUTING'S ANSWER. `lp_reached_tiles` (the set the lens
-    // builds once per miss) holds a tile exactly when `lp_route_to` says reached, and
-    // the predicate form of the search, fed that set, pays every unit tile at the same
-    // road and step count as the routed form. A short-pool, two-nation row with an
-    // unconnected hub (B's at 30, off its capital's chain) so "reached" is not trivial.
+    // (g) THE LENS'S SHORTCUT IS THE BILL'S ANSWER. The Logistics lens finds a unit's road
+    // with the predicate form of the search, fed "a road tile its nation holds"
+    // (body_surface_canvas.cpp); the bill finds it with `lp_unit_road_tile`. On a two-nation
+    // row with three roads, both pay every tile at the same road and step count.
+    // (The old (g)'s first row, "lp_reached_tiles holds a tile exactly when lp_route_to says
+    // reached", is RETIRED: the pool's reach is no longer what a unit's draw reads, BL-1843.)
     {
         world w;
         const entity_id body = make_row_body(w, 40);
         const entity_id a_n  = add_nation(w, body, 0, 19, "A");
         const entity_id b_n  = add_nation(w, body, 20, 39, "B");
-        w.nations.at(a_n).capital_tile = tile_at(w, body, 4);
-        w.nations.at(b_n).capital_tile = tile_at(w, body, 22);
-        add_hub(w, tile_at(w, body, 4));
-        add_hub(w, tile_at(w, body, 22));
-        add_hub(w, tile_at(w, body, 36)); // B's, not tied to B's capital
         lay_row_road(w, body, 4, 12);
         lay_row_road(w, body, 22, 26);
         lay_row_road(w, body, 33, 38);
-        int set_agree = 0, set_total = 0, walk_agree = 0, walk_total = 0;
+        int walk_agree = 0, walk_total = 0;
         for (const entity_id n : {a_n, b_n})
         {
             lp_reach_memo memo;
-            const std::unordered_set<entity_id> reach = lp_reached_tiles(w, memo, n, body);
+            const std::function<bool(entity_id)> lens_road = [&](entity_id x) {
+                const auto nit = w.tile_to_nation.find(x);
+                return nit != w.tile_to_nation.end() && nit->second == n && tile_has_road(w.tiles.at(x));
+            };
             for (int c = 0; c < 40; ++c)
             {
                 const entity_id t = tile_at(w, body, c);
-                ++set_total;
-                if ((reach.count(t) != 0) == lp_route_to(w, memo, n, body, t).reached)
-                    ++set_agree;
                 int s1 = -9, s2 = -9;
                 const entity_id p1 = unit_supply_draw_tile(w, memo, n, t, 32, &s1);
-                const entity_id p2 = unit_supply_draw_tile(
-                    w, [&](entity_id x) { return reach.count(x) != 0; }, t, 32, &s2);
+                const entity_id p2 = unit_supply_draw_tile(w, lens_road, t, 32, &s2);
                 ++walk_total;
                 if (p1 == p2 && s1 == s2)
                     ++walk_agree;
             }
         }
-        std::printf("        reached set agrees on %d/%d tiles; the two searches on %d/%d\n",
-                    set_agree, set_total, walk_agree, walk_total);
-        check(set_agree == set_total, "lp_reached_tiles holds a tile exactly when lp_route_to says reached");
-        check(walk_agree == walk_total, "the predicate search over that set pays every tile as the routed one does");
+        std::printf("        the two searches agree on %d/%d tiles\n", walk_agree, walk_total);
+        check(walk_agree == walk_total, "the lens's road search pays every tile as the bill's does");
     }
 }
 

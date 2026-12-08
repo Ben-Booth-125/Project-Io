@@ -163,12 +163,28 @@ bool trade_is_valid(const world& w, const recipe_registry& reg, const standing_t
     return std::binary_search(src.begin(), src.end(), t.from_market);
 }
 
+lp_route_cache& trade_lp_routes(world& w, const recipe_registry& reg, trade_haul_memo& memo)
+{
+    if (memo.lp_routes == nullptr)
+        memo.lp_routes = lp_tick_routes(w, &reg);
+    return *memo.lp_routes;
+}
+
 float trade_haul_per_unit(world& w, const recipe_registry& reg, const logistics_nodes& nodes,
                           trade_haul_memo& memo, entity_id corp, entity_id a, entity_id b,
                           std::size_t ri)
 {
     const market_component& ma = w.markets.at(a);
     const market_component& mb = w.markets.at(b);
+    // BL-1843: a same-body haul is the Logistic Point bill - per unit of haul weight on the
+    // centre-to-centre route (memoised), times this good's weight. The convoy route says
+    // only whether the pair can be run. A trader at war has its enemies' hubs refused; at
+    // peace no hub is refused.
+    const float hw = lp_haul_weight(static_cast<resource_type>(ri));
+    const auto bill_per_weight = [&](entity_id owner) {
+        const lp_haul_quote q = lp_quote_trade(w, trade_lp_routes(w, reg, memo), owner, a, b);
+        return q.reachable ? q.per_weight : std::nanf("");
+    };
     if (ma.body == mb.body)
     {
         // BL-1505: a trader at war is not priced on the neutral road it cannot fly.
@@ -178,21 +194,21 @@ float trade_haul_per_unit(world& w, const recipe_registry& reg, const logistics_
             auto it = memo.at_war.find(key);
             if (it == memo.at_war.end())
             {
-                const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, party);
-                it = memo.at_war.emplace(key, leg.viable ? leg.cost : std::nanf("")).first;
+                const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, party, &trade_lp_routes(w, reg, memo));
+                it = memo.at_war.emplace(key, leg.viable ? bill_per_weight(party) : std::nanf("")).first;
             }
-            return it->second;
+            return it->second * hw;
         }
         const auto key = std::make_pair(a, b);
         auto it = memo.intra.find(key);
         if (it == memo.intra.end())
         {
-            const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f);
-            it = memo.intra.emplace(key, leg.viable ? leg.cost : std::nanf("")).first;
+            const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, null_entity, &trade_lp_routes(w, reg, memo));
+            it = memo.intra.emplace(key, leg.viable ? bill_per_weight(null_entity) : std::nanf("")).first;
         }
-        return it->second;
+        return it->second * hw;
     }
-    const convoy_leg leg = price_trade_leg(w, reg, nodes, corp, a, b, ri, 1.0f);
+    const convoy_leg leg = price_trade_leg(w, reg, nodes, corp, a, b, ri, 1.0f, &trade_lp_routes(w, reg, memo));
     return leg.viable ? leg.cost : std::nanf("");
 }
 
@@ -330,7 +346,7 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
                 ++out.refused_embargo;
                 return 0.0f;
             }
-            const convoy_leg leg = price_trade_leg(w, reg, nodes, corp, a, b, ri, units);
+            const convoy_leg leg = price_trade_leg(w, reg, nodes, corp, a, b, ri, units, &trade_lp_routes(w, reg, haul_memo));
             if (!leg.viable)
             {
                 // BL-1505 (SUPPLY.md): refused with a surfaced reason. The player's is named
@@ -480,5 +496,8 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
     while (w.player_trade_flow.size() > world::trade_flow_window)
         w.player_trade_flow.erase(w.player_trade_flow.begin());
 
+    // BL-1843 fix round: the tick's shared route cache closes with the trade pass; until the
+    // next funding gate, every caller prices on a cache of its own (lp_bill.hpp).
+    lp_tick_routes_close(w);
     return out;
 }

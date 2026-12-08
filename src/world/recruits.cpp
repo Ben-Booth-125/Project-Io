@@ -6,6 +6,7 @@
 #include "air_combat.hpp"      // air_roster_table
 #include "components.hpp"
 #include "logistic_points.hpp" // lp_tick::supply_share
+#include "lp_bill.hpp"         // BL-1843: lp_quote_unit, the haul weights - a refill plans its haul
 #include "recipe_registry.hpp"
 #include "unit_designs.hpp"    // BL-1423: kit_goods, unit_land_class - a refill's equipment
 #include "unit_roster.hpp"     // hire_batch_manpower
@@ -360,7 +361,49 @@ struct shelf_book
 
 } // namespace
 
-std::vector<recruit_refill> plan_recruit_refills(const world& w, const recipe_registry& reg)
+float refill_haul_weight_per_recruit(const world& w, const recipe_registry& reg, const unit_component& u,
+                                     float* qty_out)
+{
+    float kit_per_man = 0.0f, kit_weight = 0.0f;
+    const std::array<float, resource_count> per = refill_goods_per_man(w, u);
+    for (std::size_t r = 0; r < resource_count; ++r) // resource order: a fixed sum
+    {
+        kit_per_man += per[r];
+        kit_weight  += per[r] * lp_haul_weight(static_cast<resource_type>(r));
+    }
+    // BL-1748: per ELEMENT, the authored rate read per reference man.
+    const float men_qty = reg.military().recruits.lp_per_recruit * unit_reference_per_element(u);
+    if (qty_out != nullptr)
+        *qty_out = men_qty + kit_per_man;
+    return men_qty * lp_recruit_haul_weight + kit_weight;
+}
+
+float refill_kit_cost(const world& w, entity_id nation, const std::array<float, resource_count>& per)
+{
+    float cost = 0.0f;
+    for (std::size_t r = 0; r < resource_count; ++r) // resource order: a fixed sum
+        if (per[r] > 0.0f)
+            cost += per[r] * shelf_price_bound(w, nation, r);
+    return cost;
+}
+
+std::array<float, resource_count> wing_refill_goods_per_recruit(const recipe_registry& reg, const air_wing& wg)
+{
+    std::array<float, resource_count> per{};
+    const auto& table = air_roster_table();
+    if (wg.type >= table.size())
+        return per;
+    const int crew = wing_crew(reg, wg.type);
+    if (crew <= 0)
+        return per;
+    per = air_kit_goods(table[wg.type].cls, wg.kit);
+    const air_class_stats& cs = reg.military().air.cls[static_cast<std::size_t>(table[wg.type].cls)];
+    for (std::size_t g = 0; g < resource_count; ++g)
+        per[g] = (per[g] + cs.hire_goods[g]) / static_cast<float>(crew);
+    return per;
+}
+
+std::vector<recruit_refill> plan_recruit_refills(world& w, const recipe_registry& reg, lp_route_cache* routes)
 {
     std::vector<recruit_refill> plan;
     if (w.units.empty())
@@ -371,23 +414,34 @@ std::vector<recruit_refill> plan_recruit_refills(const world& w, const recipe_re
         ids.push_back(uid);
     std::sort(ids.begin(), ids.end());
 
-    // THE CREDITS THE QUARTER'S SUPPLY DRAW WILL BILL (BL-1423 cold review). The supply
-    // draw (`charge_supply_draws`) bills active_lp_credit_per_unit_distance x the points
-    // granted from the same treasury BEFORE the refill buys its kit, so the room a refill
-    // may plan against is the room LESS that bill at its upper bound: every unit's whole
-    // supply request (granted <= need), and each planned recruit's points as planned.
-    const military_capability_params& mil = reg.military();
-    const float rate = mil.active_lp_credit_per_unit_distance > 0.0f ? mil.active_lp_credit_per_unit_distance : 0.0f;
+    // THE PURSE ROOM A REFILL MAY PLAN AGAINST (BL-1843, LP cost model; MILITARY.md § Land,
+    // "receives the whole recruits its granted share pays for, each with his equipment").
+    // The supply BILL (`bill_unit_supplies`) is charged after this plan, in the same
+    // ascending unit id, and the refill buys its kit after the bill. So the plan spends the
+    // room as the bill and the buy will: each unit's supplies' haul first, then each recruit
+    // his kit AND his haul together - never the kit alone, which let the bill take the kit's
+    // money for men who then could not be equipped.
+    lp_route_cache local_routes;
+    lp_route_cache& rc = routes != nullptr ? *routes : local_routes;
+    lp_route_cache_prepare(w, &reg, rc);
+    const unit_upkeep_params& up = reg.military().upkeep;
     std::map<entity_id, float> room; // nation -> purse room not yet planned
     for (const entity_id uid : ids)
     {
         const unit_component& u = w.units.at(uid);
         if (u.count <= 0 || w.nations.find(u.owner) == w.nations.end())
             continue;
-        auto rit = room.find(u.owner);
-        if (rit == room.end())
-            rit = room.emplace(u.owner, std::max(0.0f, purse_room_of(w, u.owner))).first;
-        rit->second -= rate * unit_supply_need(u, mil.upkeep);
+        if (room.find(u.owner) == room.end())
+        {
+            // NR-1370 (Ben, 2026-12-08): the room the gate held back for the units is theirs.
+            // Under the settle's surplus cap the refill reads the gated purse alone (the hold
+            // came out of the chest too; BL-1452's one purse gate).
+            float held = 0.0f;
+            if (!w.settle_build_gate)
+                if (const auto lit = w.state_ledger.find(u.owner); lit != w.state_ledger.end())
+                    held = lit->second.unit_supply_reserved;
+            room.emplace(u.owner, std::max(0.0f, purse_room_of(w, u.owner)) + held);
+        }
     }
 
     std::map<entity_id, int64_t> left; // nation -> land pool not yet planned
@@ -397,11 +451,18 @@ std::vector<recruit_refill> plan_recruit_refills(const world& w, const recipe_re
         const unit_component& u = w.units.at(uid);
         if (u.count <= 0)
             continue;
-        const int lacks = unit_establishment(u) - u.count;
-        if (lacks <= 0)
-            continue;
         const auto nit = w.nations.find(u.owner);
         if (nit == w.nations.end())
+            continue;
+        // The unit's haul quote, the bill's own (`lp_quote_unit` on the same cache), and its
+        // supplies' haul set aside first: the bill pays them before its recruits.
+        const lp_unit_quote uq = lp_quote_unit(w, rc, u.owner, u.position);
+        const bool hauled = uq.quote.reachable && std::isfinite(uq.quote.per_weight);
+        float& rm = room.at(u.owner);
+        if (hauled)
+            rm = std::max(0.0f, rm - unit_supply_weight(u, up) * uq.quote.per_weight);
+        const int lacks = unit_establishment(u) - u.count;
+        if (lacks <= 0)
             continue;
         auto lit = left.find(u.owner);
         if (lit == left.end())
@@ -414,17 +475,12 @@ std::vector<recruit_refill> plan_recruit_refills(const world& w, const recipe_re
         const std::array<float, resource_count> per = refill_goods_per_man(w, u);
         const std::vector<entity_id> mids = corp_markets(w, u.owner);
         planned = std::min(planned, men_equipped(shelves.avail(w, mids), per));
-        // And the purse room: each man's kit at the highest posted price plus his
-        // points' credit bill, after the units before it and the supply bill above.
-        float kit_per_man = 0.0f, per_cost = 0.0f;
-        for (std::size_t r = 0; r < resource_count; ++r)
-            if (per[r] > 0.0f)
-            {
-                kit_per_man += per[r];
-                per_cost    += per[r] * shelf_price_bound(w, u.owner, r);
-            }
-        per_cost += rate * (mil.recruits.lp_per_recruit * unit_reference_per_element(u) + kit_per_man);
-        float& rm = room.at(u.owner);
+        // And the purse room: each man's kit at the highest posted price AND his haul at
+        // the unit's quote, after the units before it (BL-1843).
+        // A unit past its roads is planned on its kit alone: the bill grants it nothing
+        // (share 0), so none of its haul is ever charged.
+        const float per_cost = refill_kit_cost(w, u.owner, per)
+                             + (hauled ? refill_haul_weight_per_recruit(w, reg, u) * uq.quote.per_weight : 0.0f);
         if (per_cost > 0.0f)
             planned = std::min<int>(planned, static_cast<int>(std::floor(std::max(0.0f, rm) / per_cost)));
         if (planned <= 0)
@@ -472,9 +528,11 @@ int apply_recruit_refills(world& w, const std::vector<recruit_refill>& plan, con
         if (n <= 0)
             continue;
         // BL-1423: EACH MAN COMES WITH HIS EQUIPMENT. The plan reserved his kit on the
-        // shelves (across every nation, in this same ascending-unit order) and his credits
-        // after the supply bill, so the buy below finds both; it is re-bounded against the
-        // live state anyway and then CLAMPED to what the shelves actually sold.
+        // shelves (across every nation, in this same ascending-unit order) and his kit's
+        // and his haul's credits together; the bill (`bill_unit_supplies`) then granted,
+        // and charged the haul of, only the recruits whose kit the purse still covers,
+        // holding that kit's credits back. So the buy below finds both; it is re-bounded
+        // against the live state anyway and then CLAMPED to what the shelves actually sold.
         const std::array<float, resource_count> per = refill_goods_per_man(w, u);
         const int granted = n;
         {
@@ -579,12 +637,9 @@ int apply_wing_refills(world& w, const recipe_registry& reg, const std::vector<w
         n = std::min<int>(n, std::max<int32_t>(0, nit->second.air_recruits));
         // BL-1551 (MILITARY.md § What a force costs): each recruit brings his share of the
         // wing's goods, over its crew, bought off the nation's shelves as a land refill's are.
-        std::array<float, resource_count> per = air_kit_goods(air_roster_table()[wg.type].cls, wg.kit);
-        {
-            const air_class_stats& cs = reg.military().air.cls[static_cast<std::size_t>(air_roster_table()[wg.type].cls)];
-            for (std::size_t g = 0; g < resource_count; ++g)
-                per[g] = (per[g] + cs.hire_goods[g]) / static_cast<float>(crew);
-        }
+        // The bill granted, and charged the haul of, only the recruits whose goods the purse
+        // still covered (BL-1843), so the buy below finds the credits it was held.
+        const std::array<float, resource_count> per = wing_refill_goods_per_recruit(reg, wg);
         {
             std::array<float, resource_count> avail{};
             float per_cost = 0.0f;

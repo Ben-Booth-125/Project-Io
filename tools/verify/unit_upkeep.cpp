@@ -39,6 +39,7 @@
 #include "world/world.hpp"
 #include "world/battle_system.hpp"  // BL-1423: recover_out_of_contact
 #include "world/logistic_points.hpp" // BL-1423: lp_tick, the whole-recruit grant
+#include "world/logistics.hpp"       // BL-1843: lay_road_edge, road_side_between (U14m's road)
 #include "world/recruits.hpp"       // BL-1423: the refill and its tally
 #include "world/unit_designs.hpp"   // BL-1423: the kit a refill buys
 
@@ -1352,19 +1353,27 @@ void u14_refit_conserves()
               "U14l out of contact, readiness climbs to its morale and never past it");
     }
     {
-        // BL-1423 cold review: NO POINT AND NO CREDIT FOR A MAN NOBODY GETS. Two nations
-        // share ONE market whose small arms cover 25 men; nation A's treasury is tight.
-        // Through the step's own order - plan, the supply draw's credit bill
-        // (charge_supply_draws), apply - every recruit the plan asks points for is
-        // delivered: nothing is short of kit, the points billed are exactly the delivered
-        // men's, and each treasury pays exactly its men's kit and points.
-        recipe_registry creg;
-        military_capability_params mp = creg.military();
-        mp.active_lp_credit_per_unit_distance = 1.0f;
-        creg.set_military(mp);
-        const float lp_per = creg.military().recruits.lp_per_recruit;
-
+        // BL-1423 cold review, re-ruled by BL-1843 (LP cost model; LOGISTICS.md § A unit pays
+        // its haul from the nearest road): NO HAUL AND NO CREDIT FOR A MAN NOBODY GETS. The
+        // retired per-point credit price gives way to the SUPPLY BILL: each recruit's haul
+        // (`lp_recruit_haul_weight` per man plus his kit's goods, at the route's rate) is billed
+        // with his unit's supplies (`bill_unit_supplies`), and the treasury pays only for the
+        // recruits that share delivers (MILITARY.md § Recruits: "The refill is granted in WHOLE
+        // recruits"). Two nations share ONE market whose small arms cover 25 men; nation A's
+        // treasury holds its supplies' haul plus 8.5 men's kit and haul. Through the step's own
+        // order - plan, the bill (charged), apply - every recruit whose haul is paid is
+        // delivered: nothing is short of kit or purse, the haul billed for recruits is exactly
+        // the delivered men's, and each treasury pays exactly its men's kit and haul.
+        //
+        // The fixture body is a 4 x 1 road: the shared market's centre on A's base tile
+        // (column 0), B's base on column 1, which clears in that market, and B's OWN market's
+        // centre on column 3 (B's ground, an empty shelf). B's kit comes off the shared shelf
+        // (its `corp_markets` include it); its haul from its own centre, 2 tiles - an army is
+        // fed only from its own nation's market (Ben, 2026-12-08, NR-1366).
+        const recipe_registry& creg = reg;
         fixture f = make_fixture();
+        f.w.bodies.at(f.body).grid_width  = 4;
+        f.w.bodies.at(f.body).grid_height = 1;
         stocked(f, 100.0f);
         body_shelf(f)[SA] = per[SA] * 25.0f; // small arms for 25 men, for both nations
         // Nation B: its own base on a second tile of the same body - the same market.
@@ -1374,6 +1383,37 @@ void u14_refit_conserves()
         ncb.treasury = 10000.0f;
         f.w.nations[nb] = ncb;
         const entity_id tb = add_tile(f.w, f.body);
+        f.w.tiles.at(f.tile).grid_x = 0;
+        f.w.tiles.at(tb).grid_x     = 1;
+        for (const entity_id t : {f.tile, tb})
+        {
+            f.w.tiles.at(t).substrate = terrain_substrate::sedimentary;
+            f.w.tiles.at(t).landform  = terrain_landform::plains;
+        }
+        const entity_id t2 = add_tile(f.w, f.body), t3 = add_tile(f.w, f.body);
+        f.w.tiles.at(t2).grid_x = 2;
+        f.w.tiles.at(t3).grid_x = 3;
+        for (const entity_id t : {t2, t3})
+        {
+            f.w.tiles.at(t).substrate = terrain_substrate::sedimentary;
+            f.w.tiles.at(t).landform  = terrain_landform::plains;
+        }
+        f.w.set_tile_nation(f.tile, f.corp);
+        for (const entity_id t : {tb, t2, t3})
+            f.w.set_tile_nation(t, nb);
+        {
+            const entity_id mb = f.w.create_entity();
+            market_component mc{};
+            mc.body        = f.body;
+            mc.centre_tile = t3;
+            for (std::size_t r = 0; r < resource_count; ++r) mc.base_price[r] = 1.0f;
+            mc.price = mc.base_price;
+            f.w.markets[mb] = mc;
+        }
+        lay_road_edge(f.w, f.tile, road_side_between(f.w, f.tile, tb), 1);
+        lay_road_edge(f.w, tb, road_side_between(f.w, tb, t2), 1);
+        lay_road_edge(f.w, t2, road_side_between(f.w, t2, t3), 1);
+        invalidate_logistics_caches(f.w);
         const entity_id bb = f.w.create_entity();
         building_component bcb{};
         bcb.type = building_type::military_base;
@@ -1391,31 +1431,60 @@ void u14_refit_conserves()
 
         float per_sum = 0.0f;
         for (const float q : per) per_sum += q;
-        const float per_man_money = per_sum * 1.0f + 1.0f * (lp_per + per_sum); // kit at 1 + points at 1
-        f.w.nations.at(f.corp).treasury = per_man_money * 8.5f; // room for eight men
+        // A's haul, read off a dry preview: its supplies' bill, and one recruit's haul.
+        float a_supplies = -1.0f, recruit_haul = -1.0f;
+        {
+            const std::vector<recruit_refill> p0 = plan_recruit_refills(f.w, creg);
+            const std::vector<lp_supply_claim> c0 = collect_supply_claims(f.w, creg, p0);
+            const lp_tick t0 = preview_supply_bills(f.w, creg, c0);
+            for (const lp_supply_claim& c : c0)
+                if (c.unit == a)
+                    for (const lp_supply_row& s : t0.supplies)
+                        if (s.unit == a && c.weight > 0.0f && s.need > 0.0f)
+                        {
+                            const float per_weight = s.need / c.weight;
+                            recruit_haul = c.weight_per_recruit * per_weight;
+                            a_supplies   = s.need - static_cast<float>(c.recruits) * recruit_haul;
+                        }
+        }
+        const float per_man_money = per_sum * 1.0f + recruit_haul; // kit at 1 + his haul
+        f.w.nations.at(f.corp).treasury = a_supplies + per_man_money * 8.5f; // room for eight men
         const float ta0 = f.w.nations.at(f.corp).treasury, tb0 = f.w.nations.at(nb).treasury;
 
         const std::vector<recruit_refill> plan = plan_recruit_refills(f.w, creg);
-        // The resolver's whole grant at full cover: points for the planned recruits.
-        lp_tick lp = grant(plan, 1000);
-        for (lp_supply_row& srow : lp.supplies)
-            for (const recruit_refill& rr : plan)
-                if (rr.unit == srow.unit)
-                    srow.granted = static_cast<float>(rr.planned) * (lp_per + per_sum);
-        charge_supply_draws(f.w, creg, lp);
+        const std::vector<lp_supply_claim> claims = collect_supply_claims(f.w, creg, plan);
+        const lp_tick lp = preview_supply_bills(f.w, creg, claims, /*charge=*/true);
         refit_tally t;
         const int n = apply_recruit_refills(f.w, plan, lp, &t);
         const int got_a = f.w.units.at(a).count - 30, got_b = f.w.units.at(b).count - 30;
+        // The haul billed for RECRUITS: each row's payment less its supplies' share.
+        float b_supplies = 0.0f, b_recruit_haul = 0.0f;
+        for (const lp_supply_claim& c : claims)
+            if (c.unit == b)
+                for (const lp_supply_row& s : lp.supplies)
+                    if (s.unit == b && c.weight > 0.0f)
+                    {
+                        b_recruit_haul = c.weight_per_recruit * (s.need / c.weight);
+                        b_supplies     = s.need - static_cast<float>(c.recruits) * b_recruit_haul;
+                    }
         float billed = 0.0f;
         for (const lp_supply_row& srow : lp.supplies) billed += srow.granted;
-        check(got_a == 8 && got_b == 17 && n == 25 && t.short_of_goods == 0,
-              "U14m two nations, one 25-man shelf, A's room for 8: A gets 8, B the shelf's other 17, none short of kit");
-        check(near(billed, static_cast<float>(n) * (lp_per + per_sum), 1e-3f),
-              "U14n the points billed are exactly the delivered men's (no point for a man nobody gets)");
-        check(near(ta0 - f.w.nations.at(f.corp).treasury, per_man_money * 8.0f, 1e-2f)
-                  && near(tb0 - f.w.nations.at(nb).treasury, per_man_money * 17.0f, 1e-2f)
+        const float recruit_billed = billed - a_supplies - b_supplies;
+        std::printf("        A: supplies %.5f, a recruit's haul %.5f, kit %.5f; got A %d, B %d; "
+                    "haul paid for recruits %.5f (owed for %d delivered: %.5f)\n",
+                    a_supplies, recruit_haul, per_sum, got_a, got_b, recruit_billed, n,
+                    static_cast<float>(got_a) * recruit_haul + static_cast<float>(got_b) * b_recruit_haul);
+        check(a_supplies >= 0.0f && recruit_haul > 0.0f
+                  && got_a == 8 && got_b == 17 && n == 25 && t.short_of_goods == 0,
+              "U14m two nations, one 25-man shelf, A's room for 8 (kit and haul): A gets 8, B the shelf's other 17, "
+              "none short of kit or purse");
+        check(near(recruit_billed, static_cast<float>(got_a) * recruit_haul + static_cast<float>(got_b) * b_recruit_haul, 1e-3f),
+              "U14n the haul billed for recruits is exactly the delivered men's (no credit for a man nobody gets)");
+        check(near(ta0 - f.w.nations.at(f.corp).treasury, a_supplies + per_man_money * 8.0f, 1e-2f)
+                  && near(tb0 - f.w.nations.at(nb).treasury, b_supplies + (per_sum + b_recruit_haul) * 17.0f, 1e-2f)
                   && f.w.nations.at(f.corp).land_recruits == 92 && f.w.nations.at(nb).land_recruits == 83,
-              "U14o each treasury pays exactly its delivered men's kit and points; each pool gives exactly its men");
+              "U14o each treasury pays exactly its supplies' haul and its delivered men's kit and haul; "
+              "each pool gives exactly its men");
         bool goods_ok = true;
         for (std::size_t r = 0; r < resource_count; ++r)
             goods_ok = goods_ok && near(t.goods[r], per[r] * 25.0f, 1e-3f);

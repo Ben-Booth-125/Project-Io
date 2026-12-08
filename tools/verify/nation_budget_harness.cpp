@@ -79,6 +79,7 @@
 //
 // The process exits non-zero if any assertion FAILs.
 
+#include "world/logistics.hpp"        // lay_road_edge, road_edges_mirrored - R9 lays real edges (BL-1649)
 #include "world/economy_system.hpp"   // economy_report — R8 drives the real step
 #include "world/nation_budget.hpp"
 #include "world/nation_step.hpp"      // run_nation_step — R8, the wiring itself
@@ -1481,7 +1482,7 @@ int main()
     // Every number is dyadic (rates 1/2/4 and 0.5/1/2, hub 8/4, prices 2.0 and
     // 4.0, treasury 3072 or 384, reserve 1/4, a third a tick), so assertions
     // are bit equality.
-    // Network: 4 Track + 1 Highway + 1 active port -> stone bill
+    // Network: 4 Track edges + 1 Highway edge + 1 active port -> stone bill
     // 4x1 + 1x4 + 8 = 16, timber bill 4x0.5 + 1x2 + 4 = 8; at prices 2.0/4.0
     // both purchases are 32.0 credits.
     //
@@ -1505,14 +1506,17 @@ int main()
             w.markets[m] = mc;
             return m;
         };
-        auto add_tile = [](world& w, entity_id body, int x, int y, std::uint8_t road,
+        // BL-1649: a tile carries no road of its own. A road is an EDGE (BL-1340), laid
+        // through the one writer (lay_road_edge) so both ends agree and only a crossable
+        // side carries it; painting every side of a tile (the fixture before) made six
+        // half-edges per tile, unmirrored, and the edge counter billed three per tile.
+        auto add_tile = [](world& w, entity_id body, int x, int y,
                            entity_id nation /* null_entity = unowned */) {
             const entity_id t = w.create_entity();
             tile_component tc{};
             tc.body       = body;
             tc.grid_x     = x;
             tc.grid_y     = y;
-            tc.road_edges = road_edges_on_every_side(road); // BL-1340: a road is an edge
             w.tiles[t] = tc;
             if (nation != null_entity)
                 w.tile_to_nation[t] = nation;
@@ -1535,6 +1539,8 @@ int main()
             fixture   f;
             entity_id body_a = null_entity;
             entity_id market = null_entity;
+            entity_id frontier = null_entity; // an unclaimed tile east of the decommissioned port
+            bool      laid = false;           // every fixture edge landed, and mirrored
             network_upkeep_params params;
         };
         // The reference network fixture. Weights logistics 1/2, schooling 1/4,
@@ -1555,28 +1561,42 @@ int main()
             mc.inventory[k_stone]   = stone_stock;
             mc.inventory[k_timber]  = timber_stock;
 
-            // The network: 4 Track + 1 Highway owned by the nation, one ACTIVE
-            // port on owned ground. Three non-members prove the gates: a roaded
-            // tile on UNCLAIMED ground, an under-construction hub, and a
-            // decommissioned hub — none of them may move the bill.
+            // The network (BL-1340: a road is an EDGE, counted once): 4 Track
+            // EDGES and 1 Highway EDGE held by the nation, one ACTIVE port on owned
+            // ground. The grid is 4 wide and wraps east-west, so the four owned
+            // tiles of row 0 joined east-to-east close a ring of exactly four
+            // Track crossings. Three non-members prove the gates: a Road crossing
+            // whose BOTH ends are unclaimed (nobody holds it), an
+            // under-construction hub, and a decommissioned hub — none of them may
+            // move the bill. (A crossing with ONE owned end bills that end's
+            // nation: R9o.)
+            entity_id row0[4] = {};
             for (int x = 0; x < 4; ++x)
             {
-                const entity_id t = add_tile(s.f.w, s.body_a, x, 0, /*road=*/1, s.f.nation_a);
+                row0[x] = add_tile(s.f.w, s.body_a, x, 0, s.f.nation_a);
                 // NR-1072 (Ben, 2026-10-24): a nation buys its network upkeep only
                 // from its OWN markets, so the fixture's market is centred on the
                 // nation's ground, as a real one is.
                 if (x == 0)
-                    s.f.w.markets.at(s.market).centre_tile = t;
+                    s.f.w.markets.at(s.market).centre_tile = row0[x];
             }
-            const entity_id hw = add_tile(s.f.w, s.body_a, 0, 1, /*road=*/3, s.f.nation_a);
-            (void)hw;
-            const entity_id port_tile = add_tile(s.f.w, s.body_a, 1, 1, /*road=*/0, s.f.nation_a);
+            const entity_id hw = add_tile(s.f.w, s.body_a, 0, 1, s.f.nation_a);
+            const entity_id port_tile = add_tile(s.f.w, s.body_a, 1, 1, s.f.nation_a);
             add_hub(s.f.w, port_tile, building_type::port, 0, false);
-            add_tile(s.f.w, s.body_a, 2, 1, /*road=*/2, null_entity); // unowned road
-            const entity_id t_build = add_tile(s.f.w, s.body_a, 3, 1, 0, s.f.nation_a);
+            const entity_id t_build = add_tile(s.f.w, s.body_a, 3, 1, s.f.nation_a);
             add_hub(s.f.w, t_build, building_type::inland_logistics_hub, 5, false); // building
-            const entity_id t_dec = add_tile(s.f.w, s.body_a, 0, 2, 0, s.f.nation_a);
+            const entity_id t_dec = add_tile(s.f.w, s.body_a, 0, 2, s.f.nation_a);
             add_hub(s.f.w, t_dec, building_type::port, 0, true); // decommissioned
+            const entity_id u_west = add_tile(s.f.w, s.body_a, 2, 2, null_entity); // unclaimed
+            const entity_id u_east = add_tile(s.f.w, s.body_a, 3, 2, null_entity); // unclaimed
+            s.frontier = u_east; // R9o lays its frontier crossing from here
+            // Side 0 is east, crossable on every row (components.hpp).
+            bool laid = true;
+            for (int x = 0; x < 4; ++x)
+                laid = lay_road_edge(s.f.w, row0[x], 0, /*Track*/ 1) && laid;
+            laid = lay_road_edge(s.f.w, hw, 0, /*Highway*/ 3) && laid;     // (0,1)-(1,1)
+            laid = lay_road_edge(s.f.w, u_west, 0, /*Road*/ 2) && laid;    // (2,2)-(3,2)
+            s.laid = laid && road_edges_mirrored(s.f.w, nullptr);
 
             nation_budget nb{};
             nb.reserve_fraction       = 0.25f;
@@ -1602,10 +1622,14 @@ int main()
 
         // R9a: the whole loop, fully funded. The gates on what counts as
         // network are asserted through the BILL ITSELF: 16 stone / 8 timber is
-        // only right if the unowned road, the building hub and the
-        // decommissioned hub all counted for nothing.
+        // only right if each crossing counted once, and the crossing nobody
+        // holds, the building hub and the decommissioned hub counted for nothing.
         {
             net_fixture s = make_net_fixture(100.0f, 100.0f);
+            check(s.laid,
+                  "R9 fixture: every crossing was laid through lay_road_edge and "
+                  "both ends agree (road_edges_mirrored) - the bill below is read "
+                  "off a network the world could hold");
             const double credit_before = world_credit_exact(s.f.w);
             auto [intents, t] = run_net(s);
             const auto& shelf = s.f.w.markets.at(s.market).inventory;
@@ -1619,10 +1643,10 @@ int main()
                   same(intents[1].quantity, 8.0f) && same(intents[1].credits, 32.0f) &&
                   intents[0].funded && intents[0].completed &&
                   intents[1].funded && intents[1].completed,
-                  "R9a the network bills its geography - road tiles by level "
-                  "plus the one ACTIVE hub (unowned road, building hub and "
-                  "decommissioned hub all count nothing) - and both material "
-                  "purchases are bought whole off the shelf");
+                  "R9a the network bills its geography - road EDGES by tier, each "
+                  "crossing once, plus the one ACTIVE hub (a crossing nobody holds, "
+                  "the building hub and the decommissioned hub count nothing) - and "
+                  "both material purchases are bought whole off the shelf");
             check(same(shelf[k_stone], 84.0f) &&
                   same(shelf[k_timber], 92.0f) &&
                   same(intents[0].drawn, 16.0f) && same(intents[1].drawn, 8.0f),
@@ -1636,6 +1660,29 @@ int main()
                   "R9c ...the treasury pays the 64.0 directly (3072 -> 3008): no "
                   "claim, no transfer, no corporation paid - exactly 64.0 leaves "
                   "the world");
+        }
+
+        // R9o (BL-1649): A FRONTIER CROSSING BILLS THE NATION AT ITS OWNED END
+        // (count_road_edges_by_nation; logistics.hpp, review of 0831de6d). The
+        // crossing's canonical half sits on UNCLAIMED ground - the unclaimed tile
+        // (3,2), east side, wrapping onto the decommissioned port's owned tile
+        // (0,2) - so a counter that billed only the canonical half would drop it
+        // by grid orientation alone. One Road crossing more: the bill rises by
+        // exactly the Road rates, 2 stone and 1 timber, to 18 / 9.
+        {
+            net_fixture s = make_net_fixture(100.0f, 100.0f);
+            const bool laid = lay_road_edge(s.f.w, s.frontier, 0, /*Road*/ 2) &&
+                              road_edges_mirrored(s.f.w, nullptr);
+            auto [intents, t] = run_net(s);
+            (void)t;
+            check(laid && intents.size() == 2 &&
+                  intents[0].resource == resource_type::stone &&
+                  same(intents[0].quantity, 18.0f) &&
+                  intents[1].resource == resource_type::timber &&
+                  same(intents[1].quantity, 9.0f),
+                  "R9o a Road crossing from unclaimed ground onto the nation's own "
+                  "is the nation's to maintain: the bill rises by one Road's rates "
+                  "(16/8 -> 18/9), not by nothing and not twice");
         }
 
         // R9e: a shelf short of the bill CAPS the purchase rather than refusing

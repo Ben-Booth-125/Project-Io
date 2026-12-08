@@ -13,7 +13,10 @@
 #include "world/building_profit.hpp"  // estimate_prospective_profit - THE profit figure (no second estimator)
 #include "world/input_reach.hpp"      // judged_batches - the plant's use, as the quote judges it
 #include "world/construction.hpp"     // construction_capex / construction_site_multiplier
-#include "world/logistic_points.hpp"  // lp_route_to - the routed cover
+#include "world/logistic_points.hpp"  // lp_reach_memo (the retired pool's memo type)
+#include "world/lp_bill.hpp"          // BL-1843: lp_quote_tile - a haul route, or none
+#include "world/market_clearing.hpp"  // market_for_tile
+#include "world/placement_rules.hpp"  // is_offshore_rig
 #include "world/logistics.hpp"        // body_tile_grid
 #include "world/market_clearing.hpp"  // market_for_tile
 #include "world/nation_tech.hpp"      // recipe_unlocked - the door's recipe filter
@@ -63,8 +66,9 @@ lp_stamp make_lp_stamp(const world& w)
 
 struct cover_cache
 {
-    lp_stamp      stamp;
-    lp_reach_memo memo; // every source's own field, built once per stamp
+    lp_stamp       stamp;
+    lp_reach_memo  memo;   // kept for the type's other readers; the cover no longer routes on it
+    lp_route_cache routes; // BL-1843: the bill's fields per centre, built once per stamp
     std::unordered_map<entity_id, std::pair<float, bool>> at;
 };
 
@@ -1854,6 +1858,7 @@ float site_lp_cover(world& w, entity_id tile, bool* blocked)
     {
         cc.stamp = now;
         cc.memo.clear();
+        cc.routes = lp_route_cache{};
         cc.at.clear();
     }
     if (const auto it = cc.at.find(tile); it != cc.at.end())
@@ -1866,17 +1871,21 @@ float site_lp_cover(world& w, entity_id tile, bool* blocked)
     bool  blk   = false;
     const auto tit = w.tiles.find(tile);
     const auto nit = w.tile_to_nation.find(tile);
-    if (tit != w.tiles.end() && nit != w.tile_to_nation.end() && nit->second != null_entity)
+    if (tit != w.tiles.end())
     {
-        // BL-1522: a shelf tile's one building is a rig, routed at its own port in reach -
-        // the resolver's rule (lp_site_request_tile). No port in reach: cover 0, no-LP row.
-        const entity_id at = lp_site_request_tile(w, nit->second, tile, &cc.memo);
-        if (at != null_entity)
-        {
-            const lp_route r = lp_route_to(w, cc.memo, nit->second, tit->second.body, at);
-            cover = r.cover;
-            blk   = r.blocked;
-        }
+        // BL-1843 (LOGISTICS.md § Logistic Points: a cost, not a capacity): nothing is
+        // rationed any more, so the nearest honest COVER is whether the tile has a haul
+        // route to its market's centre at all - 1 with one, 0 without (the no-LP row). A
+        // shelf tile's one building is a rig, billed through its own port in reach (none:
+        // 0). The bill itself is not yet in the quote (owed to the estimator lane). No pool
+        // chain blocks a tile, so `blocked` stays false. The tile's own nation stands as the
+        // route's owner (its enemies' hubs refused); nobody's ground refuses none.
+        const entity_id owner = (nit != w.tile_to_nation.end()) ? nit->second : null_entity;
+        const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, building_type::extraction_site,
+                                                          resource_type::petroleum);
+        lp_route_cache_prepare(w, nullptr, cc.routes); // the shipped hub ratios (no registry here)
+        const lp_haul_quote q = lp_quote_tile(w, cc.routes, owner, market_for_tile(w, tile), tile, rig);
+        cover = q.reachable ? 1.0f : 0.0f;
     }
     cc.at.emplace(tile, std::make_pair(cover, blk));
     if (blocked != nullptr)

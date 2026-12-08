@@ -250,6 +250,8 @@ const char* play_log::verb_name(corp_verb v)
         case corp_verb::refuse_join:          return "refuse_join";        // BL-1706
         case corp_verb::capitulate:           return "capitulate";         // BL-1706
         case corp_verb::set_army_group:       return "set_army_group";     // BL-1737
+        case corp_verb::found_market:         return "found_market";       // BL-1841
+        case corp_verb::close_market:         return "close_market";       // BL-1841
     }
     return "verb?";
 }

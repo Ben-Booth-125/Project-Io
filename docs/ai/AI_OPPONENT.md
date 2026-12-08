@@ -2363,7 +2363,12 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   the tick lays its prefix — the hubs, in the plan's order, that the build door admits now (its
   reach runs from completed sources); the rest waits for those to stand. **When:** only while its
   uncommitted treasury holds that prefix's capex, and never while a hub of its own is still being
-  built on that body. **Each tick is one decision:** priced and laid in the tick it is chosen, the
+  built on that body. **Trigger re-ruled (Ben, 2026-12-06, sprint 76 form):** with Logistic Points a
+  bill, a front no longer lacks cover, so the chain is laid when a front's supply bill passes a share
+  of the nation's income (calibrated). **What it lays re-ruled (Ben, 2026-12-08, NR-1367):** not
+  the pool-era chain but the cut — truck depots on the road tiles its front's haul crosses, the
+  least-covered first, and railway stations where rail serves the front, every one on ground it
+  holds, through the build verb. The rest of this grant is unchanged. **Each tick is one decision:** priced and laid in the tick it is chosen, the
   first refusal ending it; nothing is carried to a later tick, which plans again from the world.
   **Not admitted:** any chain for the player's nation; a chain at peace; a hub on ground it does not
   hold. Ground of the player's that it occupies is ground it holds — the 2026-10-23 narrowing above
@@ -2691,3 +2696,12 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   tile and claims it under the same per-tile rule. **Not admitted:** a crossing laid for the claim
   alone; a claim of the player's or another nation's ground; a walk of claims planned ahead. Pure,
   seeded, deterministic, replayable, legal verbs only, never a planner.
+  **Rival nations close their markets — granted (Ben, 2026-12-06; NR-1323 (3); BL-1841, markets
+  found and close; `../economy/MARKETS.md` § How many markets).** A new subject: removing a market
+  centre, where a rival could found one but never close one. Raised with the distributed-economy
+  calls and granted: *"Grant it."* A rival nation's scorer may close a market centre of its own
+  through the verb the player uses, on the same terms the player meets (stock lost, trades
+  cancelled, the catchment re-joined to the nearest markets). **Not admitted:** closing the
+  player's or another nation's market; a major's capital market, which is never closed; a
+  sequence of closings planned ahead. Pure, seeded, deterministic, replayable, legal verbs only,
+  never a planner.

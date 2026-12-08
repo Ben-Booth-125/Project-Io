@@ -271,6 +271,15 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     out.majors = reconcile_majors(w, reg, out.stockpile.budget, out.spend, out.charter,
                                   params.major_target, out.search.winner.placement_seed);
     const std::int32_t reconcile_year = record_major_events(report, w, out.majors);
+    // BL-1841 -- A MAJOR NATION'S CAPITAL ALWAYS HOLDS A MARKET, ON ITS OWN TILE
+    // (Ben, 2026-12-06; MARKETS.md § Market centres and seeding). HERE, because the
+    // majors are final only now: the carve and both folds ran in generation, before
+    // any nation was a major, so the folds could not spare a market they could not
+    // see. Every major whose capital tile holds no standing market is given one,
+    // priced like a carve market at the capital premium. Before the retrofit (which
+    // places Marketplaces on markets) and the settle, so both see the final set.
+    out.capital_markets = ensure_major_capital_markets(w);
+    print_major_capital_markets(out.capital_markets);
     // BL-1086 (the review's R4): a budget world laid no roster in generation,
     // so the loading screen's charter ledger is published HERE, from the
     // winner's web as it was just chartered. Write-only; a report the legacy
@@ -472,11 +481,15 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
                 out.site_roads.sites_rejoined, out.site_roads.sites_cut_off,
                 out.site_roads.crossings_laid);
     std::fflush(stdout);
-    // BL-1309 -- THE LOGISTIC POINT SOURCES (LOGISTICS.md § Logistic Points,
-    // "One pool"): production consumes its host nation's points, so the fold
-    // stands enough logistics hubs that every producing building is reached and
-    // every pool meets its need. After the rail handover (stations are sources).
-    out.lp = seed_logistics_sources(w);
+    // BL-1843 -- THE OPENING'S LOGISTICS, LAID FOR THE BILL (LOGISTICS.md § What generation
+    // must provide): every capital's depot, a port for every rig and island the bill would
+    // leave without a route by sea (NR-1349), the garrison chain the unit draw still reads,
+    // and the depots that pay for themselves in bill. After the rail handover (stations are
+    // route hubs) and the site roads (a depot covers road).
+    out.lp = seed_logistics_sources(w, &reg);
+    // BL-1636: the seeding's own route-less consumers, before any later step removes a node.
+    out.lp.no_route_at_seeding = out.lp.no_route_ids;
+    std::vector<entity_id> lp_no_route_after_cap = out.lp.no_route_ids;
     // BL-1473 -- THE LOGISTICS CAP (CORPORATION_GENERATION.md § A major's opening kit, "the
     // count is a cap", Ben 2026-11-03): on a major's ground the capital's source stays and
     // the other nodes fill the kit's logistics slots in the seeding's order; the rest are
@@ -485,6 +498,7 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     {
         cap_major_logistics(w, reg, *kit, out.kit);
         print_opening_kit_logistics(out.kit);
+        lp_no_route_after_cap = lp_no_route_consumers(w); // BL-1636: a reading only
     }
     // BL-1402 -- THE FOLD TO GROUND (Ben, 2026-10-23; NATIONS.md § What a nation owns):
     // every corporation's buildings pass to the nation whose ground they stand on,
@@ -538,30 +552,30 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     // BL-1382 economy follow-up (NATION_GENERATION.md § Pass 7, Ben 2026-10-19:
     // no major leaves generation on a zero treasury) -- THE FOUNDINGS KEEP THE
     // SETTLE AND A YEAR OF THE STATE BILL, counted from the opening (BL-1386:
-    // `k_state_founding_reserve_ticks`, the twelve settle ticks below plus
-    // four). After the seeding, so the bill counts the state
+    // `k_state_founding_reserve_ticks`, the settle's 36 monthly ticks below
+    // plus a year of 12 = 48). After the seeding, so the bill counts the state
     // hubs; then the seeding's reading is retaken at the funding gate, so the
     // printed coverage is what the first tick runs.
     out.reserve = reserve_state_first_tick(w, reg, out.state);
     print_state_reserve(out.reserve);
-    // STACKED HUBS (Ben, 2026-10-26; LOGISTICS.md § Where generation puts the sources):
-    // after the reserve, so a stacked hub is one the treasury funds with its year kept.
-    stack_logistics_hubs(w, reg, out.lp, /*cap_majors=*/kit != nullptr && kit->logistics_capped());
+    // STACKED HUBS RETIRED (BL-1843): they were stacked against a pool shortfall, and the
+    // bill rations nothing (LOGISTICS.md § What generation must provide).
     // BL-1452 (Ben, 2026-10-29; NATION_GENERATION.md, "A poor nation opens with fewer
-    // state buildings"): after the reserve and the stacked hubs, before the gate's
-    // reading - a nation short of 16 ticks of its running bill opens with what its chest
+    // state buildings"): after the reserve, before the gate's
+    // reading - a nation short of 48 ticks of its running bill opens with what its chest
     // can run, its capital's source first, so no capital starts dark.
     // BL-1473: the cut does not run on a major when a kit is laid -- its kit is sized to
     // its chest by construction (NATION_GENERATION.md § Pass 7).
     print_opening_state_cut(size_opening_state_to_chest(w, reg, /*skip_majors=*/kit != nullptr));
     // BL-1731 (Ben, 2026-11-22, option A): a line ends at a station. After the last step
-    // that takes up a station (the cap, the stacked hubs, the cut), track no station
+    // that takes up a station (the cap, the cut), track no station
     // serves is pruned back (LOGISTICS.md § 4c, "A line ends at a station").
     print_rail_prune(prune_rail_stubs(w));
+    const std::vector<entity_id> lp_no_route_after_cut = lp_no_route_consumers(w); // BL-1636: a reading only
     if (kit != nullptr)
     {
         // What each major carries into the settle: the flat figure, less what the reserve
-        // and the stacked hubs moved since. Reported only.
+        // moved since. Reported only.
         std::vector<entity_id> majors;
         for (const auto& [nid, nc] : w.nations)
             if (nc.is_major)
@@ -579,6 +593,12 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     // bill is paid from the nation's whole treasury and "no capital starts dark" stands
     // (LOGISTICS.md, Ben 2026-10-23).
     lp_seed_read_at_gate(w, reg, out.lp);
+    // BL-1636, carried to the bill: each consumer with no haul route at the gate is named
+    // against the step after which it lost its route and stayed without - the seeding, the kit's logistics
+    // cap, the reserve / opening cut / rail prune, or the funding gate. The
+    // seeding is held to its own world (no_route_at_seeding against its stranded count),
+    // and what the rulings after it took is counted against them, never re-added.
+    lp_attribute_no_route(out.lp, lp_no_route_after_cap, lp_no_route_after_cut);
     print_lp_seed_report(out.lp);
     // BL-1452: the garrisons are re-posted on covered ground at the HANDOFF, the end of
     // the settle's last tick (run_settle_tick), against the cover the handoff receives.
@@ -603,7 +623,7 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     }
     // BL-1532 (MILITARY.md § Sea, "A major's opening fleet is fixed", Ben 2026-11-07): the
     // kit's ships at each major's ports. After every step that places or removes a port (the
-    // seeding, the stacked hubs, the cut), before the settle, so the settle's upkeep draws on
+    // seeding, the cut), before the settle, so the settle's upkeep draws on
     // the fleet the handoff carries.
     if (kit != nullptr && kit->has_fleet())
         print_opening_fleets(seed_major_opening_fleets(w, kit->fleet, kit->fleet_per_port, kit->sea_recruits));

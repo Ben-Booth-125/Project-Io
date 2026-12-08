@@ -142,7 +142,7 @@ int main(int argc, char** argv)
     }
     world& w = s->w;
     sources(w, "start");
-    census(w, resolve_logistic_points(w, collect_supply_claims(w, s->reg)), "start");
+    census(w, preview_supply_bills(w, s->reg, collect_supply_claims(w, s->reg)), "start");
     for (int q = 1; q <= quarters; ++q)
     {
         ++w.current_day_tick;

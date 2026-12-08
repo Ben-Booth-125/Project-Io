@@ -2086,8 +2086,8 @@ int main()
         // The port: an army ashore draws through a port it took, and not without one.
         const auto drawn = [&](fixture& f, entity_id at) {
             lp_supply_claim c;
-            c.unit = 1u; c.nation = f.a; c.tile = at; c.need = 1.0f;
-            const lp_tick t = resolve_logistic_points(f.w, {c});
+            c.unit = 1u; c.nation = f.a; c.tile = at; c.need = 1.0f; c.weight = 1.0f;
+            const lp_tick t = preview_supply_bills(f.w, make_registry(), {c}); // BL-1843: the bill
             return t.supplies.size() == 1 && t.supplies[0].paid_tile != null_entity && t.supplies[0].cover > 0.0f;
         };
         const auto field = [&](fixture& f, bool own) {
@@ -2121,9 +2121,16 @@ int main()
             check(f.w.closed_ports.count(tile(f, 30, 3)) == 1, "L21f (control) and does close it, not taken");
         }
         {
-            // Peacetime moves nothing: a neutral's port lands a lane as it always has.
+            // BL-1843 (LP cost model; NR-1366, decided in the build): a unit's supply is hauled
+            // to a ROAD OF ITS NATION'S NETWORK, and an open port counts as that road only when
+            // its nation HOLDS it ("a port it occupies serves it as its own"). A neutral's port,
+            // at peace, is no road of the army's: it feeds nothing. The same geometry with the
+            // port its own (L21's control) does. Replaces "a neutral's port still lands its
+            // points", the pool's lane rule.
             fixture f; field(f, false);
-            check(drawn(f, tile(f, 31, 3)), "L21h a neutral's port still lands its points: no hostile pair, no change");
+            fixture g; field(g, true);
+            check(!drawn(f, tile(f, 31, 3)) && drawn(g, tile(g, 31, 3)),
+                  "L21h a held port feeds the army beside it; a neutral's, at peace, does not (NR-1366)");
         }
         {
             // A blockade reads the holder.

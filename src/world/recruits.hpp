@@ -27,9 +27,9 @@
 //     establishment plans to draw what it lacks from its nation's land pool (ascending
 //     unit id, while the pool lasts: `plan_recruit_refills`). The plan's recruits x
 //     `lp_per_recruit` join the unit's supply request (`collect_supply_claims`), paid at
-//     its paying road within 8 tiles exactly as its supply is; the unit receives its
+//     its haul (the nearest road within 6 tiles, BL-1843) exactly as its supply is; the unit receives its
 //     planned recruits x the share it was granted (`apply_recruit_refills`). Past the
-//     8-tile draw the share is 0 and nothing refills.
+//     6-tile reach the share is 0 and nothing refills.
 //   * PORTS MAKE SEA RECRUITS (Ben, 2026-11-02). Every completed, running `port` makes
 //     `sea_per_port` SEA recruits a quarter, from its province's centres exactly as a
 //     base does, into the nation's one sea pool (`nation_component::sea_recruits`),
@@ -116,11 +116,33 @@ struct recruit_refill
     int       planned = 0; ///< recruits it would draw at a whole share
 };
 
+struct lp_route_cache;
+
 /// The quarter's refill plan: every living land unit of a nation below its establishment,
 /// ascending unit id, each planned min(what it lacks, what its nation's land pool has
 /// left after the units before it, and - BL-1423 - the men its nation's shelves hold the
-/// equipment for after the units before it). Units planning nothing are left out. Pure.
-std::vector<recruit_refill> plan_recruit_refills(const world& w, const recipe_registry& reg);
+/// equipment for after the units before it). Units planning nothing are left out.
+///
+/// BL-1843 (LP cost model; MILITARY.md § Land: "receives the whole recruits its granted
+/// share pays for, each with his equipment"): THE PURSE ROOM IS PLANNED AS THE BILL SPENDS
+/// IT. Walking every unit in ascending id - the bill's own order - each unit's supplies'
+/// haul is set aside first, then each recruit planned takes his kit (at the highest posted
+/// price) AND his haul (`refill_haul_weight_per_recruit` at the unit's quote,
+/// `lp_quote_unit`) together. A unit past its roads is planned on its kit alone; the bill
+/// grants it no recruit (share 0).
+/// Pure but for the route cache (@p routes, else a local one). Deterministic.
+std::vector<recruit_refill> plan_recruit_refills(world& w, const recipe_registry& reg,
+                                                 lp_route_cache* routes = nullptr);
+
+/// BL-1843: ONE recruit's refill of @p u as the bill sees it: his quantity (the authored
+/// `lp_per_recruit` per reference man, plus his kit's goods) in @p qty_out, and his haul
+/// weight (the man at `lp_recruit_haul_weight`, his kit at its goods' weights) returned.
+float refill_haul_weight_per_recruit(const world& w, const recipe_registry& reg, const unit_component& u,
+                                     float* qty_out = nullptr);
+
+/// BL-1843: what @p per (one recruit's goods) costs @p nation at the highest price its
+/// shelves post for each good - the bound a refill plans and buys against.
+float refill_kit_cost(const world& w, entity_id nation, const std::array<float, resource_count>& per);
 
 /// The Logistic Points @p r's plan asks: planned x `lp_per_recruit`.
 float recruit_refill_lp_need(const recipe_registry& reg, const recruit_refill& r);
@@ -159,8 +181,8 @@ int apply_recruit_refills(world& w, const std::vector<recruit_refill>& plan, con
 
 // ---- Wings refill too (Ben, 2026-10-31) ---------------------------------------
 // A wing below full HP draws AIR recruits from its nation's air pool, paid in Logistic
-// Points at its paying road (its airbase's tile, the closest road within 8 tiles) as a
-// land refill is, none past the 8-tile draw. HP maps to crew by the class's crew table:
+// Points at its paying road (its airbase's tile, the nearest road within 6 tiles, BL-1843) as a
+// land refill is, none past the 6-tile reach. HP maps to crew by the class's crew table:
 // each recruit restores k_wing_hp_full / crew of HP, so a wing missing a share s of its
 // HP plans ceil(s x crew) recruits - never 0 while it is below full, so a wing can always
 // come back whole - and the last of them tops it up exactly to full.
@@ -179,6 +201,10 @@ struct wing_refill
 /// full HP whose airbase stands, ascending wing id, each planned min(ceil(missing HP share
 /// x crew), what its nation's air pool has left after the wings before it). Pure.
 std::vector<wing_refill> plan_wing_refills(const world& w, const recipe_registry& reg);
+
+/// BL-1551 / BL-1843: the goods ONE air recruit of @p wg brings - its class's kit and hire
+/// goods over the class's crew. All zero for an unknown type or a crew of 0.
+std::array<float, resource_count> wing_refill_goods_per_recruit(const recipe_registry& reg, const air_wing& wg);
 
 /// Deliver @p plan at what @p lp granted, in whole recruits: a wing receiving d of its
 /// planned p regains d x full / crew HP, or exactly to full when d makes it whole; its air pool

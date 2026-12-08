@@ -2666,6 +2666,18 @@ void stat(ImDrawList* dl, ImVec2 c, float r, stat_glyph which, ImU32 col)
             dl->AddRect({c.x + r * 0.08f, c.y - r * 0.30f}, {c.x + r * 0.82f, c.y + r * 0.46f}, col, 0.0f, 0, t);
             break;
         }
+        case stat_glyph::fuel:
+        {
+            // BL-1679: a jerrycan - a can with its upper left shoulder cut away, a spout
+            // rising from the cut, and the pressed cross on its face.
+            const ImVec2 v[5] = {P(-0.70f, 0.95f), P(-0.70f, -0.35f), P(-0.25f, -0.80f),
+                                 P(0.70f, -0.80f), P(0.70f, 0.95f)};
+            dl->AddPolyline(v, 5, col, ImDrawFlags_Closed, t);
+            dl->AddLine(P(-0.48f, -0.58f), P(-0.85f, -0.95f), col, t * 1.4f);
+            dl->AddLine(P(-0.35f, -0.10f), P(0.40f, 0.65f), col, t);
+            dl->AddLine(P(0.40f, -0.10f), P(-0.35f, 0.65f), col, t);
+            break;
+        }
     }
 }
 

@@ -277,6 +277,13 @@ enum class corp_verb : uint8_t
     // grouping its units would be a new widening (AI_OPPONENT.md § 11), so corp_ai.cpp
     // never issues it. Form, merge and split are this verb sent once per unit.
     set_army_group,       ///< Put the actor's unit `subject` into the actor's army group `counterparty`; with `counterparty` null, `order` 1 puts it into a NEW group (its id through `out_building`; ordinal the lowest the nation does not use) and `order` 0 takes it out of any. A group left with no unit is removed. rejected_not_owner (not the seat, not its unit, not its group) / rejected_invalid (no such unit or group, `order` above 1, or `order` 1 with a group named) / rejected_state (already in that group, out of none, or the nation holds 99 groups) — see `set_army_group_check`.
+    // --- BL-1841 (markets found and close; MARKETS.md § Markets are founded and closed, Ben 2026-12-06) ---
+    // Appended after set_army_group, same append-only rule. Any nation acting for itself,
+    // on its own ground; a rival may issue both under the grant in AI_OPPONENT.md § 11
+    // ("Rival nations close their markets"), though no scorer issues either yet.
+    // market_found.hpp owns the checks.
+    found_market,         ///< `corp` founds a market centred on population centre `subject`'s tile: a Town or larger (scale 2+), on the body the carve priced, on `corp`'s own ground, where no standing market is centred. Priced like a carve market. Pays `found_market_goods()` bought off its shelves. Its id through `out_building`. rejected_invalid (no such centre) / rejected_placement (a village, foreign ground, another body) / rejected_state (a market already centred there; no carve pricing) / rejected_funds (the shelves or the purse short) - see `found_market_check`. A refusal mutates nothing.
+    close_market,         ///< `corp` closes market `subject`, whose centre tile is its own ground. Its shelf stock is lost, every trade to or from it cancelled, cargo bound for it lost; it leaves no routing record, so its tiles join the nearest remaining markets. rejected_invalid (no such market) / rejected_not_owner (another nation's centre) / rejected_state (a major's capital market, the body's last market, a space haul names it) - see `close_market_check`. A refusal mutates nothing.
 };
 
 /// One past the highest verb — the wire parser's range gate (BL-396: run_serve
@@ -286,7 +293,7 @@ enum class corp_verb : uint8_t
 /// appending a verb means moving this with it — and only this, since existing
 /// values never renumber.
 inline constexpr uint8_t corp_verb_count =
-    static_cast<uint8_t>(corp_verb::set_army_group) + 1;
+    static_cast<uint8_t>(corp_verb::close_market) + 1;
 
 /// `unqueue_research`'s "the last entry" sentinel for `corp_command::order`
 /// (the MCP boundary's -1). UINT32_MAX, never a node index.

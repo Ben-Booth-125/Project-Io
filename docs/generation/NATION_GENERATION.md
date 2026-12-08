@@ -644,9 +644,9 @@ owns every building on its ground, its depots among them (Ben, 2026-10-23), and 
 cannot fund its depots idles every one at the first tick and starves the industry that draws their
 Logistic Points. Two rules hold it there. **A state founding leaves a year of the node bill in the
 chest, counted from the game's opening** (Ben, 2026-10-19; read since 2026-10-23 as the network-node
-bill the treasury pays first, `../politics/NATIONS.md` § What a nation owns): the twelve settle ticks
-before the opening plus four, sixteen ticks of what the funding gate would charge its network
-nodes: it pays only from what lies
+bill the treasury pays first, `../politics/NATIONS.md` § What a nation owns): the settle's three years
+before the opening plus a year — forty-eight monthly ticks — of what the funding gate would charge its
+network nodes: it pays only from what lies
 above that, and a shortfall is the founding's, never a mint. **No realm closes the history empty**
 (Ben, 2026-10-19): the poorest realms earn more across the spans — the same earning lever as below,
 lifting the floor and keeping the order — until none folds an empty chest. Three rules carry it:
@@ -671,14 +671,19 @@ and pushed more seeds' medians out of the band, and no floor reaches a nation th
 The top-up that made **the firms on a nation's ground fund its opening node bill** (2026-10-22) is
 retired with the firms (Ben, 2026-10-23): it was a transfer from their balances, and every building's
 money is now the treasury's. **A poor nation opens with fewer state buildings (Ben, 2026-10-29, overturning "keeps what it has").**
-A nation still short of sixteen ticks of its running bill once the foundings' reserve is taken does
+A nation still short of those forty-eight ticks of its running bill once the foundings' reserve is taken does
 not open with a state it cannot run: generation sizes its opening state to what its chest can run
-for sixteen ticks — the garrison wage and the state bill together — standing the capital's source
+for forty-eight ticks — the garrison wage and the state bill together — standing the capital's source
 first and the rest in the order the funding gate pays them, and leaving unbuilt whatever the chest
 cannot carry. Nothing is minted; the nation is smaller, not richer. **The cut is the exception
 (Ben, 2026-11-12, naming minors too weak at the opening).** A minor opening smaller is the rare
 poor realm, not the common case: when the cut reaches most minors, the history left too little in
-their chests, and the fix is the earning lever above, never a mint or a granted reserve. **Military bases are cut like any
+their chests, and the fix is the earning lever above, never a mint or a granted reserve. **The
+lever is the settle's own selling (Ben, 2026-12-06, NR-1350).** A minor's chest is whole after
+the build and falls through the settle ticks, because its state buildings pay wages and upkeep
+before what they make is sold. Through the settle, a nation's state buildings sell what they make
+into their market, so the chest refills as it pays; the economy running is the lever, not a
+new dial. **Military bases are cut like any
 building (Ben, 2026-10-29)**, in the gate's order; a garrison whose base is cut keeps its men and
 stands with no recorded base. **A base is priced at its old upkeep in this sizing (Ben, 2026-11-01).**
 Bases carry no upkeep in play (`../military/MILITARY.md` § Recruits), so their running bill is

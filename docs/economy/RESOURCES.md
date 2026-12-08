@@ -39,6 +39,34 @@ Price volatility and trade margins increase with tier. Raw materials are abundan
 
 Ambient and habitability resources exist at the edges of the market. They are worth producing and trading, but rarely the primary profit driver. Their value is to ensure every tile is economically meaningful in some way and that population welfare has a supply chain behind it.
 
+### Haul weight (Ben, 2026-12-06)
+
+**Every good carries a haul weight**, the multiplier on its Logistic Point bill per unit moved
+(`LOGISTICS.md` § Logistic Points, *The bill*). Bulk goods are heavy — ore, coal, stone and grain
+pay the most per tile — and value-dense goods light, so hauling costs what it would in the world
+and a high-volume extraction site feels its distance to market. Goods are rebalanced against it.
+
+**The weights are calibrated (Ben, 2026-12-06, sprint 76 form):** set against `market_viability` and `haulage_measure` with
+the cost model, and reported; Ben rules on the reading.
+
+| Weight | Goods |
+|---|---|
+| 1.0 | iron ore, coal, silica, copper ore, iron-nickel ore, regolith, water, stone, sand, clay, peat, timber |
+| 0.8 | petroleum, agricultural produce, dressed stone |
+| 0.6 | rare earth ore, fibre, charcoal, planks, clean water |
+| 0.5 | steel, refined fuel, iron blooms, hides; any good not listed |
+| 0.4 | food rations, propellant, refined copper, ceramics, ship hulls |
+| 0.3 | tobacco, coffee, silicon, ordnance, armoured vehicles, artillery pieces |
+| 0.25 | machinery |
+| 0.2 | furs, trade goods, REE alloy, alloys, consumer goods, tools, rigging, leather, cloth |
+| 0.15 | small arms, airframes |
+| 0.1 | spices, electronics, spacecraft components, medical supplies, guided weapons, drones |
+| 0.05 | platinum-group metals |
+| 0 | power (never cargo), construction capacity (retired) |
+
+The table is mirrored in code at `src/world/lp_bill.cpp` (`k_haul_weight`), beside the bill's
+loading, rate and port cut.
+
 ### Origin — what put it in the ground
 
 The tiers and tracks above both group resources by **what they are for**. Neither answers the

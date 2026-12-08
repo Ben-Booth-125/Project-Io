@@ -6,6 +6,7 @@
 
 #include "world/unit_roster.hpp" // BL-1748: element nouns, personnel
 #include "world/air_combat.hpp" // wing_stats, wing_class
+#include "world/carried_supplies.hpp" // BL-1679: unit_carries_fuel, unit_out_of_fuel
 #include "world/logistics.hpp" // road_edge_neighbour: a sighting is one hex
 #include "world/offworld_base.hpp" // space_unit_colonists: a Lander's colonists aboard
 #include "world/space_units.hpp" // BL-1794: the space fleet's bands
@@ -50,6 +51,7 @@ const spec k_morale    {stat_glyph::morale, "Morale", "Will to fight. Scales the
 const spec k_food      {stat_glyph::food, "Food", "Carried food. Below full the unit is hungry; at none it starves and loses men.", fmt_kind::permille, palette::unit_food};
 const spec k_ammo      {stat_glyph::ammunition, "Ammunition", "Carried ammunition. Scales every combat stat, never below a fifth.", fmt_kind::permille, palette::unit_ammo};
 const spec k_equipment {stat_glyph::equipment, "Equipment", "Carried kit fit to use. Scales every combat stat.", fmt_kind::permille, palette::unit_equipment};
+const spec k_fuel      {stat_glyph::fuel, "Fuel", "Carried fuel. Scales every combat stat, never below a fifth; at none the unit cannot march.", fmt_kind::permille, palette::unit_fuel};
 const spec k_soft      {stat_glyph::soft_attack, "Soft attack", "Hits on the enemy's unarmoured share, per man.", fmt_kind::whole, 0};
 const spec k_hard      {stat_glyph::hard_attack, "Hard attack", "Hits on the enemy's armoured share, per man.", fmt_kind::whole, 0};
 const spec k_defence   {stat_glyph::defence, "Defence", "Hits absorbed when defending, per man.", fmt_kind::whole, 0};
@@ -424,10 +426,15 @@ stat_bands unit_stat_bands(const world& w, const recipe_registry& reg, entity_id
 stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
                                  const std::vector<entity_id>& group)
 {
-    acc hp, ready, morale, food, ammo, equip, soft, hard, def, brk, hardness, recon, stealth, speed;
+    acc hp, ready, morale, food, ammo, equip, fuel, soft, hard, def, brk, hardness, recon, stealth, speed;
     long long est_sum = 0, men_sum = 0; // BL-1748: elements for one unit, personnel for a group
     const char* noun = "men";
     bool own = false, sighted = false;
+    bool any_fuel = false; // BL-1679: a fuel cell only where a unit carries a tank
+    // BL-1679: the bought shares (MILITARY.md § Carried supplies, "the stocks are bought"),
+    // summed over the player's own units: food, ammunition, equipment, fuel.
+    long long bought[4] = {0, 0, 0, 0};
+    int       bought_n = 0, fuel_bought_n = 0, empty_tanks = 0;
     for (const entity_id uid : group)
     {
         const auto it = w.units.find(uid);
@@ -464,7 +471,19 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
             food.add(u.food_permille, share_of(u.food_permille));
             ammo.add(u.ammo_permille, share_of(u.ammo_permille));
             equip.add(u.equipment_permille, share_of(u.equipment_permille));
+            bought[0] += u.food_bought_permille;
+            bought[1] += u.ammo_bought_permille;
+            bought[2] += u.equipment_bought_permille;
+            ++bought_n;
+            if (unit_carries_fuel(u))
+            {
+                fuel.add(u.fuel_permille, share_of(u.fuel_permille));
+                bought[3] += u.fuel_bought_permille;
+                ++fuel_bought_n;
+                empty_tanks += unit_out_of_fuel(u) ? 1 : 0;
+            }
         }
+        any_fuel = any_fuel || unit_carries_fuel(u);
         if (!seen)
             continue;
         const land_combat_stats st = unit_land_stats(u);
@@ -502,7 +521,40 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
         cond.cells[0].detail = buf + (single ? std::string() : std::string(". ") + cond.cells[0].detail);
     }
     out.push_back(std::move(cond));
-    out.push_back({"Supply", {pick(k_food, food, stocks), pick(k_ammo, ammo, stocks), pick(k_equipment, equip, stocks)}});
+    stat_band supply{"Supply", {pick(k_food, food, stocks), pick(k_ammo, ammo, stocks), pick(k_equipment, equip, stocks)}};
+    // BL-1679: the fuel stock, beside the three, for a unit that carries a tank; no cell for
+    // one that carries none. A rival's tank is seen to exist (its class is), not its level.
+    if (any_fuel)
+        supply.cells.push_back(pick(k_fuel, fuel, stocks));
+    // The bought share - what the shelf sold of the stock's goods last month - goes in each
+    // stock's tooltip: a cell is too narrow for a second figure. A stock refills at the
+    // lower of its road share and this.
+    auto note_bought = [&](stat_cell& c, long long sum, int n) {
+        if (n <= 0 || c.value == k_dash)
+            return;
+        char buf[96];
+        std::snprintf(buf, sizeof buf, "Bought last month: %d%% of its goods%s.",
+                      static_cast<int>(std::lround(static_cast<double>(sum) / n / 10.0)),
+                      n > 1 ? " (mean)" : "");
+        c.detail = c.detail.empty() ? std::string(buf) : c.detail + " " + buf;
+    };
+    for (std::size_t i = 0; i < 3; ++i)
+        note_bought(supply.cells[i], bought[i], bought_n);
+    if (any_fuel)
+    {
+        stat_cell& fc = supply.cells.back();
+        note_bought(fc, bought[3], fuel_bought_n);
+        if (empty_tanks > 0)
+        {
+            char buf[96];
+            if (single) std::snprintf(buf, sizeof buf, "The tank is empty: it cannot march until fuel arrives.");
+            else        std::snprintf(buf, sizeof buf, "%d tank%s empty: %s cannot march until fuel arrives.",
+                                      empty_tanks, empty_tanks == 1 ? "" : "s",
+                                      empty_tanks == 1 ? "that unit" : "those units");
+            fc.detail = std::string(buf) + (fc.detail.empty() ? std::string() : " " + fc.detail);
+        }
+    }
+    out.push_back(std::move(supply));
     out.push_back({"Combat", {pick(k_soft, soft, unseen), pick(k_hard, hard, unseen), pick(k_defence, def, unseen),
                               pick(k_break, brk, unseen), pick(k_hardness, hardness, unseen)}});
     out.push_back({"Field", {pick(k_recon, recon, unseen), pick(k_stealth, stealth, unseen), pick(k_speed, speed, unseen)}});

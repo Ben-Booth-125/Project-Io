@@ -194,13 +194,9 @@ const std::unordered_map<entity_id, std::vector<entity_id>>& markets_by_body(con
 // belong somewhere, and "the walk to the network" is then the walk to the market. It
 // is the degenerate case of the same rule, not a second rule.
 
-/// The off-road leg's price per 4-cardinal step. IN BAND (Ben delegates calibration
-/// inside a ruled design, 2026-10-13): 3.0 is the Logistic Point model's own
-/// off-network step (lp_offnet_step), taken so the two off-road prices agree in spirit
-/// rather than drifting apart by accident. It is deliberately dear against a plains
-/// road step (1.0 before the tier discount), which is what keeps a market's edge
-/// following the road rather than bulging across open country.
-constexpr float k_offroad_leg_per_tile = 3.0f;
+// The off-road leg's price per 4-cardinal step, `k_offroad_leg_per_tile`, lives in
+// market_clearing.hpp (BL-1842): the route to a centre (centre_route.cpp) walks the
+// same steps at the same price, so the two cannot drift apart.
 
 /// MARKETS.md section "Its own nation pulls harder": a tile owned by the same nation as
 /// the centre is 1.2x as attracted to it. A property of the PAIR - the same centre pulls

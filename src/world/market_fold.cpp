@@ -5,9 +5,11 @@
 
 #include "logistics.hpp"
 #include "market_clearing.hpp"
+#include "market_found.hpp" // BL-1841: is_major_capital_market, invalidate_market_indexes
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <utility>
@@ -115,20 +117,21 @@ void apply_and_close(market_fold_tally& t, world& w, entity_id body, const pass_
     t.pools_after     = body_market_pool_total(w, body);
     t.folds           = static_cast<int>(t.records.size());
 
-    // THE CATCHMENT CHECK: a tile that routed to a market this pass folded
-    // must now route to that market's absorber; every other tile must route
-    // where it did.
+    // THE CATCHMENT CHECK (Ben, 2026-12-07): a tile that routed to a market
+    // this pass folded must now route to a STANDING market (any: the nearest by
+    // the attraction, not its absorber by right); every other tile must route
+    // where it did, since removing a centre it never chose cannot move it.
     const std::vector<entity_id> after = route_every_tile(w, body);
     for (std::size_t i = 0; i < after.size(); ++i)
     {
-        entity_id expect = open.route[i];
-        const auto it = into_of.find(expect);
-        if (it != into_of.end())
+        const entity_id before = open.route[i];
+        if (into_of.count(before) != 0)
         {
-            expect = it->second;
             ++t.catchment_tiles_moved;
+            if (w.markets.find(after[i]) == w.markets.end())
+                ++t.catchment_misrouted;
         }
-        if (after[i] != expect)
+        else if (after[i] != before)
             ++t.catchment_misrouted;
     }
 }
@@ -151,21 +154,19 @@ void fold_market_into(world& w, entity_id folded, entity_id into)
     // BL-1265: no corporation pools to move — every good was on the folded
     // market's shelf, and the shelf has moved whole above.
 
-    // The catchment: the routing record, and every record that named the
-    // folded market as its absorber now names the market that absorbed it.
-    for (auto& [fid, fm] : w.folded_markets)
-        if (fm.into == folded)
-            fm.into = into;
-    w.folded_markets[folded] = folded_market{ fit->second.body, fit->second.centre_tile, into };
+    // THE CENTRE DOES NOT PASS (Ben, 2026-12-07; MARKETS.md § Market centres and
+    // seeding): no routing record is written, so the folded centre pulls nothing
+    // and its tiles join the nearest standing markets by the ordinary attraction,
+    // as a closed market's do. A record from an older save that named the folded
+    // market as its absorber is dropped for the same reason `close_market` drops
+    // one: re-pointing it would hand the absorber ground it never won.
+    for (auto it = w.folded_markets.begin(); it != w.folded_markets.end();)
+        it = (it->second.into == folded) ? w.folded_markets.erase(it) : std::next(it);
 
     w.markets.erase(fit);
     // The per-body indexes restamp on the count, which just moved; reset them
     // outright anyway so no read can see the folded id as standing.
-    w.body_market_index.clear();
-    w.body_folded_index.clear();
-    w.body_market_sig.clear();
-    w.body_route_index.clear();
-    w.body_market_index_count = std::numeric_limits<std::size_t>::max();
+    invalidate_market_indexes(w);
 }
 
 market_fold_tally fold_twin_markets(world& w, entity_id body)
@@ -174,7 +175,9 @@ market_fold_tally fold_twin_markets(world& w, entity_id body)
     const pass_opening open = open_tally(t, w, body);
 
     // The first (lowest-id) market seen on each centre tile keeps it; every
-    // later one on the same tile is its twin.
+    // later one on the same tile is its twin. BL-1841: a twin on a major's capital
+    // tile folds into the lower-id market on THE SAME TILE, so the capital still
+    // holds a market on its own tile and no guard is needed here.
     std::map<entity_id, entity_id> keeper_of_tile;
     for (const entity_id mid : body_markets_ascending(w, body))
     {
@@ -267,6 +270,14 @@ market_fold_tally fold_markets_by_gravity(world& w, entity_id body, float reach,
         {
             if (x == m || folded[x] || rank.at(x) < m_rank)
                 continue; // itself, already gone, or LARGER than m
+            // BL-1841 (Ben, 2026-12-06): A MAJOR'S CAPITAL MARKET NEVER FOLDS AND IS
+            // NEVER ABSORBED. It still absorbs what lies in its own reach. Majors are
+            // decided at the finish, after this pass, so on the campaign path no market
+            // reads as one here and the finish makes the guarantee instead
+            // (`ensure_major_capital_markets`); the guard holds wherever majors are
+            // already known when a fold runs.
+            if (is_major_capital_market(w, x))
+                continue;
             folded[x] = true;
             t.records.push_back(market_fold_record{ x, m, !by_land });
         }

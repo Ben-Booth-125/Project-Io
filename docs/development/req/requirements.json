@@ -4060,7 +4060,7 @@
    "rows": [
     {
      "id": "R1",
-     "status": "pending",
+     "status": "complete",
      "verification": [
       "headless: ai_skill_harness"
      ],
@@ -4166,7 +4166,7 @@
      ],
      "requirement": "A construction building runs a production method, draws that method goods as upkeep every tick, and produces construction capacity that building projects consume.",
      "notes": "The channel measures 0.000 in the industrial band today because run_construction fires only while something is building.",
-     "evidence": "PENDING, verified 2026-09-01 and NOT met. The mechanism is coded — a Construction-group recipe runs on a processing_facility, draws its method's goods as ordinary recipe inputs each tick, and `capacity_per_build_tick` makes a live project consume the capacity. But the stated verification (the channel non-zero when nothing is actively building) is not demonstrable and two measurements run against it. (a) demand_census, ancient band: `construction_capacity` PRODUCED = 0.0 across an 80-tick warm start despite two timber-frame yards standing, with timber (5359.1) and planks (635.8) both available — the yards exist and make nothing. (b) chain_conversion_probe, industrial band: both seeded yards are GONE by tick 80, by removal rather than by switching. The `construct` column the census reports is still driven by live projects, which is the episodic behaviour this row exists to replace. NR-770 owns the diagnosis; scripts/economy.lua records that the per-tick universal upkeep draw was tried and MEASURED to collapse operating firms 198/328 -> 33/317, so this is a known-hard row and not an oversight."
+     "evidence": "Closed by Ben, 2026-12-08, with the glyph fix: a market is now named and marked by the centre on its own centre tile (MARKETS.md; market_ledger.cpp market_names), else the largest unclaimed centre in its catchment. Release rebuilt and relaunched (PID 37264); Ben's re-check: 'Looks good'. Live click 2026-12-08 by Ben, Release build at 9195c7abb (PID 21472): Found and Close both APPLY from the UI. Defect found: the market glyph and name sit on the LARGEST population centre in the catchment (market_ledger.cpp market_names, MARKETS.md naming rule), not on the market's centre tile - a founded market's glyph lands on another city, a close re-routes catchments and moves neighbours' glyphs, and the player's capital shows no market glyph at the start. PENDING, verified 2026-09-01 and NOT met. The mechanism is coded — a Construction-group recipe runs on a processing_facility, draws its method's goods as ordinary recipe inputs each tick, and `capacity_per_build_tick` makes a live project consume the capacity. But the stated verification (the channel non-zero when nothing is actively building) is not demonstrable and two measurements run against it. (a) demand_census, ancient band: `construction_capacity` PRODUCED = 0.0 across an 80-tick warm start despite two timber-frame yards standing, with timber (5359.1) and planks (635.8) both available — the yards exist and make nothing. (b) chain_conversion_probe, industrial band: both seeded yards are GONE by tick 80, by removal rather than by switching. The `construct` column the census reports is still driven by live projects, which is the episodic behaviour this row exists to replace. NR-770 owns the diagnosis; scripts/economy.lua records that the per-tick universal upkeep draw was tried and MEASURED to collapse operating firms 198/328 -> 33/317, so this is a known-hard row and not an oversight."
     },
     {
      "id": "R2",
@@ -9610,6 +9610,183 @@
      "kind": "headless",
      "status": "complete",
      "evidence": "git log --first-parent --no-merges since 2026-12-02 touches no src/world or sim file: UI-only diff, digests untouched by construction."
+    }
+   ]
+  },
+  {
+   "brief": "sprint-75-economy",
+   "title": "Sprint 75 - the economy holds (v0.5.0): BL-1839, BL-1649, BL-1636, BL-1714/BL-1561, BL-1648, BL-1673, BL-1840, BL-1745, BL-1727",
+   "difficulty": 3,
+   "importance": "B",
+   "evaluated_difficulty": 3,
+   "status": "complete",
+   "written": "2026-12-06",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "BL-1839: founding a population centre clears the logistics caches, so the reach field never answers from the anchor set before the founding; road_cache_audit finds no stale field and world_determinism stays byte-identical twice; movement reported.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "road_cache_audit seeds 0 and 46, 60 months: 0 mismatches, ALL PASS, state_hash 25944cac79996ee9 / 311b50153fba137e identical to main (f69142b00) - no movement; world_determinism ALL PASS, digests identical to main (D98358EC277316E4). The field counts drop (12944->12898, 8375->8322): the stale reach field is no longer reused."
+    },
+    {
+     "id": "R2",
+     "text": "BL-1649: nation_budget_harness R9 passes on a fixture whose roads are real mirrored edges, with the bill re-derived from the edge rule (LOGISTICS.md) and no check loosened; a frontier crossing bills its owned end.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "nation_budget_harness 76 passed, 0 failed on the branch (was 8 R9 failures on main at 6655ad6d): R9 fixture mirrored, R9a-m at the unchanged 16/8 bill, R9o new."
+    },
+    {
+     "id": "R3",
+     "text": "BL-1636: lp_pool_harness M seed 0 - every consumer on a nation's ground is reached at the gate, or the seeding report counts the one it could not reach; the seeding report and the gate read agree.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "lp_pool_harness seed 0: the seeding reaches every consumer (0 dark when it ends, 0 counted unconnectable); the 3 consumers dark at the gate are named: kit cap 2 (the kit reports 2), reserve/stacking/cut/prune 1, funding gate 0, seeding 0. M restated (NR-1320). world_determinism digests identical to main."
+    },
+    {
+     "id": "R4",
+     "text": "BL-1714 / BL-1561: research pacing re-measured on main (nation_tech_harness R0g-i, pooled R0 over the 16 library seeds) and the reading brought to Ben; R0g never weakened.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "Pooled R0 (nation_tech_pool.js, 16 seeds, 577 nations): 100% reach DG-PR-EX-A in 96 quarters, median 16, p10 14 - in band; nation_tech_harness on main 76/0 with R0g-i PASS. Filed NR-1347."
+    },
+    {
+     "id": "R5",
+     "text": "BL-1648: NATION_GENERATION.md states the cut window as the code runs it (48 monthly ticks); the minors' cut read with treasury_census and opening_parity; any lever is earning, never a mint.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "Wording reconciled (a2da0bb10). treasury_census 16 seeds: minors under 1 cr after finish 204/483 main, 211/483 branch; lever unbuilt, filed NR-1350 with options."
+    },
+    {
+     "id": "R6",
+     "text": "BL-1673: the startup switch read on and off (space_launch_census --startups, market_viability, world_determinism) and filed for Ben's go; the switch ships off.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "world_determinism ALL PASS both ways (digests = main); space_launch_census seed 0 first launch 2000->1997, by 2015 5->7; market_viability G1 83.7->83.9. Ships off. Filed NR-1348."
+    },
+    {
+     "id": "R7",
+     "text": "BL-1840: run_population_migration moves heads only between one nation's own centres on a body, never across a border, never from or to a stateless centre; it runs every month and carries each donor's sub-head share as a saved field (save v111).",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "population_dynamics M1-M4 PASS (no border crossing, no qualification move, stateless inert, first head in month 4 at 100 heads, heads conserved, carry < 1 head); save_roundtrip PV PASS (v111 round-trips, v110 prefix reads carry 0, bad carry refused whole) and SAVE ROUND TRIP OK; prospecting_harness and space_units_harness PASS with the tail sums updated. The 3 P-row failures are pre-existing on main."
+    },
+    {
+     "id": "R8",
+     "text": "BL-1745: the ordinary labour pool is per (owner nation, province); a building in a province holding none of its owner's centres gets no labour; the building-count share retires; the clearing wage migration reads is per province. Measured first: buildings in centreless provinces across the library seeds.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "province_centre_census over the 16 library seeds: 0 of 8,975 buildings stand in a centreless province. population_dynamics L1 PASS (staffed with an owner centre, 0 labour without, rival centre gives nothing, province rows report). population_mvp and econ_harness fail exactly main's pre-existing rows (8 and 18), none new. Movement (2026-12-06, bisected): market_viability G1 88.7 -> 83.7, G1t50 85.2 -> 81.9 - below target; filed NR-1351, nothing re-pinned."
+    },
+    {
+     "id": "R9",
+     "text": "BL-1727: the Selection element shows a province's labour - supplied by source centre, allocated by building type with an idle segment, and the most short-staffed building - read from the per-province pool.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Live click 2026-12-06, release build_rel at fbdb0e842, seed default New Game, Mem Dekhakha: own province card draws 'Labour 6.6k supplied', the supplied bar split Thimne / Zemmane, the allocated bar Food Processor / Steel Mill / Copper Refinery / Farm / Other, and 'Short: Thimne Farm II -0.5k'; every segment hovered and answered (Thimne 4.2k workers supplied; Zemmane 2.4k; Food Processor x5 2.5k of 2.5k wanted; Copper Refinery x2 1.0k of 1.0k; Farm x2 0.5k of 1.0k; Other: 3 types 1.1k). No idle segment, correctly: demand exceeds supply. A rival province (Likhi, 16.6k supplied) draws the supplied bar and 'Allocation private.' only."
+    }
+   ],
+   "resolved": "2026-12-06"
+  },
+  {
+   "brief": "sprint-76-economy",
+   "title": "Sprint 76 - the distributed economy (v0.5.0): BL-1841, BL-1845, BL-1842, BL-1843, BL-1847, BL-1851",
+   "difficulty": 5,
+   "importance": "A",
+   "evaluated_difficulty": 5,
+   "status": "in-progress",
+   "written": "2026-12-06",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "BL-1841: every major nation's capital tile holds a market at the handoff on all 16 library seeds; no twin or gravity fold folds or absorbs one; the fold's conservation and catchment checks still pass.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "market_found_harness 16 seeds, 83 checks ALL PASS (2026-12-07, tree 071b7b8f6): every live major's capital tile holds a market; cession row (seed 46) shows the new capital opens one (NR-1355)."
+    },
+    {
+     "id": "R2",
+     "text": "BL-1841: found_market creates a priced market on a Town+ centre of the actor's own ground, buys its materials off the shelves, and re-routes the catchment; refused (mutating nothing) on a village, foreign ground, an existing centre, or short funds/materials; legal for a rival nation.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "market_found_harness: found on a Town applies, priced like a carve market; refusals (village, foreign ground, occupied ground NR-1356, no materials, centre already) mutate nothing."
+    },
+    {
+     "id": "R3",
+     "text": "BL-1841: close_market erases the actor's own market, losing its stock and cancelling every trade to or from it, and its tiles route to the nearest remaining markets; refused (mutating nothing) on another nation's market and on a major's capital market.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "market_found_harness: close loses stock, cancels trades, re-routes tiles, no folded record; refusals (stranger, occupier, capital, held space haul NR-1357) mutate nothing."
+    },
+    {
+     "id": "R4",
+     "text": "BL-1841: a world with a founded and a closed market saves and loads to the same state hash.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "market_found_harness R4 and save_roundtrip OK: v112 carve pricing round-trips byte-identical; v111 loads."
+    },
+    {
+     "id": "R5",
+     "text": "BL-1841: the player founds and closes a market from the UI; both verbs are in ACTIONS.json; live click.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Live click 2026-12-07, Release build at 59ef8a301 (PID 33180): Found market drawn on own population centres, dimmed with reasons ('A market is already centred here.' at the capital; 'Short of the materials on your shelves.' at a town, stone 0 of 120); Close market drawn on the player's capital market Theivevei, dimmed, hover 'A major nation's capital market is never closed.', press does nothing; a rival's market shows no press. OWED: an applied Found and a Close Confirm - the player holds no stone, and game time would not start in this session (stayed 1960 Jan 1st, Paused, under every speed press), so no stone could be gathered. Headless: market_found_close.lua clicked Found applied (20 -> 21 markets) and opened/folded the confirm."
+    },
+    {
+     "id": "R6",
+     "text": "BL-1841: market_viability, opening_parity and world_determinism read before and after; movement reported, no re-pin without Ben.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "market_viability full tier G1 80.7/80.6 G1t50 80.2/80.1 G1b 1.3 G2 136.6 G3 99.8 (re-pinned by Ben, 2026-12-07, NR-1354); world_determinism twice ALL PASS; lp_pool 16 seeds 50/1 (seed 7, NR-1353); opening_parity before/after measured, workability falls at 30:4 (losing money 4->11/64) - reported as NR-1358."
+    },
+    {
+     "id": "R7",
+     "text": "BL-1845: lp_pool_harness M passes on all 16 library seeds with no exemption, a port bridging each stranded island; world_determinism byte-identical twice; market_viability read.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "2026-12-08, tree 527f58109: lp_pool_harness 16 library seeds 51 pass 0 fail, no exemption; every seed's M rows PASS - 0 consumers without a haul route after seeding, 0 counted stranded, 0 dark at the gate; the seeding bridged 40 islands with ports across the 16 seeds (delivered with BL-1843's generation lane, 873d57627). world_determinism ALL PASS; market_viability read (R9)."
+    },
+    {
+     "id": "R8",
+     "text": "BL-1847: a gravity or twin fold writes no routing record; a folded market's tiles route to the nearest standing market and every other tile routes where it did (fold catchment check 0 misrouted on all 16 library seeds); the fold fixture shows a folded tile joining a nearer third market.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "2026-12-08: market_fold_fixture F0-F10 ALL PASS (col 12 joins the nearer third market C; an older save record still reads and round-trips). market_found_harness 16 seeds 83 checks ALL PASS, every seed 0 fold records and misrouted 0. market_gravity_ladder: misrouted 0 on every seed and rung; its legacy-arc C1 fails on goods 0.0 (no corporation pools since BL-1404), unrelated. save_roundtrip OK, world_determinism ALL PASS. Probe (ad hoc): seeds 0/46/7/3/29 hold 0 folded centres; majors keep 61-100% of their land in own markets. market_viability 16 seeds: G1 80.7 -> 82.7, G1t50 80.2 -> 81.3, G1b 0.8, G2 131.4, G3 99.8 (no re-pin). opening_parity: see NR-1358. Re-read 2026-12-08 on 527f58109: market_fold_fixture ALL PASS, market_found_harness 83/0, save_roundtrip OK."
+    },
+    {
+     "id": "R9",
+     "text": "BL-1842: a producing tile is served by the market centre of any nation at the least effective distance (road and rail cut, stations and ports as hubs, off-road legs dear, water dear ground never a wall); the route fixture shows each leg; world_determinism byte-identical; market_viability, opening_parity and haulage read with BL-1843, movement reported, no re-pin.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "2026-12-08, tree 527f58109 (BL-1842 d92b6c605 plus BL-1843): route_to_centre_fixture 30 PASS 0 FAIL; world_determinism ALL PASS; save_roundtrip OK; market_found_harness 83/0. Joint gate read with BL-1843 (Ben, 2026-12-07: gate after both) in R10."
+    },
+    {
+     "id": "R10",
+     "text": "BL-1843: the haul bill in credits - quantity x haul weight x (loading + rate x effective distance x depot/rail factor), weakest link per route, no floor, hostile hubs refused - is paid inside the funding gate, units pay from within 6 tiles of their nation's road, generation seeds a capital depot, island ports and paying depots; lp_bill_fixture and lp_pool_harness pass on 16 seeds; market_viability, opening_parity and far-trade haulage read before and after, movement reported, no re-pin.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "2026-12-08, tree 527f58109. lp_bill_fixture 45/0; lp_pool_harness 16 seeds 51/0; route_to_centre_fixture 30/0; market_fold_fixture ALL PASS; world_determinism ALL PASS; save_roundtrip OK; market_found_harness 83/0. market_viability 16 seeds (floors untouched): G1 82.6/80.6 (c515788fc base 82.7), G1t50 82.3/80.1 (81.3), G1b 0.9 (0.8), G2 146.3 (131.4), G3 99.8 (99.8); wall 2222 s vs 1161 s (BL-1848). opening_parity: 20:4 losing 4/64, ending<100 4/64, median net 176.0; 30:4 losing 4/64, ending<100 4/64, median net 206.1 (NR-1358 base 30:4 losing 11/64); the curve-materials FAIL is pre-existing on all 16. haulage_measure --far-trade: E 1332 convoys 4031.5 u (base 1283 / 3084.6), Y 1418 / 4281.0 u (base 1432 / 4512.3) - no collapse. Depots: the planner places almost none for the bill (NR-1363). Rows still failing elsewhere are filed as BL-1849."
+    },
+    {
+     "id": "R11",
+     "text": "BL-1843: the Logistics lens draws depot cover as a ramp on the roads, the tile card's Cut and Bill hovers, the building card's haul line, the ground hover and the Rail/Road toggle read the bill; live click.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Live click 2026-12-08 by Ben, Release build at 9195c7abb (PID 21472): the Logistics lens 'looks good' - cover ramp, pale ash on uncovered roads, the key's bill line, the Both/Rail/Road toggle, the tile and building cards' haul lines."
+    },
+    {
+     "id": "R12",
+     "text": "BL-1851: a depot held by a nation at war with a route's owner cuts nothing on that route; a unit's supplies are billed from its own nation's market (the catchment's when that is its own, else the cheapest of its own on the body; none, a shortage); the units' bill is held before any producer is funded and released after the bill; at war a rival lays the cut on its front's route - a station at the rail hop's weaker end and whole-side depot sets on held ground; world_determinism and the gates read, no re-pin.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "2026-12-08 on efaf3673d + BL-1851: lp_bill_fixture 55/0 (B16 hostile depot, B17 own market, B18 units paid first and the hold released); corp_ai_harness WH1-WH9 pass (5 BL-202/BL-1187 failures identical on base); unit_upkeep 62/2 as base (U14m-p recast: nation B fed from its own market, NR-1366); world_determinism, save_roundtrip, market_found 83/0, route fixture 30/0, fold fixture, lp_pool 16 seeds 51/0 pass. market_viability G1 82.6->82.8, G1t50 82.3->82.8, G1b 0.9->0.8, G2 146.3->147.6, G3 99.8; opening_parity 30:4 losing 4->5/64, 20:4 med net 176.0->157.6; haulage E 1332/4031.5u->1322/4020.5u, Y 1418/4281.0u->1385/4236.3u. No re-pin."
+    },
+    {
+     "id": "R13",
+     "text": "BL-1852: the building card draws a slim three-cell action rail and two columns - Production (method dropdown on the player's processing stack, status, recipe rows, workforce) and Money (Net / building over Net, a per-good table of outputs and inputs with quantity, price and total, then wages, maintenance, haul), every figure the whole product stack's; a good row's hover shows its Market ledger Goods row and a press opens the ledger there; the Haul hover gives the bill formula and route; the card fits with no scroll.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "2026-12-08, Release build_rel: building_profit, building_element, tile_card (no clipping, 701 draws), construction_ledger_tabs 0 failures; building_recipe_rows 5 failures (R4 save/load, R8 staging) identical on the build before this change; card probe card_scroll_max 0 at 1920, Copper Refinery: Net +4/mo, expenses Cr 9/mo, rows Refined Copper 1.3 x 9.31 = Cr 12 and Copper Ore 2.7 x 3.00* = Cr -8.00. Live click by Ben on the Release game through each revision (rail, columns, Haul hover, method dropdown, stack sums - 'Very nice')."
     }
    ]
   }

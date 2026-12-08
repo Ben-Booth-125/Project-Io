@@ -1066,6 +1066,8 @@ const char* idle_cause_word(const building_component& b, const building_running_
         case building_run_reason::deposit_spent: return "spent";
         case building_run_reason::no_deposit:    return "no deposit";
         case building_run_reason::no_method:     return "no method";
+        case building_run_reason::haul_unpaid:   return "haul unpaid";
+        case building_run_reason::no_haul_route: return "no route";
         default:                                 return "idle";
     }
 }

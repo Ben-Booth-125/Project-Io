@@ -47,7 +47,7 @@
 //      G4's row. The share over ALL processors, build included, is printed
 //      beside it. (This denominator is the instrument's call, not the ruling's
 //      wording; it matches the 2026-10-04 reading's "~225 processors".)
-//      TARGET: pooled share running at the handoff >= 85% (Ben, 2026-10-08); G1b: input-starved (now or decommissioned after starving) <= 5% of built.
+//      TARGET: pooled share running at the handoff >= 80.6% (re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down); G1b: input-starved (now or decommissioned after starving) <= 5% of built.
 //   G2 field income per tick: the sum of `quarterly_return::income` over every
 //      corporation's return filed that tick, as WINDOW MEANS: play ticks 26-50
 //      over the 12 settle ticks. Pooled = sum / sum. TARGET: pooled >= 50%.
@@ -216,9 +216,15 @@ namespace {
 // Pooled over the seeds read (the 16 curated seeds by default). G1 raised 70% -> 85%
 // and G1b added by Ben, 2026-10-08 (sprint 50): running is not the whole question --
 // a plant idled for want of a buyer is the economy working; a STARVED plant is not.
-constexpr double k_target_g1_running_at_handoff = 0.85; ///< processors running at handoff
+// RE-PINNED (Ben, 2026-12-06, NR-1351, "Accept, re-pin", confirmed in the sprint 75 session):
+// BL-1745 (labour per province) keeps labour inside a province's border, and the pooled reading
+// fell G1 88.7 -> 83.7 and G1t50 85.2 -> 81.9 (bisected: after BL-1840 alone both passed). Ben
+// accepted the drop as the cost of the border, with no siting change; both floors are pinned to
+// the branch reading. Only these two moved. (--dump-labour on seeds 7/17/60: many of the idle
+// stand dark on Logistic Points rather than short of labour; see the 2026-12-06 report.)
+constexpr double k_target_g1_running_at_handoff = 0.806; ///< processors running at handoff (re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down; 0.837 from 2026-12-06, 0.85 before)
 constexpr double k_target_g1b_starved_max       = 0.05; ///< input-starved (now, or decommissioned after starving) / built, at handoff
-constexpr double k_target_g1_running_at_t50     = 0.84; ///< Ben 2026-11-04 (BL-1442): 84% at play tick 50, re-ruled from 85 (2026-10-08) — the reading moves about ±1 point with trajectory noise
+constexpr double k_target_g1_running_at_t50     = 0.801; ///< re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down; 0.819 (Ben, 2026-12-06, NR-1351), 0.84 (Ben, 2026-11-04, BL-1442), 0.85 (2026-10-08) before - the reading moves about ±1 point with trajectory noise
 constexpr double k_target_g2_income_ratio       = 0.50; ///< field income tick 50 / settle close
 constexpr double k_target_g3_firms_alive        = 0.70; ///< firms alive at tick 400 / at handoff
 constexpr int    k_g5_idle_window = 100; ///< G5: processors idled up to this play tick are followed
@@ -244,6 +250,9 @@ const char* g_dump_processors = nullptr;
 /// player loss_streak` (born/done/decom_at: -1 at the build, settle step 0..11,
 /// play tick 12+k-1; -2 never). A pure reader.
 const char* g_dump_t50 = nullptr;
+/// BL-1844: when set, every processor at the handoff is appended as `seed bid state owner
+/// province supply demand granted building_grant effective_workforce` (-1 absent). A pure reader.
+const char* g_dump_labour = nullptr;
 entity_id   g_trace_proc = null_entity; ///< --trace-proc BID: one processor's settle, tick by tick
 std::vector<int> g_lg_ticks;  ///< L: the probe play ticks (set in main)
 
@@ -1336,6 +1345,35 @@ void run_seed(std::uint32_t seed, int ticks, seed_reading& r)
                  << (reg.get_recipe(b.recipe) ? reg.get_recipe(b.recipe)->name : std::string("?")) << '\n';
         }
     }
+    if (g_dump_labour != nullptr)
+    {
+        // BL-1844 (siting reads province pool): every processor at the handoff with
+        // its owner's province labour row, so a reader can say whether the idle ones
+        // stand where their own province cannot staff them. A pure reader.
+        std::ofstream dump(g_dump_labour, std::ios::app);
+        for (const auto& [bid, b] : w.buildings)
+        {
+            if (b.type != building_type::processing_facility) continue;
+            const building_report* row = row_of(last_settle, bid);
+            const proc_state s = classify(b, row, reg);
+            const entity_id owner = owner_nation_of(w, bid);
+            const uint32_t prov = w.provinces.province_of(b.tile);
+            float sup = -1.0f, dem = -1.0f, gra = -1.0f;
+            if (const auto pl = last_settle.province_labour.find({ owner, prov });
+                pl != last_settle.province_labour.end())
+            { sup = pl->second.supply; dem = pl->second.demand; gra = pl->second.granted; }
+            float grant = -1.0f;
+            if (const auto bl = last_settle.building_labour.find(bid); bl != last_settle.building_labour.end())
+                grant = bl->second;
+            dump << seed << ' ' << bid << ' ' << k_state_name[s] << ' ' << owner << ' ' << prov << ' '
+                 << sup << ' ' << dem << ' ' << gra << ' ' << grant << ' '
+                 << (row != nullptr ? row->effective_workforce : -1.0f) << ' ';
+            float lpf = -1.0f;
+            if (const auto lf = last_settle.logistic_points.fraction.find(bid); lf != last_settle.logistic_points.fraction.end())
+                lpf = lf->second;
+            dump << lpf << ' ' << b.workforce_assigned << ' ' << b.output_share_permille << '\n';
+        }
+    }
     {
         // G1b's WHY: every plant G1b counts, filed by the settle read that last
         // saw it starved (remember_starve), in ascending building id.
@@ -1901,6 +1939,7 @@ int main(int argc, char** argv)
         else if (!std::strcmp(argv[i], "--no-logistics")) g_logistics = false;
         else if (!std::strcmp(argv[i], "--dump-processors") && i + 1 < argc) g_dump_processors = argv[++i]; // BL-1287
         else if (!std::strcmp(argv[i], "--dump-t50") && i + 1 < argc) g_dump_t50 = argv[++i]; // BL-1442
+        else if (!std::strcmp(argv[i], "--dump-labour") && i + 1 < argc) g_dump_labour = argv[++i]; // BL-1844
         else if (!std::strcmp(argv[i], "--trace-proc") && i + 1 < argc) g_trace_proc = static_cast<entity_id>(std::strtoull(argv[++i], nullptr, 10));
         else if (!std::strcmp(argv[i], "--no-snap")) g_road_probe_no_snap = true; // BL-1252 measurement
         else if (!std::strcmp(argv[i], "--snap-run") && i + 1 < argc) g_road_probe_snap_run = std::atoi(argv[++i]); // BL-1252
@@ -2216,7 +2255,7 @@ int main(int argc, char** argv)
             std::printf("\n");
         }
     }
-    std::printf("market_viability: G1 %.1f/85 G1t50 %.1f/84 G1b %.1f/5 G2 %.1f/50 G3 %.1f/70", pct(g1), pct(p50.share_run()), pct(g1b), pct(g2), pct(g3));
+    std::printf("market_viability: G1 %.1f/%.1f G1t50 %.1f/%.1f G1b %.1f/5 G2 %.1f/50 G3 %.1f/70", pct(g1), 100.0 * k_target_g1_running_at_handoff, pct(p50.share_run()), 100.0 * k_target_g1_running_at_t50, pct(g1b), pct(g2), pct(g3));
     // BL-1217 D5/D6 review: the ABSOLUTE counts behind the shares, so a share
     // that rises because the denominator fell reads as such. Running / built
     // processors at the handoff and at tick 50 (pooled), and the play 26-50

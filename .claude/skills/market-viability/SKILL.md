@@ -1,6 +1,6 @@
 ---
 name: market-viability
-description: Run the sprint 49 market viability gate (BL-1184) — one 16-seed reading on the shipped 1960 start that says whether the market economy is viable from day 1, against Ben's targets (pooled: >= 85% of built processors running at handoff, <= 5% input-starved, field income at tick 50 >= 50% of the settle close, >= 70% of firms alive at tick 400). Use it to judge ANY sprint 49 economy or generation change, before and after; a world-mover measures its own before/after with it, in isolation.
+description: Run the sprint 49 market viability gate (BL-1184) — one 16-seed reading on the shipped 1960 start that says whether the market economy is viable from day 1, against Ben's targets (pooled: >= 80.6% of built processors running at handoff, <= 5% input-starved, field income at tick 50 >= 50% of the settle close, >= 70% of firms alive at tick 400). Use it to judge ANY sprint 49 economy or generation change, before and after; a world-mover measures its own before/after with it, in isolation.
 ---
 
 # market-viability
@@ -51,13 +51,14 @@ keep-awake (`tools/session/keepawake.ps1 -Process market_viability`) on an unatt
   splits it by the state on the last tick it reported — ran, input-starved, other, or never
   reported. `build` is under construction.
   **Share running = run / built processors** (every state but `build`). The share over all
-  processors, construction included, is printed beside it. Target: pooled >= 85% at handoff
-  (Ben, 2026-10-08; it was 70%).
+  processors, construction included, is printed beside it. Target: pooled >= 80.6% at handoff
+  (re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down; 83.7% re-pinned by Ben, 2026-12-06, NR-1351: the cost of labour per province; 85% from 2026-10-08,
+  70% before).
 - **G1b, processors input-starved at handoff** — `input` now, plus `decom` whose last reported
   state was input-starved (mothballed because its inputs never came), over built processors.
   Target: pooled <= 5% (Ben, 2026-10-08). G1 alone counts a plant idled for want of a buyer as
   a failure, which is the economy working; G1b is the starvation the sprint chases.
-- **G1 at tick 50** — the same share running, read at play tick 50. Target: pooled >= 84% (Ben, 2026-11-04, re-ruled from 85% of
+- **G1 at tick 50** — the same share running, read at play tick 50. Target: pooled >= 80.1% (re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down; 81.9% re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1846 (reach-aware recipe picks) read 81.85; 81.9% re-pinned by Ben, 2026-12-06, NR-1351; 84% was Ben, 2026-11-04, re-ruled from 85% of
   2026-10-08, for trajectory noise of about ±1 point): a plant rescued at the handoff only to be mothballed in play does not count.
   **Deferred (Ben, 2026-10-09):** long-term viability moves to a later sprint, so this row is
   reported but does not gate sprint 50; its printed FAIL is expected until that sprint.

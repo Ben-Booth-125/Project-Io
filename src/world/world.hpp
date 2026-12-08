@@ -35,6 +35,23 @@
 #include <vector>
 
 struct settlement_state; // settlement.hpp — held by pointer below, never by value
+struct lp_route_shared;  // lp_bill.hpp — the Logistic Point bill's derived route caches (BL-1843)
+
+/// A DERIVED CACHE a world holds that a COPY of the world starts WITHOUT (BL-1843 fix
+/// round). Copying a world copies its state; a cache keyed on that state's counters could
+/// otherwise be shared by two worlds that then diverge with equal counters. A copy starts
+/// empty and rebuilds on first read; a move carries the cache with the state it was built
+/// from. Never serialised, never hashed.
+template <class T>
+struct world_derived_slot
+{
+    std::shared_ptr<T> p;
+    world_derived_slot() = default;
+    world_derived_slot(const world_derived_slot&) noexcept {}
+    world_derived_slot& operator=(const world_derived_slot&) noexcept { p.reset(); return *this; }
+    world_derived_slot(world_derived_slot&&) noexcept = default;
+    world_derived_slot& operator=(world_derived_slot&&) noexcept = default;
+};
 
 /// The system's single asteroid belt — a band between two orbital radii. The
 /// belt is not a body (it owns no entity); it is rendered as a thick, translucent
@@ -383,9 +400,16 @@ struct world
     /// its old id, ascending (`folded_market`). ROUTING STATE, saved: a tile
     /// routes to its nearest original centre and a folded one hands it to its
     /// absorber (`market_for_tile`), so the catchments a world was handed
-    /// survive a load. Written only by `fold_market_into`; empty on a body
-    /// whose markets never folded.
+    /// survive a load. NOTHING WRITES IT NOW (Ben, 2026-12-07: a folded centre
+    /// pulls nothing, MARKETS.md § Market centres and seeding); a world built
+    /// since holds it empty, and only an older save carries records.
     std::map<entity_id, folded_market>                     folded_markets;
+    /// BL-1841 (markets found and close): how generation priced its carve
+    /// markets (`market_carve_pricing`), so a market opened after the carve is
+    /// priced the same way. Written once, by the carve; SERIALISED (v112). NOT
+    /// folded into `state_hash`: generation output no tick moves (the partition's
+    /// footing, below).
+    market_carve_pricing                                   carve_pricing;
     /// BL-1255 (LOGISTICS.md § 4c, railways): RAIL TRACK, a network of its own —
     /// NOT a road rung. Track tile id -> its owner: a major NATION (state
     /// industry) or a CORPORATION (a background firm's, in a minor); null while
@@ -775,6 +799,16 @@ struct world
         float maintenance    = 0.0f; ///< operating maintenance
         float wages          = 0.0f; ///< wages
         float taxes          = 0.0f; ///< BL-1403: the tier's share of those wages, back to the treasury
+        /// BL-1843 (LOGISTICS.md § Logistic Points, rule 6 "Surfaced"): the Logistic Point
+        /// bill the nation's treasury PAID this tick - its producing buildings' haul (the
+        /// economy step's charge) and its units' supplies and refill recruits' haul
+        /// (`bill_unit_supplies`). A sink, paid to nobody; debited inside the economy step,
+        /// so that step moves the treasury by construction + retools + this.
+        float haul           = 0.0f;
+        /// Ben, 2026-12-08 (NR-1370, NR-917 kept): the units' supply bill the gate held back
+        /// BEFORE any producer was funded (part of `committed`), so an army is paid first.
+        /// `bill_unit_supplies` pays out of it and the economy step releases what is left.
+        float unit_supply_reserved = 0.0f;
         float treasury_settle_from = 0.0f; ///< treasury as apply_budget's state pass found it
         float treasury_close = 0.0f; ///< treasury after apply_budget settled it
 
@@ -995,6 +1029,13 @@ struct world
         std::vector<entity_id>        cut;
     };
     std::map<entity_id, rail_network> rail_networks;
+
+    /// BL-1843 fix round: THE LOGISTIC POINT BILL'S ROUTE CACHES (lp_bill.hpp
+    /// `lp_route_shared`): each body's step table (keyed on `catchment_generation`) and the
+    /// tick's route fields, shared by the funding gate, the bill pass, the trade pass and
+    /// the AI's trade pricing within a tick. Derived, never saved, never hashed; a copy of
+    /// the world starts without it (`world_derived_slot`); emptied by clear_derived_state.
+    mutable world_derived_slot<lp_route_shared> lp_route_slot;
 
     /// Per-body LOGISTICS REACH FIELD (BL-323 S2): raster-indexed weighted cost from each
     /// tile to its nearest supply anchor — a city, a port, or an inland logistics hub.

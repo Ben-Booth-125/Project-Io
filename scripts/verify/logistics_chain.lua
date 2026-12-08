@@ -10,10 +10,9 @@
 --       under the Logistics lens and its colours are stroked along their own path, so
 --       a toggle re-bakes nothing (the ROAD_LENS lines). Captured close and mid on the
 --       same roads with the lens off and on: the highlight must lie on the painted road.
---   L1  EVERY LINK OF THE CHAIN. Rail legs along their track and sea legs down their
---       water carry the lens's colour and numbers; a road on the chain that no route
---       uses reads CONNECTED, IDLE (one number, steel), not 0 over 0; a road no
---       connected source reaches reads off the chain (umber, no number).
+--   L1  THE COVER ON THE NETWORK (BL-1843). Roads the nation's depots cover read green,
+--       deeper where they stack; a road no depot covers reads pale ash (K1); the track
+--       draws in its ballast and the lanes in their blue.
 --
 -- Run with: ProjectIo --verify scripts/verify/logistics_chain.lua
 
@@ -98,13 +97,15 @@ toggle("logistics", "mid")
 shot("roads_lens_mid")
 toggle("none", "mid")
 if cap_x then frame_tile(cap_x, cap_y, 14) end
-verify.set_overlay("logistics") -- the chain checks below read the armed lens
+verify.set_overlay("logistics") -- the cover checks below read the armed lens
 verify.frames(3)
 
--- L1 - the chain, whole grid and close, with a real resolve behind it. This seat's
--- nation opens with no Logistic Point source on the home body, so the chain is STAGED:
--- a hub on the capital, a rail leg out to a centre, a sea leg out to a far coast
--- (verify.logistics_chain_fixture - positions back, no tile data).
+-- L1 - THE COVER ON THE NETWORK (BL-1843; LENSES.md § Logistics lens), whole grid and
+-- close. This seat's nation opens with no depot on the home body, so the network is
+-- STAGED: depots out from the capital, a rail leg to a centre, a sea leg to a far coast
+-- (verify.logistics_chain_fixture - positions back, no tile data). Roads the depots
+-- cover read green, deeper where they stack; the rest read pale ash; the track draws in
+-- its ballast and the lanes in their blue.
 local fx = verify.logistics_chain_fixture()
 print(string.format("[logistics_chain] fixture: ok %s, rail %s, sea %s", tostring(fx.ok),
       tostring(fx.rail), tostring(fx.sea)))
@@ -113,12 +114,12 @@ verify.econ_step(2)
 verify.frames(3)
 shot("logistics_chain_full")
 local r = verify.logistics_roads()
-print(string.format("[logistics_chain] links: %d cells (%d rail, %d sea); carrying %d, idle %d, off the chain %d; "
-      .. "legs: %d rail, %d sea", r.roads, r.rail, r.sea, r.carrying, r.idle, r.off_chain,
-      r.legs_rail, r.legs_sea))
-verify.expect(r.roads > 0, "L1: the player nation has links on the home body")
-verify.expect(r.carrying + r.idle + r.off_chain == r.roads, "L1: every link cell has one chain state")
-verify.expect(r.carrying > 0, "L1: some link carries a routed request")
+print(string.format("[logistics_chain] roads: %d; covered %d (+50%% %d, +100%% %d, +150%% %d, +200%%+ %d), "
+      .. "uncovered %d; track cells %d", r.roads, r.covered, r.stop1, r.stop2, r.stop3, r.stop4,
+      r.uncovered, r.rail))
+verify.expect(r.roads > 0, "L1: the player nation has roads on the home body")
+verify.expect(r.covered + r.uncovered == r.roads, "L1: every road is covered or uncovered")
+verify.expect(r.covered > 0, "L1: the staged depots cover some road (" .. r.covered .. ")")
 if cap_x then
   frame_tile(cap_x, cap_y, 6)
   shot("logistics_chain_capital_mid")
@@ -129,90 +130,55 @@ end
 if fx.rail then
   print("[logistics_chain] rail leg " .. fx.station_a_x .. "," .. fx.station_a_y .. " -> "
         .. fx.station_b_x .. "," .. fx.station_b_y)
-  verify.expect(r.legs_rail > 0 and r.rail > 0, "L1: the staged rail leg is drawn along its track ("
-                .. r.legs_rail .. " leg(s), " .. r.rail .. " cell(s))")
+  verify.expect(r.rail > 0, "L1: the staged track is drawn by the lens (" .. r.rail .. " cell(s))")
   frame_tile((fx.station_a_x + fx.station_b_x) // 2, (fx.station_a_y + fx.station_b_y) // 2, 5)
   shot("logistics_chain_rail_mid")
   frame_tile(fx.station_b_x, fx.station_b_y, 12)
   shot("logistics_chain_rail_close")
-end
-
--- L2 - ONE COLOUR PER TILE (Ben, 2026-10-26: "go with one colour per tile, showing both
--- networks added together"). A cell carrying a road AND a rail or sea leg is one tile of
--- the lens: its pair is the networks' SUM (the road's routed flow plus each leg's), it
--- takes one colour from that sum, and the road, the track and the leg stroke all draw in
--- it. The census splits the combined cells' totals into the road's part and the legs'.
-do
-  if fx.rail then
-    frame_tile(fx.station_a_x, fx.station_a_y, 12)
-    shot("logistics_one_colour_station_close")
-  end
-  local rb = verify.logistics_roads()
-  print(string.format("[logistics_chain] road + leg cells: %d (%d with a leg share added); supplied %.2f = "
-        .. "road %.2f + legs %.2f; requested %.2f = road %.2f + legs %.2f; leg cells stroked %d",
-        rb.both, rb.both_added, rb.both_supplied, rb.both_road_supplied, rb.both_leg_supplied,
-        rb.both_requested, rb.both_road_requested, rb.both_leg_requested, rb.leg_cells_drawn))
-  verify.expect(rb.both > 0, "L2: some tile carries both a road and a leg (" .. rb.both .. ")")
-  local tol = 1e-3 * math.max(1.0, rb.both_supplied)
-  verify.expect(math.abs(rb.both_supplied - (rb.both_road_supplied + rb.both_leg_supplied)) <= tol,
-                "L2: a road + leg tile's supplied is the two networks' sum")
-  verify.expect(math.abs(rb.both_requested - (rb.both_road_requested + rb.both_leg_requested))
-                <= 1e-3 * math.max(1.0, rb.both_requested),
-                "L2: a road + leg tile's requested is the two networks' sum")
-  verify.expect(rb.leg_cells_drawn > 0, "L2: the leg is stroked tile by tile in its tiles' colours ("
-                .. rb.leg_cells_drawn .. ")")
-  -- BL-1730: on baked ground the leg follows the painted track's own pieces.
-  print("[logistics_chain] leg pieces stroked along the paint: " .. tostring(rb.leg_pieces_drawn))
-  verify.expect((rb.leg_pieces_drawn or 0) > 0, "R1: the rail leg rides the painted track's pieces ("
-                .. tostring(rb.leg_pieces_drawn) .. ")")
+  frame_tile(fx.station_a_x, fx.station_a_y, 12)
+  shot("logistics_one_colour_station_close")
 end
 if fx.sea then
   print("[logistics_chain] sea leg " .. fx.port_a_x .. "," .. fx.port_a_y .. " -> "
         .. fx.port_b_x .. "," .. fx.port_b_y)
-  verify.expect(r.legs_sea > 0 and r.sea > 0, "L1: the staged sea leg is drawn down its water ("
-                .. r.legs_sea .. " leg(s), " .. r.sea .. " cell(s))")
-  -- Framed on the near port, not the midpoint: a sea leg can cross the cylinder seam,
-  -- where the two ends' columns average to the far side of the world.
+  -- Framed on the near port, not the midpoint: a sea leg can cross the cylinder seam.
   frame_tile(fx.port_a_x, fx.port_a_y, 3)
   shot("logistics_chain_sea_mid")
   frame_tile(fx.port_b_x, fx.port_b_y, 10)
   shot("logistics_chain_sea_close")
 end
-verify.expect(r.idle > 0, "L1: some road on the chain is connected but idle (" .. r.idle .. ")")
 
--- K1 - THE RED END (Ben, 2026-10-26: "use red for the extreme"). The ramp is red at 0.5x
--- or less, yellow at 1x, green at 2x or more, log2 between. The census reads the canvas's
--- own ramp positions; the key is captured with the three stops on it.
--- The chain fixture's links all run at 2x or more, so a SHORTAGE is staged: one works on
--- a road of the nation no connected source reaches (C++ picks it, position back), whose
--- request lays on its own road with nothing supplied - 0 over its need, the red end.
-local function ramp_line(rr, label)
-  print(string.format("[logistics_chain] ramp %s: green %d (routed %d), between %d, red %d (routed %d), "
-        .. "near 1x %d, of %d link cells", label, rr.green, rr.routed_green, rr.between, rr.red,
-        rr.routed_red, rr.near_one, rr.roads))
-end
-ramp_line(r, "on the chain fixture")
-verify.expect(r.green + r.between + r.red == r.roads, "K1: every link cell lands in one ramp class")
+-- K1 - THE UNCOVERED ROAD READS DISTINCTLY (LENSES.md § Logistics lens: pale ash, off the
+-- green). A works staged on a road of the nation no depot covers (C++ picks it, position
+-- back) gives a frame of the pale stretch; the census counts it among the uncovered.
 local sf = verify.logistics_shortage_fixture()
-print("[logistics_chain] shortage fixture: " .. tostring(sf.ok)
+print("[logistics_chain] uncovered-road fixture: " .. tostring(sf.ok)
       .. (sf.ok and (" at " .. sf.x .. "," .. sf.y) or ""))
-verify.expect(sf.ok, "K1: a works stages on a road no connected source reaches")
+verify.expect(sf.ok, "K1: a works stages on a road no depot covers")
 verify.econ_step(1)
 verify.frames(3)
 local rk = verify.logistics_roads()
-ramp_line(rk, "with the shortage")
-verify.expect(rk.green + rk.between + rk.red == rk.roads, "K1: every link cell lands in one ramp class")
-verify.expect(rk.routed_red > 0, "K1: a carrying link supplied at half its request or less reads RED ("
-              .. rk.routed_red .. ")")
+print(string.format("[logistics_chain] with the fixture: roads %d, covered %d, uncovered %d",
+      rk.roads, rk.covered, rk.uncovered))
+verify.expect(rk.uncovered > 0, "K1: an uncovered road is counted in its own class (" .. rk.uncovered .. ")")
 if sf.ok then
   frame_tile(sf.x, sf.y, 14)
-  shot("logistics_red_road_close")
+  shot("logistics_uncovered_road_close")
   frame_tile(sf.x, sf.y, 6)
-  shot("logistics_red_road_mid")
+  shot("logistics_uncovered_road_mid")
+  -- The tile card on the works' own tile: the bill on an uncut route, the cut +0%.
+  verify.select_tile(sf.x, sf.y)
+  verify.frames(3)
+  local c = verify.tile_card()
+  print(string.format("[logistics_chain] uncovered tile card: cut %.2f, bill %.2f over %d; route: %s",
+        c.lp_cut or -9, c.lp_bill or -9, c.lp_billed or -9, tostring(c.lp_route)))
+  verify.expect(c.lp_drawn and c.lp_cut == 0, "K1: the card reads the uncovered road's cut as +0%")
+  shot("logistics_uncovered_tile_card")
+  verify.clear_selection()
 end
--- The key, red 0.5x -> yellow 1x -> green 2x+ (the key draws at every framing).
+-- The key, its five swatches drawn (the key draws at every framing).
 if cap_x then frame_tile(cap_x, cap_y, 6) end
-shot("logistics_key_red_end")
+shot("logistics_key_ramp")
 
 -- S1 - A PRESS UNDER THE LENS SELECTS THE TILE (Ben, 2026-10-26). It used to answer
 -- nothing and clear the band to resting, which is the player's own nation - so a click

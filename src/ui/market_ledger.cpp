@@ -4,12 +4,14 @@
 #include "foldout_column.hpp" // shell fold-out column host (BL-122)
 #include "format.hpp"         // fmt::abbreviate — the Revenue column's width budget
 #include "icons.hpp"
+#include "nav_pane.hpp"           // close_all_panels - the good-row door (BL-1852)
 #include "plot_history.hpp"
 #include "presentation.hpp"
 #include "chrome_type.hpp"    // BL-1781: section titles, table headers, figure cells (STYLE.md § 4)
 #include "text_fit.hpp"
 
 #include "world/market_clearing.hpp" // market_for_tile — the nation list, market names
+#include "world/market_found.hpp"   // BL-1841: close_market_check, is_major_capital_market
 #include "world/corp_command.hpp"   // max_trade_points — the form's and reserve's range
 #include "world/supply_system.hpp"  // collect_logistics_nodes — the node set the ranking prices against
 #include "world/trade.hpp"          // rank_trade_routes — read 3 is the trade pass's own ranking
@@ -22,6 +24,7 @@
 #include <cstdint>
 #include <cstring> // std::strcmp — the Good column's order
 #include <map>
+#include <set>
 #include <string>
 #include <tuple>   // the automatic-trades route key
 #include <vector>
@@ -53,9 +56,12 @@ std::vector<entity_id> markets_on_body(const world& w, entity_id body)
 } // namespace
 
 // --- Market names (BL-1315) ----------------------------------------------------
-// MARKETS.md § Market centres and seeding: a market is named for the LARGEST
-// population centre whose tile clears to it (`market_for_tile`), by scale, then
-// headcount, then lowest id; a market with no named centre in its catchment reads
+// MARKETS.md § Market centres and seeding: a market is named for the population
+// centre standing on its OWN centre tile (Ben, 2026-12-08: a founded or capital market
+// is marked where it stands, and a neighbour's founding or closing never moves it);
+// else for the LARGEST centre whose tile clears to it (`market_for_tile`) that no
+// market names by its own tile, by scale, then headcount, then lowest id; a market
+// with no named centre in its catchment reads
 // "<body> market N", N by ascending market id among that body's unnamed markets,
 // and never the bare body name.
 //
@@ -97,8 +103,33 @@ const market_name_cache& market_names(const world& w)
     c.market_to_centre.clear();
     c.fallback.clear();
 
-    // Best centre per market. The comparison is a total order, so the result does
-    // not depend on the unordered store's walk order.
+    // FIRST each market's own centre tile: the named centre standing on it. Read in a
+    // sorted map (tile -> lowest centre id), so the walk order never decides.
+    std::map<entity_id, entity_id> named_on_tile;
+    for (const auto& [cid, tile] : w.population_centre_tile)
+    {
+        const auto nit = w.population_centre_name.find(cid);
+        if (nit == w.population_centre_name.end() || nit->second.empty())
+            continue;
+        if (w.population_centres.find(cid) == w.population_centres.end())
+            continue;
+        const auto [it, fresh] = named_on_tile.emplace(tile, cid);
+        if (!fresh && cid < it->second)
+            it->second = cid;
+    }
+    std::map<entity_id, entity_id> own; // market -> the centre on its centre tile
+    std::set<entity_id> own_centres;
+    for (const auto& [mid, mc] : w.markets)
+        if (mc.centre_tile != null_entity)
+            if (const auto it = named_on_tile.find(mc.centre_tile); it != named_on_tile.end())
+            {
+                own.emplace(mid, it->second);
+                own_centres.insert(it->second);
+            }
+
+    // THEN, for a market with none on its tile, the best centre in its catchment that
+    // no market names by its own tile. The comparison is a total order, so the result
+    // does not depend on the unordered store's walk order.
     struct best { entity_id centre; int scale; int pop; };
     std::vector<std::pair<entity_id, best>> picks;
     const auto beats = [](const population_centre_component& pc, entity_id id, const best& b) {
@@ -111,11 +142,13 @@ const market_name_cache& market_names(const world& w)
         const auto nit = w.population_centre_name.find(cid);
         if (nit == w.population_centre_name.end() || nit->second.empty())
             continue;
+        if (own_centres.count(cid) != 0)
+            continue;
         const auto tit = w.population_centre_tile.find(cid);
         if (tit == w.population_centre_tile.end())
             continue;
         const entity_id m = market_for_tile(w, tit->second);
-        if (m == null_entity)
+        if (m == null_entity || own.count(m) != 0)
             continue;
         auto it = std::find_if(picks.begin(), picks.end(),
                                [m](const auto& p) { return p.first == m; });
@@ -124,6 +157,8 @@ const market_name_cache& market_names(const world& w)
         else if (beats(pc, cid, it->second))
             it->second = { cid, pc.scale, pc.population };
     }
+    for (const auto& [m, cid] : own)
+        c.market_to_centre.push_back({ m, cid });
     for (const auto& [m, b] : picks)
         c.market_to_centre.push_back({ m, b.centre });
     std::sort(c.market_to_centre.begin(), c.market_to_centre.end());
@@ -1564,6 +1599,123 @@ void draw_market_top_section(const world& w, entity_id mid, float top_h)
     ImGui::EndChild();
 }
 
+// --- Close market (BL-1841; MARKETS.md § Closing a market) --------------------
+// "Can I close this market, and what does it cost me?" Drawn on a market centred
+// on the player's ground (held or rightfully owned); a rival's market draws none.
+// Never hidden there: the press dims and its hover card names the refusal, in
+// `close_market_check`'s order. Closing is destructive, so the press expands in
+// place (DRILL_THROUGH.md) into what is lost and a Confirm / Cancel pair; the
+// press is a TOGGLE while the confirm is open (re-pressing it folds the confirm).
+// Confirm issues `corp_verb::close_market` through `pending_order_commands`.
+
+entity_id g_close_confirm = null_entity; ///< The market whose confirm is open, or none.
+
+void draw_close_market_row(const world& w, ui_state& s, entity_id mid)
+{
+    const auto mit = w.markets.find(mid);
+    if (mit == w.markets.end())
+        return;
+    const entity_id nation = w.player_entity; // BL-1407: the seat IS the nation
+    const entity_id centre = mit->second.centre_tile;
+    const auto      held   = w.tile_to_nation.find(centre);
+    const bool      ours   = w.tile_legal_owner(centre) == nation
+                          || (held != w.tile_to_nation.end() && held->second == nation);
+    if (centre == null_entity || !ours)
+    {
+        if (g_close_confirm == mid) g_close_confirm = null_entity;
+        return;
+    }
+
+    std::string why;
+    const corp_command_result r = close_market_check(w, nation, mid);
+    if (s.spectating)
+        why = "Spectating: you hold no seat.";
+    else if (r == corp_command_result::rejected_not_owner)
+        why = "Occupied ground: you close only markets on your own rightful ground.";
+    else if (r == corp_command_result::rejected_state)
+    {
+        bool other = false;
+        for (const auto& [id, mc] : w.markets)
+            other = other || (id != mid && mc.body == mit->second.body);
+        if (is_major_capital_market(w, mid))
+            why = "A major nation's capital market is never closed.";
+        else if (!other)
+            why = "The last market on this body: its ground would have nowhere to clear.";
+        else
+            why = "A space haul names this market: it stays open until the haul is gone.";
+    }
+    else if (r != corp_command_result::applied)
+        why = "This market is gone.";
+    bool pending = false;
+    for (const corp_command& c : s.pending_order_commands)
+        pending = pending || (c.verb == corp_verb::close_market && c.subject == mid);
+    const bool enabled = why.empty() && !pending;
+    if (!enabled && g_close_confirm == mid)
+        g_close_confirm = null_entity;
+    if (g_close_confirm != null_entity && g_close_confirm != mid)
+        g_close_confirm = null_entity; // the confirm belongs to the market it was opened on
+
+    const bool open = (g_close_confirm == mid);
+    ImGui::BeginDisabled(!enabled);
+    if (open)
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+    if (ImGui::Button("Close market") && enabled)
+        g_close_confirm = open ? null_entity : mid; // the toggle rule
+    if (open)
+        ImGui::PopStyleColor();
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
+        ImGui::TextUnformatted(why.empty()
+            ? "Close this market. Its shelf stock is lost, every trade to or from it is cancelled, "
+              "and its ground joins the nearest remaining markets."
+            : why.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+    if (g_close_confirm != mid)
+        return;
+
+    // THE CONFIRM, expanded in place: what is lost, read off the world now.
+    double stock = 0.0;
+    for (std::size_t g = 0; g < resource_count; ++g)
+        stock += static_cast<double>(mit->second.inventory[g]);
+    int trades = 0;
+    for (const standing_trade& t : w.trades)
+        trades += (t.from_market == mid || t.to_market == mid) ? 1 : 0;
+    int convoys = 0;
+    for (const convoy_component& c : w.convoys)
+        convoys += (c.dest_market == mid) ? 1 : 0;
+    char line[256];
+    std::snprintf(line, sizeof line, "Close %s? %s units of stock lost, %d trade%s cancelled",
+                  market_city_name(w, mid).c_str(), fmt::abbreviate(stock).c_str(), trades,
+                  trades == 1 ? "" : "s");
+    std::string text = line;
+    if (convoys > 0)
+    {
+        std::snprintf(line, sizeof line, ", %d convoy%s bound here lost", convoys, convoys == 1 ? "" : "s");
+        text += line;
+    }
+    text += ".";
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative), "%s", text.c_str());
+    ImGui::PopTextWrapPos();
+    if (ImGui::Button("Confirm"))
+    {
+        corp_command cmd;
+        cmd.corp    = w.player_entity; // re-pointed to the nation by app::player_command
+        cmd.verb    = corp_verb::close_market;
+        cmd.subject = mid;
+        s.pending_order_commands.push_back(cmd);
+        g_close_confirm = null_entity;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel"))
+        g_close_confirm = null_entity;
+}
+
 // --- The Goods table (BL-686) -------------------------------------------------
 // "What is each good worth here, and which way is it moving?" ONE ROW PER TRADED
 // GOOD: item glyph, name, price, body average price, price vs base, and an
@@ -2149,6 +2301,95 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
 
 } // namespace
 
+void draw_market_good_row_card(const world& w, entity_id market, resource_type good,
+                               const market_plot_history* history)
+{
+    const auto mit = w.markets.find(market);
+    const std::size_t r = static_cast<std::size_t>(good);
+    if (mit == w.markets.end() || mit->second.base_price[r] <= 0.0f)
+    {
+        ImGui::TextDisabled("Not traded at this market.");
+        return;
+    }
+    const market_component& mc = mit->second;
+    const float em      = ImGui::GetFontSize();
+    const float vs_base = mc.price[r] / mc.base_price[r];
+    ImGui::TextUnformatted(market_city_name(w, market).c_str());
+    if (!ImGui::BeginTable("##good_row_card", 7, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings))
+        return;
+    for (const char* h : {"", "Good", "Shelf", "Price", "Body", "v.Base", "2 yr"})
+        ImGui::TableSetupColumn(h);
+    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+    ImGui::PushFont(font_label());
+    for (int ci = 1; ci < 7; ++ci)
+    {
+        ImGui::TableSetColumnIndex(ci);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(style::mute), "%s",
+                           chrome::caps(ImGui::TableGetColumnName(ci)).c_str());
+    }
+    ImGui::PopFont();
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
+    draw_item_glyph(good, em);
+    ImGui::TableSetColumnIndex(1);
+    const resource_presentation& rp = presentation_of(good);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::readable_on_chrome(rp.colour)), "%s", rp.name);
+    ImGui::PushFont(font_figure());
+    ImGui::TableSetColumnIndex(2);
+    if (mc.inventory[r] > 0.0f)
+        ImGui::TextUnformatted(shelf_figure(mc.inventory[r]).c_str());
+    else
+        ImGui::TextDisabled("%s", shelf_figure(mc.inventory[r]).c_str());
+    ImGui::TableSetColumnIndex(3);
+    ImGui::Text("%.2f", static_cast<double>(mc.price[r]));
+    ImGui::TableSetColumnIndex(4);
+    ImGui::TextDisabled("%.2f", static_cast<double>(body_average_price(w, mc.body, r)));
+    ImGui::TableSetColumnIndex(5);
+    const ImU32 vb_col = (vs_base > 1.005f) ? IM_COL32(90, 200, 140, 255)
+                       : (vs_base < 0.995f) ? IM_COL32(225, 120, 110, 255)
+                                            : IM_COL32(150, 158, 178, 255);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(vb_col), "%.2fx", static_cast<double>(vs_base));
+    ImGui::PopFont();
+    ImGui::TableSetColumnIndex(6);
+    const std::vector<float>* ser = nullptr;
+    if (history != nullptr)
+        if (const auto hit = history->find(market); hit != history->end())
+            ser = &hit->second[r].price;
+    if (ser != nullptr && ser->size() >= 2)
+    {
+        // The row's own scale: the window's ratios and the 1.0 base, padded.
+        float lo = 1.0f, hi = 1.0f;
+        const std::size_t n = std::min(k_graph_quarters, ser->size());
+        for (std::size_t i = ser->size() - n; i < ser->size(); ++i)
+        {
+            lo = std::min(lo, (*ser)[i] / mc.base_price[r]);
+            hi = std::max(hi, (*ser)[i] / mc.base_price[r]);
+        }
+        const float pad = std::max(0.05f, (hi - lo) * 0.1f);
+        draw_row_graph(*ser, mc.base_price[r], {em * 3.2f, em * 0.9f}, lo - pad, hi + pad);
+    }
+    else
+        ImGui::TextDisabled("-");
+    ImGui::EndTable();
+}
+
+void open_market_ledger_at_good(ui_state& s, entity_id market, resource_type good)
+{
+    const int gi = static_cast<int>(good);
+    if (s.show_market_ledger && s.market_ledger_view == 0 && s.market_ledger_aimed_market == market
+        && s.market_ledger_aim_resource == gi)
+    {
+        s.show_market_ledger = false; // the toggle rule: the door already stands open here
+        return;
+    }
+    close_all_panels(s);
+    s.show_market_ledger         = true;
+    s.market_ledger_view         = 0;
+    s.market_ledger_aim_market   = market;
+    s.market_ledger_aim_resource = gi;
+    s.market_ledger_aim_scroll   = true;
+}
+
 const std::vector<goods_row_record>&   goods_rows()   { return g_goods_rows; }
 entity_id                              goods_market() { return g_goods_market; }
 const std::vector<nation_row_record>&  nation_rows()  { return g_nation_rows; }
@@ -2341,9 +2582,20 @@ void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
     draw_market_top_section(w, selected_market, top_h);
     g_market_top.column_h = column_h;
     ImGui::Separator();
+    // BL-1841: the Close market press, on a market centred on the player's ground.
+    // What it takes is added to the legacy height below, so the Goods rows keep the
+    // height the window gives them whether the press is drawn or not.
+    float close_h = 0.0f;
+    {
+        const float before = ImGui::GetCursorPosY();
+        draw_close_market_row(w, s, selected_market);
+        if (ImGui::GetCursorPosY() > before)
+            ImGui::Separator();
+        close_h = ImGui::GetCursorPosY() - before;
+    }
     // What the section took beyond the one chip row it replaced (a chip was
     // font + 4 px high); the Goods rows are sized against the view as it was.
-    const float legacy_extra_h = top_h - (ImGui::GetFontSize() + ui::px(4.0f));
+    const float legacy_extra_h = top_h - (ImGui::GetFontSize() + ui::px(4.0f)) + close_h;
 
     // --- View tabs -----------------------------------------------------------
     // GOODS (the reworked Prices view, BL-686) and TRADES. Convoys has LEFT for

@@ -448,7 +448,11 @@ as they bind a charter. The want bound is read at the markets on the major's own
 the body. A minor's plant next door does not make a major's own steel unwanted; the major's
 households and its own processors are what want it. Extraction is laid first, ranked by
 richness × cover over the major's whole ground. Processors anchor at the capital, then the market
-centres in chain-distance order, as a processing charter does. **The capital's source holds its slot
+centres in chain-distance order, as a processing charter does. **Each processing slot takes the
+anchor nearest its feed (Ben, 2026-12-07; BL-1846, reach-aware recipe picks):** every anchor is read, and the slot goes where
+§ Pass 3's bend rule ranks its feed best (its own holdings, then its own market, then reach); the
+anchor order breaks ties. A capital whose market holds no producer does not take a slot fed by reach
+alone while another anchor feeds it from its own market. **The capital's source holds its slot
 (Ben, 2026-11-05; `../economy/PRODUCTION.md` § Building stacks):** the cap binds that source too, and
 it may stand nowhere but the capital, so the kit lays around one held slot there and takes the next
 tile for what no longer fits.
@@ -477,21 +481,24 @@ slot and reason, as a measured fact of that ground. Nothing is minted for it.
 
 **Logistics slots count the standing nodes, and the count is a cap (Ben, 2026-11-03).** The ports, stations and depots the history and the fold
 left on a major's ground fill its logistics slots first. **The nodes that cover the kit come first
-(Ben, 2026-11-04).** The standing node that brings the most kit buildings under Logistic Point cover
-is kept, again and again while one adds any. Cover is read over the kept nodes alone, on the chain to
-the capital. A kit building the cap strands has no cover, so it runs at zero output and idles. The
-remaining slots fill in the order the Logistic Point seeding lays them out from the capital
-(`../economy/LOGISTICS.md` § Where generation puts the sources). The seeding lays any slot still
-open, and a node beyond the slot count is taken up. **The last port slot is a sea berth (Ben,
+(Ben, 2026-11-04).** Logistic Points are a bill (`../economy/LOGISTICS.md` § Logistic Points), so
+"cover" is the cut a node makes to that bill. The standing node that cuts the kit's nominal bill most
+is kept, again and again while one cuts any; a pair is kept where neither alone completes a road
+leg's cover. The cut is read over the kept nodes alone. The remaining slots fill in road-chain order
+from the capital, and the cap lays any slot still open. A node beyond the slot count is taken up.
+The opening's nodes are laid for the bill (`../economy/LOGISTICS.md` § What generation must
+provide). **The last port slot is a sea berth (Ben,
 2026-11-07).** The kit's fleet lies at a port with a sea mouth, and a lake's shore is none. While a
 sea-mouthed port stands on the major's ground and none is kept, the last open port slot takes only a
 sea-mouthed port; kit cover still decides which one.
 
 **The kit stands within the capped network's reach (Ben, 2026-11-04).** A kit extractor or processor
-the cap leaves without cover is laid again on covered ground of the major's. An extractor digs the
+the cap leaves with no haul route to its market centre is laid again on the major's ground where one
+runs; the bill idles a building with no route. An extractor digs the
 same good on the same tier, by `place_extractor`'s ranking. A processor runs the same recipe on the
-covered tile nearest its old site that admits it and passes Pass 3. Extractors move first, so a
-moved processor reads its feed where it now stands. A building no covered tile takes stays where it
+routed tile near its old site that admits it, passes Pass 3 and is fed nearest by the bend rule (Ben, 2026-12-07);
+of the tiles read, the nearer breaks ties. Extractors move first, so a
+moved processor reads its feed where it now stands. A building no routed tile takes stays where it
 stood, and the generation report counts it. Roads and track
 stay as the history left them.
 

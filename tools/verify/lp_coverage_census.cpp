@@ -1,5 +1,9 @@
 // lp_coverage_census — BL-1351 (does generation's seeded Logistic Point
-// sourcing cover every nation?). A PURE READER: it builds the shipped campaign
+// sourcing cover every nation?). BL-1843 (LP cost model): the pool's cover is no longer
+// production's gate and the seeding no longer lays a chain to every consumer, so rule 3
+// is re-ruled onto the bill: EVERY CONSUMER HAS A HAUL ROUTE to its market centre (the bill
+// pass's own `lp_quote_tile`), read per consumer with no excuse taken (`UC` reads the
+// seeding's own stranded count beside it). A PURE READER: it builds the shipped campaign
 // start, times the fold's `seed_logistics_sources` pass, and then measures what
 // that pass left behind. Nothing here writes the world beyond the fold calls the
 // app itself makes (LOGISTICS.md § Logistic Points, "One pool").
@@ -35,7 +39,8 @@
 // A GATE ON THREE RULES (BL-1367; LOGISTICS.md § Where generation puts the sources):
 // every capital holds a source; every capital is covered at full strength (under
 // routing a tile's cover is at most 1, so that is the peak - NR-1063); every consumer
-// is covered save those the seeding counted unconnectable. One `R` line per seed and a
+// has a haul route to its market centre (BL-1843: the bill, not the pool's cover, no
+// excuse taken). One `R` line per seed and a
 // `RULES` verdict; the exit code is 1 when any seed breaks a rule. Uncovered GROUND is
 // not a rule - it is the room the logistics game is played in. Two more rules gate with
 // the three: every capital stands on a city (`P`), and NO consumer is unconnectable (`UC`,
@@ -49,6 +54,8 @@
 #include "harness_params.hpp"
 #include "world/logistic_points.hpp"
 #include "world/logistics.hpp"
+#include "world/lp_bill.hpp"        // BL-1843: rule 3 reads the haul route
+#include "world/placement_rules.hpp" // BL-1843: is_offshore_rig
 #include "world/market_clearing.hpp"
 #include "world/state_industry.hpp"
 #include "world/world.hpp"
@@ -609,14 +616,13 @@ int main(int argc, char** argv)
         std::printf("K seed=%u markets=%zu centres_on_land=%d\n", seed, w.markets.size(),
                     centres_on_land);
         std::printf("W seed=%u nations=%d hubs_placed=%d of_max=%.1f%% gen_hubs=%zu "
-                    "src_road=%d src_rail=%d src_sea=%d consumers=%d full=%d part=%d none=%d "
-                    "nobody=%d unconnectable=%d cut_off=%d ports=%d bridged=%d need=%.0f pool=%.0f granted=%.0f seed_ms=%.0f\n",
+                    "src_road=%d src_rail=%d src_sea=%d consumers=%d routed=%d no_route=%d wading=%d "
+                    "nobody=%d stranded=%d still_wading=%d ports=%d bridged=%d bill=%.1f depots_for_bill=%d seed_ms=%.0f\n",
                     seed, rep.nations, rep.hubs_placed, 100.0 * rep.hubs_placed / 4000.0,
                     pre_hubs.size(), rep.sources_by_net[0], rep.sources_by_net[1],
-                    rep.sources_by_net[2], rep.consumers, rep.fully_covered,
-                    rep.partly_covered, rep.uncovered, rep.nobodys_ground, rep.unconnectable, rep.unconnectable_cut_off, rep.ports_placed, rep.islands_bridged,
-                    static_cast<double>(rep.need_total), static_cast<double>(rep.pool_total),
-                    static_cast<double>(rep.granted_total), seed_ms);
+                    rep.sources_by_net[2], rep.consumers, rep.routed,
+                    rep.no_route, rep.wading, rep.nobodys_ground, rep.stranded, rep.stranded_wading, rep.ports_placed, rep.islands_bridged,
+                    static_cast<double>(rep.bill_total), rep.depots_for_bill, seed_ms);
 
         // BL-1361: every market's ANCHOR (its centre tile), where a shipment leaving it
         // draws: full cover, fading, none on a nation's ground, or nobody's ground.
@@ -663,34 +669,45 @@ int main(int argc, char** argv)
             // reported, not failed (Ben, 2026-10-22). A capital with no source fails.
             const bool r1 = cap_src + cap_dark == capitals;
             const bool r2 = cap_unmet == 0;
-            // Rule 3 by CONSUMER (cold review): every consumer on a nation's ground below
-            // full cover, read at the funding gate, must be one the seeding itself counted
-            // unconnectable - never a count against a count.
-            // A consumer of a DARK nation - one whose network nodes the gate idles for
-            // want of money - is reported with it, not failed (Ben, 2026-10-22).
+            // Rule 3, RE-RULED BY BL-1843 (LP cost model; LOGISTICS.md § What generation must
+            // provide, "Every consumer has a haul route"; NR-1349, "No consumer is stranded by
+            // geography"): the pool's cover is no longer production's gate, so rule 3 is no
+            // longer "every consumer covered by the pool" but EVERY CONSUMER HAS A HAUL ROUTE -
+            // the bill pass's own quote (`lp_quote_tile`, rigs through their own port) to the
+            // market centre its tile clears in is reachable. No excuse is taken: the doc's
+            // count "must be zero". A consumer of a DARK nation is reported, as before, and
+            // still fails - a route is geography, not money.
             int uncovered = 0, unexplained = 0, dark_consumers = 0;
-            for (const lp_building_row& row : t.buildings)
             {
-                if (row.nation == null_entity || row.coverage >= 1.0f)
-                    continue;
-                ++uncovered;
-                if (std::binary_search(rep.unconnectable_ids.begin(), rep.unconnectable_ids.end(),
-                                       row.building))
+                lp_route_cache routes;
+                lp_route_cache_prepare(w, &start->reg, routes);
+                for (const lp_building_row& row : t.buildings)
                 {
-                    // Who it is and where, so an unconnectable consumer can be traced.
+                    if (row.nation == null_entity)
+                        continue;
                     const auto bit = w.buildings.find(row.building);
-                    const auto tit = bit == w.buildings.end() ? w.tiles.end() : w.tiles.find(bit->second.tile);
+                    if (bit == w.buildings.end())
+                        continue;
+                    const auto tit = w.tiles.find(bit->second.tile);
+                    if (tit == w.tiles.end())
+                        continue;
+                    const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, bit->second.type,
+                                                                      bit->second.target_resource);
+                    const lp_haul_quote q = lp_quote_tile(w, routes, row.owner, market_for_tile(w, bit->second.tile),
+                                                          bit->second.tile, rig);
+                    if (q.reachable)
+                        continue;
+                    ++uncovered;
+                    ++unexplained;
+                    if (dark_nations.count(row.nation) != 0)
+                        ++dark_consumers;
+                    // Who it is and where, so a stranded consumer can be traced.
                     const auto nit = w.nations.find(row.nation);
-                    std::printf("U seed=%u building=%u nation=%s col=%d row=%d\n", seed,
+                    std::printf("U seed=%u building=%u nation=%s col=%d row=%d no_port=%d\n", seed,
                                 static_cast<unsigned>(row.building),
                                 nit == w.nations.end() ? "-" : nit->second.name.c_str(),
-                                tit == w.tiles.end() ? -1 : tit->second.grid_x, tit == w.tiles.end() ? -1 : tit->second.grid_y);
-                    continue;
+                                tit->second.grid_x, tit->second.grid_y, q.no_port ? 1 : 0);
                 }
-                if (dark_nations.count(row.nation) != 0)
-                    ++dark_consumers;
-                else
-                    ++unexplained;
             }
             // Nations the rules cannot read: no capital tile, or one on ground they do not
             // hold. Printed, so a vacuous pass is visible.
@@ -701,9 +718,9 @@ int main(int argc, char** argv)
             const bool r3 = unexplained == 0;
             std::printf("R seed=%u capitals=%d excluded=%d cap_source=%d cap_dark=%d cap_full=%d consumers=%d "
                         "uncovered=%d unconnectable=%d dark_consumers=%d unexplained=%d gate_idled=%d | %s "
-                        "every-capital-holds-a-source | %s capital-is-the-peak | %s consumers-covered\n",
+                        "every-capital-holds-a-source | %s capital-is-the-peak | %s every-consumer-has-a-haul-route\n",
                         seed, capitals, excluded, cap_src, cap_dark, cap_full, rep.consumers, uncovered,
-                        rep.unconnectable, dark_consumers, unexplained, gate_idled,
+                        rep.stranded, dark_consumers, unexplained, gate_idled,
                         r1 ? "PASS" : "FAIL", r2 ? "PASS" : "FAIL", r3 ? "PASS" : "FAIL");
             // THE CAPITAL TILE IS A CITY (Ben, 2026-10-26; NATION_GENERATION.md § Pass 2e):
             // every capital on its nation's own ground stands on a population centre's
@@ -738,9 +755,11 @@ int main(int argc, char** argv)
             // counted unconnectable; that excuse is itself a claim - "the seeding connects
             // every consumer" - and this is its check. Every `U` line above is a failure here,
             // and so is any consumer the seeding left cut off.
-            const bool r5 = rep.unconnectable == 0; // cut_off is a subset, printed for the cause
-            std::printf("UC seed=%u unconnectable=%d cut_off=%d | %s no-consumer-unconnectable\n", seed,
-                        rep.unconnectable, rep.unconnectable_cut_off, r5 ? "PASS" : "FAIL");
+            // BL-1843: the seeding's own count is now haul routes - `stranded` (no route) and
+            // `stranded_wading` (a route still on foot across water), NR-1349.
+            const bool r5 = rep.stranded == 0;
+            std::printf("UC seed=%u stranded=%d still_wading=%d | %s no-consumer-stranded\n", seed,
+                        rep.stranded, rep.stranded_wading, r5 ? "PASS" : "FAIL");
 
             // THE CAPITAL'S SUPPLIED / REQUESTED (Ben, 2026-10-26): the routed requests
             // crossing the capital tile against what the chain makes available there

@@ -1217,6 +1217,7 @@ void clear_derived_state(world& w)
     w.lane_cache_wars.clear();
     w.body_port_tiles.clear();
     w.rail_networks.clear(); // BL-1255: the rail network, same footing
+    w.lp_route_slot.p.reset(); // BL-1843: the bill's step tables and tick routes, same footing
     w.body_reach_cost.clear();
     w.lp_anchor_fields.clear(); // BL-1117: the nearest-anchor field, same footing
     w.lp_sea_fields.clear();    // BL-1396: a port's sea field, same footing
@@ -3080,6 +3081,42 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1828 =====
+
+    // ===== BEGIN BL-1840 (v111): THE MIGRATION CARRY, the last section =====
+    if (world_stream_has_migration_carry(version))
+    {
+        std::vector<entity_id> cids;
+        for (const auto& [cid, pc] : w.population_centres)
+            if (pc.migration_carry_ppb != 0)
+                cids.push_back(cid);
+        std::sort(cids.begin(), cids.end());
+        w_u32(out, static_cast<uint32_t>(cids.size()));
+        for (const entity_id cid : cids)
+        {
+            w_id(out, cid);
+            w_u32(out, w.population_centres.at(cid).migration_carry_ppb);
+        }
+    }
+    // ===== END BL-1840 =====
+
+    // ===== BEGIN BL-1841 (v112): THE CARVE PRICING, the last section =====
+    if (world_stream_has_carve_pricing(version))
+    {
+        const market_carve_pricing& cp = w.carve_pricing;
+        w_id(out, cp.body);
+        if (cp.body != null_entity)
+        {
+            w_u32(out, static_cast<uint32_t>(resource_count));
+            for (const float p : cp.base_price)
+                w_f32(out, p);
+            w_u32(out, static_cast<uint32_t>(cp.endemics.size()));
+            for (const uint8_t g : cp.endemics)
+                w_u8(out, g);
+            w_f32(out, cp.endemic_source_price);
+            w_f32(out, cp.endemic_distance_gain);
+        }
+    }
+    // ===== END BL-1841 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3353,6 +3390,35 @@ void write_world_snapshot_pre_space_raises(const world& w, std::ostream& out)
 std::size_t world_save_space_raises_section_bytes(const world& w)
 {
     return 4 + 53 * w.space_raises.size();
+}
+
+void write_world_snapshot_pre_migration_carry(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1840): the v110 stream shape - no migration carry section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_migration_carry);
+}
+
+void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1841): the v111 stream shape - no carve pricing section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_carve_pricing);
+}
+
+std::size_t world_save_carve_pricing_section_bytes(const world& w)
+{
+    const market_carve_pricing& cp = w.carve_pricing;
+    if (cp.body == null_entity)
+        return 4;
+    return 4 + 4 + 4 * resource_count + 4 + cp.endemics.size() + 8;
+}
+
+std::size_t world_save_migration_carry_section_bytes(const world& w)
+{
+    std::size_t n = 0;
+    for (const auto& [cid, pc] : w.population_centres)
+        if (pc.migration_carry_ppb != 0)
+            ++n;
+    return 4 + 8 * n;
 }
 
 std::size_t world_save_design_labels_section_bytes(const world& w)
@@ -4165,6 +4231,10 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_design_labels, world_save_design_labels_section_bytes },  // v109
         // BL-1828: after the design labels in writer order.
         { 2 * k_space_key + k_world_save_version_space_raises, world_save_space_raises_section_bytes },    // v110
+        // BL-1840: after the raise queue in writer order.
+        { 2 * k_space_key + k_world_save_version_migration_carry, world_save_migration_carry_section_bytes }, // v111
+        // BL-1841: after the migration carry in writer order.
+        { 2 * k_space_key + k_world_save_version_carve_pricing, world_save_carve_pricing_section_bytes }, // v112
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -4180,7 +4250,10 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1801: v106 adds no section (v83's order-queue words are written zero).
     // BL-1802: v107 appends the space books. BL-1798: v108 appends the prospected provinces.
     // BL-1819: v109 appends the space design labels. BL-1828: v110 the space raise queue.
-    static_assert(world_save_version == k_world_save_version_space_raises
+    // BL-1840: v111 the migration carry. BL-1841: v112 the carve pricing.
+    static_assert(world_save_version == k_world_save_version_carve_pricing
+                      && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1
+                      && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1
                       && k_world_save_version_space_raises == k_world_save_version_design_labels + 1
                       && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1
                       && k_world_save_version_province_prospects == k_world_save_version_space_books + 1
@@ -4293,6 +4366,8 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_province_prospects // BL-1798: v107, prospecting by region
             && version != k_world_save_version_pre_design_labels // BL-1819: v108, no design labels
             && version != k_world_save_version_pre_space_raises // BL-1828: v109, nothing under construction
+            && version != k_world_save_version_pre_migration_carry // BL-1840: v110, every migration carry 0
+            && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -8028,6 +8103,65 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
     }
     // ===== END BL-1828 =====
+    // ===== BEGIN BL-1840 (v111): the migration carry. Untrusted, refused whole on any
+    // breach of world_save.hpp's v111 paragraph. A v110 (and older) stream ends before it:
+    // every carry 0. =====
+    if (world_stream_has_migration_carry(version))
+    {
+        uint32_t count = 0;
+        if (!r_u32(in, count) || count > s.population_centres.size())
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            entity_id cid   = null_entity;
+            uint32_t  carry = 0;
+            if (!r_id(in, cid) || cid == null_entity || (k > 0 && cid <= prev) || !r_u32(in, carry))
+                return false;
+            prev = cid;
+            if (carry == 0 || carry >= 1000000000u)
+                return false;
+            const auto cit = s.population_centres.find(cid);
+            if (cit == s.population_centres.end())
+                return false;
+            cit->second.migration_carry_ppb = carry;
+        }
+    }
+    // ===== END BL-1840 =====
+    // ===== BEGIN BL-1841 (v112): the carve pricing. Untrusted, refused whole on any breach
+    // of world_save.hpp's v112 paragraph. A v111 (and older) stream ends before it: no carve
+    // pricing, so nothing is priced like a carve market and found_market refuses. =====
+    if (world_stream_has_carve_pricing(version))
+    {
+        market_carve_pricing cp;
+        if (!r_id(in, cp.body))
+            return false;
+        if (cp.body != null_entity)
+        {
+            uint32_t rc = 0;
+            if (s.bodies.count(cp.body) == 0 || !r_u32(in, rc) || rc != resource_count)
+                return false;
+            for (float& p : cp.base_price)
+                if (!r_f32(in, p) || !std::isfinite(p) || p < 0.0f)
+                    return false;
+            uint32_t n = 0;
+            if (!r_u32(in, n) || n > resource_count)
+                return false;
+            for (uint32_t k = 0; k < n; ++k)
+            {
+                uint8_t g = 0;
+                if (!r_u8(in, g) || g >= resource_count || (k > 0 && g <= cp.endemics.back()))
+                    return false;
+                cp.endemics.push_back(g);
+            }
+            if (!r_f32(in, cp.endemic_source_price) || !std::isfinite(cp.endemic_source_price)
+                || cp.endemic_source_price < 0.0f || !r_f32(in, cp.endemic_distance_gain)
+                || !std::isfinite(cp.endemic_distance_gain) || cp.endemic_distance_gain < 0.0f)
+                return false;
+        }
+        s.carve_pricing = std::move(cp);
+    }
+    // ===== END BL-1841 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

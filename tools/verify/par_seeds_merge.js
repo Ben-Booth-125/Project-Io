@@ -52,8 +52,10 @@ if (harness === 'market_viability') {
   else {
     const pct = (n, d) => d > 0 ? 100 * n / d : 0;
     const rows = [
-      ['G1  processors running at handoff', pct(run, built), '>=', 85, `${run}/${built}`],
-      ['G1  processors running at tick 50', pct(r50, b50), '>=', 84, `${r50}/${b50}`],
+      // G1 and G1t50 re-pinned (Ben, 2026-12-06, NR-1351, "Accept, re-pin"): BL-1745 (labour per
+      // province) cost the border 85 -> 83.7 and 84 -> 81.9; keep in step with market_viability.cpp.
+      ['G1  processors running at handoff', pct(run, built), '>=', 80.6, `${run}/${built}`],
+      ['G1  processors running at tick 50', pct(r50, b50), '>=', 80.1, `${r50}/${b50}`],
       ['G1b processors input-starved      ', pct(starved, sb), '<=', 5, `${starved}/${sb}`],
       ['G2  field income ratio            ', pct(inc, settle), '>=', 50, `${inc}/${settle}`],
       ['G3  firms alive t400 / handoff    ', pct(alive, hand), '>=', 70, `${alive}/${hand}`],
@@ -62,7 +64,7 @@ if (harness === 'market_viability') {
       const pass = op === '>=' ? v >= tgt : v <= tgt;
       console.log(`  ${pass ? 'PASS' : 'FAIL'}  ${name} ${v.toFixed(1)}%  (${abs}; target ${op} ${tgt})`);
     }
-    console.log(`  market_viability (pooled): G1 ${rows[0][1].toFixed(1)}/85 G1t50 ${rows[1][1].toFixed(1)}/84 ` +
+    console.log(`  market_viability (pooled): G1 ${rows[0][1].toFixed(1)}/${rows[0][3]} G1t50 ${rows[1][1].toFixed(1)}/${rows[1][3]} ` +
                 `G1b ${rows[2][1].toFixed(1)}/5 G2 ${rows[3][1].toFixed(1)}/50 G3 ${rows[4][1].toFixed(1)}/70`);
   }
 } else if (harness === 'nation_targets_harness') {

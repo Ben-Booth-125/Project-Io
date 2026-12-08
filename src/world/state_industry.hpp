@@ -28,11 +28,14 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
+#include <memory>
 #include <utility>
 #include <vector>
 
 struct world;
+struct lp_route_cache; // lp_bill.hpp (BL-1843: the bill's route cache the gate quotes on)
 class recipe_registry;
 
 /// The strategic sectors (NATIONS.md § State industry: "energy, steel, arms,
@@ -179,7 +182,27 @@ float state_building_cost_bound(const world& w, const recipe_registry& reg,
 /// id), while the admitted set's bounds stay within its earnings. Opens
 /// this tick's `world::state_ledger` rows. Called at the top of
 /// `run_economy_step`, before anything this tick charges an owner.
-void plan_state_funding(world& w, const recipe_registry& reg);
+///
+/// THE LOGISTIC POINT BILL IS INSIDE THE BOUND (BL-1843 fix round; LOGISTICS.md § The
+/// bill). A producing building's bound is its running cost PLUS its haul bill at a full
+/// labour grant (`lp_gate_bill`), so one rule decides who runs and BL-1482's earners are
+/// admitted with their bill counted. Every nation's NETWORK NODES are walked first (their
+/// state decides the depot cover the bills are quoted under), then every nation's other
+/// buildings. @p bill_reserved (optional): each funded building's bill as committed, with
+/// the gate's headroom - the bill pass charges against it and releases what it does not use.
+/// @p routes_out (optional): the route cache the bills were quoted on (the tick's, opened
+/// fresh once the nodes were decided; null when no bill was asked) - the economy step
+/// prices the tick's bills on the same network the gate funded them on.
+///
+/// UNITS ARE PAID FIRST (Ben, 2026-12-08, NR-1370; NR-917 kept): @p unit_bills (optional),
+/// asked once on the tick's routes after the nodes and before any producer, returns each
+/// nation's units' supply bill as previewed; the gate holds that much of the nation's
+/// treasury back (`state_tick_ledger::unit_supply_reserved`, committed) before it funds a
+/// single producer, so a short treasury feeds the army before the factories.
+void plan_state_funding(world& w, const recipe_registry& reg,
+                        std::map<entity_id, float>* bill_reserved = nullptr,
+                        std::shared_ptr<lp_route_cache>* routes_out = nullptr,
+                        const std::function<std::map<entity_id, float>(lp_route_cache&)>& unit_bills = {});
 
 /// THE CAPITAL'S SOURCE RUNS FREE (Ben, 2026-10-29; LOGISTICS.md § Every capital holds a
 /// source): is @p building the ONE source standing on its nation's capital - the
@@ -209,8 +232,13 @@ float state_uncommitted_treasury(const world& w, entity_id nation);
 /// changes, so any change to it passes free; so does a change that lowers the
 /// bound. Returns false — and commits nothing — when the treasury cannot carry
 /// it: the caller must then refuse the change.
+/// @p extra_bill (BL-1843 fix round): the change's Logistic Point bill increase, which the
+/// cost bound does not carry - taken with the gate's headroom and funded and committed
+/// together with the bound's increase, or not at all. @p extra_committed (optional) takes
+/// what was committed for it (0 when nothing was).
 bool state_commit_change(world& w, const recipe_registry& reg, entity_id nation,
-                         const building_component& before, const building_component& after);
+                         const building_component& before, const building_component& after,
+                         float extra_bill = 0.0f, float* extra_committed = nullptr);
 
 /// THE FIRST TICK'S STATE BILL — what the funding gate commits @p nation to
 /// when it funds the whole of its state industry: every state building's
@@ -231,9 +259,9 @@ std::vector<entity_id> state_gate_would_idle(const world& w, const recipe_regist
 /// treasury short of the price "pays what it holds and the shortfall is
 /// reported, never minted". Ben's ruling narrows what it holds: a founding
 /// leaves the settle and A YEAR of the state bill in the chest, counted from
-/// the opening (Ben, 2026-10-19: twelve settle ticks plus four,
+/// the opening (Ben, 2026-10-19: the settle plus a year,
 /// `k_state_founding_reserve_ticks`), so the foundings may not take the
-/// treasury below sixteen times the first tick's state bill
+/// treasury below 48 times the first tick's state bill
 /// (`state_first_tick_bill`) — its hubs among it, which is why this runs after
 /// the Logistic Point seeding, once every state building stands. Where they
 /// did, the foundings' payments are reduced — the port's (paid last) first,
@@ -246,7 +274,7 @@ std::vector<entity_id> state_gate_would_idle(const world& w, const recipe_regist
 /// (NATION_GENERATION.md § Pass 7, Ben 2026-10-19): the settle the finish runs
 /// before the player's first tick (`k_campaign_settle_ticks`, campaign_settle.hpp
 /// -- read from there, never a second literal) plus a year, four quarterly
-/// ticks of the state bill. Twelve plus four: sixteen ticks.
+/// ticks of the state bill. Under the monthly tick (BL-1642): 36 + 12 = 48 ticks.
 inline constexpr int k_state_founding_year_ticks     = k_econ_ticks_per_year; // a year: 12 monthly ticks (BL-1642; was 4 quarters)
 inline constexpr int k_state_founding_reserve_ticks  = k_campaign_settle_ticks + k_state_founding_year_ticks;
 
@@ -268,7 +296,7 @@ void print_state_reserve(const state_reserve_report& r);
 /// foundings' reserve and the stacked hubs, a nation whose chest is still short of
 /// `k_state_founding_reserve_ticks` (16) ticks of its RUNNING BILL - its garrison's
 /// wage (the credit half of every unit's upkeep) plus its state bill
-/// (`state_first_tick_bill`) - opens with only what that chest can run for 16 ticks:
+/// (`state_first_tick_bill`) - opens with only what that chest can run for 48 ticks:
 /// a tick's allowance of chest / 16 less the garrison's wage, spent in this order:
 ///   1. the CAPITAL'S SOURCE (every Logistic Point source on the capital tile) stands
 ///      first, whatever it costs - so no capital starts dark;
@@ -283,7 +311,7 @@ void print_state_reserve(const state_reserve_report& r);
 /// dropped. Ascending nation id; deterministic.
 struct opening_state_cut_report
 {
-    int   nations_short = 0;  ///< nations under 16 ticks of their running bill
+    int   nations_short = 0;  ///< nations under 48 ticks of their running bill
     int   nations_cut   = 0;  ///< of them, a building left unbuilt
     int   unbuilt       = 0;  ///< state buildings left unbuilt
     int   unbuilt_nodes = 0;  ///< of them, network nodes (hubs, stations, ports)
@@ -292,7 +320,7 @@ struct opening_state_cut_report
     int   musters_dropped   = 0; ///< opening musters queued at a cut base
     float refunded      = 0.0f; ///< credits cut sites refunded (their paid flat cost)
     int   minted        = 0;    ///< nations whose treasury rose by more than the refunds (0 by construction)
-    int   still_short   = 0;    ///< nations still under 16 ticks of their kept bill with something kept (0 by construction)
+    int   still_short   = 0;    ///< nations still under 48 ticks of their kept bill with something kept (0 by construction)
     float bill_cut      = 0.0f; ///< their summed bounds: the running bill removed, a tick
     std::map<entity_id, int> per_nation; ///< nation -> buildings left unbuilt
     /// One military base the cut removed: whose, which, and where it stood. A record

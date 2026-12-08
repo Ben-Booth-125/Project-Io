@@ -283,10 +283,13 @@ opened it closes it; so do its return control, Escape and the ledger's close.
 **Every stat a land unit fights with, in one grid.** It answers "what is this unit, in numbers?"
 and is the one grid the unit card and the designer share, so the two cannot disagree.
 
-- **Cells.** HP, readiness, morale; food, ammunition, equipment (the carried stocks); soft attack,
-  hard attack, defence, breakthrough, hardness; recon, stealth; speed.
+- **Cells.** HP, readiness, morale; food, ammunition, equipment and, for a fuelled vehicle, fuel
+  (the carried stocks); soft attack, hard attack, defence, breakthrough, hardness; recon, stealth;
+  speed.
 - **Layout (Ben, 2026-10-30): labelled bands, at most three cells a row.** Four bands, each named
-  at its left: **Condition** (HP, readiness, morale), **Supply** (food, ammunition, equipment),
+  at its left: **Condition** (HP, readiness, morale), **Supply** (food, ammunition, equipment,
+  and fuel for a unit that carries it — a fourth cell on a second row; none for one that carries
+  none),
   **Combat** (soft attack, hard attack, defence, breakthrough, hardness) and **Field** (recon,
   stealth, speed). A band holds at most three cells a row, so Combat wraps to two rows. A cell is
   the stat's **icon on the left and its value on the right** (glyphs in `../ICONS.md`); the stored
@@ -303,7 +306,7 @@ and is the one grid the unit card and the designer share, so the two cannot disa
 - **A rival's unit (Ben, 2026-10-29)** shows nothing until it is **seen**: in a battle with one of
   the player's units, revealed by recon, or **sighted** — one of the player's units stands on a
   tile beside it, the six hexes a march crosses (Ben, 2026-11-27). Seen, it shows its design stats
-  and its **condition** — HP, readiness and morale (Ben, 2026-11-27). Its three stocks stay hidden
+  and its **condition** — HP, readiness and morale (Ben, 2026-11-27). Its stocks stay hidden
   (BL-068); unseen, every cell reads "—".
 - **What the cells read (reading, BL-1454).** HP is the unit's men, its bar men over establishment;
   readiness, morale and the three stocks are percentages of full, each barred. Combat and recon
@@ -312,7 +315,12 @@ and is the one grid the unit card and the designer share, so the two cannot disa
   unscaled numbers for the same class. Hardness is a percentage. Speed is the class's **days to
   cross one plains tile** (`march_days_per_tile`), so fewer is faster; it carries no delta. The
   stored stats' bars use the counter's colours for HP and readiness, the card's blue for morale,
-  and one colour per stock (`palette::unit_food`, `unit_ammo`, `unit_equipment`).
+  and one colour per stock (`palette::unit_food`, `unit_ammo`, `unit_equipment`, `unit_fuel`).
+- **The bought share and the empty tank (BL-1679, fuel on the stat grid).** Each stock's hover
+  names its **bought share** — the share of its goods the shelf sold last month, a group's mean
+  (`../../military/MILITARY.md` § Carried supplies); a cell is too narrow for a second figure. A
+  fuel cell at none says the tank is empty and the unit cannot march until fuel arrives, and a
+  march refused for it says so on the status line.
 - **Seen, as read today (reading, BL-1454).** A rival's unit is seen while it stands in a live
   battle opposite one of the player's units, or while the last air day revealed it to the player's
   nation (`world::air_revealed` — the player's air superiority or a recon wing over its province;

@@ -3,6 +3,7 @@
 #include "embargo.hpp" // BL-1418: the embargo refuses at the tariff border and at dispatch
 #include "law.hpp" // the import tariff at arrival: any_import_tariff_enacted / nation_tariff_rate
 #include "logistics.hpp"
+#include "lp_bill.hpp"        // BL-1843: a trade pays the Logistic Point bill
 #include "market_clearing.hpp" // processor_reservation (BL-995)
 #include "nation_tech.hpp"     // nation_scalar: logistics_cost (BL-1274)
 #include "orbital_system.hpp"
@@ -1127,7 +1128,7 @@ logistics_nodes collect_logistics_nodes(const world& w)
 convoy_leg price_trade_leg(world& w, const recipe_registry& reg,
                            const logistics_nodes& nodes, entity_id corp_id,
                            entity_id src_market, entity_id dest_market_id,
-                           std::size_t ri, float qty)
+                           std::size_t ri, float qty, lp_route_cache* lp_cache)
 {
     convoy_leg leg;
 
@@ -1191,6 +1192,28 @@ convoy_leg price_trade_leg(world& w, const recipe_registry& reg,
         const float nav = space_navigation_factor(w, home, src_body);
         leg = market_leg_with_haul(w, reg, nodes, lane_party(w, corp_id), src_market, dest_market_id,
                                    qty, [&](float haul) { return nation_haul(haul) * nav; });
+        if (!leg.viable)
+            return leg;
+        // BL-1843: THE COST IS THE BILL. The route above stands for the convoy (can it run,
+        // how long, by which ports); what the trader pays is the Logistic Point bill on the
+        // centre-to-centre route, hostile hubs refused for the trader's nation.
+        // BL-1843 fix round: no cache handed in - the tick's SHARED cache (`lp_tick_routes`),
+        // so the AI's trade pricing reuses the fields the economy pass already built.
+        std::shared_ptr<lp_route_cache> shared;
+        if (lp_cache == nullptr)
+            shared = lp_tick_routes(w, &reg);
+        lp_route_cache& lc = (lp_cache != nullptr) ? *lp_cache : *shared;
+        lp_route_cache_prepare(w, &reg, lc);
+        const lp_haul_quote q = lp_quote_trade(w, lc, home, src_market, dest_market_id);
+        if (!q.reachable)
+            return convoy_leg{};
+        const float weight    = qty * lp_haul_weight(static_cast<resource_type>(ri));
+        const float handling  = weight * (lp_bill_loading + lp_bill_rate * q.transfer);
+        const float transport = weight * lp_bill_rate * q.transport;
+        const float bill      = handling + nation_haul(transport) * nav;
+        if (!std::isfinite(bill) || bill < 0.0f)
+            return convoy_leg{};
+        leg.cost = bill;
         return leg;
     }
 
@@ -1256,10 +1279,26 @@ convoy_leg price_trade_leg(world& w, const recipe_registry& reg,
 
 convoy_leg price_market_leg(world& w, const recipe_registry& reg,
                             const logistics_nodes& nodes, entity_id src_market,
-                            entity_id dest_market, float qty, entity_id party)
+                            entity_id dest_market, float qty, entity_id party,
+                            lp_route_cache* lp_cache)
 {
-    return market_leg_with_haul(w, reg, nodes, party, src_market, dest_market, qty,
-                                [](float c) { return c; });
+    convoy_leg leg = market_leg_with_haul(w, reg, nodes, party, src_market, dest_market, qty,
+                                          [](float c) { return c; });
+    if (!leg.viable)
+        return leg;
+    // BL-1843: THE COST IS THE BILL, per unit of haul weight (the caller weighs the good).
+    // No cache handed in: the tick's shared one (BL-1843 fix round, `lp_tick_routes`).
+    std::shared_ptr<lp_route_cache> shared;
+    if (lp_cache == nullptr)
+        shared = lp_tick_routes(w, &reg);
+    lp_route_cache& lc = (lp_cache != nullptr) ? *lp_cache : *shared;
+    lp_route_cache_prepare(w, &reg, lc);
+    const lp_haul_quote q = lp_quote_trade(w, lc, party, src_market, dest_market);
+    const float cost = qty * q.per_weight;
+    if (!q.reachable || !std::isfinite(cost) || cost < 0.0f)
+        return convoy_leg{};
+    leg.cost = cost;
+    return leg;
 }
 
 bool front_closes_lane(world& w, const recipe_registry& reg, const logistics_nodes& nodes,
@@ -1399,33 +1438,13 @@ bool commit_trade_shipment(world& w, const recipe_registry& reg, economy_report&
     if (!(send > 0.0f))
         return false;
 
-    // BL-1361 (LOGISTICS.md § How a tile's points get to it, "A shipment draws points
-    // again", Ben 2026-10-16): THE DRAW IS CARGO QUANTITY, NOT DISTANCE - one point a
-    // unit, at the anchor the shipment leaves (the source market's centre), from what
-    // the march and production left in that ground's nation's pool. Trade points are
-    // the OWNER's capacity, Logistic Points the PLACE's; a shipment passes both. A
-    // trade is a standing route with nobody to tell, so the cap TRIMS the cargo to what
-    // the anchor admits rather than refusing it whole. Space legs have no tile path and
-    // stay outside it, as they were under the retired cap. A report nobody resolved
-    // (a fixture calling this directly) is resolved here first - a cache of this
-    // tick's pool, not a change to the world.
+    // BL-1843 (LOGISTICS.md § Logistic Points, Ben 2026-12-06): Logistic Points are a cost,
+    // not a capacity - nothing is rationed. The cap that trimmed a cargo to its anchor's pot
+    // retired with the pool; a land or sea leg's `cost` IS the Logistic Point bill
+    // (price_trade_leg), paid below as the haul, and a trader that cannot pay it ships
+    // nothing (the solvency gate). `out_refused_no_lp` is never set any more.
     (void)src_body;
-    // BL-1549 (Ben, 2026-11-07): a unit costs its authored base value over the value a
-    // point carries; a world authoring no figure keeps one point a unit.
-    const float lp_value    = reg.trade().lp_value_per_point;
-    const float lp_per_unit = (lp_value > 0.0f && src.base_price[ri] > 0.0f) ? src.base_price[ri] / lp_value : 1.0f;
-    if (leg.mode != convoy_mode::space)
-    {
-        if (!report.logistic_points.resolved)
-            report.logistic_points = resolve_logistic_points(w);
-        send = lp_trade_admit(w, report.logistic_points, corp_id, src_market, send, lp_per_unit);
-        if (!(send > 0.0f))
-        {
-            if (out_refused_no_lp)
-                *out_refused_no_lp = true;
-            return false;
-        }
-    }
+    (void)out_refused_no_lp;
 
     // Cost is linear in quantity (rate x distance x qty, handling x qty), so a
     // trimmed cargo pays its share of the priced leg and no more.
@@ -1439,9 +1458,6 @@ bool commit_trade_shipment(world& w, const recipe_registry& reg, economy_report&
     if (!(*purse - already >= haul + purchase))
         return false;
 
-    // Granted: the anchor's points are drawn (LP is the CAP, not a second PRICE).
-    if (leg.mode != convoy_mode::space)
-        lp_trade_draw(w, report.logistic_points, corp_id, src_market, send, lp_per_unit);
 
 
     // The purchase: off the shelf now, billed at the posted price by the clear
