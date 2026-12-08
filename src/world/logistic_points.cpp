@@ -482,7 +482,7 @@ const std::set<entity_id>& memo_chain(world& w, lp_reach_memo& memo, entity_id n
                                       entity_id body, entity_id centre);
 } // namespace
 
-lp_tick resolve_logistic_points(world& w, const std::vector<lp_supply_claim>& supplies)
+lp_tick resolve_logistic_points(world& w)
 {
     lp_tick out;
     resolver_input in;
@@ -529,87 +529,11 @@ lp_tick resolve_logistic_points(world& w, const std::vector<lp_supply_claim>& su
     for (auto& [nid, r] : rows)
         r.pool = r.made[0] + r.made[1] + r.made[2];
 
-    // 1b. A UNIT'S SUPPLY CLAIMS FIRST (BL-1445; LOGISTICS.md § How a tile's points get
-    // to it, "A unit's supply draws on the pool, and claims first", NR-917 kept). The
-    // requests arrive in ascending unit id. Each is PAID AT THE CLOSEST ROAD (BL-1456):
-    // the unit's own tile when its network reaches it, else the nearest tile it reaches
-    // within 8 steps over crossable land (`unit_supply_draw_tile`), and routed there
-    // against its own nation's sources, exactly as a building's request is (step 2
-    // below): its claim is need x cover, served while the pool lasts - so what
-    // production claims against below is `pool - supply_granted`, not `pool`. A unit
-    // with no nation, or more than 8 tiles from any tile its network reaches, is
-    // granted nothing; a request of zero is fully granted (share 1000).
-    for (const lp_supply_claim& c : supplies)
-    {
-        lp_supply_row sr;
-        sr.unit   = c.unit;
-        sr.nation = c.nation;
-        sr.tile   = c.tile;
-        sr.need   = c.need;
-        if (c.need > 0.0f)
-        {
-            sr.share_permille = 0;
-            const auto tit = w.tiles.find(c.tile);
-            if (c.nation != null_entity && tit != w.tiles.end())
-            {
-                // The row is created if this nation has none yet: a nation with no
-                // sources still ASKED, and `supply_claim` is the ledger of what was
-                // asked. Its pool is 0, so the claim is granted nothing and production
-                // sees exactly what it saw before.
-                lp_nation_row& r = rows[c.nation];
-                r.nation = c.nation;
-                r.supply_claim += c.need;
-                // BL-1456 (Ben, 2026-10-29; LOGISTICS.md § A unit draws off the road):
-                // PAID AT THE CLOSEST ROAD. The unit's own tile when its network reaches
-                // it; else the nearest tile it reaches within 8 steps over crossable
-                // land, ties to the lowest id; else nothing - past its roads, unfed. The
-                // request stays the quantity of its supplies, charged at that tile's cover.
-                sr.paid_tile = unit_supply_draw_tile(w, memo, c.nation, c.tile,
-                                                     lp_offroad_draw_steps, &sr.draw_steps);
-                sr.cover = sr.paid_tile == null_entity
-                    ? 0.0f
-                    : lp_route_to(w, memo, c.nation, w.tiles.at(sr.paid_tile).body, sr.paid_tile).cover;
-                const float claim = c.need * std::clamp(sr.cover, 0.0f, 1.0f);
-                // `supply_granted` IS the running total, so what is left is the pool
-                // minus it - no second accumulator to keep in step with it.
-                const float left = std::max(0.0f, r.pool - r.supply_granted);
-                sr.granted = std::min(claim, left);
-                r.supply_granted += sr.granted;
-                // Integer per-mille, truncated - with ONE relative tolerance
-                // (`k_share_eps`, 1e-5 of the request), so float noise never costs a
-                // per-mille: a quotient a hair under an exact per-mille (1.2 / 2.0 =
-                // 0.59999996) reads as that per-mille, and a grant a hair under the
-                // whole request (a summed cover of 0.9999999) reads as 1000, not 999
-                // for ever.
-                constexpr float k_share_eps = 1e-5f;
-                const float ratio = std::clamp(sr.granted / c.need, 0.0f, 1.0f);
-                sr.share_permille = ratio >= 1.0f - k_share_eps
-                    ? 1000
-                    : std::min(1000, static_cast<int>(std::floor((ratio + k_share_eps) * 1000.0f)));
-                // BL-1463 (MILITARY.md § Recruits): the refill is granted in WHOLE
-                // recruits at this share. The share's grant of the recruits' part is
-                // trimmed to what the delivered recruits cost, so no point is drawn for
-                // a fraction of a recruit nobody receives (a share of 990 on one missing
-                // man delivers none and pays none). The supplies' part is untouched.
-                if (c.recruits > 0)
-                    sr.recruits_delivered = static_cast<int>(
-                        static_cast<int64_t>(c.recruits) * sr.share_permille / 1000);
-                if (c.recruits > 0 && c.lp_per_recruit > 0.0f)
-                {
-                    const float recruit_need = static_cast<float>(c.recruits) * c.lp_per_recruit;
-                    const float granted_part = sr.granted * std::clamp(recruit_need / c.need, 0.0f, 1.0f);
-                    const float paid_part    = static_cast<float>(sr.recruits_delivered) * c.lp_per_recruit;
-                    const float excess       = std::max(0.0f, granted_part - paid_part);
-                    sr.granted       = std::max(0.0f, sr.granted - excess);
-                    r.supply_granted = std::max(0.0f, r.supply_granted - excess);
-                }
-            }
-        }
-        else
-            sr.recruits_delivered = std::max(0, c.recruits); // a request of zero is granted whole
-        out.supplies.push_back(sr);
-        out.supply_share[sr.unit] = sr.share_permille;
-    }
+    // 1b. RETIRED (BL-1843, LP cost model; LOGISTICS.md § A unit pays its haul from the
+    // nearest road): a unit's supply no longer claims on the pool. It pays a BILL in
+    // credits (`bill_unit_supplies`, economy_system.hpp), so `supply_claim` and
+    // `supply_granted` stay 0 here and `supplies` / `supply_share` empty; the bill pass
+    // fills them after this resolve.
 
     // 2. Consumers: need, coverage (ROUTED, BL-1356), class. The memo is step 1's.
     // Each row's place in the queue: inside the falloff first, then by its nearest
@@ -1114,10 +1038,33 @@ entity_id unit_supply_draw_tile(world& w, lp_reach_memo& memo, entity_id nation,
     const auto here = w.tiles.find(unit_tile);
     if (nation == null_entity || here == w.tiles.end())
         return null_entity;
-    const entity_id body = here->second.body;
+    // BL-1843 (LOGISTICS.md § A unit pays its haul from the nearest road): "on the
+    // network" is a ROAD TILE OF THE NATION'S NETWORK (`lp_unit_road_tile`) - no longer
+    // the pool's routed reach. The memo is unread; kept for the callers' signature.
+    (void)memo;
     return unit_supply_draw_tile(
-        w, [&](entity_id t) { return lp_route_to(w, memo, nation, body, t).reached; },
+        w, [&](entity_id t) { return lp_unit_road_tile(w, nation, t); },
         unit_tile, max_steps, steps_out);
+}
+
+bool lp_unit_road_tile(world& w, entity_id nation, entity_id tile)
+{
+    if (nation == null_entity)
+        return false;
+    const auto it = w.tiles.find(tile);
+    if (it == w.tiles.end())
+        return false;
+    // Occupied ground is the occupier's road (Ben, 2026-11-28): the controller IS the
+    // occupier for the war (`tile_to_nation`, world.hpp).
+    if (w.tile_controller(tile) != nation)
+        return false;
+    if (tile_has_road(it->second))
+        return true;
+    // A PORT IS A NODE OF THE NETWORK (LOGISTICS.md § A unit pays its haul: "an army that
+    // has landed must take a port; a port it occupies serves it as its own"): a standing,
+    // open port the nation holds serves as its road, the haul reaching it by sea.
+    const std::vector<entity_id>& ports = body_active_port_tiles(w, it->second.body);
+    return std::find(ports.begin(), ports.end(), tile) != ports.end();
 }
 
 std::unordered_set<entity_id> lp_reached_tiles(world& w, lp_reach_memo& memo, entity_id nation,

@@ -1054,7 +1054,7 @@ bool march_glide_point(const world& w, const recipe_registry& reg, const unit_co
 /// MOVEMENT TAKES NO LOGISTIC POINTS (Ben, 2026-10-28; MILITARY.md § Marching): a march
 /// is paid in days, never in points or a per-hop price, so an order given mid-quarter
 /// moves at once. What a unit costs the network is its supply, drawn once a quarter at
-/// the closest road of its network within 8 tiles (`collect_supply_claims`; LOGISTICS.md § A unit draws
+/// the nearest road of its network within 6 tiles (`bill_unit_supplies`; LOGISTICS.md § A unit pays its haul
 /// off the road).
 ///
 /// A march that reaches a tile a hostile nation's units hold registers an ATTACK on
@@ -1074,26 +1074,42 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
 /// 0 for a unit with no men. What its Logistic Point request asks.
 float unit_supply_need(const unit_component& u, const unit_upkeep_params& up);
 
-/// BL-1445: every unit's supply request for the quarter, in ASCENDING UNIT ID - its
-/// supplies' quantity (`unit_supply_need`), from the tile it stands on, from its own
-/// nation's pool. Handed to `resolve_logistic_points`, which pays each at the closest
-/// road of the unit's network within 8 tiles (`unit_supply_draw_tile`, BL-1456) and
-/// serves it ahead of every producer (NR-917).
+/// BL-1843: the HAUL WEIGHT of a unit's supplies - `unit_supply_need`'s goods, each at
+/// its `lp_haul_weight` (lp_bill.hpp). The bill's base, recruits aside.
+float unit_supply_weight(const unit_component& u, const unit_upkeep_params& up);
+
+/// BL-1445 / BL-1843: every unit's supplies this tick, in ASCENDING UNIT ID - the quantity
+/// (`unit_supply_need`) and its haul weight (`unit_supply_weight`), from the tile it stands
+/// on, for its own nation's treasury to pay (`bill_unit_supplies`).
 ///
-/// BL-1463 (MILITARY.md § Recruits): a unit refilling from its pool this quarter asks,
-/// beside its supplies, its planned recruits x `lp_per_recruit` - paid at the same road,
-/// at the same share. The form without @p plan computes the quarter's plan itself
-/// (`plan_recruit_refills`), so every caller sees the same request the step makes.
+/// BL-1463 (MILITARY.md § Recruits): a unit refilling this tick adds its planned recruits,
+/// each with his kit, to the quantity and the weight - billed on the same haul, at the same
+/// share. The form without @p plan computes the plan itself (`plan_recruit_refills`), so
+/// every caller sees the claims the step makes.
 std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_registry& reg);
 std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_registry& reg,
                                                    const std::vector<recruit_refill>& plan,
                                                    const std::vector<wing_refill>& wing_plan = {});
 
-/// BL-1445: the credit price of the quarter's supply draws - `active_lp_credit_per_
-/// unit_distance` x each unit's granted points, charged to its nation (capped at its
-/// uncommitted treasury), in the resolver's serving order (LOGISTICS.md § The cap/price
-/// split: an army in the field is priced in credits by active LP).
-void charge_supply_draws(world& w, const recipe_registry& reg, const lp_tick& lp);
+struct lp_route_cache;
+
+/// BL-1843 (LP cost model; LOGISTICS.md § A unit pays its haul from the nearest road, Ben
+/// 2026-12-06): THE SUPPLY BILL, replacing the pool's supply share (`resolve_logistic_points`'
+/// step 1b and `charge_supply_draws`, both retired). Each claim, ascending, is quoted by
+/// `lp_quote_unit` (lp_bill.hpp: its market centre by road to the nearest road of its
+/// nation's network within 6 tiles, then off-road to the unit) and billed weight x
+/// per_weight credits, paid by its nation's purse up to its uncommitted room. Fills
+/// @p out's `supplies` (need = the bill, granted = paid, cover 1 with a route, the road
+/// tile and its steps), `supply_share` (paid / billed per-mille: an unpaid bill is a
+/// shortage; 0 past its roads) and each nation row's `supply_claim` / `supply_granted`
+/// (credits). @p charge false reads the purse without moving it (a preview). Deterministic.
+void bill_unit_supplies(world& w, const recipe_registry& reg, const std::vector<lp_supply_claim>& claims,
+                        lp_route_cache& routes, lp_tick& out, bool charge);
+
+/// The one-call form for a reader with no tick in hand (the handoff, a harness):
+/// `resolve_logistic_points` then `bill_unit_supplies` on a fresh cache.
+lp_tick preview_supply_bills(world& w, const recipe_registry& reg, const std::vector<lp_supply_claim>& claims,
+                             bool charge = false);
 
 /// What one day of the military pass did.
 struct military_day_result

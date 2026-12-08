@@ -235,8 +235,7 @@ struct supply_tick_result
 supply_tick_result supply_tick(world& w, const recipe_registry& reg)
 {
     supply_tick_result out;
-    out.lp    = resolve_logistic_points(w, collect_supply_claims(w, reg));
-    charge_supply_draws(w, reg, out.lp);
+    out.lp    = preview_supply_bills(w, reg, collect_supply_claims(w, reg), /*charge=*/true); // BL-1843: the bill, charged
     out.march = run_unit_march(w, reg, /*day_tick=*/1);
     return out;
 }
@@ -386,7 +385,7 @@ void l3_short_pool_grants_a_share()
         h.buildings.at(hh).supply_factor_permille = 10; // 1.2 points
         const entity_id hu = add_unit(h, hn, tile_at(h, hb, 0), /*count=*/100);
         const recipe_registry hr = make_registry(1.0f, 0.0f, /*food=*/0.012f);
-        const lp_tick ht = resolve_logistic_points(h, collect_supply_claims(h, hr));
+        const lp_tick ht = preview_supply_bills(h, hr, collect_supply_claims(h, hr));
         const lp_supply_row* hs = supply_row(ht, hu);
         std::printf("        hair: need %.9f, granted %.9f, share %d\n",
                     hs ? hs->need : -1.0f, hs ? hs->granted : -1.0f, share_of(ht, hu));
@@ -475,7 +474,7 @@ void l4_whose_pool()
         add_hub(w, tile_at(w, body, 0));
         const entity_id unit = add_unit(w, /*corp=*/null_entity, tile_at(w, body, 0));
         const recipe_registry reg = make_registry(1.0f, 0.1f);
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         check(share_of(t, unit) == 0, "a unit belonging to nobody has no pool to draw");
         check(t.nations.empty() || approx(t.nations.front().supply_granted, 0.0f),
               "and draws no one else's points");
@@ -488,7 +487,7 @@ void l4_whose_pool()
         const entity_id nation = add_nation(w, body, 0, 7); // no source at all
         const entity_id unit   = add_unit(w, nation, tile_at(w, body, 3));
         const recipe_registry reg = make_registry(1.0f, 0.1f, /*food=*/0.0f);
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         check(share_of(t, unit) == 1000, "a unit whose supplies need nothing has share 1000, even unreached");
     }
 }
@@ -511,7 +510,7 @@ void l5_contention_order()
         const entity_id lo = add_unit(w, nation, tile_at(w, body, 0), 100);
         const entity_id hi = add_unit(w, nation, tile_at(w, body, 0), 100);
         const recipe_registry reg = make_registry(/*march_pts=*/2.0f, /*credit=*/0.0f, 0.01f);
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         *out_low  = share_of(t, lo);
         *out_high = share_of(t, hi);
         const lp_nation_row* r = nation_row(t, nation);
@@ -1234,14 +1233,11 @@ void l9_shipment_draws()
         const entity_id corp = add_corp(w, "Trader", 100000.0f, nation);
         add_hub(w, tile_at(w, body, 10));
         add_consumer(w, tile_at(w, body, 10), corp, 5.0f, 100.0f); // need 50
-        lp_supply_claim sc;
-        sc.unit   = w.create_entity();
-        sc.nation = nation;
-        sc.tile   = tile_at(w, body, 10); // the hub's tile: full cover
-        sc.need   = 50.0f;
-        const lp_tick t = resolve_logistic_points(w, {sc});
-        check(approx(lp_trade_admit(w, t, corp, m, 100.0f), pool - 50.0f - 50.0f, 1e-3f),
-              "a unit's supply claims first, production next, and a shipment draws what both left (20)");
+        // BL-1843 (LP cost model): a unit's supply no longer claims on the pool - it pays a
+        // bill (`bill_unit_supplies`) - so production alone draws it here (row rewritten).
+        const lp_tick t = resolve_logistic_points(w);
+        check(approx(lp_trade_admit(w, t, corp, m, 100.0f), pool - 50.0f, 1e-3f),
+              "production draws the pool and a shipment draws what it left (70); no unit claims on it (BL-1843)");
     }
 
     // Through the one place a shipment is committed: trimmed, drawn, then refused with
@@ -1576,7 +1572,7 @@ void l11_offroad_draw()
         lay_row_road(w, body, 4, 10);
         const entity_id on_hub  = add_unit(w, nation, tile_at(w, body, 4));
         const entity_id on_road = add_unit(w, nation, tile_at(w, body, 10));
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         const lp_supply_row* a = supply_row(t, on_hub);
         const lp_supply_row* b = supply_row(t, on_road);
         check(a && a->paid_tile == a->tile && a->draw_steps == 0 && share_of(t, on_hub) == 1000,
@@ -1605,7 +1601,7 @@ void l11_offroad_draw()
         lay_row_road(w, body, 16, 22);
         const entity_id tie  = add_unit(w, nation, tile_at(w, body, 13));
         const entity_id near = add_unit(w, nation, tile_at(w, body, 14));
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         const lp_supply_row* a = supply_row(t, tie);
         const lp_supply_row* b = supply_row(t, near);
         std::printf("        tie: paid col %d at %d steps, cover %.3f, share %d; near: paid col %d at %d steps\n",
@@ -1629,7 +1625,7 @@ void l11_offroad_draw()
         lay_row_road(w, body, 0, 2);
         const entity_id eight = add_unit(w, nation, tile_at(w, body, 10));
         const entity_id nine  = add_unit(w, nation, tile_at(w, body, 11));
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         const lp_supply_row* a = supply_row(t, eight);
         const lp_supply_row* b = supply_row(t, nine);
         std::printf("        8 off: paid col %d, share %d; 9 off: paid %s, cover %.3f, share %d\n",
@@ -1665,7 +1661,7 @@ void l11_offroad_draw()
         lay_row_road(w, body, 22, 28);
         const entity_id ua = add_unit(w, a_n, tile_at(w, body, 19));
         const entity_id ub = add_unit(w, b_n, tile_at(w, body, 18));
-        const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         const lp_supply_row* a = supply_row(t, ua);
         const lp_supply_row* b = supply_row(t, ub);
         check(a && a->paid_tile == null_entity && share_of(t, ua) == 0,
@@ -1689,7 +1685,7 @@ void l11_offroad_draw()
                 for (int c = 5; c <= 6; ++c)
                     w.tiles.at(tile_at(w, body, c)).substrate = terrain_substrate::coast;
             const entity_id u = add_unit(w, nation, tile_at(w, body, 8));
-            const lp_tick t = resolve_logistic_points(w, collect_supply_claims(w, reg));
+            const lp_tick t = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
             const lp_supply_row* s = supply_row(t, u);
             return s ? column_of(w, s->paid_tile) : -2;
         };
@@ -1715,7 +1711,7 @@ void l11_offroad_draw()
             lay_row_road(w, body, 24, 30);
             for (int c : {4, 7, 13, 18, 19, 21, 27, 35})
                 add_unit(w, c < 20 ? a_n : b_n, tile_at(w, body, c), 100);
-            return resolve_logistic_points(w, collect_supply_claims(w, r)).supplies;
+            return preview_supply_bills(w, r, collect_supply_claims(w, r)).supplies;
         };
         const std::vector<lp_supply_row> x = run(), y = run();
         bool same = x.size() == y.size() && !x.empty();

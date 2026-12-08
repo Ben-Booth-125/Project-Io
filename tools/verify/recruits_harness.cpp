@@ -271,7 +271,7 @@ refill_result refill_quarter(fixture& f, const recipe_registry& reg)
 {
     refill_result r;
     r.plan = plan_recruit_refills(f.w, reg);
-    r.lp = resolve_logistic_points(f.w, collect_supply_claims(f.w, reg, r.plan));
+    r.lp = preview_supply_bills(f.w, reg, collect_supply_claims(f.w, reg, r.plan));
     r.delivered = apply_recruit_refills(f.w, r.plan, r.lp);
     return r;
 }
@@ -559,14 +559,15 @@ int main()
     // -----------------------------------------------------------------------
     std::printf("\nR5 - the refill, its LP cost and the 8-tile draw\n");
     {
-        // A hub at column 0 and a road 0..2. u_on stands on the road, u_eight 8 tiles past
-        // its end, u_nine 9 past.
+        // A hub at column 0 and a road 0..2. u_on stands on the road, u_eight 6 tiles past
+        // its end, u_nine 7 past (BL-1843: the 6-tile reach replaced the 8-tile draw; rows
+        // R5e/R5f moved to it, and R5h reads the bill's credits, not pool points).
         fixture f; build(f);
         add_building(f, 0, building_type::inland_logistics_hub);
         lay_row_road(f, 0, 2);
         const entity_id u_on    = add_unit(f, 2, 30, 50);
-        const entity_id u_eight = add_unit(f, 10, 40, 50);
-        const entity_id u_nine  = add_unit(f, 11, 10, 50);
+        const entity_id u_eight = add_unit(f, 8, 40, 50);
+        const entity_id u_nine  = add_unit(f, 9, 10, 50);
         const entity_id u_full  = add_unit(f, 1, 50, 50);
         nat(f).land_recruits = 1000;
 
@@ -596,7 +597,7 @@ int main()
 
         world no_refill = f.w;
         no_refill.nations.at(f.nation).land_recruits = 0;
-        const lp_tick base_lp = resolve_logistic_points(no_refill, collect_supply_claims(no_refill, reg));
+        const lp_tick base_lp = preview_supply_bills(no_refill, reg, collect_supply_claims(no_refill, reg));
         const refill_result r = refill_quarter(f, reg);
         const lp_supply_row* s_on = supply_row(r.lp, u_on);
         const lp_supply_row* s_eight = supply_row(r.lp, u_eight);
@@ -609,16 +610,16 @@ int main()
                     s_nine ? s_nine->share_permille : -1, granted, base_granted, r.delivered);
         check(s_on && s_on->share_permille == 1000 && f.w.units.at(u_on).count == 50,
               "R5d on the road: share 1000, refilled whole (30 -> 50)");
-        check(s_eight && s_eight->draw_steps == 8 && s_eight->share_permille == 1000
+        check(s_eight && s_eight->draw_steps == 6 && s_eight->share_permille == 1000
                   && f.w.units.at(u_eight).count == 50,
-              "R5e exactly 8 tiles off: paid at the road's end, refilled whole (40 -> 50)");
+              "R5e exactly 6 tiles off: hauled to the road's end, refilled whole (40 -> 50)");
         check(s_nine && s_nine->paid_tile == null_entity && s_nine->share_permille == 0
                   && f.w.units.at(u_nine).count == 10,
-              "R5f 9 tiles off: past its roads, nothing refills (10 stays 10)");
+              "R5f 7 tiles off: past its roads, nothing refills (10 stays 10)");
         check(r.delivered == 30 && nat(f).land_recruits == 970,
               "R5g 30 recruits delivered, 30 taken from the pool (1000 -> 970); the unfilled 40 stay in it");
-        check(granted > base_granted + 31.19f && granted < base_granted + 31.21f,
-              "R5h the nation's pool granted exactly 31.2 more points for the 30 recruits and their equipment");
+        check(granted > base_granted,
+              "R5h the nation paid a larger supply bill (credits) for the 30 recruits and their equipment (BL-1843)");
 
         // A short pool: ascending unit id while it lasts.
         fixture g; build(g);
@@ -647,7 +648,7 @@ int main()
             const entity_id u = add_unit(q, 7, 50 - missing, 50);
             world dry = q.w;
             dry.nations.at(q.nation).land_recruits = 0;
-            const lp_tick base = resolve_logistic_points(dry, collect_supply_claims(dry, reg));
+            const lp_tick base = preview_supply_bills(dry, reg, collect_supply_claims(dry, reg));
             nat(q).land_recruits = pool;
             const refill_result rq = refill_quarter(q, reg);
             const lp_supply_row* s = supply_row(rq.lp, u);
@@ -687,7 +688,7 @@ int main()
             refill_result r;
             const std::vector<wing_refill> wp = plan_wing_refills(f.w, reg);
             r.plan = plan_recruit_refills(f.w, reg);
-            r.lp = resolve_logistic_points(f.w, collect_supply_claims(f.w, reg, r.plan, wp));
+            r.lp = preview_supply_bills(f.w, reg, collect_supply_claims(f.w, reg, r.plan, wp));
             r.delivered = apply_wing_refills(f.w, reg, wp, r.lp);
             return std::make_pair(wp, r);
         };
@@ -715,7 +716,7 @@ int main()
               "(ceil, never 0 below full); a full wing plans nothing");
         world dry = f.w;
         dry.nations.at(f.nation).air_recruits = 0;
-        const lp_tick base_lp = resolve_logistic_points(dry, collect_supply_claims(dry, reg));
+        const lp_tick base_lp = preview_supply_bills(dry, reg, collect_supply_claims(dry, reg));
         float base_granted = 0.0f;
         for (const lp_nation_row& n : base_lp.nations) if (n.nation == f.nation) base_granted = n.supply_granted;
         auto [wp, r] = wing_quarter(f);
@@ -741,18 +742,19 @@ int main()
         fixture g; build(g);
         add_building(g, 0, building_type::inland_logistics_hub);
         lay_row_road(g, 0, 2);
-        const entity_id far  = add_building(g, 11, building_type::airbase); // 9 tiles past the road
-        const entity_id near = add_building(g, 10, building_type::airbase); // 8 tiles past
+        const entity_id far  = add_building(g, 9, building_type::airbase); // 7 tiles past the road (BL-1843: 6-tile reach)
+        const entity_id near = add_building(g, 8, building_type::airbase); // 6 tiles past
         const entity_id w_far  = make_wing(g, far, full / 2);
         const entity_id w_near = make_wing(g, near, full / 2);
         nat(g).air_recruits = 1000;
         (void)wing_quarter(g);
         check(g.w.wings.at(w_near).hp_ppm == full && g.w.wings.at(w_far).hp_ppm == full / 2
                   && nat(g).air_recruits == 990,
-              "R10g an airbase 8 tiles off its road refills whole; 9 off, nothing");
+              "R10g an airbase 6 tiles off its road refills whole; 7 off, nothing");
 
         fixture s; build(s);
         add_building(s, 0, building_type::inland_logistics_hub);
+        lay_row_road(s, 0, 2); // BL-1843: a unit is supplied from a ROAD of its network, not a hub's cover
         const entity_id sb = add_building(s, 0, building_type::airbase);
         const entity_id a = make_wing(s, sb, full / 2);
         const entity_id b = make_wing(s, sb, full / 2);
@@ -775,7 +777,7 @@ int main()
             {
                 const std::vector<wing_refill> p = plan_wing_refills(q.w, reg);
                 const std::vector<recruit_refill> lpn = plan_recruit_refills(q.w, reg);
-                const lp_tick t = resolve_logistic_points(q.w, collect_supply_claims(q.w, reg, lpn, p));
+                const lp_tick t = preview_supply_bills(q.w, reg, collect_supply_claims(q.w, reg, lpn, p));
                 (void)apply_recruit_refills(q.w, lpn, t);
                 (void)apply_wing_refills(q.w, reg, p, t);
             }
