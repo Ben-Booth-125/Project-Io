@@ -4166,7 +4166,7 @@
      ],
      "requirement": "A construction building runs a production method, draws that method goods as upkeep every tick, and produces construction capacity that building projects consume.",
      "notes": "The channel measures 0.000 in the industrial band today because run_construction fires only while something is building.",
-     "evidence": "PENDING, verified 2026-09-01 and NOT met. The mechanism is coded — a Construction-group recipe runs on a processing_facility, draws its method's goods as ordinary recipe inputs each tick, and `capacity_per_build_tick` makes a live project consume the capacity. But the stated verification (the channel non-zero when nothing is actively building) is not demonstrable and two measurements run against it. (a) demand_census, ancient band: `construction_capacity` PRODUCED = 0.0 across an 80-tick warm start despite two timber-frame yards standing, with timber (5359.1) and planks (635.8) both available — the yards exist and make nothing. (b) chain_conversion_probe, industrial band: both seeded yards are GONE by tick 80, by removal rather than by switching. The `construct` column the census reports is still driven by live projects, which is the episodic behaviour this row exists to replace. NR-770 owns the diagnosis; scripts/economy.lua records that the per-tick universal upkeep draw was tried and MEASURED to collapse operating firms 198/328 -> 33/317, so this is a known-hard row and not an oversight."
+     "evidence": "Live click 2026-12-08 by Ben, Release build at 9195c7abb (PID 21472): Found and Close both APPLY from the UI. Defect found: the market glyph and name sit on the LARGEST population centre in the catchment (market_ledger.cpp market_names, MARKETS.md naming rule), not on the market's centre tile - a founded market's glyph lands on another city, a close re-routes catchments and moves neighbours' glyphs, and the player's capital shows no market glyph at the start. PENDING, verified 2026-09-01 and NOT met. The mechanism is coded — a Construction-group recipe runs on a processing_facility, draws its method's goods as ordinary recipe inputs each tick, and `capacity_per_build_tick` makes a live project consume the capacity. But the stated verification (the channel non-zero when nothing is actively building) is not demonstrable and two measurements run against it. (a) demand_census, ancient band: `construction_capacity` PRODUCED = 0.0 across an 80-tick warm start despite two timber-frame yards standing, with timber (5359.1) and planks (635.8) both available — the yards exist and make nothing. (b) chain_conversion_probe, industrial band: both seeded yards are GONE by tick 80, by removal rather than by switching. The `construct` column the census reports is still driven by live projects, which is the episodic behaviour this row exists to replace. NR-770 owns the diagnosis; scripts/economy.lua records that the per-tick universal upkeep draw was tried and MEASURED to collapse operating firms 198/328 -> 33/317, so this is a known-hard row and not an oversight."
     },
     {
      "id": "R2",
@@ -9771,7 +9771,8 @@
      "id": "R11",
      "text": "BL-1843: the Logistics lens draws depot cover as a ramp on the roads, the tile card's Cut and Bill hovers, the building card's haul line, the ground hover and the Rail/Road toggle read the bill; live click.",
      "kind": "visual",
-     "status": "pending"
+     "status": "complete",
+     "evidence": "Live click 2026-12-08 by Ben, Release build at 9195c7abb (PID 21472): the Logistics lens 'looks good' - cover ramp, pale ash on uncovered roads, the key's bill line, the Both/Rail/Road toggle, the tile and building cards' haul lines."
     },
     {
      "id": "R12",
