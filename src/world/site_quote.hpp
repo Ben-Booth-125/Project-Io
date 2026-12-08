@@ -23,6 +23,7 @@
 #include "building_profit.hpp"
 #include "corp_ai.hpp"
 #include "input_reach.hpp"
+#include "lp_bill.hpp" // BL-1843: the quote subtracts the expected Logistic Point bill
 
 #include <cstdint>
 
@@ -34,6 +35,7 @@ struct site_quote_context
 {
     input_reach        reach;
     pending_output_map pending;
+    lp_route_cache     routes; ///< BL-1843: the bill's route fields, built once per context
 };
 /// @p report is the last quarter's: a producer that made nothing supplies nothing.
 site_quote_context make_site_quote_context(world& w, const recipe_registry& reg, const economy_report* report);
@@ -47,8 +49,13 @@ struct site_quote
 };
 
 /// The quote for a hypothetical building of @p type on @p tile, at the tile's
-/// Logistic Point cover @p lp_cover. @p self names a building already ordered there, for
-/// a harness asking what its site was worth: its own draw and output are taken out.
+/// Logistic Point cover @p lp_cover. BL-1843: its `profit.haul` is the expected Logistic
+/// Point bill - the quoted run's production cargo (outputs and the inputs it takes, each at
+/// its haul weight) times the bill per unit of weight on the tile's route to its market
+/// centre, the tile's nation as owner (`lp_quote_tile`) - so `net()` is after the haul. A
+/// starved plant, or a tile with no haul route, quotes no bill (it would not run).
+/// @p self names a building already ordered there, for a harness asking what its site was
+/// worth: its own draw and output are taken out.
 ///
 /// @p running names a plant ALREADY PRODUCING there, for the Method lever asking what it
 /// would earn on recipe @p recipe_id (Ben, 2026-11-09). @p self must then be its id. The

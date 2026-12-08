@@ -116,6 +116,12 @@ lp_cover_map build_lp_cover(world& w);
 /// The transport factor of a road tile: 1 / (1 + its summed bonus). No floor.
 float lp_road_tile_factor(const lp_cover_map& c, entity_id tile);
 
+/// The road tiles ONE depot level standing on @p tile covers - every road tile within
+/// `lp_depot_cover_steps` roaded 4-cardinal steps, its own tile first when it is a road
+/// tile, then breadth first, each layer ascending. The walk `build_lp_cover` spreads a
+/// standing depot by, for a planner pricing a depot not yet built (generation's seeding).
+std::vector<entity_id> lp_depot_cover_tiles(world& w, entity_id tile);
+
 /// A route's bill per unit of haul weight, and how it was made.
 struct lp_haul_quote
 {
@@ -132,6 +138,10 @@ struct lp_haul_quote
     bool  no_port    = false; ///< an offshore rig with no own port within reach
     /// The market has no centre tile: nothing to haul to, so no bill (reachable, 0).
     bool  unanchored = false;
+    /// The route crosses WATER ON FOOT: an off-road leg of it steps onto a water tile (the
+    /// catchment walk prices it, dearly, rather than refusing it). What generation's seeding
+    /// bridges with a port pair (LOGISTICS.md § What generation must provide, NR-1349).
+    bool  wades      = false;
 };
 
 /// The per-tick cache: the pricing, the cover, each body's cut spec, and one field per
@@ -203,6 +213,27 @@ const std::vector<entity_id>& lp_refused_hubs(world& w, lp_route_cache& c, entit
 
 /// Price one route already read, by the per-route weakest link (see the header comment).
 lp_haul_quote lp_quote_route(const lp_route_cache& c, const centre_route& r);
+/// The same, read against @p cover rather than a cache's (a planner pricing cover that does
+/// not stand yet). `wades` is not set here: it needs the world (`lp_route_wades`).
+lp_haul_quote lp_quote_route(const lp_cover_map& cover, const centre_route& r);
+
+/// Does @p r cross water on foot - an off-road leg stepping onto a water tile?
+bool lp_route_wades(const world& w, const centre_route& r);
+
+/// The field @p owner's routes to @p centre_tile are read off, hostile hubs refused -
+/// memoised in @p c (the one `lp_quote_tile` reads). For a planner that reads a building's
+/// two routes once and prices them against many cover maps.
+const centre_route_field& lp_route_field(world& w, lp_route_cache& c, entity_id owner,
+                                         entity_id centre_tile);
+
+/// A producing building's NOMINAL haul weight per tick: its production cargo at its judged
+/// run, each good at its haul weight - an extractor's nominal output (`extraction_nominal`
+/// at contention 1), a processor's recipe outputs and inputs at `judged_batches`. An
+/// unstaffed building is judged at the staffing a placed one is authored with, as
+/// `judged_batches` judges it. The bill pass's own weight at full labour; for a reading or a
+/// plan made with no tick in hand (generation's seeding, the opening kit's cap). 0 for a
+/// building that hauls nothing.
+float lp_nominal_haul_weight(const world& w, const recipe_registry& reg, const building_component& b);
 
 /// THE BUILDING'S QUOTE: @p tile's haul to @p market's centre for @p owner - the cheaper CUT
 /// bill of the road and hub routes, hostile hubs refused. @p rig: the building is an
@@ -270,3 +301,37 @@ float lp_bill_shortfall(const lp_building_row& r);
 
 /// @p building's row in @p t (rows are ascending building id), or nullptr.
 const lp_building_row* lp_bill_row(const lp_tick& t, entity_id building);
+
+// --- A UNIT'S HAUL (BL-1843 army lane; LOGISTICS.md § A unit pays its haul from the nearest road)
+//
+// "Food, ammunition, and the recruits and equipment that refill it pay the bill by quantity,
+// as any cargo does. A unit may stand up to 6 tiles from a road of its nation's network."
+// "Its supplies pay the whole walk - centre to the nearest road tile to the unit, then the
+// off-road leg." The ROAD TILE is `unit_supply_draw_tile` (logistic_points.hpp: the nearest
+// road of the nation's network, owned or occupied, within `lp_offroad_draw_steps` = 6);
+// the CENTRE is the market that road tile clears in (`market_for_tile`, the catchment rule
+// every haul takes); the route from it is `lp_quote_tile`'s, cut as any; the OFF-ROAD LEG
+// is the steps from the road tile to the unit at the § 3b rate (`k_offroad_leg_per_tile` x
+// the unit tile's ground) - an uncovered link, factor 1. Movement pays nothing.
+
+/// A recruit's haul weight per unit of `lp_per_recruit` quantity: a man moves as a refined
+/// good does (the unnamed-good weight). His kit pays its goods' own weights. calibrated, BL-1843.
+inline constexpr float lp_recruit_haul_weight = 0.5f;
+
+/// A unit's haul quote and where it reaches the road.
+struct lp_unit_quote
+{
+    lp_haul_quote quote;                 ///< unreachable past its roads or with no route
+    entity_id     road_tile = null_entity; ///< the road tile hauled to; null past its roads
+    int           steps     = -1;        ///< off-road steps from it to the unit (0 on it)
+    entity_id     market    = null_entity; ///< the market whose centre the haul starts from
+};
+
+/// THE UNIT'S QUOTE: @p nation's supplies hauled to @p unit_tile (see above). Pure but for
+/// the cache. A unit standing on a road of its network has no off-road leg.
+lp_unit_quote lp_quote_unit(world& w, lp_route_cache& c, entity_id nation, entity_id unit_tile);
+
+/// BL-1843 (LOGISTICS.md rule 3, "a rival must be able to build the cut"): add ONE depot
+/// level standing on @p tile to @p cover, as `build_lp_cover` would read it once built - a
+/// hypothetical for a scorer pricing the cut. Writes only @p cover.
+void lp_cover_add_depot(world& w, lp_cover_map& cover, entity_id tile);

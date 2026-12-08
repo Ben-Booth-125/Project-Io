@@ -567,7 +567,7 @@ centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
 }
 
 centre_route centre_route_from_field(world& w, const centre_route_field& f, entity_id tile,
-                                     centre_route_pick pick)
+                                     centre_route_pick pick, bool uncut_tile_side)
 {
     centre_route r;
     r.tile        = tile;
@@ -579,8 +579,15 @@ centre_route centre_route_from_field(world& w, const centre_route_field& f, enti
         return r;
     const std::size_t ci = static_cast<std::size_t>(cell);
     const std::vector<entity_id>& raster = body_tile_grid(w, f.body);
-    const std::pair<float, int> road = road_cut_at(f, cell);
-    std::pair<float, int>       hub  = hub_cut_at(f, cell);
+    std::pair<float, int> road = road_cut_at(f, cell);
+    std::pair<float, int> hub  = hub_cut_at(f, cell);
+    if (uncut_tile_side)
+    {
+        // Level 0 only on the tile's side: the catchment walk, and the hub walk at factor 1.
+        road = std::isfinite(f.road[ci]) ? std::make_pair(f.road[ci], 0) : std::make_pair(k_inf, -1);
+        hub  = (ci < f.hub.size() && std::isfinite(f.hub[ci])) ? std::make_pair(f.hub[ci], 0)
+                                                                : std::make_pair(k_inf, -1);
+    }
     if (pick == centre_route_pick::road)
         hub = {k_inf, -1};
     else if (pick == centre_route_pick::hub && !std::isfinite(hub.first))

@@ -156,10 +156,11 @@ settle_tick_result run_settle_tick(world& w, const recipe_registry& live_reg, in
         // `lp_share_permille` (`stocks_after_day`) for the ninety days before the first live
         // economy tick resolves and writes its own (`run_nation_garrison_upkeep`), so what the
         // handoff leaves there is what every unit eats for a quarter. The last settle tick's
-        // shares were read before the repost moved anyone and before the pool's order changed
-        // with it, so every unit is read again here off the pure resolver, on the same claims
-        // and by upkeep's rule: no row asked for nothing, and is whole.
-        const lp_tick handoff = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        // shares were read before the repost moved anyone, so every unit is read again here
+        // off the supply bill (BL-1843: `preview_supply_bills`, a PREVIEW - the purse is read,
+        // not charged), on the same claims and by upkeep's rule: no row asked for nothing,
+        // and is whole.
+        const lp_tick handoff = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         for (auto& [uid, u] : w.units) // keyed writes: order-free
         {
             if (w.nations.count(u.owner) == 0)

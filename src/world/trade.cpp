@@ -194,7 +194,7 @@ float trade_haul_per_unit(world& w, const recipe_registry& reg, const logistics_
             auto it = memo.at_war.find(key);
             if (it == memo.at_war.end())
             {
-                const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, party);
+                const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, party, &trade_lp_routes(w, reg, memo));
                 it = memo.at_war.emplace(key, leg.viable ? bill_per_weight(party) : std::nanf("")).first;
             }
             return it->second * hw;
@@ -203,7 +203,7 @@ float trade_haul_per_unit(world& w, const recipe_registry& reg, const logistics_
         auto it = memo.intra.find(key);
         if (it == memo.intra.end())
         {
-            const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f);
+            const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, null_entity, &trade_lp_routes(w, reg, memo));
             it = memo.intra.emplace(key, leg.viable ? bill_per_weight(null_entity) : std::nanf("")).first;
         }
         return it->second * hw;

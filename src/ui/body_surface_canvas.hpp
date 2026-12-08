@@ -74,45 +74,29 @@ void update_body_vision(world& w, ui_state& state, double now_days);
 /// Non-const for the reason update_body_vision is: the pathfinder fills its cache.
 void update_trade_flow_routes(world& w, ui_state& state);
 
-/// Refresh the Throughput lens's Logistic Point sources for state.active_body
-/// (BL-606; LOGISTICS.md § Logistic Points). A no-op unless that lens is active.
+/// Refresh the Logistics lens (overlay_mode::throughput) for state.active_body
+/// (LENSES.md § Logistics lens; LOGISTICS.md § Logistic Points). A no-op unless that
+/// lens is active.
 ///
-/// BL-1352: the sources are the REAL ones — running hubs, stations and ports with the
-/// points they make — read from the tick's OWN resolve (@p resolved, the economy
-/// report's `logistic_points`). It used to read the retired per-anchor pool, which put
-/// a rate on every city and is why the lens disagreed with the economy. The surface
-/// rework is BL-1353's.
+/// BL-1843 (LP cost model): Logistic Points are a credit BILL, not a pool, so the lens
+/// reads the bill's own cover - each road tile of the player's nation with its summed
+/// truck-depot bonus (`build_lp_cover`, through haul_bill_view.hpp) - rings the nation's
+/// running depots, stations and ports with their levels, joins its off-road units to the
+/// nearest road by a dash, and reads the nation's bill for the key off @p resolved's
+/// building rows (the economy report's `logistic_points`: need = the planned bill in
+/// credits, granted = what was charged). Before the first economy tick those rows are
+/// empty and the key says so; nothing here resolves or bills on its own.
 ///
-/// It must not resolve its own: a resolve is a bounded flood per (nation, network,
-/// body) and belongs to the tick, not to the frame.
+/// Non-const for exactly the reason update_body_vision is: the draw holds a
+/// `const world&` and must not be the thing that populates a cache. What lands in
+/// `ui_state` is derived VIEW state on the same footing as permanent_vision: rebuilt
+/// on every call, never serialised, never in state_hash, never read back by the sim.
 ///
-/// Here, and non-const, for exactly the reason update_body_vision is: the draw
-/// holds a `const world&` and must not be the thing that populates a cache.
-/// The resolve is pure and uncached, and takes a mutable world only because it may
-/// build the body's raster index and the sources' distance fields; the PLACEMENT
-/// reach field the lens's tile pass reads through the const `tile_reach_cost` is
-/// warmed by the caller (app.cpp) a line earlier.
-///
-/// LP IS A PER-TICK RATE, NEVER A STOCK. What lands in `ui_state` is derived VIEW
-/// state on the same footing as permanent_vision: rebuilt from scratch on every
-/// call, never serialised, never in state_hash, never read back by the sim. It is
-/// a photograph of this tick's rate, retaken each frame — it does not carry one
-/// tick's points into the next.
-///
-/// @param w      World (non-const: the anchor enumeration may build the raster index).
-/// @param state  Shared UI state; lp_anchors and its two reductions are rebuilt.
-/// @param reg    Recipe registry. Unused since BL-1352 (the retired per-anchor rate
-///               was the only thing read from it); kept so the call site is stable.
-/// @param resolved This tick's resolved Logistic Points (the economy report's). Before
-///               the first economy step it is empty, and the lens reads
-///               `logistic_points_or_fallback` instead.
+/// @param w      World (non-const: the cover and raster reads build derived caches).
+/// @param state  Shared UI state; the lp_* lens fields are rebuilt.
+/// @param reg    Recipe registry. Unused; kept so the call site is stable.
+/// @param resolved The last economy tick's Logistic Point rows (the bill's reading).
 void update_body_throughput(world& w, ui_state& state, const recipe_registry& reg,
                             const lp_tick& resolved);
-
-/// @p resolved when it holds a resolve; before the first economy step (an empty
-/// report) one resolve of the world, cached on the body's frame stamp so a paused
-/// game resolves once. Every surface that reads Logistic Points off the report goes
-/// through this, so the lens and the tile card cannot disagree (BL-1354).
-const lp_tick& logistic_points_or_fallback(world& w, entity_id body, const lp_tick& resolved);
 
 } // namespace ui

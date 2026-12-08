@@ -943,7 +943,14 @@ loses its cut. The road keeps its **tier** — width and the 1 : 1.5 : 2 weights
 the tier's opacity ladder — only its colour is the lens's. Roads that are not the player nation's
 keep their ordinary colour.
 
-Open: the coverage ramp's stops, and and how a road no depot covers reads (there is no floor, Ben 2026-12-07, NR-1352).
+**The ramp's stops (settled in band, 2026-12-08; there is no floor, Ben 2026-12-07, NR-1352).** A
+depot level adds +50%, so the summed bonus moves in steps of a half, and the ramp has a stop at each:
++50% a light yellow-green, +100% a mid green, +150% a deep green, and **+200% or more** the deepest,
+where the ramp saturates — the bill keeps cutting past it, the colour does not, because a stack that
+deep is already the network's strongest. **A road no depot covers reads pale ash**, off the green
+altogether and lighter than the canvas's own road paint, so it never passes for a covered road nor
+for the plain one: it is the stretch where every haul through it loses its cut. The key draws the
+five as swatches (none, +50%, +100%, +150%, +200%) under the caption *depot cover on your roads*.
 
 **A unit off the road is joined to it by a dashed line (Ben, 2026-10-29).** Each of the player
 nation's units that stands off its network draws a **dashed line** from the nearest road of its
@@ -961,6 +968,13 @@ nor one on a neighbour's.
 
 **The hover card** over a player road names the depots that cover it and their summed bonus, and
 the transport cost left after the cut, as a share of its base (`TOOLTIP.md` § Ground).
+
+**The key carries the bill** — the rule that the bill is surfaced (`LOGISTICS.md` § Rules a cut
+keeps, 6). Under the ramp and the ring, the player nation's **haul bill** off the last economy tick:
+the credits planned at its buildings' run and the credits charged on what ran, how many buildings it
+billed, and how many idled for an unpaid bill or for want of a haul route, the last in the loss
+colour when any did. Before the first tick has billed anything the key says the bill is not drawn
+yet, never a zero.
 
 **Why the road and not the ground.** A depot's cut travels along roads, measured along the
 network, never across open ground, so coverage is a property of the road. Tinting the ground would
@@ -991,8 +1005,11 @@ re-bakes nothing. A road, line or lane the lens does not colour shows its paint 
 
 **Colour.**
 
-- **Covered road:** a green ramp, deeper for a larger summed bonus; a road keeps its tier's alpha.
-  The stops are open (above).
+- **Covered road:** the green ramp above, deeper for a larger summed bonus — `(184, 218, 122)` at
+  +50%, `(116, 198, 100)` at +100%, `(54, 166, 90)` at +150%, `(22, 122, 72)` at +200% or more,
+  interpolated between; a road keeps its tier's alpha.
+- **Uncovered road** (no depot reaches it): pale ash `(226, 218, 200)`.
+- **Sea lanes** keep their sea blue; the cover is the road's.
 - **Rail track** (every track tile; the lens draws it): ballast `(92, 86, 80)`.
 - **Station:** a **ring** on the depot, station or port tile, in a hot near-white cyan over a dark
   backing. A ring rather than a disc because every station tile already carries a structure — a

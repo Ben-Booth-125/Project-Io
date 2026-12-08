@@ -17,9 +17,10 @@
 #include "world/resource_names.hpp"
 #include "world/recipe_registry.hpp" // the processing card names its recipe
 #include "world/logistics.hpp" // landform_logistics_cost — the landform's real cost (BL-232)
-#include "world/logistic_points.hpp" // BL-1353: lp_full_reach / lp_fade_length for the ground card
 
 #include <imgui.h>
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -98,87 +99,49 @@ void hover_structure_plate(entity_id key)
 }
 
 // Logistics lens: THE GROUND, a hover read with no click (BL-1353; Ben, 2026-10-20,
-// option A). The tile already carries its figure on the map; the card is the WHY -
-// which of the player nation's networks reaches here best, how far along it the
-// nearest source is, and where that sits on the network's full-then-fade curve.
-// The canvas computed all of it for this tile (ui_state::lp_hover_*), so nothing
-// here resolves anything. No "Click:" line: the press is inert and the card does
-// not promise one.
+// option A; BL-1843 for what it reads). LENSES.md § Logistics lens: "The hover card over a
+// player road names the depots that cover it and their summed bonus, and the transport
+// cost left after the cut, as a share of its base". The canvas read it for this tile
+// (ui_state::lp_hover_*, off the bill's own cover), so nothing here routes anything. No
+// "Click:" line: the press is inert and the card does not promise one.
 //
 // SHORT BY MEASUREMENT: the card is a fixed 200 px (hover_card.cpp kMaxWidth), about
-// 25 characters a line. The first cut's "Logistic Points: 100% served" and "Sea -
-// traversal cost 0.0 to the nearest port" were both clipped mid-word in the capture.
+// 25 characters a line.
 void hover_structure_ground(const ui_state& ui)
 {
-    static constexpr const char* k_net[lp_network_count] = { "Road", "Rail", "Sea" };
-
-    // ABSOLUTE POINTS, BOTH WAYS (Ben, 2026-10-24: "show both the amount generated,
-    // and the amount consumed"). What reaches this tile from the nation's sources, and
-    // what the tile's buildings actually drew this tick against what they need.
-    //
-    // STACKED, as on the tile (Ben, 2026-10-24): SUPPLIED over REQUESTED. On a road
-    // the pair is the routed flow through it (what the chain could deliver across it,
-    // over the requests routed through it) and the road's colour is its ratio; elsewhere it
-    // is the points reaching the tile over its own buildings' need.
-    // On a road SUPPLIED is what the chain could deliver through it, so it reads
-    // "Available"; what was actually granted keeps its own line.
-    ImGui::Text(ui.lp_hover_road ? "Available %.0f LP/tick" : "Supplied %.0f LP/tick",
-                static_cast<double>(ui.lp_hover_supplied));
-    // REACH APART FROM TRAFFIC (Ben, 2026-10-25): a link nothing is routed across
-    // says so, rather than reading "Requested 0" as if it were cut off.
-    // ONE TILE, BOTH NETWORKS ADDED (Ben, 2026-10-26): a tile carrying a road and a
-    // leg shows their sum, and the card names both so the pair is not read as one's.
-    const bool road_and_rail = (ui.lp_hover_links & 1) != 0 && (ui.lp_hover_links & 2) != 0;
-    const bool road_and_sea  = (ui.lp_hover_links & 1) != 0 && (ui.lp_hover_links & 4) != 0;
-    if (ui.lp_hover_road && ui.lp_hover_chain == 1)
-        ImGui::TextDisabled(road_and_rail ? "Road + rail, idle"
-                            : road_and_sea ? "Road + sea, idle"
-                            : ui.lp_hover_link == 2 ? "Rail, connected, idle"
-                            : ui.lp_hover_link == 3 ? "Sea, connected, idle"
-                                                    : "Connected, idle");
+    if (ui.lp_hover_road)
+    {
+        // A level is +50%, so the summed bonus counts the depot levels covering it.
+        const int levels = static_cast<int>(std::lround(ui.lp_hover_bonus / 0.5f));
+        if (levels > 0)
+        {
+            ImGui::Text("Depots: %d level%s", levels, levels == 1 ? "" : "s");
+            ImGui::Text("Bonus +%.0f%%", static_cast<double>(ui.lp_hover_bonus) * 100.0);
+        }
+        else
+        {
+            ImGui::Text("No depot covers it");
+            ImGui::TextDisabled("Hauls through lose their cut");
+        }
+        const float left = 1.0f / (1.0f + std::max(0.0f, ui.lp_hover_bonus));
+        ImGui::Text("Transport: %.0f%% of base", static_cast<double>(left) * 100.0);
+    }
     else
-        ImGui::Text("Requested %.0f LP/tick", static_cast<double>(ui.lp_hover_requested));
-    if (ui.lp_hover_road && ui.lp_hover_chain != 1)
-        ImGui::TextDisabled(road_and_rail ? "road + rail, granted %.0f"
-                            : road_and_sea ? "road + sea, granted %.0f"
-                            : ui.lp_hover_link == 2 ? "rail leg, granted %.0f"
-                            : ui.lp_hover_link == 3 ? "sea leg, granted %.0f"
-                                                    : "granted %.0f",
-                            static_cast<double>(ui.lp_hover_granted));
-    else if (ui.lp_hover_sources > 0)
-        ImGui::TextDisabled("from %d source(s)", ui.lp_hover_sources);
-    if (ui.lp_hover_consumers > 0)
-        ImGui::TextDisabled("Consumed here %.0f", static_cast<double>(ui.lp_hover_consumed));
-    const int n = ui.lp_hover_network;
-    if (!ui.lp_hover_reached || n < 0 || n >= static_cast<int>(lp_network_count))
+    {
+        ImGui::Text("Off the road");
+        ImGui::TextDisabled("No depot cut here");
+    }
+    if (ui.lp_hover_stations > 0)
     {
         ImGui::Spacing();
-        // BL-1356: a hub can stand beside this tile and still give nothing, because
-        // it has no chain back to the capital. Say that, not "nothing reaches".
-        // BL-1522: a shelf tile is supplied only through its own port within reach.
-        if (ui.lp_hover_no_port)
-            ImGui::TextDisabled("No own port within %d water tiles", lp_rig_port_reach);
-        else
-            ImGui::TextDisabled(ui.lp_hover_blocked ? "Not tied to the capital" : "No source reaches here");
-        return;
+        ImGui::TextDisabled("Station: %d level%s, +%d%%", ui.lp_hover_stations,
+                            ui.lp_hover_stations == 1 ? "" : "s", 400 * ui.lp_hover_stations);
     }
-    const auto i = static_cast<std::size_t>(n);
-    // The cost is the network distance to that network's NEAREST source.
-    ImGui::Text("%s network, cost %.1f", k_net[i],
-                static_cast<double>(ui.lp_hover_distance));
-
-    // Why-line: the curve the figure was read off (lp_reach), in the network's own
-    // numbers, so the player sees how far a source would have to come.
-    const float full = lp_full_reach[i], gone = full + lp_fade_length[i];
-    ImGui::Spacing();
-    // BL-1356: when the figure was topped up from more than one source, the nearest
-    // one's curve no longer explains it - say how many carried it instead.
-    if (ui.lp_hover_used > 1)
-        ImGui::TextDisabled("Topped up from %d sources", ui.lp_hover_used);
-    else if (lp_full_strength(static_cast<lp_network>(n), ui.lp_hover_distance))
-        ImGui::TextDisabled("Full reach within %.0f", static_cast<double>(full));
-    else
-        ImGui::TextDisabled("Fading, gone at cost %.0f", static_cast<double>(gone));
+    else if (ui.lp_hover_track)
+    {
+        ImGui::Spacing();
+        ImGui::TextDisabled("Rail track");
+    }
 }
 
 // --- Exemplar 1: tile × resource lens -------------------------------------------

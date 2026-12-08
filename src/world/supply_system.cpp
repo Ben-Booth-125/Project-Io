@@ -1279,10 +1279,26 @@ convoy_leg price_trade_leg(world& w, const recipe_registry& reg,
 
 convoy_leg price_market_leg(world& w, const recipe_registry& reg,
                             const logistics_nodes& nodes, entity_id src_market,
-                            entity_id dest_market, float qty, entity_id party)
+                            entity_id dest_market, float qty, entity_id party,
+                            lp_route_cache* lp_cache)
 {
-    return market_leg_with_haul(w, reg, nodes, party, src_market, dest_market, qty,
-                                [](float c) { return c; });
+    convoy_leg leg = market_leg_with_haul(w, reg, nodes, party, src_market, dest_market, qty,
+                                          [](float c) { return c; });
+    if (!leg.viable)
+        return leg;
+    // BL-1843: THE COST IS THE BILL, per unit of haul weight (the caller weighs the good).
+    // No cache handed in: the tick's shared one (BL-1843 fix round, `lp_tick_routes`).
+    std::shared_ptr<lp_route_cache> shared;
+    if (lp_cache == nullptr)
+        shared = lp_tick_routes(w, &reg);
+    lp_route_cache& lc = (lp_cache != nullptr) ? *lp_cache : *shared;
+    lp_route_cache_prepare(w, &reg, lc);
+    const lp_haul_quote q = lp_quote_trade(w, lc, party, src_market, dest_market);
+    const float cost = qty * q.per_weight;
+    if (!q.reachable || !std::isfinite(cost) || cost < 0.0f)
+        return convoy_leg{};
+    leg.cost = cost;
+    return leg;
 }
 
 bool front_closes_lane(world& w, const recipe_registry& reg, const logistics_nodes& nodes,

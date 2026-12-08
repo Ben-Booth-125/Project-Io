@@ -3359,12 +3359,98 @@
    "title": "A haul may cross open sea with no port: the off-road leg prices water, so \"no route\" almost never happens",
    "raised": "2026-12-08",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "Cold review of BL-1842/BL-1843 core (finding 7)",
    "what": "The effective distance reuses the catchment walk (LOGISTICS.md § 3b, Ben 2026-10-23 NR-1050): an off-road step costs 3 x the ground weight, and water is crossable at the sea-leg weight. So a building on an island with no port still routes to a market across the sea, at an off-road price, with no port at either end. The bill is dear there, never refused. Consequences: \"a port route needs a port at both ends\" has an uncut bypass; no_haul_route fires only for unanchored markets, another body, or a rig with no port; NR-1349 (no consumer stranded, count must be zero) can no longer be measured, since nothing is stranded.",
    "options": "A) Keep: water is just dear ground, consistent with the catchment; a port is a large cut, not a gate. B) The bill refuses open water: a haul crossing water must be a sea leg between two ports; an island with no port has no route and idles (NR-1349 bridging becomes load-bearing again). The catchment keeps pricing water, so a tile can clear in a market it cannot haul to. C) Both refuse water: the catchment too stops at the shore without a port.",
    "recommendation": "B: it keeps \"a port at both ends\" true, and generation already bridges islands with a port (NR-1349). C moves every catchment and is a larger change.",
-   "blocks": "Nothing now; the gates read A."
+   "blocks": "Nothing now; the gates read A.",
+   "resolved": "2026-12-08",
+   "resolution": "Ben, 2026-12-08: A. Keep as is: water is dear ground on the off-road leg, and a port is a large cut, never a gate. Written into LOGISTICS.md § Rail: a hub at each end."
+  },
+  {
+   "id": "NR-1363",
+   "title": "Generation lays almost no depots: one depot runs at ~5.3 cr/tick and cuts less than that",
+   "raised": "2026-12-08",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1843 generation lane (merge cf1f51f94)",
+   "what": "Generation now lays a capital depot, bridges islands with ports, then places a further depot only where its cut to the bill exceeds its running cost (state_building_cost_bound, ~5.3 cr/tick). A world's whole opening bill is 140-250 cr/tick, so on 14 of 16 seeds no further depot pays; seeds 92 and 54 get one each (cut 6.7 and 6.0). The opening network is therefore bare of depots, and the doc says each depot level should be \"clearly worth building\".",
+   "options": "A) Calibrate up: raise the bill (rate/loading/haul weights) so cover pays where traffic is dense. B) Calibrate the depot down: cheaper running cost. C) Bare is right at the opening: depots become worth it as the economy grows.",
+   "recommendation": "Read the gates first (market_viability, opening_parity, haulage): the bill's size is calibrated against them, and A follows from them if traffic holds. Decide after the reading.",
+   "blocks": "Calibration of BL-1843 (LP cost model)."
+  },
+  {
+   "id": "NR-1364",
+   "title": "Island bridge ports are taken back by the kit cap: up to 12 buildings wade at the gate",
+   "raised": "2026-12-08",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1843 generation lane",
+   "what": "The seeding bridges every island building with a port pair (NR-1349: none stranded). The major kit cap then keeps one port slot, so bridge ports go and buildings fall back to wading (the off-road walk over water, ruled legal by NR-1362). Wading at the gate per seed: 0-12 (seed 27: 12). No building is without a route.",
+   "options": "A) Bridge ports count outside the kit cap. B) Wading after the cap is fine (NR-1362: water is dear ground).",
+   "recommendation": "B, since NR-1362 makes wading a priced route, not a stranding; revisit if the island bills read as punishing in the gates.",
+   "blocks": "Nothing."
+  },
+  {
+   "id": "NR-1365",
+   "title": "Novelty flag: generation places depots by a greedy cut-beats-cost planner",
+   "raised": "2026-12-08",
+   "kind": "novel-work",
+   "status": "open",
+   "source": "BL-1843 generation lane",
+   "what": "A new design decision, now written in LOGISTICS.md § What generation must provide: after a capital depot and island ports, a depot is laid only where its bill cut exceeds its running cost (greedy per nation, cap 64).",
+   "options": "Note only.",
+   "recommendation": "Acknowledge.",
+   "blocks": "Nothing."
+  },
+  {
+   "id": "NR-1366",
+   "title": "Unit supply bill: billed from the market its road clears in; a held port counts as road; fed is yes/no",
+   "raised": "2026-12-08",
+   "kind": "decision",
+   "status": "open",
+   "source": "BL-1843 army + rival lane (merge 0e2d0175c)",
+   "what": "Decided in the build. 1) A unit is billed from the market centre its nearest road tile clears in (the catchment, any nation), so a unit on occupied ground may be billed from an enemy's centre. 2) An open port its nation holds counts as that nation's road, so a landed army is fed through it; a neutral's port does not (retires sea_theatre L21h). 3) Within 6 tiles of a road a unit is fed whole, beyond it cover 0; the rival's march price and push break-even become yes/no. Calibrated: lp_recruit_haul_weight 0.5.",
+   "options": "1) keep, or bill from the unit's own nation's nearest centre. 2) keep, or let a neutral's port serve. 3) keep, or a short purse gives a fraction (it already does: share = paid / billed).",
+   "recommendation": "1: own nation's nearest centre reads truer (an enemy market does not feed your army). 2, 3: keep.",
+   "blocks": "Nothing."
+  },
+  {
+   "id": "NR-1367",
+   "title": "The war-hub grant still lays the pool-era chain: re-rule what a rival lays when its front's bill is high",
+   "raised": "2026-12-08",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1843 army + rival lane",
+   "what": "AI_OPPONENT.md § 11 \"AI lays stations to feed its armies at war\": the trigger is now the bill (a front's supply bill passes 2% of the nation's income, k_war_hub_bill_income_share, uncalibrated). What it lays is unchanged: the lp_plan_chain prefix, hubs placed for the retired pool, some off any road and cutting no bill. Changing what it lays would widen the grant, so it was left.",
+   "options": "A) Re-rule: it lays depots on the road tiles its front's haul crosses (the weakest link), and stations where rail serves the front. B) Keep the chain as is.",
+   "recommendation": "A: under the bill, a hub off the road buys nothing.",
+   "blocks": "The grant's usefulness under BL-1843; nothing builds on it."
+  },
+  {
+   "id": "NR-1368",
+   "title": "Novelty flag: the rival scorer lays one depot with a build when the depot cuts its bill",
+   "raised": "2026-12-08",
+   "kind": "novel-work",
+   "status": "open",
+   "source": "BL-1843 army + rival lane",
+   "what": "A new reading of the 2026-10-15 grant (\"builds logistics sources where it builds\") with LOGISTICS.md rule 3 (a rival must be able to build the cut): with a build it is placing, on its own ground, the rival lays one truck depot on the nearest own road tile within 6 if it lowers the bill and the score with it beats the score without. Never on the player's ground.",
+   "options": "Confirm it sits inside the grant, or narrow it.",
+   "recommendation": "Confirm.",
+   "blocks": "Nothing."
+  },
+  {
+   "id": "NR-1369",
+   "title": "Logistics lens under the bill: ramp stops chosen, within-reach dash colour still open, pale-ash contrast to check",
+   "raised": "2026-12-08",
+   "kind": "decision",
+   "status": "open",
+   "source": "BL-1843 lens + cards lane (merge f5f07f191)",
+   "what": "Chosen in band and written into LENSES.md: depot-cover ramp +50% (184,218,122), +100% (116,198,100), +150% (54,166,90), +200% and up (22,122,72), saturating at +200%; an uncovered road is pale ash (226,218,200). The key carries the haul bill (planned, charged, billed, unpaid/no-route). Still open in LENSES.md: the within-reach off-road dash colour, now drawn from the last paid supply share or green as a forecast. Pale ash sits close to the white province outline at mid zoom (capture logistics_uncovered_tile_card.png).",
+   "options": "Keep the ramp, or name stops; pick the dash rule (paid share vs always green within 6); a darker uncovered tone if contrast fails at the live click.",
+   "recommendation": "Keep the ramp; the dash reads the unit's paid supply share (now the bill's share); judge pale ash at the live click.",
+   "blocks": "The BL-1843 live click."
   }
  ]
 }

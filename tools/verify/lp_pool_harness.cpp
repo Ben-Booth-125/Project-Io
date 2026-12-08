@@ -5,10 +5,12 @@
 // consumed by production" (Ben, 2026-10-14). On the SHIPPED start (the
 // harness_params.hpp app mirror, which seeds the sources at the fold), per seed:
 //
-//   M   COVERAGE (report): the fold's seeding — hubs placed, sources per network,
-//       consumers fully / partly / not covered, on nobody's ground, need vs pool —
-//       then the 12-tick settle's last tick: points granted / needed, buildings
-//       short.
+//   M   COVERAGE (BL-1843: the seeding lays for the bill): hubs and depots placed, nodes
+//       per network, ports for rigs and islands, consumers routed / with NO haul route /
+//       wading / under a depot's cut, the nominal bill; asserts the seeding left no
+//       consumer without a haul route (NR-1349) and names each one the gate finds without
+//       one against the step that took it - then the 12-tick settle's last tick: the bill
+//       planned and charged, buildings idled.
 // On the FIRST seed only, the mechanics:
 //   L1  MADE ONLY BY THE THREE SOURCES: every source row is a hub, station or
 //       port; each nation's pool equals the points of the running sources on its
@@ -706,44 +708,49 @@ void run_seed(lua_state& lua, std::uint32_t seed, bool mech)
     app_start_world out;
     build_app_start_world(lua, params, out);
     const lp_seed_report& s = out.land.lp;
-    std::printf("COVERAGE seed %u: hubs placed %d; sources road %d rail %d sea %d; consumers %d: full %d, partial %d, "
-                "uncovered %d, nobody's ground %d; need %.1f pool %.1f granted %.1f (%.1f%%)\n",
-                static_cast<unsigned>(seed), s.hubs_placed, s.sources_by_net[0], s.sources_by_net[1],
-                s.sources_by_net[2], s.consumers, s.fully_covered, s.partly_covered, s.uncovered,
-                s.nobodys_ground, s.need_total, s.pool_total, s.granted_total,
-                s.need_total > 0.0f ? 100.0 * s.granted_total / s.need_total : 0.0);
-    // BL-1636 (LP seeding coverage gap): "after seeding" is read on the seeding's OWN world.
-    // `s.uncovered` is the gate's read, taken after the kit's logistics cap and the opening
-    // cut have removed sources the seeding stood (both ruled: the cap's lost cover is
-    // "counted and reported, never re-added", Ben 2026-11-03; the cut leaves a poor chest
-    // smaller, Ben 2026-10-29) - so it could not say what the seeding did, and the two
-    // disagreed (7 of 290 dark against "0 no hub could connect").
-    check(s.consumers > 0 && s.dark_at_seeding.empty(), "M",
-          fmt("seed %u: every consumer on a nation's ground is reached after seeding (%zu dark on its own world, %d counted unconnectable)",
-              seed, s.dark_at_seeding.size(), s.unconnectable));
+    // BL-1843 (LP cost model): the seeding lays for the BILL (LOGISTICS.md § What generation
+    // must provide). The reading is haul routes, not pool cover.
+    std::printf("COVERAGE seed %u: hubs placed %d (%d depots for the bill, cutting %.2f cr/tick for %.2f cr/tick "
+                "running); nodes road %d rail %d sea %d; ports %d (%d for rigs, %d islands bridged); "
+                "consumers %d: routed %d, NO ROUTE %d, nobody's ground %d, wading %d, under a cut %d; "
+                "nominal bill %.2f cr/tick; seeding stranded %d (still wading %d)\n",
+                static_cast<unsigned>(seed), s.hubs_placed, s.depots_for_bill, static_cast<double>(s.depot_cut),
+                static_cast<double>(s.depot_cost), s.sources_by_net[0], s.sources_by_net[1], s.sources_by_net[2],
+                s.ports_placed, s.rig_ports_placed, s.islands_bridged, s.consumers, s.routed, s.no_route,
+                s.nobodys_ground, s.wading, s.cut_routes, static_cast<double>(s.bill_total), s.stranded,
+                s.stranded_wading);
+    // BL-1636 (LP seeding coverage gap), carried to the bill: "after seeding" is read on the
+    // seeding's OWN world. `s.no_route` is the gate's read, taken after the kit's logistics
+    // cap and the opening cut have removed nodes the seeding stood (both ruled: the cap's
+    // lost cover is "counted and reported, never re-added", Ben 2026-11-03; the cut leaves a
+    // poor chest smaller, Ben 2026-10-29) - so it cannot say what the seeding did.
+    // NR-1349 (Ben, 2026-12-06): "No consumer is stranded by geography" - the seeding's own
+    // count of consumers it left with no haul route must be zero.
+    check(s.consumers > 0 && s.no_route_at_seeding.empty() && s.stranded == 0, "M",
+          fmt("seed %u: every consumer on a nation's ground has a haul route after seeding (%zu without on its "
+              "own world, %d counted stranded)",
+              seed, s.no_route_at_seeding.size(), s.stranded));
     {
         int kit_uncovered = 0;
         for (const opening_kit_major& m : out.land.kit.per_major)
             kit_uncovered += m.uncovered;
-        check(s.uncovered == s.dark_by_seeding + s.dark_by_kit_cap + s.dark_by_cut + s.dark_by_gate
-                  && s.dark_by_seeding == 0 && s.dark_by_kit_cap <= kit_uncovered,
+        check(s.no_route == s.no_route_by_seeding + s.no_route_by_kit_cap + s.no_route_by_cut + s.no_route_by_gate
+                  && s.no_route_by_seeding == 0 && s.no_route_by_kit_cap <= kit_uncovered,
               "M",
-              fmt("seed %u: every consumer dark at the gate (%d) is named against the ruled step that took its "
-                  "source - kit cap %d (the kit reports %d), reserve/stacking/cut/prune %d, funding gate %d - "
+              fmt("seed %u: every consumer with no haul route at the gate (%d) is named against the ruled step "
+                  "that took it - kit cap %d (the kit reports %d), reserve/cut/prune %d, funding gate %d - "
                   "and none against the seeding",
-                  seed, s.uncovered, s.dark_by_kit_cap, kit_uncovered, s.dark_by_cut, s.dark_by_gate));
+                  seed, s.no_route, s.no_route_by_kit_cap, kit_uncovered, s.no_route_by_cut, s.no_route_by_gate));
     }
+    for (const entity_id id : s.no_route_ids)
     {
-        const lp_tick t0 = resolve_logistic_points(out.w);
-        for (const lp_building_row& b : t0.buildings)
-            if (b.nation != null_entity && b.coverage < 1.0f)
-            {
-                const building_component& bc = out.w.buildings.at(b.building);
-                const tile_component& tc = out.w.tiles.at(bc.tile);
-                std::printf("    NOT FULLY REACHED: building %u type %d owner %u nation %u (major %d) tile %u (%d,%d) water %d coverage %.3f\n",
-                            b.building, static_cast<int>(bc.type), b.owner, b.nation, is_major_nation(out.w, b.nation) ? 1 : 0,
-                            bc.tile, tc.grid_x, tc.grid_y, is_water(tc.substrate) ? 1 : 0, b.coverage);
-            }
+        const building_component& bc = out.w.buildings.at(id);
+        const tile_component& tc = out.w.tiles.at(bc.tile);
+        const auto tn = out.w.tile_to_nation.find(bc.tile);
+        const entity_id nation = tn != out.w.tile_to_nation.end() ? tn->second : null_entity;
+        std::printf("    NO HAUL ROUTE: building %u type %d nation %u (major %d) tile %u (%d,%d) water %d\n",
+                    id, static_cast<int>(bc.type), nation, is_major_nation(out.w, nation) ? 1 : 0, bc.tile,
+                    tc.grid_x, tc.grid_y, is_water(tc.substrate) ? 1 : 0);
     }
 
     if (mech)
@@ -768,8 +775,10 @@ void run_seed(lua_state& lua, std::uint32_t seed, bool mech)
                 if (b.coverage < 1.0f) ++unreached;
             }
     }
-    std::printf("SETTLE seed %u tick 12: %d consumers, need %.1f, granted %.1f (%.1f%%), %d short of full, %d starved; "
-                "%d not fully reached (%.1f points of need out of reach), %.1f short at the pool\n",
+    // BL-1843: the rows are the bill's - need the planned bill, granted what was charged,
+    // coverage 1 with a haul route, fraction 1 paid / 0 idled.
+    std::printf("SETTLE seed %u tick 12: %d consumers, bill planned %.1f, charged %.1f (%.1f%%), %d short of full, %d idled; "
+                "%d with no haul route (%.1f of planned bill on them), %.1f planned and not charged\n",
                 static_cast<unsigned>(seed), consumers, need, granted, need > 0.0f ? 100.0 * granted / need : 0.0,
                 short_n, starved, unreached, lost_reach, need - lost_reach - granted);
 }

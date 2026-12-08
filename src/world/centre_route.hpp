@@ -232,9 +232,13 @@ enum class centre_route_pick : std::uint8_t
 };
 
 /// @p tile's route read off @p f (`market` left null; the caller names it). Unreachable
-/// when the tile is not on the field's body.
+/// when the tile is not on the field's body. @p uncut_tile_side: the tile's side of the
+/// route is uncovered whatever it crosses (a unit's haul, whose off-road leg past @p tile
+/// costs that side its cut) - so only level 0 is read there: the shortest walk, which is
+/// then the cheapest. The centre side of a hub route keeps its own level.
 centre_route centre_route_from_field(world& w, const centre_route_field& f, entity_id tile,
-                                     centre_route_pick pick = centre_route_pick::best);
+                                     centre_route_pick pick = centre_route_pick::best,
+                                     bool uncut_tile_side = false);
 
 /// THE READ: @p tile's route to its OWNING market's centre (`market_for_tile`). Builds the
 /// centre's field - a Dijkstra over the body - so a caller asking many tiles of one market

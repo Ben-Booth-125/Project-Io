@@ -8,6 +8,8 @@
 #include "hex_neighbors.hpp"    // BL-1396: the sea walk crosses all six hex sides
 #include "state_industry.hpp"  // state_gate_would_idle (the reading at the gate)
 #include "placement_rules.hpp" // the stack cap a stacked hub respects (Ben, 2026-10-26)
+#include "lp_bill.hpp"         // BL-1843: the seeding lays for the bill
+#include "centre_route.hpp"    // BL-1843: a consumer's two routes, read once
 
 #include <algorithm>
 #include <cmath>
@@ -482,7 +484,7 @@ const std::set<entity_id>& memo_chain(world& w, lp_reach_memo& memo, entity_id n
                                       entity_id body, entity_id centre);
 } // namespace
 
-lp_tick resolve_logistic_points(world& w, const std::vector<lp_supply_claim>& supplies)
+lp_tick resolve_logistic_points(world& w)
 {
     lp_tick out;
     resolver_input in;
@@ -529,87 +531,11 @@ lp_tick resolve_logistic_points(world& w, const std::vector<lp_supply_claim>& su
     for (auto& [nid, r] : rows)
         r.pool = r.made[0] + r.made[1] + r.made[2];
 
-    // 1b. A UNIT'S SUPPLY CLAIMS FIRST (BL-1445; LOGISTICS.md § How a tile's points get
-    // to it, "A unit's supply draws on the pool, and claims first", NR-917 kept). The
-    // requests arrive in ascending unit id. Each is PAID AT THE CLOSEST ROAD (BL-1456):
-    // the unit's own tile when its network reaches it, else the nearest tile it reaches
-    // within 8 steps over crossable land (`unit_supply_draw_tile`), and routed there
-    // against its own nation's sources, exactly as a building's request is (step 2
-    // below): its claim is need x cover, served while the pool lasts - so what
-    // production claims against below is `pool - supply_granted`, not `pool`. A unit
-    // with no nation, or more than 8 tiles from any tile its network reaches, is
-    // granted nothing; a request of zero is fully granted (share 1000).
-    for (const lp_supply_claim& c : supplies)
-    {
-        lp_supply_row sr;
-        sr.unit   = c.unit;
-        sr.nation = c.nation;
-        sr.tile   = c.tile;
-        sr.need   = c.need;
-        if (c.need > 0.0f)
-        {
-            sr.share_permille = 0;
-            const auto tit = w.tiles.find(c.tile);
-            if (c.nation != null_entity && tit != w.tiles.end())
-            {
-                // The row is created if this nation has none yet: a nation with no
-                // sources still ASKED, and `supply_claim` is the ledger of what was
-                // asked. Its pool is 0, so the claim is granted nothing and production
-                // sees exactly what it saw before.
-                lp_nation_row& r = rows[c.nation];
-                r.nation = c.nation;
-                r.supply_claim += c.need;
-                // BL-1456 (Ben, 2026-10-29; LOGISTICS.md § A unit draws off the road):
-                // PAID AT THE CLOSEST ROAD. The unit's own tile when its network reaches
-                // it; else the nearest tile it reaches within 8 steps over crossable
-                // land, ties to the lowest id; else nothing - past its roads, unfed. The
-                // request stays the quantity of its supplies, charged at that tile's cover.
-                sr.paid_tile = unit_supply_draw_tile(w, memo, c.nation, c.tile,
-                                                     lp_offroad_draw_steps, &sr.draw_steps);
-                sr.cover = sr.paid_tile == null_entity
-                    ? 0.0f
-                    : lp_route_to(w, memo, c.nation, w.tiles.at(sr.paid_tile).body, sr.paid_tile).cover;
-                const float claim = c.need * std::clamp(sr.cover, 0.0f, 1.0f);
-                // `supply_granted` IS the running total, so what is left is the pool
-                // minus it - no second accumulator to keep in step with it.
-                const float left = std::max(0.0f, r.pool - r.supply_granted);
-                sr.granted = std::min(claim, left);
-                r.supply_granted += sr.granted;
-                // Integer per-mille, truncated - with ONE relative tolerance
-                // (`k_share_eps`, 1e-5 of the request), so float noise never costs a
-                // per-mille: a quotient a hair under an exact per-mille (1.2 / 2.0 =
-                // 0.59999996) reads as that per-mille, and a grant a hair under the
-                // whole request (a summed cover of 0.9999999) reads as 1000, not 999
-                // for ever.
-                constexpr float k_share_eps = 1e-5f;
-                const float ratio = std::clamp(sr.granted / c.need, 0.0f, 1.0f);
-                sr.share_permille = ratio >= 1.0f - k_share_eps
-                    ? 1000
-                    : std::min(1000, static_cast<int>(std::floor((ratio + k_share_eps) * 1000.0f)));
-                // BL-1463 (MILITARY.md § Recruits): the refill is granted in WHOLE
-                // recruits at this share. The share's grant of the recruits' part is
-                // trimmed to what the delivered recruits cost, so no point is drawn for
-                // a fraction of a recruit nobody receives (a share of 990 on one missing
-                // man delivers none and pays none). The supplies' part is untouched.
-                if (c.recruits > 0)
-                    sr.recruits_delivered = static_cast<int>(
-                        static_cast<int64_t>(c.recruits) * sr.share_permille / 1000);
-                if (c.recruits > 0 && c.lp_per_recruit > 0.0f)
-                {
-                    const float recruit_need = static_cast<float>(c.recruits) * c.lp_per_recruit;
-                    const float granted_part = sr.granted * std::clamp(recruit_need / c.need, 0.0f, 1.0f);
-                    const float paid_part    = static_cast<float>(sr.recruits_delivered) * c.lp_per_recruit;
-                    const float excess       = std::max(0.0f, granted_part - paid_part);
-                    sr.granted       = std::max(0.0f, sr.granted - excess);
-                    r.supply_granted = std::max(0.0f, r.supply_granted - excess);
-                }
-            }
-        }
-        else
-            sr.recruits_delivered = std::max(0, c.recruits); // a request of zero is granted whole
-        out.supplies.push_back(sr);
-        out.supply_share[sr.unit] = sr.share_permille;
-    }
+    // 1b. RETIRED (BL-1843, LP cost model; LOGISTICS.md § A unit pays its haul from the
+    // nearest road): a unit's supply no longer claims on the pool. It pays a BILL in
+    // credits (`bill_unit_supplies`, economy_system.hpp), so `supply_claim` and
+    // `supply_granted` stay 0 here and `supplies` / `supply_share` empty; the bill pass
+    // fills them after this resolve.
 
     // 2. Consumers: need, coverage (ROUTED, BL-1356), class. The memo is step 1's.
     // Each row's place in the queue: inside the falloff first, then by its nearest
@@ -1114,10 +1040,33 @@ entity_id unit_supply_draw_tile(world& w, lp_reach_memo& memo, entity_id nation,
     const auto here = w.tiles.find(unit_tile);
     if (nation == null_entity || here == w.tiles.end())
         return null_entity;
-    const entity_id body = here->second.body;
+    // BL-1843 (LOGISTICS.md § A unit pays its haul from the nearest road): "on the
+    // network" is a ROAD TILE OF THE NATION'S NETWORK (`lp_unit_road_tile`) - no longer
+    // the pool's routed reach. The memo is unread; kept for the callers' signature.
+    (void)memo;
     return unit_supply_draw_tile(
-        w, [&](entity_id t) { return lp_route_to(w, memo, nation, body, t).reached; },
+        w, [&](entity_id t) { return lp_unit_road_tile(w, nation, t); },
         unit_tile, max_steps, steps_out);
+}
+
+bool lp_unit_road_tile(world& w, entity_id nation, entity_id tile)
+{
+    if (nation == null_entity)
+        return false;
+    const auto it = w.tiles.find(tile);
+    if (it == w.tiles.end())
+        return false;
+    // Occupied ground is the occupier's road (Ben, 2026-11-28): the controller IS the
+    // occupier for the war (`tile_to_nation`, world.hpp).
+    if (w.tile_controller(tile) != nation)
+        return false;
+    if (tile_has_road(it->second))
+        return true;
+    // A PORT IS A NODE OF THE NETWORK (LOGISTICS.md § A unit pays its haul: "an army that
+    // has landed must take a port; a port it occupies serves it as its own"): a standing,
+    // open port the nation holds serves as its road, the haul reaching it by sea.
+    const std::vector<entity_id>& ports = body_active_port_tiles(w, it->second.body);
+    return std::find(ports.begin(), ports.end(), tile) != ports.end();
 }
 
 std::unordered_set<entity_id> lp_reached_tiles(world& w, lp_reach_memo& memo, entity_id nation,
@@ -1795,7 +1744,7 @@ bool unit_tile_within_draw(world& w, entity_id nation, entity_id tile,
     return unit_supply_draw_tile(w, has_cover, tile, lp_offroad_draw_steps) != null_entity;
 }
 
-lp_seed_report seed_logistics_sources(world& w)
+lp_seed_report seed_logistics_sources(world& w, const recipe_registry* reg)
 {
     lp_seed_report rep;
     // EVERY PORT LAYS LANES (Ben, 2026-10-25; LOGISTICS.md § 4b): every port standing at
@@ -1807,7 +1756,6 @@ lp_seed_report seed_logistics_sources(world& w)
         rep.port_lane_tiles  += ls.tiles_added;
         rep.port_lanes_unreachable += ls.unreachable;
     }
-    constexpr float k_pool_margin = 2.0f; // the settle grows need ~1.9x (measured)
     constexpr int   k_max_hubs    = 4000; // a bound, never reached on a shipped world
 
     resolver_input in;
@@ -1905,9 +1853,9 @@ lp_seed_report seed_logistics_sources(world& w)
         return place_source(nation, tile, consumer_owner, building_type::inland_logistics_hub);
     };
 
-    // 1. COVERAGE: every consumer on a nation's ground reached at full strength,
-    //    BY A HUB CONNECTED TO ITS NATION'S CAPITAL (BL-1356; the chain, Ben 2026-10-20;
-    //    the capital as its anchor, 2026-10-21).
+    // THE POOL CHAIN (BL-1356) - laid now only toward a GARRISON POST (step 1b below), whose
+    //    unit draw still reads the pool. A post is reached BY A HUB CONNECTED TO ITS CAPITAL (the
+    //    chain, Ben 2026-10-20; the capital as its anchor, 2026-10-21).
     //    Hubs are laid OUTWARD along the chain: where a tile exists that both carries
     //    the consumer at full strength and touches the chain (the capital, or a
     //    connected source's tile), one hub there covers it; otherwise a hub stands on
@@ -1956,7 +1904,7 @@ lp_seed_report seed_logistics_sources(world& w)
     constexpr int k_chain_steps = 64; // a bound on hubs laid for one consumer
     // The capital's own-ground region per (nation, body): every dry tile of the nation
     // a 4-neighbour walk reaches from the capital without leaving its ground. Read only
-    // to say WHY a consumer is left uncovered (`unconnectable_cut_off`).
+    // to say whether a garrison post stands on ground cut off from it (step 1b).
     std::map<std::pair<entity_id, entity_id>, std::set<entity_id>> home_region;
     const auto region_of = [&](entity_id nation, entity_id body, entity_id capital)
         -> const std::set<entity_id>& {
@@ -2453,18 +2401,14 @@ lp_seed_report seed_logistics_sources(world& w)
         return lay_chain(nation, body, ct, tile, owner);
     };
 
-    // 0. THE CAPITAL IS THE PEAK (BL-1367; LOGISTICS.md § Where generation puts the
-    //    sources, Ben 2026-10-18). Seeded hierarchically, before any consumer: first a
-    //    source ON every capital, so each chain is anchored by points of its own (rule:
-    //    every capital holds a source); then the nation's other MARKET CENTRES, each
-    //    covered at full strength by the chain laid out from the capital - bridged by sea
-    //    where the centre's ground is cut off, as a consumer's is - the lesser sources,
-    //    and the anchors a shipment leaves from (BL-1361). Consumers come after, so a
-    //    chain to a centre is a chain they can extend. Ascending ids: order-independent.
-    //    WHOSE: the nation's own, a minor's as a major's - a minor may hold its network
-    //    nodes as the state (Ben, 2026-10-22; NATIONS.md § State industry). A capital
-    //    on water, or ground the nation does not hold, gets none here, and the census
-    //    counts it rather than this pass forcing it.
+    // 0. EVERY CAPITAL HOLDS ITS DEPOT (BL-1367; Ben 2026-10-18, carried to the bill by
+    //    BL-1843). The capital's free source (`capital_free_source`): a major's capital holds
+    //    its market centre (`ensure_major_capital_markets`), so its market's haul converges
+    //    on the road tiles this depot covers. WHOSE: the nation's own, a minor's as a
+    //    major's (Ben, 2026-10-22; NATIONS.md § State industry). A capital on water, or
+    //    ground the nation does not hold, gets none here, and the census counts it rather
+    //    than this pass forcing it. The chain the pool laid from the capital to every
+    //    market centre is retired with the pool (LOGISTICS.md § What generation must provide).
     {
         const auto step0_owner = [](entity_id nation) { return nation; };
         std::vector<entity_id> nids;
@@ -2517,112 +2461,153 @@ lp_seed_report seed_logistics_sources(world& w)
                 std::printf("\n");
             }
         }
-        std::vector<entity_id> mids;
-        for (const auto& [mid, mc] : w.markets)
-        {
-            (void)mc;
-            mids.push_back(mid);
-        }
-        std::sort(mids.begin(), mids.end());
-        for (const entity_id mid : mids)
+    }
+
+    // 1. A HAUL ROUTE FOR EVERY CONSUMER (BL-1843; LOGISTICS.md § What generation must
+    //    provide, Ben 2026-12-06, NR-1349: "No consumer is stranded by geography"). The bill
+    //    reads a building's route to its market centre (`lp_quote_tile`), and the catchment
+    //    walk crosses water on foot, dearly, rather than refuse it - so a building is
+    //    stranded either with NO route (an offshore rig with no port of its own in reach) or
+    //    with one that WADES (an island whose centre lies across the sea). Each is fixed with
+    //    a port, never an exemption: the rig gets its own port, the island a port pair, and
+    //    the bill then takes the sea route by itself. Ascending building id; a port stood
+    //    moves the routes, so the quotes are re-read after each.
+    std::vector<entity_id> consumers; // on a nation's ground and owned: ascending id
+    for (const entity_id bid : in.ids)
+    {
+        const building_component& b = w.buildings.at(bid);
+        if (!lp_consumer(b) || host_nation(w, b.tile) == null_entity || w.tiles.count(b.tile) == 0
+            || in.owner_of.find(bid) == in.owner_of.end())
+            continue;
+        consumers.push_back(bid);
+    }
+    lp_route_cache routes;
+    const auto quote_of = [&](entity_id bid) {
+        lp_route_cache_prepare(w, reg, routes);
+        const building_component& b = w.buildings.at(bid);
+        const tile_component& tc = w.tiles.at(b.tile);
+        const bool rig = placement_rules::is_offshore_rig(tc.substrate, b.type, b.target_resource);
+        return lp_quote_tile(w, routes, host_nation(w, b.tile), market_for_tile(w, b.tile), b.tile, rig);
+    };
+    const auto routes_moved = [&]() {
+        invalidate_logistics_caches(w); // a port moves the sea legs and the active-port list
+        routes = lp_route_cache{};
+    };
+    // A RIG'S PORT: the coastal tile of the rig's own nation within `lp_rig_port_reach`
+    // water steps of it (the walk `rig_supply_port_tile` reads), nearest, ties to the lower
+    // tile id, roaded into its nation's network.
+    const auto place_rig_port = [&](entity_id nation, entity_id rig_tile) -> bool {
+        const entity_id body = w.tiles.at(rig_tile).body;
+        const auto f = lp_sea_walk(w, body, {rig_tile}, static_cast<float>(lp_rig_port_reach));
+        entity_id best = null_entity;
+        float best_d = 0.0f;
+        for (const auto& [t, d] : f)
+            if (d > 0.0f && coastal(t) && placeable(t, nation)
+                && (best == null_entity || d < best_d || (d == best_d && t < best)))
+            {
+                best   = t;
+                best_d = d;
+            }
+        if (best == null_entity || !place_source(nation, best, nation, building_type::port))
+            return false;
+        if (const entity_id ct = chain_anchor(w, nation, body); ct != null_entity)
+            (void)link_road(nation, best, ct);
+        ++rep.rig_ports_placed;
+        return true;
+    };
+    // AN ISLAND'S PORT PAIR: a port on @p tile's own ground's shore and one on the shore of
+    // the ground holding its market centre @p centre (both the nation's, dry, joined by no
+    // land), the pair nearest each other by sea - a standing open port of the nation taken
+    // before a new one at the same distance - each roaded to its side's network. No range
+    // bound: the sea leg prices any crossing the water joins.
+    const auto bridge_haul = [&](entity_id nation, entity_id body, entity_id tile, entity_id centre) -> bool {
+        const auto cit = w.tiles.find(centre);
+        if (cit == w.tiles.end() || cit->second.body != body || is_water(cit->second.substrate)
+            || host_nation(w, centre) != nation)
+            return false; // a foreign centre's shore is not the nation's to build on
+        const std::set<entity_id> island = flood_own(nation, body, tile);
+        if (island.count(centre) != 0)
+            return false; // one stretch of own ground: the walk wades a bay, no port joins it
+        const std::set<entity_id> home = flood_own(nation, body, centre);
+        std::set<entity_id> open_ports;
+        for (const entity_id t : body_active_port_tiles(w, body))
+            if (host_nation(w, t) == nation)
+                open_ports.insert(t);
+        const auto shore_of = [&](const std::set<entity_id>& g) {
+            std::vector<entity_id> s;
+            for (const entity_id t : g)
+                if (coastal(t) && (open_ports.count(t) != 0 || placeable(t, nation)))
+                    s.push_back(t);
+            return s;
+        };
+        const std::vector<entity_id> isle = shore_of(island), shore = shore_of(home);
+        if (isle.empty() || shore.empty())
+            return false;
+        const auto bit = w.bodies.find(body);
+        const float bound = (bit != w.bodies.end())
+            ? static_cast<float>(4 * (bit->second.grid_width + bit->second.grid_height)) : 0.0f;
+        // Nearest by sea: (distance, a new port after a standing one, tile).
+        const auto nearest = [&](const std::vector<entity_id>& from, const std::vector<entity_id>& to) {
+            const auto f = lp_sea_walk(w, body, from, bound);
+            entity_id best = null_entity;
+            std::tuple<float, int, entity_id> key{0.0f, 0, null_entity};
+            for (const entity_id t : to)
+            {
+                const auto it = f.find(t);
+                if (it == f.end() || !(it->second > 0.0f))
+                    continue;
+                const std::tuple<float, int, entity_id> k{it->second, open_ports.count(t) != 0 ? 0 : 1, t};
+                if (best == null_entity || k < key)
+                {
+                    best = t;
+                    key  = k;
+                }
+            }
+            return best;
+        };
+        const entity_id at_home = nearest(isle, shore);
+        if (at_home == null_entity)
+            return false; // no water joins the two shores
+        const entity_id at_isle = nearest({at_home}, isle);
+        if (at_isle == null_entity)
+            return false;
+        for (const entity_id t : {at_home, at_isle})
+            if (open_ports.count(t) == 0 && !place_source(nation, t, nation, building_type::port))
+                return false;
+        (void)link_road(nation, at_home, centre);
+        (void)link_road(nation, at_isle, tile);
+        ++rep.islands_bridged;
+        return true;
+    };
+    {
+        std::set<std::tuple<entity_id, entity_id, entity_id>> haul_bridged; // (nation, body, island's least tile)
+        for (const entity_id bid : consumers)
         {
             if (rep.hubs_placed >= k_max_hubs)
                 break;
-            const entity_id centre = w.markets.at(mid).centre_tile;
-            const auto tit = w.tiles.find(centre);
-            const entity_id nation = host_nation(w, centre);
-            if (tit == w.tiles.end() || nation == null_entity || is_water(tit->second.substrate))
-                continue;
-            const entity_id owner = step0_owner(nation);
-            if (owner == null_entity)
-                continue;
-            const entity_id body = tit->second.body;
-            if (coverage_of(nation, body, centre) >= 1.0f)
-                continue;
-            const entity_id ct = chain_anchor(w, nation, body);
-            if (ct == null_entity)
+            const lp_haul_quote q = quote_of(bid);
+            const building_component& b = w.buildings.at(bid);
+            const entity_id nation = host_nation(w, b.tile);
+            const entity_id body   = w.tiles.at(b.tile).body;
+            if (q.no_port)
             {
-                if (placeable(centre, nation))
-                    place_hub(nation, centre, owner);
+                if (place_rig_port(nation, b.tile))
+                    routes_moved();
                 continue;
             }
-            if (lay_chain(nation, body, ct, centre, owner)
-                || region_of(nation, body, ct).count(centre) != 0)
+            if (!q.reachable || !q.wades)
                 continue;
-            const std::set<entity_id> island = flood_own(nation, body, centre);
+            const entity_id mid = market_for_tile(w, b.tile);
+            const auto mit = w.markets.find(mid);
+            if (mit == w.markets.end())
+                continue;
+            const std::set<entity_id> island = flood_own(nation, body, b.tile);
             const auto key = std::make_tuple(nation, body, *island.begin());
-            if (bridged.count(key) == 0 && bridge_or_hop(nation, body, ct, island, centre, owner))
-            {
-                bridged.insert(key);
-                bridged_ground[{nation, body}].insert(island.begin(), island.end());
-            }
-            if (!lay_chain(nation, body, ct, centre, owner))
-                rejoin_linked(nation, body, ct, centre, owner);
-        }
-    }
-
-    // TWO PASSES (cold review): an island the first pass could not bridge - the sea
-    // too wide from the capital's coast - may be in reach of an island bridged LATER in
-    // the same pass, whatever order the consumers' ids put them in. The second pass
-    // retries every consumer still uncovered; only it counts what is left.
-    for (int pass = 0; pass < 2; ++pass)
-    for (const entity_id bid : in.ids)
-    {
-        if (rep.hubs_placed >= k_max_hubs)
-            break;
-        const building_component& b = w.buildings.at(bid);
-        if (!lp_consumer(b))
-            continue;
-        const entity_id nation = host_nation(w, b.tile);
-        const auto tit = w.tiles.find(b.tile);
-        if (nation == null_entity || tit == w.tiles.end())
-            continue;
-        const entity_id body = tit->second.body;
-        const auto oit = in.owner_of.find(bid);
-        if (oit == in.owner_of.end())
-            continue; // unowned: never produces, claims nothing
-        if (coverage_of(nation, body, b.tile) >= 1.0f)
-            continue;
-        const entity_id owner = oit->second;
-        // The chain is anchored at the nation's capital (Ben, 2026-10-21).
-        const entity_id ct = chain_anchor(w, nation, body);
-
-        // No capital on this body: every source passes the test, so a hub on the
-        // consumer's own tile covers it, exactly as before routing.
-        if (ct == null_entity)
-        {
-            if (placeable(b.tile, nation))
-                place_hub(nation, b.tile, owner);
-            continue;
-        }
-
-        bool covered = lay_chain(nation, body, ct, b.tile, owner);
-
-        // THE SEA BRIDGE (BL-1356; Ben, 2026-10-21). A consumer the road chain cannot
-        // reach because its ground is cut off from the capital by WATER: land a port on
-        // its coast that the chain's sea reach covers, then lay the road chain on from
-        // there. An island is marked bridged only when a bridge stands, so a failed try
-        // is retried (pass 2); once bridged, it serves every consumer on that ground.
-        if (!covered && region_of(nation, body, ct).count(b.tile) == 0)
-        {
-            const std::set<entity_id> island = flood_own(nation, body, b.tile); // holds b.tile
-            const auto key = std::make_tuple(nation, body, *island.begin());
-            if (bridged.count(key) == 0 && bridge_or_hop(nation, body, ct, island, b.tile, owner))
-            {
-                bridged.insert(key);
-                bridged_ground[{nation, body}].insert(island.begin(), island.end());
-            }
-            covered = lay_chain(nation, body, ct, b.tile, owner)
-                   || rejoin_linked(nation, body, ct, b.tile, owner);
-        }
-        if (pass == 0)
-            continue; // counted after the retry
-        if (!covered && coverage_of(nation, body, b.tile) < 1.0f)
-        {
-            ++rep.unconnectable;
-            rep.unconnectable_ids.push_back(bid); // in.ids is ascending
-            if (region_of(nation, body, ct).count(b.tile) == 0)
-                ++rep.unconnectable_cut_off;
+            if (haul_bridged.count(key) != 0)
+                continue; // tried once for this ground: what it laid serves every consumer on it
+            haul_bridged.insert(key);
+            if (bridge_haul(nation, body, b.tile, mit->second.centre_tile))
+                routes_moved();
         }
     }
 
@@ -2686,176 +2671,358 @@ lp_seed_report seed_logistics_sources(world& w)
         }
     }
 
-    // 2. SUFFICIENCY: each pool meets its need with margin; a further hub stands
-    //    at the market centre of the first consumer (ascending id) whose centre
-    //    holds none. BL-1356 (Ben, 2026-10-21, NR-1057): only a CONNECTED hub adds to
-    //    the pool, so the hub must stand where it joins the chain - the centre or the
-    //    consumer's tile when either would, else the free tile touching the chain
-    //    nearest the capital. A hub that would not connect is never placed for pool:
-    //    it would add nothing and this loop would place another, and another.
-    const auto would_connect = [&](entity_id nation, entity_id body, entity_id t2,
-                                   const std::unordered_map<entity_id, float>& fz) {
-        (void)nation; (void)body;
-        const auto it = fz.find(t2);
-        return it != fz.end() && lp_reach(lp_network::road, it->second) > 0.0f;
-    };
-    const auto chain_field = [&](entity_id nation, entity_id body, entity_id anchor) {
-        std::vector<entity_id> anchors{anchor};
-        const std::set<entity_id>& chain = memo_chain(w, memo, nation, body, anchor);
-        for (const lp_source_ref& sr : memo_sources(w, memo, nation, body))
-            if (chain.count(sr.building) != 0)
-                anchors.push_back(sr.tile);
-        return lp_distance_field(w, body, lp_network::road, anchors);
-    };
-    for (int round = 0; round < 64 && rep.hubs_placed < k_max_hubs; ++round)
+    // 2. DEPOTS WHERE THEY PAY FOR THEMSELVES IN BILL (BL-1843; LOGISTICS.md § What
+    //    generation must provide: the opening's depots are laid FOR THE BILL). Per nation
+    //    (ascending id), greedily: every consumer's two routes to its centre (the road walk
+    //    and the hub route; the bill takes the cheaper) are read once, and each road leg's
+    //    cut is its weakest road tile's - so a depot short of a whole leg cuts nothing. A
+    //    MOVE completes one route's cover: walking each road leg from the producing end, at
+    //    the first uncovered road tile a depot stands as far along the leg as still covers
+    //    it (`lp_depot_cover_steps`), on the nation's own dry ground with room under the
+    //    cap, until the leg is covered. The move whose cut to the nation's whole nominal bill
+    //    (`lp_nominal_haul_weight` x the cheaper route's bill per unit of weight) most
+    //    exceeds its depots' running bound (`state_building_cost_bound`) is laid; then the
+    //    next, while one cuts strictly more than it costs. Ties to the lower consumer id, the
+    //    road walk before the hub route. Rigs bill through their port and are not planned.
+    //    Routes do not move as depots stand (a depot is no route hub), so they are read once.
+    if (reg != nullptr)
     {
-        const lp_tick t = resolve_logistic_points(w);
-        bool placed_any = false;
-        for (const lp_nation_row& r : t.nations)
+        constexpr int k_depots_per_nation = 64; // a bound, never reached on a shipped world
+        struct haul_row
         {
-            const float claim = r.claim[0] + r.claim[1] + r.claim[2];
-            if (!(r.pool < claim * k_pool_margin))
+            entity_id    bid    = null_entity;
+            float        weight = 0.0f;
+            float        bill   = 0.0f;
+            centre_route road, hub;
+        };
+        lp_route_cache rc;
+        lp_route_cache_prepare(w, reg, rc);
+        lp_cover_map cover = rc.cover; // the depots and stations standing now
+        std::map<entity_id, std::vector<haul_row>> by_nation; // ascending nation
+        for (const entity_id bid : consumers)
+        {
+            const building_component& b = w.buildings.at(bid);
+            const tile_component& tc = w.tiles.at(b.tile);
+            if (placement_rules::is_offshore_rig(tc.substrate, b.type, b.target_resource))
                 continue;
-            for (const lp_building_row& row : t.buildings)
+            const entity_id nation = host_nation(w, b.tile);
+            const auto mit = w.markets.find(market_for_tile(w, b.tile));
+            if (mit == w.markets.end() || mit->second.centre_tile == null_entity
+                || mit->second.centre_tile == b.tile)
+                continue;
+            haul_row h;
+            h.bid    = bid;
+            h.weight = lp_nominal_haul_weight(w, *reg, b);
+            if (!(h.weight > 0.0f))
+                continue;
+            const centre_route_field& f = lp_route_field(w, rc, nation, mit->second.centre_tile);
+            h.road = centre_route_from_field(w, f, b.tile, centre_route_pick::road);
+            h.hub  = centre_route_from_field(w, f, b.tile, centre_route_pick::hub);
+            if (!h.road.reachable && !h.hub.reachable)
+                continue;
+            by_nation[nation].push_back(std::move(h));
+        }
+        const auto bill_of = [&](const haul_row& h) {
+            float pw = std::numeric_limits<float>::infinity();
+            if (h.road.reachable)
+                pw = std::min(pw, lp_quote_route(cover, h.road).per_weight);
+            if (h.hub.reachable)
+                pw = std::min(pw, lp_quote_route(cover, h.hub).per_weight);
+            return h.weight * pw;
+        };
+        std::map<entity_id, std::vector<entity_id>> cover_memo; // depot tile -> the road it covers
+        const auto covers = [&](entity_id t) -> const std::vector<entity_id>& {
+            auto it = cover_memo.find(t);
+            if (it == cover_memo.end())
+                it = cover_memo.emplace(t, lp_depot_cover_tiles(w, t)).first;
+            return it->second;
+        };
+        std::map<entity_id, float> cost_memo; // depot tile -> its running bound
+        const auto depot_cost = [&](entity_id t) {
+            auto it = cost_memo.find(t);
+            if (it == cost_memo.end())
             {
-                if (row.nation != r.nation)
-                    continue;
-                const building_component& b = w.buildings.at(row.building);
-                const entity_id body = w.tiles.at(b.tile).body;
-                const entity_id anchor = chain_anchor(w, r.nation, body);
-                const entity_id mid = market_for_tile(w, b.tile);
-                entity_id at = mid != null_entity ? w.markets.at(mid).centre_tile : null_entity;
-                if (anchor == null_entity)
-                {
-                    // No capital on this body: every source passes, the placement stands.
-                    if (at == null_entity || host_nation(w, at) != r.nation
-                        || is_water(w.tiles.at(at).substrate) || hub_tiles.count(at) != 0
-                        || !has_stack_room(at))
-                        at = b.tile;
-                    if (hub_tiles.count(at) != 0 || is_water(w.tiles.at(at).substrate))
-                        continue;
-                    // BL-1500: a source with a choice of ground goes next door when its tile
-                    // is full: the nearest placeable own tile over dry ground, ties to the
-                    // lowest id. None within reach, and the source is refused and counted.
-                    if (!has_stack_room(at))
-                    {
-                        entity_id next = null_entity;
-                        int next_d = 0;
-                        for (const auto& [t2, d] : own_steps(r.nation, body, at))
-                            if (placeable(t2, r.nation)
-                                && (next == null_entity || d < next_d || (d == next_d && t2 < next)))
+                building_component bc;
+                bc.tile               = t;
+                bc.type               = building_type::inland_logistics_hub;
+                bc.workforce_assigned = 0.0f;
+                bc.workforce_target   = default_workforce_target(bc.type);
+                bc.ticks_remaining    = 0;
+                it = cost_memo.emplace(t, state_building_cost_bound(w, *reg, bc)).first;
+            }
+            return it->second;
+        };
+        const auto bonus_at = [&](entity_id t) {
+            const auto it = cover.road_bonus.find(t);
+            return it != cover.road_bonus.end() ? it->second : 0.0f;
+        };
+        for (auto& [nation, rows] : by_nation)
+        {
+            for (haul_row& h : rows)
+                h.bill = bill_of(h);
+            // Road tile -> the rows whose routes cross it (lookup only, never iterated).
+            std::unordered_map<entity_id, std::vector<std::size_t>> touches;
+            for (std::size_t i = 0; i < rows.size(); ++i)
+                for (const centre_route* r : {&rows[i].road, &rows[i].hub})
+                    for (const centre_route_leg& leg : r->legs)
+                        if (leg.kind == centre_leg_kind::road)
+                            for (const entity_id t : leg.tiles)
                             {
-                                next   = t2;
-                                next_d = d;
+                                std::vector<std::size_t>& v = touches[t];
+                                if (v.empty() || v.back() != i)
+                                    v.push_back(i);
                             }
-                        if (next != null_entity)
-                            at = next;
-                    }
-                }
-                else
-                {
-                    const auto fz = chain_field(r.nation, body, anchor);
-                    const auto ok = [&](entity_id t2) {
-                        return t2 != null_entity && w.tiles.find(t2) != w.tiles.end()
-                            && w.tiles.at(t2).body == body && placeable(t2, r.nation)
-                            && would_connect(r.nation, body, t2, fz);
-                    };
-                    if (!ok(at))
-                        at = ok(b.tile) ? b.tile : null_entity;
-                    if (at == null_entity)
+            const auto depot_ok = [&](entity_id t) {
+                const auto tit = w.tiles.find(t);
+                return tit != w.tiles.end() && !is_water(tit->second.substrate)
+                    && host_nation(w, t) == nation && has_stack_room(t);
+            };
+            for (int laid = 0; laid < k_depots_per_nation && rep.hubs_placed < k_max_hubs; ++laid)
+            {
+                std::vector<entity_id> best_depots;
+                float best_net = 0.0f, best_cut = 0.0f, best_cost = 0.0f;
+                float near_ratio = -1.0f, near_cut = 0.0f, near_cost = 0.0f; // the best move refused
+                std::set<std::vector<entity_id>> tried; // one evaluation per depot set a round
+                for (const haul_row& h : rows)
+                    for (const centre_route* r : {&h.road, &h.hub})
                     {
-                        float best_z = 0.0f;
-                        for (const auto& [t2, dz] : fz)
-                            if (ok(t2) && (at == null_entity || dz < best_z || (dz == best_z && t2 < at)))
+                        if (!r->reachable)
+                            continue;
+                        // Plan the move: the depots that complete this route's road cover.
+                        std::vector<entity_id> depots;
+                        std::map<entity_id, float> delta; // road tile -> bonus the move adds
+                        const auto covered = [&](entity_id t) {
+                            const auto d = delta.find(t);
+                            return bonus_at(t) + (d != delta.end() ? d->second : 0.0f) > 0.0f;
+                        };
+                        bool ok = true;
+                        for (const centre_route_leg& leg : r->legs)
+                        {
+                            if (leg.kind != centre_leg_kind::road)
+                                continue;
+                            const std::size_t n = leg.tiles.size();
+                            for (std::size_t k = 0; k < n && ok; ++k)
                             {
-                                at     = t2;
-                                best_z = dz;
+                                if (covered(leg.tiles[k]))
+                                    continue;
+                                entity_id at = null_entity;
+                                for (std::size_t j = std::min(n - 1, k + static_cast<std::size_t>(lp_depot_cover_steps));; --j)
+                                {
+                                    if (depot_ok(leg.tiles[j]))
+                                    {
+                                        at = leg.tiles[j];
+                                        break;
+                                    }
+                                    if (j == k)
+                                        break;
+                                }
+                                if (at == null_entity)
+                                {
+                                    ok = false;
+                                    break;
+                                }
+                                depots.push_back(at);
+                                for (const entity_id t : covers(at))
+                                    delta[t] += lp_depot_bonus_per_level;
+                                ok = covered(leg.tiles[k]);
                             }
+                            if (!ok)
+                                break;
+                        }
+                        if (!ok || depots.empty() || !tried.insert(depots).second)
+                            continue;
+                        float cost = 0.0f;
+                        for (const entity_id t : depots)
+                            cost += depot_cost(t);
+                        if (!std::isfinite(cost))
+                            continue;
+                        // Price it: apply the move's cover, re-bill every row it touches, undo.
+                        std::set<std::size_t> hit;
+                        for (const auto& [t, add] : delta)
+                        {
+                            (void)add;
+                            if (const auto it = touches.find(t); it != touches.end())
+                                hit.insert(it->second.begin(), it->second.end());
+                        }
+                        std::vector<entity_id> fresh; // tiles the move adds to the map
+                        for (const auto& [t, add] : delta)
+                        {
+                            auto [it, inserted] = cover.road_bonus.emplace(t, 0.0f);
+                            if (inserted)
+                                fresh.push_back(t);
+                            it->second += add;
+                        }
+                        float cut = 0.0f;
+                        for (const std::size_t i : hit)
+                            cut += rows[i].bill - bill_of(rows[i]);
+                        for (const auto& [t, add] : delta)
+                            cover.road_bonus[t] -= add; // multiples of 0.5: exact
+                        for (const entity_id t : fresh)
+                            cover.road_bonus.erase(t);
+                        const float net = cut - cost;
+                        if (cost > 0.0f && std::isfinite(cut) && cut / cost > near_ratio)
+                        {
+                            near_ratio = cut / cost;
+                            near_cut   = cut;
+                            near_cost  = cost;
+                        }
+                        if (std::isfinite(net) && net > best_net)
+                        {
+                            best_net     = net;
+                            best_cut     = cut;
+                            best_cost    = cost;
+                            best_depots  = depots;
+                        }
                     }
-                    if (at == null_entity)
-                        continue;
-                }
-                if (place_hub(r.nation, at, row.owner))
+                if (best_depots.empty())
                 {
-                    placed_any = true;
+                    // A reading for calibration: the move that came nearest to paying.
+                    if (near_ratio >= 0.0f
+                        && (rep.depot_near_cost <= 0.0f || near_ratio > rep.depot_near_cut / rep.depot_near_cost))
+                    {
+                        rep.depot_near_cut  = near_cut;
+                        rep.depot_near_cost = near_cost;
+                    }
                     break;
                 }
+                bool stood = true;
+                for (const entity_id t : best_depots)
+                {
+                    if (!place_source(nation, t, nation, building_type::inland_logistics_hub))
+                    {
+                        stood = false;
+                        break;
+                    }
+                    for (const entity_id c : covers(t))
+                        cover.road_bonus[c] += lp_depot_bonus_per_level;
+                    ++rep.depots_for_bill;
+                }
+                if (!stood)
+                    break; // refused by the cap mid-move: stop this nation rather than loop
+                rep.depot_cut  += best_cut;
+                rep.depot_cost += best_cost;
+                for (haul_row& h : rows)
+                    h.bill = bill_of(h);
             }
         }
-        if (!placed_any)
-            break;
     }
     if (rep.hubs_placed > 0 || rep.ports_placed > 0 || rep.link_crossings > 0) // a port moves the sea-leg caches too
         invalidate_logistics_caches(w);
 
-    // 3. The reading.
-    lp_seed_read(w, rep);
+    // 3. The reading, and the seeding's own count (NR-1349): every consumer it left with
+    //    no haul route, or with one that still wades.
+    lp_seed_read(w, rep, reg);
+    {
+        lp_route_cache c;
+        lp_route_cache_prepare(w, reg, c);
+        for (const entity_id bid : consumers)
+        {
+            const building_component& b = w.buildings.at(bid);
+            const tile_component& tc = w.tiles.at(b.tile);
+            const bool rig = placement_rules::is_offshore_rig(tc.substrate, b.type, b.target_resource);
+            const lp_haul_quote q =
+                lp_quote_tile(w, c, host_nation(w, b.tile), market_for_tile(w, b.tile), b.tile, rig);
+            if (!q.reachable)
+            {
+                ++rep.stranded;
+                rep.stranded_ids.push_back(bid); // ascending
+            }
+            else if (q.wades)
+                ++rep.stranded_wading;
+        }
+    }
     return rep;
 }
 
-void lp_seed_read(world& w, lp_seed_report& rep)
+void lp_seed_read(world& w, lp_seed_report& rep, const recipe_registry* reg)
 {
-    rep.nations = 0;
-    rep.consumers = rep.nobodys_ground = rep.fully_covered = rep.partly_covered = rep.uncovered = 0;
-    rep.need_total = rep.pool_total = rep.granted_total = 0.0f;
+    rep.nations = static_cast<int>(w.nations.size());
+    rep.consumers = rep.nobodys_ground = rep.routed = rep.no_route = rep.wading = rep.cut_routes = 0;
+    rep.bill_total = 0.0f;
     for (int& n : rep.sources_by_net)
         n = 0;
-    const lp_tick t = resolve_logistic_points(w);
-    rep.nations = static_cast<int>(t.nations.size());
-    for (const lp_source_row& s : t.sources)
-        ++rep.sources_by_net[static_cast<std::size_t>(s.network)];
-    for (const lp_nation_row& r : t.nations)
+    rep.no_route_ids.clear();
+    std::vector<entity_id> ids;
+    ids.reserve(w.buildings.size());
+    for (const auto& [bid, b] : w.buildings)
     {
-        rep.pool_total += r.pool;
-        rep.granted_total += r.granted[0] + r.granted[1] + r.granted[2];
+        (void)b;
+        ids.push_back(bid);
     }
-    rep.dark_ids.clear();
-    for (const lp_building_row& row : t.buildings)
+    std::sort(ids.begin(), ids.end());
+    lp_route_cache c;
+    lp_route_cache_prepare(w, reg, c);
+    for (const entity_id bid : ids)
     {
+        const building_component& b = w.buildings.at(bid);
+        lp_network net;
+        if (lp_source_network(b.type, net) && lp_source_running(b)
+            && !(b.type == building_type::port && w.closed_ports.count(b.tile) != 0))
+            ++rep.sources_by_net[static_cast<std::size_t>(net)];
+        if (!lp_consumer(b))
+            continue;
+        const auto tit = w.tiles.find(b.tile);
+        if (tit == w.tiles.end())
+            continue;
         ++rep.consumers;
-        rep.need_total += row.need;
-        if (row.nation == null_entity) { ++rep.nobodys_ground; continue; }
-        if (row.coverage >= 1.0f) ++rep.fully_covered;
-        else if (row.coverage > 0.0f) ++rep.partly_covered;
-        else
+        const entity_id nation = host_nation(w, b.tile);
+        if (nation == null_entity)
         {
-            ++rep.uncovered;
-            rep.dark_ids.push_back(row.building);
+            ++rep.nobodys_ground;
+            continue;
+        }
+        const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, b.type, b.target_resource);
+        const lp_haul_quote q = lp_quote_tile(w, c, nation, market_for_tile(w, b.tile), b.tile, rig);
+        if (!q.reachable)
+        {
+            ++rep.no_route;
+            rep.no_route_ids.push_back(bid); // ascending
+            continue;
+        }
+        ++rep.routed;
+        if (q.wades)
+            ++rep.wading;
+        if (q.weakest_road_factor < 1.0f)
+            ++rep.cut_routes;
+        if (reg != nullptr)
+        {
+            const float bill = lp_bill_for(q, lp_nominal_haul_weight(w, *reg, b));
+            if (std::isfinite(bill))
+                rep.bill_total += bill;
         }
     }
-    std::sort(rep.dark_ids.begin(), rep.dark_ids.end());
 }
 
-std::vector<entity_id> lp_dark_consumers(world& w)
+std::vector<entity_id> lp_no_route_consumers(world& w)
 {
     lp_seed_report scratch;
     lp_seed_read(w, scratch);
-    return std::move(scratch.dark_ids);
+    return std::move(scratch.no_route_ids);
 }
 
-void lp_attribute_dark(lp_seed_report& rep, const std::vector<entity_id>& after_cap,
-                       const std::vector<entity_id>& after_cut)
+void lp_attribute_no_route(lp_seed_report& rep, const std::vector<entity_id>& after_cap,
+                           const std::vector<entity_id>& after_cut)
 {
     const auto in = [](const std::vector<entity_id>& v, entity_id id) {
         return std::binary_search(v.begin(), v.end(), id);
     };
-    rep.dark_by_seeding = rep.dark_by_kit_cap = rep.dark_by_cut = rep.dark_by_gate = 0;
-    for (const entity_id id : rep.dark_ids)
+    rep.no_route_by_seeding = rep.no_route_by_kit_cap = rep.no_route_by_cut = rep.no_route_by_gate = 0;
+    for (const entity_id id : rep.no_route_ids)
     {
-        if (!in(after_cut, id))                ++rep.dark_by_gate;
-        else if (!in(after_cap, id))           ++rep.dark_by_cut;
-        else if (!in(rep.dark_at_seeding, id)) ++rep.dark_by_kit_cap;
-        else                                   ++rep.dark_by_seeding;
+        if (!in(after_cut, id))                     ++rep.no_route_by_gate;
+        else if (!in(after_cap, id))                ++rep.no_route_by_cut;
+        else if (!in(rep.no_route_at_seeding, id))  ++rep.no_route_by_kit_cap;
+        else                                        ++rep.no_route_by_seeding;
     }
 }
 
 void lp_seed_read_at_gate(world& w, const recipe_registry& reg, lp_seed_report& rep)
 {
-    // A source the funding gate idles makes no points and reaches nobody
-    // (`lp_source_running`), so the reading counts the world as the first tick
-    // will run it: every state building the gate would idle is idled for the
-    // read and restored after it. Nothing else is touched; the gate itself
-    // runs at the top of the first tick and writes the flag for real.
+    // A node the funding gate idles cuts no bill and carries no hub route
+    // (`lp_source_running`, `body_active_port_tiles`), so the reading counts the world as
+    // the first tick will run it: every state building the gate would idle is idled for
+    // the read and restored after it. Nothing else is touched; the gate itself runs at the
+    // top of the first tick and writes the flag for real.
     std::vector<entity_id> flipped;
     rep.gate_idled_sources = 0;
     for (const entity_id bid : state_gate_would_idle(w, reg))
@@ -2870,157 +3037,44 @@ void lp_seed_read_at_gate(world& w, const recipe_registry& reg, lp_seed_report& 
             flipped.push_back(bid);
         }
     }
-    // BL-1360: rail coverage now reads the rail network (lp_distance_field), which
-    // caches its stations and is rebuilt only on a cut change - so a flip made for
-    // this read must clear it, as the real gate does (state_industry.cpp), both ways:
-    // or the read sees idled stations still on the line, and the next reader after
-    // the restore sees them still off it.
+    // BL-1360: the rail network caches its stations and is rebuilt only on a cut change -
+    // so a flip made for this read must clear it, as the real gate does (state_industry.cpp),
+    // both ways, and the sea legs' port list with it.
     if (!flipped.empty())
-        w.rail_networks.clear();
-    lp_seed_read(w, rep);
+        invalidate_logistics_caches(w);
+    lp_seed_read(w, rep, &reg);
     for (const entity_id bid : flipped)
         w.buildings.at(bid).state_idle = false;
     if (!flipped.empty())
-        w.rail_networks.clear();
-}
-
-void stack_logistics_hubs(world& w, const recipe_registry& reg, lp_seed_report& rep,
-                          bool cap_majors)
-{
-    const lp_tick t = resolve_logistic_points(w);
-    lp_reach_memo memo;
-    const float per_hub = lp_source_points[static_cast<std::size_t>(lp_network::road)];
-    std::map<std::pair<entity_id, entity_id>, std::unordered_map<entity_id, lp_flow>> flows;
-    const auto flow_at = [&](entity_id nation, entity_id body, entity_id tile) -> lp_flow {
-        const auto key = std::make_pair(nation, body);
-        auto it = flows.find(key);
-        if (it == flows.end())
-            it = flows.emplace(key, lp_route_flow(w, memo, t, nation, body)).first;
-        const auto ft = it->second.find(tile);
-        return ft != it->second.end() ? ft->second : lp_flow{};
-    };
-    // A running road hub on @p tile that is on its nation's chain.
-    const auto holds_connected_hub = [&](entity_id nation, entity_id body, entity_id tile) {
-        const entity_id anchor = chain_anchor(w, nation, body);
-        for (const lp_source_ref& s : memo_sources(w, memo, nation, body))
-            if (s.tile == tile && s.network == lp_network::road
-                && (anchor == null_entity || memo_chain(w, memo, nation, body, anchor).count(s.building) != 0))
-                return true;
-        return false;
-    };
-
-    std::vector<entity_id> nids;
-    for (const auto& [nid, nc] : w.nations) { (void)nc; nids.push_back(nid); }
-    std::sort(nids.begin(), nids.end());
-    std::vector<entity_id> mids;
-    for (const auto& [mid, mc] : w.markets) { (void)mc; mids.push_back(mid); }
-    std::sort(mids.begin(), mids.end());
-
-    bool placed_any = false;
-    for (const entity_id nid : nids)
-    {
-        // The targets, capital first: its own ground, dry, holding a connected hub.
-        std::vector<std::pair<entity_id, bool>> targets; // (tile, is_capital)
-        const entity_id cap = w.nations.at(nid).capital_tile;
-        if (cap != null_entity && w.tiles.count(cap) != 0)
-            targets.push_back({cap, true});
-        // BL-1473: a capped major stacks at its capital (its source) only.
-        if (!(cap_majors && w.nations.at(nid).is_major))
-            for (const entity_id mid : mids)
-            {
-                const entity_id ct = w.markets.at(mid).centre_tile;
-                if (ct != null_entity && ct != cap)
-                    targets.push_back({ct, false});
-            }
-        float bill = -1.0f; // read once, when the first hub is asked for
-        for (const auto& [tile, is_cap] : targets)
-        {
-            const auto tit = w.tiles.find(tile);
-            if (tit == w.tiles.end() || is_water(tit->second.substrate) || host_nation(w, tile) != nid)
-                continue;
-            const entity_id body = tit->second.body;
-            // A hub on the capital is on the chain by standing there (it is the anchor);
-            // at a centre the stack builds on a connected hub already standing.
-            if (!is_cap && !holds_connected_hub(nid, body, tile))
-                continue;
-            const lp_flow fl = flow_at(nid, body, tile);
-            const float deficit = fl.requested - fl.available;
-            if (!(deficit > 0.0f) || !std::isfinite(deficit))
-                continue;
-            const int want = static_cast<int>(std::ceil(deficit / per_hub));
-            int took = 0;
-            for (int k = 0; k < want; ++k)
-            {
-                const tile_component& tc = w.tiles.at(tile);
-                if (placement_rules::non_extraction_buildings_on_tile(w, tile)
-                    >= placement_rules::non_extraction_stack_cap(tc.substrate, tc.cover))
-                {
-                    rep.stack_refused_cap += want - k;
-                    break;
-                }
-                building_component bc;
-                bc.tile               = tile;
-                bc.type               = building_type::inland_logistics_hub;
-                bc.workforce_assigned = 0.0f; // zero staff, as every network node
-                bc.workforce_target   = default_workforce_target(bc.type);
-                bc.ticks_remaining    = 0;    // stands complete, as every generated holding
-                // THE FUNDING GATE: the nation's whole first-tick state bill, this hub
-                // added, must fit its treasury - so the gate funds every building it funded
-                // before AND the hub; nodes are paid first, so a hub the bill could not carry
-                // would idle a producer instead.
-                if (bill < 0.0f)
-                    bill = state_first_tick_bill(w, reg, nid);
-                const float bound = state_building_cost_bound(w, reg, bc) * 1.0005f; // the gate's headroom
-                nation_component& nc = w.nations.at(nid);
-                if (!(std::isfinite(bound)) || nc.treasury < bill + bound)
-                {
-                    rep.stack_refused_funds += want - k;
-                    break;
-                }
-                const entity_id bid = w.create_entity();
-                w.buildings[bid]  = bc;
-                w.stockpiles[bid] = stockpile_component{};
-                nc.state_assets.push_back(bid);
-                bill += bound;
-                ++took;
-                placed_any = true;
-                ++(is_cap ? rep.hubs_stacked_capital : rep.hubs_stacked_centre);
-            }
-            if (took > 0)
-                ++rep.stacked_tiles;
-        }
-    }
-    if (placed_any)
         invalidate_logistics_caches(w);
 }
 
 void print_lp_seed_report(const lp_seed_report& r)
 {
-    std::printf("[lp] stacked hubs: %d at capitals, %d at market centres on %d tiles; "
-                "%d refused by the stack cap, %d by funding\n",
-                r.hubs_stacked_capital, r.hubs_stacked_centre, r.stacked_tiles,
-                r.stack_refused_cap, r.stack_refused_funds);
     std::printf("[lp] stack cap: %d source(s) refused on a full tile, %d capital(s) left without "
                 "a source by it\n",
                 r.sources_refused_cap, r.capital_source_refused);
-    std::printf("[lp] seeding: %d hubs placed; sources road %d rail %d sea %d (%d more the funding "
-                "gate idles); %d consumers "
-                "(%d full, %d partial, %d uncovered, %d on nobody's ground; %d no hub could connect, %d of them cut off; "
-                "%d ports bridging %d islands (%d of them stepping stones), %d link crossings); "
-                "need %.1f, pool %.1f, "
-                "granted %.1f (%.1f%%) over %d nations\n",
-                r.hubs_placed, r.sources_by_net[0], r.sources_by_net[1], r.sources_by_net[2],
-                r.gate_idled_sources, r.consumers, r.fully_covered, r.partly_covered, r.uncovered, r.nobodys_ground,
-                r.unconnectable, r.unconnectable_cut_off, r.ports_placed, r.islands_bridged,
-                r.islands_hopped, r.link_crossings, static_cast<double>(r.need_total), static_cast<double>(r.pool_total),
-                static_cast<double>(r.granted_total),
-                r.need_total > 0.0f ? 100.0 * r.granted_total / r.need_total : 0.0, r.nations);
-    // BL-1636: what the gate read's dark consumers owe to which step (lp_seed_report).
-    std::printf("[lp] dark at the gate: %d - %d already dark when the seeding ended (it counted %d "
-                "unconnectable), %d after the kit's logistics cap, %d after the reserve, stacked hubs, "
+    std::printf("[lp] seeding (for the bill): %d hubs placed, %d of them depots for the bill "
+                "(cutting %.2f cr/tick of nominal bill for %.2f cr/tick of their own running; the move "
+                "nearest to paying that was refused cut %.3f for %.3f); "
+                "%d ports (%d for rigs, %d islands bridged, %d stepping stones), %d link crossings; "
+                "%d consumer(s) the seeding left with no haul route, %d still wading\n",
+                r.hubs_placed, r.depots_for_bill, static_cast<double>(r.depot_cut),
+                static_cast<double>(r.depot_cost), static_cast<double>(r.depot_near_cut),
+                static_cast<double>(r.depot_near_cost), r.ports_placed, r.rig_ports_placed,
+                r.islands_bridged, r.islands_hopped, r.link_crossings, r.stranded, r.stranded_wading);
+    std::printf("[lp] reading: nodes road %d rail %d sea %d (%d more the funding gate idles); "
+                "%d consumers (%d routed, %d with no haul route, %d on nobody's ground; %d wading, "
+                "%d under a depot's cut); nominal bill %.2f cr/tick over %d nations\n",
+                r.sources_by_net[0], r.sources_by_net[1], r.sources_by_net[2], r.gate_idled_sources,
+                r.consumers, r.routed, r.no_route, r.nobodys_ground, r.wading, r.cut_routes,
+                static_cast<double>(r.bill_total), r.nations);
+    // BL-1636: what the gate read's route-less consumers owe to which step (lp_seed_report).
+    std::printf("[lp] no haul route at the gate: %d - %d already without when the seeding ended "
+                "(it counted %d stranded), %d after the kit's logistics cap, %d after the reserve, "
                 "opening cut and rail prune, %d by the funding gate\n",
-                r.uncovered, r.dark_by_seeding, r.unconnectable, r.dark_by_kit_cap, r.dark_by_cut,
-                r.dark_by_gate);
+                r.no_route, r.no_route_by_seeding, r.stranded, r.no_route_by_kit_cap,
+                r.no_route_by_cut, r.no_route_by_gate);
     std::printf("[lp] port lanes: %d laid between ports within fifty, %d sea tiles added, "
                 "%d pairs no sea joins\n",
                 r.port_lanes_laid, r.port_lane_tiles, r.port_lanes_unreachable);

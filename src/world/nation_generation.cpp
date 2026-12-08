@@ -2,7 +2,7 @@
 
 #include "hard_coded_world.hpp" // generation_progress — the BL-305 carve tap
 #include "hex_neighbors.hpp"    // BL-571: garrison border-tile adjacency
-#include "logistic_points.hpp"  // BL-1452: lp_coverage_at - a garrison is posted where its network covers
+#include "logistic_points.hpp"  // BL-1843: unit_supply_draw_tile - a garrison is posted within reach of its roads
 #include "battle_system.hpp"    // BL-1452: class_wall, unit_in_battle - the repost respects walls and fights
 #include "corp_ai.hpp"          // BL-1617: nation_force_income, k_force_max_share
 #include "nation_step.hpp"      // BL-1617: nation_wage_bill
@@ -2525,36 +2525,17 @@ void print_major_armies(const major_army_report& r)
     std::fflush(stdout);
 }
 
-namespace {
-
-/// The tiles @p nation's network reaches on @p body, as a claim reads it; memoised.
-const std::unordered_set<entity_id>& reached_by(world& w, unit_draw_memo& memo, entity_id nation,
-                                                entity_id body)
-{
-    auto rit = memo.reached.find({nation, body});
-    if (rit == memo.reached.end())
-        rit = memo.reached.emplace(std::make_pair(nation, body),
-                                   lp_reached_tiles(w, memo.lp, nation, body)).first;
-    return rit->second;
-}
-
-} // namespace
 
 bool unit_tile_drawable(world& w, unit_draw_memo& memo, entity_id nation, entity_id tile)
 {
     const auto memo_hit = memo.drawable.find({nation, tile});
     if (memo_hit != memo.drawable.end())
         return memo_hit->second;
-    // BL-1501: the reach is THIS nation's, as the claim reads it (`lp_reached_tiles`). It read
-    // `lp_coverage_at`, which answers for whoever holds the tile, so a walk over the border
-    // read a neighbour's network as this nation's and missed this nation's own road there.
-    const auto tit = w.tiles.find(tile);
-    const std::unordered_set<entity_id>* reached = nullptr;
-    if (tit != w.tiles.end())
-        reached = &reached_by(w, memo, nation, tit->second.body);
-    const bool found = reached != nullptr && unit_tile_within_draw(w, nation, tile, [&](entity_id t) {
-        return reached->count(t) != 0;
-    });
+    // BL-1843 (LOGISTICS.md § A unit pays its haul from the nearest road, Ben 2026-12-06):
+    // a unit is supplied within 6 tiles of a ROAD OF ITS NATION'S NETWORK (owned or
+    // occupied) - `unit_supply_draw_tile`'s rule, the one the supply bill reads. The pool's
+    // reach (`lp_reached_tiles`) no longer decides it.
+    const bool found = unit_supply_draw_tile(w, memo.lp, nation, tile, lp_offroad_draw_steps) != null_entity;
     memo.drawable.emplace(std::make_pair(nation, tile), found);
     return found;
 }
@@ -2564,17 +2545,10 @@ bool unit_tile_fully_fed(world& w, unit_draw_memo& memo, entity_id nation, entit
     const auto hit = memo.fed.find({nation, tile});
     if (hit != memo.fed.end())
         return hit->second;
-    bool fed = false;
-    if (const auto tit = w.tiles.find(tile); tit != w.tiles.end())
-    {
-        const entity_id body = tit->second.body;
-        const std::unordered_set<entity_id>& reached = reached_by(w, memo, nation, body);
-        const entity_id paid = unit_supply_draw_tile(
-            w, [&](entity_id t) { return reached.count(t) != 0; }, tile, lp_offroad_draw_steps);
-        // The resolver's tolerance on a share (`k_share_eps`): a summed cover a hair under
-        // one is a whole share there, so it is whole here.
-        fed = paid != null_entity && lp_route_to(w, memo.lp, nation, body, paid).cover >= 1.0f - 1e-5f;
-    }
+    // BL-1843: with Logistic Points a bill, nothing is rationed by cover - a unit within
+    // reach of its roads is fed whole while its nation pays (an unpaid bill is the
+    // shortage, read off the purse by the bill pass, not by ground). So fed = drawable.
+    const bool fed = unit_tile_drawable(w, memo, nation, tile);
     memo.fed.emplace(std::make_pair(nation, tile), fed);
     return fed;
 }
@@ -2584,19 +2558,8 @@ int unit_tile_cover_permille(world& w, unit_draw_memo& memo, entity_id nation, e
     const auto hit = memo.cover.find({nation, tile});
     if (hit != memo.cover.end())
         return hit->second;
-    int cover = 0;
-    if (const auto tit = w.tiles.find(tile); tit != w.tiles.end())
-    {
-        const entity_id body = tit->second.body;
-        const std::unordered_set<entity_id>& reached = reached_by(w, memo, nation, body);
-        const entity_id paid = unit_supply_draw_tile(
-            w, [&](entity_id t) { return reached.count(t) != 0; }, tile, lp_offroad_draw_steps);
-        if (paid != null_entity)
-        {
-            const float c = std::clamp(lp_route_to(w, memo.lp, nation, body, paid).cover, 0.0f, 1.0f);
-            cover = c >= 1.0f - 1e-5f ? 1000 : std::min(1000, static_cast<int>(std::floor((c + 1e-5f) * 1000.0f)));
-        }
-    }
+    // BL-1843: the ground's share is whole within reach of its roads, and 0 past them.
+    const int cover = unit_tile_drawable(w, memo, nation, tile) ? 1000 : 0;
     memo.cover.emplace(std::make_pair(nation, tile), cover);
     return cover;
 }

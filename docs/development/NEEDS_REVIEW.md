@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*202 entries — 95 open, 107 resolved.*
+*209 entries — 101 open, 108 resolved.*
 
 ---
 
@@ -1049,12 +1049,54 @@ The LP cost model replaced the production rationing gate and SUPPLY.md's trade h
 
 > **Recommendation:** Acknowledge.
 
-### NR-1362 — A haul may cross open sea with no port: the off-road leg prices water, so "no route" almost never happens
-*question · raised 2026-12-08 · from Cold review of BL-1842/BL-1843 core (finding 7)*
+### NR-1363 — Generation lays almost no depots: one depot runs at ~5.3 cr/tick and cuts less than that
+*question · raised 2026-12-08 · from BL-1843 generation lane (merge cf1f51f94)*
 
-The effective distance reuses the catchment walk (LOGISTICS.md § 3b, Ben 2026-10-23 NR-1050): an off-road step costs 3 x the ground weight, and water is crossable at the sea-leg weight. So a building on an island with no port still routes to a market across the sea, at an off-road price, with no port at either end. The bill is dear there, never refused. Consequences: "a port route needs a port at both ends" has an uncut bypass; no_haul_route fires only for unanchored markets, another body, or a rig with no port; NR-1349 (no consumer stranded, count must be zero) can no longer be measured, since nothing is stranded.
+Generation now lays a capital depot, bridges islands with ports, then places a further depot only where its cut to the bill exceeds its running cost (state_building_cost_bound, ~5.3 cr/tick). A world's whole opening bill is 140-250 cr/tick, so on 14 of 16 seeds no further depot pays; seeds 92 and 54 get one each (cut 6.7 and 6.0). The opening network is therefore bare of depots, and the doc says each depot level should be "clearly worth building".
 
-> **Recommendation:** B: it keeps "a port at both ends" true, and generation already bridges islands with a port (NR-1349). C moves every catchment and is a larger change.
+> **Recommendation:** Read the gates first (market_viability, opening_parity, haulage): the bill's size is calibrated against them, and A follows from them if traffic holds. Decide after the reading.
+
+### NR-1364 — Island bridge ports are taken back by the kit cap: up to 12 buildings wade at the gate
+*question · raised 2026-12-08 · from BL-1843 generation lane*
+
+The seeding bridges every island building with a port pair (NR-1349: none stranded). The major kit cap then keeps one port slot, so bridge ports go and buildings fall back to wading (the off-road walk over water, ruled legal by NR-1362). Wading at the gate per seed: 0-12 (seed 27: 12). No building is without a route.
+
+> **Recommendation:** B, since NR-1362 makes wading a priced route, not a stranding; revisit if the island bills read as punishing in the gates.
+
+### NR-1365 — Novelty flag: generation places depots by a greedy cut-beats-cost planner
+*novel-work · raised 2026-12-08 · from BL-1843 generation lane*
+
+A new design decision, now written in LOGISTICS.md § What generation must provide: after a capital depot and island ports, a depot is laid only where its bill cut exceeds its running cost (greedy per nation, cap 64).
+
+> **Recommendation:** Acknowledge.
+
+### NR-1366 — Unit supply bill: billed from the market its road clears in; a held port counts as road; fed is yes/no
+*decision · raised 2026-12-08 · from BL-1843 army + rival lane (merge 0e2d0175c)*
+
+Decided in the build. 1) A unit is billed from the market centre its nearest road tile clears in (the catchment, any nation), so a unit on occupied ground may be billed from an enemy's centre. 2) An open port its nation holds counts as that nation's road, so a landed army is fed through it; a neutral's port does not (retires sea_theatre L21h). 3) Within 6 tiles of a road a unit is fed whole, beyond it cover 0; the rival's march price and push break-even become yes/no. Calibrated: lp_recruit_haul_weight 0.5.
+
+> **Recommendation:** 1: own nation's nearest centre reads truer (an enemy market does not feed your army). 2, 3: keep.
+
+### NR-1367 — The war-hub grant still lays the pool-era chain: re-rule what a rival lays when its front's bill is high
+*question · raised 2026-12-08 · from BL-1843 army + rival lane*
+
+AI_OPPONENT.md § 11 "AI lays stations to feed its armies at war": the trigger is now the bill (a front's supply bill passes 2% of the nation's income, k_war_hub_bill_income_share, uncalibrated). What it lays is unchanged: the lp_plan_chain prefix, hubs placed for the retired pool, some off any road and cutting no bill. Changing what it lays would widen the grant, so it was left.
+
+> **Recommendation:** A: under the bill, a hub off the road buys nothing.
+
+### NR-1368 — Novelty flag: the rival scorer lays one depot with a build when the depot cuts its bill
+*novel-work · raised 2026-12-08 · from BL-1843 army + rival lane*
+
+A new reading of the 2026-10-15 grant ("builds logistics sources where it builds") with LOGISTICS.md rule 3 (a rival must be able to build the cut): with a build it is placing, on its own ground, the rival lays one truck depot on the nearest own road tile within 6 if it lowers the bill and the score with it beats the score without. Never on the player's ground.
+
+> **Recommendation:** Confirm.
+
+### NR-1369 — Logistics lens under the bill: ramp stops chosen, within-reach dash colour still open, pale-ash contrast to check
+*decision · raised 2026-12-08 · from BL-1843 lens + cards lane (merge f5f07f191)*
+
+Chosen in band and written into LENSES.md: depot-cover ramp +50% (184,218,122), +100% (116,198,100), +150% (54,166,90), +200% and up (22,122,72), saturating at +200%; an uncovered road is pale ash (226,218,200). The key carries the haul bill (planned, charged, billed, unpaid/no-route). Still open in LENSES.md: the within-reach off-road dash colour, now drawn from the last paid supply share or green as a forecast. Pale ash sits close to the white province outline at mid zoom (capture logistics_uncovered_tile_card.png).
+
+> **Recommendation:** Keep the ramp; the dash reads the unit's paid supply share (now the bill's share); judge pale ash at the live click.
 
 ---
 
@@ -2486,4 +2528,13 @@ close_market refuses (1) any market a space haul names - including a HELD haul, 
 > **Recommendation:** B: it matches 'trades are cancelled' and removes the unclosable-market trap; a body with no market cannot clear at all, so the last-market refusal stands.
 
 > **RESOLVED.** Ben, 2026-12-07: A - keep both refusals (a market a space haul names; a body's last market) and write them into MARKETS.md § Closing a market.
+
+### NR-1362 — A haul may cross open sea with no port: the off-road leg prices water, so "no route" almost never happens
+*question · raised 2026-12-08 · from Cold review of BL-1842/BL-1843 core (finding 7)*
+
+The effective distance reuses the catchment walk (LOGISTICS.md § 3b, Ben 2026-10-23 NR-1050): an off-road step costs 3 x the ground weight, and water is crossable at the sea-leg weight. So a building on an island with no port still routes to a market across the sea, at an off-road price, with no port at either end. The bill is dear there, never refused. Consequences: "a port route needs a port at both ends" has an uncut bypass; no_haul_route fires only for unanchored markets, another body, or a rig with no port; NR-1349 (no consumer stranded, count must be zero) can no longer be measured, since nothing is stranded.
+
+> **Recommendation:** B: it keeps "a port at both ends" true, and generation already bridges islands with a port (NR-1349). C moves every catchment and is a larger change.
+
+> **RESOLVED.** Ben, 2026-12-08: A. Keep as is: water is dear ground on the off-road leg, and a port is a large cut, never a gate. Written into LOGISTICS.md § Rail: a hub at each end.
 

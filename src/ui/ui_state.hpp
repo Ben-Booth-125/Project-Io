@@ -2472,6 +2472,7 @@ struct ui_state
         int         population = 0;         ///< The province card's header figure, thousands.
         float       province_scroll_max = 0.0f; ///< The province card's OWN window scroll range (must be 0).
         std::string status;                 ///< The expanded card's status line, "" when none.
+        std::string haul;                   ///< BL-1843: the expanded card's haul-bill line and route, "" when none.
         bool        recipe_drawn    = false; ///< The recipe rows drew (the player's own, with a recipe or a target).
         bool        recipe_reported = false; ///< They read a quarter's report.
         std::string recipe_heading;          ///< The heading as drawn.
@@ -2508,15 +2509,23 @@ struct ui_state
         std::string labour_hover;                        ///< The hovered segment's tooltip text, "" when none.
         std::vector<tile_card_button> buttons;
         float       preview_w = 0.0f, province_w = 0.0f, tile_w = 0.0f, actions_w = 0.0f, height = 0.0f;
-        /// BL-1354: the Logistics section's figures as drawn - what a source here makes,
-        /// what this tile's (counted) buildings are granted and need, and how many rival
-        /// buildings were left out of the count for visibility. `lp_drawn` is false when
-        /// the section did not draw (a building expanded, or no resolve yet).
+        /// BL-1843 (LOGISTICS.md § Rules a cut keeps, 6: "Surfaced"): the figure row's
+        /// two Logistics cells as drawn - the summed truck-depot bonus on this tile's road
+        /// (`lp_cut`, 0.5 a covering depot level; -1 when the tile is not a road), and the
+        /// last tick's HAUL BILL of the tile's counted buildings in credits: planned at
+        /// their run (`lp_bill`), charged on what ran (`lp_charged`), how many idled for an
+        /// unpaid bill or no haul route, and how many rival buildings were left out.
+        /// `lp_route` is the route line the bill hover prints for the tile ("" when none).
+        /// `lp_drawn` is false when the row did not draw.
         bool        lp_drawn         = false;
-        float       lp_makes         = 0.0f;
-        float       lp_uses          = 0.0f;
-        float       lp_need          = 0.0f;
+        float       lp_cut           = -1.0f;
+        float       lp_bill          = 0.0f;
+        float       lp_charged       = 0.0f;
+        int         lp_billed        = 0;
+        int         lp_unpaid        = 0;
+        int         lp_no_route      = 0;
         int         lp_rivals_hidden = 0;
+        std::string lp_route;
         /// The figure row's capacity cell (Ben, 2026-11-20): non-extraction buildings
         /// standing on the tile, against `non_extraction_stack_cap`.
         int         capacity_used    = 0;
@@ -2942,123 +2951,49 @@ struct ui_state
     std::vector<convoy_zone> convoy_zones;
     std::uint32_t hovered_convoy = 0; ///< The convoy the pointer's marker names; 0 none.
 
-    // --- Throughput lens: this frame's active-LP anchor pools (BL-598) ---
-    // LOGISTICS.md § Logistic Points: LP is a per-tick RATE, never a stock. These
-    // three fields are DERIVED VIEW STATE with exactly the same standing as
-    // permanent_vision above — recomputed from scratch every frame by
+    // --- The Logistics lens (overlay_mode::throughput) --------------------------
+    // LOGISTICS.md § Logistic Points (Ben, 2026-12-06): Logistic Points are a COST, a
+    // credit bill, not a capacity, so the lens shows COVERAGE - the summed truck-depot
+    // bonus on each of the player nation's road tiles - and the key carries the
+    // nation's bill (LENSES.md § Logistics lens). Every field here is DERIVED VIEW
+    // STATE with the standing of permanent_vision above: rebuilt by
     // ui::update_body_throughput (which needs a non-const world, so the const draw
-    // cannot do it), never serialised, never entering state_hash, never read back
-    // by the simulation. Nothing here crosses a tick boundary as game state: it is
-    // a photograph of this tick's rate, retaken each frame.
+    // cannot do it), never serialised, never in state_hash, never read by the sim.
     //
-    /// The active body's supply anchors and their active LP for this tick, SORTED
-    /// ASCENDING BY TILE ID. Sorted rather than hashed for two reasons: the draw
-    /// does a lower_bound per visible tile, and the reductions below are float
-    /// sums, which are order-dependent — an unordered_map's iteration order would
-    /// make the number in the legend depend on the hash layout.
+    /// The player nation's running truck depots, railway stations and ports on the
+    /// active body, ONE ROW A TILE, SORTED ASCENDING BY TILE ID (the draw does a
+    /// lower_bound per visible tile). `lp` is the tile's LEVELS: how many of those
+    /// buildings stand on it (LOGISTICS.md: "Levels are unlimited").
     struct lp_anchor { entity_id tile = null_entity; float lp = 0.0f; };
     std::vector<lp_anchor> lp_anchors;
-    float lp_anchor_total = 0.0f; ///< Σ lp over lp_anchors, summed in tile-id order.
-    float lp_anchor_max   = 0.0f; ///< Largest single anchor's lp; the anchor-mark ramp's ceiling.
+    float lp_anchor_max = 0.0f; ///< Most levels on one tile; the ring ramp's ceiling.
 
-    /// Largest FINITE reach cost on the active body — the denominator the lens's
-    /// field ramp normalises against, so the shading is body-relative rather than
-    /// calibrated to an absolute cost nobody can read. 0 when no field exists.
-    float lp_reach_max = 0.0f;
-
-    /// The 90th percentile of the same field, and the ramp's actual denominator
-    /// (`throughput_field_census`, 2026-08-28). `lp_reach_max` stays because the
-    /// legend still reports the body's true worst case — but normalising the
-    /// COLOUR against it spends half the ramp on the far decile, which holds a
-    /// tenth of the tiles. Zero when the field is absent; the ramp falls back to
-    /// the max, which is the pre-2026-08-28 behaviour rather than a blank map.
-    float lp_reach_p90 = 0.0f;
-
-    // --- BL-1353: the lens shows the POINTS, for the player's own nation ---------
-    // Ben, 2026-10-16: "give a number to each tile, so we can see exactly how many
-    // points we have. The lens should also be player facing, so we can see only the
-    // player's home nation's road network and points."
-    //
-    // LENSES.md argued a per-tile points figure could not vary, because every anchor
-    // made the same authored rate and every tile had a finite reach cost. BL-1309
-    // overtook that: points are made by hubs, stations and ports, they fade with
-    // distance along their own network. ABSOLUTE POINTS, NOT A SHARE (Ben,
-    // 2026-10-24: "the logistics lens should show absolute numbers rather than a
-    // percentage. It should also show both the amount generated, and the amount
-    // consumed"). So the field below is the LOGISTIC POINTS REACHING each tile from
-    // its nation's qualifying sources (`lp_points_reaching`), and the number drawn on
-    // a tile is that figure in LP/tick.
-    //
-    /// LP/tick reaching each cell of the active body, row-major (y * gw + x), for the
-    /// PLAYER'S OWN NATION's ground only; -1 means "not this nation's" and is drawn as
-    /// bare ground. Empty when the lens is off. Derived view state on the same footing
-    /// as the anchors above: rebuilt from the tick's own resolve, never serialised,
-    /// never in state_hash, never read back by the simulation.
-    std::vector<float> lp_reaching;
-    int lp_reaching_gw = 0, lp_reaching_gh = 0;
+    /// THE COVERAGE FIELD (Ben, 2026-12-06): per cell of the active body, row-major
+    /// (y * gw + x), the SUMMED depot bonus on a road tile of the player's nation
+    /// (0.5 per covering depot level; 0 is a road no depot covers), 0 on its other
+    /// ground, and -1 on ground that is not the player nation's - drawn as it is.
+    /// Read off `build_lp_cover`, the bill's own cover.
+    std::vector<float> lp_bonus;
+    int lp_reaching_gw = 0, lp_reaching_gh = 0; ///< The raster the per-cell vectors index.
     /// BL-1732 (Ben, 2026-11-22): the Logistics lens's NETWORK VIEW, the toggle in its key.
-    /// 0 Both (the view every arming opens on), 1 Rail - rail legs and stations, 2 Road -
-    /// roads and depots. Sea legs and ports show in all three. Each view's links carry
-    /// that network's OWN figures, not the summed tile. View state only.
+    /// 0 Both (the view every arming opens on), 1 Rail - track and stations, 2 Road -
+    /// roads, depots and the units' dashes. Sea lanes and ports show in all three.
     std::uint8_t lp_network_view = 0;
     bool         lp_view_was_armed = false; ///< Last frame's lens state: arming resets the view.
     ImVec2       lp_view_press[3] = {};     ///< Each segment's press centre, screen px (verify read).
-
-    // --- The Logistics lens's TWO NUMBERS per tile (Ben, 2026-10-24) -------------
-    // Same raster and footing as `lp_reaching` (-1 = not the player nation's ground).
-    // SUPPLIED over REQUESTED, both LP/tick. On a ROAD tile they are the routed flow
-    // through it (`lp_route_flow`: what the chain could deliver there - each source
-    // whose walk crosses the road, once, its points x its reach - over every request
-    // whose route to the capital crosses it) and the pair colours the road;
-    // on any other tile they are the points reaching it and its own buildings' need.
-    std::vector<float> lp_supplied;
-    std::vector<float> lp_requested;
-    /// What LINK of the player's chain the cell is (Ben, 2026-10-25: "a lens that shows
-    /// each chain link"): 0 none, 1 the player's ROAD tile, 2 a RAIL leg's track, 3 a
-    /// SEA leg's water (LENSES.md § Logistics lens, "Every link of the chain").
+    /// 1 where the cell is a ROAD tile of the player's nation the lens colours (none
+    /// under the Rail view), else 0.
     std::vector<std::uint8_t> lp_on_road;
-    std::vector<float> lp_granted; ///< on a link: what its routed requests were granted (-1 elsewhere)
-    /// REACH, KEPT APART FROM TRAFFIC (Ben, 2026-10-25): per cell, 0 = off the chain (no
-    /// connected source reaches it - `lp_route_to`'s `reached`), 1 = CONNECTED, IDLE (on
-    /// the chain, no routed request crosses it), 2 = carrying a routed request. Read
-    /// only where `lp_on_road` names a link.
-    std::vector<std::uint8_t> lp_chain;
     /// Every rail-track cell of the active body (1), so the lens can draw the line the
-    /// bake no longer paints under it (RENDERING.md § Roads and sea lanes).
+    /// bake no longer paints under it (RENDERING.md § Roads and sea lanes). None under Road.
     std::vector<std::uint8_t> lp_track;
-    /// One rail or sea LEG of the player's chain, as raster cells, for the lens's stroke
-    /// along it (the per-cell figures above carry its numbers). Plain fields so this
-    /// header does not pull in the resolver.
-    struct lp_leg_view
-    {
-        std::uint8_t     network = 1;  ///< 1 rail, 2 sea (lp_network as an int)
-        std::uint8_t     chain   = 1;  ///< 1 connected idle, 2 carrying
-        std::vector<int> cells;        ///< raster indices, end to end
-        float            requested = 0.0f, granted = 0.0f, available = 0.0f;
-    };
-    std::vector<lp_leg_view> lp_legs;
-    /// Which NETWORKS a link cell carries, as bits (1 road, 2 rail leg, 4 sea leg). A
-    /// cell with more than one is ONE tile of the lens all the same (Ben, 2026-10-26:
-    /// "one colour per tile, showing both networks added together"): its supplied and
-    /// requested above are the networks' sum, and it is drawn in the one colour.
-    std::vector<std::uint8_t> lp_links;
-    /// The census of those combined cells for the verify hook (counts and totals only):
-    /// how many, their figures, and the road's and the legs' parts of them.
-    int    lp_both_cells = 0, lp_both_added = 0;
-    double lp_both_supplied = 0.0, lp_both_requested = 0.0;
-    double lp_both_road_supplied = 0.0, lp_both_road_requested = 0.0;
-    double lp_both_leg_supplied = 0.0, lp_both_leg_requested = 0.0;
-    /// What the leg pass drew last frame: the cells it stroked, each in its tile's colour.
-    int    lp_leg_cells_drawn = 0;
-    int    lp_leg_pieces_drawn = 0; ///< BL-1730: route pieces the leg pass stroked along the paint (a count)
     /// BL-1456 (Ben, 2026-10-29; LENSES.md § Logistics lens, "A unit off the road is
     /// joined to it by a dashed line"): one dash per player unit standing off its
-    /// network - raster cells of the road tile its supply is paid at (or, past its 8
-    /// tiles, the nearest road its network reaches within a 32-step display search) and
-    /// of the unit; `t` its granted share, LINEARLY (Ben, 2026-10-29: 1 green, 0.5
-    /// yellow, 0 red); `red` past its roads, drawn in the short PAST-ITS-ROADS rhythm.
-    /// `forecast`: the unit has moved off the road its last resolve paid at, so `t` is
-    /// the cover at the road it would be paid at now. A photograph, never fed back.
+    /// nation's roads - raster cells of the nearest road within `lp_offroad_draw_steps`
+    /// (or, past them, the nearest road within a 32-step display search) and of the
+    /// unit. `t` colours a dash within reach: the unit's last supply share when that
+    /// resolve paid it at this same road, else 1 with `forecast` set. `red`: past its
+    /// roads, drawn in the short PAST-ITS-ROADS rhythm. A photograph, never fed back.
     struct lp_dash_view
     {
         entity_id unit      = null_entity;
@@ -3079,45 +3014,30 @@ struct ui_state
     int  capital_stars_drawn  = 0;
     bool capital_star_player  = false;
 
-    /// The player nation's own figures for the key, all in LP/tick: what its connected
-    /// sources GENERATED (the pool), how many sources made it, and what its buildings
-    /// CONSUMED - production's grants, the units' supply grants and what shipments drew -
-    /// beside what production asked for. The numbers a player can act on - everything
-    /// else on the body is somebody else's business.
-    float lp_player_pool     = 0.0f; ///< generated this tick
-    float lp_player_claim    = 0.0f; ///< production's claim (need x cover)
-    float lp_player_need     = 0.0f; ///< production's need at its run, cover aside
-    float lp_player_prod     = 0.0f; ///< consumed by production (granted)
-    float lp_player_supply   = 0.0f; ///< consumed by units' supply (granted, BL-1445)
-    float lp_player_shipping = 0.0f; ///< consumed by shipments (drawn)
-    int   lp_player_sources  = 0;
+    /// THE NATION'S HAUL BILL, for the key (LOGISTICS.md § Rules a cut keeps, 6:
+    /// "Surfaced"): the last economy tick's bill rows (`lp_tick::buildings`) of the
+    /// player nation's buildings - the bill planned at their full run, what was charged
+    /// on what ran, how many buildings were billed, and how many idled for an unpaid
+    /// bill or for want of a haul route. `lp_bill_ready` is false before the first
+    /// economy tick has billed anything.
+    float lp_player_bill     = 0.0f; ///< credits planned this tick
+    float lp_player_charged  = 0.0f; ///< credits charged this tick
+    int   lp_player_billed   = 0;
+    int   lp_player_unpaid   = 0;
+    int   lp_player_no_route = 0;
+    int   lp_player_depots   = 0;    ///< running truck depot levels on the active body
+    bool  lp_bill_ready      = false;
     bool  lp_player_known    = false; ///< false when the player has no nation to show
 
-    /// BL-1353: the WHY behind the hovered tile's figure, for the Throughput ground
-    /// card (SELECTION.md: Throughput takes a hover read, and still no selection).
-    /// Computed each frame by update_body_throughput off its own coverage memo - the
-    /// card cannot, since it holds a const world - and cleared off the lens.
-    /// `lp_hover_network` is an lp_network as an int (0 road, 1 rail, 2 sea), kept
-    /// plain so this header does not pull in the resolver.
+    /// The hovered ground tile's coverage read, for the Logistics ground card
+    /// (TOOLTIP.md § Ground). Computed each frame by update_body_throughput - the card
+    /// holds a const world - and cleared off the lens.
     entity_id lp_hover_tile     = null_entity;
-    float     lp_hover_reaching = 0.0f; ///< LP/tick reaching the tile (lp_points_reaching)
-    int       lp_hover_sources  = 0;    ///< how many sources that came from
-    float     lp_hover_consumed = 0.0f; ///< LP/tick the tile's buildings were granted
-    float     lp_hover_need     = 0.0f; ///< LP/tick those buildings need at their run
-    int       lp_hover_consumers = 0;   ///< producing buildings on the tile
-    bool      lp_hover_reached  = false;
-    int       lp_hover_network  = 0;
-    float     lp_hover_distance = 0.0f;
-    int       lp_hover_used     = 0;     ///< BL-1356: sources the cover was topped up from
-    bool      lp_hover_blocked  = false; ///< BL-1356: a source reaches here but has no chain to the capital
-    bool      lp_hover_no_port  = false; ///< BL-1522: a shelf tile with no own port in reach (lp_coverage_why::no_port)
-    float     lp_hover_supplied  = 0.0f;  ///< the tile's SUPPLIED figure (lp_supplied's cell)
-    float     lp_hover_requested = 0.0f;  ///< the tile's REQUESTED figure (lp_requested's cell)
-    bool      lp_hover_road      = false; ///< the pair is a link's routed flow, not the tile's own
-    float     lp_hover_granted   = 0.0f;  ///< on a link: what the routed requests were granted
-    int       lp_hover_link      = 0;     ///< lp_on_road's kind under the pointer (0 none, 1 road, 2 rail, 3 sea)
-    int       lp_hover_links     = 0;     ///< lp_links's bits under the pointer (1 road, 2 rail, 4 sea)
-    int       lp_hover_chain     = 0;     ///< lp_chain's state under the pointer (0 off, 1 idle, 2 carrying)
+    bool      lp_hover_player   = false; ///< the tile is the player nation's ground
+    bool      lp_hover_road     = false; ///< a road tile (the lens colours it)
+    float     lp_hover_bonus    = 0.0f;  ///< summed depot bonus on it (0.5 a level)
+    int       lp_hover_stations = 0;     ///< running railway station levels on it
+    bool      lp_hover_track    = false; ///< rail track crosses it
 
     double sim_now_days = 0.0; ///< Latest continuous sim time (elapsed days); the beam-motion clock.
 

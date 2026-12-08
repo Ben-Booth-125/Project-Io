@@ -1,27 +1,23 @@
 -- Visual verification for the Logistics lens (BL-598; named Logistics, Ben 2026-10-24 -
--- it was the Throughput lens). LENSES.md § Logistics lens owns what it shows.
+-- it was the Throughput lens). LENSES.md § Logistics lens owns what it shows; BL-1843
+-- (LP cost model) made Logistic Points a credit BILL, so the lens shows DEPOT COVER on
+-- the roads and the key carries the nation's haul bill (LOGISTICS.md § Logistic Points).
 --
 -- The claims this check photographs and asserts:
---   T1  NO GROUND TINT, AND THE ROADS CARRY THE COLOUR (Ben, 2026-10-24). The whole
---       grid: the ground is the plain canvas's, and every road of the player's nation
---       is coloured red -> yellow -> green by supplied over requested along the routed chains
---       (2x or more green, 1x yellow, 0.5x or less red, log2 between - Ben 2026-10-26; nothing routed reads
---       green). Other nations' roads keep their ordinary colour.
---   T2  every Logistic Point SOURCE carries a ring. BL-1352: a source is a running
---       logistics hub, railway station or port on some nation's ground. A CITY IS
---       NOT ONE and must carry no ring (LOGISTICS.md: "Cities make none").
+--   T1  NO GROUND TINT, AND THE ROADS CARRY THE COLOUR. The whole grid: the ground is the
+--       plain canvas's, and every road of the player's nation is coloured by its summed
+--       truck-depot bonus - greener for more, pale ash where no depot covers it. Other
+--       nations' roads keep their ordinary colour.
+--   T2  every truck depot, railway station and port of the player's nation carries a
+--       ring. A CITY IS NOT ONE and must carry no ring.
 --   T3  the key is READABLE over an open Selection band (foreground list, BL-376).
---   T4  the tile card's Logistics section (BL-1354).
---   T5  the key's absolute arithmetic: generated, consumed, needed.
---   T6  the same with a connected source staged.
---   T7  THE ROAD CENSUS (Ben, 2026-10-24): the colour the canvas draws, as counts -
---       the player nation has roads here, requests are routed through some of them,
---       every road lands in one colour class, and what the routed requests were
---       granted never exceeds what they asked. Close captures show the two stacked
---       numbers (supplied over requested) and the stacked hover card.
---   T8  THE OFF-ROAD LEG (BL-1456, Ben 2026-10-29): a player unit staged off its network
---       is joined to the road its supply is paid at by a dash; one past its 8 tiles by a
---       red dash. Counts only (verify.logistics_roads().dashes*).
+--   T4  the tile card's Logistics cells: the road's depot cut and the tile's haul bill.
+--   T5  the key's bill: billed after an economy tick, charged never above planned.
+--   T6  a second depot staged: the key counts it, and the cover never falls.
+--   T7  THE ROAD CENSUS: every road of the nation lands in exactly one ramp class
+--       (uncovered, or one of the four stops), and some road is covered.
+--   T8  THE OFF-ROAD LEG (BL-1456): a player unit staged off its nation's roads is joined
+--       to the nearest road by a dash; one past its reach by a red dash. Counts only.
 --
 -- Run with: ProjectIo --verify scripts/verify/logistics_lens.lua
 
@@ -29,12 +25,11 @@ verify.goto_surface("home")
 verify.set_overlay("logistics")
 verify.expect(verify.overlay_name() == "logistics", "the lens arms by its name, logistics")
 
--- T1 - the whole grid: the network in its supplied-over-requested colours, no tint.
+-- T1 - the whole grid: the network in its cover colours, no tint.
 shot("logistics_lens_full")
 
--- Find the home body, then its largest city. Never hard-coded coordinates — the
--- world moves under a generation change and a fixed pair silently frames empty
--- ground (the trap settlement_labels.lua records).
+-- Find the home body. Never hard-coded coordinates — the world moves under a generation
+-- change and a fixed pair silently frames empty ground (settlement_labels.lua's trap).
 local home_body = nil
 for _, b in ipairs(verify.buildings()) do
   if b.player then home_body = b.body break end
@@ -43,23 +38,16 @@ if not home_body then
   error("logistics_lens: no player building, so the home body cannot be identified")
 end
 
--- A REAL SOURCE, not the largest city (BL-1352). The disc is drawn where points are
--- MADE, so the frame has to land on a hub, station or port; a city draws nothing now,
--- and a capture aimed at one would show bare ground whether the lens worked or not.
---
--- THE CHAIN'S ROOT IS STAGED FIRST. Only a source chained to the capital adds to the
--- pool (NR-1057; LOGISTICS.md § The chain is laid outward from the capital), and the
--- campaign's sources are seeded by `finish_campaign_world` (seed_logistics_sources) -
--- a step the --verify world's builder never runs. Without this the world's one source
--- is a port no road ties to the capital, the pool is empty, and T4-T7 read 0 whatever
--- the lens does. A hub ON the capital is what the seeding stands first ("the capital
--- first"), staged as logistics_chain_fixture stages its root; it is the source framed.
+-- A DEPOT ON THE CAPITAL, staged: the --verify world's builder never runs the campaign's
+-- logistics seeding (`finish_campaign_world`), so the home body may carry no depot, and a
+-- lens with nothing covered would photograph all-ash roads whether it worked or not. The
+-- capital's tile carries the nation's market centre and its roads; it is the frame.
 local sx, sy, stype = nil, nil, nil
 local cs = verify.capital_stars()
 if cs.has_capital and cs.body == home_body
    and verify.stage_building(cs.x, cs.y, "logistics_hub") ~= 0 then
   sx, sy, stype = cs.x, cs.y, "Truck Depot"
-  print("[logistics_lens] staged the chain's root: a logistics hub on the capital")
+  print("[logistics_lens] staged a truck depot on the capital")
 end
 for _, b in ipairs(verify.buildings()) do
   if sx then break end
@@ -71,15 +59,11 @@ for _, b in ipairs(verify.buildings()) do
   end
 end
 if not sx then
-  -- A home body with no source at all is a FINDING, not a scene to photograph: the
-  -- lens would render an all-dark envelope and an honest "no source makes Logistic
-  -- Points here" key, and that would bless clean for ever.
-  error("logistics_lens: the home body carries no Logistic Point source (hub, "
-        .. "station or port), so there is no magnitude to draw")
+  error("logistics_lens: the home body carries no depot, station or port, and none stages")
 end
+verify.frames(3)
 
--- A city, framed only to prove the NEGATIVE: it must carry no disc. Picked the same
--- way the old aim was, so the two frames are directly comparable.
+-- A city, framed only to prove the NEGATIVE: it must carry no ring.
 local cx, cy, cscale = nil, nil, -1
 for _, pc in ipairs(verify.population_centres()) do
   if pc.body == home_body and pc.scale > cscale then
@@ -89,14 +73,11 @@ end
 
 print("[logistics_lens] framing a " .. stype .. " at " .. sx .. "," .. sy)
 
--- T2 — in close on a source, where its ring read at size against the
--- served ground around it.
+-- T2 — in close on the depot: its ring, and the green roads round it.
 frame_tile(sx, sy, 9)
 shot("logistics_lens_anchor")
 
--- T2b — the same zoom on the largest CITY. Cities make no points, so this frame must
--- show NO ring. It is the half of T2 a city-aimed capture could
--- never state (BL-1352).
+-- T2b — the same zoom on the largest CITY: no ring.
 if cx then
   print("[logistics_lens] framing the largest city at " .. cx .. "," .. cy
         .. " (scale " .. cscale .. ") - it must carry NO ring")
@@ -104,74 +85,60 @@ if cx then
   shot("logistics_lens_city_no_source")
 end
 
--- T3 — the key over an OPEN Selection band. This is the capture that fails if the
--- key ever moves back to the background draw list.
+-- T3 — the key over an OPEN Selection band.
 verify.select_tile(sx, sy)
 shot("logistics_lens_key_over_selection")
 
--- T4 — BL-1354: the tile card's Logistics section on that same source tile. The
--- source stands here, so "Makes" must carry its points.
+-- T4 — the tile card's Logistics cells on the depot's tile. A depot on a road tile covers
+-- its own tile, so a road there reads a cut of +50% or more; off the road, none (-1).
 local card = verify.tile_card()
-verify.expect(card.drawn and card.lp_drawn,
-              "BL-1354: the tile card draws its Logistics section")
-verify.expect(card.lp_makes > 0,
-              "BL-1354: a source tile's Logistics section says what it makes ("
-              .. tostring(card.lp_makes) .. ")")
-verify.expect(card.lp_uses <= card.lp_need + 0.001,
-              "BL-1354: what the tile uses never exceeds what it needs")
-print("[logistics_lens] tile card logistics: makes " .. tostring(card.lp_makes)
-      .. ", uses " .. tostring(card.lp_uses) .. " of " .. tostring(card.lp_need)
-      .. ", rivals hidden " .. tostring(card.lp_rivals_hidden))
+verify.expect(card.drawn and card.lp_drawn, "T4: the tile card draws its Logistics cells")
+print(string.format("[logistics_lens] tile card: cut %.2f, bill %.2f (charged %.2f) over %d building(s), "
+      .. "%d unpaid, %d no route, rivals hidden %d; route: %s", card.lp_cut, card.lp_bill, card.lp_charged,
+      card.lp_billed, card.lp_unpaid, card.lp_no_route, card.lp_rivals_hidden, tostring(card.lp_route)))
+if card.lp_cut >= 0 then
+  verify.expect(card.lp_cut >= 0.5, "T4: a depot's own road tile carries its cover (+"
+                .. tostring(card.lp_cut * 100) .. "%)")
+end
+verify.expect(card.lp_charged <= card.lp_bill + 0.001, "T4: a tile is never charged more than its bill")
+verify.expect(card.lp_route ~= nil and card.lp_route ~= "", "T4: the card names the tile's haul route")
 
--- T5 - ABSOLUTE POINTS, GENERATED AND CONSUMED (Ben, 2026-10-24: "the logistics lens
--- should show absolute numbers rather than a percentage. It should also show both the
--- amount generated, and the amount consumed"). The key's figures are the player
--- nation's own, read off the tick's resolve; what it consumed can never exceed what
--- it generated, and production is never granted more than it asked. Stepped first so
--- the report carries a real resolve (shipments draw only in a stepped tick).
+-- T5 - THE NATION'S BILL (LOGISTICS.md § Rules a cut keeps, 6: "Surfaced"). Stepped first
+-- so the report carries a tick's bill rows.
 verify.clear_selection()
 verify.econ_step(4)
 verify.frames(2)
 local k = verify.throughput_key()
-print(string.format("[logistics_lens] key: generated %.1f by %d source(s); consumed %.1f "
-      .. "(production %.1f of %.1f asked, %.1f needed; unit supply %.1f, shipments %.1f)",
-      k.generated, k.sources, k.consumed, k.production, k.asked, k.needed, k.supply, k.shipments))
+print(string.format("[logistics_lens] key: bill %.2f cr, charged %.2f, %d billed (%d unpaid, %d no route); "
+      .. "%d depot level(s), %d mark(s)", k.bill, k.charged, k.billed, k.unpaid, k.no_route, k.depots, k.marks))
 verify.expect(k.known, "T5: the key has the player's nation to show")
-verify.expect(k.generated > 0, "T5: the player nation generates Logistic Points ("
-              .. tostring(k.generated) .. ")")
-verify.expect(k.consumed <= k.generated + 0.5,
-              "T5: consumed (" .. tostring(k.consumed) .. ") never exceeds generated ("
-              .. tostring(k.generated) .. ")")
-verify.expect(k.production <= k.asked + 0.5,
-              "T5: production is granted no more than it asked")
-verify.expect(k.asked <= k.needed + 0.5,
-              "T5: what production asks never exceeds what it needs (" .. tostring(k.needed) .. ")")
+verify.expect(k.ready, "T5: after an economy tick the key carries a drawn bill")
+verify.expect(k.billed > 0, "T5: the player nation's producers are billed (" .. k.billed .. ")")
+verify.expect(k.charged <= k.bill + 0.01, "T5: charged (" .. k.charged .. ") never exceeds the bill ("
+              .. k.bill .. ")")
+verify.expect(k.unpaid + k.no_route <= k.billed, "T5: idle buildings are among those billed")
+verify.expect(k.depots > 0 and k.marks > 0, "T5: the staged depot is counted and ringed")
 frame_tile(sx, sy, 9)
 local pt = verify.tile_screen(sx, sy)
 if pt.ok then
   verify.mouse(pt.x, pt.y)
   verify.frames(40)
 end
-shot("logistics_lens_absolute_card")
+shot("logistics_lens_cover_card")
 
--- T6 - THE SAME FIGURES WITH A CONNECTED SOURCE STAGED, so the numbers have something
--- to show whatever the generated world gives the seat. A logistics hub beside the
--- source framed above joins it to the chain; the key must then generate, every
--- consumed figure stays inside what was generated, and the hover card over the hub's
--- ground reads absolute points both ways (captured: logistics_lens_staged_card).
+-- T6 - A SECOND DEPOT beside the first: the key counts one more depot level, and the
+-- cover never falls (bonuses only add).
+local r5 = verify.logistics_roads()
 local hub = verify.stage_building(sx, sy - 1, "logistics_hub")
-verify.expect(hub ~= 0, "T6: a logistics hub stages beside the source")
--- One tick, so the report's resolve (what the lens reads) includes the staged hub.
+verify.expect(hub ~= 0, "T6: a truck depot stages beside the first")
 verify.econ_step(1)
 verify.frames(3)
 local k6 = verify.throughput_key()
-print(string.format("[logistics_lens] staged: generated %.1f by %d source(s); consumed %.1f "
-      .. "(production %.1f of %.1f asked)", k6.generated, k6.sources, k6.consumed,
-      k6.production, k6.asked))
-verify.expect(k6.generated > 0, "T6: with a connected hub the player nation generates points ("
-              .. tostring(k6.generated) .. ")")
-verify.expect(k6.consumed <= k6.generated + 0.5, "T6: consumed never exceeds generated")
-verify.expect(k6.production <= k6.asked + 0.5, "T6: production is granted no more than it asked")
+local r6 = verify.logistics_roads()
+print(string.format("[logistics_lens] staged: depots %d -> %d; covered roads %d -> %d, bonus sum %.1f -> %.1f, "
+      .. "max %.1f", k.depots, k6.depots, r5.covered, r6.covered, r5.bonus_sum, r6.bonus_sum, r6.bonus_max))
+verify.expect(k6.depots == k.depots + 1, "T6: the key counts the staged depot")
+verify.expect(r6.bonus_sum >= r5.bonus_sum - 1e-3, "T6: a depot added never lowers the cover")
 frame_tile(sx, sy, 9)
 local pt6 = verify.tile_screen(sx, sy - 1)
 if pt6.ok then
@@ -180,14 +147,9 @@ if pt6.ok then
 end
 verify.capture("logistics_lens_staged_card")
 
--- T7 - THE ROAD CENSUS (Ben, 2026-10-24). Counts and totals only; no tile figure
--- crosses the seam. Supplied is what the resolver GRANTED the requests routed through
--- a road, so it can never exceed what they requested.
--- A ROUTED REQUEST IS STAGED FIRST, for the root's reason: the --verify world skips
--- the campaign's site-road call (BL-1347) as it skips the source seeding, so its
--- producers stand off the network and nothing routes through any road. The lens's own
--- chain fixture stands a processing works at the far end of a rail and a sea leg tied
--- to the capital, so a request travels the chain; one tick puts it in the resolve.
+-- T7 - THE ROAD CENSUS. Counts and totals only; no tile figure crosses the seam. The
+-- chain fixture stages depots, a rail leg and a sea leg out from the capital, so the
+-- census has covered road, track and lanes to count.
 local chain = verify.logistics_chain_fixture()
 verify.expect(chain.ok, "T7: the chain fixture stages on the player's ground")
 verify.econ_step(1)
@@ -195,48 +157,34 @@ verify.clear_selection()
 verify.mouse(-100, -100)
 verify.frames(3)
 local r = verify.logistics_roads()
-print(string.format("[logistics_lens] roads: %d of the player's (%d routed, %d routed green); green %d, "
-      .. "between %d, red %d; other ground tiles %d; supplied %.1f of requested %.1f",
-      r.roads, r.routed, r.routed_green, r.green, r.between, r.red, r.ground, r.supplied, r.requested))
+print(string.format("[logistics_lens] roads: %d of the player's; covered %d (+50%% %d, +100%% %d, +150%% %d, "
+      .. "+200%%+ %d), uncovered %d; other ground %d; track cells %d",
+      r.roads, r.covered, r.stop1, r.stop2, r.stop3, r.stop4, r.uncovered, r.ground, r.rail))
 verify.expect(r.roads > 0, "T7: the player nation has roads on the home body (" .. r.roads .. ")")
-verify.expect(r.routed > 0, "T7: some request routes through a road (" .. r.routed .. ")")
-verify.expect(r.green + r.between + r.red == r.roads,
-              "T7: every road lands in exactly one colour class")
--- SUPPLIED is what the chain COULD deliver through a road, so a road whose hub has
--- slack carries more than is asked of it and reads green.
-verify.expect(r.routed_green > 0,
-              "T7: a routed road with slack reads green (" .. r.routed_green .. ")")
--- Close on the staged hub's road ground, where the two stacked numbers draw.
+verify.expect(r.covered + r.uncovered == r.roads, "T7: every road is covered or uncovered")
+verify.expect(r.stop1 + r.stop2 + r.stop3 + r.stop4 == r.covered,
+              "T7: every covered road lands in exactly one ramp stop")
+verify.expect(r.covered > 0, "T7: some road is covered by a depot (" .. r.covered .. ")")
 frame_tile(sx, sy, 14)
-shot("logistics_lens_stacked_numbers")
+shot("logistics_lens_cover_close")
 local pt7 = verify.tile_screen(sx, sy - 1)
 if pt7.ok then
   verify.mouse(pt7.x, pt7.y)
   verify.frames(40)
 end
-verify.capture("logistics_lens_stacked_card")
+verify.capture("logistics_lens_cover_close_card")
 
--- T8 - THE OFF-ROAD LEG, DASHED (BL-1456; Ben, 2026-10-29; LENSES.md § Logistics lens,
--- "A unit off the road is joined to it by a dashed line"). The fixture moves the
--- player's lowest-id unit to own ground 3-6 steps off its network, and the next unit
--- past its 8 tiles (a red dash, when such ground exists within the 32-step display
--- search). One econ step so the resolve pays both; then the census is COUNTS ONLY, and
--- the capture aims at the near unit through verify.units(), which lists positions.
--- A network to be off: the --verify world's builder ties no source to the capital, so
--- when the key generates nothing T8 stages the chain fixture (a hub on the capital and
--- its links) first. Guarded, so it is not staged twice once an earlier step has.
-if verify.throughput_key().generated <= 0 then
-  local chain = verify.logistics_chain_fixture()
-  print("[logistics_lens] T8 staged the chain fixture: " .. tostring(chain.ok))
-  verify.econ_step(1)
-  verify.frames(3)
-end
+-- T8 - THE OFF-ROAD LEG, DASHED (BL-1456; LENSES.md § Logistics lens, "A unit off the
+-- road is joined to it by a dashed line"). The fixture moves the player's lowest-id unit
+-- to own ground 3-6 steps off its nation's roads, and the next unit past its reach (a red
+-- dash, when such ground exists within the 32-step display search). The census is COUNTS
+-- ONLY; the capture aims at the near unit through verify.units(), which lists positions.
+-- The within-reach dash's colour is open in LENSES.md, so only its presence and rhythm
+-- are asserted; its share is printed.
 local off = verify.offroad_unit_fixture()
-verify.expect(off.ok, "T8: a player unit stages 3-6 steps off its network, at a full-cover road")
+verify.expect(off.ok, "T8: a player unit stages 3-6 steps off its nation's roads")
 if not off.far then
-  -- Not a skip: the world has no own land past 8 tiles of the network with a road
-  -- within the 32-step display search, so the red half of T8 has nothing to stand on.
-  print("[logistics_lens] T8 NOTE: no far tile on this world (own land past 8 tiles with a "
+  print("[logistics_lens] T8 NOTE: no far tile on this world (own land past its reach with a "
         .. "road within 32) - the past-its-roads dash is NOT exercised by this run")
 end
 verify.econ_step(1)
@@ -246,18 +194,12 @@ print(string.format("[logistics_lens] off-road: near %s, far %s; dashes %d (%d r
       tostring(off.near), tostring(off.far), r8.dashes, r8.dashes_red, r8.dashes_drawn,
       r8.dashes_red_drawn))
 
--- THE STAGED UNITS THEMSELVES, by id (counts, flags and a share; no positions).
 local nd = off.near and verify.logistics_dash(off.near_unit) or { exists = false }
 print(string.format("[logistics_lens] near unit %s: dash %s, past %s, forecast %s, share %.3f",
       tostring(off.near_unit), tostring(nd.exists), tostring(nd.past), tostring(nd.forecast),
       nd.share or -1))
 verify.expect(nd.exists, "T8: the staged near unit is joined to its road by a dash")
-verify.expect(nd.exists and not nd.past, "T8: the near unit's dash is the within-8 rhythm, not past its roads")
-verify.expect(nd.exists and not nd.forecast,
-              "T8: the near unit's dash colour is its own resolve's share (it has not moved since)")
-verify.expect(nd.exists and nd.share >= 0.999,
-              "T8: fed - its whole request granted at a full-cover road - so its dash reads GREEN ("
-              .. tostring(nd.share) .. ")")
+verify.expect(nd.exists and not nd.past, "T8: the near unit's dash is the within-reach rhythm, not past its roads")
 if off.far then
   local fd = verify.logistics_dash(off.far_unit)
   print(string.format("[logistics_lens] far unit %s: dash %s, past %s", tostring(off.far_unit),

@@ -23,9 +23,15 @@ struct building_profit
     float input_cost  = 0.0f;  ///< recipe inputs consumed × current market price (processing only).
     float maintenance = 0.0f;
     float wages       = 0.0f;
+    /// BL-1843 (LOGISTICS.md § Logistic Points): the Logistic Point BILL - the credits its
+    /// production cargo pays to move between its tile and its market centre. Realised
+    /// (`estimate_building_profit`): what the tick charged. Quoted (`quote_site`): the bill
+    /// on its route at the quoted run. 0 where nothing is modelled (`estimate_prospective_profit`
+    /// alone, which the rival scorer reads, does not price it).
+    float haul        = 0.0f;
 
     /// Estimated net per-tick contribution: revenue less every outflow.
-    float net() const { return revenue - input_cost - maintenance - wages; }
+    float net() const { return revenue - input_cost - maintenance - wages - haul; }
 };
 
 /// Estimate a building's per-tick unit economics from the latest economy report, its

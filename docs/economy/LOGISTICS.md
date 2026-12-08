@@ -925,6 +925,10 @@ trades**; a rail trade runs between stations its two markets reach by road, the 
 **Ports work like rail.** A port route needs a **port at both ends**, takes a **large** cut, and
 runs along the **sea lanes** that join them (§ 4b).
 
+**Water is dear ground, never a wall (Ben, 2026-12-08, NR-1362).** A haul with no port route
+still crosses water on the off-road leg of § 3b, at that leg's price, so an island with no port
+pays a large bill and is never cut off. A port is a large cut, not a gate.
+
 **A route takes the cheaper of road and rail by itself (Ben, 2026-12-06, sprint 76 form).** Nobody chooses a mode; the
 cheaper bill is the route.
 
@@ -995,12 +999,35 @@ reads the haulage measure against its baseline before and after (goldens cannot 
 
 A data contract, not a design. Generation hands play a world in which **every major nation's
 capital tile holds its market centre**, and the opening's **roads, depots and stations are laid for
-the bill** rather than for a pool anchored at the capital. The capital-peak seeding, the chain laid
-outward from the capital, the port links laid to carry points and the depots stacked against a
-shortfall were each laid to serve the pool; which the bill still wants is the delivery's to decide.
+the bill** rather than for a pool anchored at the capital. The chain laid outward from the capital
+to every consumer and market centre, the hubs added until a pool met its need, and the hubs stacked
+against a shortfall served the pool alone, and the seeding lays none of them.
+
+**The seeding lays, in order (BL-1843, decided for the LP cost model; Ben rules on the reading):**
+
+1. **Every capital holds its depot.** The capital's free source stays. A major's capital holds its
+   market centre, so its market's haul converges on the road tiles that depot covers.
+2. **Every consumer has a haul route.** A rig with no port of its own in reach gets one, on its
+   nation's coast nearest the rig. A building whose cheapest route to its centre crosses water on
+   foot gets a **port pair**: one on its own ground's shore, one on the shore of the ground holding
+   its centre, nearest each other by sea, each roaded into its side's network. The sea leg then
+   carries the haul at the port's cut. A standing port is taken before a new one at the same
+   distance.
+3. **Depots stand where they pay for themselves in bill.** A route's cut is its weakest road tile's,
+   so a depot short of a whole road leg cuts nothing. The seeding therefore weighs one move at a
+   time: the depots that complete one route's road cover, each placed as far along the leg as still
+   covers its first uncovered tile. The move whose cut to the nation's whole nominal bill most
+   exceeds those depots' own running cost is laid, then the next. The seeding stops when no move
+   cuts more than it costs.
+
 **No consumer is stranded by geography (Ben, 2026-12-06, NR-1349).** When a nation's building
-stands on an island no hub's network reaches, the seeding bridges it with a port. The fix is a
-port, not an exemption: the seeding's own count of consumers it cannot connect must be zero.
+stands on an island its centre is reached from only by wading, the seeding bridges it with a port.
+The fix is a port, not an exemption: the seeding's own count of consumers it leaves with no haul
+route must be zero.
+
+**A major's kit cap keeps the nodes that cut the kit's bill.** Of the nodes the seeding and the
+history leave on a major's ground, the cap keeps first the ones that cut its kit's nominal bill most
+(`../generation/CORPORATION_GENERATION.md` § A major's opening kit).
 
 
 ---

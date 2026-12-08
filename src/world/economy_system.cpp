@@ -3024,26 +3024,32 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // ── BL-1309: this tick's Logistic Points — each nation's pool from its
     // sources, each producing building's claim and grant (logistic_points.hpp).
     //
-    // BL-1445 (Ben, 2026-10-28; LOGISTICS.md § A unit's supply draws on the pool, and
-    // claims first): MOVEMENT TAKES NO LOGISTIC POINTS - a march is paid in days. What
-    // draws is each unit's SUPPLY, once a quarter, PAID AT THE CLOSEST ROAD of its
-    // network within 8 tiles (BL-1456; the resolver picks the tile,
-    // `unit_supply_draw_tile`): its requests are gathered here, before the resolve, so they claim ahead of every
-    // producer (NR-917 kept), and the share each was granted is what the one decay
-    // rule reads (`run_nation_garrison_upkeep`, through `lp_tick::supply_share`). The
-    // draw is priced in credits as it is granted (`charge_supply_draws`).
+    // BL-1445 (Ben, 2026-10-28): MOVEMENT TAKES NO LOGISTIC POINTS - a march is paid in
+    // days. What a unit costs is its SUPPLY: since BL-1843 a bill (below), billed before
+    // every producer (NR-917 kept), and the share it paid is what the one decay rule reads
+    // (`run_nation_garrison_upkeep`, through `lp_tick::supply_share`).
     //
     // BL-1463 (MILITARY.md § Recruits): FIRST the bases make the quarter's recruits from
     // their provinces' people; then every land unit below its establishment plans its
-    // refill from its pool, and the plan's recruits join its supply request, paid at the
-    // same road; after the resolve each receives its plan at the share it was granted
-    // (0 past the 8-tile draw).
+    // refill from its pool, and the plan's recruits join its supply bill, on the same
+    // haul; after the bill each receives its plan at the share it paid (0 past its roads).
     report.recruitment = run_recruitment(w, reg);
     const std::vector<recruit_refill> refill_plan = plan_recruit_refills(w, reg);
     const std::vector<wing_refill> wing_plan = plan_wing_refills(w, reg); // Ben, 2026-10-31
-    report.logistic_points =
-        resolve_logistic_points(w, collect_supply_claims(w, reg, refill_plan, wing_plan));
-    charge_supply_draws(w, reg, report.logistic_points);
+    // BL-1843 (LP cost model; LOGISTICS.md § A unit pays its haul from the nearest road):
+    // the pool no longer serves a unit. Its supplies pay a BILL - quantity x haul weight,
+    // hauled from the market centre by road to the nearest road of its nation's network
+    // (within 6 tiles), then off-road to it - out of its nation's treasury, ascending unit
+    // id, BEFORE the production bill reserves its room (units claim first, NR-917 kept).
+    // An unpaid share is a shortage (`lp_supply_row::share_permille`).
+    report.logistic_points = resolve_logistic_points(w);
+    {
+        // BL-1843 fix round: the tick's routes (the network the gate funded the production
+        // bills on), shared with the production bill below.
+        lp_route_cache& unit_routes = *tick_routes();
+        bill_unit_supplies(w, reg, collect_supply_claims(w, reg, refill_plan, wing_plan), unit_routes,
+                           report.logistic_points, /*charge=*/true);
+    }
     report.recruits_refilled = apply_recruit_refills(w, refill_plan, report.logistic_points, &report.refit);
     report.air_recruits_refilled = apply_wing_refills(w, reg, wing_plan, report.logistic_points);
 
@@ -5082,6 +5088,20 @@ float unit_supply_need(const unit_component& u, const unit_upkeep_params& up)
     return need;
 }
 
+float unit_supply_weight(const unit_component& u, const unit_upkeep_params& up)
+{
+    // BL-1843 (LOGISTICS.md § A unit pays its haul from the nearest road): the supplies'
+    // quantity, each good at its haul weight (`unit_supply_need`'s goods, weighted).
+    if (u.count <= 0)
+        return 0.0f;
+    const unit_upkeep_draw d = resolve_unit_upkeep(u, up);
+    float weight = 0.0f;
+    for (std::size_t r = 0; r < resource_count; ++r) // resource index order: a fixed sum
+        if (d.goods[r] > 0.0f)
+            weight += d.goods[r] * lp_haul_weight(static_cast<resource_type>(r));
+    return weight;
+}
+
 std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_registry& reg)
 {
     return collect_supply_claims(w, reg, plan_recruit_refills(w, reg), plan_wing_refills(w, reg));
@@ -5111,6 +5131,7 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
         c.unit = id;
         c.tile = u.position;
         c.need = unit_supply_need(u, up);
+        c.weight = unit_supply_weight(u, up); // BL-1843: the bill's base
         // BL-1463: the refill's recruits, paid at the same road as the supplies. The
         // plan is ascending unit id, as this walk is: a lower_bound finds the row.
         const auto pit = std::lower_bound(plan.begin(), plan.end(), id,
@@ -5121,16 +5142,25 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
             // equipment that refill its HP"; the request is their quantity): each
             // recruit carries his share of the unit's kit, so a recruit's points are
             // the authored rate plus the quantity of that share.
-            float kit_per_man = 0.0f;
-            for (const float q : refill_goods_per_man(w, u)) // resource order: a fixed sum
-                kit_per_man += q;
+            float kit_per_man = 0.0f, kit_weight = 0.0f;
+            {
+                const std::array<float, resource_count> per = refill_goods_per_man(w, u);
+                for (std::size_t r = 0; r < resource_count; ++r) // resource order: a fixed sum
+                {
+                    kit_per_man += per[r];
+                    kit_weight  += per[r] * lp_haul_weight(static_cast<resource_type>(r));
+                }
+            }
             // BL-1748: per ELEMENT, the authored rate read per reference man, so a whole
             // unit's refill costs the points it did.
-            const float per_recruit = reg.military().recruits.lp_per_recruit * unit_reference_per_element(u)
-                                    + kit_per_man;
+            const float men_qty     = reg.military().recruits.lp_per_recruit * unit_reference_per_element(u);
+            const float per_recruit = men_qty + kit_per_man;
             c.need          += static_cast<float>(pit->planned) * per_recruit;
-            c.recruits       = pit->planned; // granted in whole recruits (logistic_points.cpp)
+            c.recruits       = pit->planned; // granted in whole recruits (bill_unit_supplies)
             c.lp_per_recruit = per_recruit;
+            // BL-1843: each recruit's haul weight - the man at the recruit weight, his kit at its goods'.
+            c.weight_per_recruit = men_qty * lp_recruit_haul_weight + kit_weight;
+            c.weight            += static_cast<float>(pit->planned) * c.weight_per_recruit;
         }
         // WHOSE POOL: THE UNIT'S OWN NATION'S, routed from its own sources - never the
         // ground's, which would fund an invasion out of the invaded nation's points.
@@ -5140,7 +5170,7 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
     }
     // BL-1463 (Ben, 2026-10-31): A WING REFILLS TOO. Each wing refilling this quarter
     // asks its planned air recruits x `lp_per_recruit`, routed from its airbase's tile -
-    // the closest road within 8 tiles, as a unit's supply is. Wings carry no supply
+    // the nearest road within 6 tiles (BL-1843), as a unit's supply is. Wings carry no supply
     // claim of their own (their upkeep draws goods at the airbase), so a wing claims
     // only while it refills, and a world with no wounded wing claims exactly as before.
     // Merged into the ONE ascending-id order the resolver serves (a wing's id is an
@@ -5157,6 +5187,8 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
             c.need           = static_cast<float>(r.planned) * lp_per;
             c.recruits       = r.planned;
             c.lp_per_recruit = lp_per;
+            c.weight_per_recruit = lp_per * lp_recruit_haul_weight; // BL-1843
+            c.weight             = static_cast<float>(r.planned) * c.weight_per_recruit;
             claims.push_back(c);
         }
         std::stable_sort(claims.begin(), claims.end(),
@@ -5165,37 +5197,111 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
     return claims;
 }
 
-void charge_supply_draws(world& w, const recipe_registry& reg, const lp_tick& lp)
+void bill_unit_supplies(world& w, const recipe_registry& reg, const std::vector<lp_supply_claim>& claims,
+                        lp_route_cache& routes, lp_tick& out, bool charge)
 {
-    // THE PRICE (LOGISTICS.md § The cap/price split: "an army in the field is priced
-    // in credits by active LP", and since 2026-10-28 the active draw is a unit's
-    // supply, not its march). `active_lp_credit_per_unit_distance` x the points
-    // granted, charged to the unit's nation through its purse (BL-1402), capped at
-    // its uncommitted room so it never runs into debt (BL-1407). In the resolver's
-    // serving order (ascending unit id), so the cap binds the same units every run.
-    const float rate = reg.military().active_lp_credit_per_unit_distance;
-    if (!(rate > 0.0f))
-        return;
-    for (const lp_supply_row& s : lp.supplies)
+    // BL-1843 (LP cost model; LOGISTICS.md § A unit pays its haul from the nearest road,
+    // Ben 2026-12-06): THE SUPPLY BILL replaces the pool's supply share. Each claim, in the
+    // order given (ascending unit id), is quoted by `lp_quote_unit` - the market centre by
+    // road to the nearest road of its nation's network within 6 tiles, then off-road to the
+    // unit - and billed `weight x per_weight` credits, paid out of its nation's purse up to
+    // its uncommitted room (never into debt, BL-1407). The SHARE is what was paid over what
+    // was billed, per-mille: an unpaid bill is a shortage, and the stocks refill at that
+    // share (MILITARY.md § Carried supplies), visibly on the row. Past its roads, or with no
+    // haul route, the share is 0. A claim of no weight is whole (share 1000).
+    // @p charge false is a PREVIEW (the handoff's read, a harness): the purse is read, not
+    // moved. Deterministic: ascending claims, ascending nation rows, no hash-order sum.
+    lp_route_cache_prepare(w, &reg, routes);
+    out.supplies.clear();
+    out.supply_share.clear();
+    for (lp_nation_row& r : out.nations)
     {
-        if (!(s.granted > 0.0f))
-            continue;
-        // A row is a unit's, or (BL-1463) a refilling wing's.
-        entity_id owner = null_entity;
-        if (const auto uit = w.units.find(s.unit); uit != w.units.end())
-            owner = uit->second.owner;
-        else if (const auto wit = w.wings.find(s.unit); wit != w.wings.end())
-            owner = wit->second.owner;
-        if (owner == null_entity)
-            continue;
-        if (float* purse = purse_of(w, owner); purse != nullptr)
-        {
-            // A running cost of the supply draw: never capped by the settle's surplus gate.
-            const float cost = std::min(rate * s.granted, purse_room_ungated_of(w, owner));
-            if (cost > 0.0f)
-                *purse -= cost;
-        }
+        r.supply_claim   = 0.0f;
+        r.supply_granted = 0.0f;
     }
+    const auto nation_row = [&](entity_id nation) -> lp_nation_row& {
+        auto it = std::lower_bound(out.nations.begin(), out.nations.end(), nation,
+                                   [](const lp_nation_row& r, entity_id v) { return r.nation < v; });
+        if (it == out.nations.end() || it->nation != nation)
+        {
+            lp_nation_row row;
+            row.nation = nation;
+            it = out.nations.insert(it, row);
+        }
+        return *it;
+    };
+    std::map<entity_id, float> room; // nation -> purse room left this pass
+    constexpr float k_share_eps = 1e-5f; // the share's one relative tolerance (as before)
+    for (const lp_supply_claim& c : claims)
+    {
+        lp_supply_row sr;
+        sr.unit   = c.unit;
+        sr.nation = c.nation;
+        sr.tile   = c.tile;
+        if (!(c.weight > 0.0f))
+        {
+            sr.share_permille     = 1000;
+            sr.recruits_delivered = std::max(0, c.recruits); // a bill of nothing is paid whole
+            sr.cover              = 1.0f;
+            out.supplies.push_back(sr);
+            out.supply_share[sr.unit] = sr.share_permille;
+            continue;
+        }
+        sr.share_permille = 0;
+        if (c.nation != null_entity && w.tiles.find(c.tile) != w.tiles.end())
+        {
+            const lp_unit_quote uq = lp_quote_unit(w, routes, c.nation, c.tile);
+            sr.paid_tile  = uq.road_tile;
+            sr.draw_steps = uq.steps;
+            if (uq.quote.reachable && std::isfinite(uq.quote.per_weight))
+            {
+                sr.cover = 1.0f;
+                const float bill = c.weight * uq.quote.per_weight;
+                sr.need = bill;
+                auto rit = room.find(c.nation);
+                if (rit == room.end())
+                    rit = room.emplace(c.nation, std::max(0.0f, purse_room_ungated_of(w, c.nation))).first;
+                float paid = std::min(bill, rit->second);
+                const float ratio = bill > 0.0f ? std::clamp(paid / bill, 0.0f, 1.0f) : 1.0f;
+                sr.share_permille = ratio >= 1.0f - k_share_eps
+                    ? 1000
+                    : std::min(1000, static_cast<int>(std::floor((ratio + k_share_eps) * 1000.0f)));
+                // BL-1463: the refill arrives in WHOLE recruits at this share; the bill for
+                // the fraction of a recruit nobody receives is not paid.
+                if (c.recruits > 0)
+                    sr.recruits_delivered = static_cast<int>(
+                        static_cast<int64_t>(c.recruits) * sr.share_permille / 1000);
+                if (c.recruits > 0 && c.weight_per_recruit > 0.0f && bill > 0.0f)
+                {
+                    const float recruit_bill = static_cast<float>(c.recruits) * c.weight_per_recruit
+                                             * uq.quote.per_weight;
+                    const float paid_part    = paid * std::clamp(recruit_bill / bill, 0.0f, 1.0f);
+                    const float owed_part    = static_cast<float>(sr.recruits_delivered)
+                                             * c.weight_per_recruit * uq.quote.per_weight;
+                    paid = std::max(0.0f, paid - std::max(0.0f, paid_part - owed_part));
+                }
+                sr.granted   = paid;
+                rit->second -= paid;
+                if (charge && paid > 0.0f)
+                    if (float* purse = purse_of(w, c.nation); purse != nullptr)
+                        *purse -= paid; // a sink: paid to nobody
+            }
+            lp_nation_row& r = nation_row(c.nation);
+            r.supply_claim   += sr.need;
+            r.supply_granted += sr.granted;
+        }
+        out.supplies.push_back(sr);
+        out.supply_share[sr.unit] = sr.share_permille;
+    }
+}
+
+lp_tick preview_supply_bills(world& w, const recipe_registry& reg, const std::vector<lp_supply_claim>& claims,
+                             bool charge)
+{
+    lp_tick t = resolve_logistic_points(w);
+    lp_route_cache routes;
+    bill_unit_supplies(w, reg, claims, routes, t, charge);
+    return t;
 }
 
 float march_hop_cost(const world& w, const recipe_registry& reg, const unit_component& u,
@@ -5524,8 +5630,8 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
             {
                 points -= step_cost;
                 // No price per hop: the active Logistic Point draw, and the credits it
-                // is priced in, moved to the unit's quarterly supply (Ben, 2026-10-28;
-                // `charge_supply_draws`).
+                // is priced in, moved to the unit's supply (Ben, 2026-10-28; since BL-1843
+                // its haul bill, `bill_unit_supplies`). Movement pays nothing.
                 if (u.count > 0)
                 {
                     --occupancy[u.position][u.owner];
