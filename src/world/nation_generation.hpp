@@ -605,19 +605,22 @@ struct unit_draw_memo
     std::map<std::pair<entity_id, entity_id>, std::unordered_set<entity_id>> reached;
 };
 
-/// THE PLACEMENT PREDICATE (BL-1452): can a unit of @p nation standing on @p tile draw
-/// its supply there? `unit_tile_within_draw` (logistic_points.hpp, the one rule the
+/// THE PLACEMENT PREDICATE (BL-1452; BL-1843: within 6 tiles of a road of its nation's
+/// network, `unit_supply_draw_tile` - the pool's reach no longer decides): can a unit of
+/// @p nation standing on @p tile draw its supply there? `unit_tile_within_draw` (logistic_points.hpp, the one rule the
 /// draw-off-the-road lane replaces) over this nation's reach (`lp_reached_tiles`), memoised.
 bool unit_tile_drawable(world& w, unit_draw_memo& memo, entity_id nation, entity_id tile);
 
 /// THE FED PREDICATE (BL-1501; MILITARY.md § Nation garrisons): would a unit of @p nation on
-/// @p tile be fed WHOLE by its network? The resolver's own two steps for a unit's claim
+/// @p tile be fed WHOLE by its network? BL-1843: with the bill nothing is rationed by ground,
+/// so this is `unit_tile_drawable` (the text below describes the retired pool read). The resolver's own two steps for a unit's claim
 /// (`resolve_logistic_points`, "a unit's supply claims first"): the tile it pays at
 /// (`unit_supply_draw_tile`) and that tile's routed cover (`lp_route_to`), which is the share
 /// the claim is granted while the pool lasts. True at full cover. There is no second estimate
 /// of reach here: a tile this reads as fed is one the claim is paid in full at.
 bool unit_tile_fully_fed(world& w, unit_draw_memo& memo, entity_id nation, entity_id tile);
 
+/// BL-1843: 1000 within reach of its roads (`unit_tile_drawable`), 0 past them.
 /// BL-1540 (rival march supply): the cover, per-mille, a unit of @p nation on @p tile would be paid at: the
 /// same two steps as `unit_tile_fully_fed` (the tile it pays at, that tile's routed cover), and
 /// 0 past its roads, with the resolver's truncation and its tolerance. The pool is not read:

@@ -197,7 +197,7 @@ int main(int argc, char** argv)
 
         // THE HANDOFF, read off the resolver itself: the pure read of the claims the
         // first live tick is about to make.
-        const lp_tick handoff = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick handoff = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         print_quarter("handoff", read_quarter(w, handoff, list, "handoff"), w.units.size(), hungry, starving);
 
         std::map<entity_id, const unit_component*> units; // ascending: every nation's unit

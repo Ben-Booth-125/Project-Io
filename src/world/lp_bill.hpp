@@ -215,3 +215,37 @@ lp_bill_status lp_bill_status_of(const lp_building_row& r);
 
 /// @p building's row in @p t (rows are ascending building id), or nullptr.
 const lp_building_row* lp_bill_row(const lp_tick& t, entity_id building);
+
+// --- A UNIT'S HAUL (BL-1843 army lane; LOGISTICS.md § A unit pays its haul from the nearest road)
+//
+// "Food, ammunition, and the recruits and equipment that refill it pay the bill by quantity,
+// as any cargo does. A unit may stand up to 6 tiles from a road of its nation's network."
+// "Its supplies pay the whole walk - centre to the nearest road tile to the unit, then the
+// off-road leg." The ROAD TILE is `unit_supply_draw_tile` (logistic_points.hpp: the nearest
+// road of the nation's network, owned or occupied, within `lp_offroad_draw_steps` = 6);
+// the CENTRE is the market that road tile clears in (`market_for_tile`, the catchment rule
+// every haul takes); the route from it is `lp_quote_tile`'s, cut as any; the OFF-ROAD LEG
+// is the steps from the road tile to the unit at the § 3b rate (`k_offroad_leg_per_tile` x
+// the unit tile's ground) - an uncovered link, factor 1. Movement pays nothing.
+
+/// A recruit's haul weight per unit of `lp_per_recruit` quantity: a man moves as a refined
+/// good does (the unnamed-good weight). His kit pays its goods' own weights. calibrated, BL-1843.
+inline constexpr float lp_recruit_haul_weight = 0.5f;
+
+/// A unit's haul quote and where it reaches the road.
+struct lp_unit_quote
+{
+    lp_haul_quote quote;                 ///< unreachable past its roads or with no route
+    entity_id     road_tile = null_entity; ///< the road tile hauled to; null past its roads
+    int           steps     = -1;        ///< off-road steps from it to the unit (0 on it)
+    entity_id     market    = null_entity; ///< the market whose centre the haul starts from
+};
+
+/// THE UNIT'S QUOTE: @p nation's supplies hauled to @p unit_tile (see above). Pure but for
+/// the cache. A unit standing on a road of its network has no off-road leg.
+lp_unit_quote lp_quote_unit(world& w, lp_route_cache& c, entity_id nation, entity_id unit_tile);
+
+/// BL-1843 (LOGISTICS.md rule 3, "a rival must be able to build the cut"): add ONE depot
+/// level standing on @p tile to @p cover, as `build_lp_cover` would read it once built - a
+/// hypothetical for a scorer pricing the cut. Writes only @p cover.
+void lp_cover_add_depot(world& w, lp_cover_map& cover, entity_id tile);

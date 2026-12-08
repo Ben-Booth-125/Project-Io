@@ -478,3 +478,29 @@ const lp_building_row* lp_bill_row(const lp_tick& t, entity_id building)
                                      [](const lp_building_row& r, entity_id id) { return r.building < id; });
     return (it != t.buildings.end() && it->building == building) ? &*it : nullptr;
 }
+
+lp_unit_quote lp_quote_unit(world& w, lp_route_cache& c, entity_id nation, entity_id unit_tile)
+{
+    lp_unit_quote out;
+    const auto ut = w.tiles.find(unit_tile);
+    if (nation == null_entity || ut == w.tiles.end())
+        return out;
+    out.road_tile = unit_supply_draw_tile(w, nation, unit_tile, lp_offroad_draw_steps, &out.steps);
+    if (out.road_tile == null_entity)
+        return out; // past its roads: no haul, a shortage
+    out.market = market_for_tile(w, out.road_tile);
+    out.quote  = lp_quote_tile(w, c, nation, out.market, out.road_tile, /*rig=*/false);
+    if (!out.quote.reachable || out.steps <= 0)
+        return out;
+    // The off-road leg, road tile -> unit: an uncovered link at the § 3b rate.
+    const float leg = static_cast<float>(out.steps) * k_offroad_leg_per_tile * tile_traversal_cost(ut->second);
+    out.quote.distance  += leg;
+    out.quote.transport += leg;
+    out.quote.per_weight = lp_bill_loading + lp_bill_rate * (out.quote.transport + out.quote.transfer);
+    return out;
+}
+
+void lp_cover_add_depot(world& w, lp_cover_map& cover, entity_id tile)
+{
+    spread_depot(w, tile, cover);
+}

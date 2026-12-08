@@ -372,7 +372,7 @@ int main()
         const entity_id n = add_nation(w, body, 0, 59);
         const entity_id u = add_unit(w, n, tile_at(w, body, 0), modern(land_class::infantry), 100);
         order_along_row(w, u, body, 0, 5);
-        const lp_tick lp = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick lp = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         std::printf("      pool %.1f\n", lp.nations.empty() ? 0.0f : lp.nations.front().pool);
 
         const float t0 = w.nations.at(n).treasury;
@@ -737,7 +737,7 @@ int main()
         const entity_id uncovered = add_unit(w, n, tile_at(w, body, 30), modern(land_class::infantry), 100);
         const unit_upkeep_params& up = mil.upkeep;
 
-        const lp_tick lp = resolve_logistic_points(w, collect_supply_claims(w, reg));
+        const lp_tick lp = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
         const auto share = [&](entity_id id) {
             const auto it = lp.supply_share.find(id);
             return it != lp.supply_share.end() ? it->second : -1;
@@ -755,7 +755,7 @@ int main()
         // The one decay rule, four quarters, the share re-resolved each quarter.
         for (int q = 0; q < 4; ++q)
         {
-            const lp_tick lq = resolve_logistic_points(w, collect_supply_claims(w, reg));
+            const lp_tick lq = preview_supply_bills(w, reg, collect_supply_claims(w, reg));
             run_nation_garrison_upkeep(w, reg, &lq);
         }
         const int f_cov = w.units.at(covered).supply_factor_permille;

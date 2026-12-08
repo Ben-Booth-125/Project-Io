@@ -330,6 +330,9 @@ void feed(fixture& f)
         bc.type = building_type::inland_logistics_hub;
         bc.tile = f.at(x, 2);
         f.w.buildings[b] = bc;
+        // BL-1843 (LOGISTICS.md § A unit pays its haul from the nearest road): a unit is fed
+        // within 6 tiles of a ROAD of its network, so the hub's tile carries one.
+        f.w.tiles.at(f.at(x, 2)).road_edges = road_edges_on_every_side(1);
     }
 }
 
@@ -1829,6 +1832,7 @@ int main()
             bc.type = building_type::inland_logistics_hub;
             bc.tile = tile;
             f.w.buildings[b] = bc;
+            f.w.tiles.at(tile).road_edges = road_edges_on_every_side(1); // BL-1843: fed from a road
         };
         const auto add_wide_unit = [](wide& f, entity_id owner, entity_id tile, int men) {
             const entity_id u = f.w.create_entity();

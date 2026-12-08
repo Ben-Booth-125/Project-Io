@@ -2086,8 +2086,8 @@ int main()
         // The port: an army ashore draws through a port it took, and not without one.
         const auto drawn = [&](fixture& f, entity_id at) {
             lp_supply_claim c;
-            c.unit = 1u; c.nation = f.a; c.tile = at; c.need = 1.0f;
-            const lp_tick t = resolve_logistic_points(f.w, {c});
+            c.unit = 1u; c.nation = f.a; c.tile = at; c.need = 1.0f; c.weight = 1.0f;
+            const lp_tick t = preview_supply_bills(f.w, make_registry(), {c}); // BL-1843: the bill
             return t.supplies.size() == 1 && t.supplies[0].paid_tile != null_entity && t.supplies[0].cover > 0.0f;
         };
         const auto field = [&](fixture& f, bool own) {

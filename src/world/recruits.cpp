@@ -371,23 +371,19 @@ std::vector<recruit_refill> plan_recruit_refills(const world& w, const recipe_re
         ids.push_back(uid);
     std::sort(ids.begin(), ids.end());
 
-    // THE CREDITS THE QUARTER'S SUPPLY DRAW WILL BILL (BL-1423 cold review). The supply
-    // draw (`charge_supply_draws`) bills active_lp_credit_per_unit_distance x the points
-    // granted from the same treasury BEFORE the refill buys its kit, so the room a refill
-    // may plan against is the room LESS that bill at its upper bound: every unit's whole
-    // supply request (granted <= need), and each planned recruit's points as planned.
-    const military_capability_params& mil = reg.military();
-    const float rate = mil.active_lp_credit_per_unit_distance > 0.0f ? mil.active_lp_credit_per_unit_distance : 0.0f;
+    // THE PURSE ROOM A REFILL MAY PLAN AGAINST. BL-1843 (LP cost model): the supply draw's
+    // flat per-point price is retired; the supply BILL (`bill_unit_supplies`) is charged
+    // after this plan, before the refill buys its kit, and a refill it cannot pay for is
+    // trimmed there (whole recruits at the share paid) and again at the buy (the live purse).
+    // So the plan reserves only the kit, and the bill is never estimated twice.
     std::map<entity_id, float> room; // nation -> purse room not yet planned
     for (const entity_id uid : ids)
     {
         const unit_component& u = w.units.at(uid);
         if (u.count <= 0 || w.nations.find(u.owner) == w.nations.end())
             continue;
-        auto rit = room.find(u.owner);
-        if (rit == room.end())
-            rit = room.emplace(u.owner, std::max(0.0f, purse_room_of(w, u.owner))).first;
-        rit->second -= rate * unit_supply_need(u, mil.upkeep);
+        if (room.find(u.owner) == room.end())
+            room.emplace(u.owner, std::max(0.0f, purse_room_of(w, u.owner)));
     }
 
     std::map<entity_id, int64_t> left; // nation -> land pool not yet planned
@@ -414,16 +410,12 @@ std::vector<recruit_refill> plan_recruit_refills(const world& w, const recipe_re
         const std::array<float, resource_count> per = refill_goods_per_man(w, u);
         const std::vector<entity_id> mids = corp_markets(w, u.owner);
         planned = std::min(planned, men_equipped(shelves.avail(w, mids), per));
-        // And the purse room: each man's kit at the highest posted price plus his
-        // points' credit bill, after the units before it and the supply bill above.
-        float kit_per_man = 0.0f, per_cost = 0.0f;
+        // And the purse room: each man's kit at the highest posted price, after the
+        // units before it (BL-1843: his haul is billed with the unit's supplies).
+        float per_cost = 0.0f;
         for (std::size_t r = 0; r < resource_count; ++r)
             if (per[r] > 0.0f)
-            {
-                kit_per_man += per[r];
-                per_cost    += per[r] * shelf_price_bound(w, u.owner, r);
-            }
-        per_cost += rate * (mil.recruits.lp_per_recruit * unit_reference_per_element(u) + kit_per_man);
+                per_cost += per[r] * shelf_price_bound(w, u.owner, r);
         float& rm = room.at(u.owner);
         if (per_cost > 0.0f)
             planned = std::min<int>(planned, static_cast<int>(std::floor(std::max(0.0f, rm) / per_cost)));

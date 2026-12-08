@@ -224,42 +224,50 @@ struct lp_source_row
     bool       connected = true;
 };
 
-/// One unit's supply request, handed IN by the economy step (BL-1445,
-/// `collect_supply_claims`), which owns what a unit's supplies are. Served in the
-/// order given (ascending unit id).
+/// One unit's supplies, handed IN by the economy step (BL-1445, `collect_supply_claims`),
+/// which owns what a unit's supplies are. BL-1843 (LP cost model; LOGISTICS.md § A unit
+/// pays its haul from the nearest road): no pool serves it any more - the claim is BILLED
+/// (`bill_unit_supplies`, economy_system.hpp) at quantity x haul weight, in the order
+/// given (ascending unit id), from its nation's treasury. A transient, never saved.
 struct lp_supply_claim
 {
     entity_id unit   = null_entity;
-    entity_id nation = null_entity; ///< the unit's own nation, whose pool serves it; null = no pool
-    entity_id tile   = null_entity; ///< the tile it stands on; the request is PAID at `unit_supply_draw_tile` of it (BL-1456)
-    float     need   = 0.0f;        ///< the quantity of its supplies this quarter
+    entity_id nation = null_entity; ///< the unit's own nation, whose treasury pays; null = none pays
+    entity_id tile   = null_entity; ///< the tile it stands on; hauled to from `unit_supply_draw_tile` of it
+    float     need   = 0.0f;        ///< the quantity of its supplies this tick
     /// BL-1463 (MILITARY.md § Recruits): the recruits the unit plans to refill this
-    /// quarter, and what each costs. `need` INCLUDES recruits x lp_per_recruit. The
-    /// refill is granted in WHOLE recruits: the unit receives floor(recruits x share /
-    /// 1000), and the grant is trimmed so the pool pays only for those
+    /// tick, and the quantity each carries. `need` INCLUDES recruits x lp_per_recruit.
+    /// The refill is granted in WHOLE recruits: the unit receives floor(recruits x share
+    /// / 1000), and the bill is trimmed so the treasury pays only for those
     /// (`lp_supply_row::recruits_delivered`).
     int       recruits       = 0;
     float     lp_per_recruit = 0.0f;
+    /// BL-1843: the HAUL WEIGHT of the supplies (each good's quantity x `lp_haul_weight`,
+    /// recruits included) - the bill's base - and each recruit's share of it.
+    float     weight             = 0.0f;
+    float     weight_per_recruit = 0.0f;
 };
 
-/// One unit's answer.
+/// One unit's answer. BL-1843 (LP cost model): a BILL row, `bill_unit_supplies`.
 struct lp_supply_row
 {
     entity_id unit    = null_entity;
     entity_id nation  = null_entity;
     entity_id tile    = null_entity;
-    float     need    = 0.0f;
-    float     cover   = 0.0f; ///< the tile's routed cover from the nation's sources, [0,1]
-    float     granted = 0.0f; ///< <= need x cover, and what the pool had left
-    /// BL-1456 (Ben, 2026-10-29; LOGISTICS.md § A unit draws off the road): the tile the
-    /// request was PAID at - the unit's own tile when its network reaches it, else the
-    /// closest tile of its network within `lp_offroad_draw_steps` steps over crossable
-    /// land (`unit_supply_draw_tile`), else null (past its roads: share 0). `cover` is
-    /// this tile's. Recomputed every resolve, never saved.
+    float     need    = 0.0f; ///< BL-1843: the supply bill, credits (quantity x haul weight x the route's rate)
+    float     cover   = 0.0f; ///< BL-1843: 1 with a haul route (a road of its network within reach), else 0
+    float     granted = 0.0f; ///< BL-1843: the credits the treasury paid, <= need
+    /// BL-1456 / BL-1843 (LOGISTICS.md § A unit pays its haul from the nearest road): the
+    /// ROAD TILE the haul reaches - the unit's own tile when it is a road of its nation's
+    /// network (owned or occupied), else the closest such tile within
+    /// `lp_offroad_draw_steps` (6) steps over crossable land (`unit_supply_draw_tile`),
+    /// else null (past its roads: share 0). Recomputed every tick.
     entity_id paid_tile  = null_entity;
     /// Steps from the unit's tile to `paid_tile` (0 on the network); -1 with no paid tile.
     int       draw_steps = -1;
-    /// granted / need in integer per-mille (truncated); 1000 for a request of zero.
+    /// granted / need in integer per-mille (truncated); 1000 for a bill of zero, 0 past
+    /// its roads or with no haul route. An unpaid bill is a SHORTAGE: the share the
+    /// treasury could not pay is the share the stocks are not refilled.
     /// The share `run_nation_garrison_upkeep` folds into the one decay rule.
     int       share_permille = 1000;
     /// BL-1463: the whole recruits this request's refill delivers - floor(recruits x
@@ -377,12 +385,10 @@ std::unordered_map<entity_id, float> lp_distance_field(world& w, entity_id body,
 
 /// Resolve this tick's pools, claims and grants. Pure; mutates only caches.
 ///
-/// @param supplies BL-1445: the units' supply requests, in the order they are to be
-///        served (ascending unit id). Each is routed on its tile and served need x
-///        cover while its nation's pool lasts, before any producer claims, so
-///        production sees `pool - supply_granted`. Empty (the default) is a tick with
-///        no unit, and leaves every grant exactly as it was before supply joined.
-lp_tick resolve_logistic_points(world& w, const std::vector<lp_supply_claim>& supplies = {});
+/// BL-1843 (LP cost model): a unit's supply no longer claims on the pool - its supplies
+/// pay a bill (`bill_unit_supplies`, economy_system.hpp), which fills `supplies` and
+/// `supply_share` after this resolve. Here they stay empty.
+lp_tick resolve_logistic_points(world& w);
 
 /// One running source as routing reads it (BL-1356).
 struct lp_source_ref
@@ -443,14 +449,22 @@ struct lp_route
 lp_route lp_route_to(world& w, lp_reach_memo& memo, entity_id nation, entity_id body,
                      entity_id tile);
 
-/// BL-1456 (Ben, 2026-10-29; LOGISTICS.md § A unit draws off the road, up to 8 tiles from
-/// it): how far a unit may stand from its network and still draw its supply.
-inline constexpr int lp_offroad_draw_steps = 8;
+/// BL-1843 (Ben, 2026-12-06; LOGISTICS.md § A unit pays its haul from the nearest road):
+/// "A unit may stand up to 6 tiles from a road of its nation's network; beyond that it
+/// suffers supply shortages. The 6 replaces the 8-tile off-road draw." Ruled. The one
+/// constant (`k_unit_draw_reach_tiles` is this).
+inline constexpr int lp_offroad_draw_steps = 6;
 
-/// WHERE A UNIT'S SUPPLY IS PAID (BL-1456). @p unit_tile itself when @p nation's network
-/// reaches it (`lp_route_to`'s `reached`: a connected source of the nation reaches the
-/// tile - the resolver's one test of "on the network"); else the CLOSEST tile the network
-/// reaches within @p max_steps steps of it over crossable land - a breadth-first walk
+/// BL-1843: is @p tile a ROAD OF @p nation's NETWORK, for a unit's haul - a tile @p nation
+/// holds (`world::tile_controller`: its own, or ground it occupies - "occupied ground is the
+/// occupier's road", Ben 2026-11-28) carrying a road edge, or a standing open port
+/// (`body_active_port_tiles`: "a port it occupies serves it as its own"). Pure but for the
+/// port cache.
+bool lp_unit_road_tile(world& w, entity_id nation, entity_id tile);
+
+/// WHERE A UNIT'S SUPPLY IS HAULED TO (BL-1456, re-ruled by BL-1843). @p unit_tile itself
+/// when it is a road of @p nation's network (`lp_unit_road_tile`); else the CLOSEST such
+/// road tile within @p max_steps steps of it over crossable land - a breadth-first walk
 /// across the four cost-walk sides (`road_side_is_crossable`, the walk a retreat and every
 /// cost walk takes), entering only land tiles, so a water gap is no step - ties to the
 /// lowest tile id. null_entity when none is in bound: the unit is past its roads and
@@ -688,8 +702,8 @@ struct lp_seed_report
     int   no_route_by_gate    = 0; ///< ...only once the funding gate idles what it cannot fund
 };
 
-/// A UNIT DRAWS OFF THE ROAD (Ben, 2026-10-29; LOGISTICS.md § A unit draws off the road):
-/// its supply is drawn at the closest road its network reaches within this many tiles.
+/// A UNIT PAYS ITS HAUL FROM THE NEAREST ROAD (BL-1843; LOGISTICS.md): a unit may stand up
+/// to this many tiles from a road of its nation's network (6, Ben 2026-12-06).
 inline constexpr int k_unit_draw_reach_tiles = lp_offroad_draw_steps; // one constant (BL-1456)
 
 /// THE ONE DRAW PREDICATE (BL-1452): can a unit of @p nation standing on @p tile draw

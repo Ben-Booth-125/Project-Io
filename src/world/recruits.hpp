@@ -27,9 +27,9 @@
 //     establishment plans to draw what it lacks from its nation's land pool (ascending
 //     unit id, while the pool lasts: `plan_recruit_refills`). The plan's recruits x
 //     `lp_per_recruit` join the unit's supply request (`collect_supply_claims`), paid at
-//     its paying road within 8 tiles exactly as its supply is; the unit receives its
+//     its haul (the nearest road within 6 tiles, BL-1843) exactly as its supply is; the unit receives its
 //     planned recruits x the share it was granted (`apply_recruit_refills`). Past the
-//     8-tile draw the share is 0 and nothing refills.
+//     6-tile reach the share is 0 and nothing refills.
 //   * PORTS MAKE SEA RECRUITS (Ben, 2026-11-02). Every completed, running `port` makes
 //     `sea_per_port` SEA recruits a quarter, from its province's centres exactly as a
 //     base does, into the nation's one sea pool (`nation_component::sea_recruits`),
@@ -159,8 +159,8 @@ int apply_recruit_refills(world& w, const std::vector<recruit_refill>& plan, con
 
 // ---- Wings refill too (Ben, 2026-10-31) ---------------------------------------
 // A wing below full HP draws AIR recruits from its nation's air pool, paid in Logistic
-// Points at its paying road (its airbase's tile, the closest road within 8 tiles) as a
-// land refill is, none past the 8-tile draw. HP maps to crew by the class's crew table:
+// Points at its paying road (its airbase's tile, the nearest road within 6 tiles, BL-1843) as a
+// land refill is, none past the 6-tile reach. HP maps to crew by the class's crew table:
 // each recruit restores k_wing_hp_full / crew of HP, so a wing missing a share s of its
 // HP plans ceil(s x crew) recruits - never 0 while it is below full, so a wing can always
 // come back whole - and the last of them tops it up exactly to full.

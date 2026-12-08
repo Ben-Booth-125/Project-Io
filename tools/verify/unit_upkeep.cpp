@@ -1402,7 +1402,12 @@ void u14_refit_conserves()
             for (const recruit_refill& rr : plan)
                 if (rr.unit == srow.unit)
                     srow.granted = static_cast<float>(rr.planned) * (lp_per + per_sum);
-        charge_supply_draws(f.w, creg, lp);
+        // BL-1843: `charge_supply_draws` is retired; the bill pass charges what it grants.
+        // The fixture's granted rows are charged as that pass would, to the unit's nation.
+        for (const lp_supply_row& srow : lp.supplies)
+            if (const auto uit = f.w.units.find(srow.unit); uit != f.w.units.end() && srow.granted > 0.0f)
+                if (float* purse = purse_of(f.w, uit->second.owner); purse != nullptr)
+                    *purse -= std::min(srow.granted, purse_room_ungated_of(f.w, uit->second.owner));
         refit_tally t;
         const int n = apply_recruit_refills(f.w, plan, lp, &t);
         const int got_a = f.w.units.at(a).count - 30, got_b = f.w.units.at(b).count - 30;
