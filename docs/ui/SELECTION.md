@@ -237,8 +237,8 @@ a tile keep the shared header (§ Layout & chrome).
      the loss colour ("the treasury could not pay", "no haul route to its market") — and the
      tile's **route** to its market centre as the bill prices it: by road, rail or port, the
      effective distance, and what the weakest link leaves of the transport (meaningful on an
-     empty tile too). The expanded building card carries the same bill and route under its
-     status line.
+     empty tile too). The expanded building card carries the same bill and route in its Haul
+     line and its route column (§ The building element's layout).
      **The bill counts the player's own buildings only**: a rival building's bill is its run rate,
      which the competitor-visibility rule keeps private (DISCOVERY.md), so the detail names how
      many rival buildings were left out rather than folding them into the figure. Spectator god
@@ -470,19 +470,44 @@ A building is **not a layout of its own** (Ben, 2026-10-13): it is the tile card
 stack **expanded in place** (§ Multi-building tiles). Player-owned and rival buildings alike.
 The preview and the province card do not move; two columns change.
 
+**Three columns and a slim action rail (Ben, 2026-12-08).** The building card took one narrow
+column while the action grid beside it stood half empty — three of its six cells reserved. So a
+selected building's action grid shrinks to a **slim rail** (item 2) and the card takes the width
+it frees, laid out as **three columns**, each answering one question:
+
+- **Production — what does it make, and is it running?** The header row, the production method
+  and its presses, the status line, the recipe rows and the workforce row, in the order below.
+- **Money — does it pay?** The net per month as one figure coloured by sign, the net-over-time
+  line chart under it, then the expenses per month as **one line per cost**: inputs, wages,
+  maintenance and **haul**. The expense split was a hover (NR-248); with the width it is drawn.
+- **Route — how does its cargo reach its market?** The route to its market centre as the bill
+  prices it: the market's name, by road, rail or port, the effective distance, and what the
+  weakest link leaves of the transport; or, in the loss colour, why there is none or why it went
+  unpaid. It names no depot or station to build (Ben, 2026-12-08: no hint).
+
+**The Haul line's hover explains the bill (Ben, 2026-12-08: "formula and route only").** It gives
+the bill's formula, `quantity × haul weight × (loading + rate × effective distance × transport
+factor)` (`../economy/LOGISTICS.md` § Logistic Points), with this building's own terms filled
+in — the loading, the rate, the effective distance and the weakest link's factor — then the
+route in one line. It lists no per-good cargo. The figure is per month, as every money figure on
+the card is.
+
+The columns below keep their content; only their place on the card moves. A rival's card stays
+the header, owner name and the `private` row, in the first column alone.
+
 1. **The tile column becomes the building's card** — one card, no pager, laid out to the
-   card's height with no scrollbar (Ben, 2026-10-13, round 2). Top to bottom:
+   card's height with no scrollbar (Ben, 2026-10-13, round 2). In its three columns:
    - **The header row** — an unlabelled **‹** back control, the building name, and the
      **number of buildings** in the stack (*Steel Mill ×3*).
    - **The production method** — the stack's active recipe by name (an extraction site names
      the good it extracts), then the status line: the **running state with its reason**
      (*Running*; *Idle — input short: Steel, over the fair-price ceiling*), or the construction
      rate and ETA while it is still building — never a bare "Operating.".
-   - **The profit row** — **left**, a short **net-over-time line chart** ("Net, 6 mo.", the
-     honest placeholder series anchored to the live estimate, since no per-building profit
-     history is tracked — NR-249); **right**, the **net profit per month** as one figure,
-     coloured by sign, with **expenses per month** below it as one figure. Hovering expenses
-     splits it into `input_cost` / `maintenance` / `wages` (NR-248). The column chart of
+   - **The profit row** — the Money column: the **net profit per month** as one figure,
+     coloured by sign, over a short **net-over-time line chart** ("Net, 6 mo.", the honest
+     placeholder series anchored to the live estimate, since no per-building profit history is
+     tracked — NR-249), then the **expenses per month**, one line each for inputs, wages,
+     maintenance and haul (NR-248's split, drawn rather than hovered). The column chart of
      revenue against stacked expenses and the Inputs bar chart are retired: one number says
      what the column pair said, in a fraction of the height.
    - **The recipe (Ben, 2026-11-05)** — the recipe the building runs, as rows: its **inputs and
@@ -522,8 +547,10 @@ The preview and the province card do not move; two columns change.
    two surfaces cannot disagree, and a refused press is said beneath it. The workforce slider the
    card briefly carried (2026-10-13, round 2) stays retired with player workforce control.
 
-2. **The action grid retargets to the building** — the same 2×3 cell layout, now holding
-   three building-level actions. This is the element's designated place to ACT; the cards are
+2. **The action grid retargets to the building as a slim rail** (Ben, 2026-12-08) — one column
+   of three cells, holding the three building-level actions, in place of the 2×3 grid that took
+   the tile's third column (its Build-here list) while a building was expanded. The reserved
+   cells that grid carried are dropped, not drawn; the card takes the rest of the column. This is the element's designated place to ACT; the cards are
    where it presents. The back control (or any selection elsewhere) returns the grid to the
    tile's actions.
    - **Mothball** (`glyph_mothball`, a box with a line through it) — flips `decommissioned`
@@ -535,10 +562,7 @@ The preview and the province card do not move; two columns change.
      then defers through `ui_state::construction.pending_demolish` for `app::render` to execute
      (`demolish_building`) — erasing mid-draw would dangle the `building_component&` the grid
      is reading.
-   - **Reserved**, in Mothball's column one row down — the cell the Auto control held until
-     player workforce control retired (Ben, 2026-10-13; `../economy/PRODUCTION.md` § Workforce
-     target and the auto-solver). The game sets the target; the card reads it.
-   - **Open in ledger** (`glyph_roster`, a panel outline with one row picked out), beside that reserved cell —
+   - **Open in ledger** (`glyph_roster`, a panel outline with one row picked out), the rail's third cell —
      opens the Construction ledger's **Buildings** view **aimed** at this building: its type
      group expanded and the building selected, so the levers that left the centre are on screen
      in one press. It exists because the lever move would otherwise leave a building selected on
@@ -549,8 +573,7 @@ The preview and the province card do not move; two columns change.
    Mothball and Dismantle are both disabled with "Competitor building - intel only" for a
    rival. **Open in ledger is ABSENT on a rival's card**, not merely disabled: the Buildings view
    is the player's estate, so a rival building has no row for the button to aim at. Its cell
-   falls back to `glyph_reserved`, so the grid keeps its shape and nothing reflows. **Three slots
-   are reserved** (`glyph_reserved`).
+   falls back to `glyph_reserved`, so the rail keeps its three cells and nothing reflows.
 
 ### The unit element's layout
 
