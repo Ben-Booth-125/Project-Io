@@ -1095,7 +1095,7 @@ float unit_supply_weight(const unit_component& u, const unit_upkeep_params& up);
 /// each with his kit, to the quantity and the weight - billed on the same haul, at the same
 /// share. The form without @p plan computes the plan itself (`plan_recruit_refills`), so
 /// every caller sees the claims the step makes.
-std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_registry& reg);
+std::vector<lp_supply_claim> collect_supply_claims(world& w, const recipe_registry& reg); // plans on a route cache
 std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_registry& reg,
                                                    const std::vector<recruit_refill>& plan,
                                                    const std::vector<wing_refill>& wing_plan = {});

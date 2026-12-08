@@ -246,6 +246,11 @@ struct lp_supply_claim
     /// recruits included) - the bill's base - and each recruit's share of it.
     float     weight             = 0.0f;
     float     weight_per_recruit = 0.0f;
+    /// BL-1843 (MILITARY.md § Land: "each with his equipment"): what ONE recruit's goods
+    /// cost at the highest price his nation's shelves post. The bill grants a recruit only
+    /// when the purse covers his haul AND this, holding this back for the buy after it,
+    /// so it never charges the haul of a man whose kit cannot then be bought.
+    float     kit_cost_per_recruit = 0.0f;
 };
 
 /// One unit's answer. BL-1843 (LP cost model): a BILL row, `bill_unit_supplies`.

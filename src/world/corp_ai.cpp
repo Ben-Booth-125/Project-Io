@@ -5346,10 +5346,25 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 return out;
             lp_cover_map with = lp_bill_routes.cover;
             lp_cover_add_depot(w, with, spot);
-            std::swap(lp_bill_routes.cover, with);
-            const lp_haul_quote qc = lp_quote_tile(w, lp_bill_routes, corp, market_for_tile(w, tile), tile, false);
-            std::swap(lp_bill_routes.cover, with);
-            const float cut = qc.reachable ? lp_bill_for(qc, std::max(0.0f, weight)) : out.bill;
+            // The site's routes read off the standing field, priced against the cover WITH the
+            // depot (`lp_quote_route(cover, ..)`, the planner's form). Not a second
+            // `lp_quote_tile` on a swapped cover: the cache memoises each tile's quote (and its
+            // field and cut spec), so that read returned the depot-less bill and no depot ever cut.
+            float cut = out.bill;
+            if (const auto mit = w.markets.find(market_for_tile(w, tile));
+                mit != w.markets.end() && mit->second.centre_tile != null_entity)
+            {
+                const centre_route_field& f = lp_route_field(w, lp_bill_routes, corp, mit->second.centre_tile);
+                float pw = std::numeric_limits<float>::infinity();
+                for (const centre_route_pick pick : {centre_route_pick::road, centre_route_pick::hub})
+                {
+                    const centre_route r = centre_route_from_field(w, f, tile, pick);
+                    if (r.reachable)
+                        pw = std::min(pw, lp_quote_route(with, r).per_weight);
+                }
+                if (std::isfinite(pw))
+                    cut = std::min(out.bill, std::max(0.0f, weight) * pw);
+            }
             if (!(cut < out.bill))
                 return out;
             out.hubs     = 1;

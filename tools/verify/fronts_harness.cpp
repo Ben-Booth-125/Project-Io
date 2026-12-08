@@ -332,8 +332,11 @@ void feed(fixture& f)
         bc.tile = f.at(x, 2);
         f.w.buildings[b] = bc;
         // BL-1843 (LOGISTICS.md § A unit pays its haul from the nearest road): a unit is fed
-        // within 6 tiles of a ROAD of its network, so the hub's tile carries one.
-        f.w.tiles.at(f.at(x, 2)).road_edges = road_edges_on_every_side(1);
+        // within 6 tiles of a ROAD of its network, so the hub's tile carries one. Laid edge by
+        // edge (`lay_road_edge` writes the neighbour's facing side too): a one-sided road
+        // breaks the mirror invariant, and the reader refuses such a stream (F11i/n/o/r).
+        for (int side = 0; side < 6; ++side)
+            (void)lay_road_edge(f.w, f.at(x, 2), side, 1);
     }
 }
 

@@ -2322,12 +2322,11 @@ void update_body_throughput(world& w, ui_state& state, const recipe_registry& re
                     return -1;
                 return tc->second.grid_y * gw + tc->second.grid_x;
             };
+            // ONE RULE with the sim: a road of the nation's network is `lp_unit_road_tile`'s
+            // (its road tiles, and a standing open port it holds), the predicate the bill's
+            // `unit_supply_draw_tile` walks - so the lens never draws a dash the bill does not.
             const std::function<bool(entity_id)> on_road = [&](entity_id t) {
-                const auto nit = w.tile_to_nation.find(t);
-                if (nit == w.tile_to_nation.end() || nit->second != pn)
-                    return false;
-                const auto tc = w.tiles.find(t);
-                return tc != w.tiles.end() && tile_has_road(tc->second);
+                return lp_unit_road_tile(w, pn, t);
             };
             for (const auto& [uid, tile] : units_here)
             {

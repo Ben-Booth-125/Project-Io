@@ -642,14 +642,20 @@ int main()
         // its haul from the nearest road): the pool's fading road is retired - a unit within 6
         // of its road is fed whole, or not at all. What leaves a FRACTION is the purse: the
         // share is paid / billed (economy_system.hpp `bill_unit_supplies`), and the treasury
-        // pays only for the recruits that share delivers. A road 0..7 and the market centre at
-        // column 1; the unit on the road at 7; the purse holds 0.833 of its whole bill.
+        // pays only for the recruits who ARRIVE - each with his equipment (MILITARY.md § Land),
+        // so a recruit is granted only when the purse covers his haul AND his kit, and the
+        // kit is bought from the same purse after the bill. A road 0..7 and the market centre
+        // at column 1, where the nation's military base stands (its shelf: the kit is bought
+        // there); the unit on the road at 7. @p men_room < 0: the purse holds 0.833 of the
+        // whole bill; else it holds the supplies' haul plus @p men_room recruits' haul and kit.
         struct purse_case { int share = -1, delivered = -1, recruits = -1, billed_men = -1; float granted = -1.0f,
-                            expect = -2.0f, debit = -3.0f, bill = 0.0f; };
-        const auto short_purse = [&](int missing) {
+                            expect = -2.0f, debit = -3.0f, bill = 0.0f, kit_bought = -4.0f, expect_kit = -5.0f;
+                            int rule_men = -2; };
+        const auto short_purse = [&](int missing, float men_room) {
             purse_case out;
             fixture q; build(q);
             lay_row_road(q, 0, 7);
+            (void)add_building(q, 1, building_type::military_base); // the nation's shelf, at the centre
             const entity_id u = add_unit(q, 7, 50 - missing, 50);
             nat(q).land_recruits = 1000;
             nat(q).treasury = 1.0e6f; // the plan sees a purse that buys the kit; the bill's purse is set below
@@ -666,9 +672,12 @@ int main()
             const float per_weight   = ws->need / c->weight;                 // the route's credits per unit weight
             const float recruit_unit = c->weight_per_recruit * per_weight;   // one recruit's haul, in credits
             const float supplies     = ws->need - static_cast<float>(c->recruits) * recruit_unit;
-            const float room         = 0.833f * ws->need;
+            const float kit          = c->kit_cost_per_recruit;              // one recruit's kit, in credits
+            const float room = men_room < 0.0f ? 0.833f * ws->need
+                                               : supplies + men_room * (recruit_unit + kit);
             nat(q).treasury = room;
             const lp_tick t = preview_supply_bills(q.w, reg, claims, /*charge=*/true);
+            const float after_bill = nat(q).treasury;
             (void)apply_recruit_refills(q.w, plan, t);
             const lp_supply_row* s = supply_row(t, u);
             out.share     = s ? s->share_permille : -1;
@@ -676,25 +685,42 @@ int main()
             out.delivered = q.w.units.at(u).count - (50 - missing);
             out.granted   = s ? s->granted : -1.0f;
             out.debit     = room - nat(q).treasury;
+            out.kit_bought = after_bill - nat(q).treasury;
             // What the doc owes: the supplies at the paid share, plus each recruit DELIVERED at
-            // his whole haul - and nothing for the fraction of a man nobody received.
-            out.expect = (room / ws->need) * supplies + static_cast<float>(out.delivered) * recruit_unit;
+            // his whole haul - and nothing for a man nobody received.
+            out.expect = std::min(1.0f, room / ws->need) * supplies + static_cast<float>(out.delivered) * recruit_unit;
+            out.expect_kit = static_cast<float>(out.delivered) * kit;
+            // The rule, restated: whole recruits at the share, as far as the purse left after
+            // the supplies' paid part covers each one's haul and kit.
+            const float ratio = std::min(1.0f, room / ws->need);
+            out.rule_men = std::min(c->recruits * out.share / 1000,
+                static_cast<int>(std::floor(std::max(0.0f, room - ratio * supplies) / (recruit_unit + kit) + 1e-5f)));
             return out;
         };
-        const purse_case p1 = short_purse(1), p6 = short_purse(6);
+        const purse_case p1 = short_purse(1, -1.0f), p6 = short_purse(6, -1.0f), p4 = short_purse(6, 4.5f);
         std::printf("      short purse: share %d / %d; 1 missing (%d planned, %d billed) -> %d delivered, paid %.5f (owed %.5f, debit %.5f); "
-                    "6 missing (%d planned, %d billed) -> %d delivered, paid %.5f (owed %.5f, debit %.5f)\n",
+                    "6 missing (%d planned, %d billed, rule %d) -> %d delivered, paid %.5f (owed %.5f, debit %.5f); "
+                    "room for 4.5 men: share %d, %d billed -> %d delivered, paid %.5f (owed %.5f), kit %.5f (owed %.5f), debit %.5f\n",
                     p1.share, p6.share, p1.recruits, p1.billed_men, p1.delivered, p1.granted, p1.expect, p1.debit,
-                    p6.recruits, p6.billed_men, p6.delivered, p6.granted, p6.expect, p6.debit);
+                    p6.recruits, p6.billed_men, p6.rule_men, p6.delivered, p6.granted, p6.expect, p6.debit,
+                    p4.share, p4.billed_men, p4.delivered, p4.granted, p4.expect, p4.kit_bought, p4.expect_kit, p4.debit);
         const auto near_ = [](float a, float b, float bill) { return std::fabs(a - b) <= 1e-4f * std::max(1.0f, bill); };
         check(p1.recruits == 1 && p1.share > 0 && p1.share < 1000 && p1.share == 833 && p1.delivered == 0
                   && near_(p1.granted, p1.expect, p1.bill) && near_(p1.debit, p1.granted, p1.bill),
               "R5k a short purse (0.833 of the bill) gives share 833: ONE missing man gets none, and the treasury "
               "pays the supplies' share and nothing for him");
-        check(p6.recruits == 6 && p6.share == p1.share && p6.delivered == 6 * p6.share / 1000
-                  && near_(p6.granted, p6.expect, p6.bill) && near_(p6.debit, p6.granted, p6.bill),
-              "R5l six missing at that share: floor(6 x share) whole recruits, each paid at his whole haul "
-              "(a man and his equipment), the rest of the purse untouched");
+        // Six missing on the same 0.833 purse: of the share's floor(6 x 833) men, only those whose
+        // haul and kit the purse covers are granted - only they are billed a haul - and all of them
+        // arrive (the purse the bill left buys their kit).
+        check(p6.recruits == 6 && p6.share == p1.share && p6.billed_men == p6.delivered && p6.delivered == p6.rule_men
+                  && near_(p6.granted, p6.expect, p6.bill) && near_(p6.debit, p6.granted + p6.expect_kit, p6.bill),
+              "R5l six missing at that share: no recruit is billed a haul whose kit the purse cannot then buy - "
+              "every man billed arrives, each with his equipment");
+        check(p4.recruits == 6 && p4.billed_men == 4 && p4.delivered == 4
+                  && near_(p4.granted, p4.expect, p4.bill) && near_(p4.kit_bought, p4.expect_kit, p4.bill)
+                  && near_(p4.debit, p4.granted + p4.kit_bought, p4.bill),
+              "R5m a purse for the supplies and 4.5 men's haul and kit: four whole recruits arrive, each with his "
+              "equipment; the treasury pays their haul and kit and the supplies', and nothing for the rest");
     }
 
     // -----------------------------------------------------------------------
@@ -760,10 +786,13 @@ int main()
 
         // BL-1843 (LP cost model): the pool's fading road is retired - the airbase at the
         // road's far end (column 7) is ON its road and refills whole. A FRACTION comes from a
-        // short PURSE (share = paid / billed, `bill_unit_supplies`). One wing per fixture, so
-        // each meets the same share: an airbase on the road at 2, the purse 0.833 of the bill.
+        // short PURSE. Each recruit costs his haul (`bill_unit_supplies`) AND his goods, bought
+        // after the bill from the same purse (MILITARY.md § Land: "each with his equipment"),
+        // so a recruit is granted - and billed a haul - only when the purse covers both. One
+        // wing per fixture, so each meets the same rule: an airbase on the road at 2, the purse
+        // 0.833 of what its whole refill costs (every planned recruit's haul and goods).
         struct wing_case { int share = -1, planned = -1, delivered = -1, hp = -1, pool_drop = -1;
-                           float bill = 0.0f, granted = -1.0f, debit = -2.0f; };
+                           float bill = 0.0f, granted = -1.0f, debit = -2.0f, kit = -3.0f; };
         const auto short_wing = [&](int hp) {
             wing_case out;
             fixture q; build(q);
@@ -777,9 +806,10 @@ int main()
             for (const wing_refill& k : wp) if (k.wing == wid) out.planned = k.planned;
             const lp_tick whole = preview_supply_bills(q.w, reg, claims);
             for (const lp_supply_row& s : whole.supplies) if (s.unit == wid) out.bill = s.need;
-            if (!(out.bill > 0.0f))
+            for (const lp_supply_claim& k : claims) if (k.unit == wid) out.kit = k.kit_cost_per_recruit;
+            if (!(out.bill > 0.0f) || !(out.kit >= 0.0f))
                 return out;
-            const float room = 0.833f * out.bill;
+            const float room = 0.833f * (out.bill + static_cast<float>(out.planned) * out.kit);
             nat(q).treasury = room;
             const lp_tick t = preview_supply_bills(q.w, reg, claims, /*charge=*/true);
             out.delivered = apply_wing_refills(q.w, reg, wp, t);
@@ -792,21 +822,22 @@ int main()
         };
         const wing_case wh = short_wing(full / 2), wr = short_wing(full - 1);
         std::printf("      short purse: half wing share %d, %d of %d delivered, hp %d, paid %.5f of %.5f; "
-                    "hair wing share %d, %d of %d delivered, paid %.5f\n",
-                    wh.share, wh.delivered, wh.planned, wh.hp, wh.granted, wh.bill,
-                    wr.share, wr.delivered, wr.planned, wr.granted);
-        check(wh.share == 833 && wr.share == 833 && wh.hp == full / 2 + 8 * (full / 20) && wr.hp == full - 1,
-              "R10c on a purse short of the bill (share 833) the half wing gets 8 whole recruits (+8/20 HP); "
-              "the hair-short wing gets none and stays put");
+                    "a recruit's goods %.5f, debit %.5f; hair wing share %d, %d of %d delivered, paid %.5f, debit %.5f\n",
+                    wh.share, wh.delivered, wh.planned, wh.hp, wh.granted, wh.bill, wh.kit, wh.debit,
+                    wr.share, wr.delivered, wr.planned, wr.granted, wr.debit);
+        check(wh.kit > 0.0f && wh.hp == full / 2 + 8 * (full / 20) && wr.hp == full - 1,
+              "R10c on a purse of 0.833 of the refill's haul and goods the half wing gets 8 whole recruits "
+              "(+8/20 HP), each with his goods; the hair-short wing gets none and stays put");
         check(r.delivered == 22 && nat(f).air_recruits == pool0 - 22
                   && wh.delivered == 8 && wh.pool_drop == 8 && wr.delivered == 0 && wr.pool_drop == 0,
               "R10d conservation: on the road all 22 delivered and 22 taken; on the short purse 8 and 8, "
               "and 0 and 0 for the hair-short wing");
         const auto near_w = [](float a, float b, float bill) { return std::fabs(a - b) <= 1e-4f * std::max(1.0f, bill); };
-        check(wh.planned == 10 && near_w(wh.granted, 8.0f * wh.bill / 10.0f, wh.bill) && near_w(wh.debit, wh.granted, wh.bill)
+        check(wh.planned == 10 && near_w(wh.granted, 8.0f * wh.bill / 10.0f, wh.bill)
+                  && near_w(wh.debit, wh.granted + 8.0f * wh.kit, wh.bill)
                   && wr.planned == 1 && near_w(wr.granted, 0.0f, wr.bill) && near_w(wr.debit, 0.0f, wr.bill),
-              "R10e the treasury pays exactly the 8 recruits' haul (8/10 of the bill), and nothing for the "
-              "fraction nobody received");
+              "R10e the treasury pays exactly the 8 recruits' haul (8/10 of the bill) and their goods, and "
+              "nothing for the men nobody received");
         check(nat(f).land_recruits == 0, "R10f a wing draws on the air pool only");
 
         fixture g; build(g);

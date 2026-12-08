@@ -3034,7 +3034,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // refill from its pool, and the plan's recruits join its supply bill, on the same
     // haul; after the bill each receives its plan at the share it paid (0 past its roads).
     report.recruitment = run_recruitment(w, reg);
-    const std::vector<recruit_refill> refill_plan = plan_recruit_refills(w, reg);
+    const std::vector<recruit_refill> refill_plan = plan_recruit_refills(w, reg, tick_routes().get()); // BL-1843: on the bill's routes
     const std::vector<wing_refill> wing_plan = plan_wing_refills(w, reg); // Ben, 2026-10-31
     // BL-1843 (LP cost model; LOGISTICS.md § A unit pays its haul from the nearest road):
     // the pool no longer serves a unit. Its supplies pay a BILL - quantity x haul weight,
@@ -3437,6 +3437,8 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             paid = from_reserve + above;
         }
         row.granted = paid;
+        if (paid > 0.0f) // rule 6, "Surfaced": the bill is a line of the state ledger
+            w.state_ledger[owner].haul += paid;
     }
     // Every reservation left (a building the bill pass never saw run) is released.
     for (auto it = lp_reserved.begin(); it != lp_reserved.end();)
@@ -5102,7 +5104,7 @@ float unit_supply_weight(const unit_component& u, const unit_upkeep_params& up)
     return weight;
 }
 
-std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_registry& reg)
+std::vector<lp_supply_claim> collect_supply_claims(world& w, const recipe_registry& reg)
 {
     return collect_supply_claims(w, reg, plan_recruit_refills(w, reg), plan_wing_refills(w, reg));
 }
@@ -5142,25 +5144,18 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
             // equipment that refill its HP"; the request is their quantity): each
             // recruit carries his share of the unit's kit, so a recruit's points are
             // the authored rate plus the quantity of that share.
-            float kit_per_man = 0.0f, kit_weight = 0.0f;
-            {
-                const std::array<float, resource_count> per = refill_goods_per_man(w, u);
-                for (std::size_t r = 0; r < resource_count; ++r) // resource order: a fixed sum
-                {
-                    kit_per_man += per[r];
-                    kit_weight  += per[r] * lp_haul_weight(static_cast<resource_type>(r));
-                }
-            }
             // BL-1748: per ELEMENT, the authored rate read per reference man, so a whole
-            // unit's refill costs the points it did.
-            const float men_qty     = reg.military().recruits.lp_per_recruit * unit_reference_per_element(u);
-            const float per_recruit = men_qty + kit_per_man;
+            // unit's refill costs the points it did. BL-1843: each recruit's haul weight -
+            // the man at the recruit weight, his kit at its goods' (recruits.hpp, the one
+            // reading the plan prices too) - and his kit's credits, which the bill holds back
+            // for every recruit it grants.
+            float per_recruit = 0.0f;
+            c.weight_per_recruit = refill_haul_weight_per_recruit(w, reg, u, &per_recruit);
             c.need          += static_cast<float>(pit->planned) * per_recruit;
             c.recruits       = pit->planned; // granted in whole recruits (bill_unit_supplies)
             c.lp_per_recruit = per_recruit;
-            // BL-1843: each recruit's haul weight - the man at the recruit weight, his kit at its goods'.
-            c.weight_per_recruit = men_qty * lp_recruit_haul_weight + kit_weight;
             c.weight            += static_cast<float>(pit->planned) * c.weight_per_recruit;
+            c.kit_cost_per_recruit = refill_kit_cost(w, u.owner, refill_goods_per_man(w, u));
         }
         // WHOSE POOL: THE UNIT'S OWN NATION'S, routed from its own sources - never the
         // ground's, which would fund an invasion out of the invaded nation's points.
@@ -5189,6 +5184,8 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
             c.lp_per_recruit = lp_per;
             c.weight_per_recruit = lp_per * lp_recruit_haul_weight; // BL-1843
             c.weight             = static_cast<float>(r.planned) * c.weight_per_recruit;
+            if (const auto wit = w.wings.find(r.wing); wit != w.wings.end())
+                c.kit_cost_per_recruit = refill_kit_cost(w, r.nation, wing_refill_goods_per_recruit(reg, wit->second));
             claims.push_back(c);
         }
         std::stable_sort(claims.begin(), claims.end(),
@@ -5231,6 +5228,7 @@ void bill_unit_supplies(world& w, const recipe_registry& reg, const std::vector<
         return *it;
     };
     std::map<entity_id, float> room; // nation -> purse room left this pass
+    std::map<entity_id, float> gated; // nation -> the refill's purse room (`purse_room_of`) left this pass
     constexpr float k_share_eps = 1e-5f; // the share's one relative tolerance (as before)
     for (const lp_supply_claim& c : claims)
     {
@@ -5266,25 +5264,45 @@ void bill_unit_supplies(world& w, const recipe_registry& reg, const std::vector<
                 sr.share_permille = ratio >= 1.0f - k_share_eps
                     ? 1000
                     : std::min(1000, static_cast<int>(std::floor((ratio + k_share_eps) * 1000.0f)));
+                auto git = gated.find(c.nation);
+                if (git == gated.end())
+                    git = gated.emplace(c.nation, std::max(0.0f, purse_room_of(w, c.nation))).first;
                 // BL-1463: the refill arrives in WHOLE recruits at this share; the bill for
                 // the fraction of a recruit nobody receives is not paid.
                 if (c.recruits > 0)
                     sr.recruits_delivered = static_cast<int>(
                         static_cast<int64_t>(c.recruits) * sr.share_permille / 1000);
-                if (c.recruits > 0 && c.weight_per_recruit > 0.0f && bill > 0.0f)
+                float held = 0.0f; // the granted recruits' kit credits, held back for the buy
+                if (c.recruits > 0 && bill > 0.0f)
                 {
-                    const float recruit_bill = static_cast<float>(c.recruits) * c.weight_per_recruit
-                                             * uq.quote.per_weight;
-                    const float paid_part    = paid * std::clamp(recruit_bill / bill, 0.0f, 1.0f);
-                    const float owed_part    = static_cast<float>(sr.recruits_delivered)
-                                             * c.weight_per_recruit * uq.quote.per_weight;
-                    paid = std::max(0.0f, paid - std::max(0.0f, paid_part - owed_part));
+                    const float haul_each    = c.weight_per_recruit * uq.quote.per_weight;
+                    const float recruit_bill = static_cast<float>(c.recruits) * haul_each;
+                    // The supplies' part of what the share paid.
+                    const float supplies_paid = paid * std::clamp(1.0f - recruit_bill / bill, 0.0f, 1.0f);
+                    // BL-1843 (MILITARY.md § Land: "receives the whole recruits its granted
+                    // share pays for, each with his equipment"): a recruit is granted only
+                    // when the purse room a refill's kit is bought from (`purse_room_of`,
+                    // after what this pass has already taken) covers his haul AND his kit,
+                    // so the haul is never charged for a man who cannot then be equipped.
+                    const float each = haul_each + std::max(0.0f, c.kit_cost_per_recruit);
+                    if (each > 0.0f)
+                    {
+                        const float g = std::max(0.0f, git->second - supplies_paid);
+                        sr.recruits_delivered = std::min<int>(sr.recruits_delivered,
+                            static_cast<int>(std::floor(g / each + k_share_eps)));
+                    }
+                    paid = supplies_paid + static_cast<float>(sr.recruits_delivered) * haul_each;
+                    held = static_cast<float>(sr.recruits_delivered) * std::max(0.0f, c.kit_cost_per_recruit);
                 }
                 sr.granted   = paid;
-                rit->second -= paid;
+                rit->second  = std::max(0.0f, rit->second - paid - held);
+                git->second  = std::max(0.0f, git->second - paid - held);
                 if (charge && paid > 0.0f)
+                {
                     if (float* purse = purse_of(w, c.nation); purse != nullptr)
                         *purse -= paid; // a sink: paid to nobody
+                    w.state_ledger[c.nation].haul += paid; // rule 6, "Surfaced"
+                }
             }
             lp_nation_row& r = nation_row(c.nation);
             r.supply_claim   += sr.need;

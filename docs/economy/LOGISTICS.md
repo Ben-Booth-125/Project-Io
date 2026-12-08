@@ -947,8 +947,9 @@ and node discount give way to this bill, so distance is billed once.
 **A unit pays the haul cost of its supplies from the nearest road (Ben, 2026-12-06).** Food,
 ammunition, and the recruits and equipment that refill it pay the bill by quantity, as any cargo
 does. **A unit may stand up to 6 tiles from a road** of its nation's network; beyond that it
-suffers supply shortages (`../military/MILITARY.md` § Carried supplies). The 6 replaces the
-8-tile off-road draw.
+suffers supply shortages (`../military/MILITARY.md` § Carried supplies). A road of its network is
+a road tile its nation holds or occupies, or a standing open port it holds; the Logistics lens draws
+a unit's off-road leg by the same rule the bill walks.
 
 **Movement pays nothing.** A march is paid in days (`../military/MILITARY.md` § Marching).
 
@@ -993,7 +994,8 @@ reads the haulage measure against its baseline before and after (goldens cannot 
 5. **Order-independent and deterministic.** The bill is a pure function of the tile, its market
    centre, the network and the stations standing, summed in ascending building id.
 6. **Surfaced.** A bill nobody can see is a silent tax: the Logistics lens and the building's cards
-   show it.
+   show it, and the nation's ledger carries what its treasury paid as a line of its own, beside
+   construction, maintenance and wages.
 
 ### What generation must provide
 

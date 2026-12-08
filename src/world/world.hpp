@@ -799,6 +799,12 @@ struct world
         float maintenance    = 0.0f; ///< operating maintenance
         float wages          = 0.0f; ///< wages
         float taxes          = 0.0f; ///< BL-1403: the tier's share of those wages, back to the treasury
+        /// BL-1843 (LOGISTICS.md § Logistic Points, rule 6 "Surfaced"): the Logistic Point
+        /// bill the nation's treasury PAID this tick - its producing buildings' haul (the
+        /// economy step's charge) and its units' supplies and refill recruits' haul
+        /// (`bill_unit_supplies`). A sink, paid to nobody; debited inside the economy step,
+        /// so that step moves the treasury by construction + retools + this.
+        float haul           = 0.0f;
         float treasury_settle_from = 0.0f; ///< treasury as apply_budget's state pass found it
         float treasury_close = 0.0f; ///< treasury after apply_budget settled it
 

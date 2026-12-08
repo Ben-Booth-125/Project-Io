@@ -248,9 +248,10 @@ the share at which a stock holds steady is `need / (need + restock rate)`. The s
 delivery carries from day to day, so rounding never drains a covered unit. A unit raised at a base
 starts full. **A unit past its roads is unfed even at home (Ben, 2026-10-29)**: a home garrison on a
 tile its network does not cover draws nothing, and starves like any other unit. **"Past its roads"
-is more than 8 tiles from them (Ben, 2026-10-29):** a unit within 8 tiles of a road its network
-reaches draws its supply at that road, paid per item resupplied
-([`LOGISTICS.md`](../economy/LOGISTICS.md) § A unit draws off the road).
+is more than 6 tiles from them (Ben, 2026-12-06):** a unit within 6 tiles of a road of its nation's
+network draws its supply at that road, and its treasury pays the haul by quantity, from the market
+centre to that road and then off-road to the unit
+([`LOGISTICS.md`](../economy/LOGISTICS.md) § A unit pays its haul from the nearest road).
 
 **The stocks are bought (Ben, 2026-11-19, overturning 2026-10-29's "only the road gap
 starves").** Once a month each unit pays for what its stocks were delivered: a month's **camp
@@ -468,16 +469,19 @@ conscript or professional choice (BL-1424 (soldiers from labour) is superseded).
   wing spends its crew from the air pool. A hire the pool cannot fill is refused before money moves,
   in the shelf's words ("Needs 400 recruits; the pool holds 120").
 - **Losses refill from the pool, paid in Logistic Points.** A unit below its full men draws recruits
-  from its pool as it refits. Each recruit drawn costs Logistic Points, paid at the unit's paying road
-  exactly as its supply is (§ Upkeep, "Supply is drawn where the unit stands"); past the 8-tile draw
-  no recruit reaches it. A refill is drawn in **whole recruits**: a unit granted part of its request
-  receives the recruits that part pays for in full, and no point is drawn for a fraction of one.
-- **A refill shares its unit's one supply share (Ben, 2026-10-31).** The points a refill costs join
-  the unit's supply request, and the request is granted as one: a unit short of points is short of
-  both, so refilling thins its supplies. There is no separate refill share.
+  from its pool as it refits. Each recruit drawn pays his haul in Logistic Points, billed at the
+  unit's paying road exactly as its supply is (§ Upkeep, "Supply is drawn where the unit stands");
+  past the 6-tile reach no recruit reaches it. A refill is drawn in **whole recruits**: a unit
+  granted part of its request receives the recruits that part pays for in full, each with his
+  equipment, and no haul is paid for a fraction of one. A recruit is granted only when the purse
+  covers his haul and his equipment together, so no haul is paid for a man whose kit cannot then be
+  bought.
+- **A refill shares its unit's one supply share (Ben, 2026-10-31).** The haul a refill costs joins
+  the unit's supply bill, and the bill is paid as one: a unit short of credits is short of both, so
+  refilling thins its supplies. There is no separate refill share.
 - **Wings refill too (Ben, 2026-10-31).** A wing below full HP draws air recruits from its nation's
-  air pool, paid in Logistic Points at its paying road (its airbase's tile, up to 8 tiles off its
-  roads) as a land refill is, and none past the 8-tile draw. A class's crew is its full HP: each
+  air pool, paid in Logistic Points at its paying road (the nearest road within 6 tiles of its
+  airbase's tile) as a land refill is, and none past the 6-tile reach. A class's crew is its full HP: each
   recruit restores one crew's share of it, a wing short of any HP asks at least one recruit, and the
   recruit that makes it whole tops it up exactly.
 - **A dropped muster refunds its men (Ben, 2026-10-31).** A hire queued at a base that is lost,
