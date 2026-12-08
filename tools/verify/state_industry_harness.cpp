@@ -26,8 +26,12 @@
 //       a fresh campaign) — every state market flow lands in the treasury and
 //       nothing else does. No treasury ends below zero.
 //   S4  AN UNPAID BUILDING IDLES. A copy of the world with one major's treasury
-//       at zero: every one of its state buildings idles, produces nothing, and
-//       pays nothing; its treasury does not go below zero. Refunded, they run.
+//       at zero: every one of its state buildings idles but the capital's free
+//       source, its upkeep-free bases and the goods-makers that earn their bill
+//       (BL-1482, the bill inside the gate since BL-1843); an idled one produces
+//       nothing, and pays nothing (two twins of the tick, with and without the
+//       idled buildings, agree flow for flow); every admitted earner makes goods;
+//       its treasury does not go below zero. Refunded, they run.
 //   S5  THE SEAM. Through agent_protocol::service_line with the player's corp
 //       as the session actor: every malformed or unauthorised state command is
 //       rejected and leaves state_hash unchanged; a valid one applies.
@@ -639,18 +643,23 @@ void run_seed(lua_state& lua, std::uint32_t seed)
                 }
             }
             c.nations.at(victim).treasury = 0.0f;
+            const world c_before = c; // the twin below starts from here
             const settle_tick_result r = run_settle_tick(c, reg, next_tick, 90 * (next_tick + 1),
                                                          /*spectating=*/false);
             const world::state_tick_ledger& L = c.state_ledger.at(victim);
-            bool all_idle = true, none_ran = true, free_runs = true, bases_run = true;
-            int  n_free = 0, n_bases = 0;
+            bool all_idle = true, none_ran = true, free_runs = true, bases_run = true, earners_make = true;
+            int  n_free = 0, n_bases = 0, n_earners = 0;
             std::set<entity_id> sa(c.nations.at(victim).state_assets.begin(),
                                    c.nations.at(victim).state_assets.end());
+            std::set<entity_id> earners; // BL-1482: running at a zero treasury on their own earnings
             // BL-1452 (Ben, 2026-10-29; LOGISTICS.md § Every capital holds a source): THE
-            // CAPITAL'S SOURCE RUNS FREE - funded at a zero balance, never idled - so a zero
-            // treasury idles every state building EXCEPT it. BL-1463 (Ben, 2026-10-30;
-            // MILITARY.md § Recruits): and a military base or airbase carries no upkeep, so
-            // its bound is 0 and it is funded at any treasury too.
+            // CAPITAL'S SOURCE RUNS FREE - funded at a zero balance, never idled. BL-1463 (Ben,
+            // 2026-10-30; MILITARY.md § Recruits): a military base or airbase carries no upkeep,
+            // so its bound is 0 and it is funded at any treasury too. BL-1482 (FINANCE.md,
+            // "Earners keep running", Ben 2026-11-04) with BL-1843 (the gate funds a building
+            // with its haul bill or not at all): a treasury under one credit still runs the
+            // buildings that pay for themselves - GOODS-MAKERS only ("only goods-makers are
+            // admitted") - so a zero treasury idles every state building EXCEPT those three.
             for (const entity_id bid : sa)
             {
                 const building_type t = c.buildings.at(bid).type;
@@ -665,15 +674,51 @@ void run_seed(lua_state& lua, std::uint32_t seed)
                     if (c.buildings.at(bid).state_idle) bases_run = false;
                 }
                 else if (!c.buildings.at(bid).state_idle)
-                    all_idle = false;
+                {
+                    ++n_earners;
+                    earners.insert(bid);
+                    if (t != building_type::extraction_site && t != building_type::processing_facility)
+                        all_idle = false; // a running non-earner: the gate let it through at zero
+                }
             }
             for (const building_report& br : r.report.buildings)
-                if (sa.count(br.building) && br.output_quantity > 0.0f) none_ran = false;
-            check(all_idle && bases_run && L.funded == n_free + n_bases
-                      && L.idled == static_cast<int>(sa.size()) - n_free - n_bases,
+                if (sa.count(br.building) && c.buildings.count(br.building) && c.buildings.at(br.building).state_idle
+                    && (br.output_quantity > 0.0f || br.run > 0.0f))
+                    none_ran = false;
+            int n_unmade = 0;
+            for (const entity_id bid : earners)
+            {
+                bool made = false;
+                float run = -1.0f;
+                for (const building_report& br : r.report.buildings)
+                    if (br.building == bid)
+                    {
+                        made = made || br.output_quantity > 0.0f;
+                        run  = br.run;
+                    }
+                earners_make = earners_make && made;
+                if (!made && ++n_unmade <= 4)
+                {
+                    const building_component& b = c.buildings.at(bid);
+                    std::printf("  [info] S4: earner %u (type %d, recipe %d, target %d) made nothing; run %.3f, "
+                                "workforce %.2f, supply %d\n",
+                                static_cast<unsigned>(bid), static_cast<int>(b.type), static_cast<int>(b.recipe),
+                                static_cast<int>(b.target_resource), run, static_cast<double>(b.workforce_assigned),
+                                b.supply_factor_permille);
+                }
+            }
+            if (n_unmade > 0)
+                std::printf("  [info] S4: %d of %d earner(s) made nothing\n", n_unmade, n_earners);
+            std::printf("  [info] S4: at a zero treasury %d free, %d base(s), %d earner(s) of %zu run\n",
+                        n_free, n_bases, n_earners, sa.size());
+            check(all_idle && bases_run && L.funded == n_free + n_bases + n_earners
+                      && L.idled == static_cast<int>(sa.size()) - n_free - n_bases - n_earners,
                   "S4", fmt("a zero treasury idles every one of nation %u's %zu state buildings "
-                            "except the capital's source (%d free) and its %d upkeep-free base(s)",
-                            static_cast<unsigned>(victim), sa.size(), n_free, n_bases));
+                            "except the capital's source (%d free), its %d upkeep-free base(s) and the "
+                            "%d goods-maker(s) that earn their bill (BL-1482)",
+                            static_cast<unsigned>(victim), sa.size(), n_free, n_bases, n_earners));
+            check(earners_make, "S4",
+                  fmt("every earner the empty treasury runs makes goods this tick (%d)", n_earners));
             check(n_free == 1 && free_runs, "S4",
                   "the capital's source stays funded at a zero treasury (it runs free)");
             // ...and it paid nothing for it: no credits, no wages, no goods (the ledger's
@@ -698,10 +743,43 @@ void run_seed(lua_state& lua, std::uint32_t seed)
                 check(dead_not_free && other_type_not_free && site_not_free, "S4",
                       "a decommissioned hub, a station in its place, or an unfinished site is not free");
             }
-            check(none_ran, "S4", "an idled state building produces nothing");
-            check(L.expenditure == 0.0f && L.maintenance == 0.0f && L.wages == 0.0f
-                      && L.construction == 0.0f && L.income == 0.0f,
-                  "S4", "an idled state building pays nothing (no inputs, maintenance, wages or build)");
+            check(none_ran, "S4", "an idled state building produces nothing (no output, no run)");
+            // AN IDLED BUILDING PAYS NOTHING. With earners running, the nation's ledger carries
+            // their bills, so the claim is read as a DIFFERENCE: the same tick run on two twins
+            // of the world before it - (a) as it stood, and (b) with every building the tick
+            // idled withdrawn (decommissioned) beforehand. If an idled building pays nothing,
+            // withdrawing it moves no flow: the two ledgers agree exactly, flow for flow.
+            bool twin_equal = false;
+            int  n_idled = 0;
+            {
+                world ta = c_before;
+                world tb = c_before;
+                for (const entity_id bid : sa)
+                {
+                    const building_component& b = c.buildings.at(bid);
+                    if (b.state_idle && !b.decommissioned)
+                    {
+                        tb.buildings.at(bid).decommissioned = true;
+                        ++n_idled;
+                    }
+                }
+                (void)run_settle_tick(ta, reg, next_tick, 90 * (next_tick + 1), /*spectating=*/false);
+                (void)run_settle_tick(tb, reg, next_tick, 90 * (next_tick + 1), /*spectating=*/false);
+                const world::state_tick_ledger& A = ta.state_ledger.at(victim);
+                const world::state_tick_ledger& B = tb.state_ledger.at(victim);
+                twin_equal = n_idled > 0 && A.expenditure == B.expenditure && A.maintenance == B.maintenance
+                          && A.wages == B.wages && A.construction == B.construction && A.income == B.income
+                          && ta.nations.at(victim).treasury == tb.nations.at(victim).treasury;
+                std::printf("  [info] S4 twins: with the idled - expenditure %.4f, maintenance %.4f, wages %.4f, "
+                            "construction %.4f, income %.4f, treasury %.4f; without the %d idled - %.4f, %.4f, "
+                            "%.4f, %.4f, %.4f, %.4f\n",
+                            A.expenditure, A.maintenance, A.wages, A.construction, A.income,
+                            ta.nations.at(victim).treasury, n_idled, B.expenditure, B.maintenance, B.wages,
+                            B.construction, B.income, tb.nations.at(victim).treasury);
+            }
+            check(twin_equal, "S4",
+                  fmt("an idled state building pays nothing (no inputs, maintenance, wages or build): withdrawing "
+                      "the %d idled moves no flow of the ledger and no credit of the treasury", n_idled));
             check(c.nations.at(victim).treasury >= 0.0f, "S4", "the starved treasury is not below zero");
 
             c.nations.at(victim).treasury = 1.0e9f;

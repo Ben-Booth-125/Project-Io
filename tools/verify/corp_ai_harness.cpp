@@ -39,6 +39,7 @@
 #include "world/economy_system.hpp"
 #include "world/logistic_points.hpp" // BL-1395: the chain row reads routing
 #include "world/logistics.hpp"       // BL-1773: invalidate_logistics_caches
+#include "world/lp_bill.hpp"         // BL-1843: the haul quote the rows read
 #include "world/market_clearing.hpp"
 #include "world/nation_budget.hpp" // budget_claim (R6, Sprint N3 T5)
 #include "world/recipe_registry.hpp"
@@ -301,8 +302,23 @@ void add_capital_hub(world& w, entity_id tile)
     w.buildings[w.create_entity()] = bc;
 }
 
-struct chain_result { bool built = false; int hubs = 0; bool covered = false; int extra = 0; };
-chain_result run_chain_scene(int rich_col, float max_reach)
+// BL-1843 (LP cost model; LOGISTICS.md § Logistic Points, Ben 2026-12-06): a site is scored
+// on its BILL. `reached`: the mine's haul quote is reachable once built; `cut`: with its
+// depot standing the mine's per-weight rate is strictly below the rate with that depot
+// removed (each hub laid lowers the bill: none is laid for nothing).
+struct chain_result { bool built = false; int hubs = 0; bool reached = false; int extra = 0;
+                      float rate = 0.0f; };
+float mine_rate(world& w, entity_id nation, entity_id tile, bool* reached = nullptr)
+{
+    invalidate_logistics_caches(w);
+    lp_route_cache c;
+    lp_route_cache_prepare(w, nullptr, c);
+    const lp_haul_quote q = lp_quote_tile(w, c, nation, market_for_tile(w, tile), tile, false);
+    if (reached != nullptr)
+        *reached = q.reachable;
+    return q.reachable ? q.per_weight : -1.0f;
+}
+chain_result run_chain_scene(int rich_col, float max_reach, float hub_build = 50.0f, float hub_maint = 1.0f)
 {
     world w;
     const entity_id body = w.create_entity();
@@ -348,7 +364,7 @@ chain_result run_chain_scene(int rich_col, float max_reach)
 
     recipe_registry reg = make_registry();
     building_economics hub;
-    hub.build_cost = 50.0f; hub.build_duration_ticks = 2.0f; hub.maintenance = 1.0f;
+    hub.build_cost = hub_build; hub.build_duration_ticks = 2.0f; hub.maintenance = hub_maint;
     reg.set_economics(building_type::inland_logistics_hub, hub);
     construction_params cp = reg.construction();
     cp.max_logistics_reach = max_reach;
@@ -379,19 +395,18 @@ chain_result run_chain_scene(int rich_col, float max_reach)
     out.hubs  = static_cast<int>(hubs.size());
     if (out.built)
     {
-        // Finish the hubs (they stand under construction) and route: the chain must cover it.
+        // Finish the hubs (they stand under construction) and quote the mine's haul.
         world done = w;
         for (const entity_id h : hubs)
             done.buildings.at(h).ticks_remaining = 0;
-        lp_reach_memo memo;
-        out.covered = lp_coverage_at(done, memo, tiles[static_cast<std::size_t>(rich_col)]) >= 1.0f;
-        // And no hub beyond need: each hub, removed, uncovers the site.
+        const entity_id mt = tiles[static_cast<std::size_t>(rich_col)];
+        out.rate = mine_rate(done, ai, mt, &out.reached);
+        // And no hub for nothing: each hub, removed, raises the mine's rate.
         for (const entity_id h : hubs)
         {
             world less = done;
             less.buildings.at(h).decommissioned = true;
-            lp_reach_memo m2;
-            if (lp_coverage_at(less, m2, tiles[static_cast<std::size_t>(rich_col)]) >= 1.0f)
+            if (!(mine_rate(less, ai, mt) > out.rate))
                 ++out.extra;
         }
     }
@@ -404,8 +419,20 @@ chain_result run_chain_scene(int rich_col, float max_reach)
 // holds. The BL-1395 row again, split: Rowland holds columns 0-29 (capital at 0),
 // Enemy 30-49, columns 50-59 sea. Rowland OCCUPIES Enemy's columns 30-45 (BL-1772:
 // held by the occupier, Enemy remembered as rightful owner), and an infantry unit of
-// Rowland's stands at @p unit_col. The pass is called directly.
+// Rowland's stands at @p unit_col, on a front. The pass is called directly.
+//
+// BL-1843 (LP cost model; LOGISTICS.md § A unit pays its haul from the nearest road, Ben
+// 2026-12-06) re-ruled the trigger: every land tile is roaded and fed, so the chain is laid
+// when a FRONT'S SUPPLY BILL passes `k_war_hub_bill_income_share` of the nation's income.
+// The scene's one market is anchored at the capital (column 0), so the unit's haul runs the
+// road from there; its supplies are rations (the shipped upkeep table is zero here). The
+// nation's last return carries an income set so the share is 0.75 x the bill of a unit at
+// column 44 with no depot but the capital's: a unit there asks, a unit near the capital does
+// not, and a chain covering the whole road (each depot +50%) brings it under.
 // ---------------------------------------------------------------------------
+/// Mirrors corp_ai.cpp `k_war_hub_bill_income_share` (internal to that file): the share of
+/// income a front's bill must pass. A calibrated value; the rows read it through here.
+constexpr float k_harness_war_hub_share = 0.02f;
 struct war_hub_scene
 {
     world w;
@@ -413,7 +440,30 @@ struct war_hub_scene
     entity_id body = null_entity, rowland = null_entity, enemy = null_entity, player = null_entity;
     entity_id unit = null_entity;
     std::vector<entity_id> tiles;
+    float bill44 = 0.0f; ///< a column-44 unit's bill with only the capital's depot
 };
+
+/// The bill the unit at @p tile would run for Rowland now (the war-hub pass's own
+/// arithmetic: `lp_quote_unit` x `unit_supply_weight`); -1 when it has no haul route.
+float war_unit_bill(war_hub_scene& s, entity_id tile)
+{
+    invalidate_logistics_caches(s.w);
+    lp_route_cache c;
+    lp_route_cache_prepare(s.w, &s.reg, c);
+    const lp_unit_quote uq = lp_quote_unit(s.w, c, s.rowland, tile);
+    if (!uq.quote.reachable)
+        return -1.0f;
+    return lp_bill_for(uq.quote, unit_supply_weight(s.w.units.at(s.unit), s.reg.military().upkeep));
+}
+
+void set_war_income(war_hub_scene& s, float income)
+{
+    nation_component& n = s.w.nations.at(s.rowland);
+    n.returns.clear();
+    quarterly_return r{};
+    r.income = income;
+    n.returns.push_back(r);
+}
 
 void make_war_hub_scene(war_hub_scene& s, int unit_col, bool war = true, float treasury = 1.0e6f)
 {
@@ -464,7 +514,20 @@ void make_war_hub_scene(war_hub_scene& s, int unit_col, bool war = true, float t
     unit_component uc{};
     uc.owner = s.rowland; uc.position = s.tiles[static_cast<std::size_t>(unit_col)];
     uc.count = 50; uc.type = 0; // Levy Spear: a land row
+    uc.front = s.tiles[30];     // any front key: the trigger is a front's bill
     w.units[s.unit] = uc;
+    {
+        const entity_id m = w.create_entity();
+        market_component mc{};
+        mc.body = s.body; mc.centre_tile = s.tiles[0];
+        mc.price = mc.base_price;
+        w.markets[m] = mc;
+    }
+    {
+        military_capability_params mil = s.reg.military();
+        mil.upkeep.goods_per_head[ri(resource_type::food_rations)] = 0.002f;
+        s.reg.set_military(mil);
+    }
 
     building_economics hub;
     hub.build_cost = 50.0f; hub.build_duration_ticks = 2.0f; hub.maintenance = 1.0f;
@@ -473,6 +536,8 @@ void make_war_hub_scene(war_hub_scene& s, int unit_col, bool war = true, float t
     cp.max_logistics_reach = 24.0f;
     s.reg.set_construction(cp);
     w.current_day_tick = w.current_econ_tick = k_campaign_settle_ticks;
+    s.bill44 = war_unit_bill(s, s.tiles[44]);
+    set_war_income(s, 0.75f * s.bill44 / k_harness_war_hub_share);
 }
 
 std::vector<entity_id> hubs_of(const world& w, entity_id n)
@@ -486,10 +551,13 @@ std::vector<entity_id> hubs_of(const world& w, entity_id n)
 
 void rows_war_hub()
 {
-    // WH1 / WH2: an army past its roads on occupied ground draws the chain to it.
+    // WH1 / WH2: an army whose front's bill passes the share, on occupied ground, draws the
+    // chain to it.
     {
         war_hub_scene s;
         make_war_hub_scene(s, 44);
+        std::printf("    war hub scene: bill at 44 %.5f, threshold %.5f\n", s.bill44,
+                    k_harness_war_hub_share * s.w.nations.at(s.rowland).returns.back().income);
         const war_hub_pick p = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
         const std::vector<entity_id> hubs = hubs_of(s.w, s.rowland);
         std::printf("    war hub (unit 44): block %d, short %d, hubs %d, laid %d, target col %d\n",
@@ -497,14 +565,15 @@ void rows_war_hub()
                     p.target == null_entity ? -1 : s.w.tiles.at(p.target).grid_x);
         check(p.block == war_hub_block::none && p.short_units == 1 && p.target == s.tiles[44]
                   && p.laid >= 1 && static_cast<int>(hubs.size()) == p.laid && p.laid <= p.hubs,
-              "BL-1773 WH1: at war, a nation lays the hub chain to its army past its roads, on ground it occupies");
-        world done = s.w;
+              "BL-1773 WH1: at war, a nation lays the hub chain to its army whose front's bill passes the share, on ground it occupies");
+        war_hub_scene done;
+        make_war_hub_scene(done, 44);
+        done.w = s.w;
         for (const entity_id h : hubs)
-            done.buildings.at(h).ticks_remaining = 0;
-        lp_reach_memo memo;
-        const entity_id paid = unit_supply_draw_tile(done, memo, s.rowland, s.tiles[44]);
-        const float cover = paid == null_entity ? 0.0f
-            : lp_route_to(done, memo, s.rowland, s.body, paid).cover;
+            done.w.buildings.at(h).ticks_remaining = 0;
+        const float bill_after = war_unit_bill(done, s.tiles[44]);
+        const float threshold  = k_harness_war_hub_share * s.w.nations.at(s.rowland).returns.back().income;
+        std::printf("    war hub: bill at 44 with the chain standing %.5f (was %.5f)\n", bill_after, s.bill44);
         bool on_held = true, on_occupied = false;
         for (const entity_id h : hubs)
         {
@@ -512,26 +581,38 @@ void rows_war_hub()
             on_held = on_held && s.w.tile_controller(ht) == s.rowland;
             on_occupied = on_occupied || s.w.tile_occupied(ht);
         }
-        check(cover >= 1.0f - 1e-5f && on_held && on_occupied,
-              "BL-1773 WH2: once its hubs stand the army is fed in full, every hub on ground the nation holds, "
-              "the chain carried onto ground it occupies");
+        check(bill_after >= 0.0f && bill_after < s.bill44 && !(bill_after > threshold) && on_held && on_occupied,
+              "BL-1773 WH2: once its hubs stand the army's bill falls under the share, every hub on ground the "
+              "nation holds, the chain carried onto ground it occupies");
         // WH3: the brake - with its hubs still building, no second chain.
         s.w.units.at(s.unit).position = s.tiles[20];
         const war_hub_pick again = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
         check(again.block == war_hub_block::building && again.laid == 0 && hubs_of(s.w, s.rowland).size() == hubs.size(),
               "BL-1773 WH3: no new chain while a hub of its own is still being built on that body");
     }
-    // WH4: at peace, nothing - and a fed army asks for nothing.
+    // WH4: at peace, nothing - and an army whose front's bill is under the share asks for
+    // nothing. The edge: the same column-44 army asks at a share 1% under its bill and does
+    // not at 1% over it.
     {
         war_hub_scene s;
-        make_war_hub_scene(s, 20, /*war=*/false);
+        make_war_hub_scene(s, 44, /*war=*/false);
         const war_hub_pick p = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
         war_hub_scene f;
         make_war_hub_scene(f, 1);
         const war_hub_pick q = score_nation_war_hub(f.w, f.reg, f.rowland, k_campaign_settle_ticks);
+        war_hub_scene over, under;
+        make_war_hub_scene(over, 44);
+        make_war_hub_scene(under, 44);
+        set_war_income(over,  1.01f * over.bill44  / k_harness_war_hub_share);
+        set_war_income(under, 0.99f * under.bill44 / k_harness_war_hub_share);
+        const war_hub_pick po = score_nation_war_hub(over.w, over.reg, over.rowland, k_campaign_settle_ticks, false);
+        const war_hub_pick pu = score_nation_war_hub(under.w, under.reg, under.rowland, k_campaign_settle_ticks, false);
         check(p.block == war_hub_block::at_peace && hubs_of(s.w, s.rowland).empty()
                   && q.block == war_hub_block::fed && hubs_of(f.w, f.rowland).empty(),
-              "BL-1773 WH4: at peace no hub is laid, and an army fed in full at war asks for none");
+              "BL-1773 WH4: at peace no hub is laid, and at war an army whose front's bill is under the share asks for none");
+        check(po.block == war_hub_block::fed && po.short_units == 0 && pu.short_units == 1
+                  && pu.target == under.tiles[44] && hubs_of(over.w, over.rowland).empty(),
+              "BL-1843 WH4b: the trigger is the front's bill against the share of income: 1% under it asks, 1% over it does not");
     }
     // WH5: never the player's nation; and the settle lays nothing.
     {
@@ -556,11 +637,12 @@ void rows_war_hub()
               "BL-1773 WH6: a treasury short of this tick's hubs' capex lays nothing, and the world is unmoved");
     }
     // WH8: only held ground. (a) Enemy holds a strip 12-16 between the capital and the army
-    // at 20: no chain crosses it, so nothing is laid on either side. (b) A unit standing on
-    // ground the nation does not hold (Enemy's column 47) asks for nothing.
+    // at 44 (its bill past the share): no chain crosses it, so nothing is laid on either
+    // side. (b) A unit standing on ground the nation does not hold (Enemy's column 47) asks
+    // for nothing.
     {
         war_hub_scene s;
-        make_war_hub_scene(s, 20);
+        make_war_hub_scene(s, 44);
         for (int c = 12; c <= 16; ++c)
             s.w.tile_to_nation[s.tiles[static_cast<std::size_t>(c)]] = s.enemy;
         const war_hub_pick p = score_nation_war_hub(s.w, s.reg, s.rowland, k_campaign_settle_ticks);
@@ -591,14 +673,13 @@ void rows_war_hub()
             total += last.laid;
             ++rounds;
         }
-        lp_reach_memo memo;
-        const entity_id paid = unit_supply_draw_tile(s.w, memo, s.rowland, s.tiles[44]);
-        const float cover = paid == null_entity ? 0.0f : lp_route_to(s.w, memo, s.rowland, s.body, paid).cover;
-        std::printf("    war hub prefix (reach 14): first laid %d of %d planned; %d rounds, %d hubs, cover %.3f, last block %d\n",
-                    first.laid, first.planned, rounds, total, cover, static_cast<int>(last.block));
-        check(first.laid >= 1 && first.laid < first.planned && rounds > 2 && cover >= 1.0f - 1e-5f
-                  && last.block == war_hub_block::fed,
-              "BL-1773 WH9: a chain longer than the door admits is laid by its prefix, extended as hubs stand, until the army is fed");
+        const float bill_end  = war_unit_bill(s, s.tiles[44]);
+        const float threshold = k_harness_war_hub_share * s.w.nations.at(s.rowland).returns.back().income;
+        std::printf("    war hub prefix (reach 14): first laid %d of %d planned; %d rounds, %d hubs, bill %.5f -> %.5f, last block %d\n",
+                    first.laid, first.planned, rounds, total, s.bill44, bill_end, static_cast<int>(last.block));
+        check(first.laid >= 1 && first.laid < first.planned && rounds > 2 && bill_end >= 0.0f
+                  && !(bill_end > threshold) && last.block == war_hub_block::fed,
+              "BL-1773 WH9: a chain longer than the door admits is laid by its prefix, extended as hubs stand, until the front's bill is under the share");
     }
     // WH7: determinism - two scenes, one pass each, the same hubs on the same tiles.
     {
@@ -1528,24 +1609,43 @@ int main()
         }
     }
 
-    // ---- BL-1395: the rival lays the whole hub chain, in one decision ----------
+    // ---- BL-1395, re-ruled by BL-1843: a site is scored on its bill ---------------
+    // (LOGISTICS.md § Logistic Points; corp_ai.cpp "A SITE IS SCORED ON ITS BILL"). The pool's
+    // chain to full cover no longer gates a build: a far site is built on its haul route, with
+    // at most ONE depot, taken only when it lowers the site's bill (the weakest link: a depot
+    // that leaves a stretch uncovered cuts nothing and is never chosen); a site with no haul
+    // route is not a candidate.
     {
-        // A site 20 tiles out: no single hub both carries it (within 6) and touches the
-        // capital (within 12), so it takes a chain. Reach 24 (the shipped door) admits it.
+        // Site 20: the capital's depot covers 0-6, a depot by the site at most 14-26, so the
+        // 7-13 stretch stays uncovered whatever single depot is laid: no depot cuts the bill.
         const chain_result r = run_chain_scene(20, 24.0f);
-        std::printf("    chain scene (site 20, reach 24): built %d, hubs %d, covered %d, extra %d\n",
-                    r.built ? 1 : 0, r.hubs, r.covered ? 1 : 0, r.extra);
-        check(r.built && r.hubs >= 2, "BL-1395: a rival builds a far mine and lays a chain of hubs with it, in one decision");
-        check(r.covered, "BL-1395: the chain it laid covers the mine once its hubs stand");
-        check(r.extra == 0, "BL-1395: no hub beyond the chain's need (each one, removed, uncovers the site)");
+        std::printf("    bill scene (site 20, reach 24): built %d, hubs %d, reached %d, rate %.4f\n",
+                    r.built ? 1 : 0, r.hubs, r.reached ? 1 : 0, r.rate);
+        check(r.built && r.reached && r.rate > lp_bill_loading,
+              "BL-1395/BL-1843: a rival builds a far mine on its haul route, the haul priced past the loading");
+        check(r.hubs == 0,
+              "BL-1395/BL-1843: no depot is laid that leaves a stretch of the route uncovered (it cuts nothing)");
     }
     {
-        // A door that admits no hub beyond 4 tiles of an anchor: the chain cannot be laid
-        // this tick, so the far mine is not a candidate - no mine, no stranded hub.
-        const chain_result r = run_chain_scene(30, 4.0f);
-        std::printf("    chain scene (site 30, reach 4): built %d, hubs %d\n", r.built ? 1 : 0, r.hubs);
-        check(!r.built && r.hubs == 0, "BL-1395: a site no legal chain reaches this tick is not built, and no hub is laid");
+        // Site 10: a depot on the road beside the site (covering 3-15, or 5-17) meets the
+        // capital's (0-6), so one depot covers the whole route and cuts its bill. At the shipped
+        // hub price (50 down, 1 a tick) the cut does not repay it and none is laid; at a near-free
+        // depot it does, and exactly one is laid with the build, and it cuts the mine's bill.
+        const chain_result dear  = run_chain_scene(10, 24.0f);
+        const chain_result cheap = run_chain_scene(10, 24.0f, 0.01f, 0.0f);
+        std::printf("    bill scene (site 10, reach 24): dear depot - built %d, hubs %d, rate %.4f; "
+                    "near-free depot - built %d, hubs %d, extra %d, rate %.4f\n",
+                    dear.built ? 1 : 0, dear.hubs, dear.rate, cheap.built ? 1 : 0, cheap.hubs, cheap.extra, cheap.rate);
+        check(dear.built && dear.reached && dear.hubs == 0,
+              "BL-1395/BL-1843: a depot whose cut does not repay its capex and running cost is not laid");
+        check(cheap.built && cheap.reached && cheap.hubs == 1 && cheap.extra == 0 && cheap.rate < dear.rate,
+              "BL-1395/BL-1843: a depot that completes the route's cover and repays itself is laid with the build "
+              "(one, no more), and it lowers the mine's bill");
     }
+    // Retired (BL-1843): "a site no legal chain reaches this tick is not built" - the chain no
+    // longer gates a build. Its successor, "a site with NO HAUL ROUTE is not a candidate", has no
+    // fixture on one landmass: the off-road leg and NR-1362 (water is dear ground, never a wall)
+    // give every land tile a route; only a port-less offshore rig is unreachable (owed).
 
     // ---- BL-1773: a nation at war lays stations behind its armies -----------------
     rows_war_hub();

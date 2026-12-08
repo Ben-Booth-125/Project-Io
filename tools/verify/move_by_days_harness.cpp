@@ -39,6 +39,7 @@
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
 #include "world/logistic_points.hpp"
+#include "world/lp_bill.hpp" // BL-1843: lp_bill_loading
 #include "world/nation_budget.hpp"
 #include "world/nation_step.hpp"
 #include "world/logistics.hpp"
@@ -727,7 +728,20 @@ int main()
         world w;
         const entity_id body = make_row_body(w, 40);
         const entity_id n = add_nation(w, body, 0, 39);
-        add_hub(w, tile_at(w, body, 0)); // no road: its points reach its own tile only
+        // BL-1843 (LP cost model; LOGISTICS.md § A unit pays its haul from the nearest road): a
+        // unit is fed from a ROAD of its nation's network within 6 tiles, its haul billed from
+        // the market centre. A road edge 0-1 and the market's centre at column 0: the covered
+        // unit stands on the centre, so its haul is the loading alone.
+        add_hub(w, tile_at(w, body, 0));
+        lay_road_edge(w, tile_at(w, body, 0), road_side_between(w, tile_at(w, body, 0), tile_at(w, body, 1)), 1);
+        {
+            const entity_id m = w.create_entity();
+            market_component mc{};
+            mc.body = body;
+            mc.centre_tile = tile_at(w, body, 0);
+            w.markets[m] = mc;
+        }
+        invalidate_logistics_caches(w);
         // The nation funds its garrison's bill in full, so the bill's trigger never fires
         // and only the Logistic Point share can move a unit's supply.
         nation_budget bud{};
@@ -745,11 +759,16 @@ int main()
         float need = 0.0f;
         for (const lp_supply_row& s : lp.supplies)
             if (s.unit == covered) need = s.need;
-        std::printf("      request %.4f points a quarter (100 heads, authored goods per head); "
-                    "share covered %d, uncovered %d\n", need, share(covered), share(uncovered));
-        check(approx(need, unit_supply_need(w.units.at(covered), up)) && need > 0.0f,
-              "D11a the request is the unit's supplies' quantity (its upkeep goods draw)");
-        check(share(covered) == 1000, "D11b a unit on its nation's hub tile is granted its whole request");
+        float granted = -1.0f;
+        for (const lp_supply_row& s : lp.supplies)
+            if (s.unit == covered) granted = s.granted;
+        const float owed = unit_supply_weight(w.units.at(covered), up) * lp_bill_loading; // on the centre: loading alone
+        std::printf("      bill %.6f credits (owed %.6f: 100 heads' authored goods x haul weight x loading); "
+                    "share covered %d, uncovered %d\n", need, owed, share(covered), share(uncovered));
+        check(need > 0.0f && std::fabs(need - owed) <= 1e-5f * std::max(1.0f, owed),
+              "D11a the bill is the unit's supplies' quantity x haul weight x the haul's rate (on the centre: the loading)");
+        check(share(covered) == 1000 && std::fabs(granted - need) <= 1e-6f * std::max(1.0f, need),
+              "D11b a unit on a road of its nation's network, its bill paid whole: share 1000");
         check(share(uncovered) == 0, "D11c a unit thirty tiles past the network is granted nothing");
 
         // The one decay rule, four quarters, the share re-resolved each quarter.
