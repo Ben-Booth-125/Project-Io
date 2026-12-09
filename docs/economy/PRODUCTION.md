@@ -438,8 +438,13 @@ army needs.
 
 | Inputs | Output | Era |
 |--------|--------|-----|
-| Alloys ×2 + electronics | Spacecraft components | 1 |
-| Machinery ×2 + steel ×2 | Spacecraft components | 1 |
+| Alloys ×3 + electronics ×2 | Spacecraft components ×2 | 1 |
+| Machinery ×4 + steel ×4 | Spacecraft components ×2 | 1 |
+
+**Both routes clear a margin** (Ben, 2026-12-09, NR-1342). The components price is the
+building price rule's cut off the heavy route (§ What a building costs and earns), and the
+alloys route is authored to earn at that price rather than to set it. At four alloys a batch it
+sat at its own break-even, the rule floored the price there, and the route never ran.
 
 The second route is the **heavy** one (NR-257): more structural mass and worked machinery, none
 of the refined-electronics chain. It is a **variant** of the alloys and electronics route

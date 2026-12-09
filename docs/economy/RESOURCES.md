@@ -359,7 +359,7 @@ Products are the highest-value goods and the primary driver of market price dive
 | Electronics | Silicon + refined copper + REE alloy | Electronics Lab | 13.9 |
 | Propellant | Refined fuel + liquid oxygen | Chemical Plant | 18.2 |
 | Alloys | Steel + REE alloy | Fabricator | 21.7 |
-| Spacecraft components | Alloys + electronics | Assembly Plant | 57.5 |
+| Spacecraft components | Alloys + electronics | Assembly Plant | 52.9 |
 | **Ordnance** | **Steel + machinery** | **Fabricator**; also the **Smithy** on the ancient roster | 29.8 |
 | Small arms | Steel + machinery | Arms Works | 20.9 |
 | Armoured vehicles | Steel + machinery + alloys | Arms Works | 56.9 |

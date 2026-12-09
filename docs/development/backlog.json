@@ -413,7 +413,7 @@
    "requires": [],
    "author": "Claude (space playtest economy, 2026-12-02)",
    "category": "Economy",
-   "status": "open",
+   "status": "complete",
    "priority": "A",
    "authority_doc": "docs/economy/PRODUCTION.md",
    "id": "BL-1803",
@@ -427,7 +427,9 @@
     "docs/economy/PRODUCTION.md",
     "docs/economy/SPACE_ASSETS.md"
    ],
-   "design": "Measured 2026-12-02 on space_playtest.iosave (seed 0, a year run with 3 Propellant Plants, 2 Spacecraft Assembly Plants and their inputs stocked deep): every one of the five ended the year at workforce 0, idle, because the player workforce solver found nothing to earn. (1) Spacecraft Assembly at base prices: out 2 x 57.5 = 115, in 4 x 21.73 alloys + 2 x 13.87 electronics = 114.7, before labour. (2) Demand: a pad draws 2.5 boost a day (SPACE_ASSETS.md § Boost), a third components, so one programme wants ~25 components and ~50 propellant a month; one plant outruns it and the shelf price falls. WORK: measure base prices and pad intake against what a space programme should buy in Era 1, then propose (a) the components price or recipe so the plant clears a margin and (b) intake or launch demand so a programme keeps at least one plant of each running; Ben rules the figures."
+   "design": "Measured 2026-12-02 on space_playtest.iosave (seed 0, a year run with 3 Propellant Plants, 2 Spacecraft Assembly Plants and their inputs stocked deep): every one of the five ended the year at workforce 0, idle, because the player workforce solver found nothing to earn. (1) Spacecraft Assembly at base prices: out 2 x 57.5 = 115, in 4 x 21.73 alloys + 2 x 13.87 electronics = 114.7, before labour. (2) Demand: a pad draws 2.5 boost a day (SPACE_ASSETS.md § Boost), a third components, so one programme wants ~25 components and ~50 propellant a month; one plant outruns it and the shelf price falls. WORK: measure base prices and pad intake against what a space programme should buy in Era 1, then propose (a) the components price or recipe so the plant clears a margin and (b) intake or launch demand so a programme keeps at least one plant of each running; Ben rules the figures.",
+   "completed": "2026-12-09",
+   "resolution": "Built per NR-1342 (Ben, 2026-12-09): Spacecraft Assembly's alloys+electronics route takes 3 alloys, not 4, and spacecraft components re-derive to 52.877 (was 57.5), the building price rule's cut off the heavy route. Both routes now clear a margin at full staffing. Demand (b) kept as it is: launches spending boost are the standing buyer (BL-1630, launch goods supply)."
   },
   {
    "glyph": "○",

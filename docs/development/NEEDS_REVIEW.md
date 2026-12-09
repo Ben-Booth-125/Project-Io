@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*218 entries — 96 open, 122 resolved.*
+*218 entries — 95 open, 123 resolved.*
 
 ---
 
@@ -1050,23 +1050,6 @@ Found while re-aiming the moon-war harness. When Beta cedes its moon province mi
 > **Recommendation:** B: a withdrawal is the opposite of an advance and should take nothing. It is war.cpp work, outside sprint 74.
 
 *Files: `src/world/war.cpp`, `src/world/offworld_base.cpp`, `tools/verify/war_bodies_harness.cpp`*
-
-### NR-1342 — Space goods margin: components sit at one route's break-even, and pads stop buying once full
-*question · raised 2026-12-06 · from Sprint 74, BL-1803 (space goods margin), measured 2026-12-06 off the shipped registry and economy.lua*
-
-(a) PRICE. Spacecraft components cost 57.5 a unit. The alloys+electronics route pays 4 x 21.733 + 2 x 13.867 = 114.67 for 2 units worth 115.0: net 0.33 a batch, under its popex of 1.78 a month, so it never clears. That is no accident: the building price rule cut the price off the heavy route (machinery 4 x 17.733 + steel 4 x 5.367 = 92.4) at about 52.87, then floored it at the alloys route's own break-even. The heavy route earns about 119 a month at full staffing; the alloys route earns nothing by authoring. Propellant at 18.233: the atmospheric route earns about 40 a month. (b) DEMAND. A pad draws 2.5 boost a day: 25 components and 50 propellant a month, but only while it banks toward its 1,500 cap (about 20 months from empty) and only after the research age opens (36 ticks). Then it stops. One plant at full staffing makes at most 10.67 batches a month: 21.3 components or 10.7 propellant (workforce target up to 2). So while banking, a pad wants more than one plant of each makes. The plants idle because full pads stop buying, nothing launches to empty them, and the workforce dial reads posted demand only.
-
-**Why it matters.** The second components route is dead by construction, and every space plant falls idle once a programme's pads fill, which is the spine of v0.4.0 near space.
-
-- (a)1) Alloys input 4 -> 3 on the alloys+electronics route. The rule re-derives the price to about 52.87; the heavy route earns about 69 a month and the alloys route about 67
-- (a)2) Keep the recipes; lift the components price above the rule (about 59 gives the alloys route about 15 a month). Breaks the building price rule
-- (a)3) Keep both: the alloys route is a fallback for a nation without machinery, and break-even is its honest price
-- (b)1) Keep the intake. Sustained demand comes from launches spending boost (BL-1630, launch goods supply), not from a bigger pad
-- (b)2) Raise boost_cap or boost_per_day so a pad banks longer. A new figure; it delays the stall, it does not cure it
-
-> **Recommendation:** (a)1 and (b)1. Option (a)1 keeps the price rule whole and gives both routes a margin. Option (b)1 makes launches the standing buyer. No ruled range covers either figure, so nothing is built until Ben rules.
-
-*Files: `scripts/economy.lua`, `src/world/economy_system.cpp`, `tools/session/building_price_rule.lua`, `docs/economy/PRODUCTION.md`, `docs/economy/SPACE_ASSETS.md`*
 
 ### NR-1346 — Launch goods supply closed on measurement: two rival launches before 2000, no code change
 *decision taken on your behalf · raised 2026-12-06 · from Sprint 74, BL-1630 (launch goods supply), spectate-headless seed 0 to 2000 on f69142b00 (state_hash EB7C0B239A851844)*
@@ -2667,6 +2650,25 @@ One route cache with a quote memo lives on the world from the funding gate to th
 > **Recommendation:** Acknowledge.
 
 > **RESOLVED.** Ben, 2026-12-08: acknowledged.
+
+### NR-1342 — Space goods margin: components sit at one route's break-even, and pads stop buying once full
+*question · raised 2026-12-06 · from Sprint 74, BL-1803 (space goods margin), measured 2026-12-06 off the shipped registry and economy.lua*
+
+(a) PRICE. Spacecraft components cost 57.5 a unit. The alloys+electronics route pays 4 x 21.733 + 2 x 13.867 = 114.67 for 2 units worth 115.0: net 0.33 a batch, under its popex of 1.78 a month, so it never clears. That is no accident: the building price rule cut the price off the heavy route (machinery 4 x 17.733 + steel 4 x 5.367 = 92.4) at about 52.87, then floored it at the alloys route's own break-even. The heavy route earns about 119 a month at full staffing; the alloys route earns nothing by authoring. Propellant at 18.233: the atmospheric route earns about 40 a month. (b) DEMAND. A pad draws 2.5 boost a day: 25 components and 50 propellant a month, but only while it banks toward its 1,500 cap (about 20 months from empty) and only after the research age opens (36 ticks). Then it stops. One plant at full staffing makes at most 10.67 batches a month: 21.3 components or 10.7 propellant (workforce target up to 2). So while banking, a pad wants more than one plant of each makes. The plants idle because full pads stop buying, nothing launches to empty them, and the workforce dial reads posted demand only.
+
+**Why it matters.** The second components route is dead by construction, and every space plant falls idle once a programme's pads fill, which is the spine of v0.4.0 near space.
+
+- (a)1) Alloys input 4 -> 3 on the alloys+electronics route. The rule re-derives the price to about 52.87; the heavy route earns about 69 a month and the alloys route about 67
+- (a)2) Keep the recipes; lift the components price above the rule (about 59 gives the alloys route about 15 a month). Breaks the building price rule
+- (a)3) Keep both: the alloys route is a fallback for a nation without machinery, and break-even is its honest price
+- (b)1) Keep the intake. Sustained demand comes from launches spending boost (BL-1630, launch goods supply), not from a bigger pad
+- (b)2) Raise boost_cap or boost_per_day so a pad banks longer. A new figure; it delays the stall, it does not cure it
+
+> **Recommendation:** (a)1 and (b)1. Option (a)1 keeps the price rule whole and gives both routes a margin. Option (b)1 makes launches the standing buyer. No ruled range covers either figure, so nothing is built until Ben rules.
+
+> **RESOLVED.** Ben, 2026-12-09: (a)1 and (b)1. Alloys 4 -> 3 on the alloys+electronics route; the components price re-derives to the heavy route's cut, 52.877 (heavy route about 69.4 a month, alloys route about 66.6). The pad's intake is kept: launches spending boost are the standing buyer.
+
+*Files: `scripts/economy.lua`, `src/world/economy_system.cpp`, `tools/session/building_price_rule.lua`, `docs/economy/PRODUCTION.md`, `docs/economy/SPACE_ASSETS.md`*
 
 ### NR-1345 — Space design doors open on the site's first hull
 *decision taken on your behalf · raised 2026-12-06 · from Sprint 74, BL-1805 (space design doors), 2026-12-06*

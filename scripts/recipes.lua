@@ -238,7 +238,10 @@ recipes = {
         name    = "spacecraft_components",
         era     = "industrial", -- BL-433
         group   = "Spacecraft Assembly Plant", -- BL-1641: the product building
-        inputs  = { alloys = 4.0, electronics = 2.0 },
+        -- Alloys 4 -> 3 (Ben, 2026-12-09, NR-1342): at 4 the route sat at its own
+        -- break-even and set the components price; at 3 both routes clear a margin
+        -- at the price the building price rule cuts off the heavy route.
+        inputs  = { alloys = 3.0, electronics = 2.0 },
         outputs = { spacecraft_components = 2.0 },
         qualified_workforce = 0.50, -- BL-613: the roster's deepest chain terminal
     },

@@ -57,7 +57,7 @@ world_gen = {
             machinery              = 17.7333,
             alloys                 = 21.7333,
             electronics            = 13.866667,
-            spacecraft_components  = 57.5,
+            spacecraft_components  = 52.877, -- the heavy route's cut (Ben, 2026-12-09, NR-1342)
 
             -- BL-368: the habitability tranche - welfare goods, not high-margin
             -- industrial products (RESOURCES.md § Habitability goods). Priced by
