@@ -2932,6 +2932,9 @@ struct province_pop_row
     float       habitability = 0.0f;
     bool        here         = false; ///< Stands on the SELECTED tile.
     bool        razed        = false;
+    /// BL-1861: " (142k / 200k)" against the next tier's threshold; empty at the
+    /// top tier or razed (fmt::centre_next_tier_suffix).
+    std::string next_tier;
     /// POPULATION_GROWTH_RATE: the reading the growth pass applies (read_centre_growth).
     centre_growth_reading growth;
 };
@@ -2977,6 +2980,7 @@ province_pop_table province_population(const world& w, const recipe_registry& re
         r.habitability = pc.habitability;
         r.here         = (tit->second == tile_id);
         r.razed        = pc.razed;
+        r.next_tier    = fmt::centre_next_tier_suffix(w, cid);
         // The pass's own gatherer (read_centre_growth): the last report's body
         // habitability, or, before any report exists, the figure the next pass
         // will compute -- never a stand-in 1.0.
@@ -4324,7 +4328,7 @@ void draw_population_tooltip(const province_pop_table& pt)
         else
             ImGui::TextUnformatted(" ");
         ImGui::SameLine();
-        ImGui::Text("%s", (r.name[0] != '\0') ? r.name : "Unnamed");
+        ImGui::Text("%s%s", (r.name[0] != '\0') ? r.name : "Unnamed", r.next_tier.c_str());
         ImGui::SameLine();
         ImGui::TextDisabled("%s \xc2\xb7 %d k \xc2\xb7 hab %.2f",
                             population_scale_name(r.scale), r.population,

@@ -3,6 +3,10 @@
 #include <cstdint>
 #include <string>
 
+#include "world/entity.hpp" // entity_id
+
+struct world;
+
 namespace ui::fmt {
 
 /// Sign classification for a signed value. Lets a caller colour a delta from the
@@ -144,5 +148,16 @@ float month_progress(uint64_t day_tick);
 /// @param scalar Workforce contention scalar for the (corp, body).
 /// @return       e.g. "84% (labour short)", or "" when labour is uncontended.
 std::string labour_contention(float scalar);
+
+/// A headcount held in THOUSANDS, compact: "640k", "23.1M" (the population
+/// centres' own unit, `population_centre_component::population`).
+std::string people_k(long long thousands);
+
+/// BL-1861 (POPULATION.md § Promotion is a build): the suffix a population
+/// centre's name carries - " (142k / 200k)", its population against the
+/// threshold of the next tier its Centre Works would promote it to
+/// (placement_rules::promotion_threshold). Empty at the top tier, when razed,
+/// or for an unknown centre.
+std::string centre_next_tier_suffix(const world& w, entity_id centre);
 
 } // namespace ui::fmt
