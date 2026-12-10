@@ -435,6 +435,23 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
     // summed over the player's own units: food, ammunition, equipment, fuel.
     long long bought[4] = {0, 0, 0, 0};
     int       bought_n = 0, fuel_bought_n = 0, empty_tanks = 0;
+    // BL-1865 (Ben, 2026-12-10: "I can't see why my units are losing food"): the road share
+    // beside the bought share, and which half binds per stock - a stock refills at the
+    // LOWER of the two (carried_supplies.cpp, stocks_after_day). binds[stock][k]: k = 0 the
+    // road binds, 1 the purchase binds, 2 both bind alike, 3 full cover (neither binds).
+    long long road_sum = 0, fuel_road_sum = 0;
+    int       binds[4][4] = {};
+    // The food forecast, on the cover the stock stands on today: the soonest own unit to
+    // empty its food (and its last man's day), and how many already starve.
+    const carried_supply_params& supply_p = reg.military().supplies;
+    int food_empty_days = -1, food_death_days = -1, starving_now = 0;
+    const auto note_bind = [&binds](int stock, int road_pm, int bought_pm) {
+        const int r = std::clamp(road_pm, 0, 1000), b = std::clamp(bought_pm, 0, 1000);
+        if (std::min(r, b) >= 1000) ++binds[stock][3];
+        else if (r < b)             ++binds[stock][0];
+        else if (b < r)             ++binds[stock][1];
+        else                        ++binds[stock][2];
+    };
     for (const entity_id uid : group)
     {
         const auto it = w.units.find(uid);
@@ -475,11 +492,32 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
             bought[1] += u.ammo_bought_permille;
             bought[2] += u.equipment_bought_permille;
             ++bought_n;
+            road_sum += u.lp_share_permille;
+            note_bind(0, u.lp_share_permille, u.food_bought_permille);
+            note_bind(1, u.lp_share_permille, u.ammo_bought_permille);
+            note_bind(2, u.lp_share_permille, u.equipment_bought_permille);
+            if (u.food_permille <= 0)
+                ++starving_now;
+            else
+            {
+                // Food is spent every day at the ration, so its forecast is exact on a
+                // steady cover: carried_days_to_death is the day's own arithmetic read ahead.
+                const int cover = std::min(std::clamp(u.lp_share_permille, 0, 1000),
+                                           std::clamp(u.food_bought_permille, 0, 1000));
+                const int death = carried_days_to_death(supply_p, u.food_permille, cover);
+                if (death >= 0 && (food_death_days < 0 || death < food_death_days))
+                {
+                    food_death_days = death;
+                    food_empty_days = death - k_starvation_days + 1; // the day it ends empty
+                }
+            }
             if (unit_carries_fuel(u))
             {
                 fuel.add(u.fuel_permille, share_of(u.fuel_permille));
                 bought[3] += u.fuel_bought_permille;
                 ++fuel_bought_n;
+                note_bind(3, u.lp_share_permille, u.fuel_bought_permille);
+                fuel_road_sum += u.lp_share_permille;
                 empty_tanks += unit_out_of_fuel(u) ? 1 : 0;
             }
         }
@@ -526,24 +564,65 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
     // one that carries none. A rival's tank is seen to exist (its class is), not its level.
     if (any_fuel)
         supply.cells.push_back(pick(k_fuel, fuel, stocks));
-    // The bought share - what the shelf sold of the stock's goods last month - goes in each
-    // stock's tooltip: a cell is too narrow for a second figure. A stock refills at the
-    // lower of its road share and this.
-    auto note_bought = [&](stat_cell& c, long long sum, int n) {
+    // The road share and the bought share - what the shelf sold of the stock's goods last
+    // month - go in each stock's tooltip: a cell is too narrow for a second figure. A stock
+    // refills at the lower of the two, so the tooltip names the half that binds (BL-1865).
+    const auto pct = [](long long sum, int n) {
+        return static_cast<int>(std::lround(static_cast<double>(sum) / n / 10.0));
+    };
+    auto note_refill = [&](stat_cell& c, int stock, long long road, long long sum, int n) {
         if (n <= 0 || c.value == k_dash)
             return;
-        char buf[96];
-        std::snprintf(buf, sizeof buf, "Bought last month: %d%% of its goods%s.",
-                      static_cast<int>(std::lround(static_cast<double>(sum) / n / 10.0)),
-                      n > 1 ? " (mean)" : "");
-        c.detail = c.detail.empty() ? std::string(buf) : c.detail + " " + buf;
+        const char* mean = n > 1 ? " (mean)" : "";
+        char buf[160];
+        std::snprintf(buf, sizeof buf, "Road share: %d%%%s. Bought last month: %d%% of its goods%s.",
+                      pct(road, n), mean, pct(sum, n), mean);
+        std::string text = buf;
+        const int* b = binds[stock];
+        const int kinds = (b[0] > 0) + (b[1] > 0) + (b[2] > 0) + (b[3] > 0);
+        if (kinds == 1)
+        {
+            if (b[3] > 0)      text += " Both are full: the stock refills at full cover.";
+            else if (b[0] > 0) text += " The road share binds: the stock refills at it.";
+            else if (b[1] > 0) text += " The bought share binds: the stock refills at it.";
+            else               text += " Both bind alike: the stock refills at that share.";
+        }
+        else if (kinds > 1)
+        {
+            std::snprintf(buf, sizeof buf,
+                          " It refills at the lower: the road share binds for %d, the bought share for %d.",
+                          b[0], b[1]);
+            text += buf;
+        }
+        c.detail = c.detail.empty() ? text : c.detail + " " + text;
     };
-    for (std::size_t i = 0; i < 3; ++i)
-        note_bought(supply.cells[i], bought[i], bought_n);
+    for (int i = 0; i < 3; ++i)
+        note_refill(supply.cells[static_cast<std::size_t>(i)], i, road_sum, bought[i], bought_n);
+    // Food's days, on the cover each unit stands on today: when it empties, and when the
+    // last man is gone after it does (MILITARY.md § Carried supplies: 180 days starving).
+    if (bought_n > 0 && supply.cells[0].value != k_dash)
+    {
+        stat_cell& food_c = supply.cells[0];
+        char buf[160];
+        buf[0] = '\0';
+        if (starving_now > 0)
+        {
+            if (single) std::snprintf(buf, sizeof buf, "It is starving now: it loses men every day.");
+            else        std::snprintf(buf, sizeof buf, "%d unit%s starving now.", starving_now,
+                                      starving_now == 1 ? " is" : "s are");
+        }
+        else if (food_empty_days > 0)
+            std::snprintf(buf, sizeof buf, "%sEmpties in %d day%s; starves in %d days (its last man gone).",
+                          single ? "" : "Soonest: ", food_empty_days, food_empty_days == 1 ? "" : "s",
+                          food_death_days);
+        else
+            std::snprintf(buf, sizeof buf, "At this cover the food does not run out.");
+        food_c.detail += std::string(food_c.detail.empty() ? "" : " ") + buf;
+    }
     if (any_fuel)
     {
         stat_cell& fc = supply.cells.back();
-        note_bought(fc, bought[3], fuel_bought_n);
+        note_refill(fc, 3, fuel_road_sum, bought[3], fuel_bought_n);
         if (empty_tanks > 0)
         {
             char buf[96];
