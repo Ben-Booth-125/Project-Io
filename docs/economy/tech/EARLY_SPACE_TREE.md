@@ -64,6 +64,18 @@ whether this tree takes the same cut is BL-1720 (Early Space trim). Space Force 
 Travel III → the cluster → Travel IV → the battery: 20 nodes. No node requires a node of another
 branch. The tree has no joints, pairs or placeholders.
 
+**It is drawn on the ring (Ben, 2026-12-10).** The research canvas lays this tree out as it lays
+the Digitisation tree: on the one ring, by the same rules, not in columns. Its three branches are
+three wedges round the centre, *In-Situ Propellant* at the top and the other two a third of the
+ring apart clockwise, each wedge also its tree's sector. Along a branch, depth runs outward: the
+two root travel nodes, the first cluster's minors either side of the axis, its major on the axis,
+then the two arms splaying either side, each laid by depth so a longer arm (Space Force's kit
+cluster) packs its steps closer, and the mastery on the rim. A quest sits beside the node it
+requires. The radii are the Digitisation ring's, so each cost ring's nodes stand on the same
+terraced plates. A wedge here is a third of the ring where a Digitisation branch has a tenth, so
+the arms and clusters splay wider; the shape is the same. Each branch's name and what keys it head
+the wedge at the rim.
+
 ## Travel themes
 
 | Branch | Theme |
