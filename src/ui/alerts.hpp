@@ -35,6 +35,7 @@ struct alert_drawn
     alert_kind  kind = alert_kind::research_not_set;
     std::string text;
     float       x = -1.0f, y = -1.0f; ///< The press's centre, screen px.
+    float       top = -1.0f;            ///< The press's top edge, screen px.
 };
 
 /// The strip's rows, recomputed from the live world and the last economy report. Empty

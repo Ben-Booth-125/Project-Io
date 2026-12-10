@@ -4560,6 +4560,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             row["text"] = a.text;
             row["x"] = a.x;
             row["y"] = a.y;
+            row["top"] = a.top;
+            row["header"] = static_cast<float>(ui::header_panel_height); // scaled
             out[++i] = row;
         }
         return out;
@@ -4681,6 +4683,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["diplomacy"]    = m_ui.show_diplomacy_ledger;
         out["budget"]       = m_ui.show_balance_ledger;
         out["market"]       = m_ui.show_market_ledger;
+        out["military"]     = m_ui.show_military_ledger; // BL-1856
         return out;
     });
 

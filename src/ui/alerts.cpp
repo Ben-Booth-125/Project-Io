@@ -296,6 +296,7 @@ void draw_alert_strip(const world& w, const recipe_registry& reg,
         const ImVec2 mx = ImGui::GetItemRectMax();
         a.x = (mn.x + mx.x) * 0.5f;
         a.y = (mn.y + mx.y) * 0.5f;
+        a.top = mn.y;
         ImGui::SetItemTooltip("%s", alert_why(a.kind));
     }
     ImGui::PopStyleColor(3);

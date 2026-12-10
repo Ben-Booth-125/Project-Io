@@ -22,8 +22,9 @@ local rows = verify.alerts()
 check(#rows > 0, "the strip has something to say (" .. #rows .. " alerts)")
 for i = 1, #rows do
     print(string.format("alert_strip: row %d kind %d '%s' at %.0f,%.0f", i, rows[i].kind, rows[i].text, rows[i].x, rows[i].y))
-    -- Below the header strip (92 px), and centred near the canvas's middle rather than a corner.
-    check(rows[i].y >= 92, "'" .. rows[i].text .. "' sits below the header")
+    -- Below the header strip: the press's top edge at or under the header's scaled height
+    -- (header_panel_height is 92 px at the design scale, less at 1280x720).
+    check(rows[i].top + 0.5 >= rows[i].header, "'" .. rows[i].text .. "' sits below the header")
 end
 
 -- kind -> what the press must open
@@ -35,6 +36,7 @@ local expect = {
     [4] = function(l) return l.construction and l.view == 0 end,
     [5] = function(l) return l.construction and l.view == 1 end,
     [6] = function(l) return l.market end,
+    [7] = function(l) return l.military end, -- BL-1856, units low on supplies
 }
 local seen = #rows
 for i = 1, seen do
