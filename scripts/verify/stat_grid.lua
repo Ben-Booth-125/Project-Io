@@ -391,8 +391,13 @@ if tile == nil then
     tile = base_tile()
 end
 assert(tile, "no completed player military base to hire at")
-print("stat_grid: hires " .. tostring(hire_at(tile)) .. ", " .. tostring(hire_at(tile)))
-verify.econ_step(2)
+local units_before = player_unit_count()
+local r1, r2 = hire_at(tile), hire_at(tile)
+print("stat_grid: hires " .. tostring(r1) .. ", " .. tostring(r2))
+-- BL-1435: a hire QUEUES at the base and becomes a unit when its muster completes
+-- (90-180 days; a tick is a month), so step until both have landed (lib.lua).
+local hired = (r1 == "applied" and 1 or 0) + (r2 == "applied" and 1 or 0)
+await_musters(units_before + hired)
 
 local stack, best = nil, 0
 do
