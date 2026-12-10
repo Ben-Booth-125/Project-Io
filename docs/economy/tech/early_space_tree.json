@@ -1,5 +1,5 @@
 {
- "_schema": "early_space_tree.json — the Early Space tech tree store (EARLY_SPACE_TREE.md is the authority; this file holds every node). Same schema as digitisation_tree.json: requires = AND over groups, each group satisfied by ANY member; cost_units = tier base x ring; advantage is the player-facing prose, effects its machine form. Each branch carries keyed_by, the Digitisation quest that opens it (RESEARCH.md § Quests key the next age); reserved_branches names the branches the Digitisation quests key that this cut does not yet author.",
+ "_schema": "early_space_tree.json — the Early Space tech tree store (EARLY_SPACE_TREE.md is the authority; this file holds every node). Same schema as digitisation_tree.json: requires = AND over groups, each group satisfied by ANY member; cost_units = the tier base (the ring prices nothing); advantage is the player-facing prose, effects its machine form. Each branch carries keyed_by, the Digitisation quest that opens it (RESEARCH.md § Quests key the next age); reserved_branches names the branches the Digitisation quests key that this cut does not yet author.",
  "_note": "First cut (BL-1607): one branch in each of the three trees. Every advantage, cost and deed is a placeholder to be re-priced in play. Validate with node tools/session/tech_tree_store.js early_space --check.",
  "tree": "early_space",
  "age": "Early Space",
@@ -182,7 +182,7 @@
      "value": 1.5
     }
    ],
-   "cost_units": 12
+   "cost_units": 6
   },
   {
    "id": "ES-PR-IP-T3",
@@ -206,7 +206,7 @@
      "value": 1.01
     }
    ],
-   "cost_units": 2
+   "cost_units": 1
   },
   {
    "id": "ES-PR-IP-T4",
@@ -230,7 +230,7 @@
      "value": 1.01
     }
    ],
-   "cost_units": 3
+   "cost_units": 1
   },
   {
    "id": "ES-PR-IP-T5",
@@ -254,7 +254,7 @@
      "value": 1.01
     }
    ],
-   "cost_units": 2
+   "cost_units": 1
   },
   {
    "id": "ES-PR-IP-T6",
@@ -278,7 +278,7 @@
      "value": 1.01
     }
    ],
-   "cost_units": 3
+   "cost_units": 1
   },
   {
    "id": "ES-PR-IP-B1",
@@ -300,7 +300,7 @@
      "waits_on": "off-world extraction"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-PR-IP-B2",
@@ -322,7 +322,7 @@
      "waits_on": "off-world extraction"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-PR-IP-B",
@@ -347,7 +347,7 @@
      "what": "the Ice Extractor may be built on an icy body"
     }
    ],
-   "cost_units": 24
+   "cost_units": 6
   },
   {
    "id": "ES-PR-IP-C1",
@@ -369,7 +369,7 @@
      "waits_on": "holding losses by nation"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-PR-IP-C2",
@@ -391,7 +391,7 @@
      "waits_on": "building fuel draw"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-PR-IP-C",
@@ -416,7 +416,7 @@
      "what": "the Electrolysis Plant may be built"
     }
    ],
-   "cost_units": 24
+   "cost_units": 6
   },
   {
    "id": "ES-PR-IP-M",
@@ -443,7 +443,7 @@
      "value": 1.03
     }
    ],
-   "cost_units": 4,
+   "cost_units": 1,
    "mastery": true
   },
   {
@@ -477,7 +477,7 @@
      "value": 1
     }
    ],
-   "cost_units": 12,
+   "cost_units": 3,
    "deed": "a space unit of yours refuels on propellant made off your home world",
    "keys_next_branch": "Outer-System Propellant",
    "deed_effect": {
@@ -592,7 +592,7 @@
      "what": "the Hauler hull may be designed and raised"
     }
    ],
-   "cost_units": 12
+   "cost_units": 6
   },
   {
    "id": "ES-NE-IC-T3",
@@ -614,7 +614,7 @@
      "waits_on": "launch draw by nation"
     }
    ],
-   "cost_units": 2
+   "cost_units": 1
   },
   {
    "id": "ES-NE-IC-T4",
@@ -636,7 +636,7 @@
      "waits_on": "launch draw by nation"
     }
    ],
-   "cost_units": 3
+   "cost_units": 1
   },
   {
    "id": "ES-NE-IC-T5",
@@ -658,7 +658,7 @@
      "waits_on": "launch draw by nation"
     }
    ],
-   "cost_units": 2
+   "cost_units": 1
   },
   {
    "id": "ES-NE-IC-T6",
@@ -680,7 +680,7 @@
      "waits_on": "launch draw by nation"
     }
    ],
-   "cost_units": 3
+   "cost_units": 1
   },
   {
    "id": "ES-NE-IC-B1",
@@ -702,7 +702,7 @@
      "what": "extended propellant tanks for a space hull"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-NE-IC-B2",
@@ -724,7 +724,7 @@
      "waits_on": "space unit propellant draw"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-NE-IC-B",
@@ -749,7 +749,7 @@
      "what": "the Lander hull may be designed and raised"
     }
    ],
-   "cost_units": 24
+   "cost_units": 6
   },
   {
    "id": "ES-NE-IC-C1",
@@ -771,7 +771,7 @@
      "what": "the debris arm for a Tug"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-NE-IC-C2",
@@ -793,7 +793,7 @@
      "what": "the nuclear thermal drive for a space hull"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-NE-IC-C",
@@ -818,7 +818,7 @@
      "what": "the Tug hull may be designed and raised"
     }
    ],
-   "cost_units": 24
+   "cost_units": 6
   },
   {
    "id": "ES-NE-IC-M",
@@ -861,7 +861,7 @@
      "value": 1
     }
    ],
-   "cost_units": 4,
+   "cost_units": 1,
    "mastery": true
   },
   {
@@ -884,7 +884,7 @@
      "waits_on": "launch draw by nation"
     }
    ],
-   "cost_units": 6,
+   "cost_units": 3,
    "deed": "a Hauler of yours delivers cargo between two bodies, neither your home world",
    "keys_next_branch": "Deep-Space Convoys",
    "deed_effect": {
@@ -999,7 +999,7 @@
      "what": "the Frigate hull may be designed and raised"
     }
    ],
-   "cost_units": 12
+   "cost_units": 6
   },
   {
    "id": "ES-ST-SF-T3",
@@ -1021,7 +1021,7 @@
      "waits_on": "space combat"
     }
    ],
-   "cost_units": 2
+   "cost_units": 1
   },
   {
    "id": "ES-ST-SF-K1",
@@ -1043,7 +1043,7 @@
      "what": "missile armament for a warship"
     }
    ],
-   "cost_units": 4
+   "cost_units": 2
   },
   {
    "id": "ES-ST-SF-K2",
@@ -1065,7 +1065,7 @@
      "what": "composite armour for a warship"
     }
    ],
-   "cost_units": 4
+   "cost_units": 2
   },
   {
    "id": "ES-ST-SF-K",
@@ -1090,7 +1090,7 @@
      "what": "an armed space unit in low orbit may bombard the ground"
     }
    ],
-   "cost_units": 18
+   "cost_units": 6
   },
   {
    "id": "ES-ST-SF-T4",
@@ -1112,7 +1112,7 @@
      "waits_on": "space combat"
     }
    ],
-   "cost_units": 3
+   "cost_units": 1
   },
   {
    "id": "ES-ST-SF-T5",
@@ -1134,7 +1134,7 @@
      "waits_on": "space combat"
     }
    ],
-   "cost_units": 2
+   "cost_units": 1
   },
   {
    "id": "ES-ST-SF-T6",
@@ -1156,7 +1156,7 @@
      "waits_on": "space combat"
     }
    ],
-   "cost_units": 3
+   "cost_units": 1
   },
   {
    "id": "ES-ST-SF-B1",
@@ -1178,7 +1178,7 @@
      "waits_on": "space combat"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-ST-SF-B2",
@@ -1200,7 +1200,7 @@
      "waits_on": "space combat"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-ST-SF-B",
@@ -1234,7 +1234,7 @@
      "value": 1
     }
    ],
-   "cost_units": 24
+   "cost_units": 6
   },
   {
    "id": "ES-ST-SF-C1",
@@ -1256,7 +1256,7 @@
      "what": "Shipyard modules may be fitted"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-ST-SF-C2",
@@ -1278,7 +1278,7 @@
      "what": "a station grid may be upgraded from 7 x 5 to 9 x 7"
     }
    ],
-   "cost_units": 6
+   "cost_units": 2
   },
   {
    "id": "ES-ST-SF-C",
@@ -1303,7 +1303,7 @@
      "what": "the Cruiser hull may be designed and raised at a Shipyard"
     }
    ],
-   "cost_units": 24
+   "cost_units": 6
   },
   {
    "id": "ES-ST-SF-M",
@@ -1328,7 +1328,7 @@
      "waits_on": "space combat"
     }
    ],
-   "cost_units": 4,
+   "cost_units": 1,
    "mastery": true
   },
   {
@@ -1351,7 +1351,7 @@
      "waits_on": "space combat"
     }
    ],
-   "cost_units": 6,
+   "cost_units": 3,
    "deed": "an armed fleet of yours holds your home world’s low orbit for 12 months",
    "keys_next_branch": "Deep-Space Fleets",
    "deed_effect": {

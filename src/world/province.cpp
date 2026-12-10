@@ -1901,10 +1901,24 @@ province_sustain measure_province_sustain(const world& w, const province& pr)
     s.infrastructure_grant = static_cast<int>(
         static_cast<float>(s.infrastructure_buildings * k_province_infrastructure_grant) * infra_mult + 0.5f);
 
+    // BL-1871 (Ben, 2026-12-10): each unrazed population centre here grants
+    // k_province_centre_grant_per_scale x its scale, flat - outside the cut and the
+    // research multiplier. An integer sum, so the unordered walk cannot reach it.
+    for (const auto& [centre_id, tile_id] : w.population_centre_tile)
+    {
+        if (w.provinces.province_of(tile_id) != pr.id)
+            continue;
+        const auto pit = w.population_centres.find(centre_id);
+        if (pit == w.population_centres.end() || pit->second.razed)
+            continue;
+        s.centre_scale += pit->second.scale;
+    }
+    s.centre_grant = s.centre_scale * k_province_centre_grant_per_scale;
+
     const int scaled = static_cast<int>(
         s.units * k_province_buildings_per_sustain_unit * s.research_multiplier + 0.5f);
     s.land_ceiling = scaled < 1 ? 1 : scaled;
-    s.ceiling      = s.land_ceiling + s.infrastructure_grant;
+    s.ceiling      = s.land_ceiling + s.infrastructure_grant + s.centre_grant;
     return s;
 }
 

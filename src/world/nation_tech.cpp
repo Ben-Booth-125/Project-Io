@@ -223,30 +223,14 @@ std::int64_t early_space_node_cost_milli(int es_node, const research_params& p, 
 
 namespace {
 // The one cost law both trees are priced by (BL-1612 split it out of
-// node_cost_milli, bit for bit): cost units x the RP unit x the price index.
-std::int64_t priced_cost_milli(int cost_units, const research_params& p, std::int64_t price_ppm)
+// node_cost_milli, bit for bit): cost units x the RP unit.
+//
+// BL-1872 (Ben, 2026-12-10; RESEARCH.md § Cost): FLAT. A node costs its tier base x
+// the RP unit, whatever the date - the BL-1324 price index no longer reaches the
+// cost. The parameter stays so every caller's signature holds; it is ignored.
+std::int64_t priced_cost_milli(int cost_units, const research_params& p, std::int64_t /*price_ppm*/)
 {
-    const std::int64_t unpriced = to_milli(static_cast<double>(cost_units)
-                                           * static_cast<double>(p.rp_per_cost_unit));
-    // BL-1324: the price index, in integer arithmetic. At the opening price
-    // (1'000'000 ppm) this is the unpriced cost exactly, so a flat-price world
-    // charges what it always did.
-    if (price_ppm == k_price_unit_ppm)
-        return unpriced;
-    const std::int64_t idx   = std::clamp<std::int64_t>(price_ppm, 0, k_price_cap_ppm);
-    const std::int64_t whole = idx / k_price_unit_ppm;
-    const std::int64_t frac  = idx % k_price_unit_ppm;
-    // unpriced x whole, saturating.
-    if (whole > 0 && unpriced > k_milli_cap / whole)
-        return k_milli_cap;
-    const std::int64_t whole_part = unpriced * whole;
-    // unpriced x frac / 1e6 without forming unpriced x frac: split unpriced into
-    // hi x 1e6 + lo, so hi x frac <= unpriced and lo x frac < 1e12. Exactly the
-    // rounded (unpriced x frac + 5e5) / 1e6.
-    const std::int64_t hi = unpriced / k_price_unit_ppm;
-    const std::int64_t lo = unpriced % k_price_unit_ppm;
-    const std::int64_t frac_part = hi * frac + (lo * frac + k_price_unit_ppm / 2) / k_price_unit_ppm;
-    return sat_add(whole_part, frac_part);
+    return to_milli(static_cast<double>(cost_units) * static_cast<double>(p.rp_per_cost_unit));
 }
 } // namespace
 

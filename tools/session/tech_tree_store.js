@@ -34,7 +34,8 @@ if (byId.size !== nodes.length) err('duplicate node ids');
 for (const n of nodes) {
   if (!TIERS.has(n.tier)) err(`${n.id}: unknown tier ${n.tier}`);
   if (!(n.ring >= 1 && n.ring <= 4)) err(`${n.id}: ring ${n.ring} outside 1..4`);
-  if (n.cost_units !== store.tiers[n.tier] * n.ring) err(`${n.id}: cost_units ${n.cost_units} != base x ring`);
+  // Flat per tier (Ben, 2026-12-10; RESEARCH.md § Cost): the ring prices nothing.
+  if (n.cost_units !== store.tiers[n.tier]) err(`${n.id}: cost_units ${n.cost_units} != tier base ${store.tiers[n.tier]}`);
   if (!Array.isArray(n.requires)) err(`${n.id}: requires must be a list of groups`);
   for (const g of n.requires || []) {
     if (!Array.isArray(g) || !g.length) err(`${n.id}: empty requirement group`);

@@ -202,6 +202,7 @@ sustain_units = pop_factor × Σ over the province's land tiles of
 
 land room     = max(1, round(k × sustain_units × research)),   k = 12.6468 / 30
 ceiling       = land room + round(10 × infrastructure buildings × infrastructure research)
+                          + 2 × Σ(scale of each unrazed population centre in the province)
 ```
 
 * **Area** is the number of terms in the sum — a bigger province sustains more by being bigger.
@@ -232,7 +233,12 @@ major capitals read about 40 to 1,100, and most small rural provinces hold one b
   room, so a full province can always take the depot that opens it up: it is admitted while the
   province stands under its ceiling plus the base grant.
 
-The ceiling stays type-agnostic: research and infrastructure add room, never room for a kind.
+* **Population centres (Ben, 2026-12-10).** Each population centre in the province grants a flat
+  **2 × its scale**: a village adds 2, a scale-5 centre 10. The grant sits on top of the land room,
+  outside the cut of thirty and the research multiplier, which both stand. A razed centre adds
+  nothing. A town is where a province's buildings gather, so its tier buys room directly.
+
+The ceiling stays type-agnostic: research, infrastructure and centres add room, never room for a kind.
 
 **`k` did not move when the tile caps doubled (Ben, 2026-11-19).** Offered the choice of doubling
 `k` with them, he kept the ceiling where it stands. The partition's later moves had lifted the
