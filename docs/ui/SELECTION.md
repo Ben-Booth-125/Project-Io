@@ -486,7 +486,8 @@ it frees, laid out as **two columns**, each answering one question:
   the unit price at the market its tile clears in (an input its shelf holds none of is marked
   as imported at the ceiling price) and the total, an input's negative; then **wages,
   maintenance and haul**. A good row's hover is **that good's row of the Market ledger's Goods
-  table** (shelf, price, body average, against base, the two-year line), and a press on it
+  table** (the shelf bar, price, body average, against base, supply, demand, the two-year
+  line, and the shelf figure beneath; `ledgers/market.md` § 2), and a press on it
   opens the Market ledger there, aimed at that market and good — a toggle, as every door is.
   No net-over-time chart (it was a placeholder curve, NR-249).
 

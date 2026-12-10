@@ -31,7 +31,7 @@ belongs to `SUPPLY.md`.
 
 | View | Answers (one question) | Content |
 |---|---|---|
-| **Goods** *(default)* | What is each good worth here, and which way is it moving? | A table, one row per traded good: **item glyph · name · shelf · price · price vs base · 8-quarter graph**, the graph flattened INTO the row rather than stacked under it. The graph's axis is `price / base_price`, and **each row scales to its own range with the 1.0 line kept in view** (Ben, 2026-12-10): the window's min and max, widened to include 1.0 and padded by max(0.05, 10% of the span). A shared axis left most rows a flat line or clipped at the cell edge; comparing goods' magnitudes is the **v.Base** and **2 yr** columns' job. Direction is carried by the line's colour. **`body_average_price` does not fit and is dropped** — see below |
+| **Goods** *(default)* | What is each good worth here, and which way is it moving? | A table, one row per traded good: **shelf bar · item glyph · name · price · price vs base · supply · demand · 8-quarter graph**, the graph flattened INTO the row rather than stacked under it. The graph's axis is `price / base_price`, and **each row scales to its own range with the 1.0 line kept in view** (Ben, 2026-12-10): the window's min and max, widened to include 1.0 and padded by max(0.05, 10% of the span). A shared axis left most rows a flat line or clipped at the cell edge; comparing goods' magnitudes is the **v.Base** and **2 yr** columns' job. Direction is carried by the line's colour. **`body_average_price` does not fit and is dropped** — see below |
 | **Trades** | What am I moving in and out of this market, how much of my trade capacity do I steer, and what could I be moving? | **Five headed sections** in one scroller, the long ones bounded and scrolling inside themselves (`TRADE.md`): **Trade points** (made / manual / auto, the reserve field and **Set reserve**); **My trades** (the player's trades through this market, an `x` per row, the **Add a trade** form folded under it); **Automatic Trades**, the cargo auto trade has in transit to or from this market, gated on the player owning a building on the body; **Potential trades**, the trade pass's own ranking of routes leaving or landing on this market, exports and imports in one list with a direction column, highest profit first, listed whatever trade points the acting nation has, a `+` per row that fills the form and is disabled where it has none here; and **Recent exchanges**, over the exchange record. See § 2b |
 
 **Above the tabs, below the selectors: the market's top section** (Ben, 2026-10-13, superseding
@@ -59,9 +59,22 @@ past that. Everything below it goes to the Goods and Trades tabs. It splits left
   Values, not quantities, because a ton of ore and a ton of electronics do not add.
 
 **Goods carries shelf stock and sorts (Ben, 2026-11-05).** Each row shows the good's stock on this
-market's shelf, and the table sorts by every heading: **Good** by name, **Shelf**, **Price** and
-**v.Base** by their figures, and **2 yr** (the 8-quarter window) by the good's change across the graph's window, last sample
-over first. A press sorts a number high to low first, because the top of the list is the question;
+market's shelf, and the table sorts by every heading: **Good** by name, **Shelf**, **Price**,
+**v.Base**, **Supply** and **Demand** by their figures, and **2 yr** (the 8-quarter window) by the
+good's change across the graph's window, last sample over first.
+
+**The shelf is a thin bar left of the good, and the row carries supply and demand (Ben,
+2026-12-10).** The Shelf column is column 0, left of the glyph and the name: a thin fill bar of the
+shelf (`inventory[r]`) against **one month of demand** (`demand[r]`), full at a month's cover or
+more. With no demand last month the bar is full while any stock is held and empty when none is.
+Hovering the bar gives the exact figure and the months of demand it covers; its heading draws no
+label, being narrower than one, and still presses to sort by the shelf. The width the figure gave
+up buys two columns, **Supply** and **Demand**: `supply[r]` and `demand[r]`, the market's flow of
+the good over the last month (a tick is a month), a zero dimmed. **Every figure reads to three
+significant figures, and 1000 and above abbreviate to three as well** (`1.23k`, `12.3k`, `1.23M`;
+`fmt::sig3`): Price, Body, v.Base, Supply and Demand. The row's hover card (the building card's good
+rows) mirrors the table's columns and prints the shelf figure beneath, since a card cannot be
+hovered. A press sorts a number high to low first, because the top of the list is the question;
 the next press flips it and the third takes the sort off, back to the roster order the table rests in
 (the toggle rule, on a control whose active state is the arrow). Ties keep roster order, so equal rows
 never swap. The headings stay frozen while the rows scroll, so a sort is one press from anywhere in

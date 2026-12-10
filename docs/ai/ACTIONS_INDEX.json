@@ -355,7 +355,7 @@
   ],
   [
    "ledger.market_goods_sort",
-   "Market Ledger, Goods view, the table headings (Good, Shelf, Price, v.Base, 2 yr)"
+   "Market Ledger, Goods view, the table headings (Shelf, Good, Price, v.Base, Supply, Demand, 2 yr; the Shelf heading is the unlabelled one over the thin bar in column 0)"
   ],
   [
    "ledger.nav_budget",

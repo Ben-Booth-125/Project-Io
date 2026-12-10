@@ -47,8 +47,9 @@ void draw_market_ledger(world& w,
 
 /// BL-1852 (SELECTION.md § The building element's layout): one good's row of the
 /// Goods table at @p market, drawn as a card - the building card's good rows show it
-/// on hover. Glyph, name, Shelf, Price, Body, v.Base and the 2 yr line, as the ledger
-/// draws them. Draws into the current window (a tooltip's).
+/// on hover. The Shelf bar, glyph, name, Price, Body, v.Base, Supply, Demand and the
+/// 2 yr line, as the ledger draws them, the shelf figure printed beneath (a card is not
+/// hoverable). Draws into the current window (a tooltip's).
 void draw_market_good_row_card(const world& w, entity_id market, resource_type good,
                                const market_plot_history* history);
 
@@ -77,6 +78,8 @@ struct goods_row_record
     float         body_avg    = 0.0f;  ///< Mean price across the body's markets.
     float         vs_base     = 0.0f;  ///< `price / base_price`, the drawn column.
     float         change      = 0.0f;  ///< Last sample over first across the graph's window, less 1: the 8 qtr sort key.
+    float         supply      = 0.0f;  ///< `market_component::supply[r]` as drawn: last month's flow.
+    float         demand      = 0.0f;  ///< `market_component::demand[r]` as drawn: last month's flow.
     int           samples     = 0;     ///< Points the row's graph plotted (<= 8).
     float         name_avail  = 0.0f;  ///< Px the name column actually offered.
     float         name_needed = 0.0f;  ///< Px the full name needed at this font.

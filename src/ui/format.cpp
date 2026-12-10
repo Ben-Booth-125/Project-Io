@@ -81,6 +81,59 @@ std::string abbreviate(double value)
     return buf;
 }
 
+namespace {
+
+/// @p m (0 < m) to three significant figures in plain decimal; @p m is assumed
+/// below 1000 before rounding. Returns false when rounding carries it to 1000.
+bool sig3_plain(double m, char* buf, std::size_t n)
+{
+    int decimals = 2 - static_cast<int>(std::floor(std::log10(m)));
+    if (decimals < 0)
+        decimals = 0;
+    if (decimals > 9)
+        decimals = 9;
+    // Rounding may carry across a power of ten (9.996 -> 10.00): one fewer decimal.
+    const double scale   = std::pow(10.0, decimals);
+    const double rounded = std::round(m * scale) / scale;
+    if (rounded >= 1000.0)
+        return false;
+    if (decimals > 0 && rounded >= std::pow(10.0, 3 - decimals))
+        --decimals;
+    std::snprintf(buf, n, "%.*f", decimals, m);
+    return true;
+}
+
+} // namespace
+
+std::string sig3(double value)
+{
+    char buf[32];
+    if (!std::isfinite(value))
+        return "-";
+    const double magnitude = std::fabs(value);
+    if (magnitude == 0.0)
+        return "0";
+    const char* sign_str = (value < 0.0) ? "-" : "";
+
+    if (magnitude < 1000.0 && sig3_plain(magnitude, buf, sizeof buf))
+        return std::string(sign_str) + buf;
+
+    // 1000 and above (or rounded up to it). `magnitude_suffixes` is held largest
+    // first, so walk it from the back (k, M, B, T): the first suffix whose mantissa
+    // stays below 1000 once rounded to three figures. That carries a rounding
+    // boundary up a suffix (999.96k -> 1.00M) without a special case.
+    for (std::size_t i = magnitude_suffixes.size(); i-- > 0;)
+    {
+        const magnitude_suffix& m = magnitude_suffixes[i];
+        if (sig3_plain(magnitude / m.divisor, buf, sizeof buf))
+            return std::string(sign_str) + buf + m.suffix;
+    }
+    // Past the largest suffix: whole units of it.
+    std::snprintf(buf, sizeof buf, "%.0f%s", magnitude / magnitude_suffixes[0].divisor,
+                  magnitude_suffixes[0].suffix);
+    return std::string(sign_str) + buf;
+}
+
 std::string credits(double amount)
 {
     return "Cr " + abbreviate(amount);

@@ -1923,7 +1923,48 @@ enum goods_sort_key : int
     goods_sort_body,
     goods_sort_vs_base,
     goods_sort_change,
+    goods_sort_supply, // last month's supply flow (Ben, 2026-12-10)
+    goods_sort_demand, // last month's demand flow
 };
+
+/// The Shelf bar's fill (Ben, 2026-12-10; ledgers/market.md § 2): the shelf against
+/// one month of demand, 0..1. With no demand a stocked shelf reads full and an empty
+/// one empty — there is no month to measure it against.
+float shelf_cover(float shelf, float demand)
+{
+    if (demand > 0.0f)
+        return std::clamp(shelf / demand, 0.0f, 1.0f);
+    return (shelf > 0.0f) ? 1.0f : 0.0f;
+}
+
+/// The Shelf column: a thin vertical fill bar, the exact figure and its basis on
+/// hover. The bar fills from the bottom, so a column of rows reads as a level.
+void draw_shelf_bar(float shelf, float demand, ImVec2 size)
+{
+    ImDrawList*  dl = ImGui::GetWindowDrawList();
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(size);
+    const ImVec2 p1{p0.x + size.x, p0.y + size.y};
+    dl->AddRectFilled(p0, p1, style::well_alt);
+    const float fill = shelf_cover(shelf, demand);
+    if (fill > 0.0f)
+        dl->AddRectFilled({p0.x, p1.y - size.y * fill}, p1, style::cyan);
+    dl->AddRect(p0, p1, style::rule);
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::BeginTooltip();
+        ImGui::PushFont(font_figure());
+        ImGui::Text("Shelf %.1f", static_cast<double>(shelf));
+        ImGui::PopFont();
+        if (demand > 0.0f)
+            ImGui::TextDisabled("%s months of demand, at %s a month. The bar is full at one month.",
+                                fmt::sig3(static_cast<double>(shelf / demand)).c_str(),
+                                fmt::sig3(static_cast<double>(demand)).c_str());
+        else
+            ImGui::TextDisabled("No demand here last month: the bar is full while any is held.");
+        ImGui::EndTooltip();
+    }
+}
 
 /// What the 2 yr column sorts by: the good's move across the window the graph
 /// draws, last sample over first. No window is no move.
@@ -2014,10 +2055,10 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
     // the row will not fit — measured, not assumed (see `market_goods_show_body`).
     // Both layouts are built so the pictures can decide.
     const bool show_body = s.market_goods_show_body;
-    const int  n_cols    = show_body ? 7 : 6;
+    const int  n_cols    = show_body ? 9 : 8;
 
-    // TIGHT CELLS, FROM THE FONT: at six columns the default padding is 48 px of a
-    // ~300 px table, which is the name column's whole width again.
+    // TIGHT CELLS, FROM THE FONT: at eight columns the default padding is 64 px of a
+    // ~300 px table, more than the name column's whole width again.
     const float em = ImGui::GetFontSize();
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {std::floor(em * 0.15f), ImGui::GetStyle().CellPadding.y});
     const bool goods_table_open = ImGui::BeginTable("##goods", n_cols, flags);
@@ -2035,11 +2076,15 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             float       body_avg = 0.0f;
             float       vs_base  = 0.0f;
             float       change   = 0.0f;
-            std::string shelf_text;
+            float       supply   = 0.0f; ///< `mc.supply[r]`, last month's flow.
+            float       demand   = 0.0f; ///< `mc.demand[r]`, last month's flow.
+            // Every figure to three significant figures, 1000 and above
+            // abbreviated (Ben, 2026-12-10; `fmt::sig3`).
+            std::string price_text, body_text, vbase_text, supply_text, demand_text;
         };
         std::vector<goods_row> rows;
         rows.reserve(resource_count);
-        float fig_shelf = 0.0f, fig_price = 0.0f, fig_body = 0.0f, fig_vbase = 0.0f;
+        float fig_price = 0.0f, fig_body = 0.0f, fig_vbase = 0.0f, fig_supply = 0.0f, fig_demand = 0.0f;
         ImGui::PushFont(font_figure()); // BL-1781: the figures are measured in the face they draw in
         for (std::size_t r = 0; r < resource_count; ++r)
         {
@@ -2050,18 +2095,21 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             row.shelf    = mc.inventory[r];
             row.body_avg = body_average_price(w, body, r);
             row.vs_base  = mc.price[r] / mc.base_price[r];
+            row.supply   = mc.supply[r];
+            row.demand   = mc.demand[r];
             if (hist_it != history.end())
                 row.change = goods_window_change(hist_it->second[r].price);
-            row.shelf_text = shelf_figure(row.shelf);
+            row.price_text  = fmt::sig3(static_cast<double>(mc.price[r]));
+            row.body_text   = fmt::sig3(static_cast<double>(row.body_avg));
+            row.vbase_text  = fmt::sig3(static_cast<double>(row.vs_base)) + "x";
+            row.supply_text = fmt::sig3(static_cast<double>(row.supply));
+            row.demand_text = fmt::sig3(static_cast<double>(row.demand));
 
-            char buf[32];
-            std::snprintf(buf, sizeof buf, "%.2f", static_cast<double>(mc.price[r]));
-            fig_price = std::max(fig_price, ImGui::CalcTextSize(buf).x);
-            std::snprintf(buf, sizeof buf, "%.2f", static_cast<double>(row.body_avg));
-            fig_body = std::max(fig_body, ImGui::CalcTextSize(buf).x);
-            std::snprintf(buf, sizeof buf, "%.2fx", static_cast<double>(row.vs_base));
-            fig_vbase = std::max(fig_vbase, ImGui::CalcTextSize(buf).x);
-            fig_shelf = std::max(fig_shelf, ImGui::CalcTextSize(row.shelf_text.c_str()).x);
+            fig_price  = std::max(fig_price, ImGui::CalcTextSize(row.price_text.c_str()).x);
+            fig_body   = std::max(fig_body, ImGui::CalcTextSize(row.body_text.c_str()).x);
+            fig_vbase  = std::max(fig_vbase, ImGui::CalcTextSize(row.vbase_text.c_str()).x);
+            fig_supply = std::max(fig_supply, ImGui::CalcTextSize(row.supply_text.c_str()).x);
+            fig_demand = std::max(fig_demand, ImGui::CalcTextSize(row.demand_text.c_str()).x);
             rows.push_back(std::move(row));
         }
         ImGui::PopFont();
@@ -2089,13 +2137,19 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
 
         constexpr ImGuiTableColumnFlags num =
             ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_PreferSortDescending;
+        // THE SHELF IS A THIN BAR LEFT OF THE GOOD (Ben, 2026-12-10): the shelf against
+        // one month of demand, the figure on hover. It draws no heading label - a
+        // label would be wider than the bar - but its heading still presses to sort.
+        const float bar_w = std::max(ui::px(4.0f), std::floor(em * 0.35f));
+        ImGui::TableSetupColumn("Shelf", num, bar_w, goods_sort_shelf);
         ImGui::TableSetupColumn("##g", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort, em);
         ImGui::TableSetupColumn("Good", ImGuiTableColumnFlags_WidthStretch, 1.0f, goods_sort_name);
-        ImGui::TableSetupColumn("Shelf", num, fixed("Shelf", goods_sort_shelf, fig_shelf), goods_sort_shelf);
         ImGui::TableSetupColumn("Price", num, fixed("Price", goods_sort_price, fig_price), goods_sort_price);
         if (show_body)
             ImGui::TableSetupColumn("Body", num, fixed("Body", goods_sort_body, fig_body), goods_sort_body);
         ImGui::TableSetupColumn("v.Base", num, fixed("v.Base", goods_sort_vs_base, fig_vbase), goods_sort_vs_base);
+        ImGui::TableSetupColumn("Supply", num, fixed("Supply", goods_sort_supply, fig_supply), goods_sort_supply);
+        ImGui::TableSetupColumn("Demand", num, fixed("Demand", goods_sort_demand, fig_demand), goods_sort_demand);
         ImGui::TableSetupColumn("2 yr", num, fixed("2 yr", goods_sort_change, em * 2.6f), goods_sort_change);
         ImGui::TableSetupScrollFreeze(0, 1);
 
@@ -2114,15 +2168,21 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             char id[24];
             std::snprintf(id, sizeof id, "##goods_hdr%d", ci);
             ImGui::TableHeader(id);
-            if (ci > 0) // the glyph column has no heading
+            // The Shelf bar (column 0) and the glyph (column 1) draw no label.
+            const bool labelled = (ci > 1);
+            if (labelled)
                 ImGui::GetWindowDrawList()->AddText(at, style::mute, chrome::caps(name).c_str());
+            else if (ci == 0 && ImGui::IsItemHovered())
+                ImGui::SetTooltip("Shelf: stock against one month of demand. Press to sort.");
             const ImVec2 rmin = ImGui::GetItemRectMin();
             const ImVec2 rmax = ImGui::GetItemRectMax();
             goods_header_record h;
             h.name = name;
             h.x    = (rmin.x + rmax.x) * 0.5f;
             h.y    = (rmin.y + rmax.y) * 0.5f;
-            h.need = head_w(name, (ImGui::TableGetColumnFlags(ci) & ImGuiTableColumnFlags_IsSorted) ? s.market_goods_sort_col : -1);
+            // An unlabelled heading needs nothing beside it.
+            h.need = (ci == 0) ? 0.0f
+                   : head_w(name, (ImGui::TableGetColumnFlags(ci) & ImGuiTableColumnFlags_IsSorted) ? s.market_goods_sort_col : -1);
             h.have = have;
             g_goods_headers.push_back(std::move(h));
         }
@@ -2151,6 +2211,8 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
                     case goods_sort_body:    return row.body_avg;
                     case goods_sort_vs_base: return row.vs_base;
                     case goods_sort_change:  return row.change;
+                    case goods_sort_supply:  return row.supply;
+                    case goods_sort_demand:  return row.demand;
                     default:                 return 0.0f;
                 }
             };
@@ -2192,9 +2254,15 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
                     s.market_ledger_aim_scroll = false;
                 }
             }
-            draw_item_glyph(static_cast<resource_type>(r), em);
+            // THE SHELF (ledgers/market.md § 2): what this market holds of the good,
+            // as a bar against one month of demand, the figure on hover.
+            draw_shelf_bar(row.shelf, row.demand,
+                           {ImGui::GetContentRegionAvail().x, std::max(em * 0.45f, row_h - em * 0.22f)});
 
             ImGui::TableSetColumnIndex(1);
+            draw_item_glyph(static_cast<resource_type>(r), em);
+
+            ImGui::TableSetColumnIndex(2);
             const float name_avail  = ImGui::GetContentRegionAvail().x;
             const float name_needed = ImGui::CalcTextSize(rp.name).x;
             // The name wears what the glyph wears, so the pair still match on the row.
@@ -2202,23 +2270,15 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             ui::fit_text(ui::text_box::table_cell, "market.goods.name", rp.name, name_avail);
             ImGui::PopStyleColor();
 
-            int col = 2;
-            ImGui::PushFont(font_figure()); // BL-1781: Shelf..v.Base are figure columns
-            // THE SHELF (ledgers/market.md § 2): what this market holds of the good. An
-            // empty shelf is dimmed, so the eye finds what is actually there to buy.
+            int col = 3;
+            ImGui::PushFont(font_figure()); // BL-1781: Price..Demand are figure columns
             ImGui::TableSetColumnIndex(col++);
-            if (row.shelf > 0.0f)
-                ImGui::TextUnformatted(row.shelf_text.c_str());
-            else
-                ImGui::TextDisabled("%s", row.shelf_text.c_str());
-
-            ImGui::TableSetColumnIndex(col++);
-            ImGui::Text("%.2f", static_cast<double>(mc.price[r]));
+            ImGui::TextUnformatted(row.price_text.c_str());
 
             if (show_body)
             {
                 ImGui::TableSetColumnIndex(col++);
-                ImGui::TextDisabled("%.2f", static_cast<double>(row.body_avg));
+                ImGui::TextDisabled("%s", row.body_text.c_str());
             }
 
             ImGui::TableSetColumnIndex(col++);
@@ -2228,8 +2288,20 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
                 (row.vs_base > 1.005f) ? IM_COL32(90, 200, 140, 255) :
                 (row.vs_base < 0.995f) ? IM_COL32(225, 120, 110, 255) :
                                          IM_COL32(150, 158, 178, 255);
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(vb_col),
-                               "%.2fx", static_cast<double>(row.vs_base));
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(vb_col), "%s", row.vbase_text.c_str());
+
+            // SUPPLY AND DEMAND (Ben, 2026-12-10): last month's flow through this
+            // market. A zero is dimmed, so the eye finds what actually moves.
+            ImGui::TableSetColumnIndex(col++);
+            if (row.supply > 0.0f)
+                ImGui::TextUnformatted(row.supply_text.c_str());
+            else
+                ImGui::TextDisabled("%s", row.supply_text.c_str());
+            ImGui::TableSetColumnIndex(col++);
+            if (row.demand > 0.0f)
+                ImGui::TextUnformatted(row.demand_text.c_str());
+            else
+                ImGui::TextDisabled("%s", row.demand_text.c_str());
             ImGui::PopFont();
 
             ImGui::TableSetColumnIndex(col);
@@ -2256,6 +2328,8 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             rec.body_avg    = row.body_avg;
             rec.vs_base     = row.vs_base;
             rec.change      = row.change;
+            rec.supply      = row.supply;
+            rec.demand      = row.demand;
             rec.samples     = samples;
             rec.name_avail  = name_avail;
             rec.name_needed = name_needed;
@@ -2266,7 +2340,7 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
         if (rows.empty())
         {
             ImGui::TableNextRow();
-            ImGui::TableSetColumnIndex(1);
+            ImGui::TableSetColumnIndex(2);
             ImGui::TextDisabled("No tradeable goods at this market.");
         }
         ImGui::EndTable();
@@ -2289,13 +2363,16 @@ void draw_market_good_row_card(const world& w, entity_id market, resource_type g
     const float em      = ImGui::GetFontSize();
     const float vs_base = mc.price[r] / mc.base_price[r];
     ImGui::TextUnformatted(market_city_name(w, market).c_str());
-    if (!ImGui::BeginTable("##good_row_card", 7, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings))
+    // The Goods table's columns, in its order (ledgers/market.md § 2): the Shelf bar,
+    // glyph, Good, Price, Body, v.Base, Supply, Demand, 2 yr.
+    constexpr int k_card_cols = 9;
+    if (!ImGui::BeginTable("##good_row_card", k_card_cols, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings))
         return;
-    for (const char* h : {"", "Good", "Shelf", "Price", "Body", "v.Base", "2 yr"})
+    for (const char* h : {"", "", "Good", "Price", "Body", "v.Base", "Supply", "Demand", "2 yr"})
         ImGui::TableSetupColumn(h);
     ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
     ImGui::PushFont(font_label());
-    for (int ci = 1; ci < 7; ++ci)
+    for (int ci = 2; ci < k_card_cols; ++ci)
     {
         ImGui::TableSetColumnIndex(ci);
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(style::mute), "%s",
@@ -2304,27 +2381,32 @@ void draw_market_good_row_card(const world& w, entity_id market, resource_type g
     ImGui::PopFont();
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-    draw_item_glyph(good, em);
+    draw_shelf_bar(mc.inventory[r], mc.demand[r], {std::max(ui::px(4.0f), std::floor(em * 0.35f)), em});
     ImGui::TableSetColumnIndex(1);
+    draw_item_glyph(good, em);
+    ImGui::TableSetColumnIndex(2);
     const resource_presentation& rp = presentation_of(good);
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::readable_on_chrome(rp.colour)), "%s", rp.name);
     ImGui::PushFont(font_figure());
-    ImGui::TableSetColumnIndex(2);
-    if (mc.inventory[r] > 0.0f)
-        ImGui::TextUnformatted(shelf_figure(mc.inventory[r]).c_str());
-    else
-        ImGui::TextDisabled("%s", shelf_figure(mc.inventory[r]).c_str());
     ImGui::TableSetColumnIndex(3);
-    ImGui::Text("%.2f", static_cast<double>(mc.price[r]));
+    ImGui::TextUnformatted(fmt::sig3(static_cast<double>(mc.price[r])).c_str());
     ImGui::TableSetColumnIndex(4);
-    ImGui::TextDisabled("%.2f", static_cast<double>(body_average_price(w, mc.body, r)));
+    ImGui::TextDisabled("%s", fmt::sig3(static_cast<double>(body_average_price(w, mc.body, r))).c_str());
     ImGui::TableSetColumnIndex(5);
     const ImU32 vb_col = (vs_base > 1.005f) ? IM_COL32(90, 200, 140, 255)
                        : (vs_base < 0.995f) ? IM_COL32(225, 120, 110, 255)
                                             : IM_COL32(150, 158, 178, 255);
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(vb_col), "%.2fx", static_cast<double>(vs_base));
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(vb_col), "%sx", fmt::sig3(static_cast<double>(vs_base)).c_str());
+    for (const float flow : {mc.supply[r], mc.demand[r]})
+    {
+        ImGui::TableNextColumn();
+        if (flow > 0.0f)
+            ImGui::TextUnformatted(fmt::sig3(static_cast<double>(flow)).c_str());
+        else
+            ImGui::TextDisabled("%s", fmt::sig3(static_cast<double>(flow)).c_str());
+    }
     ImGui::PopFont();
-    ImGui::TableSetColumnIndex(6);
+    ImGui::TableSetColumnIndex(8);
     const std::vector<float>* ser = nullptr;
     if (history != nullptr)
         if (const auto hit = history->find(market); hit != history->end())
@@ -2339,6 +2421,12 @@ void draw_market_good_row_card(const world& w, entity_id market, resource_type g
     else
         ImGui::TextDisabled("-");
     ImGui::EndTable();
+    // A card is not hoverable, so the Shelf bar's figure and basis are printed here.
+    if (mc.demand[r] > 0.0f)
+        ImGui::TextDisabled("Shelf %s, %s months of demand.", shelf_figure(mc.inventory[r]).c_str(),
+                            fmt::sig3(static_cast<double>(mc.inventory[r] / mc.demand[r])).c_str());
+    else
+        ImGui::TextDisabled("Shelf %s, no demand last month.", shelf_figure(mc.inventory[r]).c_str());
 }
 
 void open_market_ledger_at_good(ui_state& s, entity_id market, resource_type good)

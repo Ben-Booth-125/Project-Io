@@ -64,6 +64,13 @@ for _, r in ipairs(rows) do
     if r.world_shelf and math.abs(r.shelf - r.world_shelf) > 1e-4 then
         bad_price = bad_price + 1
     end
+    -- Supply and Demand (BL-1860) are the market's last-month flows of the good.
+    if r.world_supply and math.abs(r.supply - r.world_supply) > 1e-4 then
+        bad_price = bad_price + 1
+    end
+    if r.world_demand and math.abs(r.demand - r.world_demand) > 1e-4 then
+        bad_price = bad_price + 1
+    end
     -- `price vs base` is price/base_price and nothing else.
     if r.base_price > 0.0 then
         local want = r.price / r.base_price
@@ -78,7 +85,7 @@ for _, r in ipairs(rows) do
 end
 
 verify.expect(bad_price == 0,
-    "every drawn shelf/price/base matches market_component (" .. bad_price .. " mismatched)")
+    "every drawn shelf/price/base/supply/demand matches market_component (" .. bad_price .. " mismatched)")
 verify.expect(bad_vs == 0,
     "vs-base column is price/base_price (" .. bad_vs .. " wrong, worst err " ..
     string.format("%.6f", worst_vs) .. ")")
@@ -174,6 +181,21 @@ end
 local roster_names = {}
 for i, r in ipairs(verify.goods_table()) do roster_names[i] = r.name end
 
+-- The column order (BL-1860; ledgers/market.md § 2): the Shelf bar sits left of
+-- the glyph and the name, and Supply and Demand sit beside the prices.
+do
+    local hs = verify.goods_headers()
+    local names = {}
+    for i, h in ipairs(hs) do names[i] = h.name end
+    local got = table.concat(names, " | ")
+    print("MEASURED goods headings: " .. got)
+    verify.expect(names[1] == "Shelf" and names[2] == "##g" and names[3] == "Good",
+        "the Shelf bar is column 0, left of the glyph and the name (" .. got .. ")")
+    local has = {}
+    for _, n in ipairs(names) do has[n] = true end
+    verify.expect(has["Supply"] and has["Demand"], "the Supply and Demand columns drew (" .. got .. ")")
+end
+
 for _, h in ipairs(verify.goods_headers()) do
     print(string.format("MEASURED heading '%s': needs %.1f px, has %.1f px", h.name, h.need, h.have))
     if h.name ~= "##g" and h.name ~= "Good" then
@@ -182,7 +204,8 @@ for _, h in ipairs(verify.goods_headers()) do
     end
 end
 
-for _, c in ipairs({ {"Shelf", "shelf"}, {"Price", "price"}, {"v.Base", "vs_base"}, {"2 yr", "change"} }) do
+for _, c in ipairs({ {"Shelf", "shelf"}, {"Price", "price"}, {"v.Base", "vs_base"},
+                          {"Supply", "supply"}, {"Demand", "demand"}, {"2 yr", "change"} }) do
     press_heading(c[1])
     verify.expect(verify.goods_sort().desc, c[1] .. ": the first press sorts high to low")
     local bad = in_order(c[2], true)

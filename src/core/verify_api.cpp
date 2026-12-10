@@ -5804,6 +5804,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             row["base_price"]  = r.base_price;
             row["body_avg"]    = r.body_avg;
             row["vs_base"]     = r.vs_base;
+            row["supply"]      = r.supply;  // BL-1860: last month's flow, as drawn
+            row["demand"]      = r.demand;
             row["samples"]     = r.samples;
             // The name column's fit, measured at the live font — the figure the
             // "does body_average_price survive" call is decided on.
@@ -5816,6 +5818,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 row["world_shelf"] = mit->second.inventory[ri];
                 row["world_price"] = mit->second.price[ri];
                 row["world_base"]  = mit->second.base_price[ri];
+                row["world_supply"] = mit->second.supply[ri];
+                row["world_demand"] = mit->second.demand[ri];
             }
             out[i++] = row;
         }
