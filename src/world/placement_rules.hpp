@@ -194,9 +194,8 @@ resource_type richest_extractable(const tile_component& tc, bool& any);
 ///
 /// @param w     World (read-only) — the neighbour across @p side.
 /// @param tile  One end of the crossing.
-/// @param side  Hex side 0-5 (0=E, 1=NE, 2=NW, 3=W, 4=SW, 5=SE). A side no cost walk can
-///              cross is refused (`road_side_is_crossable`; Ben, 2026-10-17), and so is a
-///              crossing with WATER AT BOTH ENDS — a crossing the player lays must touch
+/// @param side  Hex side 0-5 (0=E, 1=NE, 2=NW, 3=W, 4=SW, 5=SE). Every side may carry a
+///              road (Ben, 2026-12-10, BL-1862); a crossing with WATER AT BOTH ENDS is refused — a crossing the player lays must touch
 ///              land at one end (Ben, 2026-10-17; LOGISTICS.md § 4). Generation is not
 ///              gated by this: `lay_road_edge` stays permissive and its routes already
 ///              refuse open sea, so the two differ only in mid-strait.

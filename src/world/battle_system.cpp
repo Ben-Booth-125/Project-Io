@@ -185,8 +185,9 @@ void move_morale(world& w, const std::vector<entity_id>& units, int delta)
 }
 
 /// Where a retreating unit goes: ONE TILE AWAY FROM THE ENEMY (MILITARY.md § Land —
-/// the unit's stats). Among the neighbours a march can step to — the four sides a
-/// cost walk crosses (`road_side_is_crossable`), never all six — land only and never
+/// the unit's stats). Among the neighbours a march can step to — the four cardinal sides
+/// a cost walk crosses (`hex_side_is_cardinal`), and a road diagonal where a road crosses
+/// it (BL-1862) — land only and never
 /// a tile ANOTHER NATION'S units stand on, whatever its stance (one nation per tile,
 /// Ben 2026-10-27), preferring ground outside the battle's province, then the
 /// unit's own nation's ground; ties to the lowest tile id.
@@ -213,8 +214,8 @@ entity_id retreat_tile(world& w, const unit_component& u, uint32_t province,
     int       best_tie  = 0;
     for (int side = 0; side < 6; ++side)
     {
-        if (!road_side_is_crossable(side, row))
-            continue;
+        if (!hex_side_is_cardinal(side, row) && road_tier_on_side(here->second, side) == 0)
+            continue; // a cost walk's steps: the cardinal four, a diagonal only on a road (BL-1862)
         const entity_id n = road_edge_neighbour(w, u.position, side);
         if (n == null_entity || foreign_tiles.count(n) != 0)
             continue;

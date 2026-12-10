@@ -64,17 +64,18 @@
 class recipe_registry;
 
 /// THE STEP TABLE of one body, priced exactly as the catchment's (market_clearing.cpp
-/// `attraction_field`): each cell's price into each cardinal neighbour (negative where
-/// the catchment skips the step), the neighbour, and whether the step crosses a ROADED
+/// `attraction_field`): each cell's price into each cardinal neighbour and, slots 4-5,
+/// each ROAD DIAGONAL (BL-1862; priced only where a road crosses it) - negative where
+/// the catchment skips the step - the neighbour, and whether the step crosses a ROADED
 /// edge; plus the body's ROAD CELLS (ascending cell; a road tile is one with any road
 /// side) and each cell's index among them (-1 off the road). A function of the tiles and
 /// the roads only, so it is cached per body on the catchment generation.
 struct centre_step_table
 {
     int gw = 0, gh = 0;
-    std::vector<std::array<float, 4>>        price;
-    std::vector<std::array<int, 4>>          to;
-    std::vector<std::array<std::uint8_t, 4>> roaded;
+    std::vector<std::array<float, 6>>        price;
+    std::vector<std::array<int, 6>>          to;
+    std::vector<std::array<std::uint8_t, 6>> roaded;
     std::vector<int> road_cells; ///< ascending cell
     std::vector<int> road_index; ///< cell -> index in road_cells, or -1
 };

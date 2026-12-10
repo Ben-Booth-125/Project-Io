@@ -491,7 +491,7 @@ int main()
         const int row = g.w.tiles.at(T2).grid_y;
         for (int s = 0; s < 6; ++s)
             if (const entity_id n = road_edge_neighbour(g.w, T2, s); n != null_entity && n != g.at(4, 4)
-                && road_side_is_crossable(s, row))
+                && hex_side_is_cardinal(s, row))
                 g.w.tiles.at(n).substrate = terrain_substrate::ocean;
         invalidate_logistics_caches(g.w);
         const entity_id atk2 = add_unit(g, g.A, g.at(4, 4));
@@ -546,7 +546,7 @@ int main()
         const int row = f.w.tiles.at(S).grid_y;
         std::vector<entity_id> crossable;
         for (int s = 0; s < 6; ++s)
-            if (road_side_is_crossable(s, row))
+            if (hex_side_is_cardinal(s, row))
                 if (const entity_id n = road_edge_neighbour(f.w, S, s); n != null_entity)
                     crossable.push_back(n);
         std::sort(crossable.begin(), crossable.end());
@@ -585,7 +585,7 @@ int main()
         entity_id first = null_entity;
         std::vector<entity_id> held2;
         for (int s = 0; s < 6; ++s)
-            if (road_side_is_crossable(s, g.w.tiles.at(S2).grid_y))
+            if (hex_side_is_cardinal(s, g.w.tiles.at(S2).grid_y))
                 if (const entity_id n = road_edge_neighbour(g.w, S2, s); n != null_entity)
                     held2.push_back(n);
         std::sort(held2.begin(), held2.end());
@@ -864,7 +864,7 @@ int main()
         // B's own ground beside T: the step-off prefers it over a lower-id neutral tile.
         std::vector<entity_id> cross;
         for (int sd = 0; sd < 6; ++sd)
-            if (road_side_is_crossable(sd, f.w.tiles.at(T).grid_y))
+            if (hex_side_is_cardinal(sd, f.w.tiles.at(T).grid_y))
                 if (const entity_id n = road_edge_neighbour(f.w, T, sd); n != null_entity)
                     cross.push_back(n);
         std::sort(cross.begin(), cross.end());
@@ -876,7 +876,7 @@ int main()
         const entity_id S = f.at(15, 4);
         std::vector<entity_id> s_cross;
         for (int sd = 0; sd < 6; ++sd)
-            if (road_side_is_crossable(sd, f.w.tiles.at(S).grid_y))
+            if (hex_side_is_cardinal(sd, f.w.tiles.at(S).grid_y))
                 if (const entity_id n = road_edge_neighbour(f.w, S, sd); n != null_entity)
                     s_cross.push_back(n);
         std::sort(s_cross.begin(), s_cross.end());

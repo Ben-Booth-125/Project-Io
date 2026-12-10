@@ -112,7 +112,7 @@ bool running_level(const world& w, const building_component& b)
 }
 
 /// The road tiles one depot level on @p from covers (lp_bill.hpp `lp_depot_cover_tiles`):
-/// its own tile when it is a road tile, then breadth first along roaded 4-cardinal edges,
+/// its own tile when it is a road tile, then breadth first along roaded edges (any of the six),
 /// each tile once, each layer ascending.
 std::vector<entity_id> depot_cover_tiles(world& w, entity_id from)
 {
@@ -139,12 +139,16 @@ std::vector<entity_id> depot_cover_tiles(world& w, entity_id from)
         for (const entity_id t : layer)
         {
             const tile_component& tc = w.tiles.at(t);
-            for (int k = 0; k < 4; ++k)
+            // The cardinal four, then the row's two road diagonals (BL-1862): only a
+            // roaded edge is a step, so every side a road may cross is walked.
+            for (int k = 0; k < 6; ++k)
             {
-                const int nr = tc.grid_y + k_card[k][1];
+                const int dc = k < 4 ? k_card[k][0] : road_diagonal_dc(tc.grid_y);
+                const int dr = k < 4 ? k_card[k][1] : road_diagonal_dr(k - 4);
+                const int nr = tc.grid_y + dr;
                 if (nr < 0 || nr >= gh)
                     continue;
-                const int nc = ((tc.grid_x + k_card[k][0]) % gw + gw) % gw;
+                const int nc = ((tc.grid_x + dc) % gw + gw) % gw;
                 const std::size_t ni = static_cast<std::size_t>(nr) * static_cast<std::size_t>(gw)
                                      + static_cast<std::size_t>(nc);
                 if (ni >= grid.size())
@@ -154,7 +158,7 @@ std::vector<entity_id> depot_cover_tiles(world& w, entity_id from)
                     continue;
                 // ALONG THE ROAD: only a roaded edge is a step (the side read off the tile
                 // being left, as every cardinal road walk prices it).
-                const int side = hex_side_for_offset(k_card[k][0], k_card[k][1], (tc.grid_y & 1) != 0);
+                const int side = hex_side_for_offset(dc, dr, (tc.grid_y & 1) != 0);
                 if (side < 0 || road_tier_on_side(tc, side) == 0)
                     continue;
                 if (std::find(seen.begin(), seen.end(), nt) != seen.end())

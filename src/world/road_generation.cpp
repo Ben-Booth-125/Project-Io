@@ -528,7 +528,7 @@ bool stamp_edge(world& w, entity_id body, entity_id ta, entity_id tb, std::uint8
     if (snapper != nullptr && snapper->usable() && !g_road_probe_fresh_floods && !g_road_probe_no_snap)
         snapper->snap(g_last_laid, level);
     // BL-1340 — THE RASTER LAYS EDGES, NOT TILES (LOGISTICS.md § 4). The route is a run
-    // of 4-cardinal neighbours, so each consecutive pair names one crossing: the edge
+    // of hex neighbours, so each consecutive pair names one crossing: the edge
     // between them takes the max of what stands and @p level, both halves written
     // together (`lay_road_edge`). A single-tile route lays nothing — a road to nowhere
     // cannot be expressed. WATER NO LONGER ENDS THE RUN (Ben, 2026-10-17): the crossings
@@ -800,8 +800,8 @@ void generate_roads(world& w, entity_id body, generation_progress* progress,
         float best_cost = 0.0f;
         for (int s = 0; s < 6; ++s)
         {
-            // Only a side a walk can cross (Ben, 2026-10-17): a street on one of the two
-            // diagonals would be billed and crossed by nothing.
+            // Every side may carry a road (Ben, 2026-12-10, BL-1862): the cheapest of the
+            // six land neighbours takes the street.
             if (!road_side_is_crossable(s, it->second.grid_y))
                 continue;
             const entity_id nb = road_edge_neighbour(w, node.tile, s);
@@ -2116,6 +2116,19 @@ struct own_ground_view
         out[2] = y + 1 < gh ? (y + 1) * gw + x : -1;
         out[3] = y * gw + (x + gw - 1) % gw;
     }
+    // The four above, then the row's two ROAD DIAGONALS (BL-1862): the steps a walk
+    // ALONG roads takes, since every side may carry one. -1 off the grid.
+    void road_neighbours(int c, int out[6]) const
+    {
+        neighbours(c, out);
+        const int x = c % gw, y = c / gw;
+        const int dx = road_diagonal_dc(y);
+        for (int k = 0; k < 2; ++k)
+        {
+            const int yy = y + road_diagonal_dr(k);
+            out[4 + k] = (yy < 0 || yy >= gh) ? -1 : yy * gw + ((x + dx) % gw + gw) % gw;
+        }
+    }
     const tile_component* at(int c) const
     {
         if (c < 0 || static_cast<std::size_t>(c) >= ncell) return nullptr;
@@ -2148,11 +2161,11 @@ struct own_ground_view
         {
             const int c = q[head];
             const tile_component& tc = w.tiles.at(grid[static_cast<std::size_t>(c)]);
-            int nb[4];
-            neighbours(c, nb);
+            int nb[6];
+            road_neighbours(c, nb);
             for (const int v : nb)
             {
-                if (h.count(v) != 0 || !(own_dry(v, nation) || wet(v))) continue;
+                if (v < 0 || h.count(v) != 0 || !(own_dry(v, nation) || wet(v))) continue;
                 const int side = road_side_between(w, grid[static_cast<std::size_t>(c)],
                                                    grid[static_cast<std::size_t>(v)]);
                 if (side < 0 || road_tier_on_side(tc, side) == 0) continue;

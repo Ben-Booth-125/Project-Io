@@ -100,6 +100,25 @@ inline bool has_routes(const bake_source& s)
 
 constexpr int k_card[4][2] = { { +1, 0 }, { -1, 0 }, { 0, +1 }, { 0, -1 } };
 
+// A ROAD's links number six (BL-1862, Ben 2026-12-10: every side may carry a road): the
+// four above, then 4 = the row's north ROAD DIAGONAL and 5 = its south one
+// (`road_diagonal_side`) — the two hexes a column step does not reach, which lean the
+// opposite way to S/N. A lane keeps the four.
+constexpr int k_road_links = 6;
+
+/// The unwrapped grid offset of link @p n (0..5) from a tile on row @p r.
+inline void link_off(int r, int n, int& dc, int& dr)
+{
+    if (n < 4)
+    {
+        dc = k_card[n][0];
+        dr = k_card[n][1];
+        return;
+    }
+    dc = road_diagonal_dc(r);
+    dr = road_diagonal_dr(n - 4);
+}
+
 inline void link_mid(int r, int n, double& mx, double& my)
 {
     const double sx = (r & 1) ? -kSqrt3 * 0.25 : kSqrt3 * 0.25;
@@ -108,8 +127,17 @@ inline void link_mid(int r, int n, double& mx, double& my)
         case 0:  mx =  kSqrt3 * 0.5; my =  0.0;  break;
         case 1:  mx = -kSqrt3 * 0.5; my =  0.0;  break;
         case 2:  mx = sx;            my =  0.75; break;
+        case 4:  mx = -sx;           my = -0.75; break; // the north road diagonal
+        case 5:  mx = -sx;           my =  0.75; break; // the south road diagonal
         default: mx = sx;            my = -0.75; break;
     }
+}
+
+/// A tile's six road link bits (0-3 cardinal, 4-5 the road diagonals) out of its packed
+/// `route_links` word (bits 0-3, and 8-9 for the diagonals).
+inline std::uint8_t road_links6(std::uint16_t packed)
+{
+    return static_cast<std::uint8_t>((packed & 0x0Fu) | (((packed >> 8) & 0x3u) << 4));
 }
 
 inline bool on_net(const std::vector<std::uint8_t>& lv, const bake_source& s, int c, int r)
@@ -134,15 +162,19 @@ std::uint8_t road_links_of(const bake_source& s, int c, int r)
     const std::uint16_t mask = i < s.road_sides.size() ? s.road_sides[i] : 0;
     const bool self_rail = i < s.road.size() && s.road[i] == k_route_rail;
     std::uint8_t bits = 0;
-    for (int n = 0; n < 4; ++n)
+    for (int n = 0; n < k_road_links; ++n)
     {
-        const int nc = c + k_card[n][0], nr = r + k_card[n][1];
+        int dc = 0, dr = 0;
+        link_off(r, n, dc, dr);
+        const int nc = c + dc, nr = r + dr;
         if (!on_net(s.road, s, nc, nr))
             continue;
         const int cw = ((nc % s.gw) + s.gw) % s.gw;
         const std::size_t ni = static_cast<std::size_t>(nr) * s.gw + cw;
-        const bool rail = self_rail || (ni < s.road.size() && s.road[ni] == k_route_rail);
-        const int side = hex_side_for_offset(k_card[n][0], k_card[n][1], (r & 1) != 0);
+        // Rail keeps its four-way neighbour rule (a tile field, BL-1255); a diagonal link
+        // is drawn only across a ROAD edge (BL-1862).
+        const bool rail = n < 4 && (self_rail || (ni < s.road.size() && s.road[ni] == k_route_rail));
+        const int side = hex_side_for_offset(dc, dr, (r & 1) != 0);
         const std::uint8_t tier = (side >= 0)
             ? static_cast<std::uint8_t>((mask >> (2 * side)) & 0x3u) : 0;
         if (!rail && tier == 0)
@@ -618,13 +650,16 @@ void tile_pieces(const bake_source& s, std::size_t i, std::uint8_t links, std::u
     const bool deck = !lane && i < s.cls.size()
                    && s.cls[i] == static_cast<std::uint8_t>(bake_source::tile_class::water);
     const int r = static_cast<int>(i) / s.gw, c = static_cast<int>(i) % s.gw;
-    double mx[4], my[4];
-    route_end xc[4]; // the crossings, heading OUT across their edges
-    std::uint8_t xt[4]; // BL-1390: and the TIER laid across each of them
+    double mx[k_road_links], my[k_road_links];
+    route_end xc[k_road_links]; // the crossings, heading OUT across their edges
+    std::uint8_t xt[k_road_links]; // BL-1390: and the TIER laid across each of them
     int deg = 0;
-    for (int n = 0; n < 4; ++n)
+    // A road's six links (BL-1862: 4-5 the road diagonals); a lane passes only bits 0-3.
+    for (int n = 0; n < k_road_links; ++n)
         if (links & (1u << n))
         {
+            int ldc = 0, ldr = 0;
+            link_off(r, n, ldc, ldr);
             link_mid(r, n, mx[deg], my[deg]);
             // THIS EDGE'S OWN TIER (BL-1390). A rail tile and a sea lane are TILE fields
             // and keep the passed tier; a road reads its own side of the mask, so a tile
@@ -632,7 +667,7 @@ void tile_pieces(const bake_source& s, std::size_t i, std::uint8_t links, std::u
             xt[deg] = tier;
             if (!lane && tier != k_route_rail && i < s.road_sides.size())
             {
-                const int side = hex_side_for_offset(k_card[n][0], k_card[n][1], (r & 1) != 0);
+                const int side = hex_side_for_offset(ldc, ldr, (r & 1) != 0);
                 const std::uint8_t et = (side >= 0)
                     ? static_cast<std::uint8_t>((s.road_sides[i] >> (2 * side)) & 0x3u) : 0;
                 if (et != 0)
@@ -641,7 +676,7 @@ void tile_pieces(const bake_source& s, std::size_t i, std::uint8_t links, std::u
             int net = lane ? 2 : 0;
             if (!lane && tier == k_route_rail)
             {
-                const int nc = c + k_card[n][0], nr = r + k_card[n][1];
+                const int nc = c + ldc, nr = r + ldr;
                 if (nr >= 0 && nr < s.gh
                     && s.road[static_cast<std::size_t>(nr) * s.gw + ((nc % s.gw) + s.gw) % s.gw] == k_route_rail)
                     net = 1;
@@ -675,7 +710,7 @@ void tile_pieces(const bake_source& s, std::size_t i, std::uint8_t links, std::u
     const double keep = roaded ? plan->radius + hw + tier_out(tier) + 0.02 : 0.0;
     const double kx = roaded ? plan->kx : 0.0, ky = roaded ? plan->ky : 0.0;
 
-    bool   used[4] = { false, false, false, false };
+    bool   used[k_road_links] = { false, false, false, false, false, false };
     double hubx = 0.0, huby = 0.0;
     bool   have_curve = false;
     for (int left = deg; left >= 2; left -= 2)
@@ -928,11 +963,16 @@ void route_crossing(int gw, int c, int r, int n, int net, double& x, double& y, 
     // the same column one row up is the S link's far tile (k_card), so both
     // tiles name one edge, and the wrapped column names it on both sides of
     // the cylinder seam.
+    // A ROAD DIAGONAL (BL-1862) is keyed on its NORTH tile too: link 4 (north) names
+    // the far tile, link 5 (south) this one — the north tile's south diagonal is exactly
+    // the south tile's north one, since the lean flips with the row — on an axis of its
+    // own, so it never shares a hash with the same tile's S link.
     int kc = c, kr = r;
     double sgn = 1.0;
     if (n == 1) { kc = c - 1; sgn = -1.0; }
     else if (n == 3) { kr = r - 1; sgn = -1.0; }
-    const int axis = n >= 2 ? 1 : 0;
+    else if (n == 4) { kc = c + road_diagonal_dc(r); kr = r - 1; sgn = -1.0; }
+    const int axis = n >= 4 ? 2 : n >= 2 ? 1 : 0;
     const int kw = gw > 0 ? ((kc % gw) + gw) % gw : 0;
     // Along the edge: the key tile's outward normal turned a quarter, so both
     // tiles measure the offset in one direction.
@@ -963,13 +1003,13 @@ road_plan tile_road_plan(const bake_source& s, std::size_t i)
     const tile_installation& ti = s.inst.list[static_cast<std::size_t>(li)];
     if (ti.n_stacks == 0 || ti.settlement.subject != stamp_subject::none)
         return pl;
-    const std::uint8_t links = s.route_links[i] & 0x0Fu;
+    const std::uint8_t links = road_links6(s.route_links[i]); // BL-1862: six road links
     if (!links)
         return pl;
     const int r = static_cast<int>(i) / s.gw;
-    double ang[4];
+    double ang[k_road_links];
     int deg = 0;
-    for (int k = 0; k < 4; ++k)
+    for (int k = 0; k < k_road_links; ++k)
         if (links & (1u << k))
         {
             // The link's direction (its edge's midpoint), not its crossing
@@ -1034,11 +1074,17 @@ void rederive_routes(bake_source& s)
     for (std::size_t i = 0; i < n; ++i)
     {
         const int r = static_cast<int>(i) / s.gw, c = static_cast<int>(i) % s.gw;
-        std::uint8_t bits = 0;
+        std::uint16_t bits = 0;
         if (s.road[i])
-            bits |= road_links_of(s, c, r); // BL-1340: the edges, not the neighbours
+        {
+            // BL-1340: the edges, not the neighbours. Six links (BL-1862): the cardinal
+            // four in bits 0-3, the two road diagonals packed into bits 8-9.
+            const std::uint8_t rl = road_links_of(s, c, r);
+            bits |= static_cast<std::uint16_t>(rl & 0x0Fu);
+            bits |= static_cast<std::uint16_t>(((rl >> 4) & 0x3u) << 8);
+        }
         if (s.lane[i])
-            bits |= static_cast<std::uint8_t>(links_of(s.lane, s, c, r, true) << 4);
+            bits |= static_cast<std::uint16_t>(links_of(s.lane, s, c, r, true) << 4);
         s.route_links[i] = bits;
     }
     for (std::size_t i = 0; i < n; ++i)
@@ -1047,10 +1093,10 @@ void rederive_routes(bake_source& s)
         if (s.road[i])
         {
             const road_plan pl = tile_road_plan(s, i);
-            tile_pieces(s, i, s.route_links[i] & 0x0Fu, s.road[i], &pl, s.route_pieces);
+            tile_pieces(s, i, road_links6(s.route_links[i]), s.road[i], &pl, s.route_pieces);
         }
         if (s.lane[i])
-            tile_pieces(s, i, static_cast<std::uint8_t>(s.route_links[i] >> 4),
+            tile_pieces(s, i, static_cast<std::uint8_t>((s.route_links[i] >> 4) & 0x0Fu),
                         static_cast<std::uint8_t>(0x80u | s.lane[i]), nullptr, s.route_pieces);
         s.route_count[i] = static_cast<std::uint8_t>(
             std::min<std::size_t>(255, s.route_pieces.size() - static_cast<std::size_t>(s.route_first[i])));

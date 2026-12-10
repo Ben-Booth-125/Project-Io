@@ -12,13 +12,13 @@ std::vector<road_target> road_crossing_targets(const world& w, entity_id tile,
     std::vector<road_target> out;
     if (w.tiles.find(tile) == w.tiles.end())
         return out;
-    out.reserve(4); // at most four sides a cardinal walk can cross
+    out.reserve(6); // every side may carry a road (BL-1862)
     for (int s = 0; s < 6; ++s)
     {
-        // ONE QUESTION, ASKED OF THE RULES. `can_place_road` refuses a side no
-        // cost walk can cross, a side with no neighbour, a span with water at both
+        // ONE QUESTION, ASKED OF THE RULES. `can_place_road` refuses
+        // a side with no neighbour, a span with water at both
         // ends, a crossing already at or above this tier, a tile carrying no road to
-        // build out of (BL-1348) and ground another nation holds (BL-1357) — six
+        // build out of (BL-1348) and ground another nation holds (BL-1357) — five
         // conditions this file deliberately does not restate.
         if (!placement_rules::can_place_road(w, tile, s, tier, actor))
             continue;
@@ -54,7 +54,7 @@ placement_rules::placement_reason road_crossing_refusal(const world& w, entity_i
             case reason::foreign_ground:    foreign  = true; any_side = true; break;
             case reason::no_road_to_extend: no_road  = true; any_side = true; break;
             case reason::already_road:      already  = true; any_side = true; break;
-            default: break; // ocean: an uncrossable side or no neighbour that way
+            default: break; // ocean: no neighbour that way, or water at both ends
         }
     }
     if (foreign)  return reason::foreign_ground;

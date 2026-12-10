@@ -19,18 +19,25 @@ namespace {
 
 constexpr float k_inf = std::numeric_limits<float>::infinity();
 
-/// A cell's 4-cardinal neighbour in direction @p d, column wrapped and row clamped - the
-/// catchment's own walk and direction order. -1 off the grid.
+/// Steps per cell: the four cardinal, then the two road diagonals (BL-1862).
+constexpr int k_steps = 6;
+
+/// A cell's neighbour in direction @p d, column wrapped and row clamped - the catchment's
+/// own walk and direction order: 0-3 the cardinal four, 4-5 the cell row's two ROAD
+/// DIAGONALS (`road_diagonal_side`; the caller prices one only across a road). -1 off
+/// the grid.
 int cell_step(int gw, int gh, int cell, int d, int& out_dc, int& out_dr)
 {
     static const int k_card[4][2] = {{+1, 0}, {-1, 0}, {0, +1}, {0, -1}};
     const int r = cell / gw, cx = cell % gw;
-    const int nr = r + k_card[d][1];
+    const int dc = d < 4 ? k_card[d][0] : road_diagonal_dc(r);
+    const int dr = d < 4 ? k_card[d][1] : road_diagonal_dr(d - 4);
+    const int nr = r + dr;
     if (nr < 0 || nr >= gh)
         return -1;
-    const int nc = ((cx + k_card[d][0]) % gw + gw) % gw;
-    out_dc = k_card[d][0];
-    out_dr = k_card[d][1];
+    const int nc = ((cx + dc) % gw + gw) % gw;
+    out_dc = dc;
+    out_dr = dr;
     return nr * gw + nc;
 }
 
@@ -40,9 +47,9 @@ centre_step_table build_steps(const world& w, const std::vector<entity_id>& rast
     centre_step_table t;
     t.gw = gw;
     t.gh = gh;
-    t.price.assign(n, std::array<float, 4>{-1.0f, -1.0f, -1.0f, -1.0f});
-    t.to.assign(n, std::array<int, 4>{-1, -1, -1, -1});
-    t.roaded.assign(n, std::array<std::uint8_t, 4>{0, 0, 0, 0});
+    t.price.assign(n, std::array<float, 6>{-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f});
+    t.to.assign(n, std::array<int, 6>{-1, -1, -1, -1, -1, -1});
+    t.roaded.assign(n, std::array<std::uint8_t, 6>{0, 0, 0, 0, 0, 0});
     t.road_index.assign(n, -1);
     for (std::size_t cell = 0; cell < n && cell < raster.size(); ++cell)
     {
@@ -58,7 +65,7 @@ centre_step_table build_steps(const world& w, const std::vector<entity_id>& rast
             t.road_index[cell] = static_cast<int>(t.road_cells.size());
             t.road_cells.push_back(static_cast<int>(cell)); // ascending: the walk is in cell order
         }
-        for (int k = 0; k < 4; ++k)
+        for (int k = 0; k < k_steps; ++k)
         {
             int dc = 0, dr = 0;
             const int nb = cell_step(gw, gh, static_cast<int>(cell), k, dc, dr);
@@ -72,6 +79,8 @@ centre_step_table build_steps(const world& w, const std::vector<entity_id>& rast
                 continue;
             const int side = hex_side_for_offset(dc, dr, (from.grid_y & 1) != 0);
             const bool road = side >= 0 && road_tier_on_side(from, side) != 0;
+            if (k >= 4 && !road)
+                continue; // a road diagonal is a step only across a road (BL-1862)
             const float step = road ? edge_traversal_cost(from, tit->second, side, /*read_river=*/false)
                                     : k_offroad_leg_per_tile * tile_traversal_cost(tit->second);
             if (!(step > 0.0f))
@@ -118,7 +127,7 @@ void flood(const std::vector<entity_id>& raster, const centre_step_table& st,
         const std::size_t ci = static_cast<std::size_t>(cell);
         if (d > cost[ci])
             continue;
-        for (int k = 0; k < 4; ++k)
+        for (int k = 0; k < k_steps; ++k)
         {
             const float step = st.price[ci][static_cast<std::size_t>(k)];
             if (!(step > 0.0f))
@@ -229,7 +238,7 @@ void flood_level(const std::vector<entity_id>& raster, const centre_step_table& 
         const int ri = st.road_index[ci];
         if (d > cost[static_cast<std::size_t>(ri)])
             continue;
-        for (std::size_t k = 0; k < 4; ++k)
+        for (std::size_t k = 0; k < static_cast<std::size_t>(k_steps); ++k)
         {
             if (!st.roaded[ci][k])
                 continue;
@@ -257,7 +266,7 @@ void flood_level(const std::vector<entity_id>& raster, const centre_step_table& 
 float step_price(const centre_step_table& st, int from, int to)
 {
     const std::size_t fi = static_cast<std::size_t>(from);
-    for (std::size_t k = 0; k < 4; ++k)
+    for (std::size_t k = 0; k < static_cast<std::size_t>(k_steps); ++k)
         if (st.to[fi][k] == to && st.price[fi][k] > 0.0f)
             return st.price[fi][k];
     return 0.0f;

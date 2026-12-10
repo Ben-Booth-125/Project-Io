@@ -129,7 +129,7 @@ placement_result can_place_road(const tile_component& tc, std::uint8_t tier)
     for (int s = 0; s < 6 && !upgradable; ++s)
     {
         const std::uint8_t t = road_tier_on_side(tc, s);
-        upgradable = road_side_is_crossable(s, tc.grid_y) && t > 0 && t < tier;
+        upgradable = t > 0 && t < tier; // every side may carry a road (BL-1862)
     }
     return upgradable ? placement_result{placement_reason::ok}
                       : placement_result{placement_reason::already_road};
@@ -143,11 +143,10 @@ placement_result can_place_road(const world& w, entity_id tile, int side, std::u
         return placement_reason::ocean; // no tile: nothing to lay a road from
     if (side < 0 || side > 5 || tier == 0 || tier > 3)
         return placement_reason::ocean;
-    // ONLY A SIDE A WALK CAN CROSS (Ben, 2026-10-17; LOGISTICS.md § 4): the two diagonals
-    // the 4-cardinal walks skip are refused — a road there would be bought, counted and
-    // billed and crossed by nothing, "not a road but a receipt".
-    if (!road_side_is_crossable(side, tit->second.grid_y))
-        return placement_reason::ocean;
+    // EVERY SIDE MAY CARRY A ROAD (Ben, 2026-12-10, BL-1862; LOGISTICS.md § 4): the
+    // four-sides rule of 2026-10-17 is overturned — every walk that reads road edges steps
+    // a road diagonal — so a land side is no longer refused here (it used to be, as
+    // "ocean", which was never its reason).
     // A ROAD TO NOWHERE CANNOT BE EXPRESSED (LOGISTICS.md § 4): a side with no neighbour
     // is not a crossing. WATER AT EITHER END IS FINE (Ben, 2026-10-17: "Roads can go over
     // water with bridges no problem") — a run of such edges IS the bridge, and the cost
@@ -211,8 +210,8 @@ int auto_road_side(const world& w, entity_id tile, std::uint8_t tier, entity_id 
     // this press would raise, ties to the lower side index. Only a tile with no crossing
     // at all takes a NEW one, and then the cheapest neighbour. Without this an auto press
     // bought a fresh edge on a fresh side every time — one tile paid for up to eighteen
-    // times, nothing joined. `can_place_road` refuses a side no walk can cross (Ben,
-    // 2026-10-17), so only the four the row parity reaches are ever offered.
+    // times, nothing joined. Every one of the six sides may be offered (Ben, 2026-12-10,
+    // BL-1862), in side order.
     const auto tit = w.tiles.find(tile);
     if (tit == w.tiles.end())
         return -1;

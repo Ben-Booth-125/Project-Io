@@ -794,7 +794,7 @@ int main()
             const unit_component& u = f.w.units.at(f.ua);
             const entity_id to = u.order.dest;
             const int side = road_side_between(f.w, start, to);
-            check(side >= 0 && road_side_is_crossable(side, f.w.tiles.at(start).grid_y),
+            check(side >= 0 && hex_side_is_cardinal(side, f.w.tiles.at(start).grid_y),
                   "B18b ...exactly one tile, across a side a march can cross");
             check(!unit_in_battle(f.w, f.ua), "B18c ...and it is out of the fight");
             check(morale_after < 1000, "B18d retreating cost it morale (R4)");
@@ -841,7 +841,7 @@ int main()
         entity_id mine = null_entity;
         for (int side = 0; side < 6 && mine == null_entity; ++side)
             if (const entity_id n = road_edge_neighbour(f.w, start, side);
-                n != null_entity && n != f.tile && road_side_is_crossable(side, f.w.tiles.at(start).grid_y))
+                n != null_entity && n != f.tile && hex_side_is_cardinal(side, f.w.tiles.at(start).grid_y))
                 mine = n;
         f.w.set_tile_nation(mine, f.att);
         entity_id to = null_entity;
@@ -1351,7 +1351,7 @@ int main()
         const auto away_from = [](fixture& f, entity_id from, entity_id not_this) {
             for (int side = 0; side < 6; ++side)
                 if (const entity_id n = road_edge_neighbour(f.w, from, side);
-                    n != null_entity && n != not_this && road_side_is_crossable(side, f.w.tiles.at(from).grid_y))
+                    n != null_entity && n != not_this && hex_side_is_cardinal(side, f.w.tiles.at(from).grid_y))
                     return n;
             return null_entity;
         };
@@ -1425,7 +1425,7 @@ int main()
             entity_id mine = null_entity, open = null_entity;
             for (int side = 0; side < 6; ++side)
                 if (const entity_id n = road_edge_neighbour(f.w, f.tile, side);
-                    n != null_entity && n != start && road_side_is_crossable(side, f.w.tiles.at(f.tile).grid_y))
+                    n != null_entity && n != start && hex_side_is_cardinal(side, f.w.tiles.at(f.tile).grid_y))
                 {
                     if (mine == null_entity) mine = n;
                     else if (open == null_entity) open = n;

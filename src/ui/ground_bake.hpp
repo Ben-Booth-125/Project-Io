@@ -334,7 +334,10 @@ struct bake_source
     /// they cross). `road` above stays the tile's own tier: the weight the run draws at.
     std::vector<std::uint8_t> lane;          ///< Sea-lane tier per tile: revealed water only.
     std::vector<std::uint16_t> road_sides;   ///< see above (declared after `road`'s doc)
-    std::vector<std::uint8_t> route_links;   ///< Bits 0-3: road links E, W, S, N; bits 4-7: lane links (rungs skipped).
+    /// Bits 0-3: road links E, W, S, N; bits 4-7: lane links (rungs skipped); bits 8-9:
+    /// road links across the row's two ROAD DIAGONALS, north then south (BL-1862: every
+    /// side may carry a road; `road_diagonal_side`).
+    std::vector<std::uint16_t> route_links;
     std::vector<std::uint8_t> near_route;    ///< Bit 0: a road on this tile or a neighbour; bit 1: a lane (the pass's cull).
     std::vector<std::int32_t> route_first;   ///< Per tile: its first piece in route_pieces.
     std::vector<std::uint8_t> route_count;   ///< Per tile: its piece count.
