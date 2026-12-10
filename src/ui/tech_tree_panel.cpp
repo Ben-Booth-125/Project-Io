@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <imgui_internal.h> // ImRect: the rim labels' clearing
 #include <vector>
 
@@ -111,11 +112,12 @@ const char* slot_of(const char* id)
 }
 
 /// Whether the store holds the sibling slot @p slot in the same branch as @p id.
-bool has_slot(const char* id, const char* slot)
+template <class FindNode>
+bool has_slot(const char* id, const char* slot, FindNode find_node)
 {
     std::string s(id, static_cast<std::size_t>(slot_of(id) - id));
     s += slot;
-    return dg::find_node(s) >= 0;
+    return find_node(s) >= 0;
 }
 
 /// Mean of angles in degrees, on the circle.
@@ -135,21 +137,31 @@ float rel_angle(float ang, float ref)
     return d;
 }
 
-std::array<node_place, dg::node_count> compute_layout()
+/// The ring layout of one age's tree (RESEARCH.md § The shape of an age's tree: every
+/// age's tree shares one grammar, so both draw on one ring). @p angle_of gives a
+/// branch's axis in degrees; @p spread scales every angular offset off that axis (a
+/// cluster's minors, a pair, the two arms) - 1 for the Digitisation ring's ten narrow
+/// wedges, wider where a tree has fewer branches and each wedge more room. Radii, the
+/// arm depths, quests and joints are the same rules whatever the tree.
+template <class Node, std::size_t N, class IndexOf, class AngleOf, class FindNode>
+std::array<node_place, N> compute_ring_layout(const std::array<Node, N>& nodes, int branch_count,
+                                              float spread, IndexOf index_of, AngleOf angle_of,
+                                              FindNode find_node)
 {
-    std::array<node_place, dg::node_count> L{};
-    std::array<bool, dg::node_count> placed{};
+    constexpr int count = static_cast<int>(N);
+    std::array<node_place, N> L{};
+    std::array<bool, N> placed{};
 
     // Branch nodes and masteries first; quests and joints read their positions.
-    for (int i = 0; i < dg::node_count; ++i)
+    for (int i = 0; i < count; ++i)
     {
-        const dg::node& n = dg::nodes[static_cast<std::size_t>(i)];
+        const Node& n = nodes[static_cast<std::size_t>(i)];
         if (n.is_joint || n.is_quest)
             continue;
-        const int b = branch_index(n.branch);
+        const int b = index_of(n.branch);
         if (b < 0)
             continue;
-        const float a = branch_angle(b);
+        const float a = angle_of(b);
         const char* slot = slot_of(n.id);
         node_place p;
         const char c0 = slot[0];
@@ -164,14 +176,14 @@ std::array<node_place, dg::node_count> compute_layout()
             if (minor)
             {
                 const char other[3] = {c0, c1 == '1' ? '2' : '1', '\0'};
-                const float d = has_slot(n.id, other) ? (c1 == '1' ? -6.0f : 6.0f) : 0.0f;
-                p = {a + d, 102.0f};
+                const float d = has_slot(n.id, other, find_node) ? (c1 == '1' ? -6.0f : 6.0f) : 0.0f;
+                p = {a + d * spread, 102.0f};
             }
             else
             {
                 // The cluster's major, or one side of a pick-one pair ('a' / 'b').
                 const float d = c1 == 'a' ? -6.0f : (c1 == 'b' ? 6.0f : 0.0f);
-                p = {a + d, 134.0f};
+                p = {a + d * spread, 134.0f};
             }
         }
         else
@@ -184,18 +196,18 @@ std::array<node_place, dg::node_count> compute_layout()
     // depth 0; every other arm node is one past its deepest requirement, and takes its
     // first requirement's arm. Requirements may sit later in the store (the kit nodes are
     // appended), so relax until nothing moves.
-    std::array<int, dg::node_count> depth{}, side{};
+    std::array<int, N> depth{}, side{};
     depth.fill(-1);
     const auto arm_node = [&](int i) {
-        const dg::node& n = dg::nodes[static_cast<std::size_t>(i)];
+        const Node& n = nodes[static_cast<std::size_t>(i)];
         return !n.is_joint && !n.is_quest && !placed[static_cast<std::size_t>(i)]
-            && branch_index(n.branch) >= 0;
+            && index_of(n.branch) >= 0;
     };
-    for (int i = 0; i < dg::node_count; ++i)
+    for (int i = 0; i < count; ++i)
     {
         if (!arm_node(i))
             continue;
-        const char* slot = slot_of(dg::nodes[static_cast<std::size_t>(i)].id);
+        const char* slot = slot_of(nodes[static_cast<std::size_t>(i)].id);
         if (slot[0] == 'T' && (slot[1] == '3' || slot[1] == '5'))
         {
             depth[static_cast<std::size_t>(i)] = 0;
@@ -205,9 +217,9 @@ std::array<node_place, dg::node_count> compute_layout()
     for (bool moved = true; moved;)
     {
         moved = false;
-        for (int i = 0; i < dg::node_count; ++i)
+        for (int i = 0; i < count; ++i)
         {
-            const dg::node& n = dg::nodes[static_cast<std::size_t>(i)];
+            const Node& n = nodes[static_cast<std::size_t>(i)];
             if (!arm_node(i) || depth[static_cast<std::size_t>(i)] >= 0 || n.group_count == 0)
                 continue;
             int d = -1, s = 0;
@@ -233,31 +245,31 @@ std::array<node_place, dg::node_count> compute_layout()
         }
     }
     // Each (branch, arm)'s deepest step, so its steps divide 164 -> 264.
-    std::array<int, dg::branch_count * 2> deepest{};
-    for (int i = 0; i < dg::node_count; ++i)
+    std::vector<int> deepest(static_cast<std::size_t>(branch_count) * 2, 0);
+    for (int i = 0; i < count; ++i)
         if (depth[static_cast<std::size_t>(i)] >= 0)
         {
-            const int k = branch_index(dg::nodes[static_cast<std::size_t>(i)].branch) * 2
+            const int k = index_of(nodes[static_cast<std::size_t>(i)].branch) * 2
                         + (side[static_cast<std::size_t>(i)] > 0 ? 1 : 0);
             deepest[static_cast<std::size_t>(k)] = std::max(deepest[static_cast<std::size_t>(k)],
                                                             depth[static_cast<std::size_t>(i)]);
         }
-    for (int i = 0; i < dg::node_count; ++i)
+    for (int i = 0; i < count; ++i)
     {
         const int dep = depth[static_cast<std::size_t>(i)];
         if (dep < 0)
             continue;
-        const dg::node& n = dg::nodes[static_cast<std::size_t>(i)];
-        const int b = branch_index(n.branch);
+        const Node& n = nodes[static_cast<std::size_t>(i)];
+        const int b = index_of(n.branch);
         const int s = side[static_cast<std::size_t>(i)];
         const int top = std::max(1, deepest[static_cast<std::size_t>(b * 2 + (s > 0 ? 1 : 0))]);
-        const float arm = branch_angle(b) + (s > 0 ? 9.0f : -9.0f);
+        const float arm = angle_of(b) + (s > 0 ? 9.0f : -9.0f) * spread;
         const char* slot = slot_of(n.id);
         float d = 0.0f;
         if (slot[0] != 'T' && (slot[1] == '1' || slot[1] == '2'))
         {
             const char other[3] = {slot[0], slot[1] == '1' ? '2' : '1', '\0'};
-            d = has_slot(n.id, other) ? (slot[1] == '1' ? -5.0f : 5.0f) : 0.0f;
+            d = has_slot(n.id, other, find_node) ? (slot[1] == '1' ? -5.0f : 5.0f) : 0.0f;
         }
         else if (slot[1] == 'a' || slot[1] == 'b')
             d = slot[1] == 'a' ? -6.0f : 6.0f;
@@ -270,21 +282,21 @@ std::array<node_place, dg::node_count> compute_layout()
             (side[static_cast<std::size_t>(m)] > 0 ? needs_plus : needs_minus) = true;
         }
         if (needs_minus && needs_plus)
-            L[static_cast<std::size_t>(i)] = {branch_angle(b), 174.0f};
+            L[static_cast<std::size_t>(i)] = {angle_of(b), 174.0f};
         else
-            L[static_cast<std::size_t>(i)] = {arm + d, 164.0f + 100.0f * static_cast<float>(dep) / static_cast<float>(top)};
+            L[static_cast<std::size_t>(i)] = {arm + d * spread, 164.0f + 100.0f * static_cast<float>(dep) / static_cast<float>(top)};
         placed[static_cast<std::size_t>(i)] = true;
     }
 
     // Quests: beside their major, on the side away from the branch's axis (an
     // A-cluster quest to the + side), clear of a pair's outer member.
-    for (int i = 0; i < dg::node_count; ++i)
+    for (int i = 0; i < count; ++i)
     {
-        const dg::node& n = dg::nodes[static_cast<std::size_t>(i)];
+        const Node& n = nodes[static_cast<std::size_t>(i)];
         if (!n.is_quest || n.group_count == 0)
             continue;
-        const int b = branch_index(n.branch);
-        const float a = b >= 0 ? branch_angle(b) : 0.0f;
+        const int b = index_of(n.branch);
+        const float a = b >= 0 ? angle_of(b) : 0.0f;
         float lo = 1e9f, hi = -1e9f, r = 0.0f;
         int members = 0;
         for (const std::int16_t m : n.groups[0])
@@ -310,9 +322,9 @@ std::array<node_place, dg::node_count> compute_layout()
     }
 
     // Joints: on the boundary between the two arms they join.
-    for (int i = 0; i < dg::node_count; ++i)
+    for (int i = 0; i < count; ++i)
     {
-        const dg::node& n = dg::nodes[static_cast<std::size_t>(i)];
+        const Node& n = nodes[static_cast<std::size_t>(i)];
         if (!n.is_joint || n.group_count < 2)
             continue;
         const int m0 = n.groups[0][0];
@@ -325,6 +337,12 @@ std::array<node_place, dg::node_count> compute_layout()
         placed[static_cast<std::size_t>(i)] = true;
     }
     return L;
+}
+
+std::array<node_place, dg::node_count> compute_layout()
+{
+    return compute_ring_layout(dg::nodes, dg::branch_count, 1.0f, branch_index, branch_angle,
+                               [](std::string_view id) { return dg::find_node(id); });
 }
 
 const std::array<node_place, dg::node_count>& layout()
@@ -1483,26 +1501,16 @@ void draw_tech_tree_menu(const world& w, const research_params& p, ui_state& s)
 
 namespace {
 
-/// The Digitisation ring (BL-1276). Returns the hovered node (an `io::dg`
-/// index), or -1.
-int draw_dg_ring(const world& w, ui_state& s, ImDrawList* dl, const foldout_rect& canvas,
-                 bool canvas_hovered)
+/// The wheel zoom and right/middle drag pan both trees share: the wheel zooms about
+/// the cursor (the point under it stays fixed), a right or middle drag pans.
+void canvas_camera(ui_state& s, ImVec2 mid, bool canvas_hovered)
 {
     const ImGuiIO& io = ImGui::GetIO();
-    // --- camera: wheel zooms about the cursor, right/middle drag pans
-    // The ring fits the canvas BELOW the caption band (the mode line and the
-    // press message, two lines at the top-left): centred in what is left, so
-    // the top rim's branch label never runs into the caption.
-    const float caption_h = 10.0f + 2.0f * ImGui::GetTextLineHeightWithSpacing();
-    const float ring_h    = std::max(1.0f, canvas.h - caption_h);
-    const ImVec2 mid{canvas.x + canvas.w * 0.5f, canvas.y + caption_h + ring_h * 0.5f};
-    const float fit = std::max(0.2f, (std::min(canvas.w, ring_h) * 0.5f - 8.0f) / kFitRadius);
     if (canvas_hovered && io.MouseWheel != 0.0f)
     {
         const float old_zoom = s.tech_tree_zoom;
         s.tech_tree_zoom = std::clamp(s.tech_tree_zoom * (io.MouseWheel > 0.0f ? 1.15f : 1.0f / 1.15f),
                                       0.6f, 4.0f);
-        // Keep the point under the cursor fixed.
         const ImVec2 c{mid.x + s.tech_tree_pan_x, mid.y + s.tech_tree_pan_y};
         const float f = s.tech_tree_zoom / old_zoom;
         s.tech_tree_pan_x += (io.MousePos.x - c.x) * (1.0f - f);
@@ -1514,18 +1522,65 @@ int draw_dg_ring(const world& w, ui_state& s, ImDrawList* dl, const foldout_rect
         s.tech_tree_pan_x += io.MouseDelta.x;
         s.tech_tree_pan_y += io.MouseDelta.y;
     }
-    const float k = fit * s.tech_tree_zoom;               // base unit -> px
-    const ImVec2 centre{mid.x + s.tech_tree_pan_x, mid.y + s.tech_tree_pan_y};
-    // A raw polar point (base units), and the RING's point: the layout's radii
-    // pushed out by a hub so each tree's name fits inside its own sector,
-    // between its root travel nodes, without the three meeting at the centre
-    // (Ben, 2026-10-10). The rim stays where it was; the inner rings compress.
-    const auto raw = [&](float ang, float r) {
+}
+
+/// Where a ring sits on the canvas this frame: either age's tree is drawn on the one
+/// ring (Ben, 2026-12-10), so both read their points through this.
+struct ring_frame
+{
+    ImVec2 centre{};
+    float  k = 1.0f; ///< Base unit -> px.
+
+    /// A raw polar point (base units).
+    ImVec2 raw(float ang, float r) const
+    {
         return ImVec2{centre.x + std::cos(ang * kDeg) * r * k, centre.y + std::sin(ang * kDeg) * r * k};
-    };
-    const auto at = [&](float ang, float r) {
+    }
+    /// The RING's point: the layout's radii pushed out by a hub so each tree's name
+    /// fits inside its own sector, between its root travel nodes, without the three
+    /// meeting at the centre (Ben, 2026-10-10). The rim stays; the inner rings compress.
+    ImVec2 at(float ang, float r) const
+    {
         return raw(ang, kHubRadius + r * (kRimRadius - kHubRadius) / kRimRadius);
-    };
+    }
+};
+
+/// The camera, then the frame. The ring fits the canvas BELOW the caption band (the
+/// mode line and the press message, two lines at the top-left): centred in what is
+/// left, so the top rim's branch label never runs into the caption.
+ring_frame ring_frame_of(ui_state& s, const foldout_rect& canvas, bool canvas_hovered)
+{
+    const float caption_h = 10.0f + 2.0f * ImGui::GetTextLineHeightWithSpacing();
+    const float ring_h    = std::max(1.0f, canvas.h - caption_h);
+    const ImVec2 mid{canvas.x + canvas.w * 0.5f, canvas.y + caption_h + ring_h * 0.5f};
+    const float fit = std::max(0.2f, (std::min(canvas.w, ring_h) * 0.5f - 8.0f) / kFitRadius);
+    canvas_camera(s, mid, canvas_hovered);
+    ring_frame f;
+    f.k      = fit * s.tech_tree_zoom;
+    f.centre = {mid.x + s.tech_tree_pan_x, mid.y + s.tech_tree_pan_y};
+    return f;
+}
+
+/// The terraced basin (STYLE.md § 6): one flat plate per cost ring, outermost first,
+/// each a step lighter; the plate edges are the edges between the rings, so every node
+/// ring sits on its own plate.
+void draw_ring_basin(ImDrawList* dl, const ring_frame& f)
+{
+    const float plate_r[4] = {kRimRadius + 22.0f, kRingEdge[2], kRingEdge[1], kRingEdge[0]};
+    for (int i = 0; i < 4; ++i)
+        terrace_disc(dl, f.centre, f.at(0.0f, plate_r[i]).x - f.centre.x, terrace_fill(i, 4));
+}
+
+/// The Digitisation ring (BL-1276). Returns the hovered node (an `io::dg`
+/// index), or -1.
+int draw_dg_ring(const world& w, ui_state& s, ImDrawList* dl, const foldout_rect& canvas,
+                 bool canvas_hovered)
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    const ring_frame frame = ring_frame_of(s, canvas, canvas_hovered);
+    const float k = frame.k;
+    const auto raw = [&](float ang, float r) { return frame.raw(ang, r); };
+    const auto at  = [&](float ang, float r) { return frame.at(ang, r); };
 
     const nation_view v = view_of(w);
     const bool can_plan = v.nation != null_entity;
@@ -1534,14 +1589,7 @@ int draw_dg_ring(const world& w, ui_state& s, ImDrawList* dl, const foldout_rect
 
     dl->PushClipRect({canvas.x, canvas.y}, {canvas.x + canvas.w, canvas.y + canvas.h}, true);
 
-    // --- the terraced basin (STYLE.md § 6): one flat plate per cost ring, outermost
-    // first, each a step lighter; the plate edges are the edges between the rings,
-    // so every node ring sits on its own plate.
-    {
-        const float plate_r[4] = {kRimRadius + 22.0f, kRingEdge[2], kRingEdge[1], kRingEdge[0]};
-        for (int i = 0; i < 4; ++i)
-            terrace_disc(dl, centre, at(0.0f, plate_r[i]).x - centre.x, terrace_fill(i, 4));
-    }
+    draw_ring_basin(dl, frame);
     // Sector dividers between the three trees.
     for (int t = 0; t < 3; ++t)
     {
@@ -1738,26 +1786,20 @@ int draw_dg_ring(const world& w, ui_state& s, ImDrawList* dl, const foldout_rect
 // branch by the Digitisation quests and opened by the gate into space
 // (RESEARCH.md § Quests key the next age; ERAS.md § Era 1 -> Era 2 gate).
 // ---------------------------------------------------------------------------
-// Three branches, one per tree, so it is laid as three COLUMNS rather than a
-// ring: each branch flows top to bottom by depth (one row per step past its
-// root), a cluster's minors either side of the step above them, the two arms
-// after the first major 1.8 units either side, a node needing two groups
-// between them, and a quest one step beside its requirement. Base units: a row
-// is 1, a column kEsColumn. A pure function of the store, computed once.
+// Every age's tree draws on the one ring (Ben, 2026-12-10; RESEARCH.md § The shape of an
+// age's tree): this tree's three branches - one per tree - are three wedges round the
+// centre, In-Situ Propellant at the top, depth running outward by the Digitisation
+// ring's own rules through the same compute_ring_layout (travel, the first cluster,
+// its major, the two arms by depth, the mastery on the rim, a quest beside its
+// requirement). A wedge here is 120 degrees where a Digitisation branch has 34, so
+// every offset off a branch's axis is kEsSpread times wider. A pure function of the
+// store, computed once.
 
 namespace es = io::es;
 
-constexpr float kEsColumn   = 8.0f;  ///< Column spacing, base units.
-constexpr float kEsArm      = 1.8f;  ///< An arm's offset from its parent.
-constexpr float kEsMinor    = 0.7f;  ///< A cluster minor's offset from its parent.
-constexpr float kEsQuest    = 1.3f;  ///< A quest's offset beside its requirement.
-constexpr float kEsHeadRows = 2.2f;  ///< Rows above the roots the branch headers take.
-
-struct es_place
-{
-    float x = 0.0f; ///< Across, base units, 0 = the middle column's axis.
-    float y = 0.0f; ///< Down, rows.
-};
+constexpr float kEsBranchStep  = 360.0f / static_cast<float>(es::branch_count); ///< One wedge per branch.
+constexpr float kEsSpread      = 2.5f;   ///< Angular offsets off a branch's axis, x the Digitisation ring's.
+constexpr float kEsLabelRadius = 352.0f; ///< The branch header (name, then key): two lines inside the fit.
 
 int es_branch_index(const char* key)
 {
@@ -1767,110 +1809,18 @@ int es_branch_index(const char* key)
     return -1;
 }
 
-std::array<es_place, es::node_count> compute_es_layout()
+/// Branch @p b's axis: In-Situ Propellant at the top (-90), clockwise on screen.
+float es_branch_angle(int b)
 {
-    std::array<es_place, es::node_count> L{};
-    std::array<int, es::node_count> depth{};
-    depth.fill(-1);
-    for (bool moved = true; moved;)
-    {
-        moved = false;
-        for (int i = 0; i < es::node_count; ++i)
-        {
-            if (depth[static_cast<std::size_t>(i)] >= 0)
-                continue;
-            const es::node& n = es::nodes[static_cast<std::size_t>(i)];
-            int  d     = -1;
-            bool ready = true;
-            for (int g = 0; g < n.group_count && ready; ++g)
-            {
-                const int m = n.groups[static_cast<std::size_t>(g)][0];
-                if (m < 0)
-                    continue;
-                if (depth[static_cast<std::size_t>(m)] < 0)
-                    ready = false;
-                else
-                    d = std::max(d, depth[static_cast<std::size_t>(m)]);
-            }
-            if (!ready)
-                continue;
-            depth[static_cast<std::size_t>(i)] = d + 1; // a root: -1 + 1 = 0
-            moved = true;
-        }
-    }
-    int max_depth = 0;
-    for (const int d : depth)
-        max_depth = std::max(max_depth, d);
-
-    // Shallow first, so every requirement is placed before what needs it.
-    for (int d = 0; d <= max_depth; ++d)
-        for (int i = 0; i < es::node_count; ++i)
-        {
-            if (depth[static_cast<std::size_t>(i)] != d)
-                continue;
-            const es::node& n = es::nodes[static_cast<std::size_t>(i)];
-            const float axis = static_cast<float>(std::max(0, es_branch_index(n.branch)) - 1) * kEsColumn;
-            es_place pl{axis, static_cast<float>(d)};
-            const int r0 = n.group_count > 0 ? n.groups[0][0] : -1;
-            if (n.group_count == 0 || r0 < 0)
-                pl.x = axis;
-            else if (n.is_quest)
-            {
-                // Beside its requirement, on the side AWAY from that node's label
-                // (a left-arm major's label runs left, every other's right).
-                const float rx = L[static_cast<std::size_t>(r0)].x;
-                pl = {rx + (rx < axis - 0.1f ? kEsQuest : -kEsQuest), L[static_cast<std::size_t>(r0)].y};
-            }
-            else if (n.group_count >= 2)
-            {
-                float x = 0.0f;
-                int   k = 0;
-                for (int g = 0; g < n.group_count; ++g)
-                    if (const int m = n.groups[static_cast<std::size_t>(g)][0]; m >= 0)
-                    {
-                        x += L[static_cast<std::size_t>(m)].x;
-                        ++k;
-                    }
-                pl.x = k > 0 ? x / static_cast<float>(k) : axis;
-            }
-            else
-            {
-                // Siblings: the non-quest single-group nodes on the same parent,
-                // in store order, spread either side of it.
-                int idx = 0, count = 0;
-                for (int j = 0; j < es::node_count; ++j)
-                {
-                    const es::node& o = es::nodes[static_cast<std::size_t>(j)];
-                    if (o.is_quest || o.group_count != 1 || o.groups[0][0] != r0)
-                        continue;
-                    if (j == i)
-                        idx = count;
-                    ++count;
-                }
-                const float spread = n.t == es::tier::minor ? kEsMinor : kEsArm;
-                const float off = count > 1
-                                      ? (static_cast<float>(idx) - 0.5f * static_cast<float>(count - 1)) * 2.0f * spread
-                                            / static_cast<float>(count - 1)
-                                      : 0.0f;
-                pl.x = L[static_cast<std::size_t>(r0)].x + off;
-            }
-            L[static_cast<std::size_t>(i)] = pl;
-        }
-    return L;
+    return -90.0f + static_cast<float>(b) * kEsBranchStep;
 }
 
-const std::array<es_place, es::node_count>& es_layout()
+const std::array<node_place, es::node_count>& es_layout()
 {
-    static const std::array<es_place, es::node_count> L = compute_es_layout();
+    static const std::array<node_place, es::node_count> L = compute_ring_layout(
+        es::nodes, es::branch_count, kEsSpread, es_branch_index, es_branch_angle,
+        [](std::string_view id) { return es::find_node(id); });
     return L;
-}
-
-float es_rows()
-{
-    float r = 0.0f;
-    for (const es_place& p : es_layout())
-        r = std::max(r, p.y);
-    return r + 1.0f;
 }
 
 const es::node& es_at(int i) { return es::nodes[static_cast<std::size_t>(i)]; }
@@ -2146,100 +2096,34 @@ void es_press_node(const world& w, const research_params& p, ui_state& s, const 
                                       : ".");
 }
 
-/// The wheel zoom and right/middle drag pan both trees share.
-void canvas_camera(ui_state& s, ImVec2 mid, bool canvas_hovered)
-{
-    const ImGuiIO& io = ImGui::GetIO();
-    if (canvas_hovered && io.MouseWheel != 0.0f)
-    {
-        const float old_zoom = s.tech_tree_zoom;
-        s.tech_tree_zoom = std::clamp(s.tech_tree_zoom * (io.MouseWheel > 0.0f ? 1.15f : 1.0f / 1.15f),
-                                      0.6f, 4.0f);
-        const ImVec2 c{mid.x + s.tech_tree_pan_x, mid.y + s.tech_tree_pan_y};
-        const float f = s.tech_tree_zoom / old_zoom;
-        s.tech_tree_pan_x += (io.MousePos.x - c.x) * (1.0f - f);
-        s.tech_tree_pan_y += (io.MousePos.y - c.y) * (1.0f - f);
-    }
-    if (canvas_hovered && (ImGui::IsMouseDragging(ImGuiMouseButton_Right)
-                           || ImGui::IsMouseDragging(ImGuiMouseButton_Middle)))
-    {
-        s.tech_tree_pan_x += io.MouseDelta.x;
-        s.tech_tree_pan_y += io.MouseDelta.y;
-    }
-}
-
-/// The Early Space canvas. Returns the hovered node (an `io::es` index), or -1.
+/// The Early Space canvas, on the ring (Ben, 2026-12-10). Returns the hovered node
+/// (an `io::es` index), or -1.
 int draw_es_tree(const world& w, const research_params& p, ui_state& s, ImDrawList* dl,
                  const foldout_rect& canvas, bool canvas_hovered, const es_view& v)
 {
     const ImGuiIO& io = ImGui::GetIO();
-    const float caption_h = 10.0f + 2.0f * ImGui::GetTextLineHeightWithSpacing();
-    const float body_h    = std::max(1.0f, canvas.h - caption_h);
-    const float rows      = es_rows() + kEsHeadRows + 0.6f;
-    const float cols      = 3.0f * kEsColumn;
-    const ImVec2 mid{canvas.x + canvas.w * 0.5f, canvas.y + caption_h + body_h * 0.5f};
-    canvas_camera(s, mid, canvas_hovered);
-    const float fit = std::max(4.0f, std::min((canvas.w - 24.0f) / cols, (body_h - 12.0f) / rows));
-    const float k   = fit * s.tech_tree_zoom;              // base unit -> px
-    const ImVec2 centre{mid.x + s.tech_tree_pan_x, mid.y + s.tech_tree_pan_y};
-    const float top = -0.5f * rows + kEsHeadRows;          // row 0's y, in rows from the centre
-    const auto at = [&](const es_place& pl) {
-        return ImVec2{centre.x + pl.x * k, centre.y + (top + pl.y) * k};
-    };
-    const float rk  = s.tech_tree_zoom;                    // glyph scale (k = 1 at the default fit)
+    const ring_frame frame = ring_frame_of(s, canvas, canvas_hovered);
+    const float k = frame.k;                               // base unit -> px
     const bool can_plan = v.nation != null_entity;
     const bool shift    = io.KeyShift;
     const auto& L = es_layout();
 
     dl->PushClipRect({canvas.x, canvas.y}, {canvas.x + canvas.w, canvas.y + canvas.h}, true);
 
+    // The terraced basin, the Digitisation ring's own: the node radii follow the same
+    // ring rules, so every cost ring's nodes sit on its own plate.
+    draw_ring_basin(dl, frame);
+
+    // Sector dividers between the three branches (each its own tree).
+    for (int b = 0; b < es::branch_count; ++b)
+    {
+        const float ang = es_branch_angle(b) + kEsBranchStep * 0.5f;
+        dashed_line(dl, frame.at(ang, 20.0f), frame.at(ang, kEsLabelRadius), IM_COL32(120, 126, 138, 70), 1.0f, 6.0f);
+    }
+
     std::array<ImVec2, es::node_count> scr{};
     for (int i = 0; i < es::node_count; ++i)
-        scr[static_cast<std::size_t>(i)] = at(L[static_cast<std::size_t>(i)]);
-
-    // The terraced basin (STYLE.md § 6), laid as horizontal plates: one per cost ring,
-    // ring 1 (the core) at the top, each plate's edge midway between its ring's last
-    // row and the next ring's first, so every ring's rows sit on their own plate.
-    {
-        float lo[5], hi[5];
-        for (int r = 1; r <= 4; ++r) { lo[r] = 1e9f; hi[r] = -1e9f; }
-        for (int i = 0; i < es::node_count; ++i)
-        {
-            const int r = std::clamp<int>(es_at(i).ring, 1, 4);
-            lo[r] = std::min(lo[r], L[static_cast<std::size_t>(i)].y);
-            hi[r] = std::max(hi[r], L[static_cast<std::size_t>(i)].y);
-        }
-        const float x0 = canvas.x, x1 = canvas.x + canvas.w;
-        const float y_top = canvas.y, y_bot = canvas.y + canvas.h;
-        // Outermost (ring 4) first: it fills the canvas; each inner plate covers from
-        // the top down to its own edge.
-        dl->AddRectFilled({x0, y_top}, {x1, y_bot}, terrace_fill(0, 4));
-        float prev_edge = 1e9f;
-        for (int r = 3; r >= 1; --r)
-        {
-            if (lo[r] > hi[r])
-                continue; // no nodes in this ring
-            int next = r + 1;
-            while (next <= 4 && lo[next] > hi[next])
-                ++next;
-            float edge_rows = hi[r] + 0.5f;
-            if (next <= 4)
-                edge_rows = 0.5f * (hi[r] + lo[next]); // rings that share rows split them evenly
-            const float ey = std::min(prev_edge, centre.y + (top + edge_rows) * k);
-            prev_edge = ey;
-            dl->AddLine({x0, ey + 1.0f}, {x1, ey + 1.0f}, style::bezel_lo, 2.0f);
-            dl->AddRectFilled({x0, y_top}, {x1, ey}, terrace_fill(4 - r, 4));
-            dl->AddLine({x0, ey - 0.5f}, {x1, ey - 0.5f}, style::alpha(style::bezel_hi, 0.45f), 1.0f);
-        }
-    }
-
-    // Column dividers between the three branches.
-    for (int b = 1; b < es::branch_count; ++b)
-    {
-        const float x = centre.x + (static_cast<float>(b) - 1.5f) * kEsColumn * k;
-        dashed_line(dl, {x, centre.y + (top - kEsHeadRows) * k}, {x, centre.y + (top + es_rows()) * k},
-                    IM_COL32(120, 126, 138, 70), 1.0f, 6.0f);
-    }
+        scr[static_cast<std::size_t>(i)] = frame.at(L[static_cast<std::size_t>(i)].ang, L[static_cast<std::size_t>(i)].r);
 
     // Link grooves first, so no groove cuts across another link's line.
     for (int i = 0; i < es::node_count; ++i)
@@ -2280,7 +2164,7 @@ int draw_es_tree(const world& w, const research_params& p, ui_state& s, ImDrawLi
             const float dx = io.MousePos.x - scr[static_cast<std::size_t>(i)].x;
             const float dy = io.MousePos.y - scr[static_cast<std::size_t>(i)].y;
             const float d2 = dx * dx + dy * dy;
-            const float reach = look_radius(look_of(es_at(i)), rk) + 5.0f;
+            const float reach = look_radius(look_of(es_at(i)), k) + 5.0f;
             if (d2 <= reach * reach && d2 < best)
             {
                 best    = d2;
@@ -2303,7 +2187,7 @@ int draw_es_tree(const world& w, const research_params& p, ui_state& s, ImDrawLi
     {
         const es::node& n = es_at(i);
         const ImVec2 c = scr[static_cast<std::size_t>(i)];
-        const float r = look_radius(look_of(n), rk);
+        const float r = look_radius(look_of(n), k);
         const node_state st = v.state(i);
         draw_look(dl, c, r, look_of(n), st);
         if (std::find(preview.begin(), preview.end(), static_cast<std::uint16_t>(i)) != preview.end())
@@ -2313,32 +2197,19 @@ int draw_es_tree(const world& w, const research_params& p, ui_state& s, ImDrawLi
             dl->AddCircle(c, r + 3.0f, palette::research_queued, 0, 1.6f);
             char b[8];
             std::snprintf(b, sizeof b, "%d", v.queue_pos[static_cast<std::size_t>(i)]);
-            dl->AddText(font, small, {c.x + r + 2.0f, c.y - r - small}, palette::research_queued, b); // fit-exempt: tree badge
+            dl->AddText(font, small, {c.x + r + 2.0f, c.y - r - small}, palette::research_queued, b); // fit-exempt: ring badge
         }
         if (i == hovered)
             dl->AddCircle(c, r + 4.0f, palette::hover, 0, 2.0f);
-        // Majors and masteries carry their names: a left-arm node's label runs
-        // left, every other to the right, so two arms' labels never meet.
-        if (n.t == es::tier::major || n.is_mastery)
-        {
-            const int b = es_branch_index(n.branch);
-            const float axis = static_cast<float>(std::max(0, b) - 1) * kEsColumn;
-            const bool left = L[static_cast<std::size_t>(i)].x < axis - 0.1f;
-            const ImVec2 ts = font->CalcTextSizeA(small, FLT_MAX, 0.0f, n.name);
-            const ImVec2 tp{left ? c.x - r - 4.0f - ts.x : c.x + r + 4.0f, c.y - ts.y * 0.5f};
-            dl->AddText(font, small, tp, st == node_state::locked ? palette::research_muted : palette::text_secondary,
-                        n.name); // fit-exempt: free-standing tree label
-        }
     }
 
-    // Branch headers: the branch, then what opens it.
+    // Labels. Branch headers first, on the rim at each branch's axis: the branch, then
+    // what keys it, as one two-line block laid outward from the centre.
+    std::vector<ImRect> placed_labels;
     for (int b = 0; b < es::branch_count; ++b)
     {
-        const float x = centre.x + static_cast<float>(b - 1) * kEsColumn * k;
+        const float a = es_branch_angle(b);
         const char* name = es::branches[static_cast<std::size_t>(b)].name;
-        const ImVec2 ns = font->CalcTextSizeA(ImGui::GetFontSize(), FLT_MAX, 0.0f, name);
-        const float hy = centre.y + (top - kEsHeadRows) * k;
-        dl->AddText(font, ImGui::GetFontSize(), {x - ns.x * 0.5f, hy}, palette::research_accent, name); // fit-exempt: free-standing tree label
         std::string key;
         ImU32 col = palette::research_danger;
         if (!can_plan)
@@ -2350,8 +2221,77 @@ int draw_es_tree(const world& w, const research_params& p, ui_state& s, ImDrawLi
         }
         else
             key = std::string("Needs ") + es_branch_key_name(b);
+        const ImVec2 ns = font->CalcTextSizeA(ImGui::GetFontSize(), FLT_MAX, 0.0f, name);
         const ImVec2 ks = font->CalcTextSizeA(small, FLT_MAX, 0.0f, key.c_str());
-        dl->AddText(font, small, {x - ks.x * 0.5f, hy + ns.y + 2.0f}, col, key.c_str()); // fit-exempt: free-standing tree label
+        const float bw = std::max(ns.x, ks.x);
+        const float bh = ns.y + 2.0f + ks.y;
+        const float cx = std::cos(a * kDeg);
+        const float cy = std::sin(a * kDeg);
+        const ImVec2 anchor = frame.at(a, kEsLabelRadius);
+        // The block's top-left, outward of the anchor (the outward_text rule, for two lines).
+        ImVec2 tl = anchor;
+        if (cx < -0.35f)       tl.x -= bw;
+        else if (cx <= 0.35f)  tl.x -= bw * 0.5f;
+        if (cy < -0.35f)       tl.y -= bh;
+        else if (cy <= 0.35f)  tl.y -= bh * 0.5f;
+        // Each line aligned to the block's inner side: left, right or centred.
+        const auto line_x = [&](float wdt) {
+            if (cx < -0.35f)
+                return tl.x + bw - wdt;
+            if (cx <= 0.35f)
+                return tl.x + (bw - wdt) * 0.5f;
+            return tl.x;
+        };
+        dl->AddText(font, ImGui::GetFontSize(), {line_x(ns.x), tl.y}, palette::research_accent, name); // fit-exempt: free-standing ring label
+        dl->AddText(font, small, {line_x(ks.x), tl.y + ns.y + 2.0f}, col, key.c_str()); // fit-exempt: free-standing ring label
+        placed_labels.emplace_back(tl, ImVec2{tl.x + bw, tl.y + bh});
+    }
+    // Majors carry their names outward, as the Digitisation ring's rim majors do; a
+    // mastery, on its branch's axis under the header, carries its name to the side.
+    for (int i = 0; i < es::node_count; ++i)
+    {
+        const es::node& n = es_at(i);
+        if (n.t != es::tier::major && !n.is_mastery)
+            continue;
+        const node_place& pl = L[static_cast<std::size_t>(i)];
+        const float r = look_radius(look_of(n), k);
+        const ImU32 col = v.state(i) == node_state::locked ? palette::research_muted : palette::text_secondary;
+        if (n.is_mastery)
+        {
+            const ImVec2 c = scr[static_cast<std::size_t>(i)];
+            const ImVec2 ts = font->CalcTextSizeA(small, FLT_MAX, 0.0f, n.name);
+            const bool left = std::cos(pl.ang * kDeg) < -0.1f;
+            const ImVec2 tp{left ? c.x - r - 4.0f - ts.x : c.x + r + 4.0f, c.y - ts.y * 0.5f};
+            placed_labels.emplace_back(tp, ImVec2{tp.x + ts.x, tp.y + ts.y});
+            dl->AddText(font, small, tp, col, n.name); // fit-exempt: free-standing ring label
+            continue;
+        }
+        outward_text(dl, font, small, frame.at(pl.ang, pl.r + (r + 4.0f) / k), pl.ang, col, n.name, 0.04f,
+                     placed_labels);
+    }
+    // Tree names in the hub, each on its branch's axis (the Digitisation ring's rule:
+    // one branch per tree here, so the tree's axis is its branch's).
+    for (int b = 0; b < es::branch_count; ++b)
+    {
+        const char* tn = es::branches[static_cast<std::size_t>(b)].tree_name;
+        const ImVec2 ts = font->CalcTextSizeA(small, FLT_MAX, 0.0f, tn);
+        const ImVec2 c  = frame.raw(es_branch_angle(b), kNameRadius);
+        dl->AddText(font, small, {c.x - ts.x * 0.5f, c.y - ts.y * 0.5f}, palette::research_accent,
+                    tn); // fit-exempt: free-standing ring label
+    }
+    // Ring numerals on the Network | State boundary, at the foot of the ring.
+    {
+        const float ang = es_branch_angle(1) + kEsBranchStep * 0.5f;
+        const float mids[4] = {96.0f, 150.0f, 212.0f, 292.0f};
+        for (int r = 0; r < 4; ++r)
+        {
+            char b[8];
+            std::snprintf(b, sizeof b, "R%d", r + 1);
+            const ImVec2 c = frame.at(ang, mids[r]);
+            const ImVec2 ts = font->CalcTextSizeA(small, FLT_MAX, 0.0f, b);
+            dl->AddText(font, small, {c.x - ts.x * 0.5f, c.y - ts.y * 0.5f},
+                        IM_COL32(150, 156, 168, 160), b); // fit-exempt: ring numeral
+        }
     }
 
     dl->PopClipRect();
@@ -2374,7 +2314,7 @@ int draw_es_tree(const world& w, const research_params& p, ui_state& s, ImDrawLi
         else if (!s.research_message.empty() && can_plan)
             dl->AddText({canvas.x + 12.0f, y2}, palette::research_warning, s.research_message.c_str()); // fit-exempt: canvas caption
         const float lh = ImGui::GetFontSize() * 0.9f + 6.0f;
-        legend(dl, {canvas.x + 12.0f, canvas.y + canvas.h - 10.0f * lh - 12.0f}, rk);
+        legend(dl, {canvas.x + 12.0f, canvas.y + canvas.h - 10.0f * lh - 12.0f}, k);
     }
 
     if (can_plan && shift && hovered >= 0 && ImGui::IsMouseClicked(ImGuiMouseButton_Left))

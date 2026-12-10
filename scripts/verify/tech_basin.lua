@@ -5,8 +5,9 @@
 -- Captures (screenshots/):
 --   tech_basin_dg        the Digitisation ring at the default fit: four concentric plates,
 --                        the core lightest, each node ring on its own plate.
---   tech_basin_es        the Early Space tree, past the gate: horizontal plates, ring 1 at
---                        the top, each ring's rows on their own plate.
+--   tech_basin_es        the Early Space tree, past the gate, on the same ring (Ben,
+--                        2026-12-10): four concentric plates, three branch wedges, each
+--                        node ring on its own plate.
 --   tech_basin_es_card   the tech card (BL-1783) on an Early Space node, over the basin.
 --
 -- The verify API has no wheel input, so the zoomed-in view is not captured here; the

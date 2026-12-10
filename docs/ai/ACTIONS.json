@@ -5169,7 +5169,7 @@
    "preconditions": [
     "The research panel is open (nav slot 4 or F9)."
    ],
-   "expected_output": "Digitisation: the ring (as canvas.tech_tree_key describes). Early Space: the next age's tree, three branch columns (In-Situ Propellant, Interplanetary Convoys, Space Force) flowing top to bottom, the same glyphs, links and press idiom as the ring; each column's header names its branch and what keys it ('Keyed: <node> held' in green, or 'Needs <node>' in red). Before the gate into space is met every node draws locked and the caption reads 'Locked: the gate into space needs ...' naming the missing conditions (Rocketry; a staffed Launchpad on the home body; propellant on a home-body market's shelf); the tree stays readable by hover. The camera resets on a switch. Sim untouched.",
+   "expected_output": "Digitisation: the ring (as canvas.tech_tree_key describes). Early Space: the next age's tree on the same ring (Ben, 2026-12-10), its three branches (In-Situ Propellant at the top, Interplanetary Convoys, Space Force) as wedges round the centre with depth running outward, the same glyphs, links, basin and press idiom as the Digitisation ring; each branch's header on the rim names its branch and what keys it ('Keyed: <node> held' in green, or 'Needs <node>' in red). Before the gate into space is met every node draws locked and the caption reads 'Locked: the gate into space needs ...' naming the missing conditions (Rocketry; a staffed Launchpad on the home body; propellant on a home-body market's shelf); the tree stays readable by hover. The camera resets on a switch. Sim untouched.",
    "reason_to_select": "Read the next age: what reaching space opens, what keys each branch, and whether the gate is met."
   },
   {
