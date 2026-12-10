@@ -9824,6 +9824,11 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 state.selected_province =
                     (marker_hit == null_entity) ? hovered_prov : 0u;
                 state.province_sync_entity = state.selected_entity;
+                // BL-1864: a fresh ground press is a new selection, so a deposit or
+                // plate left from a lens no longer answering must clear - the band's
+                // dispatcher draws those channels before the entity, so a stale one
+                // hid the tile card this press selected.
+                state.clear_lens_region_selection();
 
                 // Seed/reset the cycle anchor so a follow-up repeat click on this
                 // SAME tile knows where to advance from next time.

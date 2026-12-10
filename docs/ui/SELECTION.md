@@ -1403,6 +1403,11 @@ own nation (§ Always open), exactly as a click on empty space does. Leaving the
 selection standing is the worse of the two readings: it makes the band assert something the player
 did not just click and has no way to connect to the pointer (the failure NR-697 names).
 
+**A lens region does not outlive its lens (Ben, 2026-12-10, BL-1864 (deposit card sticks)).** A
+deposit is selected only under the Resource lens and a plate only under the Continent lens; when
+that lens turns off, by any route, the region selection clears, and a no-lens ground press always
+reaches the tile card.
+
 **The repeat-click cycle is a no-lens gesture.** Battle → Soldier → Building → Tile requires a
 stack to walk, and rule 1 removes it. Under a lens a repeat click on the same ground re-resolves to
 the same structure, which is the honest reading: there is one tier, and it does not move.
