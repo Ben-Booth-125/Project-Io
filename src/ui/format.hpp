@@ -32,6 +32,16 @@ sign sign_of(double value, double epsilon = 1e-6);
 /// @return      Compact string form.
 std::string abbreviate(double value);
 
+/// A figure to three significant figures (ledgers/market.md § 2): 0.123, 1.23,
+/// 12.3, 123 below 1000, and the k/M/B/T abbreviation at 1000 and above, also to
+/// three figures (1.23k, 12.3k, 123k, 1.23M). Zero prints "0"; a negative value
+/// keeps its sign. A value that rounds up across a boundary takes the next form
+/// (999.6 -> "1.00k", 9.996 -> "10.0").
+///
+/// @param value The number to format.
+/// @return      Compact three-figure string.
+std::string sig3(double value);
+
 /// Format a credit amount with the "Cr" prefix and magnitude abbreviation, e.g.
 /// "Cr 1.2k". "Cr" stands in for the credit glyph the default font cannot render
 /// (see DEVLOG, header currency placeholder).
