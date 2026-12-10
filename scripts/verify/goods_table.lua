@@ -112,48 +112,30 @@ verify.capture("goods_table_foot")
 verify.scroll_panel("market", 0.0)
 verify.frames(2)
 
--- 4b. DOES `body_average_price` SURVIVE? The design named it the first column to
---     drop IF the row will not fit, and required the fit be MEASURED first. So
---     measure it under both layouts and report the numbers rather than asserting
---     a preference. The binding figure is how many of the 45 good names fit the
---     name column without eliding — two goods that both elide to "Iron ..." are
---     indistinguishable on a board whose whole job is telling goods apart.
-local function name_fit_report(label)
-    local fit, total, worst_name, worst_short = 0, 0, "", 1e9
-    local avail = 0
-    for _, r in ipairs(verify.goods_table()) do
-        total = total + 1
-        avail = r.name_avail
-        if r.name_fits then fit = fit + 1
-        elseif (r.name_avail - r.name_needed) < worst_short then
-            worst_short = r.name_avail - r.name_needed
-            worst_name  = r.name
-        end
+-- 4b. THE GOOD IS NAMED ON HOVER (Ben, 2026-12-10; ledgers/market.md § 2): no name
+--     column, and the width it held goes to the 2 yr graph, which stretches. Measured
+--     under both layouts, the Body column on and off: the graph is what Body costs.
+local function graph_width(label)
+    local w = -1
+    for _, h in ipairs(verify.goods_headers()) do
+        if h.name == "2 yr" then w = h.have end
+        verify.expect(h.name ~= "Good", label .. ": no name column draws")
     end
-    print(string.format(
-        "MEASURED %s: name column %.1f px; %d/%d names fit; worst short by %.1f px (%s)",
-        label, avail, fit, total, (total > fit) and worst_short or 0.0, worst_name))
-    return fit, total
+    print(string.format("MEASURED %s: 2 yr graph %.1f px", label, w))
+    return w
 end
 
 verify.goods_body_column(true)
 verify.frames(2)
-local fit_with, total_all = name_fit_report("WITH body-average column")
+local graph_with = graph_width("WITH body-average column")
 verify.capture("goods_table_with_body_col")
 
 verify.goods_body_column(false)
 verify.frames(2)
-local fit_without = name_fit_report("WITHOUT body-average column")
+local graph_without = graph_width("WITHOUT body-average column")
 verify.capture("goods_table_without_body_col")
-
--- Back to the SHIPPING layout (the column defaults off on the measurement above)
--- so the row-height captures below show what a player would actually see. Which
--- one ships is Ben's call off these numbers and pictures, not this script's.
-verify.goods_body_column(false)
-verify.frames(2)
-verify.expect(fit_without >= fit_with,
-    "dropping the body column cannot make the name column narrower (" ..
-    fit_with .. " -> " .. fit_without .. " of " .. total_all .. " names fit)")
+verify.expect(graph_without >= graph_with,
+    string.format("dropping the body column cannot narrow the graph (%.1f -> %.1f px)", graph_with, graph_without))
 
 -- 4b2. EVERY HEADING SORTS (BL-1517; ledgers/market.md § 2), through REAL PRESSES.
 --      A numeric heading goes high to low, then low to high, then back to the roster
@@ -187,10 +169,11 @@ do
     local hs = verify.goods_headers()
     local names = {}
     for i, h in ipairs(hs) do names[i] = h.name end
-    local got = table.concat(names, " | ")
+    local got = "" -- no table library in the verify sandbox
+    for i, n in ipairs(names) do got = got .. (i > 1 and " | " or "") .. n end
     print("MEASURED goods headings: " .. got)
-    verify.expect(names[1] == "Shelf" and names[2] == "##g" and names[3] == "Good",
-        "the Shelf bar is column 0, left of the glyph and the name (" .. got .. ")")
+    verify.expect(names[1] == "Shelf" and names[2] == "##g" and names[3] == "Price",
+        "the Shelf bar is column 0, then the glyph, then the figures: no name column (" .. got .. ")")
     local has = {}
     for _, n in ipairs(names) do has[n] = true end
     verify.expect(has["Supply"] and has["Demand"], "the Supply and Demand columns drew (" .. got .. ")")
@@ -217,14 +200,15 @@ for _, c in ipairs({ {"Shelf", "shelf"}, {"Price", "price"}, {"v.Base", "vs_base
     press_heading(c[1])
     verify.expect(verify.goods_sort().col == 0, c[1] .. ": the third press takes the sort off")
 end
-press_heading("Good")
+-- The glyph's heading sorts by name: the name lives on the glyph's hover.
+press_heading("##g")
 verify.expect(not verify.goods_sort().desc, "Good: the first press sorts A to Z")
 local bad_alpha = in_order("name", false)
 verify.expect(bad_alpha == 0, "Good sorts A to Z (" .. bad_alpha .. " out of order)")
-press_heading("Good")
+press_heading("##g")
 bad_alpha = in_order("name", true)
 verify.expect(bad_alpha == 0, "Good sorts Z to A (" .. bad_alpha .. " out of order)")
-press_heading("Good")
+press_heading("##g")
 local back = 0
 for i, r in ipairs(verify.goods_table()) do
     if r.name ~= roster_names[i] then back = back + 1 end

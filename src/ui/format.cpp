@@ -85,15 +85,16 @@ std::string abbreviate(double value)
 
 namespace {
 
-/// @p m (0 < m) to three significant figures in plain decimal; @p m is assumed
-/// below 1000 before rounding. Returns false when rounding carries it to 1000.
+/// @p m (0 < m) to three significant figures in plain decimal, never more than two
+/// decimal places (Ben, 2026-12-10: 0.01, 1.01, 10.1, 100); @p m is assumed below
+/// 1000 before rounding. Returns false when rounding carries it to 1000.
 bool sig3_plain(double m, char* buf, std::size_t n)
 {
     int decimals = 2 - static_cast<int>(std::floor(std::log10(m)));
     if (decimals < 0)
         decimals = 0;
-    if (decimals > 9)
-        decimals = 9;
+    if (decimals > 2)
+        decimals = 2;
     // Rounding may carry across a power of ten (9.996 -> 10.00): one fewer decimal.
     const double scale   = std::pow(10.0, decimals);
     const double rounded = std::round(m * scale) / scale;
@@ -116,6 +117,10 @@ std::string sig3(double value)
     if (magnitude == 0.0)
         return "0";
     const char* sign_str = (value < 0.0) ? "-" : "";
+    // Two decimal places at most: a non-zero figure that would print "0.00" says so
+    // rather than reading as a zero.
+    if (magnitude < 0.005)
+        return value < 0.0 ? ">-0.01" : "<0.01";
 
     if (magnitude < 1000.0 && sig3_plain(magnitude, buf, sizeof buf))
         return std::string(sign_str) + buf;

@@ -36,8 +36,9 @@ sign sign_of(double value, double epsilon = 1e-6);
 /// @return      Compact string form.
 std::string abbreviate(double value);
 
-/// A figure to three significant figures (ledgers/market.md § 2): 0.123, 1.23,
-/// 12.3, 123 below 1000, and the k/M/B/T abbreviation at 1000 and above, also to
+/// A figure to three significant figures and at most two decimal places
+/// (ledgers/market.md § 2): 0.12, 1.23, 12.3, 123 below 1000, "<0.01" for a
+/// non-zero figure under 0.005, and the k/M/B/T abbreviation at 1000 and above, also to
 /// three figures (1.23k, 12.3k, 123k, 1.23M). Zero prints "0"; a negative value
 /// keeps its sign. A value that rounds up across a boundary takes the next form
 /// (999.6 -> "1.00k", 9.996 -> "10.0").

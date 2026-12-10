@@ -2055,7 +2055,9 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
     // the row will not fit — measured, not assumed (see `market_goods_show_body`).
     // Both layouts are built so the pictures can decide.
     const bool show_body = s.market_goods_show_body;
-    const int  n_cols    = show_body ? 9 : 8;
+    // THE GOOD IS NAMED ON HOVER (Ben, 2026-12-10): no name column, the glyph's hover
+    // names it, and the width a name column held goes to the 2 yr graph.
+    const int  n_cols    = show_body ? 8 : 7;
 
     // TIGHT CELLS, FROM THE FONT: at eight columns the default padding is 64 px of a
     // ~300 px table, more than the name column's whole width again.
@@ -2114,7 +2116,7 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
         }
         ImGui::PopFont();
 
-        // EVERY COLUMN COMES FROM THE LIVE FONT, AND THE NAME TAKES WHAT IS LEFT. The
+        // EVERY COLUMN COMES FROM THE LIVE FONT, AND THE 2 YR GRAPH TAKES WHAT IS LEFT. The
         // column host is ~380 px at 1280 and 384 px at 1920 (`shell_column_width`), so
         // what the UI scale moves is the font. Each fixed column is the wider of its
         // heading and its widest figure as they measure now, the sort arrow reserved
@@ -2142,15 +2144,17 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
         // label would be wider than the bar - but its heading still presses to sort.
         const float bar_w = std::max(ui::px(4.0f), std::floor(em * 0.35f));
         ImGui::TableSetupColumn("Shelf", num, bar_w, goods_sort_shelf);
-        ImGui::TableSetupColumn("##g", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort, em);
-        ImGui::TableSetupColumn("Good", ImGuiTableColumnFlags_WidthStretch, 1.0f, goods_sort_name);
+        // The glyph's heading draws no label and sorts by name.
+        ImGui::TableSetupColumn("##g", ImGuiTableColumnFlags_WidthFixed, em, goods_sort_name);
         ImGui::TableSetupColumn("Price", num, fixed("Price", goods_sort_price, fig_price), goods_sort_price);
         if (show_body)
             ImGui::TableSetupColumn("Body", num, fixed("Body", goods_sort_body, fig_body), goods_sort_body);
         ImGui::TableSetupColumn("v.Base", num, fixed("v.Base", goods_sort_vs_base, fig_vbase), goods_sort_vs_base);
         ImGui::TableSetupColumn("Supply", num, fixed("Supply", goods_sort_supply, fig_supply), goods_sort_supply);
         ImGui::TableSetupColumn("Demand", num, fixed("Demand", goods_sort_demand, fig_demand), goods_sort_demand);
-        ImGui::TableSetupColumn("2 yr", num, fixed("2 yr", goods_sort_change, em * 2.6f), goods_sort_change);
+        // The graph takes what is left, never less than its heading.
+        ImGui::TableSetupColumn("2 yr", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_PreferSortDescending,
+                                1.0f, goods_sort_change);
         ImGui::TableSetupScrollFreeze(0, 1);
 
         // The headings by hand: ImGui's header item keeps the press, the hover and the
@@ -2174,6 +2178,8 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
                 ImGui::GetWindowDrawList()->AddText(at, style::mute, chrome::caps(name).c_str());
             else if (ci == 0 && ImGui::IsItemHovered())
                 ImGui::SetTooltip("Shelf: stock against one month of demand. Press to sort.");
+            else if (ci == 1 && ImGui::IsItemHovered())
+                ImGui::SetTooltip("Good: press to sort by name.");
             const ImVec2 rmin = ImGui::GetItemRectMin();
             const ImVec2 rmax = ImGui::GetItemRectMax();
             goods_header_record h;
@@ -2181,7 +2187,7 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             h.x    = (rmin.x + rmax.x) * 0.5f;
             h.y    = (rmin.y + rmax.y) * 0.5f;
             // An unlabelled heading needs nothing beside it.
-            h.need = (ci == 0) ? 0.0f
+            h.need = (ci <= 1) ? 0.0f
                    : head_w(name, (ImGui::TableGetColumnFlags(ci) & ImGuiTableColumnFlags_IsSorted) ? s.market_goods_sort_col : -1);
             h.have = have;
             g_goods_headers.push_back(std::move(h));
@@ -2261,16 +2267,11 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
 
             ImGui::TableSetColumnIndex(1);
             draw_item_glyph(static_cast<resource_type>(r), em);
+            // The good's name lives here, on hover (Ben, 2026-12-10).
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", rp.name);
 
-            ImGui::TableSetColumnIndex(2);
-            const float name_avail  = ImGui::GetContentRegionAvail().x;
-            const float name_needed = ImGui::CalcTextSize(rp.name).x;
-            // The name wears what the glyph wears, so the pair still match on the row.
-            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(palette::readable_on_chrome(rp.colour)));
-            ui::fit_text(ui::text_box::table_cell, "market.goods.name", rp.name, name_avail);
-            ImGui::PopStyleColor();
-
-            int col = 3;
+            int col = 2;
             ImGui::PushFont(font_figure()); // BL-1781: Price..Demand are figure columns
             ImGui::TableSetColumnIndex(col++);
             ImGui::TextUnformatted(row.price_text.c_str());
@@ -2331,8 +2332,8 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             rec.supply      = row.supply;
             rec.demand      = row.demand;
             rec.samples     = samples;
-            rec.name_avail  = name_avail;
-            rec.name_needed = name_needed;
+            rec.name_avail  = 0.0f; // no name column: the glyph's hover names the good
+            rec.name_needed = 0.0f;
             g_goods_rows.push_back(rec);
 
             ImGui::PopID();
@@ -2340,7 +2341,7 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
         if (rows.empty())
         {
             ImGui::TableNextRow();
-            ImGui::TableSetColumnIndex(2);
+            ImGui::TableSetColumnIndex(n_cols - 1);
             ImGui::TextDisabled("No tradeable goods at this market.");
         }
         ImGui::EndTable();

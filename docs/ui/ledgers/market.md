@@ -59,7 +59,7 @@ past that. Everything below it goes to the Goods and Trades tabs. It splits left
   Values, not quantities, because a ton of ore and a ton of electronics do not add.
 
 **Goods carries shelf stock and sorts (Ben, 2026-11-05).** Each row shows the good's stock on this
-market's shelf, and the table sorts by every heading: **Good** by name, **Shelf**, **Price**,
+market's shelf, and the table sorts by every heading: the glyph's heading by name, **Shelf**, **Price**,
 **v.Base**, **Supply** and **Demand** by their figures, and **2 yr** (the 8-quarter window) by the
 good's change across the graph's window, last sample over first.
 
@@ -70,16 +70,20 @@ more. With no demand last month the bar is full while any stock is held and empt
 Hovering the bar gives the exact figure and the months of demand it covers; its heading draws no
 label, being narrower than one, and still presses to sort by the shelf. The width the figure gave
 up buys two columns, **Supply** and **Demand**: `supply[r]` and `demand[r]`, the market's flow of
-the good over the last month (a tick is a month), a zero dimmed. **Every figure reads to three
-significant figures, and 1000 and above abbreviate to three as well** (`1.23k`, `12.3k`, `1.23M`;
-`fmt::sig3`): Price, Body, v.Base, Supply and Demand. The row's hover card (the building card's good
+the good over the last month (a tick is a month), a zero dimmed. **Every figure reads to at most
+three digits and at most two decimal places (Ben, 2026-12-10): `0.01`, `1.01`, `10.1`, `100`; 1000
+and above abbreviate the same way** (`1.23k`, `12.3k`, `1.23M`; `fmt::sig3`): Price, Body, v.Base,
+Supply and Demand. A non-zero figure under 0.005 reads `<0.01`, never a `0.00` that passes for a zero.
+**The good is named on hover, not in a column (Ben, 2026-12-10).** The row carries the good's
+glyph and no name column; hovering the glyph names the good. A name column could not hold its
+width beside eight figure columns in the folded ledger, and the 2 yr graph needs that width more. The row's hover card (the building card's good
 rows) mirrors the table's columns and prints the shelf figure beneath, since a card cannot be
 hovered. A press sorts a number high to low first, because the top of the list is the question;
 the next press flips it and the third takes the sort off, back to the roster order the table rests in
 (the toggle rule, on a control whose active state is the arrow). Ties keep roster order, so equal rows
 never swap. The headings stay frozen while the rows scroll, so a sort is one press from anywhere in
 the list. Every column is sized from the live font: the wider of its heading and its widest figure,
-the sort arrow reserved only on the sorted column, and the name takes what is left.
+the sort arrow reserved only on the sorted column, and the 2 yr graph takes what is left.
 
 **Default on open:** **Goods**.
 **Cross-cutting selectors (NOT views, toggle-exempt):** the **Body** combo and the **Market**
