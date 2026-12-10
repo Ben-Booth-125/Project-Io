@@ -59,12 +59,6 @@ entity_id tile_body(const world& w, entity_id tile)
     return it == w.tiles.end() ? null_entity : it->second.body;
 }
 
-std::size_t tech_held(const world& w, entity_id nation)
-{
-    auto it = w.nation_tech.find(nation);
-    return it == w.nation_tech.end() ? 0 : it->second.held.count() + it->second.es_held.count();
-}
-
 } // namespace
 
 bool cue_watch::on_canvas(const world& w, const ui_state& ui, entity_id body) const
@@ -227,7 +221,7 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
     }
     mx.set_engine_distance(engine_d);
 
-    // ---- Once a day: construction, stalls, research, space --------------------------------
+    // ---- Once a day: construction, stalls, space --------------------------------
     bool stall_fired = false;
     if (w.current_day_tick != m_day)
     {
@@ -256,9 +250,7 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
         m_building = std::move(building);
         m_stalled  = std::move(stalled);
 
-        const std::size_t held = tech_held(w, me);
-        if (held > m_tech_held) fire("research_complete");
-        m_tech_held = held;
+        // A completed technology is silent (Ben, 2026-12-10: the research cue is retired).
 
         std::map<entity_id, int> assets;
         for (const auto& [id, a] : w.space_assets)

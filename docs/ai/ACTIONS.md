@@ -4309,12 +4309,12 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `alert` | `one of the alerts on the strip` | Research not set; N idle buildings; At war / N wars; Runway Nq; N sites stalled; N deposits exhausted; Trades exceed trade points. |
+| `alert` | `one of the alerts on the strip` | Research not set; N idle buildings; At war / N wars; Runway Nmo; N sites stalled; N deposits exhausted; Trades exceed trade points; N units low on supplies. |
 
 **Valid when:**
 - App is in game; the alert is on the strip. Recomputed from the live world: an alert leaves when its cause does, and cannot be dismissed.
 
-**Expected output.** Opens the surface that answers the alert, closing any other ledger: Research not set opens Research; idle buildings and exhausted deposits open the Construction ledger on Buildings; a stalled site opens it on Construction; a war opens the Diplomacy ledger on Wars; low runway (under 24 months) opens the Budget; trades exceeding trade points opens the Market ledger on Trades, arming its lens. Nothing is acted on: the press only opens a surface. Hovering says why it is up.
+**Expected output.** Opens the surface that answers the alert, closing any other ledger: Research not set opens Research; idle buildings and exhausted deposits open the Construction ledger on Buildings; a stalled site opens it on Construction; a war opens the Diplomacy ledger on Wars; low runway (under 24 months) opens the Budget; trades exceeding trade points opens the Market ledger on Trades, arming its lens; units low on supplies (food, or fuel where carried, under the 667 per mille break-even cover, so draining) opens the Military ledger. Nothing is acted on: the press only opens a surface. Hovering says why it is up.
 
 **Reason to select.** To go straight from what wants attention to where it is answered. Offers of peace or friendship are not alerts (Ben, 2026-11-05).
 

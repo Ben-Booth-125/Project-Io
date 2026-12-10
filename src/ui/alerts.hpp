@@ -24,6 +24,9 @@ enum class alert_kind
     construction_stalled,
     deposit_exhausted,
     trades_exceed_points,
+    /// The player's standing units whose food, or fuel where they carry it, is under the
+    /// break-even cover (667 per mille): their stocks are draining (Ben, 2026-12-10).
+    units_low_supply,
 };
 
 /// One alert as drawn this frame, so a check presses the real control.

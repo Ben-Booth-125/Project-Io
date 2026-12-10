@@ -162,6 +162,9 @@ attention, and **each alert clicks through** to the surface that answers it. It 
 - **Construction stalled**
 - **Deposit exhausted**
 - **Trades exceed trade points**
+- **Units low on supplies** (Ben, 2026-12-10) — the player's standing units whose food, or fuel
+  where the unit carries it, is under 667 per mille: the break-even cover, so the stock is
+  draining (`../military/MILITARY.md` § Carried supplies). Opens the Military ledger.
 
 It says only what is true now: an alert leaves when its cause does and cannot be dismissed, and the
 strip draws nothing with nothing to say. One press stands for each kind, its count in its words, so
