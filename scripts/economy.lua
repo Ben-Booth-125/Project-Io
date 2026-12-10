@@ -1580,13 +1580,18 @@ economy = {
         rp_per_research_credit_sqrt = 0.0, -- retired (Ben, 2026-11-13; was 10 / sqrt(3) a month)
         rp_per_university           = 60.0, -- 10% of the base a month (Ben, 2026-11-13; was 10 on the 100 base)
         rp_per_institute            = 30.0, -- 5% of the base a month (Ben, 2026-11-13; was 5 on the 100 base)
-        rp_per_cost_unit            = 600.0, -- x3 (Ben, 2026-11-11: research costs triple; was 200)
+        -- Ben, 2026-12-10 (BL-1872): a node costs its TIER BASE x this unit - no ring
+        -- multiplier, no price index. The age's cost units fell 1160 -> 398, so the unit
+        -- rose 600 -> 1750 (x2.9) to keep the Digitisation age's length.
+        rp_per_cost_unit            = 1750.0, -- (Ben, 2026-12-10; was 600, x3 of 200 on 2026-11-11)
         -- BL-1324 (rising tech prices; RESEARCH.md § Cost, Ben 2026-10-15): node
         -- prices rise through the age and RP grow with the economy. The price is
         -- calibrated to the MEDIAN nation's RP growth (nation_tech_harness --age 80,
         -- R4, 16 seeds): the median nation has no firms of its own, so it grows only
         -- through the research line, ~0.5% a year from 1970. Faster prices slow it.
-        price_growth_per_year       = 0.005, -- nominal, compounded monthly: 1.49 by 2040
+        -- RETIRED (Ben, 2026-12-10, BL-1872): the cost no longer reads the index, so
+        -- the dial is held at 0 and the index reads flat. Was 0.005.
+        price_growth_per_year       = 0.0,
         rp_per_economy_unit         = 0.0,   -- retired (Ben, 2026-11-13; was 0.03 RP a tick per credit of filed income)
         -- BL-1612 (ERAS.md § Era 1 -> Era 2 gate, condition 3): the propellant a
         -- market on the home body must hold on its shelf before the Early Space

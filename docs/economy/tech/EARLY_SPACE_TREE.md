@@ -125,7 +125,7 @@ the system that builds, launches or designs the thing reads the key through the 
 
 <!-- BEGIN GENERATED NODES (tools/session/tech_tree_store.js) -->
 
-**54 nodes** — 21 travel (0 joints, 3 masteries), 20 minor, 10 major, 3 quest; 0 placeholder nodes. Whole age: 362 cost units.
+**54 nodes** — 21 travel (0 joints, 3 masteries), 20 minor, 10 major, 3 quest; 0 placeholder nodes. Whole age: 130 cost units.
 
 ### Production — what the nation can extract and make off-world
 

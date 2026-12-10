@@ -53,9 +53,9 @@ class recipe_registry;
 ///
 /// (the University factor: the held national_research multiplies scoped
 /// "building:university"; 1 when none is held)
-/// all times `research_multiplier`. A node's cost is its units x the RP unit
-/// x the price index (`research_price_ppm`, BL-1324), which rises through the
-/// age. Its SHAPE is a dial change, not a code change. The defaults are Ben's ruling (2026-10-10): base + sqrt — 120 RP a
+/// all times `research_multiplier`. A node's cost is its tier base x the RP unit,
+/// flat through the age (Ben, 2026-12-10, BL-1872: no ring multiplier, no price
+/// index). Its SHAPE is a dial change, not a code change. The defaults are Ben's ruling (2026-10-10): base + sqrt — 120 RP a
 /// quarter for every nation plus 20 x sqrt(credits the line spends) (re-fit to
 /// 10 x sqrt by BL-1305 once real treasuries landed), linear 0,
 /// 200 RP per cost unit (an age is about 80 years; Ben's correction of the
@@ -87,10 +87,13 @@ struct research_params
     /// RP per quarter per STAFFED research institute whose owner corp's home
     /// nation is this nation (NR-1023: the institute's corp `science` folds in).
     float rp_per_institute = 50.0f / 3.0f; // a month (a quarter 50, BL-1642)
-    /// The RP unit: a node costs `cost_units x rp_per_cost_unit` x the price index.
+    /// The RP unit: a node costs `cost_units x rp_per_cost_unit`, flat (BL-1872). The
+    /// game's value is economy.lua's (1750, Ben 2026-12-10); this default is the harnesses'.
     /// 600: three times the 2026-10-10 price (Ben, 2026-11-11; was 200).
     float rp_per_cost_unit = 600.0f;
 
+    /// RETIRED from the cost by BL-1872 (Ben, 2026-12-10): the index still computes
+    /// (`research_price_ppm`) but no cost reads it; economy.lua holds it at 0.
     /// BL-1324 (rising tech prices; RESEARCH.md § Cost, Ben 2026-10-15): the
     /// price index's growth a year through the age, compounded quarterly as a
     /// nominal annual rate (each quarter adds rate/4 of the index, in integer
@@ -221,7 +224,7 @@ struct research_accrual
 };
 
 /// The cost of node @p node under @p p at the price index @p price_ppm
-/// (`research_price_ppm`; the default is the age's opening price), in milli-RP
+/// (`research_price_ppm`; IGNORED since BL-1872 - the cost is flat), in milli-RP
 /// (0 for an unknown node). The enqueue planner compares routes at the
 /// opening price: the index scales every node alike, so it cannot change a choice.
 std::int64_t node_cost_milli(int node, const research_params& p = {},

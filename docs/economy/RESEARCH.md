@@ -79,8 +79,9 @@ Digitisation tree's quests.
 **Three trees in a ring, no centre.** An age's tree is three trees — *Production*, *Network*,
 *State* — each a sector of the ring, each split into **branches**: three each, and a fourth in State,
 **Naval** (Ben, 2026-11-05). Rings run from the inside
-out and stand for cost: a node on an outer ring costs more. There is no central node; every
-branch's first travel node is open from the start.
+out and stand for depth: an outer node sits behind more of its branch. They do not price it — every
+node of a tier costs the same, wherever it stands (Ben, 2026-12-10; § Cost). There is no central
+node; every branch's first travel node is open from the start.
 
 ### Four tiers
 
@@ -169,21 +170,24 @@ and the median major holding half the tree by 2000 and four fifths of it at 2040
 
 **Research costs three times the 2026-10-10 price (Ben, 2026-11-11: *"the game's pacing is far too fast"*).** The RP unit is tripled in the same change that makes the tick a month; RP accrual keeps its per-year value. The age's length and the first-major interval are re-measured against the new price, and the figures in this section are the measured ones.
 
-**Measured under the 600 base (2026-12-02, the sixteen library seeds, 96 live months):** the median nation reaches its first ring-2 major in **16 months**, its fastest tenth in 14, and every nation reaches one inside eight years. At the 100 base the same reading was 112 months and 102. Nations bunch because wealth no longer buys RP: they separate only by the research buildings they run. The credit line had read 124 months, 50 for the fastest tenth, and a quarter of nations never reaching one.
+**Measured under the 600 base (2026-12-02, the sixteen library seeds, 96 live months; ring-priced costs at a 600 RP unit, before the flat rule below):** the median nation reaches its first ring-2 major in **16 months**, its fastest tenth in 14, and every nation reaches one inside eight years. At the 100 base the same reading was 112 months and 102. Nations bunch because wealth no longer buys RP: they separate only by the research buildings they run. The credit line had read 124 months, 50 for the fastest tenth, and a quarter of nations never reaching one.
 
-**A node costs its tier's base × its ring × the RP unit.** The unit is a dial, set so that a nation
+**A node costs its tier's base × the RP unit, and nothing else (Ben, 2026-12-10).** Every travel
+node costs 1 unit, every minor 2, every quest 3 and every major 6, on any ring and at any date: the
+ring multiplier and the date price index are both gone. Ring pricing made the Digitisation tree
+1,160 cost units; flat it is 398, so the RP unit rose from 600 to **1,750** (×2.9) to keep the
+age's length. The unit is a dial, set so that a nation
 spending a typical research share reaches a power surge — a major — at steady intervals through the
 age. That pacing is the property the price is tuned to and the sweep measures (Ben, 2026-10-10:
 *"surges in player perceived power levels at similar intervals"*); the node count is never changed
 to meet it. **Kit makes an age slower, and is not priced away (Ben, 2026-11-03):** the RP unit is
 not re-tuned to absorb the cost the kit clusters add.
 
-**Prices rise through the age, and research points do not rise to meet them (Ben, 2026-11-13;
-superseding the 2026-10-15 economy source).** A node's cost climbs with its date in the age, not
-only its ring, while the base is fixed. So unlocks slow as the age runs on, for every nation alike,
-and a nation keeps pace only by adding research buildings or the techs that raise national research.
-Unlocks still never speed up by the calendar alone: *"we don't really want unlocks to speed up for
-average games"* (Ben, 2026-10-15).
+**Prices do not move with the date (Ben, 2026-12-10; superseding the 2026-11-13 rising prices).**
+A node costs the same in the age's first month as in its last. The RP base is fixed too, so a nation
+speeds up only by adding research buildings or the techs that raise national research. Unlocks
+still never speed up by the calendar alone: *"we don't really want unlocks to speed up for average
+games"* (Ben, 2026-10-15).
 
 ### What technology is for
 

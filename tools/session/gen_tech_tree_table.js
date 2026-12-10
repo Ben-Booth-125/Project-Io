@@ -131,7 +131,7 @@ lines.push('    const char*  id;          ///< Store id, e.g. "DG-PR-EX-A". The 
 lines.push('    const char*  name;');
 lines.push('    tier         t;');
 lines.push('    std::uint8_t ring;        ///< 1..4, inside out.');
-lines.push('    std::uint8_t cost_units;  ///< Tier base x ring; RP cost = cost_units x the RP unit.');
+lines.push('    std::uint8_t cost_units;  ///< The tier base; RP cost = cost_units x the RP unit.');
 lines.push('    std::uint8_t group_count; ///< Requirement groups in use (0 = a root).');
 lines.push('    std::array<std::array<std::int16_t, max_group_members>, max_groups> groups;');
 lines.push('    std::int16_t excludes;    ///< The pick-one pair sibling\'s index, or -1.');

@@ -57,11 +57,11 @@ lengthen its arms with kit clusters (§ Kit):
 | 4 | Each arm's major (needs its minors) → the branch's **mastery** (needs both majors) |
 
 A cluster has one minor or two (`../RESEARCH.md` § Links require). The branch's **quest** hangs off
-one of its cluster majors and costs at that major's ring. A pair cluster has one minor and two
+one of its cluster majors and costs a quest's base (`../RESEARCH.md` § Cost). A pair cluster has one minor and two
 majors, of which a nation may hold one.
 
 **Wind Power is a major (Ben, 2026-11-07), off Energy's spine.** It opens a recipe, so it costs what
-a ring-2 major costs. It has no minors of its own: it needs Fuel Economy II and Fuel Economy III, the
+any major costs. It has no minors of its own: it needs Fuel Economy II and Fuel Economy III, the
 first node of each arm, so the two paths into it are the branch's own. No minor or mastery needs it.
 
 ## Travel themes
@@ -249,7 +249,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 
 <!-- BEGIN GENERATED NODES (tools/session/tech_tree_store.js) -->
 
-**132 nodes** — 40 travel (0 joints, 10 masteries), 41 minor, 41 major, 10 quest; 0 placeholder nodes. Whole age: 1160 cost units.
+**132 nodes** — 40 travel (0 joints, 10 masteries), 41 minor, 41 major, 10 quest; 0 placeholder nodes. Whole age: 398 cost units.
 
 ### Production — what the nation can extract and make
 
