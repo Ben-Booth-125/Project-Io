@@ -515,6 +515,15 @@ the header, owner name and the `private` row, in the first column alone.
      **Net / building** over **Net** (the stack's net profit per month), coloured by sign,
      then one row per output and input good (quantity, price, total), then wages,
      maintenance and haul (NR-248's split, drawn rather than hovered).
+     **The column shows next month (Ben, 2026-12-10).** Every figure is a forecast: the Build
+     door's quote asked for each running building of the stack (`quote_site` with the building
+     as `running`: its real staffing, supply and condition, its own last month taken out of
+     the market), summed. Each good row is the recipe at the quoted run, at the price the
+     quote set. The forecast is asked once per economy month and held until the next.
+     **Last month's actuals are in the hovers**: the Net hover gives the whole breakdown, each
+     good, wage, maintenance and haul row its own figure. A building that will not run next
+     month (mothballed, still building) forecasts its upkeep alone. Before any forecast exists
+     the column falls back to last month and says so.
      The net-over-time line chart is retired (Ben, 2026-12-08). The column chart of
      revenue against stacked expenses and the Inputs bar chart are retired: one number says
      what the column pair said, in a fraction of the height.

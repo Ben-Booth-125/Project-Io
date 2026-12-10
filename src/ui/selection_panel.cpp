@@ -45,7 +45,9 @@
 #include "world/corp_ai.hpp"         // corp_reserve_floor / corp_should_have_buffer — god-view corp readout (BL-408)
 #include "world/economy_system.hpp" // economy_report (workforce cap, BL-069)
 #include <optional>
-#include "haul_bill_view.hpp"         // BL-1843: the bill's cover and a tile's route, shared with the lens
+#include <unordered_map>
+#include "world/site_quote.hpp"       // BL-1857: the Money column's forecast
+#include "haul_bill_view.hpp"        // BL-1843: the bill's cover and a tile's route, shared with the lens
 #include "world/lp_bill.hpp"          // BL-1843: lp_bill_status_of, lp_depot_cover_steps
 #include "world/market_clearing.hpp"
 #include "world/construction.hpp"    // demolish path (the building element's Demolish)
@@ -424,6 +426,143 @@ province_build_table province_builds(const world& w, entity_id tile_id)
     return t;
 }
 
+// BL-1857 (SELECTION.md § The profit row; Ben, 2026-12-10): NEXT month's figures for the
+// building card's Money column. Each member of the stack is asked the door's quote as a
+// RUNNING plant (`quote_site`, running = the member: its real staffing, supply and
+// condition, its own last-month footprint taken out of the market), and the stack's
+// figures are summed. Per good, the quantity is the member's recipe at the quoted run
+// and the value is what the quote priced it at, so the rows sum to the quote.
+struct money_forecast
+{
+    bool            has = false;
+    building_profit p;
+    std::array<float, resource_count> out_qty{}, out_val{}, in_qty{}, in_val{};
+    bool            starved  = false;                    ///< A member cannot get an input.
+    resource_type   short_of = resource_type::iron_ore;  ///< The first such input.
+};
+
+money_forecast quote_stack_forecast(world& w, const recipe_registry& reg, site_quote_context& cx,
+                                    const economy_report& report, const std::vector<entity_id>& members)
+{
+    money_forecast f;
+    for (const entity_id m : members)
+    {
+        const auto mit = w.buildings.find(m);
+        if (mit == w.buildings.end())
+            continue;
+        const building_component& mb = mit->second;
+        // A member that will not run next month (mothballed, still building) costs
+        // next month what it cost this one: its upkeep reading, no output.
+        if (mb.decommissioned || mb.ticks_remaining > 0)
+        {
+            const building_profit lp = estimate_building_reading(w, reg, report, m);
+            if (!lp.has_data)
+                continue;
+            f.has = true;
+            f.p.has_data     = true;
+            f.p.maintenance += lp.maintenance;
+            f.p.wages       += lp.wages;
+            f.p.haul        += lp.haul;
+            continue;
+        }
+        const float cover = site_lp_cover(w, mb.tile);
+        const site_quote q = quote_site(w, reg, cx, mb.tile, mb.type, mb.target_resource, mb.recipe,
+                                        cover, m, &mb);
+        if (!q.profit.has_data)
+            continue;
+        f.has = true;
+        f.p.has_data     = true;
+        f.p.revenue     += q.profit.revenue;
+        f.p.input_cost  += q.profit.input_cost;
+        f.p.maintenance += q.profit.maintenance;
+        f.p.wages       += q.profit.wages;
+        f.p.haul        += q.profit.haul;
+        if (q.starved && !f.starved)
+        {
+            f.starved  = true;
+            f.short_of = q.short_of;
+        }
+
+        // The run the quote priced, recovered from its own revenue: the quote's revenue
+        // is the run times each output's posted price, times the price share.
+        const entity_id mid = market_for_tile(w, mb.tile);
+        const auto      kit = w.markets.find(mid);
+        if (kit == w.markets.end() || q.price_share <= 0.0f || q.profit.revenue <= 0.0f)
+            continue;
+        const auto posted = [&](std::size_t r) {
+            return kit->second.price[r] > 0.0f ? kit->second.price[r] : kit->second.base_price[r];
+        };
+        if (mb.type == building_type::extraction_site)
+        {
+            const std::size_t r = static_cast<std::size_t>(mb.target_resource);
+            const float unit = posted(r) * q.price_share;
+            if (unit > 0.0f)
+            {
+                f.out_qty[r] += q.profit.revenue / unit;
+                f.out_val[r] += q.profit.revenue;
+            }
+        }
+        else if (const recipe* rc = reg.get_recipe(mb.recipe);
+                 rc != nullptr && mb.type == building_type::processing_facility)
+        {
+            float per_run = 0.0f;
+            for (std::size_t r = 0; r < resource_count; ++r)
+                per_run += rc->outputs[r] * posted(r);
+            const float run = per_run > 0.0f ? q.profit.revenue / (per_run * q.price_share) : 0.0f;
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                if (rc->outputs[r] > 0.0f)
+                {
+                    f.out_qty[r] += rc->outputs[r] * run;
+                    f.out_val[r] += rc->outputs[r] * run * posted(r) * q.price_share;
+                }
+                if (rc->inputs[r] > 0.0f)
+                {
+                    f.in_qty[r] += rc->inputs[r] * run;
+                    f.in_val[r] += rc->inputs[r] * run * q.input_unit[r];
+                }
+            }
+        }
+    }
+    return f;
+}
+
+/// The forecast for the stack @p id stands in, cached UI-side: computed once per
+/// economy tick (the cache empties when the tick, the report, the building count or
+/// the logistics generation moves) and keyed on the building id. Read-only: the only
+/// state it writes is its own quote context's memo.
+const money_forecast& building_money_forecast(world& w, const recipe_registry& reg,
+                                              const economy_report& report, entity_id id,
+                                              const std::vector<entity_id>& members)
+{
+    static struct
+    {
+        bool                  built = false;
+        int                   tick = 0;
+        const economy_report* report = nullptr;
+        std::size_t           buildings = 0;
+        std::uint64_t         generation = 0;
+        std::optional<site_quote_context>             cx;
+        std::unordered_map<entity_id, money_forecast> by_id;
+    } s;
+    if (!s.built || s.tick != w.current_econ_tick || s.report != &report
+        || s.buildings != w.buildings.size() || s.generation != w.logistics_cache_generation)
+    {
+        s.built      = true;
+        s.tick       = w.current_econ_tick;
+        s.report     = &report;
+        s.buildings  = w.buildings.size();
+        s.generation = w.logistics_cache_generation;
+        s.by_id.clear();
+        s.cx.reset();
+    }
+    if (const auto it = s.by_id.find(id); it != s.by_id.end())
+        return it->second;
+    if (!s.cx.has_value())
+        s.cx.emplace(make_site_quote_context(w, reg, &report));
+    return s.by_id.emplace(id, quote_stack_forecast(w, reg, *s.cx, report, members)).first->second;
+}
+
 } // namespace
 
 // The expanded building card's PROFIT ROW (BL-1312 round 2; SELECTION.md § The
@@ -433,8 +572,9 @@ province_build_table province_builds(const world& w, entity_id tile_id)
 // input cost / maintenance / wages (NR-248). The revenue-against-stacked-expenses
 // column chart retired: one number says what the column pair said, in a fraction
 // of the height. A Tick is a quarter (BL-095), so the per-tick estimate IS the
-// per-quarter figure. Realised last-tick figures; revenue/inputs are estimates
-// (the pooled market resists exact per-building attribution — building_profit.hpp).
+// per-quarter figure. BL-1857 (Ben, 2026-12-10): the column now shows NEXT month's
+// forecast (`building_money_forecast`); the realised last-month figures, estimates
+// against the pooled market (building_profit.hpp), are in the hovers.
 //
 // @p net_out / @p exp_out (optional): the two figures as drawn, for the verify readout.
 void draw_haul_formula_tooltip(world& w, const recipe_registry& reg, entity_id id); // BL-1852, below
@@ -489,7 +629,11 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
             made_sum += report.buildings[rit->second].output_quantity;
     }
     const int n_members = static_cast<int>(members.size());
-    if (!p.has_data || sb == w.buildings.end())
+    // BL-1857 (Ben, 2026-12-10): the column shows NEXT month - the stack's forecast,
+    // cached once per economy tick - and last month's actuals (`p`) move to the hovers.
+    // Before any forecast can be asked the column falls back to last month, said so.
+    const money_forecast& fc = building_money_forecast(const_cast<world&>(w), reg, report, id, members);
+    if ((!p.has_data && !fc.has) || sb == w.buildings.end())
     {
         ImGui::PushTextWrapPos(0.0f);
         ImGui::TextDisabled("Run an economy month to estimate.");
@@ -497,9 +641,12 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         return;
     }
     const building_component& bb = sb->second;
+    const bool            forecast = fc.has;
+    const building_profit& shown   = forecast ? fc.p : p;
+    const float last_exp = p.input_cost + p.maintenance + p.wages + p.haul;
 
-    const float       net   = p.net();
-    const float       exp   = p.input_cost + p.maintenance + p.wages + p.haul;
+    const float       net   = shown.net();
+    const float       exp   = shown.input_cost + shown.maintenance + shown.wages + shown.haul;
     const std::string net_s = fmt::rate(net, "mo");
     const std::string exp_s = fmt::credits(exp) + " / mo";
     // A figure under 10 cr keeps two decimals: a 0.22 cr haul must not read as nothing.
@@ -546,6 +693,28 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
             goods.push_back({static_cast<resource_type>(r), rec->inputs[r] * runs, unit, true, imp});
         }
     }
+    // Those rows are LAST month's; they move to each row's hover. The rows drawn are
+    // the forecast's: the stack's quoted run per good, at the price the quote put on it.
+    const std::vector<good_row> last_goods = goods;
+    if (forecast)
+    {
+        goods.clear();
+        for (int pass = 0; pass < 2; ++pass) // outputs, then inputs
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                const bool  in  = pass == 1;
+                const float qty = in ? fc.in_qty[r] : fc.out_qty[r];
+                const float val = in ? fc.in_val[r] : fc.out_val[r];
+                // A good the stack's recipes name shows even at a zero run (a starved
+                // plant reads its rows at nothing), so the column keeps its shape.
+                bool named = qty > 0.0f;
+                for (const good_row& lg : last_goods)
+                    named = named || (lg.r == static_cast<resource_type>(r) && lg.input == in);
+                if (!named)
+                    continue;
+                goods.push_back({static_cast<resource_type>(r), qty, qty > 0.0f ? val / qty : price_of(r), in, false});
+            }
+    }
 
     constexpr ImGuiTableFlags tf = ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings
                                  | ImGuiTableFlags_RowBg;
@@ -583,16 +752,52 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         return on_label || ImGui::IsItemHovered();
     };
 
+    // "Next month" or, before a forecast exists, "Last month" - the word every hover opens on.
+    const char* when = forecast ? "Next month" : "Last month";
+    // Last month's actual for a label row, one hover line.
+    const auto last_line = [&](float v) {
+        if (forecast && p.has_data)
+            ImGui::TextDisabled("Last month: %s", cost(v).c_str());
+    };
     {
         const float per = net / static_cast<float>(std::max(1, n_members));
         if (label_row("Net / building", fmt::rate(per, "mo"), ui::value_colour(static_cast<double>(per))))
-            ImGui::SetTooltip("The stack's net per month shared across its %d building%s.",
-                              n_members, n_members == 1 ? "" : "s");
+        {
+            ImGui::BeginTooltip();
+            ImGui::Text("%s: the stack's net per month shared across its %d building%s.",
+                        when, n_members, n_members == 1 ? "" : "s");
+            if (forecast && p.has_data)
+                ImGui::TextDisabled("Last month: %s",
+                                    fmt::rate(p.net() / static_cast<float>(std::max(1, n_members)), "mo").c_str());
+            ImGui::EndTooltip();
+        }
     }
     if (label_row("Net", net_s, ui::value_colour(static_cast<double>(net))))
-        ImGui::SetTooltip("Net profit per month across the %d building%s here: revenue %s less expenses %s.",
-                          n_members, n_members == 1 ? "" : "s",
-                          fmt::credits(p.revenue).c_str(), fmt::credits(exp).c_str());
+    {
+        ImGui::BeginTooltip();
+        ImGui::Text("%s: net profit per month across the %d building%s here: revenue %s less expenses %s.",
+                    when, n_members, n_members == 1 ? "" : "s",
+                    fmt::credits(shown.revenue).c_str(), fmt::credits(exp).c_str());
+        if (forecast)
+        {
+            ImGui::TextDisabled("The Build door's quote for each running building: its staffing, supply");
+            ImGui::TextDisabled("and condition, its own last month taken out of the market.");
+            if (fc.starved)
+                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative),
+                                   "Short of %s: a building that cannot get it stands idle.",
+                                   presentation_of(fc.short_of).name);
+        }
+        if (forecast && p.has_data)
+        {
+            ImGui::Separator();
+            ImGui::TextDisabled("Last month: net %s - revenue %s, inputs %s, wages %s, maintenance %s, haul %s.",
+                                fmt::rate(p.net(), "mo").c_str(), fmt::credits(p.revenue).c_str(),
+                                fmt::credits(p.input_cost).c_str(), fmt::credits(p.wages).c_str(),
+                                fmt::credits(p.maintenance).c_str(), fmt::credits(p.haul).c_str());
+            ImGui::TextDisabled("Last month's expenses %s.", fmt::credits(last_exp).c_str());
+        }
+        ImGui::EndTooltip();
+    }
 
     for (const good_row& g : goods)
     {
@@ -624,9 +829,24 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         if (hovered)
         {
             ImGui::BeginTooltip();
-            ImGui::TextDisabled("%s, %s this month%s", g.input ? "Input" : "Output",
-                                g.input ? "bought" : "sold",
-                                g.imported ? " - none on the shelf, so imported at the ceiling price, 1.5x the quantity" : "");
+            if (forecast)
+            {
+                ImGui::TextDisabled("%s, %s next month at the quoted run", g.input ? "Input" : "Output",
+                                    g.input ? "bought" : "sold");
+                // Last month's actual for this good, when it had one.
+                for (const good_row& lg : last_goods)
+                    if (lg.r == g.r && lg.input == g.input)
+                    {
+                        ImGui::TextDisabled("Last month: %.1f at %.2f%s = %s", static_cast<double>(lg.qty),
+                                            static_cast<double>(lg.unit), lg.imported ? " (imported)" : "",
+                                            cost(lg.input ? -lg.qty * lg.unit : lg.qty * lg.unit).c_str());
+                        break;
+                    }
+            }
+            else
+                ImGui::TextDisabled("%s, %s last month%s", g.input ? "Input" : "Output",
+                                    g.input ? "bought" : "sold",
+                                    g.imported ? " - none on the shelf, so imported at the ceiling price, 1.5x the quantity" : "");
             if (mit != w.markets.end())
                 draw_market_good_row_card(w, mid, g.r, g_market_history);
             ImGui::TextDisabled("Press to open the Market ledger at this good.");
@@ -636,10 +856,28 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
             open_market_ledger_at_good(*ui, mid, g.r);
         ImGui::PopID();
     }
-    label_row("Wages", cost(-p.wages), plain);
-    label_row("Maintenance", cost(-p.maintenance), plain);
-    if (label_row("Haul", cost(-p.haul), plain))
+    if (label_row("Wages", cost(-shown.wages), plain) && forecast && p.has_data)
+    {
+        ImGui::BeginTooltip();
+        last_line(-p.wages);
+        ImGui::EndTooltip();
+    }
+    if (label_row("Maintenance", cost(-shown.maintenance), plain) && forecast && p.has_data)
+    {
+        ImGui::BeginTooltip();
+        last_line(-p.maintenance);
+        ImGui::EndTooltip();
+    }
+    if (label_row("Haul", cost(-shown.haul), plain))
+    {
         draw_haul_formula_tooltip(const_cast<world&>(w), reg, id);
+        if (forecast && p.has_data)
+        {
+            ImGui::BeginTooltip(); // appends to the formula's tooltip this frame
+            last_line(-p.haul);
+            ImGui::EndTooltip();
+        }
+    }
     ImGui::EndTable();
 
     if (net_out) *net_out = net_s;

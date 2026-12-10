@@ -25,6 +25,7 @@
 #include "input_reach.hpp"
 #include "lp_bill.hpp" // BL-1843: the quote subtracts the expected Logistic Point bill
 
+#include <array>
 #include <cstdint>
 
 class recipe_registry;
@@ -46,6 +47,10 @@ struct site_quote
     bool            starved = false;        ///< An input is not obtainable, so it would not run.
     resource_type   short_of = resource_type::iron_ore; ///< The first input it cannot get, when starved.
     float           price_share = 1.0f;     ///< The output's forecast price over its posted price.
+    /// A processing quote's per-input unit cost, as `profit.input_cost` priced it (the
+    /// landed cost where obtainable, else the posted price). Zero elsewhere. Read by the
+    /// building card's forecast rows (BL-1857), so each row's total sums to the quote.
+    std::array<float, resource_count> input_unit{};
 };
 
 /// The quote for a hypothetical building of @p type on @p tile, at the tile's

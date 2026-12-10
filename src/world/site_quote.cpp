@@ -229,6 +229,7 @@ site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& 
             }
         }
         q.profit = estimate_prospective_profit(w, reg, tile, type, target, recipe_id, running, &cost, lp_cover);
+        q.input_unit = cost; // BL-1857: what each input was priced at
         if (q.starved)
         {
             // It would stand idle: upkeep and nothing else.
