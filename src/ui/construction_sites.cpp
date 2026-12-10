@@ -438,7 +438,11 @@ void evaluate(world& w, const recipe_registry& reg, ui_state& ui)
             continue;
         ++sf.own_tiles;
 
-        const site_gate_result sg = gate_site(w, reg, c, rc, gate, tid, ui.max_logistics_reach, actor, balance);
+        // A tile whose site still builds QUEUES the press (PRODUCTION.md § The build queue),
+        // gated as an order is, exactly as the tile's Build here list gates it.
+        const bool queues = site_queues_here(w, tid);
+        const site_gate_result sg = gate_site(w, reg, c, rc, gate, tid, ui.max_logistics_reach, actor, balance,
+                                              queues);
         if (sg.verdict == site_verdict::air || sg.verdict == site_verdict::refused)
             continue;
         const float capex = sg.capex;
@@ -451,6 +455,7 @@ void evaluate(world& w, const recipe_registry& reg, ui_state& ui)
         const tile_component& tc = w.tiles.at(tid);
         site_row r;
         r.tile = tid;
+        r.queues = queues;
         r.x    = tc.grid_x;
         r.y    = tc.grid_y;
         r.place = places.name(tid, r.x, r.y, r.place_near);
@@ -663,6 +668,9 @@ struct grid_pass
     std::size_t             finished = 0;
     std::vector<entity_id>  tiles;               ///< Own ground in scope, in grid order.
     std::vector<float>      cover;               ///< Per tile: its Logistic Point cover, read when warming.
+    /// Per tile: a press there queues (`site_queues_here`), read when warming so the workers
+    /// do not walk the buildings once per option (BL-1870).
+    std::vector<char>       queues;
     entity_id               actor   = null_entity;
     float                   reach   = 0.0f;
     std::optional<site_quote_context> cx;        ///< The pass's own, warmed before any worker forks.
@@ -857,10 +865,12 @@ bool warm_step(world& w, const recipe_registry& reg, grid_pass& p, entity_id bod
     if (p.warm_phase == 0)
     {
         p.cover.resize(p.tiles.size());
+        p.queues.resize(p.tiles.size());
         while (p.warm_i < p.tiles.size())
         {
             const std::size_t i = p.warm_i++;
             p.cover[i] = site_lp_cover(w, p.tiles[i]);
+            p.queues[i] = site_queues_here(w, p.tiles[i]) ? 1 : 0;
             if (const entity_id mid = market_for_tile(w, p.tiles[i]); mid != null_entity)
                 p.warm_markets.push_back(mid);
             if (out_of_time())
@@ -1038,7 +1048,9 @@ bool score_option(world& w, const recipe_registry& reg, grid_pass& p, site_quote
     {
         const std::size_t ti  = t++;
         const entity_id   tid = p.tiles[ti];
-        const site_gate_result sg = gate_site(w, reg, o, rc, gate, tid, p.reach, p.actor, k_any_treasury);
+        // A tile whose site still builds queues the press (BL-1870), read when warming.
+        const site_gate_result sg = gate_site(w, reg, o, rc, gate, tid, p.reach, p.actor, k_any_treasury,
+                                              p.queues[ti] != 0);
         if (sg.verdict == site_verdict::air)
             ++f.air_refused[i];
         else if (sg.verdict == site_verdict::refused)
@@ -1545,6 +1557,9 @@ void draw_site_grid(const world& w, const recipe_registry& reg, ui_state& ui)
                 char at[48];
                 std::snprintf(at, sizeof at, "\nTile [%d, %d]", bt.grid_x, bt.grid_y);
                 why += at;
+                // BL-1870: the best site may be ground whose site still builds.
+                if (site_queues_here(w, c.build_tile))
+                    why += "\nQueues: a site still builds there, so this order waits behind it.";
             }
             else if (c.unaffordable > 0)
                 why = "Can't afford it: every site costs more than the treasury holds.";
@@ -1658,6 +1673,16 @@ void draw_site_grid(const world& w, const recipe_registry& reg, ui_state& ui)
 }
 
 } // namespace
+
+// BL-1870 (the finder queues behind a site): the Build here list's own test. Both halves
+// only READ - `tile_has_site_under_construction` walks the buildings (or a province scope's
+// memo, which is thread_local and never set on the grid's workers), and
+// `tile_has_queued_build` walks the build queue - so `score_option` may ask it off the
+// main thread with nothing to warm.
+bool site_queues_here(const world& w, entity_id tile)
+{
+    return placement_rules::tile_has_site_under_construction(w, tile) || tile_has_queued_build(w, tile);
+}
 
 const char* construction_fold_of(const recipe_registry& reg, building_type t, std::uint16_t recipe_id)
 {
@@ -2011,7 +2036,7 @@ std::string site_press_refusal(const world& w, const recipe_registry& reg, const
     const float balance = purse_room_of(w, actor); // what construct_nation pays from
     const recipe* rc = (o.type == building_type::processing_facility) ? reg.get_recipe(o.recipe) : nullptr;
     const site_gate_result sg = gate_site(w, reg, o, rc, reg.placement_gate_for(o.type, o.recipe), tile,
-                                          ui.max_logistics_reach, actor, balance);
+                                          ui.max_logistics_reach, actor, balance, site_queues_here(w, tile));
     char buf[160];
     switch (sg.verdict)
     {
@@ -2292,11 +2317,19 @@ void draw_site_finder(world& w, const recipe_registry& reg, ui_state& ui)
                                                      : r.place;
             const ImVec2 rp = ImGui::GetCursorScreenPos();
             const float  pw = std::max(ui::px(16.0f), ImGui::GetContentRegionAvail().x);
+            // BL-1870: a tile whose site still builds takes the order into its build queue
+            // (PRODUCTION.md § The build queue); the row says so in one quiet word.
+            static constexpr const char* k_queues_word = "queues";
+            const float qw = r.queues ? ImGui::CalcTextSize(k_queues_word).x + ImGui::GetStyle().ItemSpacing.x
+                                      : 0.0f;
             cell("place", pw,
                  (r.place.empty() ? std::string("No named place is near this tile. ")
                   : r.place_near  ? "No centre's province holds this tile; " + r.place
                                         + " is the nearest place. "
                                   : "In the province of " + r.place + ". ")
+                     + (r.queues ? "A site still builds here, so an order here joins the tile's build queue "
+                                   "and starts when the site ahead of it finishes. "
+                                 : "")
                      + "Press to select the tile and frame it on the map; press the tile "
                        "on the map to build there.");
             char label[32];
@@ -2313,7 +2346,12 @@ void draw_site_finder(world& w, const recipe_registry& reg, ui_state& ui)
                 ui.planetary_center_pending = true;
             }
             ImGui::SameLine(0.0f, 0.0f);
-            ImGui::TextUnformatted(fitted(place.c_str(), pw).c_str());
+            ImGui::TextUnformatted(fitted(place.c_str(), std::max(ui::px(16.0f), pw - qw)).c_str());
+            if (r.queues)
+            {
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", k_queues_word);
+            }
             sf.drawn.push_back({r.tile, rp.x + ui::px(12.0f), rp.y + ImGui::GetTextLineHeight() * 0.5f, std::string()});
 
             // 3 yr — the ranking figure: Net a day over the days it stands built, less Cost.
@@ -2591,8 +2629,7 @@ const tile_build_list& tile_build_rows(world& w, const recipe_registry& reg, con
     // A tile whose site still builds, or with orders waiting, QUEUES the press (Ben,
     // 2026-11-25: "keep the build here table, and attempting another building would add it
     // to the queue rather than refuse outright"), so its rows are gated as an order is.
-    const bool queueing = placement_rules::tile_has_site_under_construction(w, tile)
-                       || tile_has_queued_build(w, tile);
+    const bool queueing = site_queues_here(w, tile);
     tc.list.queueing = queueing;
 
     std::vector<placement_rules::placement_reason> refusals;

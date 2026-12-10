@@ -146,6 +146,12 @@ the build cost at the best site, money first, then each material and its quantit
 will build on; no sentence about what the press does. It is a
 door, not a toggle: nothing about it stays lit.
 
+**A tile whose site still builds is offered as a queued order (Ben, 2026-12-10).** The finder gates
+a tile holding a site under construction, or orders already waiting, as an order is
+(`../../economy/PRODUCTION.md` § The build queue), exactly as the tile's Build here list does. Its row
+carries the quiet word **"queues"**, and its hover and the map's hover on that tile say the press joins
+the tile's build queue.
+
 **A building that makes nothing to sell has no figure.** Infrastructure and military types, whose
 quote would be upkeep alone, show the count and no Net: a fake loss reads worse than no figure.
 

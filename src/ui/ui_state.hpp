@@ -1490,6 +1490,9 @@ struct site_row
     float         deposit   = 0.0f; ///< Extraction: the tile's richness of the target.
     float         remaining = 0.0f; ///< Extraction: the tile's reserve left.
     bool          depositless = false; ///< A Well or a Fishing Wharf: no deposit, never tapers.
+    /// A site still builds here, or orders wait on it: the press joins the tile's build
+    /// queue rather than placing now (`site_queues_here`).
+    bool          queues = false;
 };
 
 /// One building the finder offers - in the Build door's own vocabulary.
