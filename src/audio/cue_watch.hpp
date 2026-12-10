@@ -60,7 +60,6 @@ private:
     std::set<std::pair<entity_id, entity_id>> m_wars;
     std::set<entity_id>                    m_building;   ///< own sites still under construction
     std::set<entity_id>                    m_stalled;    ///< own sites paused, per the stall read
-    std::size_t                            m_tech_held = 0;
     std::map<entity_id, int>               m_assets;     ///< own asset -> state
     std::map<entity_id, int>               m_units;      ///< own space unit -> days remaining
 };

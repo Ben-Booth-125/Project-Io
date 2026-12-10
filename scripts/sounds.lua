@@ -119,15 +119,6 @@ return {
       { wave = "sine",   f = 87, at = 0.22, a = 0.01, h = 0.1, r = 0.45, g = 0.5 },
     }},
 
-    -- Research ---------------------------------------------------------------------------
-    research_complete = { when = "Your nation completes a technology. Global.",
-      group = "event", priority = 5, gain = 0.4, notes = {
-      { wave = "sine", f = 784,  a = 0.004, h = 0.03, r = 0.25, g = 0.8 },
-      { wave = "sine", f = 988,  at = 0.09, a = 0.004, h = 0.03, r = 0.25, g = 0.8 },
-      { wave = "sine", f = 1175, at = 0.18, a = 0.004, h = 0.06, r = 0.6, g = 0.9 },
-      { wave = "sine", f = 2350, at = 0.18, a = 0.004, r = 0.3, g = 0.12 },
-    }},
-
     -- Time -------------------------------------------------------------------------------
     time_pause = { when = "Time pauses (button, key or menu).",
       group = "ui", priority = 3, gain = 0.34, notes = {

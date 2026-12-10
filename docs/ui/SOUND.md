@@ -59,8 +59,10 @@ The palette has a grammar so cues stay legible:
 
 ## 3. Which events sound (Ben, 2026-11-22)
 
-Seven families make sound. **Trade is silent**: market clearing, convoys and trade flows
+Six families make sound. **Trade is silent**: market clearing, convoys and trade flows
 make no cue (Ben, 2026-11-22). A trade problem that needs the player reaches them as an alert.
+**Research is silent too (Ben, 2026-12-10):** the research-complete cue is retired, and a
+completed technology makes no sound. The research-not-set alert keeps its low-tier cue.
 
 | Family | Cues |
 |---|---|
@@ -68,7 +70,6 @@ make no cue (Ben, 2026-11-22). A trade problem that needs the player reaches the
 | **Alerts** | one cue as an alert *first* appears, per severity tier — not per kind, not on repaint |
 | **Construction** | building complete · construction stalled |
 | **Conflict** | war declared · the battle layer — continuous gunfire while the battle viewer is open on a live battle with time running (Ben, 2026-11-27); a battle's start and end make no cue of their own |
-| **Research** | research complete |
 | **Time** | pause · resume · speed change — **no per-tick sound** |
 | **Space** | launch · arrival in orbit or at a body · the engine bed — continuous while the player's own ships move near the camera on a space rung (Ben, 2026-12-03) |
 
@@ -123,7 +124,7 @@ table holds its numbers.
 ## 4. Whose events are heard — own only (Ben, 2026-11-22)
 
 Only the **player's own events** sound. An event is the player's own when the player's
-nation is a party to it: their building, their research, their launch, their battle.
+nation is a party to it: their building, their launch, their battle.
 
 Rivals' events are silent. A rival event that *is* the player's business — a war declared
 on them, a battle against their units — is a party event and sounds.
