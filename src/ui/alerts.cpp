@@ -8,6 +8,7 @@
 #include "presentation.hpp"
 #include "ui_state.hpp"
 
+#include "world/carried_supplies.hpp" // unit_carries_fuel
 #include "world/economy_system.hpp"
 #include "world/nation_ai.hpp"    // research_queue_idle
 #include "world/war.hpp"          // at_war
@@ -32,6 +33,10 @@ std::vector<alert_drawn>& drawn_rows()
 /// Under this many quarters of cushion the runway is the player's problem: the same
 /// bar the header colours red (HEADER.md § Contents, Runway).
 constexpr int k_low_runway_quarters = 24; // months: two years (BL-1642; was 8 quarters)
+
+/// The break-even cover of a stock drawn at its full rate (carried_supplies.hpp: 1000 / 1.5).
+/// Under it, the unit's stock is draining.
+constexpr int k_supply_break_even_permille = 667;
 
 constexpr ImU32 k_alert_fill  = IM_COL32(138, 84, 26, 245);
 constexpr ImU32 k_alert_hover = IM_COL32(170, 106, 34, 250);
@@ -58,6 +63,9 @@ const char* alert_why(alert_kind k)
     case alert_kind::trades_exceed_points:
         return "Your manual trades ask for more trade points than you have reserved, so some will not\n"
                "run in full. Opens the Trades tab.";
+    case alert_kind::units_low_supply:
+        return "These units hold less food, or fuel, than their refill can keep up with, so the stock\n"
+               "is draining: a unit whose food runs out starves. Opens Military.";
     }
     return "";
 }
@@ -92,6 +100,9 @@ void open_answer(alert_kind k, ui_state& ui)
         ui.show_market_ledger = true;
         ui.market_ledger_view = 1; // Trades
         ui.overlay = overlay_mode::market;
+        break;
+    case alert_kind::units_low_supply:
+        ui.show_military_ledger = true;
         break;
     }
 }
@@ -153,6 +164,23 @@ std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
     }
     if (wars > 0)
         add(alert_kind::wars, wars == 1 ? std::string("At war") : counted(wars, "war", "wars"));
+
+    // Below the break-even cover a stock drains: the refill no longer keeps up with a
+    // full-rate spend (MILITARY.md § Carried supplies). Food for every unit; fuel only
+    // for a unit that carries it.
+    int low_supply = 0;
+    for (const auto& [uid, u] : w.units)
+    {
+        (void)uid;
+        if (u.owner != nation || u.count <= 0)
+            continue;
+        if (u.food_permille < k_supply_break_even_permille
+            || (unit_carries_fuel(u) && u.fuel_permille < k_supply_break_even_permille))
+            ++low_supply;
+    }
+    if (low_supply > 0)
+        add(alert_kind::units_low_supply,
+            counted(low_supply, "unit low on supplies", "units low on supplies"));
 
     const int runway = player_runway_quarters(w, balance_history);
     if (runway >= 0 && runway < k_low_runway_quarters)
