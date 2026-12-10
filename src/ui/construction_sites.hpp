@@ -117,6 +117,13 @@ void update_site_finder(world& w, const recipe_registry& reg, ui_state& ui);
 /// every tie broken by tile id ascending, and an unpriced row always last.
 void sort_site_rows(std::vector<site_row>& rows, int col, bool desc);
 
+/// A press on @p tile QUEUES rather than places (PRODUCTION.md § The build queue; Ben,
+/// 2026-11-25): a site still builds there, or orders already wait on it. The finder's rows,
+/// grid cells and press refusal gate such a tile as an order is, as the tile's Build here
+/// list does. Reads the world only (a walk of the buildings and the build queue), so the
+/// grid's workers may ask it.
+bool site_queues_here(const world& w, entity_id tile);
+
 /// Why a press on @p tile places nothing while a building is chosen: the gate's own
 /// sentence for the chosen option (construction.md § The site ledger). "" when the tile
 /// would take it.

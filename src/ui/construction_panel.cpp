@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>   // the per-tick need row the sim's mirror builds (BL-1342)
 #include <cmath>   // std::ceil (construction ETA, BL-095)
+#include <limits>  // an importing shelf never binds the rate (MARKETS.md § An empty shelf imports)
 #include <string>  // status strings (BL-095)
 
 #include "building_state.hpp"  // classify_building_running - the Idle section reads the one shared verdict
@@ -50,7 +51,8 @@ namespace ui {
 //   2. they left construction capacity out of the need row, so a
 //      capacity-starved build read as on schedule (the capacity draw itself is
 //      retired since — Ben, 2026-10-27, BL-1438);
-//   3. they ignored `shelf_admits` — BL-1172's fair-price ceiling — so a good
+//   3. they ignored the shelf's admission (then the fair-price ceiling; a site
+//      buys over it since Ben, 2026-12-10, `construction_admits`) — so a good
 //      priced over `reservation_mult x base` read as available when the sim
 //      sees nothing there at all;
 //   4. they knew nothing of `state_idle`, so an unfunded state site read as
@@ -97,14 +99,18 @@ construction_read read_construction(const world& w, const recipe_registry& reg,
     }
     out.no_market = (m == nullptr);
 
-    // `admitted` + the inventory read, exactly as the sim's own lambdas: a good
-    // over the fair-price ceiling reads 0, and a site with no market can draw
-    // nothing at all (the sim's `admitted` is false when `m` is null).
+    // `admitted_at` / `imports_at` + the inventory read, exactly as the sim's own
+    // lambdas. A site buys over the fair-price ceiling (Ben, 2026-12-10; MARKETS.md
+    // § Settled), so a stocked good always counts at what the shelf holds; an
+    // EMPTY shelf that imports (MARKETS.md § An empty shelf imports) never binds;
+    // and a site with no market can draw nothing at all.
     const float res_mult = reg.price_band().reservation_mult;
     const auto admitted  = [&](std::size_t r) {
-        return m != nullptr && shelf_admits(*m, r, res_mult, /*off_buys=*/true);
+        return m != nullptr && construction_admits(*m, r, res_mult);
     };
     const auto avail_of = [&](std::size_t r) {
+        if (m != nullptr && shelf_imports(*m, r))
+            return std::numeric_limits<float>::max();
         return admitted(r) ? std::max(0.0f, m->inventory[r]) : 0.0f;
     };
 
@@ -130,8 +136,6 @@ construction_read read_construction(const world& w, const recipe_registry& reg,
                 have_bad              = true;
                 out.has_binding       = true;
                 out.binding           = static_cast<resource_type>(r);
-                // Priced out rather than short: the shelf HAS it, the ceiling refuses it.
-                out.binding_priced_out = (m != nullptr && !admitted(r) && m->inventory[r] > 0.0f);
             }
         }
     }
@@ -188,8 +192,7 @@ std::string construction_blocker_phrase(const construction_read& rd)
         return "unfunded";
     if (!rd.has_binding)
         return rd.no_market ? "no market" : std::string();
-    const std::string good = resource_name(rd.binding);
-    return rd.binding_priced_out ? good + " priced out" : "no " + good;
+    return "no " + std::string(resource_name(rd.binding));
 }
 
 // The stall's reason clause, authored ONCE (BL-1365). `construction_status`
@@ -200,8 +203,7 @@ std::string construction_stall_reason(const construction_read& rd)
     const std::string good = rd.has_binding ? resource_name(rd.binding) : std::string();
     if (rd.waiting_on_funding)
         return "its treasury could not fund it this month";
-    if (rd.has_binding && rd.binding_priced_out)
-        return good + " is priced above the build ceiling";
+    // No ceiling clause: a site buys over the fair-price ceiling (Ben, 2026-12-10).
     if (rd.has_binding)
         return "no " + good + " at the market";
     if (rd.no_market)
@@ -220,8 +222,7 @@ std::string construction_status(const construction_read& rd, int days_left)
     if (rd.rate >= 1.0f)
         return "Building... ~" + days_label(eta);
     if (rd.has_binding)
-        return "Building... ~" + days_label(eta)
-             + (rd.binding_priced_out ? " (" + good + " priced out)" : " (short of " + good + ")");
+        return "Building... ~" + days_label(eta) + " (short of " + good + ")";
     return "Building... ~" + days_label(eta) + " (materials scarce)";
 }
 

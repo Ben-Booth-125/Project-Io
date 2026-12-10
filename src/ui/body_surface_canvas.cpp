@@ -9199,6 +9199,13 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             const entity_id card_eid = state.hover_card_entity;
             draw_hover_card(state.hover_card_anchor, [&]() {
                 draw_hover_content(w, state, card_eid, &reg, &report);
+                // BL-1870: a finder site whose ground still holds a building site QUEUES
+                // the press rather than placing it (PRODUCTION.md § The build queue).
+                if (site_active && site_f.armed)
+                    if (const auto ht = w.tiles.find(card_eid);
+                        ht != w.tiles.end() && site_class(ht->second.grid_x, ht->second.grid_y) != 0
+                        && site_queues_here(w, card_eid))
+                        ImGui::TextDisabled("Queues: a site still builds here, so a press joins its build queue.");
             }, &state.hover_card_min, &state.hover_card_max);
         }
     }

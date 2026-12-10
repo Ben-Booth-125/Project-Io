@@ -35,7 +35,8 @@ and buyer at a market is a nation's building (Ben, 2026-10-23: there are no corp
   the named-supplier contract retired with the corporations (Ben, 2026-10-23; `CONTRACTS.md`).
 - **Everyone buys from the shelf.** A processor's inputs, a construction site's materials,
   building upkeep, procurement, a Launchpad's intake of launch goods and a space unit's kit,
-  tank and refuels are all bought on the shelf at the posted price, under the fair-price ceiling. A build's cost therefore depends
+  tank and refuels are all bought on the shelf at the posted price, under the fair-price ceiling
+  (a construction site's materials excepted: it buys over it, § Settled). A build's cost therefore depends
   on market prices: its flat credits are paid at placement, its materials bought here as it draws
   them (Ben, 2026-10-26: costs depend on market prices). A nation buys even its own
   buildings' output back: vertical integration is a location, not a free transfer.
@@ -602,9 +603,14 @@ draw** — unit upkeep takes the same shape, not a second one.
   the design already knows how to express.
 - **It pays the posted price, and so does every other goods draw (Ben, 2026-10-03).** The ceiling
   is read against the price standing on the shelf, and that price is what the draw is billed.
-  Processor inputs, construction materials and a trade's purchase obey the same ceiling: a
-  processor idles, a site pauses and a trade ships less, rather than buy above it.
+  Processor inputs and a trade's purchase obey the same ceiling: a processor idles and a trade
+  ships less, rather than buy above it.
   [FINANCE.md](FINANCE.md) § Standing-force upkeep owns the rule.
+- **Construction is exempt (Ben, 2026-12-10).** A construction site buys a stocked good at its
+  posted price however far over the ceiling, and the build goes on paying more. A site therefore
+  never pauses on price, only on a shelf too thin to feed it. Its want bids like any buyer's.
+  The reason: a market with dear construction goods must never deadlock a build. Every other
+  draw keeps the ceiling.
 
 **The ceiling is the buyer's reservation** — **"go without rather than buy above this"**, never a
 price the market is made to accept. It is what stops a starving building bidding a good to its cap
@@ -643,6 +649,9 @@ and nor does a unit's upkeep.
   effect of one unit.
 - **Only when empty.** A shelf holding any stock is drawn as it stands, and the rest of the need
   goes short. Imports begin when that shelf runs dry.
+- **A site is never stuck between the two (Ben, 2026-12-10).** Construction buys over the
+  ceiling (§ Settled), so a site's material is always obtainable: from the shelf at its posted
+  price while it holds any, imported once it holds none. A build never deadlocks on dear goods.
 - **The money leaves the world.** The buyer pays the import price, and no one is paid.
 - **The want is still posted.** An importing draw still bids for the good, so an empty market's
   price still rises. The rising price is the signal a maker answers, and the import only bridges
@@ -1113,7 +1122,7 @@ share at `min(inventory, k × demand)`, a buyer silenced by the fair-price ceili
 demand, so a full shelf priced over the ceiling counts as no supply and stays priced over it — a
 cycle that starved about 65% of the processors starved at handoff (BL-1207, handoff starvation).
 So the share is `min(inventory, k × (demand + suppressed want))`, the suppressed want being the
-processor inputs and construction materials that went unbought over the ceiling (the same register
+processor inputs that went unbought over the ceiling (construction buys over it, § Settled; the same register
 auto trade reads to size a shipment, `TRADE.md` § Auto and reserved trade). The want **still never bids** — it only lets a
 stocked shelf count as what it is, so the price can fall to where the silenced buyers return. The
 ceiling ruling stands unchanged. **Under this rule k = 1 (Ben, 2026-10-07):** re-swept at

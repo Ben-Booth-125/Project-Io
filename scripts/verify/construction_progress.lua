@@ -184,7 +184,8 @@ local q = verify.construction_queue()
 verify.expect(q.n_rows > 0, "the queue published " .. tostring(q.n_rows) .. " grid rows")
 assert_two_line("a queue row", q.row_h, q.line_h)
 -- The authored stall clauses (BL-1342), the exact words this pass must not lose.
-local authored = { "at the market", "priced above the build ceiling",
+-- (No price clause: a site buys over the fair-price ceiling, Ben 2026-12-10.)
+local authored = { "at the market",
                    "no market supplies this tile", "market can't supply materials",
                    "could not fund it this month" }
 local function names_a_cause(text)
@@ -224,7 +225,6 @@ for _, r in ipairs(q.rows) do
     verify.expect(r.hover ~= "", "queue row '" .. r.name .. "' publishes a hover card")
     local paused = r.hover:find("Paused - ", 1, true) ~= nil
     local short  = r.hover:find("short of ", 1, true) ~= nil
-                or r.hover:find("priced out", 1, true) ~= nil
     if paused then
         stalled_in_queue = stalled_in_queue + 1
         local clause = names_a_cause(r.hover)

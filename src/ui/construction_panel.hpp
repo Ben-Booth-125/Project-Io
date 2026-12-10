@@ -50,8 +50,6 @@ struct construction_read
     bool          waiting_on_funding = false; ///< `state_idle`: a state site its treasury could not fund.
     bool          has_binding = false;        ///< A good is holding the rate below 1.
     resource_type binding = resource_type::iron_ore; ///< That good (valid only with `has_binding`).
-    bool          binding_priced_out = false; ///< It is ON the shelf but over the fair-price ceiling
-                                              ///< (`shelf_admits`), rather than simply short.
     bool          no_market = false;          ///< The tile routes to no market: nothing can be drawn.
     /// Per good: the shelf holds less than this quarter's draw needs of it (its
     /// coverage in `site_rate` is below 1) - THE shortage test the construction
@@ -88,13 +86,13 @@ std::string days_label(int days);
 /// never tick (NR-002, Ben 2026-08-01).
 std::string ticks_label(int ticks);
 
-/// The blocking good in a few words — "no Steel", "Steel priced out", "" when
-/// nothing is holding the build. For a narrow reading (a stack button).
+/// The blocking good in a few words — "no Steel", "" when nothing is holding
+/// the build. For a narrow reading (a stack button). Never a price: a site buys
+/// over the fair-price ceiling (Ben, 2026-12-10; MARKETS.md § Settled).
 std::string construction_blocker_phrase(const construction_read& rd);
 
 /// The stall's REASON CLAUSE, in the authored words and nothing else: "no Steel
-/// at the market", "Steel is priced above the build ceiling", "no market
-/// supplies this tile", "its treasury could not fund it this month", "market
+/// at the market", "no market supplies this tile", "its treasury could not fund it this month", "market
 /// can't supply materials". "" when nothing is stalling the build.
 ///
 /// ONE source for the clause, so the two tenses cannot drift (BL-1365): a site
@@ -103,8 +101,7 @@ std::string construction_blocker_phrase(const construction_read& rd);
 std::string construction_stall_reason(const construction_read& rd);
 
 /// The full status line: "Building... ~180 days", "Building... ~810 days (short of
-/// Steel)", "Paused - no Steel at the market", "Paused - Steel is priced above
-/// the build ceiling". @p days_left is the site's days of work left.
+/// Steel)", "Paused - no Steel at the market". @p days_left is the site's days of work left.
 std::string construction_status(const construction_read& rd, int days_left);
 
 /// Red paused / amber stretched / green on schedule.
