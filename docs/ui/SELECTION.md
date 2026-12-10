@@ -510,7 +510,9 @@ the header, owner name and the `private` row, in the first column alone.
    - **The production method** — the stack's active recipe by name (an extraction site names
      the good it extracts), then the status line: the **running state with its reason**
      (*Running*; *Idle — input short: Steel, over the fair-price ceiling*), or the construction
-     rate and ETA while it is still building — never a bare "Operating.".
+     rate and ETA while it is still building — never a bare "Operating.". Under it, when the
+     month's upkeep draw went short of power, **Unpowered: output N%** (Ben, 2026-12-10), its
+     hover giving the monthly decay and the floor (`../economy/PRODUCTION.md` § Power).
    - **The profit row** — the Money column, every figure the whole stack's total:
      **Net / building** over **Net** (the stack's net profit per month), coloured by sign,
      then one row per output and input good (quantity, price, total), then wages,
