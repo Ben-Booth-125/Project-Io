@@ -1770,9 +1770,10 @@ economy = {
     -- places any tier and may upgrade in place. Cost mirrors a building's shape (credits +
     -- materials from the local market) but is far cheaper — a road tile is a small reach step.
     roads = {
-        track   = { build_cost = 8.333333, resource_costs = { steel = 3.0  } },
-        road    = { build_cost = 15.0, resource_costs = { steel = 6.0  } },
-        highway = { build_cost = 30.0, resource_costs = { steel = 14.0 } },
+        -- Credits tripled (Ben, 2026-12-10, BL-1869): 8.33/15/30 -> 25/45/90; steel unchanged.
+        track   = { build_cost = 25.0, resource_costs = { steel = 3.0  } },
+        road    = { build_cost = 45.0, resource_costs = { steel = 6.0  } },
+        highway = { build_cost = 90.0, resource_costs = { steel = 14.0 } },
     },
 
     -- BL-365: the old BL-078 elastic nation-substrate model is GONE — the

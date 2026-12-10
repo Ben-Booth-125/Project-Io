@@ -253,6 +253,12 @@ both tiles of every edge would double it.
 therefore impossible to express, which is the point: the refusal *"there is no neighbour that way"*
 is cheaper to understand than a tile that is roaded while nothing adjoins it.
 
+**What a crossing costs to lay (Ben, 2026-12-10).** Each crossing laid or upgraded pays credits plus
+steel bought on the local shelf, by the tier it reaches: **Track 25 credits and 3 steel, Road 45 and
+6, Highway 90 and 14** (`economy.roads`, `scripts/economy.lua`). A road is a reach investment the
+treasury feels, not a free line drawn across the map. Its running cost is the network upkeep below,
+which the lay price does not change.
+
 **A road is laid from a road, across to the next tile (Ben, 2026-10-16).** The named tile must
 already carry a roaded edge, and the new road crosses one of its sides to the neighbour — so every
 road's provenance is unambiguous: *where it comes from and where it goes.* A road cannot be dropped
