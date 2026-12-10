@@ -144,6 +144,12 @@ std::optional<market_component> market_without_plant(const recipe_registry& reg,
 }
 } // namespace
 
+void warm_site_bill(world& w, const recipe_registry& reg, site_quote_context& cx, entity_id tile,
+                    building_type type, resource_type target)
+{
+    (void)bill_per_weight(w, reg, cx, tile, type, target);
+}
+
 site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& cx,
                       entity_id tile, building_type type, resource_type target,
                       std::uint16_t recipe_id, float lp_cover, entity_id self,

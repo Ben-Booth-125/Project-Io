@@ -577,8 +577,9 @@ void evaluate(world& w, const recipe_registry& reg, ui_state& ui)
 // inside the join nothing writes: every lazily-built cache the scoring reads is WARMED on
 // the main thread first. When the pass starts (`warm_step`, spread over frames under the
 // same budget): each tile's Logistic Point cover, the market raster and the body's
-// indexes, and the pass's quote context with the reach set of every (market, input) a
-// quote can ask for. And on EVERY frame before the fork (`rewarm_shared`), the indexes
+// indexes, the pass's quote context with the reach set of every (market, input) a quote
+// can ask for, and every tile's Logistic Point bill route quote in that context's route
+// cache (whose maps a std::map insert from two workers at once would corrupt). And on EVERY frame before the fork (`rewarm_shared`), the indexes
 // that rebuild themselves on the entity cursor or the catchment generation - the markets
 // and centres per body, and each body's catchment raster - because a muster or a hire
 // between two frames moves the cursor without moving the pass's key. What would stale the
@@ -676,10 +677,13 @@ struct grid_pass
     bool                    failed        = false; ///< The pass for this key threw and stopped.
     bool                    failed_logged = false; ///< This key's failure is already in the log.
     // THE WARM-UP, resumable so it keeps to the frame budget: 0 covers and markets per
-    // tile, 1 the quote context and the slots, 2 the reach set per (market, good taken), 3 done.
+    // tile, 1 the quote context and the slots, 2 the reach set per (market, good taken), 3 the
+    // Logistic Point bill's route quote per tile (`warm_site_bill`), 4 done.
     int                     warm_phase = 0;
     std::size_t             warm_i     = 0;
     std::vector<entity_id>  warm_markets;
+    /// The distinct (type, target) of the options that are quoted: what the bill is asked for.
+    std::vector<std::pair<building_type, resource_type>> warm_bills;
     std::array<bool, resource_count> taken{};
     double                  spent_ms = 0.0;
     double                  warm_ms  = 0.0;      ///< Of which, the warm-up.
@@ -915,7 +919,43 @@ bool warm_step(world& w, const recipe_registry& reg, grid_pass& p, entity_id bod
             if (out_of_time())
                 return false;
         }
+        p.warm_bills.clear();
+        for (const site_option& o : p.opts)
+            if (option_earns(o))
+                p.warm_bills.emplace_back(o.type, o.target);
+        std::sort(p.warm_bills.begin(), p.warm_bills.end());
+        p.warm_bills.erase(std::unique(p.warm_bills.begin(), p.warm_bills.end()), p.warm_bills.end());
         p.warm_phase = 3;
+        p.warm_i     = 0;
+        if (out_of_time())
+            return false;
+    }
+    if (p.warm_phase == 3)
+    {
+        // THE BILL'S ROUTES (BL-1843): every quote asks the Logistic Point bill, which builds
+        // its route cache on a miss - so each tile's route quote is asked here, once per rig
+        // flag its options can raise, and a worker only ever finds it.
+        while (p.warm_i < p.tiles.size())
+        {
+            const entity_id tid = p.tiles[p.warm_i++];
+            const auto tit = w.tiles.find(tid);
+            if (tit == w.tiles.end())
+                continue;
+            bool asked[2] = {false, false};
+            for (const auto& [type, target] : p.warm_bills)
+            {
+                const bool rig = placement_rules::is_offshore_rig(tit->second.substrate, type, target);
+                if (asked[rig])
+                    continue;
+                asked[rig] = true;
+                warm_site_bill(w, reg, *p.cx, tid, type, target);
+                if (asked[0] && asked[1])
+                    break;
+            }
+            if (out_of_time())
+                return false;
+        }
+        p.warm_phase = 4;
     }
     return true;
 }
@@ -952,7 +992,26 @@ std::vector<std::uint64_t> grid_watch(const world& w, const grid_pass& p, entity
     std::uint64_t route_sig = 0;
     if (const auto it = w.body_route_index.find(body); it != w.body_route_index.end())
         route_sig = it->second.sig;
-    return { p.cx ? p.cx->reach.haul.size() : 0, p.cx ? p.cx->reach.supply_memo.size() : 0,
+    // The Logistic Point bill's route cache (BL-1843), its hostile views' own memos, and the
+    // world's shared step tables: every map a bill quote grows on a miss.
+    std::uint64_t lp_memo = 0;
+    if (p.cx)
+    {
+        const lp_route_cache& rc = p.cx->routes;
+        const auto add = [&](const lp_route_cache& c) {
+            lp_memo += c.quotes.size() + c.fields.size() + c.refused.size() + c.cuts.size()
+                     + c.hostile_holders.size() + c.hostile_views.size() + (c.ready ? 1u : 0u);
+        };
+        add(rc);
+        for (const auto& [holders, view] : rc.hostile_views)
+        {
+            (void)holders;
+            if (view != nullptr)
+                add(*view);
+        }
+    }
+    const std::uint64_t lp_steps = w.lp_route_slot.p != nullptr ? w.lp_route_slot.p->steps.size() : 0;
+    return { lp_memo, lp_steps, p.cx ? p.cx->reach.haul.size() : 0, p.cx ? p.cx->reach.supply_memo.size() : 0,
              w.astar_cost_cache.size(), w.leg_path_cache.size(), w.lane_path_cache.size(),
              w.leg_flood_fields.size(), w.lane_flood_fields.size(), w.body_port_tiles.size(),
              w.body_tile_index.size(), w.body_route_index.size(), route_sig,
@@ -1106,7 +1165,7 @@ void step_site_grid(world& w, const recipe_registry& reg, ui_state& ui, const st
 
     // THE WARM-UP, on the main thread, under the frame's budget (none under --verify). No
     // worker forks until it is done.
-    if (p.warm_phase < 3)
+    if (p.warm_phase < 4)
     {
         const bool warmed = warm_step(w, reg, p, ui.active_body, ui.fixed_frame_clock ? nullptr : &deadline);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

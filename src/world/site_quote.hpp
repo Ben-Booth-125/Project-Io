@@ -66,3 +66,12 @@ site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& 
                       entity_id tile, building_type type, resource_type target,
                       std::uint16_t recipe_id, float lp_cover, entity_id self = null_entity,
                       const building_component* running = nullptr);
+
+/// Ask, and keep in @p cx, the Logistic Point bill `quote_site` would ask for a building of
+/// @p type / @p target on @p tile - the same (owner, market, tile, rig) route quote. Every
+/// lazily built piece behind it (the route cache's cover, the owner's hostile view, the
+/// refused hubs, the body's cut and step table, the centre's field, the quote) is built on
+/// the calling thread. The site finder's grid calls it on the main thread before its workers
+/// fork, so a worker's quote only reads `cx.routes`.
+void warm_site_bill(world& w, const recipe_registry& reg, site_quote_context& cx, entity_id tile,
+                    building_type type, resource_type target);
