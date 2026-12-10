@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*218 entries — 95 open, 123 resolved.*
+*219 entries — 96 open, 123 resolved.*
 
 ---
 
@@ -1093,6 +1093,15 @@ NATIONS.md's public_exploration line was a state-funded survey: a claim named a 
 > **Recommendation:** B if the space budget wants a home for survey spending; else A. C leaves a dead control on screen.
 
 *Files: `src/world/nation_step.cpp`, `src/world/nation_budget.hpp`, `src/world/nation_ai.cpp`, `docs/politics/NATIONS.md`*
+
+### NR-1372 — Sprint 77 defaults taken inside your rulings: overturn any you dislike
+*decision taken on your behalf · raised 2026-12-10 · from Sprint 77 lanes (playtest QOL), 2026-12-10*
+
+ROADS (BL-1862 roads all six sides): read narrowly - a road crosses any of six sides and a walk ON a road steps its diagonals; off-road walks stay four-way, so unroaded paths and distances do not move. CEILING (BL-1863 construction over ceiling): an over-ceiling construction good is bought at its posted price AND its want bids in the market, so a site's demand moves the price; the alternative kept the want silent. TECH (BL-1872 flat tier costs): the date price index is retired by setting its growth to 0 (the dial stays, the price no longer reads it); space_first_grant_rp keeps its meaning of two cost units, 1200 -> 3500 at the new RP unit. POWER (BL-1866 unpowered on card): the card blames power when the building's upkeep went unmet, its basket holds power and its tile is on a grid - it can blame power in a month timber or stone was the short good; an exact flag needs a saved report field (Full mode). LEVELS (BL-1858): items 5 and 9 merged into one item. MARKET (BL-1860): the Supply and Demand verify reads add world_supply / world_demand beside the existing world_shelf / world_price (market totals, not tile data).
+
+**Why it matters.** Each is visible in play or in a gate, and each was small enough to take as a default inside a ruling you gave on 2026-12-10.
+
+> **Recommendation:** Keep all; the one most worth a second look is the ROADS reading, since the wide reading would move every off-road path.
 
 ---
 

@@ -1602,7 +1602,7 @@ economy = {
         -- orbit, station core, crew on a moon, off-world base, space convoy).
         -- 400 = two cost units at the age's opening price (rp_per_cost_unit),
         -- a bit over three quarters of base_rp_per_nation. Unmeasured first cut.
-        space_first_grant_rp        = 1200.0, -- two cost units: x3 with the RP unit (BL-1642; was 400)
+        space_first_grant_rp        = 3500.0, -- two cost units at the 1750 RP unit (BL-1872; was 1200 at 600)
     },
 
     -- BL-545/BL-546: the relational substrate's DECAY (sentiment.hpp). Each

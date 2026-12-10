@@ -60,9 +60,10 @@
 //       the Digitisation quest that names it.
 //
 // BL-1324, rising tech prices (RESEARCH.md § Cost, Ben 2026-10-15):
-//   R5  fixture rows: the price index (integer, compounded quarterly from the
-//       age's open), the priced cost the pass charges, the economy term, and
-//       the queue projection charging the same rising price the passes do.
+//   R5  fixture rows: the price index (integer, compounded from the age's
+//       open; BL-1872 retired it from pricing, Ben 2026-12-10), the flat cost
+//       the pass charges, the economy term, and the queue projection matching
+//       the passes.
 //   R4  (--age Y) the age run: every nation queues every major for Y years;
 //       per decade the median nation's interval between majors (standard =
 //       price against RP; scripted = what its queue completed) and the richest.
@@ -444,11 +445,11 @@ void rows_r6(const recipe_registry& reg)
     {
         // BL-1486 (Ben, 2026-11-04, AI_OPPONENT.md § 11, "A node that opens kit
         // is worth that kit"): DG-ST-FO-D1 (Assault Rifles: six kit rows since the
-        // BL-1712 trim folded Body Armour in, nothing else) against DG-PR-EN-M (one
-        // unread row) — both cost 4 units. Every
+        // BL-1712 trim folded Body Armour in, nothing else) against DG-PR-EN-B1 (one
+        // unread row) — both minors, 2 units each under BL-1872's flat tiers. Every
         // other node is held, so the two are the only candidates and no open major
         // lends either a route share: what separates them is the kit alone.
-        const int kit = node("DG-ST-FO-D1"), plain = node("DG-PR-EN-M");
+        const int kit = node("DG-ST-FO-D1"), plain = node("DG-PR-EN-B1");
         const int kit_major = node("DG-ST-FO-D");
         const nation_ai_params& np = reg.nation_ai();
         const auto rows_of = [](int n, io::dg::effect_kind k) {
@@ -533,7 +534,7 @@ void rows_r6(const recipe_registry& reg)
                   && rows_total(plain) > 0 && rows_of(plain, io::dg::effect_kind::unread) == rows_total(plain)
                   && plain_zero,
               "R6r0 the kit row's pair: equal cost units, the plain node at the lower index (a tie takes it); "
-              "DG-ST-FO-D1 carries only unlock_kit rows (6), DG-PR-EN-M only unread rows, and its relief is 0 in every case");
+              "DG-ST-FO-D1 carries only unlock_kit rows (6), DG-PR-EN-B1 only unread rows, and its relief is 0 in every case");
         check(fielding.both.candidates == 2 && fielding.both.node == kit
                   && fielding.kit_only.relief_milli > fielding.plain_only.relief_milli
                   && fielding.kit_only.cost_milli == fielding.plain_only.cost_milli,
@@ -633,9 +634,10 @@ void rows_r1()
               && f.w.nation_tech.at(f.other).pool_milli == milli(50.0),
           "R1d ...and they accrue RP with an empty queue, at no treasury cost");
 
-    // Quarter 2: queue the DG-PR-EX-A path (15 units = 1500 RP since the BL-1712
-    // trim: T1, A1, A). Owed 1500 - pool 150 - free 150 = 1200 RP = 100 credits at
-    // 12 RP/credit, well under the 1000-credit share: the line pays the bill, not the share.
+    // Quarter 2: queue the DG-PR-EX-A path (9 units = 900 RP under BL-1872's flat
+    // tiers: T1 travel 1, A1 minor 2, A major 6). Owed 900 - pool 150 - free 150 =
+    // 600 RP = 50 credits at 12 RP/credit, well under the 1000-credit share: the
+    // line pays the bill, not the share.
     enqueue_node(f.w, f.nation, node("DG-PR-EX-A"));
     rows.clear();
     advance_research(f.w, p, &rows);
@@ -643,9 +645,9 @@ void rows_r1()
     std::printf("     quarter 2: share %.1f  owed %lld milli  spend %.3f  RP %lld milli  completed %d\n",
                 a->line_share, static_cast<long long>(a->owed_milli), a->line_spend,
                 static_cast<long long>(a->rp_milli), a->completed);
-    check(std::fabs(a->line_spend - 100.0f) < 1e-3f
-              && std::fabs(f.w.nations.at(f.nation).treasury - 29900.0f) < 1e-2f,
-          "R1e the line pays min(share, what the queue owes): 100 of a 1000 share");
+    check(std::fabs(a->line_spend - 50.0f) < 1e-3f
+              && std::fabs(f.w.nations.at(f.nation).treasury - 29950.0f) < 1e-2f,
+          "R1e the line pays min(share, what the queue owes): 50 of a 1000 share");
     check(a->completed == 3 && f.w.nation_tech.at(f.nation).pool_milli == 0
               && f.w.nation_tech.at(f.nation).held.test(static_cast<std::size_t>(node("DG-PR-EX-A"))),
           "R1f ...exactly enough: the three-node path completes with nothing left over");
@@ -1897,10 +1899,12 @@ void rows_r5()
     check(mono, "R5c ...and rises every month of a long age");
 
     const int n = node("DG-PR-EX-A");
+    // BL-1872 (Ben, 2026-12-10): a node costs its tier base x the RP unit; the
+    // index still computes but no longer prices a node.
     check(node_cost_milli(n, g, 1'000'000) == node_cost_milli(n, g)
-              && node_cost_milli(n, g, 2'000'000) == 2 * node_cost_milli(n, g)
-              && node_cost_milli(n, g, 1'500'000) == node_cost_milli(n, g) * 3 / 2,
-          "R5d a node's cost is its unpriced cost x the index, exactly at the opening price");
+              && node_cost_milli(n, g, 2'000'000) == node_cost_milli(n, g)
+              && node_cost_milli(n, g, 1'500'000) == node_cost_milli(n, g),
+          "R5d a node's cost is its tier base x the RP unit, whatever the index reads (BL-1872)");
 
     {
         fixture f = make_fixture(0.0f);
@@ -1912,8 +1916,8 @@ void rows_r5()
               "R5e the world's age quarter counts live quarters from the campaign's open (the settle charges the opening price)");
     }
 
-    // The pass charges the index: a root that costs 100 RP at the opening price
-    // costs 200 at an index of 2, so 100 RP a quarter takes two passes.
+    // BL-1872: the pass charges the flat cost even under a steep growth dial - a
+    // root that costs 100 RP is held after one pass of 100 RP.
     {
         research_params p{};
         p.base_rp_per_nation = 100.0f;
@@ -1926,11 +1930,9 @@ void rows_r5()
         f.w.current_econ_tick = k_campaign_settle_ticks + 1;
         std::vector<research_accrual> rows;
         advance_research(f.w, p, &rows);
-        const bool first = !nation_holds(f.w, f.nation, root) && row_for(rows, f.nation)->price_ppm == 1'333'333;
-        advance_research(f.w, p);
-        check(first && nation_holds(f.w, f.nation, root)
-                  && f.w.nation_tech.at(f.nation).pool_milli == 200'000 - node_cost_milli(root, p, 1'333'333),
-              "R5f the monthly pass charges the priced cost (133.3 RP at index 4/3: two passes of 100, the rest kept)");
+        check(nation_holds(f.w, f.nation, root) && node_cost_milli(root, p, 1'333'333) == 100'000
+                  && f.w.nation_tech.at(f.nation).pool_milli == 100'000 - node_cost_milli(root, p),
+              "R5f the monthly pass charges the flat cost (100 RP at any index: one pass of 100) (BL-1872)");
     }
 
     // The economy term (BL-1407 re-point): RP per credit of the nation's own
@@ -2018,8 +2020,8 @@ void rows_r5()
         std::printf("     2%%/yr: projected last entry q%d, flat q%d, stepped q%d\n",
                     proj.empty() ? -1 : proj.back(), proj_flat.empty() ? -1 : proj_flat.back(),
                     real.empty() ? -1 : real.back());
-        check(!proj.empty() && proj == real && proj.back() > proj_flat.back(),
-              "R5h the queue's arrival projection charges the rising price the passes charge (matches stepping; later than flat)");
+        check(!proj.empty() && proj == real && proj == proj_flat,
+              "R5h the queue's arrival projection matches stepping, and a growth dial no longer moves it (BL-1872)");
     }
 }
 
