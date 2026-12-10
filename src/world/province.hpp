@@ -888,6 +888,11 @@ inline constexpr float k_province_buildings_per_sustain_unit = k_province_sustai
 /// province hold a small field of mines.
 inline constexpr int k_province_infrastructure_grant = 10;
 
+/// BL-1871 (Ben, 2026-12-10): buildings of room each POPULATION CENTRE grants its province
+/// per point of its scale - a village (scale 1) adds 2, a scale-5 centre 10 - flat, on top
+/// of the land room and outside the cut of 30. A razed centre adds nothing.
+inline constexpr int k_province_centre_grant_per_scale = 2;
+
 /// Whether @p t is an infrastructure building that grants its province ceiling room.
 enum class building_type : uint8_t; // components.hpp
 bool raises_province_ceiling(building_type t);
@@ -905,8 +910,10 @@ struct province_sustain
     float research_multiplier = 1.0f; ///< BL-1733: the owner's held `province_ceiling` nodes.
     int   infrastructure_buildings = 0; ///< BL-1733: complete ports, depots and stations here.
     int   infrastructure_grant = 0;   ///< BL-1733: the room they add, after research.
+    int   centre_scale        = 0;    ///< BL-1871: SUM of scale over the province's unrazed centres.
+    int   centre_grant        = 0;    ///< BL-1871: k_province_centre_grant_per_scale * centre_scale.
     int   land_ceiling        = 0;    ///< max(1, round(k * units * research_multiplier)).
-    int   ceiling             = 0;    ///< land_ceiling + infrastructure_grant on land; 0 at sea.
+    int   ceiling             = 0;    ///< land_ceiling + infrastructure_grant + centre_grant on land; 0 at sea.
 };
 
 /// Measure @p pr's sustain terms and ceiling against @p w.

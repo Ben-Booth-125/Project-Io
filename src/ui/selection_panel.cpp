@@ -4298,6 +4298,10 @@ void draw_capacity_tooltip(const world& w, entity_id tile_id)
                       s.infrastructure_buildings == 1 ? "" : "s");
         std::snprintf(sh, sizeof sh, "+%d", s.infrastructure_grant);
         row("Ports, depots, stations", v, sh);
+        // BL-1871: each unrazed centre grants room by its scale.
+        std::snprintf(v, sizeof v, "scale %d", s.centre_scale);
+        std::snprintf(sh, sizeof sh, "+%d", s.centre_grant);
+        row("Population centres", v, sh);
         ImGui::EndTable();
     }
     ImGui::TextDisabled("Buildings of every type count against it,\n"
