@@ -752,8 +752,9 @@ float construction_credit_cost(const recipe_registry& reg, const building_compon
 /// What construction has CLAIMED on @p market's shelf and not yet drawn (Ben,
 /// 2026-10-25): every site's materials owed in arrears, and the materials and
 /// capacity for the days it will still build this quarter at its set rate. Derived
-/// from saved state (ascending id), never stored; zero for a good over the
-/// fair-price ceiling (nothing would be drawn of it).
+/// from saved state (ascending id), never stored; zero for an unpriced good
+/// (nothing would be drawn of it). A site buys over the fair-price ceiling (Ben,
+/// 2026-12-10), so a dear good is claimed like any other.
 std::array<float, resource_count> construction_claims_on(const world& w, const recipe_registry& reg,
                                                          entity_id market);
 

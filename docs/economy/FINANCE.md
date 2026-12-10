@@ -119,8 +119,10 @@ stood when it was made — the price it checked against the ceiling — with one
 price. The shelf's seller is the market, whose suppliers were paid when their goods landed, so the
 posted price leaves no unpaid gap, and a unit beside a full shelf is never refused by a price its
 own want drove up. **The same ceiling governs every goods draw (Ben, 2026-10-03):** unit and
-building upkeep, processor inputs and construction alike buy only at or under it, and a draw over
-it does not bid either, so its want leaves the price and the price can ease back. **A nation's
+building upkeep and processor inputs alike buy only at or under it, and a draw over
+it does not bid either, so its want leaves the price and the price can ease back. **Construction
+is exempt (Ben, 2026-12-10):** a site buys over the ceiling at the posted price, so a build never
+deadlocks on dear goods (`MARKETS.md` § Settled). **A nation's
 network upkeep and its space programme too (Ben, 2026-10-03):** they draw under the same ceiling
 and the same posted price — every draw off a market's shelf, and the shelf is the only stock there
 is. Measured on the curated seeds, a 50-head unit cost about 970 a year at the prices the market

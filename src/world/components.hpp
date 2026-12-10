@@ -1764,6 +1764,8 @@ inline float posted_price(const market_component& m, std::size_t r)
 /// § Standing-force upkeep, Ben 2026-10-03: "unit and building upkeep, processor
 /// inputs and construction alike buy only at or under it, and a draw over it
 /// does not bid either"; nations' network upkeep and space programme too).
+/// CONSTRUCTION IS EXEMPT (Ben, 2026-12-10): a site's draw reads
+/// `construction_admits`, never this — see there.
 /// True when a draw may buy good `r` off `m`'s shelf — and, where it is false,
 /// the draw registers no want for it either: it is priced (`base > 0` — unpriced is
 /// unbuyable, the ceiling being 0) and its posted price is at or under
@@ -1779,6 +1781,21 @@ inline bool shelf_admits(const market_component& m, std::size_t r, float reserva
         return off_buys;
     const float base = m.base_price[r];
     return base > 0.0f && posted_price(m, r) <= base * reservation_mult;
+}
+
+/// CONSTRUCTION BUYS OVER THE CEILING (Ben, 2026-12-10; MARKETS.md § Settled).
+/// A construction site's goods draw is exempt from the fair-price ceiling: a
+/// good in stock is bought at its posted price however dear, and the build goes
+/// on paying more, so a market with dear construction goods never deadlocks a
+/// build. Only the price test is dropped: an unpriced good (`base <= 0`) stays
+/// unbuyable while the ceiling is on, exactly as `shelf_admits` holds it, and
+/// with the ceiling OFF a site buys whatever the shelf holds, as before. Every
+/// other draw keeps `shelf_admits`.
+inline bool construction_admits(const market_component& m, std::size_t r, float reservation_mult)
+{
+    if (reservation_mult <= 0.0f)
+        return true;
+    return m.base_price[r] > 0.0f;
 }
 
 /// AN EMPTY SHELF IMPORTS (Ben, 2026-11-27; MARKETS.md § An empty shelf imports).

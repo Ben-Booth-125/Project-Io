@@ -1322,8 +1322,12 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
         s.draws = s.live && s.m != nullptr && s.corp != null_entity && s.body != null_entity;
         refs.emplace(bid, s);
     }
+    // CONSTRUCTION BUYS OVER THE CEILING (Ben, 2026-12-10; MARKETS.md § Settled):
+    // a site's draw is exempt from the fair-price ceiling - a stocked good is
+    // drawn, claimed, bid for and billed at its posted price however dear, so
+    // the site never pauses on price. Only an unpriced good stays out.
     auto admitted_at = [&](const site_ref& s, std::size_t r) {
-        return s.m != nullptr && shelf_admits(*s.m, r, res_mult, /*off_buys=*/true);
+        return s.m != nullptr && construction_admits(*s.m, r, res_mult);
     };
     // MARKETS.md § An empty shelf imports: a material whose shelf holds none
     // arrives from outside the world — it never binds a site's rate, claims no
@@ -1490,7 +1494,7 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
                         continue;
                     }
                     if (!(owed[r] > 0.0f) || !admitted_at(s, r))
-                        continue; // BL-1172: over the ceiling — not drawn, not billed
+                        continue; // unpriced - not drawn, not billed (over the ceiling IS drawn)
                     // Bill only what the shelf gives (`f` covers the materials;
                     // the min is the shelf's own floor).
                     float drawn = std::min(owed[r] * f, std::max(0.0f, s.m->inventory[r]));
@@ -1585,9 +1589,9 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
             auto& want = report.wants[std::make_pair(s.corp, pool_key)];
             for (std::size_t r = 0; r < resource_count; ++r)
                 if (want_row[r] > 0.0f && (s.m == nullptr || admitted_at(s, r)))
-                    want[r] += want_row[r]; // BL-1172: a material over the ceiling does not bid
-            // BL-1203: the material the ceiling silenced goes to the hauler-only
-            // register instead (never `wants`, never the price).
+                    want[r] += want_row[r]; // over the ceiling still bids: the site buys it (Ben, 2026-12-10)
+            // BL-1203: a material the site cannot buy (unpriced) goes to the
+            // hauler-only register instead (never `wants`, never the price).
             if (s.m != nullptr)
             {
                 std::map<std::pair<entity_id, entity_id>,
@@ -1690,7 +1694,7 @@ std::array<float, resource_count> construction_claims_on(const world& w, const r
         const auto& row = reg.resource_build_cost_for(b.type, b.target_resource, b.recipe);
         for (std::size_t r = 0; r < resource_count; ++r)
         {
-            if (!shelf_admits(m, r, res_mult, /*off_buys=*/true))
+            if (!construction_admits(m, r, res_mult)) // a site buys over the ceiling
                 continue;
             const float per_q = row[r] / duration;
             out[r] += per_q * owed + per_q * ahead;
@@ -1766,7 +1770,7 @@ void begin_construction_on_placement(world& w, const recipe_registry& reg, entit
     auto avail = [&](std::size_t r) {
         if (m != nullptr && shelf_imports(*m, r))
             return std::numeric_limits<float>::max(); // MARKETS.md § An empty shelf imports
-        return (m != nullptr && shelf_admits(*m, r, res_mult, /*off_buys=*/true))
+        return (m != nullptr && construction_admits(*m, r, res_mult)) // over the ceiling buys
                    ? std::max(0.0f, m->inventory[r] - claimed[r]) : 0.0f;
     };
     const auto& row = reg.resource_build_cost_for(b.type, b.target_resource, b.recipe);
