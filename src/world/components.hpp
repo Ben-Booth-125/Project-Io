@@ -963,26 +963,50 @@ inline constexpr std::uint16_t road_edges_on_every_side(std::uint8_t tier)
     return static_cast<std::uint16_t>((tier > 3 ? 3u : static_cast<unsigned>(tier)) * 0x555u);
 }
 
-/// ONLY A SIDE A COST WALK CAN CROSS MAY CARRY A ROAD (Ben, 2026-10-17, ruling on the
-/// BL-1340 review; LOGISTICS.md § 4). Every cost walk is 4-cardinal, so of a tile's six
-/// sides exactly four are reachable, and which four depends on the ROW's parity: an even
-/// row reaches E(0), NE(1), W(3), SE(5); an odd row reaches E(0), NW(2), W(3), SW(4). A
-/// road on one of the other two could be bought, counted and billed and still be crossed
-/// by nothing and drawn by nothing — "not a road but a receipt" — so writing one is
-/// refused. The field stays six wide (it is the river pass's geometry, and the mirror rule
-/// reads from either tile); the restriction is on what may be WRITTEN.
+/// EVERY SIDE MAY CARRY A ROAD (Ben, 2026-12-10, BL-1862; LOGISTICS.md § 4), overturning
+/// the four-sides rule of 2026-10-17. Of a tile's six sides the cost walks' four cardinal
+/// steps reach four - an even row E(0), NE(1), W(3), SE(5); an odd row E(0), NW(2), W(3),
+/// SW(4) - and every walk that reads road edges also steps the other two, the ROAD
+/// DIAGONALS (`road_diagonal_side`), across a side that carries a road. So a road on any
+/// side is crossed, drawn and priced: none is "a receipt, not a road". Kept as the one
+/// predicate every writer asks, so any future restriction lands in one place.
 ///
 /// @param side   Hex side 0-5.
-/// @param grid_y The row of the tile the side belongs to (parity is all that is read).
+/// @param grid_y The row of the tile the side belongs to (no longer read).
 inline constexpr bool road_side_is_crossable(int side, int grid_y)
+{
+    (void)grid_y;
+    return side >= 0 && side <= 5;
+}
+
+/// True if hex side @p side of a tile on row @p grid_y is one of the four a CARDINAL step
+/// crosses (E, W, and the row's vertical pair: even NE/SE, odd NW/SW). The OFF-ROAD
+/// geometry: a walk with no road under it (the § 3b off-road leg, a unit's draw search)
+/// keeps these four. What the four-sides rule of 2026-10-17 used to answer for roads.
+inline constexpr bool hex_side_is_cardinal(int side, int grid_y)
 {
     if (side < 0 || side > 5)
         return false;
-    if (side == 0 || side == 3) // E and W, whatever the parity
+    if (side == 0 || side == 3)
         return true;
-    return (grid_y & 1) ? (side == 2 || side == 4)  // odd row: NW, SW
-                        : (side == 1 || side == 5); // even row: NE, SE
+    return (grid_y & 1) ? (side == 2 || side == 4) : (side == 1 || side == 5);
 }
+
+/// The two ROAD DIAGONALS of a tile on row @p grid_y (BL-1862): the hex sides the four
+/// cardinal steps (x+-1, y) and (x, y+-1) do NOT reach. Even row: NW(2), SW(4); odd row:
+/// NE(1), SE(5). A walk steps a diagonal ONLY across a side carrying a road; off the road
+/// every walk keeps its four cardinal steps. @p k is 0 (the northern one) or 1 (southern).
+inline constexpr int road_diagonal_side(int k, int grid_y)
+{
+    return (grid_y & 1) ? (k == 0 ? 1 : 5) : (k == 0 ? 2 : 4);
+}
+
+/// Column offset of either road diagonal from row @p grid_y (odd-r: an odd row's diagonals
+/// lean east, an even row's west). Unwrapped; callers own the east-west cylinder wrap.
+inline constexpr int road_diagonal_dc(int grid_y) { return (grid_y & 1) ? 1 : -1; }
+
+/// Row offset of road diagonal @p k (0 north, 1 south).
+inline constexpr int road_diagonal_dr(int k) { return k == 0 ? -1 : 1; }
 
 /// "No side named" — the one value a `place_road` caller may pass instead of a side
 /// (BL-1340). The implementation then picks the cheapest land neighbour deterministically
@@ -1886,8 +1910,8 @@ struct body_route_cache
     /// What the raster was built from, kept so a rebuild after a road lay can repair
     /// rather than redo it (market_clearing.cpp, attraction_field): the step table,
     /// each centre's (tile, cell) and each centre's cost field. Derived like the rest.
-    std::vector<std::array<float, 4>>        steps;
-    std::vector<std::array<int, 4>>          to_cell;
+    std::vector<std::array<float, 6>>        steps; // cardinal four + two road diagonals (BL-1862)
+    std::vector<std::array<int, 6>>          to_cell;
     std::vector<std::pair<entity_id, int>>   job_keys;
     std::vector<std::vector<float>>          costs;
 };

@@ -262,10 +262,9 @@ bool lay_road_edge(world& w, entity_id tile, int side, std::uint8_t tier)
     const auto tit = w.tiles.find(tile);
     if (tit == w.tiles.end())
         return false;
-    // ONLY A SIDE A WALK CAN CROSS (Ben, 2026-10-17): the one writer refuses the two
-    // diagonals the 4-cardinal walks skip, so no caller — generation, placement or a
-    // harness — can leave an edge nothing is able to cross. The mirror survives it: a
-    // crossable side's facing side is crossable from the neighbour's own parity.
+    // EVERY SIDE MAY CARRY A ROAD (Ben, 2026-12-10, BL-1862; it overturned the four-sides
+    // rule of 2026-10-17): the walks step a road diagonal wherever one is laid, so no side
+    // is a receipt. The one predicate stays asked here so a future rule lands in one place.
     if (!road_side_is_crossable(side, tit->second.grid_y))
         return false;
     const entity_id other = road_edge_neighbour(w, tile, side);
@@ -442,6 +441,31 @@ namespace {
 constexpr int k_flood_off_dc[4] = {  0,  0, -1, 1 };
 constexpr int k_flood_off_dr[4] = { -1,  1,  0, 0 };
 
+/// Steps a flood tries from each cell (BL-1862, Ben 2026-12-10): the four cardinal
+/// offsets above, then the two ROAD DIAGONALS of the cell's row (`road_diagonal_side`).
+constexpr int k_flood_steps = 6;
+
+/// Flood step @p i (0..k_flood_steps-1) out of @p cur_tc on row @p row: writes the
+/// unwrapped offset and answers whether the step may be taken. Steps 0-3 are the cardinal
+/// four, always offered; 4-5 the two diagonals, offered ONLY across a side of the cell
+/// that carries a road (the mirror invariant puts the same tier on the facing side). A
+/// fixed order, so every flood stays byte-identical run to run.
+inline bool flood_step(const tile_component& cur_tc, int row, int i, int& dc, int& dr)
+{
+    if (i < 4)
+    {
+        dc = k_flood_off_dc[i];
+        dr = k_flood_off_dr[i];
+        return true;
+    }
+    const int k = i - 4;
+    if (road_tier_on_side(cur_tc, road_diagonal_side(k, row)) == 0)
+        return false;
+    dc = road_diagonal_dc(row);
+    dr = road_diagonal_dr(k);
+    return true;
+}
+
 /// THE DIRECTED EDGE both intra-body floods relax (flood_field_for and, BL-1117,
 /// build_lp_anchor_field). A flood grows outward from its anchor, but what it
 /// prices is TRAVEL TOWARD the anchor (BL-1126, path cost reads the cache;
@@ -454,24 +478,25 @@ constexpr int k_flood_off_dr[4] = { -1,  1,  0, 0 };
 /// every cell O, the cost of travelling O -> D, which is what intra_body_path(O,
 /// D) reads. Both floods share this one expression so they cannot disagree.
 inline float flood_edge_cost(const tile_component& cur_tc, const tile_component& n_tc,
-                             int n_row, int i)
+                             int n_row, int dc, int dr)
 {
     // ONE HOP PRICE, held in `edge_traversal_cost` (BL-1340) so no reader can drift from
     // another: the mean of the two node weights, the river discount of the side LEFT
     // (directed), the ROAD discount of the crossing (symmetric), and a water node of a
     // roaded edge priced as the bridge deck. The hop runs n -> settled: the reverse of
-    // offset i, from n's row parity.
-    const int hex_side = hex_side_for_offset(-k_flood_off_dc[i], -k_flood_off_dr[i], (n_row & 1) != 0);
+    // offset (dc, dr), from n's row parity.
+    const int hex_side = hex_side_for_offset(-dc, -dr, (n_row & 1) != 0);
     return edge_traversal_cost(n_tc, cur_tc, hex_side);
 }
 
 /// BL-1340: does the crossing between the settled cell and neighbour @p n_tc (reached by
-/// offset @p i out of row @p n_row) carry a road? A LAND leg crosses water only on a
-/// bridge — that is what a bridge is for — so the water gates below read this rather
-/// than refusing every water hop (BL-1125 refused them all, before a bridge existed).
-inline bool flood_edge_is_bridge(const tile_component& n_tc, int n_row, int i)
+/// offset (dc, dr) out of the settled cell, @p n_tc on row @p n_row) carry a road? A LAND
+/// leg crosses water only on a bridge — that is what a bridge is for — so the water gates
+/// below read this rather than refusing every water hop (BL-1125 refused them all, before
+/// a bridge existed).
+inline bool flood_edge_is_bridge(const tile_component& n_tc, int n_row, int dc, int dr)
 {
-    const int hex_side = hex_side_for_offset(-k_flood_off_dc[i], -k_flood_off_dr[i], (n_row & 1) != 0);
+    const int hex_side = hex_side_for_offset(-dc, -dr, (n_row & 1) != 0);
     return road_tier_on_side(n_tc, hex_side) > 0;
 }
 
@@ -551,12 +576,15 @@ logistics_flood_field build_unconfined_flood(const world& w, int gw, int gh,
         if (!cur_tc)
             continue;
 
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < k_flood_steps; ++i)
         {
-            const int nr = cur.row + k_flood_off_dr[i];
+            int dc = 0, dr = 0;
+            if (!flood_step(*cur_tc, cur.row, i, dc, dr))
+                continue; // a diagonal with no road across it (BL-1862)
+            const int nr = cur.row + dr;
             if (nr < 0 || nr >= gh)
                 continue;
-            const int nc = ((cur.col + k_flood_off_dc[i]) % gw + gw) % gw;
+            const int nc = ((cur.col + dc) % gw + gw) % gw;
             const int nidx = raster_idx(nc, nr, gw);
             if (settled[static_cast<std::size_t>(nidx)])
                 continue;
@@ -564,7 +592,7 @@ logistics_flood_field build_unconfined_flood(const world& w, int gw, int gh,
             if (!n_tc)
                 continue; // absent grid cell — impassable
 
-            const float edge = flood_edge_cost(*cur_tc, *n_tc, nr, i);
+            const float edge = flood_edge_cost(*cur_tc, *n_tc, nr, dc, dr);
             const float nd   = f.dist[static_cast<std::size_t>(idx)] + edge;
             if (nd < f.dist[static_cast<std::size_t>(nidx)])
             {
@@ -646,23 +674,26 @@ std::vector<std::pair<int, float>> bounded_cost_to_tile(world& w, entity_id body
         const tile_component* cur_tc = tile_at(idx);
         if (!cur_tc)
             continue;
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < k_flood_steps; ++i)
         {
-            const int nr = cur.row + k_flood_off_dr[i];
+            int dc = 0, dr = 0;
+            if (!flood_step(*cur_tc, cur.row, i, dc, dr))
+                continue; // a diagonal with no road across it (BL-1862)
+            const int nr = cur.row + dr;
             if (nr < 0 || nr >= gh)
                 continue;
-            const int nc = ((cur.col + k_flood_off_dc[i]) % gw + gw) % gw;
+            const int nc = ((cur.col + dc) % gw + gw) % gw;
             const int nidx = raster_idx(nc, nr, gw);
             if (settled[static_cast<std::size_t>(nidx)])
                 continue;
             const tile_component* n_tc = tile_at(nidx);
             if (!n_tc)
                 continue;
-            if (land_only && is_water(n_tc->substrate) && !flood_edge_is_bridge(*n_tc, nr, i))
+            if (land_only && is_water(n_tc->substrate) && !flood_edge_is_bridge(*n_tc, nr, dc, dr))
                 continue; // BL-1125: no water hop without a port at both ends — OR a
                           // bridge (BL-1340, Ben 2026-10-17), which is what one is for
             const float nd = dist[static_cast<std::size_t>(idx)]
-                           + flood_edge_cost(*cur_tc, *n_tc, nr, i);
+                           + flood_edge_cost(*cur_tc, *n_tc, nr, dc, dr);
             if (nd <= max_cost && nd < dist[static_cast<std::size_t>(nidx)])
             {
                 dist[static_cast<std::size_t>(nidx)] = nd;
@@ -806,12 +837,15 @@ logistics_path intra_body_path_avoiding(world& w, entity_id body, entity_id src_
         const tile_component* cur_tc = tile_at(idx);
         if (!cur_tc)
             continue;
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < k_flood_steps; ++i)
         {
-            const int nr = cur.row + k_flood_off_dr[i];
+            int dc = 0, dr = 0;
+            if (!flood_step(*cur_tc, cur.row, i, dc, dr))
+                continue; // a diagonal with no road across it (BL-1862)
+            const int nr = cur.row + dr;
             if (nr < 0 || nr >= gh)
                 continue;
-            const int nc = ((cur.col + k_flood_off_dc[i]) % gw + gw) % gw;
+            const int nc = ((cur.col + dc) % gw + gw) % gw;
             const int nidx = raster_idx(nc, nr, gw);
             if (settled[static_cast<std::size_t>(nidx)])
                 continue;
@@ -823,7 +857,7 @@ logistics_path intra_body_path_avoiding(world& w, entity_id body, entity_id src_
                 continue; // another nation's stack: never walked through
             if (nidx != src_idx && wall != nullptr && (*wall)(*n_tc))
                 continue; // BL-1455: ground the walker's class cannot enter without a road
-            const float nd = dist[static_cast<std::size_t>(idx)] + flood_edge_cost(*cur_tc, *n_tc, nr, i);
+            const float nd = dist[static_cast<std::size_t>(idx)] + flood_edge_cost(*cur_tc, *n_tc, nr, dc, dr);
             if (nd < dist[static_cast<std::size_t>(nidx)])
             {
                 dist[static_cast<std::size_t>(nidx)]      = nd;
@@ -1040,12 +1074,18 @@ logistics_flood_field build_leg_flood(world& w, entity_id party, leg_domain doma
         if (domain == leg_domain::sea && !cur_water && idx != f.anchor_idx)
             continue;
 
-        for (int i = 0; i < 4; ++i)
+        // A sea leg keeps the cardinal four (its diagonal is the port hop below); a land
+        // leg also takes a road diagonal (BL-1862).
+        const int steps = domain == leg_domain::land ? k_flood_steps : 4;
+        for (int i = 0; i < steps; ++i)
         {
-            const int nr = cur.row + k_flood_off_dr[i];
+            int dc = 0, dr = 0;
+            if (!flood_step(*cur_tc, cur.row, i, dc, dr))
+                continue; // a diagonal with no road across it (BL-1862)
+            const int nr = cur.row + dr;
             if (nr < 0 || nr >= gh)
                 continue;
-            const int nc = ((cur.col + k_flood_off_dc[i]) % gw + gw) % gw;
+            const int nc = ((cur.col + dc) % gw + gw) % gw;
             const int nidx = raster_idx(nc, nr, gw);
             if (settled[static_cast<std::size_t>(nidx)])
                 continue;
@@ -1053,7 +1093,7 @@ logistics_flood_field build_leg_flood(world& w, entity_id party, leg_domain doma
             if (!n_tc)
                 continue;
             const bool n_water = wet(*n_tc);
-            if (domain == leg_domain::land && n_water && !flood_edge_is_bridge(*n_tc, nr, i))
+            if (domain == leg_domain::land && n_water && !flood_edge_is_bridge(*n_tc, nr, dc, dr))
                 continue; // a land leg enters water only across a bridge (BL-1340)
             if (domain == leg_domain::sea && !cur_water && !n_water)
                 continue; // the anchor port leaves by water, never overland
@@ -1063,7 +1103,7 @@ logistics_flood_field build_leg_flood(world& w, entity_id party, leg_domain doma
                                    grid[static_cast<std::size_t>(nidx)]))
                 continue; // BL-1505
 
-            const float edge = flood_edge_cost(*cur_tc, *n_tc, nr, i);
+            const float edge = flood_edge_cost(*cur_tc, *n_tc, nr, dc, dr);
             const float nd   = f.dist[static_cast<std::size_t>(idx)] + edge;
             if (nd < f.dist[static_cast<std::size_t>(nidx)])
             {
@@ -1579,14 +1619,16 @@ void reach_settle(world& w, const std::vector<entity_id>& grid, int gw, int gh,
         if (cur_tc == w.tiles.end())
             continue;
 
-        const int dr[4] = { -1, 1, 0, 0 };
-        const int dc[4] = { 0, 0, -1, 1 };
-        for (int d = 0; d < 4; ++d)
+        // The cardinal four, then the road diagonals (BL-1862) where a road crosses them.
+        for (int d = 0; d < k_flood_steps; ++d)
         {
-            const int nrow = row + dr[d];
+            int ddc = 0, ddr = 0;
+            if (!flood_step(cur_tc->second, row, d, ddc, ddr))
+                continue;
+            const int nrow = row + ddr;
             if (nrow < 0 || nrow >= gh) // rows do not wrap; columns do
                 continue;
-            const int nidx = raster_idx(col + dc[d], nrow, gw);
+            const int nidx = raster_idx(col + ddc, nrow, gw);
             const entity_id ntid = grid[static_cast<std::size_t>(nidx)];
             if (ntid == null_entity)
                 continue;
@@ -1597,7 +1639,7 @@ void reach_settle(world& w, const std::vector<entity_id>& grid, int gw, int gh,
             // The hop n -> settled, priced as every flood prices it: the side read off
             // the neighbour facing back (the reverse of this offset, at the neighbour's
             // own row parity), so a crossing between them is read once.
-            const int side = hex_side_for_offset(-dc[d], -dr[d], (nrow & 1) != 0);
+            const int side = hex_side_for_offset(-ddc, -ddr, (nrow & 1) != 0);
             const float edge = edge_traversal_cost(n_tc->second, cur_tc->second, side,
                                                    /*read_river=*/false);
             const float next = cur.cost + edge;
@@ -1823,6 +1865,18 @@ const std::map<std::uint32_t, std::uint32_t>& province_power_grid(world& w)
                 dsu.unite(pc, road_prov[static_cast<std::size_t>(right)]);
             if (down >= 0 && road_prov[static_cast<std::size_t>(down)] < np)
                 dsu.unite(pc, road_prov[static_cast<std::size_t>(down)]);
+            // A road across the southern road diagonal (BL-1862) joins too; the northern
+            // one is the same edge read from the far cell's southern side.
+            {
+                const auto ctit = w.tiles.find(raster[static_cast<std::size_t>(c)]);
+                if (ctit != w.tiles.end()
+                    && road_tier_on_side(ctit->second, road_diagonal_side(1, cy)) != 0)
+                {
+                    const int diag = cell_at(cx + road_diagonal_dc(cy), cy + road_diagonal_dr(1));
+                    if (diag >= 0 && road_prov[static_cast<std::size_t>(diag)] < np)
+                        dsu.unite(pc, road_prov[static_cast<std::size_t>(diag)]);
+                }
+            }
 
             // A strait: a breadth-first run of at most kMaxCrossingTiles water
             // cells from this road, joining any road on the far shore.
@@ -2002,12 +2056,15 @@ lp_anchor_field build_lp_anchor_field(world& w, entity_id body, std::vector<enti
         const int   col      = cur.idx % gw;
         const int   row      = cur.idx / gw;
 
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < k_flood_steps; ++i)
         {
-            const int nr = row + k_flood_off_dr[i];
+            int dc = 0, dr = 0;
+            if (!flood_step(*cur_tc, row, i, dc, dr))
+                continue; // a diagonal with no road across it (BL-1862)
+            const int nr = row + dr;
             if (nr < 0 || nr >= gh)
                 continue;
-            const int nc = ((col + k_flood_off_dc[i]) % gw + gw) % gw;
+            const int nc = ((col + dc) % gw + gw) % gw;
             const int nidx = raster_idx(nc, nr, gw);
             const std::size_t ni = static_cast<std::size_t>(nidx);
             if (settled[ni])
@@ -2016,7 +2073,7 @@ lp_anchor_field build_lp_anchor_field(world& w, entity_id body, std::vector<enti
             if (!n_tc)
                 continue; // absent grid cell — impassable
 
-            const float edge = flood_edge_cost(*cur_tc, *n_tc, nr, i);
+            const float edge = flood_edge_cost(*cur_tc, *n_tc, nr, dc, dr);
             const float nd   = f.cost[ci] + edge;
             if (nd < f.cost[ni] || (nd == f.cost[ni] && f.nearest[ci] < f.nearest[ni]))
             {
@@ -2728,12 +2785,18 @@ void flood_relaxations_into(const logistics_flood_field& f, bool leg, leg_domain
     if (leg && domain == leg_domain::sea && !cur_water && c != f.anchor_idx)
         return; // the builder settles this cell but never expands it
     const float d = f.dist[static_cast<std::size_t>(c)];
-    for (int i = 0; i < 4; ++i)
+    // The builder's own steps: a sea leg the cardinal four, every other flood the road
+    // diagonals too (BL-1862), each read off the tiles as @p tile_at gives them.
+    const int steps = (leg && domain == leg_domain::sea) ? 4 : k_flood_steps;
+    for (int i = 0; i < steps; ++i)
     {
-        const int nr = row + k_flood_off_dr[i];
+        int dc = 0, dr = 0;
+        if (!flood_step(*cur_tc, row, i, dc, dr))
+            continue;
+        const int nr = row + dr;
         if (nr < 0 || nr >= gh)
             continue;
-        const int nc = ((col + k_flood_off_dc[i]) % gw + gw) % gw;
+        const int nc = ((col + dc) % gw + gw) % gw;
         if (raster_idx(nc, nr, gw) != t)
             continue;
         const tile_component* n_tc = tile_at(t);
@@ -2742,12 +2805,12 @@ void flood_relaxations_into(const logistics_flood_field& f, bool leg, leg_domain
         if (leg)
         {
             const bool n_water = wet(*n_tc);
-            if (domain == leg_domain::land && n_water && !flood_edge_is_bridge(*n_tc, nr, i))
+            if (domain == leg_domain::land && n_water && !flood_edge_is_bridge(*n_tc, nr, dc, dr))
                 continue;
             if (domain == leg_domain::sea && !cur_water && !n_water)
                 continue;
         }
-        const float edge = flood_edge_cost(*cur_tc, *n_tc, nr, i);
+        const float edge = flood_edge_cost(*cur_tc, *n_tc, nr, dc, dr);
         const float nd   = d + edge;
         fn(nd);
     }

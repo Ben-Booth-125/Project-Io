@@ -70,9 +70,9 @@ print(string.format("roads: %d deck(s) carry ONE link - a crossing that ends in 
                     au.deck_dead_ends))
 
 verify.expect(au.edges > 0, "the generated lattice has crossings to audit (" .. au.edges .. ")")
--- The OTHER way a road could fail to render: a tier written on one of the two sides no
--- 4-cardinal walk can cross (components.hpp road_side_is_crossable). The world refuses to
--- write one, and nothing would draw it if it did.
+-- The OTHER way a road could fail to render: a tier written on a side the walks cannot
+-- cross (components.hpp road_side_is_crossable). Every side is crossable since BL-1862
+-- (Ben, 2026-12-10), so this guards any future restriction and reads zero by construction.
 verify.expect(au.uncrossable == 0,
               "no road is written on a side nothing can cross (" .. au.uncrossable .. ")")
 -- THE INVARIANT: every crossing the world laid draws, on both of its tiles. The audit

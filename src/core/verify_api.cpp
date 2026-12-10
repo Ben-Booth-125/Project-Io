@@ -7655,6 +7655,15 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             // The canvas's four cardinal directions, in its order: E, W, S, N — bits 0-3
             // of route_links' low nibble (ui/route_paint.cpp k_card).
             constexpr int card[4][2] = { { +1, 0 }, { -1, 0 }, { 0, +1 }, { 0, -1 } };
+            // BL-1862: a road may cross all six sides. Directions 4-5 are the row's two
+            // ROAD DIAGONALS (north, south), whose link bits sit at 8-9 of route_links.
+            const auto dir_off = [&](int d, int row, int& dc, int& dr) {
+                dc = d < 4 ? card[d][0] : road_diagonal_dc(row);
+                dr = d < 4 ? card[d][1] : road_diagonal_dr(d - 4);
+            };
+            const auto dir_bit = [](int d) { return d < 4 ? d : 8 + (d - 4); };
+            // The same edge seen from the far tile: E<->W, S<->N, north<->south diagonal.
+            const auto back_bit = [](int d) { return d < 4 ? (d ^ 1) : 8 + (1 - (d - 4)); };
             const auto wrap = [&](int c) { return ((c % src.gw) + src.gw) % src.gw; };
             const auto at   = [&](int c, int r) {
                 return static_cast<std::size_t>(r) * src.gw + wrap(c);
@@ -7671,8 +7680,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 // a bridge. The renderer draws what the world laid, so this counts how
                 // often the world lays one (it is a world question, not a drawing one).
                 int links = 0;
-                for (int d = 0; d < 4; ++d)
-                    links += (src.route_links[i] >> d) & 1u;
+                for (int d = 0; d < 6; ++d)
+                    links += (src.route_links[i] >> dir_bit(d)) & 1u;
                 if (links == 1)
                     ++deck_dead_ends;
             }
@@ -7682,31 +7691,31 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 if (tc.body != m_ui.active_body || tc.grid_x < 0 || tc.grid_y < 0
                     || tc.grid_x >= src.gw || tc.grid_y >= src.gh)
                     continue;
-                // A road on a side NO 4-cardinal walk can cross is drawn by nothing and
-                // crossed by nothing ("not a road but a receipt" — components.hpp
-                // road_side_is_crossable). The world refuses to write one; this counts
-                // whether any exists anyway, because it would be a second, invisible way
-                // for a road not to render.
+                // A road on a side the world's walks cannot cross would be drawn by nothing
+                // and crossed by nothing (components.hpp road_side_is_crossable; since
+                // BL-1862 every side is crossable, so this stays at zero by construction
+                // and is kept as the guard on any future restriction).
                 for (int side = 0; side < 6; ++side)
                     if (road_tier_on_side(tc, side) != 0 && !road_side_is_crossable(side, tc.grid_y))
                         ++uncrossable;
-                for (int d = 0; d < 4; ++d)
+                for (int d = 0; d < 6; ++d)
                 {
-                    const int side = hex_side_for_offset(card[d][0], card[d][1], (tc.grid_y & 1) != 0);
+                    int ddc = 0, ddr = 0;
+                    dir_off(d, tc.grid_y, ddc, ddr);
+                    const int side = hex_side_for_offset(ddc, ddr, (tc.grid_y & 1) != 0);
                     if (side < 0 || road_tier_on_side(tc, side) == 0)
                         continue;
-                    const int nr = tc.grid_y + card[d][1];
+                    const int nr = tc.grid_y + ddr;
                     if (nr < 0 || nr >= src.gh)
                         continue; // off the top or bottom: not a crossing
                     const std::size_t i  = at(tc.grid_x, tc.grid_y);
-                    const std::size_t ni = at(tc.grid_x + card[d][0], nr);
+                    const std::size_t ni = at(tc.grid_x + ddc, nr);
                     if (ni < i)
                         continue; // each edge counted once, from its lower raster index
                     ++edges;
-                    const bool mine  = (src.route_links[i] & (1u << d)) != 0;
-                    // The neighbour's own bit for the same edge: the opposite cardinal,
-                    // which is this one with its low bit flipped (E<->W, S<->N).
-                    const bool their = (src.route_links[ni] & (1u << (d ^ 1))) != 0;
+                    const bool mine  = (src.route_links[i] & (1u << dir_bit(d))) != 0;
+                    // The neighbour's own bit for the same edge (back_bit).
+                    const bool their = (src.route_links[ni] & (1u << back_bit(d))) != 0;
                     if (mine && their) ++linked_both;
                     else if (mine || their) ++linked_one;
                     else ++linked_none;
@@ -7743,11 +7752,14 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 if (src.road[i] == 0)
                     continue;
                 const int r = static_cast<int>(i) / src.gw, c = static_cast<int>(i) % src.gw;
-                for (int d = 0; d < 4; ++d)
+                for (int d = 0; d < 6; ++d) // BL-1862: 4-5 the road diagonals, bits 8-9
                 {
-                    if (((src.route_links[i] >> d) & 1u) == 0)
+                    const int bit = d < 4 ? d : 8 + (d - 4);
+                    if (((src.route_links[i] >> bit) & 1u) == 0)
                         continue; // nothing drawn this way
-                    const int side = hex_side_for_offset(card2[d][0], card2[d][1], (r & 1) != 0);
+                    const int ddc = d < 4 ? card2[d][0] : road_diagonal_dc(r);
+                    const int ddr = d < 4 ? card2[d][1] : road_diagonal_dr(d - 4);
+                    const int side = hex_side_for_offset(ddc, ddr, (r & 1) != 0);
                     const std::uint16_t mask = src.road_sides[i];
                     const int tier = (side >= 0)
                         ? static_cast<int>((mask >> (2 * side)) & 0x3u) : 0;
@@ -7756,9 +7768,9 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                     // The one legitimate exception: rail is a TILE field, so a link to
                     // or from a rail tile needs no edge. Counted apart rather than
                     // excused silently.
-                    const int nr = r + card2[d][1];
+                    const int nr = r + ddr;
                     const std::size_t ni = (nr >= 0 && nr < src.gh)
-                        ? static_cast<std::size_t>(nr) * src.gw + wrap2(c + card2[d][0]) : n;
+                        ? static_cast<std::size_t>(nr) * src.gw + wrap2(c + ddc) : n;
                     const bool rail = src.road[i] == ui::ground::k_route_rail
                                    || (ni < n && src.road[ni] == ui::ground::k_route_rail);
                     if (rail) ++drawn_rail_join;

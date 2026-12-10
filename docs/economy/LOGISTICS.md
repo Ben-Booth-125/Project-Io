@@ -91,7 +91,7 @@ make a loaded game continue differently from the one that was saved.
 ### 2. Pathfinding — `intra_body_path`
 
 Terrain-weighted A\* over a body's tile grid, respecting the **east-west cylinder wrap**. Grid
-topology matches `nation_generation.cpp`: 4-cardinal neighbours, raster index
+topology matches `nation_generation.cpp`: 4-cardinal neighbours, plus a road diagonal where a road crosses it (§ 4), raster index
 `grid_y × grid_width + grid_x`. The core pathing design is BL-077 (intra-body pathfinding).
 
 Results cache on `world.astar_cost_cache` under the **ordered** (origin, destination) key, since a
@@ -232,16 +232,19 @@ them (0=E, 1=NE, 2=NW, 3=W, 4=SW, 5=SE, odd-r offset), each holding 0 = none, 1 
 of a river crossing do: the road on side *i* of a tile is the road on side *i+3 mod 6* of its
 neighbour, and the two agreeing is an invariant, asserted rather than assumed.
 
-**Only a side a walk can cross may carry a road.** The cost walks are 4-cardinal, so of a tile's six
-sides exactly four are reachable, and which four depends on the row's parity — an even row reaches
-E, NE, W, SE; an odd row reaches E, NW, W, SW. (A unit's march is the one walk that steps all six
-sides — Ben, 2026-11-10, MILITARY.md § Terrain and the classes — and it reads no road on the other
-two, since none can lie there.) A road laid on one of the other two could be bought,
-counted, billed and still be crossed by nothing and drawn by nothing, which is not a road but a
-receipt. **So laying one is refused**, and nothing that picks a side for the player or for
-generation may offer one. The six-side field is kept because it is the river pass's geometry and the
-mirror rule reads from either tile; the restriction is on what may be *written*, not on how it is
-stored. Should movement itself ever go six-ways, this paragraph is what changes, and nothing else.
+**Every side may carry a road (Ben, 2026-12-10).** All six sides of a tile take a road, laid by the
+player, a rival or generation alike, and every side picker — the road tool's highlight, an automatic
+side, generation's streets — offers all six. A road on a side must therefore be crossed and drawn
+like any other, so **every walk that reads road edges steps it**. Off the road a walk keeps its four
+cardinal steps — an even row reaches E, NE, W, SE; an odd row E, NW, W, SW — and the other two
+sides, the row's **road diagonals** (even: NW, SW; odd: NE, SE), are steps only across a side that
+carries a road. That holds for the cost floods and their path reads, the reach field, the market
+catchment and its step table, the Logistic Point road field and its walk back, depot cover, the
+retreat step and the drawn and baked road. (A unit's march already stepped all six sides — Ben,
+2026-11-10, `../military/MILITARY.md` § Terrain and the classes.) A road diagonal is thus a real
+shortcut: one crossing where the cardinal walk would take two. **Rail and road share a tile**, as
+they always have: the track is a tile field of its own (§ 4c), and a road on any side of a tile
+with track is still a road.
 
 **What the ladder means now.** A tier is a property of a crossing, so *"this tile has a Highway"* is
 no longer a thing the world can say. Every reading that used to count roaded **tiles** — the
@@ -285,7 +288,7 @@ only on its own ground (Ben, 2026-10-23; `../politics/NATIONS.md` § Own ground)
 of. Measured in play and confirmed: the rule stands as written, and what was wrong was the REFUSAL
 the surface reported, which blamed the tier for a border. A muted road press names the rule that
 actually refused — another nation's ground, nothing here to build from, already at this tier, no
-crossable side — because each is acted on differently and only one of them a player can fix by
+neighbour to cross to — because each is acted on differently and only one of them a player can fix by
 paying more.
 
 **Generation roads every building site (Ben, 2026-10-16).** A building needs a road on its tile
@@ -311,11 +314,11 @@ sea, a strait wider than the cap, or a neighbour cuts off — is counted, not fo
 above, and a port link from the seeding (§ Logistic Points, *What generation must provide*) or a
 later road serves it.
 
-**Pathfinding is unchanged in shape.** A* still walks 4-cardinal neighbours over the body grid and
-still derives the hex side of each step (`hex_side_for_offset`), the two diagonal sides the
-cardinal walk skips carrying no road a step can use — the same geometry the river discount has
-always lived with. A path is already directed because a river discounts one way only; a road
-discounts both ways, so it adds no new asymmetry.
+**Pathfinding steps the road.** A* walks the 4-cardinal neighbours over the body grid, plus the
+row's two road diagonals wherever a road crosses them (above), and derives the hex side of each
+step (`hex_side_for_offset`) to price it. Off the road the geometry is the cardinal one the river
+discount has always lived with. A path is already directed because a river discounts one way only;
+a road discounts both ways, so it adds no new asymmetry.
 
 **Older saves.** A save written before the field existed carried one tier a tile. It migrates by
 laying, between each pair of 4-cardinal neighbours that both carried a road, an edge at the

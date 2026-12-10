@@ -321,17 +321,18 @@ std::unordered_map<entity_id, float> cardinal_walk(world& w, entity_id body, lp_
             continue;
         const tile_component& tc = w.tiles.at(t);
         const int x = tc.grid_x, y = tc.grid_y;
-        const int cand[4] = {y > 0 ? (y - 1) * gw + x : -1, y * gw + (x + 1) % gw,
-                             y + 1 < gh ? (y + 1) * gw + x : -1, y * gw + (x + gw - 1) % gw};
-        // BL-1340: the hex side of each cardinal step, in the same order as `cand`
-        // (N, E, S, W), read off the tile being LEFT — so the step prices the edge it
-        // crosses. The two diagonal hex sides a 4-cardinal walk skips carry no road a
-        // step can use, which is the geometry the river discount already lives with.
-        const int step_dc[4] = {  0,  1,  0, -1 };
-        const int step_dr[4] = { -1,  0,  1,  0 };
-        for (int ci = 0; ci < 4; ++ci)
+        // BL-1340: the hex side of each step, read off the tile being LEFT — so the step
+        // prices the edge it crosses. N, E, S, W, then the row's two ROAD DIAGONALS
+        // (BL-1862, Ben 2026-12-10: every side may carry a road); `step_cost` refuses
+        // any step whose edge carries no road, so a diagonal is taken only on a road.
+        const int ddc = road_diagonal_dc(y);
+        const int step_dc[6] = {  0,  1,  0, -1, ddc, ddc };
+        const int step_dr[6] = { -1,  0,  1,  0,  -1,   1 };
+        for (int ci = 0; ci < 6; ++ci)
         {
-            const int c = cand[ci];
+            const int cy = y + step_dr[ci];
+            const int c  = (cy < 0 || cy >= gh) ? -1
+                         : cy * gw + ((x + step_dc[ci]) % gw + gw) % gw;
             if (c < 0 || static_cast<std::size_t>(c) >= grid.size())
                 continue;
             const entity_id nt = grid[static_cast<std::size_t>(c)];
@@ -1004,8 +1005,8 @@ entity_id unit_supply_draw_tile(world& w, const std::function<bool(entity_id)>& 
             const int row = w.tiles.at(cur).grid_y;
             for (int side = 0; side < 6; ++side)
             {
-                if (!road_side_is_crossable(side, row))
-                    continue; // the four sides every cost walk crosses
+                if (!hex_side_is_cardinal(side, row))
+                    continue; // off the road: the four cardinal sides (BL-1862 keeps them)
                 const entity_id nb = road_edge_neighbour(w, cur, side);
                 if (nb == null_entity || seen.count(nb) != 0)
                     continue;
@@ -1449,8 +1450,6 @@ std::vector<entity_id> field_walk_back(world& w, entity_id body, const lp_source
         }
         return out;
     }
-    const int step_dc[4] = {  0,  1,  0, -1 };
-    const int step_dr[4] = { -1,  0,  1,  0 };
     entity_id cur = from;
     for (int guard = 0; guard < 4096; ++guard)
     {
@@ -1459,7 +1458,13 @@ std::vector<entity_id> field_walk_back(world& w, entity_id body, const lp_source
             break; // the seed (distance 0), or a tile the field never held
         const tile_component& tc = w.tiles.at(cur);
         entity_id best = null_entity, near = null_entity;
-        for (int k = 0; k < 4; ++k)
+        // The road walk's six steps (BL-1862), named FROM P: the cardinal four, then the
+        // two road diagonals of P's row. P on the row above or below `cur` has the
+        // opposite parity, so its diagonal column offset is the negation of cur's.
+        const int pdc = -road_diagonal_dc(tc.grid_y); // P's row parity is cur's flipped
+        const int step_dc[6] = {  0,  1,  0, -1, pdc, pdc };
+        const int step_dr[6] = { -1,  0,  1,  0,  -1,   1 };
+        for (int k = 0; k < 6; ++k)
         {
             // P stepped INTO `cur` by (dc, dr), so P sits at cur - (dc, dr).
             const int py = tc.grid_y - step_dr[k];

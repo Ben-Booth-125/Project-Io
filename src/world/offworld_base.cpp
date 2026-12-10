@@ -336,7 +336,7 @@ offworld_base_op found_offworld_base(world& w, const recipe_registry& reg, const
         for (int side = 0; side < 6; ++side)
         {
             if (!road_side_is_crossable(side, tc.grid_y))
-                continue; // a side no walk crosses takes no road (lay_road_edge refuses it)
+                continue; // every side may (BL-1862); the one predicate stays asked
             const entity_id nb = road_edge_neighbour(w, tile, side);
             const auto nt = w.tiles.find(nb);
             if (nb == null_entity || nt == w.tiles.end() || is_water(nt->second.substrate)

@@ -60,8 +60,8 @@ std::vector<road_target> road_crossing_targets(const world& w, entity_id tile,
 ///
 /// Returns the refusal that best explains the set: `foreign_ground` where any side was
 /// refused for it (the one the player cannot fix on this tile), then
-/// `no_road_to_extend`, then `already_road`, then `ocean` for a tile whose every side is
-/// uncrossable or has no neighbour. `ok` when the set is NOT empty.
+/// `no_road_to_extend`, then `already_road`, then `ocean` for a tile whose every side has
+/// no neighbour or water at both ends (every land side may carry a road, BL-1862). `ok` when the set is NOT empty.
 placement_rules::placement_reason road_crossing_refusal(const world& w, entity_id tile,
                                                         std::uint8_t tier,
                                                         entity_id actor = null_entity);

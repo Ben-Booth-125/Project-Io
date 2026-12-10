@@ -204,18 +204,26 @@ const std::unordered_map<entity_id, std::vector<entity_id>>& markets_by_body(con
 /// nation's market large.
 constexpr float k_home_nation_pull = 1.2f;
 
-/// A cell's 4-cardinal neighbour in direction @p d, column wrapped and row clamped -
-/// the walk every other grid rule here uses. Returns -1 off the grid.
+/// Steps the catchment tries per cell: the four cardinal, then the two road diagonals
+/// (BL-1862, Ben 2026-12-10), the latter taken only across a road.
+constexpr int k_catchment_steps = 6;
+
+/// A cell's neighbour in direction @p d, column wrapped and row clamped - the walk every
+/// other grid rule here uses: 0-3 the cardinal four, 4-5 the cell row's two ROAD
+/// DIAGONALS (`road_diagonal_side`; a caller steps one only across a roaded side).
+/// Returns -1 off the grid.
 inline int cell_step(int gw, int gh, int cell, int d, int& out_dc, int& out_dr)
 {
     static const int k_card[4][2] = {{+1, 0}, {-1, 0}, {0, +1}, {0, -1}};
     const int r = cell / gw, cx = cell % gw;
-    const int nr = r + k_card[d][1];
+    const int dc = d < 4 ? k_card[d][0] : road_diagonal_dc(r);
+    const int dr = d < 4 ? k_card[d][1] : road_diagonal_dr(d - 4);
+    const int nr = r + dr;
     if (nr < 0 || nr >= gh)
         return -1;
-    const int nc = ((cx + k_card[d][0]) % gw + gw) % gw;
-    out_dc = k_card[d][0];
-    out_dr = k_card[d][1];
+    const int nc = ((cx + dc) % gw + gw) % gw;
+    out_dc = dc;
+    out_dr = dr;
     return nr * gw + nc;
 }
 
@@ -268,8 +276,10 @@ void road_cost_field(const world& w, const std::vector<entity_id>& raster, int g
         if (fit == w.tiles.end())
             continue;
         const tile_component& from = fit->second;
-        for (int k = 0; k < 4; ++k)
+        for (int k = 0; k < k_catchment_steps; ++k)
         {
+            if (k >= 4 && road_tier_on_side(from, road_diagonal_side(k - 4, cell / gw)) == 0)
+                continue; // a road diagonal is a step only across a road (BL-1862)
             int dc = 0, dr = 0;
             const int nb = cell_step(gw, gh, cell, k, dc, dr);
             if (nb < 0 || static_cast<std::size_t>(nb) >= n)
@@ -470,8 +480,8 @@ std::vector<entity_id> attraction_field(const world& w, entity_id body,
     // the reference would skip the step (off the grid, an empty cell, a missing tile, a
     // non-positive price). A cell whose own tile is missing expands nowhere.
     constexpr float k_no_step = -1.0f;
-    std::vector<std::array<float, 4>> steps(n, std::array<float, 4>{ k_no_step, k_no_step, k_no_step, k_no_step });
-    std::vector<std::array<int, 4>>   to_cell(n, std::array<int, 4>{ -1, -1, -1, -1 });
+    std::vector<std::array<float, 6>> steps(n, std::array<float, 6>{ k_no_step, k_no_step, k_no_step, k_no_step, k_no_step, k_no_step });
+    std::vector<std::array<int, 6>>   to_cell(n, std::array<int, 6>{ -1, -1, -1, -1, -1, -1 });
     std::vector<int>                  cell_nation_idx(n, -1);
     std::map<entity_id, int>          nation_index; // ascending nation id -> dense index
     for (std::size_t cell = 0; cell < n; ++cell)
@@ -487,8 +497,10 @@ std::vector<entity_id> attraction_field(const world& w, entity_id body,
         if (tnit != w.tile_to_nation.end() && tnit->second != null_entity)
             cell_nation_idx[cell] = nation_index.emplace(tnit->second, static_cast<int>(nation_index.size())).first->second;
         const tile_component& from = fit->second;
-        for (int k = 0; k < 4; ++k)
+        for (int k = 0; k < k_catchment_steps; ++k)
         {
+            if (k >= 4 && road_tier_on_side(from, road_diagonal_side(k - 4, static_cast<int>(cell) / gw)) == 0)
+                continue; // a road diagonal is a step only across a road (BL-1862)
             int dc = 0, dr = 0;
             const int nb = cell_step(gw, gh, static_cast<int>(cell), k, dc, dr);
             if (nb < 0 || static_cast<std::size_t>(nb) >= n)
@@ -575,7 +587,7 @@ std::vector<entity_id> attraction_field(const world& w, entity_id body,
     for (std::size_t cell = 0; repair && cell < n; ++cell)
     {
         bool fell = false;
-        for (std::size_t k = 0; k < 4; ++k)
+        for (std::size_t k = 0; k < static_cast<std::size_t>(k_catchment_steps); ++k)
         {
             const float was = keep->steps[cell][k];
             const float now = steps[cell][k];
@@ -661,9 +673,9 @@ std::vector<entity_id> attraction_field(const world& w, entity_id body,
                     const int   cell = std::get<2>(top);
                     if (d > cost[static_cast<std::size_t>(cell)])
                         continue;
-                    const std::array<float, 4>& st = steps[static_cast<std::size_t>(cell)];
-                    const std::array<int, 4>&   tc = to_cell[static_cast<std::size_t>(cell)];
-                    for (int k = 0; k < 4; ++k)
+                    const std::array<float, 6>& st = steps[static_cast<std::size_t>(cell)];
+                    const std::array<int, 6>&   tc = to_cell[static_cast<std::size_t>(cell)];
+                    for (int k = 0; k < k_catchment_steps; ++k)
                     {
                         const float step = st[static_cast<std::size_t>(k)];
                         if (!(step > 0.0f))

@@ -160,7 +160,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The acting corporation exists (rejected_no_corp otherwise).
 - The tile entity exists (rejected_invalid otherwise).
 - `road_side` is 0-5 or 255; any other value rejects the command whole, mutating nothing (the untrusted-seam rule).
-- The side names a crossing a cost walk can make: the two diagonals a 4-cardinal walk skips are refused (rejected_placement).
+- Any of the six sides may be named (Ben, 2026-12-10, BL-1862: every side may carry a road); the walks step a road diagonal wherever one is laid.
 - can_place_road accepts the resolved side: the side HAS a neighbour on the grid (a road to nowhere cannot be expressed - the top and bottom rows do not wrap), the crossing does not have WATER AT BOTH ENDS (a crossing the player lays must touch land at one end), and the tier is strictly above what that crossing already holds. One end in water is fine: the crossing is a bridge.
 - From the UI this is never a refusal the player meets as text: the armed canvas offers only the sides can_place_road admits, so an illegal crossing has nothing to press - and where it admits NOTHING the press never arms at all, because it is muted (BL-1379). The seam is unaffected: it may still issue a command the gate then rejects.
 - With no side named (seam only), a tile whose every crossing already stands at or above the tier is refused rather than quietly given a second crossing on a fresh side.

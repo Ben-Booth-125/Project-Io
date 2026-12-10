@@ -72,7 +72,7 @@ namespace corpgen {
 // is read once per walk.
 // ---------------------------------------------------------------------------
 
-/// Four-cardinal network walk over @p body from @p seeds, as lp_distance_field
+/// Network walk (four cardinal steps plus the road diagonals) over @p body from @p seeds, as lp_distance_field
 /// walks the road network: a step along a roaded edge costs that edge's tier
 /// (`lp_road_step`); with @p track_nation set, a step across an unroaded edge
 /// between two of that nation's dry tiles costs a Track's. Bounded at @p bound
@@ -104,8 +104,6 @@ std::unordered_map<entity_id, float> gen_road_walk(world& w, entity_id body,
         if (dist.emplace(s, 0.0f).second)
             pq.push({ 0.0f, s });
     }
-    const int step_dc[4] = { 0, 1, 0, -1 };
-    const int step_dr[4] = { -1, 0, 1, 0 };
     while (!pq.empty())
     {
         const auto [d, t] = pq.top();
@@ -115,11 +113,16 @@ std::unordered_map<entity_id, float> gen_road_walk(world& w, entity_id body,
             continue;
         const tile_component& tc = w.tiles.at(t);
         const int x = tc.grid_x, y = tc.grid_y;
-        const int cand[4] = { y > 0 ? (y - 1) * gw + x : -1, y * gw + (x + 1) % gw,
-                              y + 1 < gh ? (y + 1) * gw + x : -1, y * gw + (x + gw - 1) % gw };
-        for (int ci = 0; ci < 4; ++ci)
+        // N, E, S, W, then the row's two ROAD DIAGONALS (BL-1862), as the Logistic Point
+        // road field steps; a diagonal is taken only along a road (no Track hypothesis).
+        const int ddc = road_diagonal_dc(y);
+        const int step_dc[6] = { 0, 1, 0, -1, ddc, ddc };
+        const int step_dr[6] = { -1, 0, 1, 0, -1, 1 };
+        for (int ci = 0; ci < 6; ++ci)
         {
-            const int c = cand[ci];
+            const int cy = y + step_dr[ci];
+            const int c  = (cy < 0 || cy >= gh) ? -1
+                         : cy * gw + ((x + step_dc[ci]) % gw + gw) % gw;
             if (c < 0 || static_cast<std::size_t>(c) >= grid.size())
                 continue;
             const entity_id nt = grid[static_cast<std::size_t>(c)];
@@ -131,7 +134,7 @@ std::unordered_map<entity_id, float> gen_road_walk(world& w, entity_id body,
             float sc = -1.0f;
             if (lvl >= 1 && lvl <= 3)
                 sc = lp_road_step[lvl];
-            else if (track_nation != null_entity && own_dry(t, tc) && own_dry(nt, ntc))
+            else if (ci < 4 && track_nation != null_entity && own_dry(t, tc) && own_dry(nt, ntc))
                 sc = lp_road_step[1];
             if (sc < 0.0f)
                 continue;

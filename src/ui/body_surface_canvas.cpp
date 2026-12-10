@@ -5244,9 +5244,12 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // a network whose value carries no tier (a sea lane, which is a tile field).
         // @p port_mask (Ben, 2026-10-26): the hex sides along which this LANE tile's
         // curve runs on into a port tile's centre (s_port_sides); 0 for every other network.
+        // @p road_diagonals (BL-1862, Ben 2026-12-10: every side may carry a road): also
+        // try the row's two ROAD DIAGONALS (links 4-5), which `link_of` admits only where a
+        // road crosses that edge. Roads only; a lane and a track stay four-way tile fields.
         const auto draw_network = [&](auto level_of, auto link_of, ImU32 col, float thick,
                                       bool skip_rungs, auto weight_of, auto thick_of,
-                                      std::uint8_t port_mask)
+                                      std::uint8_t port_mask, bool road_diagonals)
         {
             static const int card_off[4][2] = {{+1, 0}, {-1, 0}, {0, +1}, {0, -1}};
             const auto through = [&](int c, int r, bool horizontal) {
@@ -5261,12 +5264,15 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             ImU32  ecol[10];   // BL-1390: this DIRECTION's colour...
             float  ethick[10]; // ...and its width, from the edge's own tier
             int    deg = 0;
-            for (int n = 0; n < 4; ++n)
+            const int n_links = road_diagonals ? 6 : 4;
+            for (int n = 0; n < n_links; ++n)
             {
-                const int nrow = t_row + card_off[n][1];
+                const int ldc = n < 4 ? card_off[n][0] : road_diagonal_dc(t_row);
+                const int ldr = n < 4 ? card_off[n][1] : road_diagonal_dr(n - 4);
+                const int nrow = t_row + ldr;
                 if (nrow < 0 || nrow >= gh)
                     continue;
-                const int raw_col = t_col + card_off[n][0];
+                const int raw_col = t_col + ldc;
                 int ncol = raw_col % gw;
                 if (ncol < 0)
                     ncol += gw;
@@ -5277,12 +5283,12 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 const tile_component* nb_tile = tile_rc(ncol, nrow);
                 if (!nb_tile || level_of(*nb_tile) == 0)
                     continue;
-                const int link_tier = link_of(tile, card_off[n][0], card_off[n][1]);
+                const int link_tier = link_of(tile, ldc, ldr);
                 if (link_tier == 0)
                     continue; // nothing is laid across THIS boundary (BL-1340)
                 if (!(survey_tile_visible(body.survey, gw, gh, ncol, nrow) || god_view_lift))
                     continue; // BL-408: god view draws into the masked region too
-                if (skip_rungs)
+                if (skip_rungs && n < 4)
                 {
                     const bool other_axis_horizontal = (n >= 2); // a row step's rung runs E-W
                     if (through(t_col, t_row, other_axis_horizontal)
@@ -5460,8 +5466,8 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
 
         // Road network (BL-146/BL-172 generated + BL-147/BL-172 player-placed). Always-on
         // under every lens (roads are terrain, not an overlay), drawn only toward roaded,
-        // survey-revealed cardinal neighbours (the 4 directions the intra-body A* actually
-        // traverses; ocean is never roaded, so "land" is implicit). Styled by THIS tile's
+        // survey-revealed neighbours across a roaded edge (the cardinal four the A* walks, and
+        // a road diagonal where one is laid, BL-1862). Styled by THIS tile's
         // tier — Track(1) thin/dim, Road(2) medium, Highway(3) thick/bright — so a tier
         // change reads as a taper at the midpoint. The width is ONE named constant per
         // tier (k_road_width_*: the stroke as a fraction of the drawn hex radius, which is
@@ -5617,7 +5623,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                                  default: return fallback;
                              }
                          },
-                         std::uint8_t{0});
+                         std::uint8_t{0}, /*road_diagonals=*/true);
         }
 
         if (metered)
@@ -5637,7 +5643,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                          // A lane carries no tier, so every half keeps the lane's own weight.
                          [](int, ImU32 fallback) { return fallback; },
                          [](int, float fallback) { return fallback; },
-                         port_sides_rc(t_col, t_row));
+                         port_sides_rc(t_col, t_row), false);
 
         // RAIL UNDER THE LOGISTICS LENS, OFF THE BAKE. On baked ground the painted rail
         // bed stays and the pieces above colour it (BL-1730); a tile whose ground is not
@@ -5654,7 +5660,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                          route_r * k_road_width_road, false,
                          [](int, ImU32 fallback) { return fallback; },
                          [](int, float fallback) { return fallback; },
-                         std::uint8_t{0});
+                         std::uint8_t{0}, false);
 
         if (metered)
             pm.mark(canvas_pass_meter::lanes, dl);
