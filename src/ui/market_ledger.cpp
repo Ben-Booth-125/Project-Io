@@ -1721,28 +1721,26 @@ void draw_close_market_row(const world& w, ui_state& s, entity_id mid)
 // GOOD: item glyph, name, price, body average price, price vs base, and an
 // 8-quarter graph flattened INTO the row rather than stacked under it.
 //
-// WHAT IT REPLACES, AND WHY DENSITY WAS THE SMALLEST OF THE THREE PROBLEMS. The
-// old view gave each good a name line plus a 44 px chart — ~72 px of column, so
-// 3.5 goods at 1280x720 and 9 at 1920x1080 against a roster of ~42. But:
+// WHAT IT REPLACES. The old view gave each good a name line plus a 44 px chart —
+// ~72 px of column, so 3.5 goods at 1280x720 and 9 at 1920x1080 against a roster
+// of ~42. It also had no direction ("now 0.63" says nothing about which way it is
+// going), and nothing had ever seen past the fourth good (NR-719: the scroll hook
+// aimed at the window while the list sat in a child scroller). Fixed in
+// foldout_column/verify_api; the child here is named so the request can reach it.
 //
-//   - EVERY SPARKLINE HAD ITS OWN IMPLICIT SCALE. `draw_plot` fits each series to
-//     its own min/max, so a good decaying 40% and a good flat to within a
-//     rounding error drew the same shape. Comparing goods is the one thing a
-//     price board is for, and it was the one thing this could not do.
-//   - THERE WAS NO DIRECTION. "now 0.63" says nothing about which way it is
-//     going, and the curve had no axis to read it against.
-//   - NOTHING HAD EVER SEEN PAST THE FOURTH GOOD (NR-719). The scroll hook aimed
-//     at the window while the list sat in a child scroller, so the "foot" capture
-//     was byte-identical to the head. Fixed in foldout_column/verify_api; the
-//     child here is named so the request can reach it.
+// THE AXIS IS `price / base_price`. 1.0 is the good's own base, and it is exactly
+// what the `v.Base` column reports, so the number and the picture cannot disagree.
 //
-// THE SHARED SCALE IS `price / base_price`. That is the honest common axis for a
-// board whose goods differ by orders of magnitude in absolute price: 1.0 is the
-// good's own base, so every sparkline is read against the same horizontal
-// reference and two goods' movements are finally comparable. It is also exactly
-// what the `vs base` column reports, so the number and the picture cannot
-// disagree. DIRECTION is carried by colour — the line takes the rising or falling
-// tint from its net movement across the window — and by the baseline itself.
+// EACH ROW SCALES TO ITS OWN RANGE, THE 1.0 LINE KEPT IN VIEW (Ben, 2026-12-10,
+// overturning the shared axis of 2026-08-29). The shared, p75-zoomed span left most
+// rows a near-flat line hugging the midline or clipped at the cell edge: a graph
+// a row's own movement could not be read off. Each row's window min and max,
+// widened to include 1.0 and padded by max(0.05, 10% of the span), is the scale
+// now (`row_graph_range`). Comparing goods' magnitudes is the `v.Base` and `2 yr`
+// columns' job, which carry the exact figures; the graph carries each good's
+// SHAPE and where it sits against its base. DIRECTION is carried by colour — the
+// line takes the rising or falling tint from its net movement across the window —
+// and by the 1.0 line, which every row still draws.
 //
 // THE WINDOW IS 8 QUARTERS, NOT SIX MONTHS (Ben, 2026-08-29, once the arithmetic
 // was put to him): a short window is too few points to read a direction from. The
@@ -1769,13 +1767,33 @@ float body_average_price(const world& w, entity_id body, std::size_t r)
     return (n > 0) ? sum / static_cast<float>(n) : 0.0f;
 }
 
+/// One row's vertical span (Ben, 2026-12-10; ledgers/market.md § 2): the window's
+/// min and max of `price / base`, widened to include the 1.0 base line, padded by
+/// max(0.05, 10% of the span). The table and the row's hover card both draw on it.
+void row_graph_range(const std::vector<float>& price_series, float base, float& lo, float& hi)
+{
+    lo = 1.0f;
+    hi = 1.0f;
+    if (base > 0.0f)
+    {
+        const std::size_t n = std::min(k_graph_quarters, price_series.size());
+        for (std::size_t i = price_series.size() - n; i < price_series.size(); ++i)
+        {
+            lo = std::min(lo, price_series[i] / base);
+            hi = std::max(hi, price_series[i] / base);
+        }
+    }
+    const float pad = std::max(0.05f, (hi - lo) * 0.1f);
+    lo -= pad;
+    hi += pad;
+}
+
 /// The row's inline graph: the trailing `k_graph_quarters` samples of
-/// `price / base` drawn against a 1.0 baseline, on a scale SHARED by every row.
+/// `price / base` drawn against a 1.0 baseline, on the span the caller hands in
+/// (`row_graph_range`: the row's own, the 1.0 line kept in view).
 ///
-/// Hand-drawn rather than `draw_plot` precisely because draw_plot's per-series
-/// autoscale is the defect being fixed. The vertical span is handed in by the
-/// caller, computed once over the whole table, so a row that barely moves LOOKS
-/// like a row that barely moves.
+/// Hand-drawn rather than `draw_plot` so the 1.0 line, the direction tint and the
+/// newest-sample dot are drawn the same way on every row.
 void draw_row_graph(const std::vector<float>& price_series, float base,
                     ImVec2 size, float lo, float hi)
 {
@@ -1786,8 +1804,8 @@ void draw_row_graph(const std::vector<float>& price_series, float base,
     const ImU32 frame_col = style::rule; // BL-1781: chrome token (STYLE.md § 3)
     const ImU32 base_col  = IM_COL32(120, 126, 142, 200);
 
-    // The 1.0 reference — the good's own base price. Every row draws it at the
-    // same height, which is what makes the rows comparable at a glance.
+    // The 1.0 reference — the good's own base price. Every row draws it, always
+    // inside its span, so where a good sits against its base reads at a glance.
     const auto y_of = [&](float ratio) {
         const float t = (ratio - lo) / (hi - lo);
         const float c = (t < 0.0f) ? 0.0f : (t > 1.0f ? 1.0f : t);
@@ -1979,55 +1997,9 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
     g_market_top.legacy_row_h = legacy_row;
     g_market_top.goods_row_h  = row_h;
 
-    // THE SHARED VERTICAL SPAN — SYMMETRIC ABOUT BASE, AND ZOOMED (Ben,
-    // 2026-08-29: "we can fix it by centring on the body base price, and zooming
-    // in").
-    //
-    // The first cut spanned the global min and max of `price / base` across every
-    // good, which is honest and unreadable: the fixture runs 0.25x to 2.77x, so a
-    // good moving 1.00 -> 1.05 got 1.7% of the cell height and forty rows drew as
-    // empty boxes. One outlier set the scale for everyone.
-    //
-    // Two properties replace it, and the first is what keeps the rows comparable:
-    //
-    //  * SYMMETRIC about 1.0, so the baseline is the exact vertical centre of
-    //    every cell and "at base" means the same height on every row. That is the
-    //    comparability the shared span was for; it does not depend on the rows
-    //    sharing a numeric range, only a shared MEANING for the midline.
-    //  * ZOOMED to a robust spread rather than the extremes. The half-width is the
-    //    75th percentile of |ratio - 1| over every drawn sample, so at least three
-    //    quarters of the data is on-scale and the outliers clip instead of
-    //    flattening everything else.
-    //
-    // A clipped sample pins to the cell edge (`y_of` clamps), which reads as "off
-    // the scale" rather than as a value — and the `v.Base` column carries the
-    // exact ratio on the same row, so nothing is actually lost by clipping it.
-    std::vector<float> dev;
-    if (hist_it != history.end())
-        for (std::size_t r = 0; r < resource_count; ++r)
-        {
-            if (mc.base_price[r] <= 0.0f)
-                continue;
-            const std::vector<float>& ser = hist_it->second[r].price;
-            if (ser.empty())
-                continue;
-            const std::size_t n     = std::min(k_graph_quarters, ser.size());
-            const std::size_t first = ser.size() - n;
-            for (std::size_t i = 0; i < n; ++i)
-                dev.push_back(std::fabs(ser[first + i] / mc.base_price[r] - 1.0f));
-        }
-
-    // p75, and a floor so a market that has barely moved does not zoom into its
-    // own noise and report a flat quarter as a crisis.
-    float half = 0.05f;
-    if (!dev.empty())
-    {
-        const std::size_t k = (dev.size() * 3) / 4;
-        std::nth_element(dev.begin(), dev.begin() + static_cast<std::ptrdiff_t>(k), dev.end());
-        half = std::max(0.05f, dev[k]);
-    }
-    const float lo = 1.0f - half;
-    const float hi = 1.0f + half;
+    // NO SHARED VERTICAL SPAN (Ben, 2026-12-10): each row's graph scales to its own
+    // window, the 1.0 line kept in view (`row_graph_range`). The shared, p75-zoomed
+    // span this replaced left most rows a flat line or clipped at the cell edge.
 
     // SCROLLS INSIDE ITS OWN TABLE, HEADINGS FROZEN: sorting is one of the things this
     // table is for, and a heading that scrolled off with the rows could not be pressed
@@ -2268,6 +2240,8 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
             {
                 const std::vector<float>& ser = hist_it->second[r].price;
                 samples = static_cast<int>(std::min(k_graph_quarters, ser.size()));
+                float lo = 0.0f, hi = 0.0f;
+                row_graph_range(ser, mc.base_price[r], lo, hi);
                 draw_row_graph(ser, mc.base_price[r], {gw, gh}, lo, hi);
             }
             else
@@ -2357,16 +2331,10 @@ void draw_market_good_row_card(const world& w, entity_id market, resource_type g
             ser = &hit->second[r].price;
     if (ser != nullptr && ser->size() >= 2)
     {
-        // The row's own scale: the window's ratios and the 1.0 base, padded.
-        float lo = 1.0f, hi = 1.0f;
-        const std::size_t n = std::min(k_graph_quarters, ser->size());
-        for (std::size_t i = ser->size() - n; i < ser->size(); ++i)
-        {
-            lo = std::min(lo, (*ser)[i] / mc.base_price[r]);
-            hi = std::max(hi, (*ser)[i] / mc.base_price[r]);
-        }
-        const float pad = std::max(0.05f, (hi - lo) * 0.1f);
-        draw_row_graph(*ser, mc.base_price[r], {em * 3.2f, em * 0.9f}, lo - pad, hi + pad);
+        // The row's own scale, as the table draws it.
+        float lo = 0.0f, hi = 0.0f;
+        row_graph_range(*ser, mc.base_price[r], lo, hi);
+        draw_row_graph(*ser, mc.base_price[r], {em * 3.2f, em * 0.9f}, lo, hi);
     }
     else
         ImGui::TextDisabled("-");

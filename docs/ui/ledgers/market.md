@@ -13,9 +13,10 @@ its own base, and a mini 8-quarter (two-year) graph inline in the row.
 line plus a 44 px chart — about 72 px of column — so the view showed 3.5 goods at 1280x720 and 9 at
 1920x1080 against a roster of 45 (measured). Three things were wrong with it and only one was density:
 
-- **No shared scale.** Every sparkline was drawn to its own range, so Iron Ore's decay and Coal's
-  flat line looked alike. The one thing a price board is for — comparing goods — was the one thing
-  it could not do.
+- **No figures to compare.** Every sparkline was the whole read, so Iron Ore's decay and Coal's
+  flat line looked alike with nothing beside them to tell them apart. The row's **v.Base** and
+  **2 yr** columns carry that comparison, which is what lets each row's graph keep its own range
+  (§ 2).
 - **No direction.** `now 0.63` says nothing about which way it is going without reading a curve
   that has no axis.
 - **Nothing had ever seen past the fourth good.** The scroll hook aimed at the outer window while
@@ -30,7 +31,7 @@ belongs to `SUPPLY.md`.
 
 | View | Answers (one question) | Content |
 |---|---|---|
-| **Goods** *(default)* | What is each good worth here, and which way is it moving? | A table, one row per traded good: **item glyph · name · shelf · price · price vs base · 8-quarter graph**, the graph flattened INTO the row rather than stacked under it. Every row is drawn against a **shared `price / base_price` axis with a 1.0 baseline**, which is what makes goods comparable; direction is carried by the line's colour. **`body_average_price` does not fit and is dropped** — see below |
+| **Goods** *(default)* | What is each good worth here, and which way is it moving? | A table, one row per traded good: **item glyph · name · shelf · price · price vs base · 8-quarter graph**, the graph flattened INTO the row rather than stacked under it. The graph's axis is `price / base_price`, and **each row scales to its own range with the 1.0 line kept in view** (Ben, 2026-12-10): the window's min and max, widened to include 1.0 and padded by max(0.05, 10% of the span). A shared axis left most rows a flat line or clipped at the cell edge; comparing goods' magnitudes is the **v.Base** and **2 yr** columns' job. Direction is carried by the line's colour. **`body_average_price` does not fit and is dropped** — see below |
 | **Trades** | What am I moving in and out of this market, how much of my trade capacity do I steer, and what could I be moving? | **Five headed sections** in one scroller, the long ones bounded and scrolling inside themselves (`TRADE.md`): **Trade points** (made / manual / auto, the reserve field and **Set reserve**); **My trades** (the player's trades through this market, an `x` per row, the **Add a trade** form folded under it); **Automatic Trades**, the cargo auto trade has in transit to or from this market, gated on the player owning a building on the body; **Potential trades**, the trade pass's own ranking of routes leaving or landing on this market, exports and imports in one list with a direction column, highest profit first, listed whatever trade points the acting nation has, a `+` per row that fills the form and is disabled where it has none here; and **Recent exchanges**, over the exchange record. See § 2b |
 
 **Above the tabs, below the selectors: the market's top section** (Ben, 2026-10-13, superseding
@@ -74,7 +75,7 @@ combo, above the presence row. Both re-point every view.
 **Row height is condensed to about 2/5 of the 10-row height** (Ben, 2026-10-13, closing the
 2026-08-29 8/10/12-row comparison): at a given window a row takes 0.4 x what a ten-rows-to-the-view
 row took before the top section was added, floored at one frame height so the name and price
-stay legible. The graph shrinks with the row; the shared `price / base_price` axis is unchanged.
+stay legible. The graph shrinks with the row; its per-row `price / base_price` range is unchanged.
 
 **`body_average_price` does not survive, and the expectation was wrong.** The column was
 nominated first-to-drop *if* the row would not fit, on the reasoning that the pressure at 384 px
