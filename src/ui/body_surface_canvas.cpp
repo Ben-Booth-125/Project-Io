@@ -7887,7 +7887,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             const auto name_it = w.population_centre_name.find(a.centre);
             if (name_it == w.population_centre_name.end() || name_it->second.empty())
                 continue;
-            const char* name = name_it->second.c_str();
+            // BL-1861: "Corix (142k / 200k)" - the population against the next
+            // tier's promotion threshold; the bare name at the top tier.
+            const std::string label = name_it->second + fmt::centre_next_tier_suffix(w, a.centre);
+            const char* name = label.c_str();
 
             const int k_min = (period_px > 0.0f)
                 ? static_cast<int>(std::ceil((visible_left  - sc.x) / period_px)) : 0;
@@ -9831,6 +9834,11 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 state.selected_province =
                     (marker_hit == null_entity) ? hovered_prov : 0u;
                 state.province_sync_entity = state.selected_entity;
+                // BL-1864: a fresh ground press is a new selection, so a deposit or
+                // plate left from a lens no longer answering must clear - the band's
+                // dispatcher draws those channels before the entity, so a stale one
+                // hid the tile card this press selected.
+                state.clear_lens_region_selection();
 
                 // Seed/reset the cycle anchor so a follow-up repeat click on this
                 // SAME tile knows where to advance from next time.

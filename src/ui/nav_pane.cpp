@@ -174,6 +174,18 @@ void draw_nav_pane(ui_state& state, float top_offset)
     disarm_on_close(state.convoys_ledger_was_open, state.show_convoys_ledger, overlay_mode::trade_flow); // BL-1729
     disarm_on_close(state.tile_ledger_was_open,    state.show_tile_ledger,    overlay_mode::continent);
 
+    // A LENS REGION DOES NOT OUTLIVE ITS LENS (BL-1864). A deposit is something
+    // only the Resource lens draws, a plate only the Continent lens; once that
+    // lens is off - by any route: the lens bar, a ledger disarming it, a key, a
+    // script - the band must not keep drawing a region the map no longer shows,
+    // and the next ground press must reach the tile card. Checked every frame
+    // here because the shell is always drawn, where the lens can close from a
+    // dozen places.
+    if (state.has_deposit_selection() && state.overlay != overlay_mode::resource)
+        state.selected_deposit_resource = -1;
+    if (state.has_plate_selection() && state.overlay != overlay_mode::continent)
+        state.selected_plate = -1;
+
     const ImVec2 disp = ImGui::GetIO().DisplaySize;
 
     ImGui::SetNextWindowPos({0.0f, top_offset});

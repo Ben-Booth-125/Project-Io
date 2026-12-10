@@ -511,11 +511,22 @@ the header, owner name and the `private` row, in the first column alone.
    - **The production method** — the stack's active recipe by name (an extraction site names
      the good it extracts), then the status line: the **running state with its reason**
      (*Running*; *Idle — input short: Steel, over the fair-price ceiling*), or the construction
-     rate and ETA while it is still building — never a bare "Operating.".
+     rate and ETA while it is still building — never a bare "Operating.". Under it, when the
+     month's upkeep draw went short of power, **Unpowered: output N%** (Ben, 2026-12-10), its
+     hover giving the monthly decay and the floor (`../economy/PRODUCTION.md` § Power).
    - **The profit row** — the Money column, every figure the whole stack's total:
      **Net / building** over **Net** (the stack's net profit per month), coloured by sign,
      then one row per output and input good (quantity, price, total), then wages,
      maintenance and haul (NR-248's split, drawn rather than hovered).
+     **The column shows next month (Ben, 2026-12-10).** Every figure is a forecast: the Build
+     door's quote asked for each running building of the stack (`quote_site` with the building
+     as `running`: its real staffing, supply and condition, its own last month taken out of
+     the market), summed. Each good row is the recipe at the quoted run, at the price the
+     quote set. The forecast is asked once per economy month and held until the next.
+     **Last month's actuals are in the hovers**: the Net hover gives the whole breakdown, each
+     good, wage, maintenance and haul row its own figure. A building that will not run next
+     month (mothballed, still building) forecasts its upkeep alone. Before any forecast exists
+     the column falls back to last month and says so.
      The net-over-time line chart is retired (Ben, 2026-12-08). The column chart of
      revenue against stacked expenses and the Inputs bar chart are retired: one number says
      what the column pair said, in a fraction of the height.
@@ -1403,6 +1414,11 @@ outlines under every lens.
 own nation (§ Always open), exactly as a click on empty space does. Leaving the previous
 selection standing is the worse of the two readings: it makes the band assert something the player
 did not just click and has no way to connect to the pointer (the failure NR-697 names).
+
+**A lens region does not outlive its lens (Ben, 2026-12-10, BL-1864 (deposit card sticks)).** A
+deposit is selected only under the Resource lens and a plate only under the Continent lens; when
+that lens turns off, by any route, the region selection clears, and a no-lens ground press always
+reaches the tile card.
 
 **The repeat-click cycle is a no-lens gesture.** Battle → Soldier → Building → Tile requires a
 stack to walk, and rule 1 removes it. Under a lens a repeat click on the same ground re-resolves to
