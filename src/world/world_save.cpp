@@ -5058,10 +5058,17 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             if (!(r_i32(in, days) && r_i32(in, rate) && r_i32(in, paid) && r_i32(in, milli)
                   && r_i32(in, cday) && r_i32(in, share) && r_i32(in, owed) && r_f32(in, credit)))
                 return false;
-            // Ben, 2026-10-25: materials owed are non-negative and bounded (a year
-            // of milli-days is far past any reachable figure); credits paid at
-            // placement are finite, non-negative, and held by a site only.
-            if (owed < 0 || owed > 4 * qd * 1000 || !std::isfinite(credit) || credit < 0.0f
+            // Ben, 2026-10-25: materials owed are non-negative and bounded; credits
+            // paid at placement are finite, non-negative, and held by a site only.
+            // BL-1875: the bound was `4 * qd` milli-days, written as "a year" when
+            // qd was a 90-day quarter; BL-1642 made qd a 30-day month and it fell
+            // to 120 days, which a starved site reaches in play (lockstep_twin,
+            // seed 0, a rival site owing 144822 at the ninth played tick) - the
+            // game wrote saves its own reader refused. A site owes at most the
+            // days it has built, so its build duration (the longest is 360 days);
+            // ten years of days is a sanity bound, in days, not in ticks.
+            constexpr int k_owed_bound_milli = 3600 * 1000;
+            if (owed < 0 || owed > k_owed_bound_milli || !std::isfinite(credit) || credit < 0.0f
                 || (credit > 0.0f && b.ticks_remaining <= 0))
                 return false;
             const bool site_ok = (b.ticks_remaining > 0)
