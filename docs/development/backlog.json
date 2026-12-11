@@ -970,7 +970,7 @@
    "design": "Ben, 2026-12-10 (sprint 77 playtest form): a new alert kind counts the player's standing units whose food, or fuel where the unit carries fuel, is below 667 per mille - the break-even cover, so the alert means \"draining\". Words: \"N units low on supplies\"; the press opens the Military ledger. WORK: alert_kind, alert_why, open_answer, read_alerts; LAYOUT.md § Alert strip lists it; ACTIONS.json entry."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1014,7 +1014,7 @@
    "design": "Settled 2026-12-11 (Ben, sketch form): PRODUCTION.md § Building levels. A level-L building counts as one against the tile cap and province ceiling and works as L (output, labour, upkeep x L; reserve x L); level L -> L+1 costs the building's build cost x (1 + 0.5 L) and its build time (Ben 2026-12-11: higher levels cost more); it builds as the tile's one construction while the building runs; per building, not per stack (the press levels the stack's lowest-level member, ties to lowest id); cap 2 plus one per held building_level_cap node. WORK: building_component.level (save bump), the level construction order and its completion, the x L scaling in the tick, the profit estimate and the workforce solver, the building_level_cap effect kind and which tree nodes carry it (tech_tree_store), the four surfaces (ledger row, alert, Upgradable group, card up-arrow), ACTIONS.json entry for the press. Rivals level their own buildings where the priced gain beats a new building's (granted 2026-12-11, NR-1373; AI_OPPONENT.md section 11): the scorer's level candidate is part of the work."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1037,7 +1037,7 @@
    "design": "Ben, 2026-12-10 (sprint 77 playtest form): each goods row's graph scales to its own window min and max, widened to include the 1.0 base line, padded; this overturns the shared-axis rule in market.md (rows are no longer drawn on one scale). The window stays two years. WORK: draw_row_graph's range per row; market.md line 33 carries the ruling."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1088,7 +1088,7 @@
    "design": "Ben, 2026-12-10 (sprint 77 playtest form): a centre's name reads \"Corix (142k / 200k)\" - its population against the threshold of the next tier its Centre Works would promote it to (placement_rules::promotion_threshold); nothing at the top tier or when razed. On the province card's centre rows and on the map labels."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1137,7 +1137,7 @@
    "design": "Ben, 2026-12-10 (sprint 77 playtest form): a construction site's draw is exempt from the fair-price ceiling - a good in stock but posted over the ceiling is bought at its price and the build goes on, so a market with dear construction goods never deadlocks a build. Other draws keep the ceiling. The UI mirrors the sim: read_construction treats an empty, importing shelf as covered (it builds), and no \"Paused - priced above the build ceiling\" text remains for construction. WORK: economy_system avail/admitted for sites, the want registration, construction_panel and selection_panel status text, MARKETS.md § Settled and § An empty shelf imports. A world-mover: market_viability before and after."
   },
   {
-   "status": "open",
+   "status": "complete",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1269,7 +1269,7 @@
    "design": "Ben, 2026-12-10 (sprint 77 playtest form): the credit part of a road's lay cost triples per tier (Track 8.33 -> 25, Road 15 -> 45, Highway 30 -> 90 credits, the steel part unchanged); upkeep unchanged. A world-mover: generation and the AI lay roads; market_viability and opening_parity before and after."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1344,7 +1344,7 @@
    "design": "Ben, 2026-12-10 (sprint 77 playtest form): a node costs its tier's base x the RP unit - no ring multiplier, and no price index rising with the date (BL-1324 retired). The RP unit rises 600 -> 1750 so the Digitisation age keeps its length (1160 cost units become 398, x2.9). Overturns RESEARCH.md's ring rule and date pricing. WORK: the store's check and regenerated data, the RP unit, priced_cost_milli, RESEARCH.md; the age-pacing harness read before and after."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
