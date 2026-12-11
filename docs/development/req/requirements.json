@@ -9789,6 +9789,73 @@
      "evidence": "2026-12-08, Release build_rel: building_profit, building_element, tile_card (no clipping, 701 draws), construction_ledger_tabs 0 failures; building_recipe_rows 5 failures (R4 save/load, R8 staging) identical on the build before this change; card probe card_scroll_max 0 at 1920, Copper Refinery: Net +4/mo, expenses Cr 9/mo, rows Refined Copper 1.3 x 9.31 = Cr 12 and Copper Ore 2.7 x 3.00* = Cr -8.00. Live click by Ben on the Release game through each revision (rail, columns, Haul hover, method dropdown, stack sums - 'Very nice')."
     }
    ]
+  },
+  {
+   "brief": "sprint-78-multiplayer-groundwork",
+   "title": "Sprint 78 - multiplayer groundwork (v0.6.0): BL-1875, BL-1876",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "in-progress",
+   "written": "2026-12-11",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "BL-1875 (item gate): tools/verify/lockstep_twin builds each seed in app order, gives a second world the first one's tick-boundary snapshot (a joining client), drives both with ONE identical corp_command stream for at least 24 econ ticks, and the two worlds' digests (snapshot bytes + state_hash) agree after every tick on the quick-tier seeds (0, 28, 46, 12); a divergence names the first tick.",
+     "kind": "headless",
+     "status": "pending",
+     "evidence": null
+    },
+    {
+     "id": "R2",
+     "text": "BL-1875: a process-wide thread cap for world/* passes (default unchanged); lockstep_twin runs one world at cap 1 and the other at the machine count, and the digests agree every tick. Every threaded pass in src/world is listed in the harness header with why its result is independent of the thread count.",
+     "kind": "headless",
+     "status": "pending",
+     "evidence": null
+    },
+    {
+     "id": "R3",
+     "text": "BL-1875: late join - the second world takes the snapshot at a mid-run tick k, receives the commands stamped after k, and agrees with the first every tick after k.",
+     "kind": "headless",
+     "status": "pending",
+     "evidence": null
+    },
+    {
+     "id": "R4",
+     "text": "BL-1875: not vacuous - the command stream applies a non-trivial number of commands (reported), and a deliberate one-command perturbation on one side is detected at the tick it lands.",
+     "kind": "headless",
+     "status": "pending",
+     "evidence": null
+    },
+    {
+     "id": "R5",
+     "text": "BL-1876 (item gate): Begin with no --seat seats the player on a major drawn by a draw seed the session rolls and records in the save, through corp_verb::take_seat; the same world and draw seed seat the same nation; across 16 draw seeds on one world at least two different majors are seated; the world seed alone does not fix the seat.",
+     "kind": "headless",
+     "status": "pending",
+     "evidence": null
+    },
+    {
+     "id": "R6",
+     "text": "BL-1876: the nation selection screen opens on no path; --seat <id> still seats that major and --spectate still seats nobody; the autostart paths take the same draw; save round trip carries the draw seed (format bump) and save_roundtrip, world_determinism and spectator_determinism pass.",
+     "kind": "headless",
+     "status": "pending",
+     "evidence": null
+    },
+    {
+     "id": "R7",
+     "text": "BL-1876: while the final generation steps load (settle, texture bake; round 6's tail or the loading screen), the drawn nation's preview shows: name, territory lit on a map, origin sentence, neighbours; settle figures fill in once landed; no reroll and no Confirm. scripts/verify capture plus a LIVE look in the built app.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": null
+    },
+    {
+     "id": "R8",
+     "text": "BL-1876: ACTIONS.json (gameplay.take_seat, chrome.seat_spectate, the quick-start expected_output), ui_elements.json (UI-124, UI-125 retired; the preview added), question_log.json (the preview's question) and the verify scripts that drove the screen (nation_select, seat_pick, quick_start) are updated; render_actions and render_question_log mirrors regenerate.",
+     "kind": "headless",
+     "status": "pending",
+     "evidence": null
+    }
+   ]
   }
  ]
 }

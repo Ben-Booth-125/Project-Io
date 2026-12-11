@@ -2022,3 +2022,23 @@ takes a cold review per item. **Wave 2:** BL-1243 (terrain variant families) aft
 - [x] **Wave 2 — L7, BL-1243 (terrain variant families)** — launched 2026-10-08 on top of 8bfad073 (all six wave-1 lanes merged). Group `terrain-variant-families`.
 
 **Closed 2026-10-10.** Every lane merged. Grown on Ben's walks: BL-1246 (ground one master), BL-1250 (lens washes ground), BL-1251 (tiles hold their own ground), BL-1253 (roads painted), BL-1254 (ground crisper), BL-1256 (ground look C-F), BL-1257 (roads thin lens), BL-1258 (towns denser), BL-1259 (ground disk cache), BL-1260 (canvas wide-rung build), BL-1291 (roads as tile sets), BL-1292 (borders hard edges). Carried to sprint 52: BL-1247 (ground benchmark), BL-1293 (anchor rings clip), BL-1255 (rail rung). Live clicks still owed are the pending rows in requirements.json.
+
+## Sprint 78 — multiplayer groundwork (opened 2026-12-11, v0.6.0)
+
+Ben's multiplayer rulings (2026-12-11); the design is in `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`
+and `docs/ui/STARTUP.md` § The seat. Base: `claude/multiplayer-lobbies-nations-92c630` at 28af3d568;
+worked there and merged to main once multiplayer is done. Requirement group
+`sprint-78-multiplayer-groundwork`. Two lanes in parallel, each in its own worktree; the main
+session merges L1 first (it moves no world digest), then L2, builds, verifies and takes a cold
+review per item.
+
+- [ ] **L1 — BL-1875 (twin-sim harness).** Files: `tools/verify/lockstep_twin.cpp` (new), a thread-cap seam in `src/world/` (one small header + `logistics.cpp`, `market_clearing.cpp`), the harness build lists.
+  - [ ] T1 the thread cap: a process-wide `world/*` worker cap, default the current behaviour (R2). provides: the cap setter, named by the lane.
+  - [ ] T2 the harness: app-order build, snapshot copy, one command stream, digest every tick, first divergence named (R1). consumes: T1 for the cap-1 vs cap-N run.
+  - [ ] T3 late join at tick k (R3); the perturbation control and the command count (R4); the threaded-pass audit in the header (R2).
+- [ ] **L2 — BL-1876 (random seat draw).** Files: `src/core/app.{hpp,cpp}`, `src/ui/seat_screen.cpp` (retired), the loading/round-6 surfaces, `src/core/save_game.*` (draw seed), `src/core/verify_api.cpp`, `docs/ai/ACTIONS.json`, `docs/ui/ui_elements.json`, `docs/ui/question_log.json`, `scripts/verify/*`.
+  - [ ] T1 the draw seed: rolled at Begin, recorded in the save (format bump), the draw issued as `take_seat` (R5, R6). provides: the draw entry point.
+  - [ ] T2 retire `app_screen::choosing_seat` and the Spectate press; `--seat` and `--spectate` unchanged (R6).
+  - [ ] T3 the preview on the waiting surface (R7). consumes: T1.
+  - [ ] T4 dictionary, surface inventory, question log and verify scripts (R8).
+- [ ] **Main session.** Merge L1 then L2, `verifier-review`, the integrating build, save_roundtrip / world_determinism / spectator_determinism, lockstep_twin, the visual capture, a cold review per item, a live look at the preview, one commit per item.
