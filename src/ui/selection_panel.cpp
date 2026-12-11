@@ -3208,9 +3208,6 @@ struct province_pop_row
     float       habitability = 0.0f;
     bool        here         = false; ///< Stands on the SELECTED tile.
     bool        razed        = false;
-    /// BL-1861: " (142k / 200k)" against the next tier's threshold; empty at the
-    /// top tier or razed (fmt::centre_next_tier_suffix).
-    std::string next_tier;
     /// POPULATION_GROWTH_RATE: the reading the growth pass applies (read_centre_growth).
     centre_growth_reading growth;
 };
@@ -3256,7 +3253,6 @@ province_pop_table province_population(const world& w, const recipe_registry& re
         r.habitability = pc.habitability;
         r.here         = (tit->second == tile_id);
         r.razed        = pc.razed;
-        r.next_tier    = fmt::centre_next_tier_suffix(w, cid);
         // The pass's own gatherer (read_centre_growth): the last report's body
         // habitability, or, before any report exists, the figure the next pass
         // will compute -- never a stand-in 1.0.
@@ -4610,7 +4606,7 @@ void draw_population_tooltip(const province_pop_table& pt)
         else
             ImGui::TextUnformatted(" ");
         ImGui::SameLine();
-        ImGui::Text("%s%s", (r.name[0] != '\0') ? r.name : "Unnamed", r.next_tier.c_str());
+        ImGui::Text("%s", (r.name[0] != '\0') ? r.name : "Unnamed");
         ImGui::SameLine();
         ImGui::TextDisabled("%s \xc2\xb7 %d k \xc2\xb7 hab %.2f",
                             population_scale_name(r.scale), r.population,
@@ -7433,6 +7429,9 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         /// CENTRE PROMOTION (BL-1776): the tier a Centre Works row raises to, 1-5;
         /// 0 on every other row.
         int             tier       = 0;
+        /// BL-1861 (Ben, 2026-12-11): the headcount this tier needs, in thousands
+        /// (placement_rules::promotion_threshold, the gate's own figure), drawn on the row.
+        int             tier_heads = 0;
     };
     std::vector<candidate> cands;
     // BL-1522: on shelf sea the one extraction row is the Oil Platform, offered whether or
@@ -7561,6 +7560,7 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         // A promotion row other than the tile's next rung: held already, or a rung ahead.
         if (c.tier > 0)
         {
+            c.tier_heads   = placement_rules::promotion_threshold(w, tile_id, c.tier);
             const int next = placement_rules::promotion_tier_at(w, tile_id);
             if (next == 0 || c.tier < next)
                 c.pr = placement_rules::placement_reason::centre_tier_held;
@@ -7838,7 +7838,11 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         // This column is the whole reason the row grew: at the fold-out's
         // narrowest it resolves to ~70 px, and most building names did not fit.
         bool      name_elided = false;
-        const int name_lines  = construction_grid_text("build.row.name", c.name.c_str(),
+        // BL-1861 (Ben, 2026-12-11): a Population Centres row names the headcount its
+        // tier needs, "Town (50k)", so the ladder reads without a hover.
+        const std::string shown_name =
+            c.tier > 0 && c.tier_heads > 0 ? c.name + " (" + fmt::people_k(c.tier_heads) + ")" : c.name;
+        const int name_lines  = construction_grid_text("build.row.name", shown_name.c_str(),
                                                        name_w, /*disabled=*/false,
                                                        &name_elided);
         ImGui::PopStyleColor();

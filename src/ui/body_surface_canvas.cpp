@@ -7893,10 +7893,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             const auto name_it = w.population_centre_name.find(a.centre);
             if (name_it == w.population_centre_name.end() || name_it->second.empty())
                 continue;
-            // BL-1861: "Corix (142k / 200k)" - the population against the next
-            // tier's promotion threshold; the bare name at the top tier.
-            const std::string label = name_it->second + fmt::centre_next_tier_suffix(w, a.centre);
-            const char* name = label.c_str();
+            const char* name = name_it->second.c_str();
 
             const int k_min = (period_px > 0.0f)
                 ? static_cast<int>(std::ceil((visible_left  - sc.x) / period_px)) : 0;

@@ -1,8 +1,6 @@
 #include "format.hpp"
 
 #include "core/sim_loop.hpp"
-#include "world/placement_rules.hpp" // promotion_threshold (BL-1861)
-#include "world/world.hpp"
 #include "world/hard_coded_world.hpp" // world_params{}.epoch_year — the pre-world default
 
 #include <array>
@@ -240,25 +238,6 @@ std::string people_k(long long thousands)
     else
         std::snprintf(buf, sizeof buf, "%lldk", thousands);
     return buf;
-}
-
-std::string centre_next_tier_suffix(const world& w, entity_id centre)
-{
-    const auto cit = w.population_centres.find(centre);
-    if (cit == w.population_centres.end() || cit->second.razed)
-        return {};
-    const auto tit = w.population_centre_tile.find(centre);
-    if (tit == w.population_centre_tile.end())
-        return {};
-    // The next tier is the centre's own scale + 1, the rung promotion_tier_at
-    // names for its tile; past the top there is none.
-    const int scale = cit->second.scale;
-    if (scale < 1 || scale >= 5)
-        return {};
-    const int threshold = placement_rules::promotion_threshold(w, tit->second, scale + 1);
-    if (threshold <= 0)
-        return {};
-    return " (" + people_k(cit->second.population) + " / " + people_k(threshold) + ")";
 }
 
 } // namespace ui::fmt

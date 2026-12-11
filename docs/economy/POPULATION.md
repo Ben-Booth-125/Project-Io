@@ -270,9 +270,9 @@ Its nation raises it, with a **Centre Works** on its tile.
   (`../ai/AI_OPPONENT.md` § 11). The player's nation is never promoted for it.
 - **In the construct ledger.** The Construction view lists one row per tier under
   *Population Centres*. Only the tile's next tier presses; every row names its threshold.
-- **The name carries the climb (Ben, 2026-12-10).** A centre's name reads *"Corix (142k /
-  200k)"*: its population against the next tier's threshold. A Metropolis and a ruin show the
-  bare name. It reads so on the province card's centre rows and on the map labels.
+- **The rows carry the ladder (Ben, 2026-12-11).** Each tier's row reads its threshold beside
+  its name, *"Town (50k)"*, so the climb reads without a hover. The map labels and the province
+  card name a centre bare.
 
 Demotion, abandonment and the razed re-settle below are unchanged: a ruin re-settles of its
 own accord, and a centre below its own rung still drops a tier.
