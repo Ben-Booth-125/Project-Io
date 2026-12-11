@@ -84,9 +84,10 @@ which nation each connection may command, as `--serve` does for its actor.
 the save-stream versions, and refuses a mismatch rather than playing on. Same binary is the
 guarantee; cross-compiler play is not promised (§ The one sleeper risk).
 
-**Time belongs to the session, not to a client.** The speed tiers and pause
-(`../ui/TIME_CONTROLS.md`) become session commands in the same stream, so every client changes
-speed or pauses on the same tick. Who may change them is open (§ What is open).
+**Time belongs to the session, and every player controls it (Ben, 2026-12-11, NR-1376).** The
+speed tiers and pause (`../ui/TIME_CONTROLS.md`) are session commands in the same stream, so every
+client changes speed or pauses on the same tick. Any player may set the speed, pause or resume.
+Two time commands stamped for one tick apply in the host's order, so the last one stands.
 
 ### Lobbies
 
@@ -107,7 +108,9 @@ directory it is stays open.
 retired, in multiplayer and single player alike (`../ui/STARTUP.md` § The seat). Up to six humans
 sit in one world, one major each; the majors no human holds run under the rival AI. Two humans are
 never drawn the same major. The draw is reproducible from the world and the draw seed, and the
-seat is taken through `take_seat`, so every client applies the same seats on the same tick.
+seat is taken through `take_seat`, so every client applies the same seats on the same tick. Each
+human sees a preview of their drawn nation while generation's final steps load
+(`../ui/STARTUP.md` § The seat).
 
 ### A dropped seat
 
@@ -215,9 +218,7 @@ restructured:
 
 ## What is open
 
-- **Who controls time:** the host alone, any player's pause, or a vote.
 - **The public directory:** Steam, Epic Online Services, or a small lobby server of Io's own.
-- **What a human sees of the drawn nation before play,** now the pick screen is retired.
 - **A human who leaves for good,** rather than drops: whether the rival layer keeps the nation.
 - **Full-world knowledge:** under lockstep every client holds the whole world, so a modified
   client could read past the fogs. Acceptable among friends; a public lobby may want more.

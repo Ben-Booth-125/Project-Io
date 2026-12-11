@@ -184,6 +184,41 @@ Built on claude/sprint-75-economy-126487 after sprint 75 closed, unmerged.
 
 A world-mover sprint: market_viability, opening_parity, world_determinism, lp_pool_harness and haulage_measure read before and after; no re-pin without Ben.
 
+### Sprint 77 — Playtest QOL (v0.5.0)
+*Open · opened 2026-12-10 · Claude (Ben, 2026-12-10: file the playtest list as sprint 77 for QOL)*
+
+**Goal.** Twenty playtest notes become a game that explains itself and stops getting stuck: units say why they starve, builds stop deadlocking, the market reads supply and demand, and the site finder never crashes.
+
+**Planned.**
+- BL-1853 (SITE_FINDER_ROUTE_RACE)
+- BL-1854 (CONSTRUCTION_SITES_S4)
+- BL-1855 (RETIRE_RESEARCH_CUE)
+- BL-1856 (UNITS_LOW_SUPPLY_ALERT)
+- BL-1857 (BUILDING_CARD_FORECAST)
+- BL-1858 (BUILDING_LEVELS)
+- BL-1859 (MARKET_GRAPH_ZOOM)
+- BL-1860 (GOODS_ROW_SUPPLY_DEMAND)
+- BL-1861 (CENTRE_NEXT_TIER_LABEL)
+- BL-1862 (ROADS_ALL_SIX_SIDES)
+- BL-1863 (CONSTRUCTION_OVER_CEILING)
+- BL-1864 (DEPOSIT_CARD_STICKS)
+- BL-1865 (UNIT_FOOD_LEGIBLE)
+- BL-1866 (UNPOWERED_ON_CARD)
+- BL-1867 (ENGINES_AND_EXTRACTION_METHODS)
+- BL-1868 (MILITARY_STANDING_WANTS)
+- BL-1869 (ROAD_LAY_COST_3X)
+- BL-1870 (FINDER_QUEUES_BEHIND_SITE)
+- BL-1871 (CENTRE_TIER_BUILDING_GRANT)
+- BL-1872 (TECH_FLAT_TIER_COSTS)
+- BL-1873 (EARLY_SPACE_TREE_CIRCLE)
+- BL-1848 (LP_BILL_PERF)
+- BL-1875 (MP_TWIN_SIM_HARNESS)
+- BL-1876 (RANDOM_SEAT_DRAW)
+
+World-movers (BL-1862, BL-1863, BL-1869, BL-1871, BL-1872) read market_viability before and after; no re-pin without Ben.
+
+2026-12-11 (Ben, NR-1374): BL-1875 (MP_TWIN_SIM_HARNESS) and BL-1876 (RANDOM_SEAT_DRAW) added from the multiplayer rulings; the netcode is the next sprint.
+
 ## Where things stand
 
 | Sprint | Theme | State |
@@ -281,9 +316,10 @@ A world-mover sprint: market_viability, opening_parity, world_determinism, lp_po
 | 73 | Military close (v0.3.0) | open: three items left; cuts v0.3.0 |
 | 74 | Near space close (v0.4.0) | open: the near-space tail of sprints 65, 67 and 70; cuts v0.4.0 |
 | 76 | The distributed economy (v0.5.0) | open: BL-1841 and BL-1845 unblocked; BL-1842 and BL-1843 wait on the Opens in LOGISTICS.md |
+| 77 | Playtest QOL (v0.5.0) | open: rulings taken in the 2026-12-10 form; BL-1858, BL-1867 and BL-1868 owe design |
 
 **Next up.** SPRINT 75 CLOSED 2026-12-06 (branch claude/sprint-75-economy-126487, unmerged). SPRINT 76 (the distributed economy) OPEN 2026-12-06 on the same branch: BL-1841 and BL-1845 first; BL-1842 and BL-1843 wait on the LOGISTICS.md Opens.
 
 **The standing debt out of P1**, worth repeating here because it spans four items: nothing built in that sprint was ever *rendered*. The session ran in a container that cannot build the GUI, so every UI half is compile-clean and arithmetically checked and visually unseen, and no golden was blessed. For a sprint whose own method note is *build it, look at it, then rule*, that is the thing to fix first.
 
-*86 sprints archived cold; 7 open/gated in the hot store.*
+*86 sprints archived cold; 8 open/gated in the hot store.*

@@ -790,8 +790,16 @@ not reveal the seat. **Spectate**, which opens the world with nobody seated, sta
 **The nation selection screen is retired (Ben, 2026-12-11).** It offered every major as a list
 beside the map, with a nation card and a two-press briefing and Confirm (Ben, 2026-10-10), shaped
 for up to six humans (NR-1025). Ben retired it with the multiplayer rulings: *"Always random,
-pick screen retired."* Its design is kept below as the record. What the player sees of the drawn
-nation before play is open (`../multiplayer/MULTIPLAYER_PRINCIPLES.md` § What is open).
+pick screen retired."* Its design is kept below as the record.
+
+**The drawn nation is previewed while generation's final steps load (Ben, 2026-12-11, NR-1375).**
+The draw is taken as soon as the landscape search has chosen the world, since the majors are
+fixed from then on. Whatever surface waits on the remaining steps (the settle and the texture
+bake: round 6's tail, or the loading screen) shows the drawn nation's preview: its name, its
+territory lit on the map, its origin sentence and its neighbours. Figures the settle still moves,
+treasury and GDP among them, fill in once it lands. The seat itself is still taken after the
+settle, through `take_seat`, so the settle keeps running with nobody seated. The preview is
+reading, not a choice: there is no reroll and no Confirm.
 
 **The nation card (Ben, 2026-10-10), retired with the screen.** *Its question: which nation am I?*
 The card carried:

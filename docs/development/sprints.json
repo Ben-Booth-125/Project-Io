@@ -266,10 +266,13 @@
     "BL-1871 (CENTRE_TIER_BUILDING_GRANT)",
     "BL-1872 (TECH_FLAT_TIER_COSTS)",
     "BL-1873 (EARLY_SPACE_TREE_CIRCLE)",
-    "BL-1848 (LP_BILL_PERF)"
+    "BL-1848 (LP_BILL_PERF)",
+    "BL-1875 (MP_TWIN_SIM_HARNESS)",
+    "BL-1876 (RANDOM_SEAT_DRAW)"
    ],
    "notes": [
-    "World-movers (BL-1862, BL-1863, BL-1869, BL-1871, BL-1872) read market_viability before and after; no re-pin without Ben."
+    "World-movers (BL-1862, BL-1863, BL-1869, BL-1871, BL-1872) read market_viability before and after; no re-pin without Ben.",
+    "2026-12-11 (Ben, NR-1374): BL-1875 (MP_TWIN_SIM_HARNESS) and BL-1876 (RANDOM_SEAT_DRAW) added from the multiplayer rulings; the netcode is the next sprint."
    ]
   }
  ],

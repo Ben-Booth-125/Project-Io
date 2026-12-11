@@ -3694,7 +3694,7 @@
   },
   {
    "raised": "2026-12-11",
-   "status": "open",
+   "status": "resolved",
    "options": [
     "A) A sprint of its own next: seats, harness, random draw, netcode core",
     "B) Start with the random draw and the harness inside the current sprint; netcode in the next",
@@ -3703,18 +3703,19 @@
    "files": [
     "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md"
    ],
-   "resolution": null,
+   "resolution": "Ben: \"NR-1374 as proposed\" (option B). BL-1875 (twin-sim harness) and BL-1876 (random seat draw) join sprint 77; BL-1874, BL-1877 and BL-1878 (seats, netcode core, join and resync) are slotted for sprint 78. The multiplayer milestone has no version yet.",
    "id": "NR-1374",
    "title": "Where does multiplayer sit on the roadmap?",
    "kind": "question",
    "source": "Multiplayer rulings, 2026-12-11",
    "what": "Ben ruled \"build it now\" and eight items are filed (BL-1874..BL-1881) with no version goal. ROADMAP.md is the only place that says when.",
    "why_it_matters": "Without a slot the items float; the twin-sim harness and N seats are cheap to start now and protect determinism for everything after.",
-   "recommendation": "B: the random draw and the harness are self-contained and land value alone; the netcode wants a sprint of its own."
+   "recommendation": "B: the random draw and the harness are self-contained and land value alone; the netcode wants a sprint of its own.",
+   "resolved": "2026-12-11"
   },
   {
    "raised": "2026-12-11",
-   "status": "open",
+   "status": "resolved",
    "options": [
     "A) A reveal: the drawn nation's card and origin sentence, one Begin press",
     "B) Straight into play; the card lives in the Profile panel",
@@ -3723,18 +3724,19 @@
    "files": [
     "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md"
    ],
-   "resolution": null,
+   "resolution": "Ben: \"show a preview while the final steps are loading in generation.\" Written into STARTUP.md § The seat and MULTIPLAYER_PRINCIPLES.md § Seats: the draw is taken once the landscape search has chosen the world; the preview shows on whatever surface waits on the settle and texture bake; no reroll and no Confirm.",
    "id": "NR-1375",
    "title": "What does a player see of the nation drawn for them before play?",
    "kind": "question",
    "source": "Random seat ruling, 2026-12-11",
    "what": "The pick screen is retired. Its nation card and briefing told the player which nation they are. With a random draw, play could open straight onto the home planet, or a reveal could show the drawn nation's card with one Begin press.",
    "why_it_matters": "A player dropped into an unknown nation with no reading of it starts blind; a reveal keeps the card work alive.",
-   "recommendation": "A: it keeps the card, costs one press, and adds no choice back."
+   "recommendation": "A: it keeps the card, costs one press, and adds no choice back.",
+   "resolved": "2026-12-11"
   },
   {
    "raised": "2026-12-11",
-   "status": "open",
+   "status": "resolved",
    "options": [
     "A) Host sets speed; any player may pause",
     "B) Host alone controls speed and pause",
@@ -3743,14 +3745,15 @@
    "files": [
     "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md"
    ],
-   "resolution": null,
+   "resolution": "Ben: \"all players can control time and send pauses.\" Written into MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep: any player may set speed, pause or resume; same-tick time commands apply in host order.",
    "id": "NR-1376",
    "title": "Who controls game speed and pause in multiplayer?",
    "kind": "question",
    "source": "Multiplayer design, 2026-12-11",
    "what": "Speed tiers I-V and pause become session commands so every client changes on the same tick. Paradox gives the host speed and lets anyone pause.",
    "why_it_matters": "Decides the time-control surface in a lobby and whether a player can stall the session.",
-   "recommendation": "A: the Paradox convention, and the cheapest that stays fair."
+   "recommendation": "A: the Paradox convention, and the cheapest that stays fair.",
+   "resolved": "2026-12-11"
   },
   {
    "raised": "2026-12-11",

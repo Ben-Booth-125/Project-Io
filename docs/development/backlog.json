@@ -1368,7 +1368,7 @@
   {
    "status": "designed",
    "glyph": "○",
-   "sprint": null,
+   "sprint": 78,
    "version_goal": null,
    "written": "2026-12-11",
    "parked": false,
@@ -1392,8 +1392,8 @@
   {
    "status": "designed",
    "glyph": "○",
-   "sprint": null,
-   "version_goal": null,
+   "sprint": 77,
+   "version_goal": "v0.5.0",
    "written": "2026-12-11",
    "parked": false,
    "blocked_on": null,
@@ -1416,8 +1416,8 @@
   {
    "status": "designed",
    "glyph": "○",
-   "sprint": null,
-   "version_goal": null,
+   "sprint": 77,
+   "version_goal": "v0.5.0",
    "written": "2026-12-11",
    "parked": false,
    "blocked_on": null,
@@ -1437,12 +1437,12 @@
     "docs/ui/question_log.json"
    ],
    "title": "Seats are drawn at random; the nation selection screen is retired",
-   "design": "Ben, 2026-12-11: \"Always random, pick screen retired.\" STARTUP.md § The seat. WORK: Begin draws a major from a draw seed the session rolls and records in the save, and issues take_seat; --seat still names one for harnesses; --spectate stays the spectate route. Retire app_screen::choosing_seat, the nation card and the Spectate press; update ACTIONS.json (gameplay.take_seat, chrome.seat_spectate, the quick-start expected_output), ui_elements.json (UI-124, UI-125), question_log.json, and the verify scripts that drive the screen (nation_select, seat_pick, quick_start). What the player sees of the drawn nation before play is NR-1375. Needs a live click."
+   "design": "Ben, 2026-12-11: \"Always random, pick screen retired.\" STARTUP.md § The seat. WORK: Begin draws a major from a draw seed the session rolls and records in the save, and issues take_seat; --seat still names one for harnesses; --spectate stays the spectate route. Retire app_screen::choosing_seat, the nation card and the Spectate press; update ACTIONS.json (gameplay.take_seat, chrome.seat_spectate, the quick-start expected_output), ui_elements.json (UI-124, UI-125), question_log.json, and the verify scripts that drive the screen (nation_select, seat_pick, quick_start). Ben, 2026-12-11 (NR-1375): the draw is taken once the landscape search has chosen the world, and the drawn nation is previewed (name, territory lit, origin sentence, neighbours; settle figures fill in) on whatever surface waits on the settle and the texture bake; no reroll, no Confirm; take_seat still lands after the settle. Needs a live click."
   },
   {
    "status": "designed",
    "glyph": "○",
-   "sprint": null,
+   "sprint": 78,
    "version_goal": null,
    "written": "2026-12-11",
    "parked": false,
@@ -1463,12 +1463,12 @@
     "CMakeLists.txt"
    ],
    "title": "Host-ordered lockstep netcode in the engine",
-   "design": "Ben, 2026-12-11: \"In engine, amend rule.\" docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep; TECH_FOUNDATIONS.md § Agent interface (Io instances only). WORK: pick and fetch a transport library (GameNetworkingSockets or ENet; record the call); a session layer where clients send corp_commands to the host and the host stamps each a fixed input delay ahead and broadcasts the per-tick set; sim_loop stalls on a tick until its set has arrived; the join handshake refuses a different build or save-stream version; speed and pause travel as session commands. Every message is untrusted wire input (standing rule): validate as the landed value, reject whole, mutate nothing on rejection; the host gates which nation a connection may command. Two instances on one machine over loopback is the first proof."
+   "design": "Ben, 2026-12-11: \"In engine, amend rule.\" docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep; TECH_FOUNDATIONS.md § Agent interface (Io instances only). WORK: pick and fetch a transport library (GameNetworkingSockets or ENet; record the call); a session layer where clients send corp_commands to the host and the host stamps each a fixed input delay ahead and broadcasts the per-tick set; sim_loop stalls on a tick until its set has arrived; the join handshake refuses a different build or save-stream version; speed and pause travel as session commands. Every message is untrusted wire input (standing rule): validate as the landed value, reject whole, mutate nothing on rejection; the host gates which nation a connection may command. Two instances on one machine over loopback is the first proof. Time (Ben, 2026-12-11, NR-1376): every player may set speed, pause and resume; two time commands on one tick apply in host order."
   },
   {
    "status": "designed",
    "glyph": "○",
-   "sprint": null,
+   "sprint": 78,
    "version_goal": null,
    "written": "2026-12-11",
    "parked": false,
