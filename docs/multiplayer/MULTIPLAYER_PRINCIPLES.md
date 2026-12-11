@@ -1,24 +1,24 @@
-# Project Io — Multiplayer Principles
+# Project Io — Multiplayer
 
-> **Proposes:** which already-settled decisions keep multiplayer cheap later · which properties
-> must not be traded away for a local convenience now · what a lockstep target would demand of
-> the tick and the state hash · where floating-point determinism could bite.
-> **Not here:** what the prototype scope actually is (TECH_FOUNDATIONS, the authority) · the
-> determinism rule as an in-force invariant (the standing rules) · the seam an out-of-process
+> **Settles:** how multiplayer is built (host-ordered deterministic lockstep, netcode in the
+> engine) · what a lobby is, private and public · how humans are seated (a random draw) · what
+> happens to a dropped seat · how a desync is caught and healed · which properties must not be
+> traded away for a local convenience · where floating-point determinism could bite.
+> **Not here:** the prototype scope itself (TECH_FOUNDATIONS) · the determinism rule as an
+> in-force invariant (the standing rules) · the seat screen's history and the single-player
+> start (ui/STARTUP) · the rival AI's grants (AI_OPPONENT § 11) · the seam an out-of-process
 > actor speaks through (AI_OPPONENT).
 > **Confused with:** tech/TECH_FOUNDATIONS.md, ai/AI_OPPONENT.md.
 
-> **Status: forward-looking, non-binding.** Multiplayer is **not** in the prototype scope
-> (`docs/tech/TECH_FOUNDATIONS.md` § Direction) and is **not** on the backlog. Nothing here is a
-> commitment to build, and no item should be promoted on the strength of this doc. Its purpose is
-> narrow: record *which already-settled decisions keep multiplayer cheap later*, and *which
-> properties must not be casually traded away in the meantime*. Read it as a set of preservation
-> constraints, not a plan.
+> **Multiplayer is in scope (Ben, 2026-12-11).** This doc is its authority. Four rulings were
+> taken together that day, from a research pass over how Factorio, Paradox's games and Steam's
+> lobbies do it: build it now; netcode in the engine, with the network rule amended; private
+> lobbies first, public later; always-random seats, the pick screen retired; and the rival layer
+> holds a dropped human's nation.
 
-> **For an agent reading this later:** the one actionable takeaway is in § Preserve now — those are
-> properties to protect in day-to-day prototype work. Everything else is context for *why*. If a
-> change would violate a "preserve now" property for a local convenience, flag it (it is a standing
-> determinism concern), do not silently take it.
+> **For an agent:** § Preserve now lists properties to protect in every change, multiplayer
+> work or not. If a change would violate one for a local convenience, flag it as a determinism
+> concern; do not silently take it.
 
 ---
 
@@ -30,13 +30,13 @@ simulation isolated from real time**. That property is the foundation the cheape
 multiplayer model is built on. Most prototypes have to be partly torn apart to retrofit network
 play; this one would not, *provided the determinism is not eroded first*.
 
-This is an argument for vigilance, not for building anything now.
+Vigilance is still the first discipline: every rule below assumes the determinism holds.
 
 ---
 
 ## The target model — deterministic lockstep
 
-When multiplayer is eventually built, the model of choice is **deterministic lockstep** (also
+The model is **deterministic lockstep** (also
 called synchronised simulation): every client runs the *identical* simulation and exchanges only
 **player commands** (small, discrete intents) tagged with the tick they apply on, rather than
 replicating full world state across the wire every tick.
@@ -62,8 +62,68 @@ Three of the engine's settled decisions are exactly the primitives lockstep need
   **resync / late-join / desync-recovery** payload, and the thing to checksum against it is the
   state hash — see § The deterministic state hash below.
 
-In other words: the tick model, the input model and the snapshot are load-bearing pieces of a
-lockstep netcode that does not exist; only the netcode itself is missing.
+In other words: the tick model, the input model and the snapshot are the load-bearing pieces
+of lockstep; the netcode is the piece that wraps them.
+
+### Host-ordered lockstep
+
+**One instance hosts, and the host orders the commands.** Each client sends its commands to the
+host. The host stamps each with the tick it applies on, a fixed input delay ahead of the
+current tick, and broadcasts the ordered set for that tick to every client, itself included.
+No client advances past a tick until it holds that tick's set. That is Factorio's shape: the
+slowest instance sets the pace, and the delay hides ordinary latency.
+
+**The netcode lives in the engine (Ben, 2026-12-11).** Ben weighed it against a sidecar process
+speaking stdio and chose the engine: *"In engine, amend rule."* It connects Io instances to each
+other and nothing else (`../tech/TECH_FOUNDATIONS.md` § Agent interface). Every message is wire
+input, so the untrusted-boundary standing rule applies to every field: validate as the value that
+lands, reject the whole message on a violation, mutate nothing on a rejection. The host decides
+which nation each connection may command, as `--serve` does for its actor.
+
+**Every instance must run the same build.** The join handshake compares the build identity and
+the save-stream versions, and refuses a mismatch rather than playing on. Same binary is the
+guarantee; cross-compiler play is not promised (§ The one sleeper risk).
+
+**Time belongs to the session, not to a client.** The speed tiers and pause
+(`../ui/TIME_CONTROLS.md`) become session commands in the same stream, so every client changes
+speed or pauses on the same tick. Who may change them is open (§ What is open).
+
+### Lobbies
+
+**A lobby is a session before play: a host, its world, and the seats.** The host runs the New
+World wizard alone; the world is built once, on the host. The world reaches each joining client
+as the tick-boundary snapshot, not as a seed to rebuild: generation is slow, and a snapshot is
+the payload late join and resync already need.
+
+**Private lobbies come first (Ben, 2026-12-11).** A client joins by the host's address or by a
+join code the host's lobby shows. Nothing lists a private lobby; a player learns of it from the
+host. **Public lobbies follow:** a lobby a directory lists, which any player can find and join.
+The directory is the one party beside another Io instance the netcode may reach, and which
+directory it is stays open.
+
+### Seats — a random draw
+
+**Every human is seated as a major nation drawn at random (Ben, 2026-12-11).** The pick screen is
+retired, in multiplayer and single player alike (`../ui/STARTUP.md` § The seat). Up to six humans
+sit in one world, one major each; the majors no human holds run under the rival AI. Two humans are
+never drawn the same major. The draw is reproducible from the world and the draw seed, and the
+seat is taken through `take_seat`, so every client applies the same seats on the same tick.
+
+### A dropped seat
+
+**While a human is disconnected, the rival layer holds that human's nation (Ben, 2026-12-11).**
+It is a new grant, registered in `../ai/AI_OPPONENT.md` § 11 with its terms. The host stamps the
+drop and the rejoin into the command stream as ticks, so every client hands the nation over and
+back on the same tick. The session does not pause for a drop. A rejoining client takes the
+snapshot, as a late joiner does.
+
+### Desync — caught and healed
+
+**Clients exchange `world::state_hash` at every economy tick** (§ The deterministic state hash).
+A mismatch names the tick. The diverged client then reloads the host's snapshot of that tick
+boundary and replays the commands since, the same path as a late join. Each desync also saves
+both snapshots for diagnosis, as Factorio's desync report does: the cause is a bug, never
+latency.
 
 ---
 
@@ -119,21 +179,20 @@ code paths, fast-math reordering, and platform-specific transcendental functions
 full desync over time.
 
 Project Io's price resolution, extraction yields, and supply calculations are float-based, so this
-is a real future consideration. **No action is warranted now** — solving it prematurely (fixed-point
-arithmetic, strict-FP flags) would be scope creep against a feature that does not exist. The only
-present-day discipline is *awareness*:
+is real. **Same-build play is the answer, not fixed-point arithmetic:** the join handshake refuses a
+different build (§ Host-ordered lockstep), so every instance runs the same machine code. Windows
+and Linux players in one session are therefore not promised. The standing discipline:
 
 - Do not enable fast-math (`/fp:fast`, `-ffast-math`) for the simulation translation units.
 - Do not scatter transcendental calls through hot simulation paths gratuitously.
 
-Both are good hygiene regardless of multiplayer; they simply also keep the option open.
+Both are good hygiene regardless of multiplayer, and cross-platform play would need both.
 
 ---
 
-## Later work — additive, not a rewrite
+## The work — additive, not a rewrite
 
-For completeness, the pieces that *would* need real work when multiplayer is built. The point of
-listing them is to confirm they sit *beside* the simulation rather than requiring it to be
+The pieces multiplayer needs. Each sits *beside* the simulation rather than requiring it to be
 restructured:
 
 - **A netcode layer** — transport, lockstep tick scheduling, input-delay buffering, and reconnection.
@@ -149,8 +208,19 @@ restructured:
   and every nation is an equal actor acting through the same seam, so this
   extends the existing model rather than replacing it.
 
-None of these is load-bearing on a decision being made now. They are named here only so a future
-reader can see the whole shape.
+- **N seats.** The world carries one seat, `world::player_entity`; multiplayer widens it to as
+  many as there are humans (§ Preserve now, 5).
+- **Deterministic threaded passes.** Some simulation passes run across threads. Each one must
+  combine its results in a fixed order, or two instances diverge on the same commands.
+
+## What is open
+
+- **Who controls time:** the host alone, any player's pause, or a vote.
+- **The public directory:** Steam, Epic Online Services, or a small lobby server of Io's own.
+- **What a human sees of the drawn nation before play,** now the pick screen is retired.
+- **A human who leaves for good,** rather than drops: whether the rival layer keeps the nation.
+- **Full-world knowledge:** under lockstep every client holds the whole world, so a modified
+  client could read past the fogs. Acceptable among friends; a public lobby may want more.
 
 ---
 

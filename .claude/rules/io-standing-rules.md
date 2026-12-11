@@ -117,7 +117,8 @@ rule has a fuller authority, it is cited — this file does not redefine it.
   dated, scoped exceptions** widens this — every non-player nation runs a deterministic
   scored-utility layer over its own economy (Ben, 2026-10-23: corporations and companies are
   retired); the player's own nation is never auto-acted on strategically, save one opt-out
-  dial, and nothing builds on its ground for it. Every grant is bound by the same constraints, and
+  dial and a multiplayer human's nation while that human is disconnected (Ben, 2026-12-11), and
+  nothing builds on its ground for it. Every grant is bound by the same constraints, and
   they are the whole basis on which each was given: **pure, seeded, deterministic and
   replayable, issuing only legal verbs, and never a planner.** No cloud model is ever in the
   loop. **The register lives in `docs/ai/AI_OPPONENT.md` § 11 — read it before touching

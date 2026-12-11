@@ -3691,6 +3691,82 @@
    "recommendation": "A: both are legal verbs priced like the ones the scorer already weighs, and a rival that cannot use them falls behind for a reason the player cannot see.",
    "resolved": "2026-12-11",
    "resolution": "Ben: \"Grant both, option A.\" Written into AI_OPPONENT.md section 11."
+  },
+  {
+   "raised": "2026-12-11",
+   "status": "open",
+   "options": [
+    "A) A sprint of its own next: seats, harness, random draw, netcode core",
+    "B) Start with the random draw and the harness inside the current sprint; netcode in the next",
+    "C) A later milestone after the economy work in flight"
+   ],
+   "files": [
+    "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md"
+   ],
+   "resolution": null,
+   "id": "NR-1374",
+   "title": "Where does multiplayer sit on the roadmap?",
+   "kind": "question",
+   "source": "Multiplayer rulings, 2026-12-11",
+   "what": "Ben ruled \"build it now\" and eight items are filed (BL-1874..BL-1881) with no version goal. ROADMAP.md is the only place that says when.",
+   "why_it_matters": "Without a slot the items float; the twin-sim harness and N seats are cheap to start now and protect determinism for everything after.",
+   "recommendation": "B: the random draw and the harness are self-contained and land value alone; the netcode wants a sprint of its own."
+  },
+  {
+   "raised": "2026-12-11",
+   "status": "open",
+   "options": [
+    "A) A reveal: the drawn nation's card and origin sentence, one Begin press",
+    "B) Straight into play; the card lives in the Profile panel",
+    "C) A reveal plus one reroll"
+   ],
+   "files": [
+    "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md"
+   ],
+   "resolution": null,
+   "id": "NR-1375",
+   "title": "What does a player see of the nation drawn for them before play?",
+   "kind": "question",
+   "source": "Random seat ruling, 2026-12-11",
+   "what": "The pick screen is retired. Its nation card and briefing told the player which nation they are. With a random draw, play could open straight onto the home planet, or a reveal could show the drawn nation's card with one Begin press.",
+   "why_it_matters": "A player dropped into an unknown nation with no reading of it starts blind; a reveal keeps the card work alive.",
+   "recommendation": "A: it keeps the card, costs one press, and adds no choice back."
+  },
+  {
+   "raised": "2026-12-11",
+   "status": "open",
+   "options": [
+    "A) Host sets speed; any player may pause",
+    "B) Host alone controls speed and pause",
+    "C) Speed by vote; any player may pause"
+   ],
+   "files": [
+    "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md"
+   ],
+   "resolution": null,
+   "id": "NR-1376",
+   "title": "Who controls game speed and pause in multiplayer?",
+   "kind": "question",
+   "source": "Multiplayer design, 2026-12-11",
+   "what": "Speed tiers I-V and pause become session commands so every client changes on the same tick. Paradox gives the host speed and lets anyone pause.",
+   "why_it_matters": "Decides the time-control surface in a lobby and whether a player can stall the session.",
+   "recommendation": "A: the Paradox convention, and the cheapest that stays fair."
+  },
+  {
+   "raised": "2026-12-11",
+   "status": "open",
+   "options": [],
+   "files": [
+    "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md"
+   ],
+   "resolution": null,
+   "id": "NR-1377",
+   "title": "Three calls taken while writing the multiplayer design",
+   "kind": "decision",
+   "source": "MULTIPLAYER_PRINCIPLES.md and STARTUP.md, 2026-12-11",
+   "what": "The draw seed is rolled by the session at Begin and recorded in the save, so the world seed alone does not reveal the seat and a run stays reproducible. The session does not pause when a human drops; the rival layer holds the nation from the stamped tick. Same-build play only: the handshake refuses a different build, so Windows and Linux players in one session are not promised (floating-point results can differ across compilers).",
+   "why_it_matters": "Either reverses cheaply now, not once the netcode is built.",
+   "recommendation": "Keep both; reverse either here if wrong."
   }
  ]
 }

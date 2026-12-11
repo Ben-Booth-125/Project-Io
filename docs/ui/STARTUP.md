@@ -31,7 +31,7 @@ watched) and then finished: the landscape search, phase 6's single validation ru
 selected landscape (GENERATION_STRATEGY.md § The eight phases, phase 6), the settle. When the
 wizard ran, all of that work happened inside its last round (§ Round 6; § Handoff), and
 `building` is only the wait Begin makes if that round's worker has not yet landed. The player
-then **picks a major nation on the nation selection screen at Begin**. See § The seat below.
+is then **seated on a major nation drawn at random**. See § The seat below.
 
 **Only `in_game` simulates.** On the menu the loop just pumps events and draws. The wizard
 builds the world forward, one round at a time (§ The world cache), and its last round proves
@@ -707,10 +707,8 @@ its master starts baking **the moment the generation tail has laid the road netw
 landscape search and the settle, and the built world's landing re-bakes only the chunks those two
 moved. Other bodies bake in the background once play opens.
 
-3. **Seat the player**: open the nation selection screen over the major nations (§ The seat);
-   the player's Confirm seats the player on the major picked, through the `take_seat` command. A
-   path with no player to ask (`--autostart`, the windowed autostart) draws one against the world
-   seed instead and says so; `--seat` makes the pick at launch.
+3. **Seat the player**: draw a major at random (§ The seat) and seat the player on it through
+   the `take_seat` command. `--seat` names the major at launch instead, so a harness can pin it.
 4. **Rebase the clock** (fresh `sim_loop`; speed from the Lua config — generation, search and
    settle wall time must not become in-game days), then `m_screen = in_game`.
 
@@ -780,17 +778,23 @@ at every round boundary, not only at Begin.
 
 ## The seat
 
-**The player picks a major nation, on a nation selection screen at Begin (Ben, 2026-10-10;
-`../CONCEPT.md` § Player identity).** The list is of **major nations**, and picking one is
-becoming that nation: the player governs it and builds every building on its ground (Ben,
-2026-10-23). Only majors are offered; a minor cannot be played. Majors and seats are
-one-to-one, so the screen offers exactly the major target's count of rows. **The screen is shaped for up to
-six humans, each taking one major, and seats one (Ben, 2026-10-10, NR-1025)**: multiplayer stays
-outside the prototype scope (`../tech/TECH_FOUNDATIONS.md`), so the prototype seats a single human
-and nothing in the screen's design assumes there is only one. The seat screen also offers
-**Spectate**, which opens the world with nobody seated (`../ai/AI_OPPONENT.md` § 10i).
+**The player is seated on a major nation drawn at random (Ben, 2026-12-11; `../CONCEPT.md`
+§ Player identity).** Being drawn is becoming that nation: the player governs it and builds every
+building on its ground (Ben, 2026-10-23). Only majors are drawn; a minor cannot be played. In
+multiplayer up to six humans are drawn, one major each and never the same one
+(`../multiplayer/MULTIPLAYER_PRINCIPLES.md` § Seats — a random draw). The draw is seeded by a draw
+seed the session rolls at Begin and records, so it is reproducible and the world seed alone does
+not reveal the seat. **Spectate**, which opens the world with nobody seated, stays the
+`--spectate` route (`../ai/AI_OPPONENT.md` § 10i).
 
-**The nation card (Ben, 2026-10-10).** *Its question: which nation am I?* The card carries:
+**The nation selection screen is retired (Ben, 2026-12-11).** It offered every major as a list
+beside the map, with a nation card and a two-press briefing and Confirm (Ben, 2026-10-10), shaped
+for up to six humans (NR-1025). Ben retired it with the multiplayer rulings: *"Always random,
+pick screen retired."* Its design is kept below as the record. What the player sees of the drawn
+nation before play is open (`../multiplayer/MULTIPLAYER_PRINCIPLES.md` § What is open).
+
+**The nation card (Ben, 2026-10-10), retired with the screen.** *Its question: which nation am I?*
+The card carried:
 
 - its **territory, highlighted on the map** when its row is hovered;
 - its **population and GDP**;
@@ -839,9 +843,9 @@ identity): picking a nation is becoming it.
   opening card, no header change, and no city renamed for it. **Confirm** seats the player and
   opens play; **Back** returns to the list with nothing changed. Choosing is a deliberate act, so
   it takes two presses.
-- **The seat is reproducible from (seed, pick):** the same world and the same pick seat the same
-  nation in the same state.
-- **The pick is a game act** (Ben, 2026-09-24): Confirm issues the `take_seat` command, naming a
+- **The seat is reproducible from (world seed, draw seed):** the same world and the same draw
+  seat the same nation in the same state.
+- **The seat is a game act** (Ben, 2026-09-24): the draw issues the `take_seat` command, naming a
   major nation, which has an action-dictionary entry although the wizard has none, so an agent can
-  make the same pick (`--seat` at launch). The seat is taken once, before play: the in-play agent
+  take the same seat (`--seat` at launch). The seat is taken once, before play: the in-play agent
   hosts refuse the command.

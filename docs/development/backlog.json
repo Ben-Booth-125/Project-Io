@@ -1364,6 +1364,206 @@
    ],
    "title": "The early space tree is drawn on a circle like the Digitisation tree",
    "design": "Ben, 2026-12-10 (sprint 77 playtest form) (playtest item 20): the Early Space tree is laid out on rings like the Digitisation tree - its three branches as wedges, depth outward - reusing the polar layout machinery instead of three columns. UI only; question_log and goldens move."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [],
+   "id": "BL-1874",
+   "short_name": "MP_N_SEATS",
+   "category": "Generation",
+   "priority": "A",
+   "difficulty": 4,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/world/world.hpp",
+    "src/world/world.cpp",
+    "src/world/world_save.cpp"
+   ],
+   "title": "The world holds a seat per human, not one player_entity",
+   "design": "Ben, 2026-12-11 (build multiplayer now). docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § The work, N seats; § Preserve now 5. WORK: widen world::player_entity and the one-is_player invariant to a set of seats keyed by nation; every reader of the seat reads it through a lookup for the viewing nation; state_hash and the save stream carry the set (save bump). Single player is one seat and must hash as before apart from the format word. Requires the --spectate path (no seat) to stay intact."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [],
+   "id": "BL-1875",
+   "short_name": "MP_TWIN_SIM_HARNESS",
+   "category": "Verification",
+   "priority": "A",
+   "difficulty": 3,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "tools/verify/",
+    "src/world/logistics.cpp",
+    "src/world/market_clearing.cpp"
+   ],
+   "title": "Two worlds fed one command stream hash alike every tick; threaded passes combine in a fixed order",
+   "design": "Ben, 2026-12-11. docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Desync, § The work (deterministic threaded passes). WORK: a tools/verify harness that builds one world twice (and once from its own save snapshot), feeds both the same corp_command stream across the seed library, and compares world::state_hash every tick, naming the first diverging tick. Audit every threaded pass in world/* (logistics.cpp, market_clearing.cpp and any other std::thread/async user) so its results combine in a fixed order regardless of thread count; run the harness at 1 and N threads. Wrap as a skill (needs Ben's permission)."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [],
+   "id": "BL-1876",
+   "short_name": "RANDOM_SEAT_DRAW",
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 3,
+   "authority_doc": "docs/ui/STARTUP.md",
+   "files": [
+    "src/core/app.cpp",
+    "src/world/corporation_generation.cpp",
+    "docs/ai/ACTIONS.json",
+    "docs/ui/ui_elements.json",
+    "docs/ui/question_log.json"
+   ],
+   "title": "Seats are drawn at random; the nation selection screen is retired",
+   "design": "Ben, 2026-12-11: \"Always random, pick screen retired.\" STARTUP.md § The seat. WORK: Begin draws a major from a draw seed the session rolls and records in the save, and issues take_seat; --seat still names one for harnesses; --spectate stays the spectate route. Retire app_screen::choosing_seat, the nation card and the Spectate press; update ACTIONS.json (gameplay.take_seat, chrome.seat_spectate, the quick-start expected_output), ui_elements.json (UI-124, UI-125), question_log.json, and the verify scripts that drive the screen (nation_select, seat_pick, quick_start). What the player sees of the drawn nation before play is NR-1375. Needs a live click."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [
+    "BL-1874",
+    "BL-1875"
+   ],
+   "id": "BL-1877",
+   "short_name": "MP_NETCODE_CORE",
+   "category": "Tooling",
+   "priority": "A",
+   "difficulty": 5,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/core/",
+    "CMakeLists.txt"
+   ],
+   "title": "Host-ordered lockstep netcode in the engine",
+   "design": "Ben, 2026-12-11: \"In engine, amend rule.\" docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep; TECH_FOUNDATIONS.md § Agent interface (Io instances only). WORK: pick and fetch a transport library (GameNetworkingSockets or ENet; record the call); a session layer where clients send corp_commands to the host and the host stamps each a fixed input delay ahead and broadcasts the per-tick set; sim_loop stalls on a tick until its set has arrived; the join handshake refuses a different build or save-stream version; speed and pause travel as session commands. Every message is untrusted wire input (standing rule): validate as the landed value, reject whole, mutate nothing on rejection; the host gates which nation a connection may command. Two instances on one machine over loopback is the first proof."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [
+    "BL-1877"
+   ],
+   "id": "BL-1878",
+   "short_name": "MP_JOIN_AND_RESYNC",
+   "category": "Tooling",
+   "priority": "A",
+   "difficulty": 4,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/core/",
+    "src/world/world_save.cpp"
+   ],
+   "title": "A joining or diverged client takes the host snapshot; desyncs are caught by state hash",
+   "design": "Ben, 2026-12-11. docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Lobbies (world reaches a client as the snapshot), § Desync. WORK: send the tick-boundary snapshot to a joining client in framed pieces; clients exchange state_hash each economy tick; a mismatch reloads the host snapshot and replays commands since; each desync writes both snapshots to a desync folder for diagnosis."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [
+    "BL-1876",
+    "BL-1878"
+   ],
+   "id": "BL-1879",
+   "short_name": "MP_PRIVATE_LOBBY",
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 4,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/core/app.cpp",
+    "src/ui/"
+   ],
+   "title": "Private lobbies: host a game, join by address or code, see the seats, start",
+   "design": "Ben, 2026-12-11: \"Private first (join code / IP), public later.\" docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Lobbies. WORK: main-menu Host and Join; the host runs the wizard, then a lobby screen lists connected humans and their drawn seats; Join takes an address or the host's join code; the host's Start seats everyone through take_seat on one stamped tick and opens play paused. New surface: question_log, ui_elements and ACTIONS.json entries. Needs a live click with two instances."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [
+    "BL-1878"
+   ],
+   "id": "BL-1880",
+   "short_name": "MP_DROPPED_SEAT_AI",
+   "category": "Economy",
+   "priority": "B",
+   "difficulty": 3,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/world/corp_ai.cpp",
+    "src/world/nation_ai.cpp"
+   ],
+   "title": "A disconnected human's nation runs under the rival layer until they rejoin",
+   "design": "Ben, 2026-12-11: \"Scored AI takes over (new AI grant).\" Granted in AI_OPPONENT.md § 11; docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § A dropped seat. WORK: the host stamps drop and rejoin as session commands; between them the nation joins the scorer's actor set under every rival grant; on rejoin it leaves the set on the stamped tick and nothing queued carries as a plan; a rejoining client takes the snapshot. Twin-sim harness covers a drop and rejoin."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": "Directory choice (MULTIPLAYER_PRINCIPLES.md § What is open)",
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [
+    "BL-1879"
+   ],
+   "id": "BL-1881",
+   "short_name": "MP_PUBLIC_LOBBIES",
+   "category": "UI",
+   "priority": "C",
+   "difficulty": 4,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/core/"
+   ],
+   "title": "Public lobbies a directory lists",
+   "design": "Ben, 2026-12-11: public lobbies follow private ones. docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Lobbies, § What is open (the directory: Steam, Epic Online Services, or Io's own server). Blocked on that call; also weigh full-world knowledge for strangers."
   }
  ]
 }

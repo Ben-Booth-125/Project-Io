@@ -6,8 +6,8 @@
 > and on what rationale.
 > **Not here:** when work happens and in what milestone order (ROADMAP) · the method by which work
 > is delivered and verified (DELIVERY, DEVELOPMENT_PRACTICES) · how the canvases actually draw the
-> ground (ui/RENDERING) · which properties would keep multiplayer cheap later
-> (MULTIPLAYER_PRINCIPLES, non-binding).
+> ground (ui/RENDERING) · how multiplayer is built: lockstep, lobbies, seats
+> (multiplayer/MULTIPLAYER_PRINCIPLES).
 > **Confused with:** development/ROADMAP.md, ui/RENDERING.md, multiplayer/MULTIPLAYER_PRINCIPLES.md.
 
 This document captures the decisions that must be in place before development begins. It is divided into three categories: **Direction** (scope and design intent), **Engine** (core technology and architecture), and **UI** (rendering approach and view structure). Where the rationale for a decision is non-obvious, it is stated briefly.
@@ -48,6 +48,12 @@ The generated world carries a full political layer: generated nations, their cou
 
 ---
 
+### Multiplayer
+**Multiplayer is in scope (Ben, 2026-12-11).** Up to six humans each hold a major nation in one
+world, and every other nation runs under the rival AI. The model is host-ordered deterministic
+lockstep. Lobbies are private first (join code or address), public later. Seats are drawn at
+random. Authority: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`.
+
 ## Engine
 
 *Architecture decisions required before development begins.*
@@ -67,8 +73,15 @@ it is not an engine dependency, and the engine cannot call out.
 
 The hard invariant, and the reason the seam is shaped this way: **`ProjectIo.exe` ships no HTTP
 client, no API key and no cloud dependency.** A model reaches the game by speaking to a wrapper
-that speaks to the process; the process never reaches a model. Anything that would put a network
-client in the engine is out of scope. Authority: `docs/ai/AI_OPPONENT.md` § 10.
+that speaks to the process; the process never reaches a model. Authority: `docs/ai/AI_OPPONENT.md` § 10.
+
+**The one network the engine carries is play between humans (Ben, 2026-12-11, amending the rule
+that no network client may sit in the engine).** Multiplayer netcode lives in the engine. It
+connects Io instances to each other and carries lockstep commands, the joining snapshot and the
+state hash, and nothing else. It never reaches a model, a cloud service or an API, and it carries
+no API key. A connection to any party but another Io instance, or a lobby directory that lists
+sessions, stays out of scope. Ben chose this over a sidecar process: *"In engine, amend rule."*
+Authority: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`.
 
 ### Framework — SDL3
 The platform layer is **SDL3**, providing windowing, input, audio, and 2D rendering on Windows and Linux.
@@ -307,4 +320,5 @@ This means ImGui panel code should be written clearly, not cleverly. It is refer
 | UI (production) | Lua-driven retained layer — deferred to UI document |
 | Serialisation | Flat binary, field by field, magic + version per stream, mismatch rejected; SQLite deferred until world scale requires it |
 | Agent interface | **Out-of-process only.** `ProjectIo --serve` speaks a line protocol on stdio; `tools/mcp/` wraps it as an MCP server (Node, tooling tier). The engine ships no HTTP client, no API key, no cloud dependency. Authority: `docs/ai/AI_OPPONENT.md` § 10 |
+| Multiplayer | **In scope.** Host-ordered deterministic lockstep; netcode in the engine, between Io instances only; private lobbies first, public later; random seats. Authority: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md` |
 | Build | CMake + FetchContent (self-contained), Linux + Windows; headless tier needs only a C++20 compiler |

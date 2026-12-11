@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*220 entries — 96 open, 124 resolved.*
+*224 entries — 100 open, 124 resolved.*
 
 ---
 
@@ -1102,6 +1102,62 @@ ROADS (BL-1862 roads all six sides): read narrowly - a road crosses any of six s
 **Why it matters.** Each is visible in play or in a gate, and each was small enough to take as a default inside a ruling you gave on 2026-12-10.
 
 > **Recommendation:** Keep all; the one most worth a second look is the ROADS reading, since the wide reading would move every off-road path.
+
+### NR-1374 — Where does multiplayer sit on the roadmap?
+*question · raised 2026-12-11 · from Multiplayer rulings, 2026-12-11*
+
+Ben ruled "build it now" and eight items are filed (BL-1874..BL-1881) with no version goal. ROADMAP.md is the only place that says when.
+
+**Why it matters.** Without a slot the items float; the twin-sim harness and N seats are cheap to start now and protect determinism for everything after.
+
+- A) A sprint of its own next: seats, harness, random draw, netcode core
+- B) Start with the random draw and the harness inside the current sprint; netcode in the next
+- C) A later milestone after the economy work in flight
+
+> **Recommendation:** B: the random draw and the harness are self-contained and land value alone; the netcode wants a sprint of its own.
+
+*Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1375 — What does a player see of the nation drawn for them before play?
+*question · raised 2026-12-11 · from Random seat ruling, 2026-12-11*
+
+The pick screen is retired. Its nation card and briefing told the player which nation they are. With a random draw, play could open straight onto the home planet, or a reveal could show the drawn nation's card with one Begin press.
+
+**Why it matters.** A player dropped into an unknown nation with no reading of it starts blind; a reveal keeps the card work alive.
+
+- A) A reveal: the drawn nation's card and origin sentence, one Begin press
+- B) Straight into play; the card lives in the Profile panel
+- C) A reveal plus one reroll
+
+> **Recommendation:** A: it keeps the card, costs one press, and adds no choice back.
+
+*Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1376 — Who controls game speed and pause in multiplayer?
+*question · raised 2026-12-11 · from Multiplayer design, 2026-12-11*
+
+Speed tiers I-V and pause become session commands so every client changes on the same tick. Paradox gives the host speed and lets anyone pause.
+
+**Why it matters.** Decides the time-control surface in a lobby and whether a player can stall the session.
+
+- A) Host sets speed; any player may pause
+- B) Host alone controls speed and pause
+- C) Speed by vote; any player may pause
+
+> **Recommendation:** A: the Paradox convention, and the cheapest that stays fair.
+
+*Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1377 — Three calls taken while writing the multiplayer design
+*decision · raised 2026-12-11 · from MULTIPLAYER_PRINCIPLES.md and STARTUP.md, 2026-12-11*
+
+The draw seed is rolled by the session at Begin and recorded in the save, so the world seed alone does not reveal the seat and a run stays reproducible. The session does not pause when a human drops; the rival layer holds the nation from the stamped tick. Same-build play only: the handshake refuses a different build, so Windows and Linux players in one session are not promised (floating-point results can differ across compilers).
+
+**Why it matters.** Either reverses cheaply now, not once the netcode is built.
+
+> **Recommendation:** Keep both; reverse either here if wrong.
+
+*Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
 
 ---
 
