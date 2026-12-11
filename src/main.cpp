@@ -1386,6 +1386,40 @@ int main(int argc, char* argv[])
             seat_set  = true;
         }
 
+        // --draw-seed <N>  (BL-1876; STARTUP.md § The seat): pin the seat draw's
+        // seed, so a launch reproduces the seat a session drew -- the seat is
+        // reproducible from (world seed, draw seed). Turns the early draw on for
+        // every new-campaign path, autostart included. AN UNTRUSTED INPUT, parsed
+        // as --seat is: the whole token must be digits and the value must fit a
+        // uint32 before any narrowing; anything else refuses the launch.
+        bool          draw_seed_set = false;
+        std::uint32_t draw_seed     = 0;
+        for (int i = 1; i < argc; ++i)
+        {
+            if (std::string(argv[i]) != "--draw-seed")
+                continue;
+            if (i + 1 >= argc)
+            {
+                std::fprintf(stderr, "ProjectIo: --draw-seed needs a number\n");
+                return 1;
+            }
+            const std::string arg  = argv[i + 1];
+            std::size_t       used = 0;
+            long long         v    = -1;
+            try                           { v = std::stoll(arg, &used); }
+            catch (const std::exception&) { used = 0; }
+            if (arg.empty() || used != arg.size() || arg[0] == '-' || arg[0] == '+'
+                || v < 0 || v > static_cast<long long>(std::numeric_limits<std::uint32_t>::max()))
+            {
+                std::fprintf(stderr,
+                             "ProjectIo: --draw-seed expects a number in 0..%u (got \"%s\")\n",
+                             std::numeric_limits<std::uint32_t>::max(), arg.c_str());
+                return 1;
+            }
+            draw_seed     = static_cast<std::uint32_t>(v);
+            draw_seed_set = true;
+        }
+
         // --autostart: boot straight into a new campaign, headlessly, and exit.
         // Added 2026-08-12 to reproduce a crash that appears ONLY on the
         // interactive path: --verify calls setup_world directly and therefore
@@ -1401,6 +1435,7 @@ int main(int argc, char* argv[])
                     a.spectate_session();
                 if (epoch_set) a.set_epoch_year(epoch_year);
                 if (seat_set) a.set_seat_pick(seat_corp);
+                if (draw_seed_set) a.set_draw_seed(draw_seed);
                 return a.run(app::autostart_mode::smoke);
             }
 
@@ -1432,6 +1467,7 @@ int main(int argc, char* argv[])
                 app& a = *a_owner;
                 if (epoch_set) a.set_epoch_year(epoch_year);
                 if (seat_set) a.set_seat_pick(seat_corp);
+                if (draw_seed_set) a.set_draw_seed(draw_seed);
                 a.set_bench_ground(dwell_ms, background_s, seed);
                 return a.run(app::autostart_mode::bench_ground);
             }
@@ -1452,6 +1488,7 @@ int main(int argc, char* argv[])
                     a.spectate_session();
                 if (epoch_set) a.set_epoch_year(epoch_year);
                 if (seat_set) a.set_seat_pick(seat_corp);
+                if (draw_seed_set) a.set_draw_seed(draw_seed);
                 return a.run(app::autostart_mode::play);
             }
 
@@ -1466,6 +1503,7 @@ int main(int argc, char* argv[])
                 app& a = *a_owner;
                 if (epoch_set) a.set_epoch_year(epoch_year);
                 if (seat_set) a.set_seat_pick(seat_corp);
+                if (draw_seed_set) a.set_draw_seed(draw_seed);
                 return a.run_autostart_adopt();
             }
 
@@ -1481,6 +1519,7 @@ int main(int argc, char* argv[])
                     a.spectate_session();
                 if (epoch_set) a.set_epoch_year(epoch_year);
                 if (seat_set) a.set_seat_pick(seat_corp);
+                if (draw_seed_set) a.set_draw_seed(draw_seed);
                 return a.run_autostart();
             }
 
@@ -1500,6 +1539,7 @@ int main(int argc, char* argv[])
                 a.spectate_session();
             if (epoch_set) a.set_epoch_year(epoch_year);
             if (seat_set) a.set_seat_pick(seat_corp);
+            if (draw_seed_set) a.set_draw_seed(draw_seed);
             if (!load_path.empty())
                 a.open_save(load_path);
             return a.run();

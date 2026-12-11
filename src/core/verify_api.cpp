@@ -11,6 +11,7 @@
 #include <chrono>
 #include <thread>
 #include "app.hpp"
+#include "core/save_game.hpp" // BL-1876: the seat_draw_* kinds verify.seat_draw names
 #include "world/army_groups.hpp" // BL-1737: verify.army_groups
 #include "core/ground_slice_3d.hpp" // set_unbudgeted: whole 3D ground per capture
 #include "world/nation_tech.hpp"
@@ -1970,7 +1971,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         m_screen = on ? app_screen::menu : app_screen::in_game;
     });
     // Which screen the app is on: "menu", "generating" (the wizard),
-    // "building" (the loading bar), "choosing_seat" or "in_game". Lets a script
+    // "building" (the loading bar), "painting_ground" (the texture bake) or
+    // "in_game" (BL-1876: the retired seat screen's "choosing_seat" is gone). Lets a script
     // that PRESSES a menu button (quick_start.lua) see where the press led.
     v.set_function("screen", [this]() -> std::string {
         switch (m_screen)
@@ -1978,20 +1980,20 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         case app_screen::menu:          return "menu";
         case app_screen::generating:    return "generating";
         case app_screen::building:      return "building";
-        case app_screen::choosing_seat: return "choosing_seat";
+        case app_screen::painting_ground: return "painting_ground";
         case app_screen::in_game:       return "in_game";
         }
         return "unknown";
     });
     // Stand the harness where the interactive run stands before its menu: a
-    // person is at the keyboard (a build that lands opens the seat canvas
-    // rather than drawing the seat), and scripts/init.lua is loaded, as run()
+    // person is at the keyboard (a build draws its seat early, with a fresh
+    // draw seed, and previews it -- BL-1876), and scripts/init.lua is loaded, as run()
     // loads it first -- the landing's presentation half reads `config` from it
     // (the autostart path makes the same load for the same reason).
     // quick_start.lua needs the person's path from a real menu press.
     v.set_function("as_interactive", [this]() {
         m_lua.load("scripts/init.lua");
-        m_player_picks_seat = true;
+        m_seat_draw_early = true; // BL-1876: the interactive path draws its seat early
     });
 
     // Enter (or leave) the BL-167 New World wizard so a script can capture it. It
@@ -2047,77 +2049,33 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         m_wiz_dirty = true;
     });
 
-    // --- BL-1076: the corporation selection canvas -------------------------
+    // --- BL-1876: the seat is drawn at random (STARTUP.md § The seat) -------
     //
-    // Open the canvas over the verify world. run_verify never searches, so the
-    // ranking reads an empty landscape score: every specialist scores zero and
-    // is MARKED below the floor — which is itself a case the surface must draw
-    // (a marked firm stays pickable). Confirm under verify seats and returns to
-    // `in_game` without finish_new_game (there is no campaign clock to rebase).
-    v.set_function("show_seat_screen", [this](bool on) {
-        if (!on)
-        {
-            m_screen = app_screen::in_game;
-            return;
-        }
-        open_seat_screen();
-        m_seat_ui.from_verify = true;
-    });
-    // BL-1281: THE ROWS ARE MAJORS (seat_majors, the champions' rank order).
-    // Point the screen at major row @p row (0-based): the map highlight and the
-    // card follow it, exactly as a mouse hover does.
-    v.set_function("seat_hover", [this](int row) {
-        if (row >= 0 && row < static_cast<int>(seat_majors().size()))
-            m_seat_ui.hovered = row;
-    });
-    // Press row @p row: opens that nation's briefing (the first of the two presses).
-    v.set_function("seat_brief", [this](int row) {
-        const std::vector<seat_major> majors = seat_majors();
-        if (row >= 0 && row < static_cast<int>(majors.size()))
-        {
-            m_seat_ui.hovered  = row;
-            m_seat_ui.briefing = majors[static_cast<std::size_t>(row)].nation;
-        }
-    });
-    v.set_function("seat_back", [this]() { m_seat_ui.briefing = null_entity; });
-    // The briefing's Confirm: the pick through the seam. Returns the result name.
-    v.set_function("seat_confirm", [this]() -> std::string {
-        if (m_seat_ui.briefing == null_entity)
-            return "no_briefing";
-        const corp_command_result r = take_seat_pick(m_seat_ui.briefing);
-        if (r == corp_command_result::applied)
-        {
-            if (m_seat_ui.history_open) m_ui.show_tile_ledger = false;
-            m_seat_ui.history_open     = false;
-            m_ui.history_nation_filter = null_entity;
-            m_screen = app_screen::in_game;
-        }
-        return r == corp_command_result::applied    ? "applied"
-             : r == corp_command_result::rejected_no_corp ? "rejected_no_corp"
-                                                    : "rejected_invalid";
-    });
-    // BL-1334: the screen's Spectate press (app::spectate_from_seat, the
-    // button's own body). Returns (screen name is in_game, spectating,
-    // player corporation) so a script asserts the session opened unseated.
-    v.set_function("seat_spectate", [this]() {
-        spectate_from_seat();
-        return std::make_tuple(m_screen == app_screen::in_game, m_ui.spectating,
-                               static_cast<long long>(m_world.player_entity));
-    });
-    // (open, major count, majors whose champion clears the floor, hovered row,
-    //  briefing nation, player corporation)
-    v.set_function("seat_state", [this]() {
+    // The nation selection screen is retired (Ben, 2026-12-11: "Always random,
+    // pick screen retired"), and with it every binding that drove it
+    // (show_seat_screen, seat_hover, seat_brief, seat_back, seat_confirm,
+    // seat_spectate, seat_state, seat_history_link, seat_history,
+    // seat_revolutions). A script that still calls one fails loudly on the nil
+    // call rather than testing a surface that no longer exists. What stays is
+    // the seat as a game act (take_seat, with its candidate reads) and what the
+    // drawn nation's preview shows.
+
+    // Rank the majors over the current world (rank_spawn_candidates, nobody
+    // seated): (major count, majors clearing the floor, player nation).
+    v.set_function("seat_rank", [this]() {
+        m_seat_result = rank_spawn_candidates(m_world, m_landscape_winner_score);
         const std::vector<seat_major> majors = seat_majors();
         int clear = 0;
         for (const seat_major& m : majors)
             if (m_seat_result.candidates[static_cast<std::size_t>(m.candidate)].shortlisted) ++clear;
-        return std::make_tuple(m_screen == app_screen::choosing_seat,
-                               static_cast<int>(majors.size()), clear, m_seat_ui.hovered,
-                               static_cast<long long>(m_seat_ui.briefing),
+        return std::make_tuple(static_cast<int>(majors.size()), clear,
                                static_cast<long long>(m_world.player_entity));
     });
-    // Major row @p row's NATION id and whether the floor marked its champion.
+    // Major row @p row's NATION id (the ranking's order) and whether the floor
+    // marked it. Ranks first when nothing is ranked yet.
     v.set_function("seat_candidate", [this](int row) {
+        if (m_seat_result.candidates.empty())
+            m_seat_result = rank_spawn_candidates(m_world, m_landscape_winner_score);
         const std::vector<seat_major> majors = seat_majors();
         if (row < 0 || row >= static_cast<int>(majors.size()))
             return std::make_tuple(-1LL, false);
@@ -2125,8 +2083,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         return std::make_tuple(static_cast<long long>(m.nation),
                                !m_seat_result.candidates[static_cast<std::size_t>(m.candidate)].shortlisted);
     });
-    // Major row @p row's CHAMPION -- the corporation a pick of it seats -- or -1.
+    // Major row @p row's champion (BL-1407: the nation itself) -- or -1.
     v.set_function("seat_champion", [this](int row) -> long long {
+        if (m_seat_result.candidates.empty())
+            m_seat_result = rank_spawn_candidates(m_world, m_landscape_winner_score);
         const std::vector<seat_major> majors = seat_majors();
         if (row < 0 || row >= static_cast<int>(majors.size()))
             return -1;
@@ -2155,77 +2115,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         }
         return static_cast<long long>(best);
     });
-    // BL-1295: the card's history link, pressed for the shown nation (the open
-    // briefing's, else the hovered row's) -- exactly the press: a toggle that
-    // opens the History ledger on Ages filtered to the nation. Returns
-    // (ledger open, filter nation).
-    v.set_function("seat_history_link", [this]() {
-        const std::vector<seat_major> majors = seat_majors();
-        entity_id shown = null_entity;
-        if (m_seat_ui.briefing != null_entity)
-            shown = m_seat_ui.briefing;
-        else if (m_seat_ui.hovered >= 0 && m_seat_ui.hovered < static_cast<int>(majors.size()))
-            shown = majors[static_cast<std::size_t>(m_seat_ui.hovered)].nation;
-        if (shown != null_entity)
-        {
-            if (m_seat_ui.history_open && m_ui.history_nation_filter == shown)
-            {
-                m_seat_ui.history_open = false;
-                m_ui.show_tile_ledger  = false;
-            }
-            else
-            {
-                m_seat_ui.history_open     = true;
-                m_ui.show_tile_ledger      = true;
-                m_ui.history_view          = ui::history_view_ages;
-                m_ui.history_nation_filter = shown;
-            }
-        }
-        return std::make_tuple(m_seat_ui.history_open && m_ui.show_tile_ledger,
-                               static_cast<long long>(m_ui.history_nation_filter));
-    });
-    // BL-1295: the nation card's history read, for a script to assert on:
-    // (pattern tags text, timeline row count, lineage size) for major row @p row.
-    v.set_function("seat_history", [this](int row) {
-        const std::vector<seat_major> majors = seat_majors();
-        const generation_report::body_entry* home = ui::homeworld_entry(m_generation_report);
-        if (home == nullptr || row < 0 || row >= static_cast<int>(majors.size()))
-            return std::make_tuple(std::string(), 0, 0);
-        const entity_id n = majors[static_cast<std::size_t>(row)].nation;
-        return std::make_tuple(ui::nation_pattern_tags_text(*home, n),
-                               static_cast<int>(ui::nation_timeline(*home, n, 8).size()),
-                               static_cast<int>(ui::nation_lineage(*home, n).size()));
-    });
-    // BL-1295: the world's REVOLUTIONS, for a script that wants a card showing
-    // one: (revolution events in the homeworld's Industrialisation record, the
-    // major ROW whose lineage holds the first such realm or -1, the nation id
-    // whose lineage holds it or 0). A revolution in a minor's line has no row:
-    // the screen offers majors only.
-    v.set_function("seat_revolutions", [this]() {
-        const generation_report::body_entry* home = ui::homeworld_entry(m_generation_report);
-        if (home == nullptr)
-            return std::make_tuple(0, -1, 0LL);
-        int count = 0;
-        long long holder = 0;
-        int row = -1;
-        const std::vector<seat_major> majors = seat_majors();
-        for (const lapse_event& e : home->industrialisation_timelapse.events)
-        {
-            if (e.kind != static_cast<uint8_t>(lapse_event_kind::revolution)) continue;
-            ++count;
-            for (std::size_t n = 0; n < home->nation_ids.size(); ++n)
-            {
-                const std::vector<uint16_t> line = ui::nation_lineage(*home, home->nation_ids[n]);
-                if (!std::binary_search(line.begin(), line.end(), e.polity)) continue;
-                for (int r = 0; r < static_cast<int>(majors.size()); ++r)
-                    if (majors[static_cast<std::size_t>(r)].nation == home->nation_ids[n] && row < 0)
-                        row = r;
-                if (holder == 0) holder = static_cast<long long>(home->nation_ids[n]);
-            }
-        }
-        return std::make_tuple(count, row, holder);
-    });
-    // The pre-play pick, as `--seat` makes it: rank, then take_seat_pick on a
+    // The pre-play seat as `--seat` takes it: rank, then take_seat_pick on a
     // MAJOR NATION id (BL-1281). Validated as untrusted (the id is range-checked
     // here, the major check is take_seat_pick's). Returns the result name.
     v.set_function("take_seat", [this](double id) -> std::string {
@@ -2236,9 +2126,101 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         // any earlier ranking, and a stale list would offer another world's firms.
         m_seat_result = rank_spawn_candidates(m_world, m_landscape_winner_score);
         const corp_command_result r = take_seat_pick(static_cast<entity_id>(id));
+        if (r == corp_command_result::applied)
+        {
+            m_seat_draw_kind = seat_draw_pinned;
+            m_seat_draw_seed = 0;
+        }
         return r == corp_command_result::applied          ? "applied"
              : r == corp_command_result::rejected_no_corp ? "rejected_no_corp"
                                                           : "rejected_invalid";
+    });
+    // How this campaign's seat was taken: (draw seed, kind name). The kind names
+    // are save_game.hpp's seat_draw_* values.
+    v.set_function("seat_draw", [this]() {
+        const char* kind = "none";
+        switch (m_seat_draw_kind)
+        {
+        case seat_draw_world_seed:   kind = "world_seed"; break;
+        case seat_draw_session:      kind = "session"; break;
+        case seat_draw_session_late: kind = "session_late"; break;
+        case seat_draw_pinned:       kind = "pinned"; break;
+        case seat_draw_spectated:    kind = "spectated"; break;
+        default:                     break;
+        }
+        return std::make_tuple(static_cast<long long>(m_seat_draw_seed), std::string(kind));
+    });
+    // THE DRAW, re-run without seating anybody: over the published preview's own
+    // ranking (the one the session's draw walked, before the settle) when there is
+    // one, else over a fresh ranking of the current world -- the draw seeds 0..n-1.
+    // Returns (distinct nations drawn, the nation draw seed 0 gives, whether drawing
+    // draw seed 0 a second time gave the same nation, which ranking was read:
+    // "preview" or "world").
+    v.set_function("seat_draws", [this](int n) {
+        const bool from_preview = m_seat_preview != nullptr && !m_seat_preview->ranking.candidates.empty();
+        const spawn_seat_result ranked = from_preview
+            ? m_seat_preview->ranking
+            : rank_spawn_candidates(m_world, m_landscape_winner_score);
+        std::vector<entity_id> seen;
+        for (int s = 0; s < std::clamp(n, 0, 4096); ++s)
+        {
+            const entity_id e = draw_spawn_seat(ranked, static_cast<std::uint32_t>(s));
+            if (std::find(seen.begin(), seen.end(), e) == seen.end())
+                seen.push_back(e);
+        }
+        const entity_id first = draw_spawn_seat(ranked, 0u);
+        const bool      again = draw_spawn_seat(ranked, 0u) == first;
+        return std::make_tuple(static_cast<int>(seen.size()), static_cast<long long>(first), again,
+                               std::string(from_preview ? "preview" : "world"));
+    });
+    // What the drawn nation's preview shows, or {ready = false}: the nation, its
+    // name, the draw seed, whether the settle's figures are in, the tile count,
+    // the neighbour count, the origin sentence, the map's drawn rect (x, y, w, h
+    // of the last frame), and the treasury once settled. A read of what the panel
+    // draws, nothing more.
+    v.set_function("seat_preview", [this](sol::this_state ts) {
+        sol::state_view lua(ts);
+        sol::table t = lua.create_table();
+        poll_seat_preview();
+        const ui::seat_preview* p = m_seat_preview.get();
+        t["ready"] = p != nullptr;
+        if (p == nullptr)
+            return t;
+        t["nation"]     = static_cast<long long>(p->nation);
+        t["name"]       = p->name;
+        t["draw_seed"]  = static_cast<long long>(p->draw_seed);
+        t["settled"]    = p->settled;
+        t["tiles"]      = p->tiles;
+        t["neighbours"] = static_cast<int>(p->neighbours.size());
+        t["origin"]     = p->origin;
+        t["majors"]     = p->ranking.major_count;
+        t["treasury"]   = p->treasury;
+        t["gdp_read"]   = p->gdp_read;
+        t["map_x"]      = m_preview_map_rect[0];
+        t["map_y"]      = m_preview_map_rect[1];
+        t["map_w"]      = m_preview_map_rect[2];
+        t["map_h"]      = m_preview_map_rect[3];
+        return t;
+    });
+    // STAGING (verify-only): draw the seat over the CURRENT world with @p draw_seed
+    // exactly as the worker's before-settle hook does (ui::build_seat_preview),
+    // seat nobody, and stand the loading screen up with the preview on it --
+    // settled (its treasury and GDP filled in) when @p settled. The verify world
+    // is never searched, so its ranking reads an empty score and the draw lands
+    // on the first-ranked major; the capture is of the panel, not of the draw's
+    // spread (that is seat_draws over a searched world, quick_start.lua).
+    v.set_function("stage_seat_preview", [this](double draw_seed, sol::optional<bool> settled) {
+        const std::uint32_t ds = (draw_seed >= 0.0 && draw_seed <= 4294967295.0)
+                                     ? static_cast<std::uint32_t>(draw_seed) : 0u;
+        std::shared_ptr<const ui::seat_preview> p = ui::build_seat_preview(
+            m_world, m_generation_report, m_landscape_winner_score, ds,
+            static_cast<std::int32_t>(m_active_world_params.epoch_year));
+        if (settled.value_or(false))
+            p = ui::settle_seat_preview(*p, m_world, m_registry, m_last_econ_report);
+        m_seat_preview = std::move(p);
+        m_preview_slot.reset();
+        m_screen = app_screen::building;
+        return static_cast<long long>(m_seat_preview->nation);
     });
 
     // Park the wizard on a specific ROUND (0-6, BL-946 + BL-1279: System, Setup,

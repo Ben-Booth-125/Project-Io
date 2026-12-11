@@ -1264,6 +1264,13 @@ void w_envelope(std::ostream& o, const save_envelope& e, uint32_t version = save
     // is a strict prefix. Keep r_envelope in step.
     if (envelope_has_pins(version))
         w_ids(o, e.pins);
+    // save_game_version 31 (BL-1876): the seat's draw seed and kind, after the pins, so
+    // v30 is a strict prefix. Keep r_envelope in step.
+    if (envelope_has_seat_draw(version))
+    {
+        w_u32(o, e.seat_draw_seed);
+        w_u8(o, e.seat_draw_kind);
+    }
 }
 
 /// Every envelope field a v22 stream carries, in order (defined below).
@@ -1302,7 +1309,14 @@ bool r_envelope(std::istream& i, save_envelope& e, uint32_t version,
     // the panel drops it at draw.
     if (!envelope_has_pins(version))
         return true;
-    return r_vec_capped(i, e.pins, r_idv, k_min_id, entity_cap);
+    if (!r_vec_capped(i, e.pins, r_idv, k_min_id, entity_cap))
+        return false;
+    // save_game_version 31 (BL-1876) -- keep w_envelope in step. A v30 stream ends here
+    // and opens with no seat draw recorded. A kind past the last one is corrupt, refused.
+    if (!envelope_has_seat_draw(version))
+        return true;
+    return r_u32(i, e.seat_draw_seed) && r_u8(i, e.seat_draw_kind)
+        && e.seat_draw_kind <= seat_draw_kind_max;
 }
 
 bool r_envelope_v22(std::istream& i, save_envelope& e)
@@ -1368,7 +1382,8 @@ bool write_save_game_at(const std::string& path, const world& w, const save_enve
     // the matching shape - for v23/v22, a v73 world snapshot (every per-resource array 49
     // wide) and an envelope whose endowments and market history are 49 wide (and, for
     // v22, no nation targets). The game writes only `write_save_game`.
-    if (version != save_game_version && version != save_game_version_econ_report
+    if (version != save_game_version && version != save_game_version_pre_seat_draw
+        && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked
         && version != save_game_version_ship_hulls
         && version != save_game_version_pre_ship_hulls
@@ -1476,14 +1491,15 @@ bool read_save_game(const std::string& path, world& w, save_envelope& env,
 
     uint32_t version = 0;
     if (!r_u32(in, version)
-        || (version != save_game_version && version != save_game_version_econ_report
+        || (version != save_game_version && version != save_game_version_pre_seat_draw
+        && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked
             && version != save_game_version_ship_hulls
             && version != save_game_version_pre_ship_hulls
             && version != save_game_version_pre_airframes
             && version != save_game_version_pre_kit_goods
             && version != save_game_version_prefix_compatible))
-        return false; // LAYOUT 30: v29 has no pins tail, v28 is 55 wide; LAYOUT 29: v27 is 55 wide, v26 has no report tail, v25 neither; v24 reads 54 wide (BL-1436); v23 and v22 49 wide (BL-1422)
+        return false; // LAYOUT 31: v30 has no seat draw tail; LAYOUT 30: v29 has no pins tail, v28 is 55 wide; LAYOUT 29: v27 is 55 wide, v26 has no report tail, v25 neither; v24 reads 54 wide (BL-1436); v23 and v22 49 wide (BL-1422)
 
     // Both halves build into scratch. `read_world_snapshot` already guarantees
     // this for the world; doing the same for the envelope is what lets a caller
