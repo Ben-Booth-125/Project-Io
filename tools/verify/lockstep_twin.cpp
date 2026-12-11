@@ -1,0 +1,676 @@
+// ---------------------------------------------------------------------------
+// lockstep_twin — do two worlds fed ONE command stream stay identical?
+// (BL-1875, MP_TWIN_SIM_HARNESS; needs Lua: build with
+//  tools/verify/build_lua_harness.{sh,bat})
+// ---------------------------------------------------------------------------
+// MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep: every instance runs the
+// identical simulation and exchanges only player commands stamped with the
+// tick they apply on. A joining client is handed the host's tick-boundary
+// SNAPSHOT (write_world_snapshot / read_world_snapshot) and replays the stamped
+// commands after it. This harness is that model with the wire taken out: one
+// process, the host's world A and its clients B, the same records applied to
+// each at the same boundary, a digest compared after every tick.
+//
+// WHAT THIS DOES, per seed:
+//   1. builds the seed in app order through harness_params.hpp
+//      (`build_app_start_world`), runs the app's validation settle
+//      (`run_app_validation_settle`) and seats the player
+//      (`seat_player_corporation`) — the world a campaign opens on;
+//   2. world A, the HOST, at thread cap 1 (world_threads.hpp: every threaded
+//      world/* pass serial);
+//   3. three clients, each at the machine's thread count, each made from A's
+//      tick-boundary SNAPSHOT, never from a copy:
+//        B  "join@0"     joins at boundary 0 and takes every command   (R1, R2)
+//        L  "join@k"     joins at boundary k (--join-at, default ticks/2) and
+//                        takes only the commands stamped k or later     (R3)
+//        P  "perturbed"  joins at boundary 0; at boundary --perturb-at
+//                        (default 4) it DROPS the first command A applied
+//                        there. It MUST diverge, and at exactly that tick (R4);
+//   4. per tick t (>= 24, --ticks), the app's played tick state: commands for
+//      boundary t are generated READ-ONLY off A (a seeded generator, below),
+//      stamped t, applied to A through `apply_corp_command`, recorded, and the
+//      SAME records applied to every joined client in the same order; then each
+//      world steps `run_settle_tick` as `run_app_live_window` does (advance_orbits
+//      over the month, the day tick mirrored, spectating = false so the seat is
+//      off the scorer and acts only through the stream); then every world is
+//      digested with the BL-1031 D_settle recipe (world_digest.hpp: snapshot
+//      bytes + state_hash) and compared with A's.
+//
+// A seed PASSES when: B and L agree with A at the join and after every tick,
+// and every command returned the same result on them as on A; the stream
+// APPLIED at least one command (R4: a stream that applies nothing proves
+// nothing, so zero applied is a FAIL); and P first diverged at exactly the
+// perturbed tick (a perturbation nobody detects, or one detected late, FAILS);
+// and R2 was EXERCISED — world_threads.hpp's tallies show every threaded pass
+// the host entered ran serial and at least one the clients entered ran
+// threaded (seed 28, 2026-12-11: host 87 entries, 0 threaded; clients 186, 186
+// threaded — the flood-field and attraction-field builds fire in played ticks).
+// A divergence names its first tick.
+//
+// THE COMMAND STREAM. No scorer proposes without applying, and the seat is off
+// the scorer in play, so the stream is a small SEEDED generator: per boundary,
+// --cmds (default 6) draws from a splitmix64 keyed (seed, tick, i) — never a
+// sequence carried across ticks — over verbs the player's nation may send as
+// itself: set_tax_tier, set_trade_reserve, idle/resume of one of its own state
+// buildings, queue_research / unqueue_research, set_embargo toward another
+// nation, march_unit of one of its units onto another's tile, halt_unit. Every
+// pick walks ascending ids off A, so the stream is a pure function of A's state
+// and the seed. Rejected commands are recorded and replayed too (a refusal
+// mutates nothing, and every client must refuse it alike); only APPLIED ones
+// count toward the vacuity floor.
+//
+// WHAT A JOINING CLIENT GETS, and what it does not. `read_world_snapshot`
+// zeroes the two tick counters ("the envelope carries the authoritative tick",
+// world_save.cpp); the client takes them from A here, as src/core/save_game's
+// envelope would carry them. NOTHING ELSE is restored: not the generation-time
+// settlement record or carve index (landscape-search inputs, not tick inputs),
+// not the decision ring (observability, cleared on load). If a live tick read
+// any of those, a client would diverge and this harness would say so. The
+// recipe registry is A's (a client builds the same one from the same Lua).
+//
+// ---------------------------------------------------------------------------
+// THE THREADED-PASS AUDIT (R2) — every threaded pass in src/world, and why its
+// RESULT cannot depend on the thread count (grep: std::thread / std::async /
+// hardware_concurrency / execution policies; std::async appears in world/* only
+// in comments about the app-side generation worker):
+//
+//   1. logistics.cpp, the batched flood-field build (rewarm_flood_fields' job
+//      list). Jobs are listed in a fixed order (sorted want sets); worker t runs
+//      jobs t, t+T, t+2T... and each writes ONLY its own job's `out` slot; the
+//      fields are inserted into the world's maps afterwards on the calling
+//      thread, in job order. A job a thread could not run is run serially after
+//      the join. Each flood is a pure function of (world, body, anchor, domain).
+//      So which thread ran which job, and in what order they finished, is
+//      unobservable. Cap: world_thread_budget(min(hw, 8, jobs)).
+//
+//   2. market_clearing.cpp, the attraction field. Centres are dealt to T
+//      per-thread PARTIAL fields by index; each partial is a per-cell minimum of
+//      (attraction, owner id) over its own centres; the merge takes, cell by
+//      cell, the LEXICOGRAPHIC minimum (attraction, then the lower id) over
+//      partials. That minimum is associative and commutative, so the field is
+//      the same for any partition of the centres — any T. Each centre's Dijkstra
+//      is a pure function of the grid, keyed on (cost, tile id) for ties. The
+//      kept per-centre costs (`keep`, the repair path) are stored by job index,
+//      not by thread. The first exception rethrown is the first in part order.
+//      Cap: world_thread_budget(max(1, min(room, jobs))).
+//
+//   3. landscape_search.cpp, the scored-ahead walk (generation only, before
+//      play). Each candidate is scored into its own slot on its own world copy;
+//      the serial walk is then REPLAYED over the stored scores in round order,
+//      so the winner and path equal the serial walk's at any depth. T moves the
+//      wave depth (how many proposals are scored ahead), never which are kept.
+//      Cap: world_thread_budget(max(1, p.thread_count)). This pass runs while
+//      the world is BUILT, before the twin forks, so this harness does not
+//      exercise it under two caps (the copy/sweep harnesses cover its result).
+//
+// The cap is PROCESS state (world_threads.hpp): never on `world`, never saved,
+// never hashed. That is the whole claim — two instances at different caps hold
+// byte-identical worlds.
+// ---------------------------------------------------------------------------
+//
+// USAGE (repo root):
+//   ./build_gen/verify/lockstep_twin.exe --seeds 0,28,46,12
+//   ... [--ticks N (>= 24)] [--join-at K] [--perturb-at P] [--cmds C]
+//       [--threads-b N (default: the machine's count)]
+// Exit 0 when every seed passes, 1 when any fails, 2 on a usage error.
+
+#include "scripting/lua_state.hpp"
+#include "harness_params.hpp"
+#include "world_digest.hpp"
+#include "world/corp_command.hpp"
+#include "world/digitisation_tree_data.hpp"
+#include "world/orbital_system.hpp"
+#include "world/spawn_seat.hpp"
+#include "world/world.hpp"
+#include "world/world_save.hpp"
+#include "world/world_threads.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cinttypes>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+
+using clk = std::chrono::steady_clock;
+double secs(clk::time_point a, clk::time_point b)
+{
+    return std::chrono::duration<double>(b - a).count();
+}
+
+// --- the seeded command generator -------------------------------------------
+
+std::uint64_t splitmix64(std::uint64_t x)
+{
+    x += 0x9E3779B97F4A7C15ull;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    return x ^ (x >> 31);
+}
+
+/// One draw keyed (seed, tick, i, salt) — keyed, never sequenced.
+std::uint64_t draw(std::uint32_t seed, int tick, int i, std::uint32_t salt)
+{
+    std::uint64_t k = splitmix64(0x1875u ^ (static_cast<std::uint64_t>(seed) << 32));
+    k = splitmix64(k ^ static_cast<std::uint64_t>(static_cast<std::uint32_t>(tick)));
+    k = splitmix64(k ^ (static_cast<std::uint64_t>(static_cast<std::uint32_t>(i)) << 20));
+    return splitmix64(k ^ salt);
+}
+
+template <class M>
+std::vector<entity_id> sorted_keys(const M& m)
+{
+    std::vector<entity_id> v;
+    v.reserve(m.size());
+    for (const auto& kv : m)
+        v.push_back(kv.first);
+    std::sort(v.begin(), v.end());
+    return v;
+}
+
+struct command_record
+{
+    corp_command        cmd;
+    corp_command_result on_host = corp_command_result::applied;
+};
+
+/// Propose @p count commands for boundary @p tick, READ-ONLY off @p w. Every
+/// pick walks ascending ids, so the result is a function of the world and the
+/// keys alone.
+std::vector<corp_command> propose_commands(const world& w, std::uint32_t seed, int tick, int count)
+{
+    std::vector<corp_command> out;
+    const entity_id me = player_nation(w);
+    if (me == null_entity)
+        return out;
+    const auto nit = w.nations.find(me);
+    if (nit == w.nations.end())
+        return out;
+
+    std::vector<entity_id> assets = nit->second.state_assets;
+    std::sort(assets.begin(), assets.end());
+    std::vector<entity_id> others;
+    for (const entity_id n : sorted_keys(w.nations))
+        if (n != me && !w.nations.at(n).ended)
+            others.push_back(n);
+    std::vector<entity_id> my_units;
+    for (const entity_id u : sorted_keys(w.units))
+        if (w.units.at(u).owner == me)
+            my_units.push_back(u);
+
+    for (int i = 0; i < count; ++i)
+    {
+        corp_command c;
+        c.tick      = tick;
+        c.corp      = me;
+        c.as_nation = me;
+        const std::uint64_t r = draw(seed, tick, i, 0xA1u);
+        const std::uint64_t a = draw(seed, tick, i, 0xB2u);
+        switch (r % 8)
+        {
+        case 0:
+            c.verb  = corp_verb::set_tax_tier;
+            c.order = 1u + static_cast<std::uint32_t>(a % 5u);
+            break;
+        case 1:
+            c.verb     = corp_verb::set_trade_reserve;
+            c.quantity = static_cast<float>(a % 9u);
+            break;
+        case 2:
+        case 3:
+        {
+            if (assets.empty())
+                continue;
+            const entity_id b = assets[a % assets.size()];
+            const auto bit = w.buildings.find(b);
+            if (bit == w.buildings.end())
+                continue;
+            c.verb    = bit->second.decommissioned ? corp_verb::resume : corp_verb::idle;
+            c.subject = b;
+            break;
+        }
+        case 4:
+            if (a % 4u == 0u)
+            {
+                c.verb  = corp_verb::unqueue_research;
+                c.order = unqueue_last;
+            }
+            else
+            {
+                c.verb  = corp_verb::queue_research;
+                c.order = static_cast<std::uint32_t>(a % static_cast<std::uint64_t>(io::dg::node_count));
+            }
+            break;
+        case 5:
+            if (others.empty())
+                continue;
+            c.verb         = corp_verb::set_embargo;
+            c.counterparty = others[a % others.size()];
+            c.order        = static_cast<std::uint32_t>((a >> 17) & 1u);
+            break;
+        case 6:
+        {
+            if (my_units.size() < 2)
+                continue;
+            const entity_id u  = my_units[a % my_units.size()];
+            const entity_id to = my_units[(a >> 21) % my_units.size()];
+            c.verb    = corp_verb::march_unit;
+            c.subject = u;
+            c.tile    = w.units.at(to).position;
+            break;
+        }
+        default:
+            if (my_units.empty())
+                continue;
+            c.verb    = corp_verb::halt_unit;
+            c.subject = my_units[a % my_units.size()];
+            break;
+        }
+        out.push_back(c);
+    }
+    return out;
+}
+
+// --- the worlds ----------------------------------------------------------------
+
+/// A client's world from the host's tick-boundary snapshot — what a joining
+/// client is sent — with the two tick counters the app envelope carries.
+std::unique_ptr<world> join_from_snapshot(const world& host)
+{
+    auto w = std::make_unique<world>();
+    std::stringstream ss(std::ios::in | std::ios::out | std::ios::binary);
+    write_world_snapshot(host, ss);
+    ss.seekg(0);
+    if (!read_world_snapshot(*w, ss))
+    {
+        std::printf("FATAL: read_world_snapshot refused a snapshot it had just written\n");
+        std::exit(1);
+    }
+    w->current_econ_tick = host.current_econ_tick;
+    w->current_day_tick  = host.current_day_tick;
+    return w;
+}
+
+/// One played economy tick, as `run_app_live_window` steps it.
+void step_world(world& w, const recipe_registry& reg, int t)
+{
+    const int day = (t + 1) * k_econ_tick_days;
+    advance_orbits(w, static_cast<double>(k_econ_tick_days));
+    w.current_day_tick = day;
+    (void)run_settle_tick(w, reg, k_app_validation_ticks + t, day, /*spectating=*/false, nullptr);
+}
+
+struct client
+{
+    const char*            name = "";
+    int                    join_at = 0;      ///< boundary it joins at
+    int                    perturb_at = -1;  ///< boundary it drops one command at, -1 none
+    bool                   expect_divergence = false;
+    std::unique_ptr<world> w;
+    std::uint64_t          join_digest = 0;
+    bool                   join_match = true;
+    int                    ticks_compared = 0;
+    int                    first_tick = -1;  ///< first divergent tick, -1 = none
+    int                    result_mismatches = 0;
+    int                    first_result_tick = -1;
+    int                    commands_applied_here = 0; ///< records it received
+    bool                   dropped = false;
+    std::string            dropped_what;
+
+    bool pass() const
+    {
+        if (expect_divergence)
+            return join_match && dropped && first_tick == perturb_at;
+        return join_match && first_tick < 0 && result_mismatches == 0;
+    }
+};
+
+/// Attributes the world_threads tallies to whichever side holds the cap: 0 the
+/// host (cap 1), 1 the clients (the machine's count), 2 outside the twin run.
+/// R2 is only meaningful if the CLIENTS' threaded passes actually ran threaded.
+struct thread_meter
+{
+    int                side = 2;
+    unsigned long long w0 = 0, r0 = 0;
+    unsigned long long wanted[3] = {}, ran[3] = {};
+    void to(int next, unsigned cap)
+    {
+        const unsigned long long w = world_threaded_passes_wanted();
+        const unsigned long long r = world_threaded_passes_ran();
+        wanted[side] += w - w0;
+        ran[side]    += r - r0;
+        w0 = w;
+        r0 = r;
+        side = next;
+        set_world_thread_cap(cap);
+    }
+};
+
+struct seed_result
+{
+    std::uint32_t       seed = 0;
+    int                 ticks = 0;
+    int                 commands_total = 0;
+    int                 commands_applied = 0;
+    std::vector<client> clients;
+    std::uint64_t       final_host = 0;
+    thread_meter        meter;
+    unsigned            threads_b = 1;
+    /// R2 is not vacuous: the host's threaded passes all ran serial (cap 1) and
+    /// at least one of the clients' ran threaded. With --threads-b 1 there is
+    /// nothing to compare, and the seed cannot claim R2.
+    bool r2_exercised() const
+    {
+        return threads_b > 1 && meter.ran[0] == 0 && meter.ran[1] > 0;
+    }
+    double              seconds = 0.0;
+    bool pass() const
+    {
+        if (commands_applied <= 0)
+            return false;
+        if (!r2_exercised())
+            return false;
+        for (const client& c : clients)
+            if (!c.pass())
+                return false;
+        return true;
+    }
+};
+
+const char* verb_name(corp_verb v)
+{
+    switch (v)
+    {
+    case corp_verb::set_tax_tier:      return "set_tax_tier";
+    case corp_verb::set_trade_reserve: return "set_trade_reserve";
+    case corp_verb::idle:              return "idle";
+    case corp_verb::resume:            return "resume";
+    case corp_verb::queue_research:    return "queue_research";
+    case corp_verb::unqueue_research:  return "unqueue_research";
+    case corp_verb::set_embargo:       return "set_embargo";
+    case corp_verb::march_unit:        return "march_unit";
+    case corp_verb::halt_unit:         return "halt_unit";
+    default:                           return "?";
+    }
+}
+
+seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at, int perturb_at,
+                     int cmds_per_tick, unsigned threads_b)
+{
+    seed_result res;
+    res.seed  = seed;
+    res.ticks = ticks;
+    thread_meter& meter = res.meter;
+    res.threads_b = threads_b;
+    const clk::time_point t0 = clk::now();
+
+    // The host builds, settles and seats at cap 1 (A's cap throughout).
+    meter.to(2, 1); // the build, settle and seat: before the fork
+    world_params p{};
+    p.seed = seed;
+    auto start = std::make_unique<app_start_world>();
+    build_app_start_world(lua, p, *start);
+    run_app_validation_settle(start->w, start->reg);
+    const spawn_seat_result seat = seat_player_corporation(start->w, seed,
+                                                           start->land.search.winner_score);
+    world&                 host = start->w;
+    const recipe_registry& reg  = start->reg;
+    const clk::time_point  t_ready = clk::now();
+    std::printf("\nseed %u  seat %u  (build+settle+seat %.1f s, host cap 1, clients cap %u)\n",
+                seed, static_cast<unsigned>(seat.seated), secs(t0, t_ready), threads_b);
+
+    res.clients.resize(3);
+    res.clients[0].name = "join@0";
+    res.clients[0].join_at = 0;
+    res.clients[1].name = "join@k";
+    res.clients[1].join_at = join_at;
+    res.clients[2].name = "perturbed";
+    res.clients[2].join_at = 0;
+    res.clients[2].perturb_at = perturb_at;
+    res.clients[2].expect_divergence = true;
+
+    std::vector<std::uint64_t> tick_digest_host;
+    std::vector<std::vector<command_record>> stream(static_cast<std::size_t>(ticks));
+
+    for (int t = 0; t < ticks; ++t)
+    {
+        // --- joins at this boundary, from the host's snapshot ---
+        for (client& c : res.clients)
+            if (c.join_at == t)
+            {
+                meter.to(1, threads_b);
+                c.w = join_from_snapshot(host);
+                meter.to(0, 1);
+                c.join_digest = world_state_digest(*c.w);
+                const std::uint64_t h = world_state_digest(host);
+                c.join_match = c.join_digest == h;
+                std::printf("  %-9s joins at boundary %2d: host %016" PRIX64 "  client %016" PRIX64
+                            "  %s\n", c.name, t, h, c.join_digest, c.join_match ? "match" : "DIFFER");
+            }
+
+        // --- the host proposes and applies boundary t's commands (cap 1) ---
+        meter.to(0, 1);
+        const std::vector<corp_command> proposed = propose_commands(host, seed, t, cmds_per_tick);
+        std::vector<command_record>& recs = stream[static_cast<std::size_t>(t)];
+        for (const corp_command& c : proposed)
+        {
+            command_record r;
+            r.cmd     = c;
+            r.on_host = apply_corp_command(host, reg, c);
+            ++res.commands_total;
+            if (r.on_host == corp_command_result::applied)
+                ++res.commands_applied;
+            recs.push_back(r);
+        }
+
+        // --- every joined client applies the SAME records (stamped t >= its join) ---
+        meter.to(1, threads_b);
+        for (client& c : res.clients)
+        {
+            if (!c.w || t < c.join_at)
+                continue;
+            bool drop_pending = (t == c.perturb_at);
+            for (const command_record& r : recs)
+            {
+                if (drop_pending && r.on_host == corp_command_result::applied)
+                {
+                    drop_pending = false;
+                    c.dropped = true;
+                    char buf[96];
+                    std::snprintf(buf, sizeof buf, "%s subject %u order %u", verb_name(r.cmd.verb),
+                                  static_cast<unsigned>(r.cmd.subject), r.cmd.order);
+                    c.dropped_what = buf;
+                    continue;   // the perturbation: this client never sees it
+                }
+                const corp_command_result got = apply_corp_command(*c.w, reg, r.cmd);
+                ++c.commands_applied_here;
+                if (got != r.on_host && !c.expect_divergence)
+                {
+                    ++c.result_mismatches;
+                    if (c.first_result_tick < 0)
+                        c.first_result_tick = t;
+                }
+            }
+        }
+
+        // --- the tick, on every world ---
+        meter.to(0, 1);
+        step_world(host, reg, t);
+        meter.to(1, threads_b);
+        for (client& c : res.clients)
+            if (c.w && t >= c.join_at)
+                step_world(*c.w, reg, t);
+
+        // --- the digests ---
+        const std::uint64_t dh = world_state_digest(host);
+        tick_digest_host.push_back(dh);
+        int applied_here = 0;
+        for (const command_record& r : recs)
+            if (r.on_host == corp_command_result::applied)
+                ++applied_here;
+        std::printf("  tick %2d  cmds %zu (applied %d)  host %016" PRIX64, t, recs.size(),
+                    applied_here, dh);
+        for (client& c : res.clients)
+        {
+            if (!c.w || t < c.join_at)
+            {
+                std::printf("  %s -", c.name);
+                continue;
+            }
+            const std::uint64_t dc = world_state_digest(*c.w);
+            ++c.ticks_compared;
+            const bool same = dc == dh;
+            if (!same && c.first_tick < 0)
+                c.first_tick = t;
+            std::printf("  %s %s", c.name, same ? "=" : "DIFFER");
+        }
+        std::printf("\n");
+        std::fflush(stdout);
+    }
+    meter.to(2, 0);
+
+    res.final_host = tick_digest_host.empty() ? 0 : tick_digest_host.back();
+    res.seconds    = secs(t0, clk::now());
+    for (const client& c : res.clients)
+    {
+        std::printf("  %-9s join@%-2d compared %2d  records %3d  first-divergence %s%d  "
+                    "result-mismatches %d%s -> %s\n",
+                    c.name, c.join_at, c.ticks_compared, c.commands_applied_here,
+                    c.first_tick < 0 ? "none " : "tick ", c.first_tick < 0 ? 0 : c.first_tick,
+                    c.result_mismatches,
+                    c.expect_divergence
+                        ? (std::string("  [dropped at ") + std::to_string(c.perturb_at) + ": "
+                           + (c.dropped ? c.dropped_what : std::string("NOTHING TO DROP")) + "]")
+                              .c_str()
+                        : "",
+                    c.pass() ? "PASS" : "FAIL");
+        if (!c.expect_divergence && c.first_tick >= 0)
+            std::printf("  FIRST DIVERGENCE (%s): tick %d\n", c.name, c.first_tick);
+    }
+    std::printf("  threaded passes (world_threads tallies): host wanted %llu ran-threaded %llu | "
+                "clients wanted %llu ran-threaded %llu | before the fork wanted %llu ran %llu\n",
+                meter.wanted[0], meter.ran[0], meter.wanted[1], meter.ran[1], meter.wanted[2],
+                meter.ran[2]);
+    std::printf("  R2 (cap 1 vs cap %u): %s\n", threads_b,
+                res.r2_exercised() ? "exercised -- the host ran every threaded pass serial, the clients ran them threaded"
+                                   : "NOT EXERCISED -- no client pass ran threaded, or the host's did: FAIL");
+    std::printf("  commands: %d issued, %d applied on the host  -> %s  (%.1f s)\n",
+                res.commands_total, res.commands_applied, res.pass() ? "PASS" : "FAIL",
+                res.seconds);
+    std::fflush(stdout);
+    return res;
+}
+
+std::vector<std::uint32_t> parse_seeds(const std::string& csv)
+{
+    std::vector<std::uint32_t> seeds;
+    std::size_t at = 0;
+    while (at <= csv.size())
+    {
+        std::size_t comma = csv.find(',', at);
+        if (comma == std::string::npos)
+            comma = csv.size();
+        if (comma > at)
+        {
+            const std::string tok = csv.substr(at, comma - at);
+            if (tok.find_first_not_of("0123456789") != std::string::npos)
+            {
+                std::printf("--seeds: '%s' is not a seed number\n", tok.c_str());
+                std::exit(2);
+            }
+            seeds.push_back(static_cast<std::uint32_t>(std::strtoul(tok.c_str(), nullptr, 10)));
+        }
+        at = comma + 1;
+    }
+    return seeds;
+}
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+    std::vector<std::uint32_t> seeds;
+    int      ticks      = 24;
+    int      join_at    = -1;
+    int      perturb_at = 4;
+    int      cmds       = 6;
+    unsigned threads_b  = std::max(1u, std::thread::hardware_concurrency());
+    for (int a = 1; a < argc; ++a)
+    {
+        const std::string arg  = argv[a];
+        const bool        more = a + 1 < argc;
+        if ((arg == "--seed" || arg == "--seeds") && more)
+            seeds = parse_seeds(argv[++a]);
+        else if (arg == "--ticks" && more)
+            ticks = std::atoi(argv[++a]);
+        else if (arg == "--join-at" && more)
+            join_at = std::atoi(argv[++a]);
+        else if (arg == "--perturb-at" && more)
+            perturb_at = std::atoi(argv[++a]);
+        else if (arg == "--cmds" && more)
+            cmds = std::atoi(argv[++a]);
+        else if (arg == "--threads-b" && more)
+            threads_b = static_cast<unsigned>(std::max(1, std::atoi(argv[++a])));
+        else
+        {
+            std::printf("usage: %s --seeds a,b,c [--ticks N>=24] [--join-at K] [--perturb-at P] "
+                        "[--cmds C] [--threads-b N]\n", argv[0]);
+            return 2;
+        }
+    }
+    if (join_at < 0)
+        join_at = ticks / 2;
+    if (seeds.empty() || ticks < 24 || join_at < 1 || join_at >= ticks || perturb_at < 0
+        || perturb_at >= ticks || cmds < 1)
+    {
+        std::printf("need --seeds, --ticks >= 24, 1 <= --join-at < ticks, 0 <= --perturb-at < "
+                    "ticks, --cmds >= 1\n");
+        return 2;
+    }
+
+    std::printf("lockstep_twin (BL-1875): %zu seed(s), %d ticks, join@k = %d, perturb at %d, "
+                "%d cmds/boundary; host cap 1, clients cap %u (machine %u)\n",
+                seeds.size(), ticks, join_at, perturb_at, cmds, threads_b,
+                std::thread::hardware_concurrency());
+
+    const clk::time_point t0 = clk::now();
+    lua_state lua;
+    std::vector<seed_result> results;
+    for (const std::uint32_t s : seeds)
+        results.push_back(run_seed(lua, s, ticks, join_at, perturb_at, cmds, threads_b));
+
+    std::printf("\n seed  verdict  issued  applied  thr A/B      R1/R2 join@0  R3 join@%-2d  R4 perturbed@%-2d  "
+                "final host        seconds\n", join_at, perturb_at);
+    int failed = 0;
+    for (const seed_result& r : results)
+    {
+        const auto cell = [](const client& c) {
+            char b[40];
+            if (c.expect_divergence)
+                std::snprintf(b, sizeof b, "%s (t%d)", c.pass() ? "DETECTED" : "MISSED",
+                              c.first_tick);
+            else if (c.first_tick >= 0)
+                std::snprintf(b, sizeof b, "DIFFER t%d", c.first_tick);
+            else
+                std::snprintf(b, sizeof b, "%s", c.pass() ? "agree" : "RESULT-MISMATCH");
+            return std::string(b);
+        };
+        std::printf(" %4u  %-7s  %6d  %7d  %5llu/%-5llu  %-12s  %-10s  %-15s  %016" PRIX64 "  %7.1f\n", r.seed,
+                    r.pass() ? "PASS" : "FAIL", r.commands_total, r.commands_applied,
+                    r.meter.ran[0], r.meter.ran[1],
+                    cell(r.clients[0]).c_str(), cell(r.clients[1]).c_str(),
+                    cell(r.clients[2]).c_str(), r.final_host, r.seconds);
+        if (!r.pass())
+            ++failed;
+    }
+    std::printf("\n%zu seed(s): %zu pass, %d fail. Total %.1f s.\n", results.size(),
+                results.size() - static_cast<std::size_t>(failed), failed, secs(t0, clk::now()));
+    return failed == 0 ? 0 : 1;
+}
