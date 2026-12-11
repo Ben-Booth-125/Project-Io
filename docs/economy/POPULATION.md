@@ -392,7 +392,7 @@ substituted away. Industrial band:
 | 1 | Staples — food rations, agricultural produce, water |
 | 2 | Clean water, medical supplies |
 | 3 | Consumer goods |
-| 4 | Refined fuel |
+| 4 | Refined fuel, automobiles (Ben, 2026-12-11) |
 | 5 | Electronics |
 
 Rung volumes are measured against the recipe-margin anchor, not authored to taste. The ancient

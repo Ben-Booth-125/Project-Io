@@ -994,7 +994,7 @@
    "design": "Ben, 2026-12-10 (sprint 77 playtest form): the Money column shows NEXT month's figures in place of last month's; last month's actuals move to the hover. The forecast is quote_site with running = the building (its real staffing, supply and condition, its own footprint taken out of the market), computed once per economy tick per player stack and cached UI-side; per-good rows are the recipe scaled to the quoted run. Read-only, moves no digest. WORK: the cache, the column, SELECTION.md § The profit row, question_log entry; building_profit.lua and building_recipe_rows.lua still pass."
   },
   {
-   "status": "design-owed",
+   "status": "designed",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1011,7 +1011,7 @@
    "authority_doc": "docs/economy/PRODUCTION.md",
    "files": [],
    "title": "Buildings gain numeric levels: listed in the construction ledger, built over time, flagged when available",
-   "design": "Ben, 2026-12-10 (sprint 77 playtest form): a building upgrade is a NEW numeric building level with its own effects, distinct from method steps. An upgrade takes build time like a fresh build. Wanted surfaces: upgrades listed in the construction ledger beside methods; an alert when a building can level; an Upgradable group in the building list between Idle and the rest; an up-arrow beside the card's method dropdown, each press queueing one level as a construction. DESIGN OWED: what a level does (output, labour, upkeep, capex per level), its cap, what gates it (tech, centre tier), and the save field. Merges Ben's playtest items 5 and 9."
+   "design": "Settled 2026-12-11 (Ben, sketch form): PRODUCTION.md § Building levels. A level-L building counts as one against the tile cap and province ceiling and works as L (output, labour, upkeep x L; reserve x L); a level costs the building's own build cost and build time, no premium; it builds as the tile's one construction while the building runs; per building, not per stack (the press levels the stack's lowest-level member, ties to lowest id); cap 2 plus one per held building_level_cap node. WORK: building_component.level (save bump), the level construction order and its completion, the x L scaling in the tick, the profit estimate and the workforce solver, the building_level_cap effect kind and which tree nodes carry it (tech_tree_store), the four surfaces (ledger row, alert, Upgradable group, card up-arrow), ACTIONS.json entry for the press. Rival nations levelling waits on NR-1373."
   },
   {
    "status": "designed",
@@ -1206,7 +1206,7 @@
    "design": "Ben, 2026-12-10 (sprint 77 playtest form): power keeps its rule (an unmet upkeep draw decays output 1.7% a month to a 50% floor; PRODUCTION.md § Power). The building card names it: \"Unpowered: output N%\" when power is short in its upkeep draw, the hover giving the decay and floor."
   },
   {
-   "status": "design-owed",
+   "status": "designed",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1220,10 +1220,10 @@
    "difficulty": 5,
    "id": "BL-1867",
    "short_name": "ENGINES_AND_EXTRACTION_METHODS",
-   "authority_doc": "docs/economy/RESOURCES.md",
+   "authority_doc": "docs/economy/PRODUCTION.md",
    "files": [],
    "title": "Extraction methods that produce more with tools or engines; engines and automobiles as goods",
-   "design": "Ben, 2026-12-10 playtest: extraction should produce more with tools or engines as production methods, and consumer goods should widen (automobiles using engines). Sketched in chat 2026-12-10; DESIGN OWED: the goods (engines; automobiles and siblings), extraction methods as recipes with an input and an output multiplier, the household basket, the save bump. A world-mover."
+   "design": "Settled 2026-12-11 (Ben, sketch form): PRODUCTION.md § Extraction methods (Hand root; Tooled draws tools x1.5 ancient; Mechanised draws engines + refined fuel x2.0 industrial; same labour, reserve drawn with output, a short input scales back toward the root), RESOURCES.md § Tier 3 (engines: steel + machinery + refined copper at an Engine Works; automobiles: engines + steel + electronics at an Automobile Works), POPULATION.md stratum 4 (automobiles beside refined fuel). WORK: append engines and automobiles to resource_type (save bump), author the two recipes and their base prices off the margin anchor, extraction methods in recipe data with the upgrade tags and a per-site method field (save bump), the tick's input draw and shortfall scaling, the card's method control on an extraction site, haul weights, chain_depth rows, the stratum-4 rung volume. A world-mover: market_viability before and after; re-bless. Rival nations choosing an extraction method waits on NR-1373."
   },
   {
    "status": "design-owed",

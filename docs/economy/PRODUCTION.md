@@ -59,6 +59,32 @@ A tile can carry **several** extraction sites on one deposit. What that costs, a
 buys, is § Building stacks below — every site yields in full, and the depletion taper is
 shared across the whole stack rather than computed per site.
 
+### Extraction methods (Ben, 2026-12-11)
+
+**An extraction site has methods, as a processing building does.** The root method digs by hand and
+draws nothing. A deeper method draws a bought input and yields **more of the same good with the
+same labour**. Ben: extraction should produce more with tools or engines.
+
+| Band | Root | Upgrade | Draws | Output |
+|---|---|---|---|---|
+| Ancient | Hand | Tooled | tools, per unit of output | ×1.5 the root |
+| Industrial | Hand | Mechanised | engines and refined fuel, per unit of output | ×2.0 the root |
+
+* **The method is the stack's.** Every site of a stack runs one method, and a step moves the whole
+  stack, at the upgrade cost per site (§ One method per stack, § Switching a method).
+* **An upgrade is one way** (§ Upgrades and variants). The tags follow the same mechanical test:
+  the upgrade's required chain depth exceeds the root's.
+* **More output draws more reserve.** A mechanised site extracts twice as fast and drains its
+  deposit twice as fast, exactly as a deeper stack does (§ Building stacks). It buys throughput
+  now with the tile's life.
+* **A short input scales back toward the root, never below it.** With its input part-supplied, a
+  site yields between the root rate and the method's rate in proportion (§ A shortfall scales
+  output; it never idles). An unsupplied Mechanised site is a hand-dug site, not a stopped one.
+* **Labour is the root's.** The workforce a site needs does not change with its method.
+
+Why: a mine was the one building no industry sold to. Methods give engines, fuel and tools a
+buyer at the bottom of the chain, so an industrial nation's mines are its customers.
+
 ### A building needs a road (Ben, 2026-10-16)
 
 **No building may be constructed on a tile with no road.** A tile carries a road when one of its
@@ -1526,6 +1552,8 @@ the one fact that distinguishes one processor from another.
 | Rare Earth Refinery | REE alloy | `ree_alloy` |
 | Electronics Lab | electronics | Contact-Grade `electronics_contact_grade` (root); `electronics` (upgrade: the silicon, copper and REE chain is the deeper route). |
 | Machine Works | machinery | `machinery` |
+| Engine Works | engines | `engines` |
+| Automobile Works | automobiles | `automobiles` |
 | Alloy Works | alloys | `alloys` |
 | Ordnance Works | ordnance | `ordnance` (industrial); Smithy `ordnance_from_blooms` (ancient). The two never share a band. |
 | Spacecraft Assembly Plant | spacecraft components | `spacecraft_components` (root); Heavy Assembly `spacecraft_components_heavy` (variant: machinery and steel against alloys and electronics, both at required depth 2). |
@@ -1632,6 +1660,40 @@ the treasury spend. It does not price the switch cost into its projected gain or
 cooldown; the seam enforces both at apply time (NR-242). Its build candidate is the best method per
 product — one candidate a building — and on a tile that already stands the product, only the stack's
 method is priced.
+
+## Building levels (Ben, 2026-12-10 and 2026-12-11)
+
+**A building has a numeric level, and a level is a building's worth of capacity that takes no
+room.** A level-*L* building counts as **one** building against its tile's cap and its province's
+ceiling, and works as *L* buildings. A level is distinct from a method step: a method changes how a
+building makes its product, a level changes how much of it the building is.
+
+* **What a level does.** Output, labour demand and upkeep each scale × *L*, exactly as *L*
+  buildings would. An extraction site of level *L* draws its reserve × *L*, so a level cannot dodge
+  depletion any more than a stack can.
+* **What it costs.** Level *L* → *L* + 1 costs the building's own build cost and takes its own
+  build time (§ What a building costs and earns, § Construction is measured in days). There is no
+  premium: a level costs what a building costs, and what it saves is the room (Ben, 2026-12-11).
+* **It builds as a construction.** A level is queued as a construction on the building's tile and
+  counts as that tile's one site under construction (§ One site under construction per tile). The
+  building keeps running at its current level while the next one builds.
+* **One building at a time (Ben, 2026-12-11).** A level belongs to one building, not to its stack,
+  so members of one stack may stand at different levels; the method stays the stack's. A press on
+  the stack's card levels its lowest-level member, ties to the lowest id, so the press is
+  deterministic.
+* **Research sets the cap (Ben, 2026-12-11).** Every building may reach level 2. Each held node
+  carrying a `building_level_cap` effect raises the cap by one, for the holder's buildings. The cap
+  refuses new levels only, never standing ones.
+* **The save carries it.** `building_component.level`, one byte, defaulting to 1.
+
+**Where the player meets it** (Ben, 2026-12-10). The Construction ledger lists a building's next
+level beside its method steps. An alert names the player's buildings that can level. The building
+list gains an **Upgradable** group between Idle and the rest. The building card carries an up-arrow
+beside its method control, and each press queues one level.
+
+Why: the province ceiling made room scarce on purpose, and a player with a full province had no
+way to grow it but research and depots. A level is the third way, paid for in credits rather than
+land, and gated by research so it opens as a nation advances.
 
 ---
 

@@ -10,7 +10,7 @@
 
 Resources are the goods that flow through the economy: extracted from tiles, refined by processing buildings, assembled into products, and bought and sold through markets. A tradeable resource has a base price derived from rarity; local supply and demand shift the market price each Tick (the clearing model is `docs/economy/MARKETS.md`; which resources carry a base price is § What trades below).
 
-The roster is **38** values of `resource_type` (`src/world/components.hpp`), and every one of them is held to the **admission rule** (`docs/economy/PRODUCTION.md`): a value earns its place by being consumed by an authored recipe or contracted for by a named actor, and nothing else gets in. A base price is not a behaviour — a good that is priced but produced by nothing and consumed by nothing is an orphan, and `tools/verify/chain_depth.cpp`'s R1 row (no orphan resources) and R1b row (producer and consumer reachable in the *same* era band) hold the line.
+The roster is **40** values of `resource_type` (`src/world/components.hpp`), and every one of them is held to the **admission rule** (`docs/economy/PRODUCTION.md`): a value earns its place by being consumed by an authored recipe or contracted for by a named actor, and nothing else gets in. A base price is not a behaviour — a good that is priced but produced by nothing and consumed by nothing is an orphan, and `tools/verify/chain_depth.cpp`'s R1 row (no orphan resources) and R1b row (producer and consumer reachable in the *same* era band) hold the line.
 
 ---
 
@@ -368,6 +368,14 @@ Products are the highest-value goods and the primary driver of market price dive
 | Drones | Electronics + alloys | Arms Works | 31.4 |
 | Airframes | Alloys + machinery + electronics | Arms Works | 44.2 |
 | Ship hulls | Steel + alloys + machinery | Arms Works | 31.8 |
+| **Engines** | **Steel + machinery + refined copper** | **Engine Works** | set by the margin anchor |
+| **Automobiles** | **Engines + steel + electronics** | **Automobile Works** | set by the margin anchor |
+
+**Engines and automobiles (Ben, 2026-12-11).** An engine is the industrial band's machine good: the
+Mechanised extraction method draws it (`PRODUCTION.md` § Extraction methods) and the Automobile
+Works builds it into a car. Automobiles are a household good, bought at stratum 4 beside the refined
+fuel they burn (`POPULATION.md` § The stratum ladder). Both base prices come from the recipe margin
+anchor, as every manufactured good's does (`PRODUCTION.md` § The recipe margin anchor).
 
 The margin ladder widens up the tiers — spacecraft components sits about 69× iron ore — which is the
 value gradient the space-equipment premise rests on. Propellant and spacecraft components are the
