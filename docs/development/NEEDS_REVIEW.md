@@ -2735,7 +2735,7 @@ Ben ruled "build it now" and eight items are filed (BL-1874..BL-1881) with no ve
 
 > **Recommendation:** B: the random draw and the harness are self-contained and land value alone; the netcode wants a sprint of its own.
 
-> **RESOLVED.** Ben: "NR-1374 as proposed" (option B). BL-1875 (twin-sim harness) and BL-1876 (random seat draw) join sprint 77; BL-1874, BL-1877 and BL-1878 (seats, netcode core, join and resync) are slotted for sprint 78. The multiplayer milestone has no version yet.
+> **RESOLVED.** Ben: "NR-1374 as proposed" (option B). BL-1875 (twin-sim harness) and BL-1876 (random seat draw) join sprint 77; BL-1874, BL-1877 and BL-1878 (seats, netcode core, join and resync) are slotted for sprint 78. The multiplayer milestone has no version yet. Re-slotted the same day (Ben): BL-1875 and BL-1876 open sprint 78, the seats, netcode core and join items move to sprint 79, all worked in the multiplayer worktree and merged when done.
 
 *Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
 

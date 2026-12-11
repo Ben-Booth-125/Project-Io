@@ -212,12 +212,31 @@ A world-mover sprint: market_viability, opening_parity, world_determinism, lp_po
 - BL-1872 (TECH_FLAT_TIER_COSTS)
 - BL-1873 (EARLY_SPACE_TREE_CIRCLE)
 - BL-1848 (LP_BILL_PERF)
-- BL-1875 (MP_TWIN_SIM_HARNESS)
-- BL-1876 (RANDOM_SEAT_DRAW)
 
 World-movers (BL-1862, BL-1863, BL-1869, BL-1871, BL-1872) read market_viability before and after; no re-pin without Ben.
 
-2026-12-11 (Ben, NR-1374): BL-1875 (MP_TWIN_SIM_HARNESS) and BL-1876 (RANDOM_SEAT_DRAW) added from the multiplayer rulings; the netcode is the next sprint.
+### Sprint 78 — Multiplayer groundwork (v0.6.0)
+*Open · opened 2026-12-11 · Claude (Ben, 2026-12-11: multiplayer as v0.6.0, worked in the multiplayer worktree and merged once done)*
+
+**Goal.** Seats are drawn at random with a preview while generation finishes loading, and a harness proves two worlds fed one command stream stay identical, threaded passes included.
+
+**Planned.**
+- BL-1875 (MP_TWIN_SIM_HARNESS)
+- BL-1876 (RANDOM_SEAT_DRAW)
+
+Rulings: NR-1374 (slot), NR-1375 (preview while loading), NR-1376 (every player controls time). BL-1876 owes a live click.
+
+### Sprint 79 — Multiplayer netcode (v0.6.0)
+*Gated · opened 2026-12-11 · Claude (Ben, 2026-12-11: multiplayer as v0.6.0, worked in the multiplayer worktree and merged once done)*
+
+**Goal.** Two instances play one world: N seats, host-ordered lockstep in the engine, join and resync by snapshot, desyncs caught by state hash.
+
+**Planned.**
+- BL-1874 (MP_N_SEATS)
+- BL-1877 (MP_NETCODE_CORE)
+- BL-1878 (MP_JOIN_AND_RESYNC)
+
+BL-1879 (private lobby), BL-1880 (dropped-seat AI) and BL-1881 (public lobbies) follow in v0.6.0, unslotted.
 
 ## Where things stand
 
@@ -317,9 +336,11 @@ World-movers (BL-1862, BL-1863, BL-1869, BL-1871, BL-1872) read market_viability
 | 74 | Near space close (v0.4.0) | open: the near-space tail of sprints 65, 67 and 70; cuts v0.4.0 |
 | 76 | The distributed economy (v0.5.0) | open: BL-1841 and BL-1845 unblocked; BL-1842 and BL-1843 wait on the Opens in LOGISTICS.md |
 | 77 | Playtest QOL (v0.5.0) | open: rulings taken in the 2026-12-10 form; BL-1858, BL-1867 and BL-1868 owe design |
+| 78 | Multiplayer groundwork (v0.6.0) | open on claude/multiplayer-lobbies-nations-92c630; merges to main once multiplayer is done |
+| 79 | Multiplayer netcode (v0.6.0) | gated on sprint 78 |
 
 **Next up.** SPRINT 75 CLOSED 2026-12-06 (branch claude/sprint-75-economy-126487, unmerged). SPRINT 76 (the distributed economy) OPEN 2026-12-06 on the same branch: BL-1841 and BL-1845 first; BL-1842 and BL-1843 wait on the LOGISTICS.md Opens.
 
 **The standing debt out of P1**, worth repeating here because it spans four items: nothing built in that sprint was ever *rendered*. The session ran in a container that cannot build the GUI, so every UI half is compile-clean and arithmetically checked and visually unseen, and no golden was blessed. For a sprint whose own method note is *build it, look at it, then rule*, that is the thing to fix first.
 
-*86 sprints archived cold; 8 open/gated in the hot store.*
+*86 sprints archived cold; 10 open/gated in the hot store.*

@@ -266,13 +266,45 @@
     "BL-1871 (CENTRE_TIER_BUILDING_GRANT)",
     "BL-1872 (TECH_FLAT_TIER_COSTS)",
     "BL-1873 (EARLY_SPACE_TREE_CIRCLE)",
-    "BL-1848 (LP_BILL_PERF)",
+    "BL-1848 (LP_BILL_PERF)"
+   ],
+   "notes": [
+    "World-movers (BL-1862, BL-1863, BL-1869, BL-1871, BL-1872) read market_viability before and after; no re-pin without Ben."
+   ]
+  },
+  {
+   "id": 78,
+   "theme": "Multiplayer groundwork (v0.6.0)",
+   "state": "open",
+   "opened_date": "2026-12-11",
+   "closed_date": null,
+   "author": "Claude (Ben, 2026-12-11: multiplayer as v0.6.0, worked in the multiplayer worktree and merged once done)",
+   "status_line": "open on claude/multiplayer-lobbies-nations-92c630; merges to main once multiplayer is done",
+   "goal": "Seats are drawn at random with a preview while generation finishes loading, and a harness proves two worlds fed one command stream stay identical, threaded passes included.",
+   "planned": [
     "BL-1875 (MP_TWIN_SIM_HARNESS)",
     "BL-1876 (RANDOM_SEAT_DRAW)"
    ],
    "notes": [
-    "World-movers (BL-1862, BL-1863, BL-1869, BL-1871, BL-1872) read market_viability before and after; no re-pin without Ben.",
-    "2026-12-11 (Ben, NR-1374): BL-1875 (MP_TWIN_SIM_HARNESS) and BL-1876 (RANDOM_SEAT_DRAW) added from the multiplayer rulings; the netcode is the next sprint."
+    "Rulings: NR-1374 (slot), NR-1375 (preview while loading), NR-1376 (every player controls time). BL-1876 owes a live click."
+   ]
+  },
+  {
+   "id": 79,
+   "theme": "Multiplayer netcode (v0.6.0)",
+   "state": "gated",
+   "opened_date": "2026-12-11",
+   "closed_date": null,
+   "author": "Claude (Ben, 2026-12-11: multiplayer as v0.6.0, worked in the multiplayer worktree and merged once done)",
+   "status_line": "gated on sprint 78",
+   "goal": "Two instances play one world: N seats, host-ordered lockstep in the engine, join and resync by snapshot, desyncs caught by state hash.",
+   "planned": [
+    "BL-1874 (MP_N_SEATS)",
+    "BL-1877 (MP_NETCODE_CORE)",
+    "BL-1878 (MP_JOIN_AND_RESYNC)"
+   ],
+   "notes": [
+    "BL-1879 (private lobby), BL-1880 (dropped-seat AI) and BL-1881 (public lobbies) follow in v0.6.0, unslotted."
    ]
   }
  ],

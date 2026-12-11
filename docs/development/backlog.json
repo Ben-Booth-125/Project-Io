@@ -1368,7 +1368,7 @@
   {
    "status": "designed",
    "glyph": "○",
-   "sprint": 78,
+   "sprint": 79,
    "version_goal": "v0.6.0",
    "written": "2026-12-11",
    "parked": false,
@@ -1392,8 +1392,8 @@
   {
    "status": "designed",
    "glyph": "○",
-   "sprint": 77,
-   "version_goal": "v0.5.0",
+   "sprint": 78,
+   "version_goal": "v0.6.0",
    "written": "2026-12-11",
    "parked": false,
    "blocked_on": null,
@@ -1416,8 +1416,8 @@
   {
    "status": "designed",
    "glyph": "○",
-   "sprint": 77,
-   "version_goal": "v0.5.0",
+   "sprint": 78,
+   "version_goal": "v0.6.0",
    "written": "2026-12-11",
    "parked": false,
    "blocked_on": null,
@@ -1442,7 +1442,7 @@
   {
    "status": "designed",
    "glyph": "○",
-   "sprint": 78,
+   "sprint": 79,
    "version_goal": "v0.6.0",
    "written": "2026-12-11",
    "parked": false,
@@ -1468,7 +1468,7 @@
   {
    "status": "designed",
    "glyph": "○",
-   "sprint": 78,
+   "sprint": 79,
    "version_goal": "v0.6.0",
    "written": "2026-12-11",
    "parked": false,
