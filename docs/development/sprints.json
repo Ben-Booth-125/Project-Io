@@ -100,7 +100,7 @@
   },
   {
    "id": 66,
-   "theme": "Far space (v0.6.0)",
+   "theme": "Far space (v0.7.0)",
    "state": "open",
    "status_line": "open: every item built except BL-1611 (far-space spectator check), gated on NR-1203; four live clicks owed (NEXT_SESSION.md)",
    "opened_date": "2026-11-10",

@@ -81,7 +81,7 @@ and/or a version goal (v0.1.1 etc.).
 - BL-1593 (SPACE_SPECTATOR_CHECK)
 - BL-1615 (RIVAL_SPACE_GROUNDWORK)
 
-### Sprint 66 — Far space (v0.6.0)
+### Sprint 66 — Far space (v0.7.0)
 *Open · opened 2026-11-10 · Claude (Ben, 2026-11-10: deliver v0.4.0 and v0.5.0 in lanes)*
 
 **Goal.** The whole solar system with the next age's technology: designed space units and fleets, convoys as Haulers, battles, debris, bases that run like the home world, prospecting, and wars across every body. Cuts v0.5.0.
@@ -310,7 +310,7 @@ World-movers (BL-1862, BL-1863, BL-1869, BL-1871, BL-1872) read market_viability
 | 69 | UI restyle: the chrome | CLOSED 2026-12-03. All six items delivered: the style standard, one chrome frame on every shell panel, the card form on every hover card and tooltip, the full tech card and the terraced basin. Live click passed in the Release build; merged onto main and pushed. |
 | 75 | The economy holds (v0.5.0) | CLOSED 2026-12-06 on claude/sprint-75-economy-126487, unmerged and unpushed. Eight items delivered and two re-measured and closed; BL-1648 and BL-1673 left open, unscheduled. market_viability G1/G1t50 re-pinned 83.7/81.9 (Ben, NR-1351). |
 | 65 | Near space (v0.4.0) | gated on NR-1203 (trade wall): every item built except BL-1630 (launch goods supply); spectate shows 0 rival launches (BL-1593, NEXT_SESSION.md) |
-| 66 | Far space (v0.6.0) | open: every item built except BL-1611 (far-space spectator check), gated on NR-1203; four live clicks owed (NEXT_SESSION.md) |
+| 66 | Far space (v0.7.0) | open: every item built except BL-1611 (far-space spectator check), gated on NR-1203; four live clicks owed (NEXT_SESSION.md) |
 | 67 | Launch fix and space calls | open: boost (BL-1637), generated body mass (BL-1638), probe retirement (BL-1639) in lanes; B measured for NR-1203 |
 | 70 | Space you can play | open: designed from Ben's space playtest; four layout and rule calls (NR-1281..1284) gate the UI items; the fix round (BL-1785..1791) runs ahead of it |
 | 73 | Military close (v0.3.0) | open: three items left; cuts v0.3.0 |
