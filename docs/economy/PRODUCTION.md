@@ -750,7 +750,7 @@ that same shelf (Ben, 2026-09-15: the market, not the body, is the unit). A nati
 in two catchments on one body sells into and buys from two markets, and moving goods between them
 is a trade (`TRADE.md`).
 
-**A plant is fed only through its own shelf, at its own shelf's price.** A processor draws an
+**A plant is fed only through its own shelf, at its own shelf's price.** The fair-price ceiling is retired (Ben, 2026-12-11; `MARKETS.md` § Settled: every draw BUYS), so every price passes the check this names. A processor draws an
 input only where its own market's posted price for it is at or under the fair-price ceiling
 (`MARKETS.md`); output standing in another market reaches it only by landing on that shelf. So a
 nation does not start a new processor whose input is already priced over the ceiling on the
@@ -763,8 +763,7 @@ the shelf (`MARKETS.md` § The clearing tick). A glut drives that price to the f
 feels it: that is the signal to make less or ship elsewhere.
 
 **Vertical integration is a location, not a free transfer.** A smelter beside its owner's mine
-buys the ore off the shelf the mine sold it onto, at the posted price, under the fair-price ceiling
-— the same as a rival's smelter would. What the owner gains by placing the two together is the
+buys the ore off the shelf the mine sold it onto, at the posted price — the same as a rival's smelter would. What the owner gains by placing the two together is the
 haul it does not pay, not goods it does not buy.
 
 **Output lands at the clear, not when it is made.** A processor cannot draw a sibling's output from
@@ -869,7 +868,7 @@ it on when the good exists.
 ### What it is
 
 A **generation building** converts fuel into power. Every building that needs power **buys** it, and
-the purchase is its upkeep draw. Ben, 2026-08-31, settling this:
+the purchase is **an input of its recipe** (Ben, 2026-12-11, below). Ben, 2026-08-31, settling this:
 
 > *"I believe we need to distribute power across all industry. This means that it has to be a bought
 > good when it is taken as upkeep. Therefore corporations can buy power from each other, and
@@ -918,6 +917,34 @@ four of five seeds, and the settle then started 11–13 plants on a grid needing
 a profit, which is the point: it gives the plant a reason to exist, and it means
 power supply is induced by price the way every other good's is.
 
+### Power is an input (Ben, 2026-12-11)
+
+**A building that needs power takes it as an input, beside its other inputs.** Ben: *"show power draw
+as an input for the recipe for buildings that require power. We should also treat this as an input
+demand in the market. This clarifies the mechanic."* And: *"Retire the 'unpowered' mechanic and treat
+it like any other input good."*
+
+- **Who draws it.** In the industrial band, every Extraction Site and every Processing Facility whose
+  recipe does not itself make power. A power plant draws none.
+- **How much.** The authored monthly power of the building's type (`economy.lua`, the industrial row
+  of `building_upkeep.goods`) is what it draws running at its default staffing. It draws in
+  proportion to how hard it runs: staffing, labour contention, its workforce target and its share of
+  the month built. A processor's power per batch is that rate over its default batches.
+- **Where it shows.** The building card lists Power among the recipe's input rows, with the month's
+  need. The market counts the draw as **input demand**, beside the processors' other inputs, not as
+  upkeep.
+- **How it fills.** As before: the bid is placed on the building's own market, and the grid fills it
+  from every shelf on the province grid, pro rata when the grid is short (`LOGISTICS.md` § 3a). A
+  building in a province with no grid has no power to buy.
+- **Short of power.** It runs short exactly as it does on any input: the scarcest input, power
+  included, sets the run, under the same two thresholds (`t_full`, `t_idle`). An extraction site,
+  which has no other input, scales its output by its power fill under the same thresholds. There is
+  no separate decay and no "Unpowered" state: a short month costs that month's output, and the next
+  month's fill sets the next.
+
+Power leaves the upkeep basket's live draw. Repair goods (timber, stone) stay upkeep, and their
+shortfall rule is unchanged.
+
 ### Wind (Ben, 2026-11-05)
 
 **A wind turbine is a power building that burns no fuel.** It stands on land and feeds the grid as a
@@ -936,8 +963,8 @@ power is bought rather than self-supplied, **both links of the chain bid on the 
 
     fuel  --(bought by the generator)-->  power  --(bought by every building)-->  consumed
 
-The generator's fuel purchase is an ordinary processing input. The building's power purchase is an
-upkeep bid. Both bid, so neither severs the chain — which is MARKETS.md property 3
+The generator's fuel purchase is an ordinary processing input. The building's power purchase is
+one too (§ Power is an input). Both bid, so neither severs the chain — which is MARKETS.md property 3
 satisfied twice over, and property 4's *derived demand propagates through links that bid* working
 exactly as designed.
 
@@ -982,11 +1009,11 @@ tools, and this is the order to do it in.
 
 ### The shortfall rule, and the lesson it inherits
 
-A building short of power **scales its output down**; it is not idled. This is not a preference, it
-is the BL-641 lesson applied before the fact: an upkeep draw that idles a building kills the buyer that
-would have induced the supply, and the measured result was operating firms collapsing **227 → 19**.
-A building that survives on reduced output keeps bidding for fuel, and the generation that answers it
-gets built.
+A building short of power **runs short as on any input** (§ Power is an input). The BL-641 lesson
+still binds: an idled building that stops bidding kills the buyer that would induce the supply, and
+the measured result was operating firms collapsing **227 → 19**. An input draw keeps that lesson by
+construction: a building short of power still posts its whole want, so the price rises and the
+generation that answers it gets built.
 
 ### Band
 

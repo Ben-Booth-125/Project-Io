@@ -169,7 +169,7 @@ from `rank_trade_routes` (`TRADE.md` § Auto and reserved trade) — the ranking
 asked one destination at a time and kept where this market is the source (an export) or the
 destination (an import). So the buy is the
 source's **posted** price, the haul is `trade_haul_per_unit`'s, a shelf that holds none of the good
-or that the fair-price ceiling refuses produces no row, and a route whose margin does not clear
+produces no row, and a route whose margin does not clear
 `dispatch_margin()` of the source price produces none either: a row is a route the pass itself would
 consider. The order is the pass's own — margin per trade point (per-unit margin × the good's
 capacity). The read is cached against the econ tick, the player's asset count and the seat, because

@@ -663,7 +663,7 @@ where a processor genuinely differs from a mine:
   clause: it runs the recipe the plant already drew for. Measured before the ruling: 121 of the
   314 plants starved at the handoff had been switched in the settle (116 by the strategic chase,
   70 of them onto consumer goods off a shelf households were already emptying; 5 by the rescue).
-  **A new plant buys at its own market's price (BL-1442, post-capacity starvation).** Spare in
+  **A new plant buys at its own market's price (BL-1442, post-capacity starvation).** The fair-price ceiling is retired (Ben, 2026-12-11; `MARKETS.md` § Settled: every draw BUYS), so every price passes the check this names. Spare in
   reach feeds a plant only through its own market's shelf, and a plant buys there only at or under
   the fair-price ceiling (`../economy/MARKETS.md`; `../economy/PRODUCTION.md` § Output and the
   shelf). So for a NEW processor an input is supplied only when, besides the supply clause, the
@@ -702,7 +702,7 @@ not be able to pay.**
 
 An input *r* is **obtainable** at market *C* when any of three holds:
 
-1. **Stock.** *C*'s shelf — only where the fair-price ceiling admits it — covers the run at the
+1. **Stock.** *C*'s shelf covers the run at the
    idle threshold. This is the production tick's own coverage question; a nation holds no
    stock of its own (`../economy/MARKETS.md` § The shelf economy).
 2. **Supply.** The **spare output** of *r* over the producers **within reach** of *C* covers the
@@ -715,9 +715,8 @@ An input *r* is **obtainable** at market *C* when any of three holds:
    (the price band's `ceil_mult` when the ceiling is off): a trade ships because the
    destination is short, and a short market prices up to the ceiling. Equal bases and a cheap haul
    are in reach. This is the one reach rule; chain-feasible placement (BL-1185) calls it too once it
-   merges onto the helper. The fair-price ceiling is not part of reach — it is a separate check, so
-   reach does not collapse to the same market when the ceiling is off: a producer counts only if
-   its unit lands at *C* at a price the ceiling admits. A producer market's spare is its output less the draw of
+   merges onto the helper. The fair-price ceiling is retired (Ben, 2026-12-11); reach bounds a
+   landed unit at the price band's cap instead. A producer market's spare is its output less the draw of
    every standing consumer it can reach, so one producer does not admit every consumer near it.
    In play the output is what the producer **actually made** on the tick being scored — a starved
    mill or an idle mine supplies nothing; without a report (generation) it is the nominal rate. A
@@ -894,7 +893,7 @@ the floor; stage B layers priority buckets and predictive spending over it (§ 2
   nothing listed is a **dead market**, and the build is vetoed too. Only before a market has ever
   cleared is "no bid, nothing listed" no signal, and that yields no penalty (the AI cannot
   forecast against a fact it cannot see). **What counts as a bid (Ben, 2026-10-07, scoping the
-  veto):** the market's demand **plus** the want the fair-price ceiling silenced (the hauler-only
+  veto):** the market's demand **plus** the want the retired fair-price ceiling once silenced (the hauler-only
   register — an aggregate market fact, like demand; without it a mine is vetoed exactly when its
   processors are priced out and need it most), **plus** the off-book **want** on that market — what
   the space programme, network upkeep and procurement **wanted** there, filled or not (Ben,

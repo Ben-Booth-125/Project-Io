@@ -9507,6 +9507,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 rp.has_limiting   = true;
                 rp.limiting_input = r;
             }
+            // PRODUCTION.md § Power is an input: the staged run is the whole story, so the
+            // grid filled it unless power is the input it names.
+            rp.power_fill = (rp.has_limiting && rp.limiting_input == resource_type::power)
+                          ? static_cast<float>(run) : 1.0f;
             return true;
         }
         return false;

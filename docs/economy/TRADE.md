@@ -67,8 +67,8 @@ dense product, as the author sets it; there is no formula behind the number.
 A **trade** is a standing route set by an owner: *move resource R from market A to market B,
 with P trade points*. Each tick it ships up to `P × capacity(R)` units:
 
-1. **It buys** at A's shelf, at A's posted price, as any buyer does — the fair-price ceiling
-   reads it like any other bid (Ben, 2026-10-10; `MARKETS.md`).
+1. **It buys** at A's shelf, at A's posted price, as any buyer does (Ben, 2026-10-10;
+   `MARKETS.md`).
 2. **It pays the haul**, priced by the network from A to B (`LOGISTICS.md` § 1, and § Logistic
    Points: a **road trade**, or a **rail trade** between stations its two markets reach by road),
    and the goods
@@ -124,7 +124,7 @@ and propellant (`LOGISTICS.md`, `SUPPLY.md`). The same reach binds manual and au
   it has left. Deterministic: candidates in a fixed order, ties broken by market and resource id.
 
 **A potential trade is a route this ranking would consider** (Ben, 2026-11-19): a good trade
-carries, a source shelf holding it under the fair-price ceiling, and a margin per unit above the
+carries, a source shelf holding it, and a margin per unit above the
 dispatch margin of the source price, ranked by margin per trade point. Seen from one market it
 has two directions — an **export**, the route leaving it, and an **import**, the route landing on
 it — and both are the same ranking read from either end, not a second model. Listing a potential

@@ -535,6 +535,12 @@ struct price_band_params
     /// would be inert. See docs/economy/MARKETS.md § Settled: a short pool BUYS.
     float reservation_mult = 0.0f;
 
+    /// The unit price of an import, x base_price (MARKETS.md § An empty shelf
+    /// imports). It was the fair-price ceiling's multiple; the ceiling is retired
+    /// (Ben, 2026-12-11) and an import keeps the price it had. 0 falls back to
+    /// `ceil_mult`.
+    float import_mult = 0.0f;
+
     /// BL-1172 — HOW MUCH OF THE SHELF IS SUPPLY, in ticks of demand
     /// (MARKETS.md § Price resolution, Ben 2026-10-03: "the shelf's share of
     /// supply is at most what the market's demand would take off it within k

@@ -2249,7 +2249,7 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
             for (std::size_t r = 0; r < resource_count; ++r)
                 if (got[r] > 0.0f)
                     flows[key.first].expenditure +=
-                        got[r] * import_price(mkit->second, r, band.reservation_mult, band.ceil_mult);
+                        got[r] * import_price(mkit->second, r, band.import_mult, band.ceil_mult);
         }
     }
 

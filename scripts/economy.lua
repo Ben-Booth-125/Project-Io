@@ -2120,7 +2120,13 @@ economy = {
     price_band = {
         floor_mult       = 0.25, -- lowest a price may fall, x base_price
         ceil_mult        = 10.0, -- highest a price may rise, x base_price (derived; see above)
-        reservation_mult = 2.0,  -- BL-654/BL-1172: a goods draw declines to buy above this (a fair price; see above)
+        -- RETIRED (Ben, 2026-12-11): "We already have maximum and minimum prices, if a
+        -- building is not profitable, then it will hire fewer workers. I don't think we
+        -- need a fair price ceiling." 0 is the authored OFF switch: every draw buys at
+        -- the posted price, however dear, between floor_mult and ceil_mult. The notes
+        -- above are the record of why it stood. Imports keep the price it gave them.
+        reservation_mult = 0.0,
+        import_mult      = 2.0,  -- an import's unit price, x base (MARKETS.md § An empty shelf imports)
         -- BL-1172 (Ben, 2026-10-03, MARKETS.md § Price resolution): the shelf
         -- counts as supply only as far as it can sell — min(inventory, k x
         -- demand), k in econ ticks (one tick is a month, BL-1642; the sweeps

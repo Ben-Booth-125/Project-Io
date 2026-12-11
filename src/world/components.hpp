@@ -1843,12 +1843,12 @@ inline bool shelf_imports(const market_component& m, std::size_t r)
         && r != static_cast<std::size_t>(resource_type::platinum_group_metals)
         && r != static_cast<std::size_t>(resource_type::regolith);
 }
-/// The unit price of an import: the fair-price ceiling (`reservation_mult x
-/// base`), or the band's cap when the ceiling is authored off.
-inline float import_price(const market_component& m, std::size_t r, float reservation_mult,
+/// The unit price of an import: `import_mult x base` (the price band's), or the
+/// band's cap where it is authored 0.
+inline float import_price(const market_component& m, std::size_t r, float import_mult,
                           float ceil_mult)
 {
-    return m.base_price[r] * (reservation_mult > 0.0f ? reservation_mult : ceil_mult);
+    return m.base_price[r] * (import_mult > 0.0f ? import_mult : ceil_mult);
 }
 
 

@@ -107,6 +107,10 @@ property the derivation must hold, in consistent units: a few years of upkeep on
 stays under the batch's own hire price. Scale both halves of the vector by one factor when
 retuning, so the equipment-to-wage ratio the roster is anchored on survives.
 
+**The fair-price ceiling is retired (Ben, 2026-12-11; [MARKETS.md](MARKETS.md) § Settled: every
+draw BUYS).** Every draw below, a unit's included, now buys what the shelf holds at the posted
+price, however dear. The two paragraphs that follow are the record of the rule it replaced.
+
 **SETTLED (Ben, 2026-10-03): an army eats what its owner can buy at a fair price.** A unit's
 rations and ordnance are bought at most at their reservation price; above it the unit draws less
 and fights weaker, so a supply shortage weakens an army rather than draining the treasury that
@@ -145,9 +149,9 @@ per the retuning rule above, so the equipment-to-wage anchor holds.
 
 **A draw BUYS before it goes short (Ben, 2026-08-26, BL-654).** Before the shortfall rule
 below fires, the draw bids its need onto the market and pays for what it gets — so
-wanting a good becomes a price signal and somebody has a reason to supply it. It bids only below a
-**reservation ceiling**; above that it declines to buy and goes without, which is where the rule
-below takes over. One rule for every goods draw: this is the same shape building upkeep takes, not
+wanting a good becomes a price signal and somebody has a reason to supply it. It goes short only
+where the shelf is short, which is where the rule below takes over (the reservation ceiling that
+once also turned it away is retired, Ben 2026-12-11). One rule for every goods draw: this is the same shape building upkeep takes, not
 a second one. The market half is [MARKETS.md](MARKETS.md) § Settled: every draw BUYS.
 
 **The shortfall rule is ONE rule with TWO triggers.** A shelf can be empty, and when the
@@ -163,7 +167,7 @@ Deterministic integer arithmetic, no RNG. Because the supply factor feeds
 `unit_strength` and the combat adapter, an unsupplied army is measurably weaker **in the
 resolver**, not merely more expensive.
 
-**The ceiling is checked once, at the posted price, and the draw pays that price.** The ceiling
+**The draw pays the posted price.** The retired ceiling (Ben, 2026-12-11) was read here; its record follows. The ceiling
 is `price_band.reservation_mult` (2.0 — twice what a good is worth at an even market: dear, but a
 price a supplied market reaches, where the 10× cap is the signal of a good nobody makes). Every
 goods draw from a shelf — unit and building upkeep, processor inputs, construction, and a

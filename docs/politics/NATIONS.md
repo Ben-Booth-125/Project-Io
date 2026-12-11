@@ -353,13 +353,12 @@ channel). The same state-purchase shape as the space programme below, with one d
 difference: the claim is **unearmarked**, so rule 3's pro-rata fill applies — upkeep is continuous,
 and half the repair budget meaningfully buys half the materials, where rule 3a's lump exists for
 purchases a fraction of which buys nothing. The materials are bought off a market's shelf at its
-posted price, under the fair-price ceiling, and consumed; the supplier is always a market
+posted price, and consumed; the supplier is always a market
 (`../economy/MARKETS.md` § The shelf economy).
 
 `space_programme`'s consumer is `derive_space_programme_claims` / `settle_space_purchases`
 (`src/world/space_programme.{hpp,cpp}`): the state buys its lump **off a market's shelf** — the
-lowest-id market whose shelf holds the most of the good, at least a whole lump, at a posted price
-the fair-price ceiling admits — pays the posted price as a direct, whole-or-nothing treasury debit,
+lowest-id market whose shelf holds the most of the good, at least a whole lump — pays the posted price as a direct, whole-or-nothing treasury debit,
 and the goods leave the shelf **without landing anywhere** — state demand is terminal. The supplier
 is always a market: no actor holds stock (`../economy/MARKETS.md` § The shelf economy), and
 whoever stocked the shelf was paid when the goods landed. The lump sizes are data

@@ -1183,7 +1183,7 @@
    "design": "Ben, 2026-12-10 playtest (\"I can't see why my units are losing food\"). A stock refills at the lower of its road (Logistic Point) share and its bought share (MILITARY.md § Carried supplies), but only the bought share is shown. WORK: the Food / Ammo / Equipment hovers show the road share beside \"Bought last month\", name the binding half, and give \"empties in N days / starves in M days\" from carried_days_to_death / carried_food_after_days."
   },
   {
-   "status": "designed",
+   "status": "cancelled",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1203,7 +1203,68 @@
     "docs/ui/SELECTION.md"
    ],
    "title": "The building card says when a building is unpowered and what it costs it",
-   "design": "Ben, 2026-12-10 (sprint 77 playtest form): power keeps its rule (an unmet upkeep draw decays output 1.7% a month to a 50% floor; PRODUCTION.md § Power). The building card names it: \"Unpowered: output N%\" when power is short in its upkeep draw, the hover giving the decay and floor."
+   "design": "Ben, 2026-12-10 (sprint 77 playtest form): power keeps its rule (an unmet upkeep draw decays output 1.7% a month to a 50% floor; PRODUCTION.md § Power). The building card names it: \"Unpowered: output N%\" when power is short in its upkeep draw, the hover giving the decay and floor. SUPERSEDED (Ben, 2026-12-11): the Unpowered mechanic is retired; power is a recipe input (BL-1874 (power as an input)), and the card's Power input row replaces the line."
+  },
+  {
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (sprint 77 live clicks, 2026-12-11); filed by Claude",
+   "category": "Economy",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/economy/PRODUCTION.md",
+   "id": "BL-1874",
+   "short_name": "POWER_AS_INPUT",
+   "difficulty": 3,
+   "title": "Power is a recipe input: on the card, in market demand, short like any input; kits carry their plant",
+   "files": [
+    "src/world/economy_system.cpp",
+    "src/world/economy_system.hpp",
+    "src/world/opening_kit.cpp",
+    "src/ui/building_state.cpp",
+    "src/ui/selection_panel.cpp",
+    "docs/economy/PRODUCTION.md",
+    "docs/generation/CORPORATION_GENERATION.md"
+   ],
+   "design": "Ben, 2026-12-11 (sprint 77 live click 5): \"show power draw as an input for the recipe for buildings that require power ... treat this as an input demand in the market\"; \"Retire the 'unpowered' mechanic and treat it like any other input good. Also opening kits should include power plants.\" Design: PRODUCTION.md § Power is an input; CORPORATION_GENERATION.md § A major's opening kit (the kit carries its power plant). Measure with market_viability before and after."
+  },
+  {
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (2026-12-11); filed by Claude",
+   "category": "Economy",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/economy/MARKETS.md",
+   "id": "BL-1875",
+   "short_name": "NO_FAIR_PRICE_CEILING",
+   "difficulty": 2,
+   "title": "Retire the fair-price ceiling: every draw buys at the posted price; imports keep their own 2x multiplier",
+   "files": [
+    "scripts/economy.lua",
+    "src/world/components.hpp",
+    "src/world/recipe_registry.hpp",
+    "src/world/recipe_registry.cpp",
+    "src/world/building_profit.cpp",
+    "src/world/input_reach.cpp",
+    "src/world/market_clearing.cpp",
+    "src/world/economy_system.cpp",
+    "src/ui/selection_panel.cpp",
+    "src/core/verify_api.cpp",
+    "docs/economy/MARKETS.md",
+    "docs/economy/FINANCE.md"
+   ],
+   "design": "Ben, 2026-12-11: \"We already have maximum and minimum prices, if a building is not profitable, then it will hire fewer workers. I don't think we need a fair price ceiling.\" Design: MARKETS.md § Settled (no fair-price ceiling); reservation_mult = 0 is the off switch; import_mult = 2.0 keeps the import price where the ceiling used to put it. Measured with market_viability quick: pooled PASS (G1 90.4, G1t50 84.1, G1b 2.9, G2 163.2, G3 99.8); the inward shard (seeds 28, 12) still fails G1b 6.8 and G1t50 74.5, starved on grid power."
   },
   {
    "status": "designed",
