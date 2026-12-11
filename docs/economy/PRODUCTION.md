@@ -1671,9 +1671,11 @@ building makes its product, a level changes how much of it the building is.
 * **What a level does.** Output, labour demand and upkeep each scale × *L*, exactly as *L*
   buildings would. An extraction site of level *L* draws its reserve × *L*, so a level cannot dodge
   depletion any more than a stack can.
-* **What it costs.** Level *L* → *L* + 1 costs the building's own build cost and takes its own
-  build time (§ What a building costs and earns, § Construction is measured in days). There is no
-  premium: a level costs what a building costs, and what it saves is the room (Ben, 2026-12-11).
+* **What it costs, and higher levels cost more (Ben, 2026-12-11).** Level *L* → *L* + 1 costs the
+  building's own build cost × (1 + 0.5 × *L*): the second level 1.5×, the third 2×, the fourth
+  2.5×. It takes the building's own build time (§ What a building costs and earns, § Construction
+  is measured in days). The rising premium is the price of room saved: a level beats a second
+  building only where room is scarce.
 * **It builds as a construction.** A level is queued as a construction on the building's tile and
   counts as that tile's one site under construction (§ One site under construction per tile). The
   building keeps running at its current level while the next one builds.

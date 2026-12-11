@@ -2705,3 +2705,14 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   player's or another nation's market; a major's capital market, which is never closed; a
   sequence of closings planned ahead. Pure, seeded, deterministic, replayable, legal verbs only,
   never a planner.
+  **Rival nations mechanise their extraction and level their buildings — granted (Ben, 2026-12-11;
+  NR-1373, option A; BL-1867, extraction methods; BL-1858, building levels;
+  `../economy/PRODUCTION.md` § Extraction methods, § Building levels).** Two new subjects: a method
+  step on an extraction stack, where `dial_recipe` stepped only processing stacks, and a building
+  level, a verb no rival had. Raised with the two designs and granted: *"Grant both, option A."* A
+  rival nation's `dial_recipe` may propose a legal method step on its own extraction stacks, priced
+  as it prices a processing step. Its scorer may queue one level on a building of its own, through
+  the verb the player's card press uses, where the level's priced gain beats a new building's, within
+  its research cap and paid from its treasury. **Not admitted:** stepping or levelling the player's
+  nation's buildings, spectated or seated; another nation's buildings; a sequence of levels planned
+  ahead. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.

@@ -3679,7 +3679,7 @@
    "title": "May rival nations pick extraction methods and level their buildings?",
    "raised": "2026-12-11",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "Sketches for BL-1867 (engines and extraction methods) and BL-1858 (building levels), 2026-12-11",
    "what": "Both designs add a choice the player makes over their own buildings: an extraction method step (Hand to Tooled or Mechanised) and a building level. The nation scorer's grant (AI_OPPONENT.md section 11) covers building, a processing method step (dial_recipe) and its budget. An extraction method step is close to dial_recipe; a level is a new verb on the nation's own economy.",
    "why_it_matters": "The standing rules say a new widening is raised, never assumed. Without a grant, rivals never mechanise or level, and the player alone gets the density lever.",
@@ -3688,7 +3688,9 @@
     "B) Grant the method step only (it is dial_recipe on a new stack kind); levels stay the player's for now",
     "C) Grant neither yet; revisit once the player's side is playtested"
    ],
-   "recommendation": "A: both are legal verbs priced like the ones the scorer already weighs, and a rival that cannot use them falls behind for a reason the player cannot see."
+   "recommendation": "A: both are legal verbs priced like the ones the scorer already weighs, and a rival that cannot use them falls behind for a reason the player cannot see.",
+   "resolved": "2026-12-11",
+   "resolution": "Ben: \"Grant both, option A.\" Written into AI_OPPONENT.md section 11."
   }
  ]
 }

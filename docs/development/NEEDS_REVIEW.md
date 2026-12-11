@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*220 entries — 97 open, 123 resolved.*
+*220 entries — 96 open, 124 resolved.*
 
 ---
 
@@ -1102,19 +1102,6 @@ ROADS (BL-1862 roads all six sides): read narrowly - a road crosses any of six s
 **Why it matters.** Each is visible in play or in a gate, and each was small enough to take as a default inside a ruling you gave on 2026-12-10.
 
 > **Recommendation:** Keep all; the one most worth a second look is the ROADS reading, since the wide reading would move every off-road path.
-
-### NR-1373 — May rival nations pick extraction methods and level their buildings?
-*question · raised 2026-12-11 · from Sketches for BL-1867 (engines and extraction methods) and BL-1858 (building levels), 2026-12-11*
-
-Both designs add a choice the player makes over their own buildings: an extraction method step (Hand to Tooled or Mechanised) and a building level. The nation scorer's grant (AI_OPPONENT.md section 11) covers building, a processing method step (dial_recipe) and its budget. An extraction method step is close to dial_recipe; a level is a new verb on the nation's own economy.
-
-**Why it matters.** The standing rules say a new widening is raised, never assumed. Without a grant, rivals never mechanise or level, and the player alone gets the density lever.
-
-- A) Grant both: dial_recipe extends to extraction stacks, and the scorer may queue a level where its priced gain beats a new building's (pure, seeded, legal verbs)
-- B) Grant the method step only (it is dial_recipe on a new stack kind); levels stay the player's for now
-- C) Grant neither yet; revisit once the player's side is playtested
-
-> **Recommendation:** A: both are legal verbs priced like the ones the scorer already weighs, and a rival that cannot use them falls behind for a reason the player cannot see.
 
 ---
 
@@ -2708,4 +2695,19 @@ military.md names the doors but not the hull they open on. A Launchpad's card an
 > **RESOLVED.** Ben, 2026-12-06 (live click): neither door is wanted - the pad card and the Shipyard station carry no design press; the canvas opens from the Design Space rows only. Both doors removed.
 
 *Files: `src/ui/space_design_canvas.cpp`, `src/ui/selection_panel.cpp`, `src/ui/space_ledger.cpp`*
+
+### NR-1373 — May rival nations pick extraction methods and level their buildings?
+*question · raised 2026-12-11 · from Sketches for BL-1867 (engines and extraction methods) and BL-1858 (building levels), 2026-12-11*
+
+Both designs add a choice the player makes over their own buildings: an extraction method step (Hand to Tooled or Mechanised) and a building level. The nation scorer's grant (AI_OPPONENT.md section 11) covers building, a processing method step (dial_recipe) and its budget. An extraction method step is close to dial_recipe; a level is a new verb on the nation's own economy.
+
+**Why it matters.** The standing rules say a new widening is raised, never assumed. Without a grant, rivals never mechanise or level, and the player alone gets the density lever.
+
+- A) Grant both: dial_recipe extends to extraction stacks, and the scorer may queue a level where its priced gain beats a new building's (pure, seeded, legal verbs)
+- B) Grant the method step only (it is dial_recipe on a new stack kind); levels stay the player's for now
+- C) Grant neither yet; revisit once the player's side is playtested
+
+> **Recommendation:** A: both are legal verbs priced like the ones the scorer already weighs, and a rival that cannot use them falls behind for a reason the player cannot see.
+
+> **RESOLVED.** Ben: "Grant both, option A." Written into AI_OPPONENT.md section 11.
 
