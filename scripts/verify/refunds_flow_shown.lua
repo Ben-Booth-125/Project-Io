@@ -18,17 +18,13 @@
 verify.window(1920, 1080)
 verify.econ_step(24) -- background firms start building (6 was enough before sprint 50 made firms build only what runs)
 
-verify.show_seat_screen(true)
-verify.frames(3)
-local _, n = verify.seat_state()
+-- BL-1876: the seat screen is retired; the seat seam is take_seat, as --seat takes it.
+local n = verify.seat_rank()
 
 local card = nil
 for row = 0, n - 1 do
-    verify.show_seat_screen(true)
-    verify.frames(2)
-    verify.seat_brief(row)
-    verify.frames(1)
-    local r = verify.seat_confirm()
+    local nation = verify.seat_candidate(row)
+    local r = verify.take_seat(nation)
     verify.frames(2)
     if r == "applied" then
         verify.econ_step(1) -- the next return books the refund

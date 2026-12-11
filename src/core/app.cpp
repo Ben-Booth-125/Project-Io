@@ -479,10 +479,11 @@ void app::join_workers(bool on_screen)
 int app::run(autostart_mode autostart)
 {
     const bool windowed_autostart = (autostart != autostart_mode::none);
-    // BL-1076: only a person at the plain interactive path is asked which
-    // corporation they are; the windowed autostart walks the wizard for
-    // nobody, so its tail draws (and says so).
-    m_player_picks_seat = !windowed_autostart;
+    // BL-1876 (STARTUP.md § The seat): the plain interactive path draws the
+    // seat with a fresh draw seed, early, and previews it while the world
+    // finishes; the windowed autostart walks the wizard for nobody and keeps
+    // the world-seed draw after the settle (unless `--draw-seed` pins one).
+    m_seat_draw_early = !windowed_autostart;
     // The play log (core/play_log.hpp): on for a seated session unless the
     // environment says IO_PLAY_LOG=0.
     {
@@ -1038,7 +1039,16 @@ void app::launch_cold_build()
     const bool want_ground_roads = m_ground_prebake_on && !m_ground_bake_all;
     m_ground_prebake_cold = false;
     m_cold_slot = want_ground_roads ? slot : nullptr;
-    m_worldgen_future = std::async(std::launch::async, [this, slot, want_ground_roads] {
+    // BL-1876 (STARTUP.md § The seat): the seat draw, taken on the worker the
+    // moment the majors are fixed (finish_campaign_world's before-settle hook),
+    // so the loading screen previews the drawn nation while the settle runs.
+    // Empty on the paths that keep the world-seed draw after the settle.
+    m_seat_preview.reset();
+    m_preview_slot = slot;
+    finish_before_settle_hook seat_hook =
+        seat_draw_hook(slot.get(), static_cast<std::int32_t>(m_worldgen_params.epoch_year));
+    m_worldgen_future = std::async(std::launch::async, [this, slot, want_ground_roads,
+                                                        seat_hook = std::move(seat_hook)] {
         // m_works is loaded once at startup and never mutated after, so handing
         // the worker a pointer to it shares nothing mutable (BL-321).
         slot->w = make_hard_coded_world(m_worldgen_params, &slot->report,
@@ -1070,7 +1080,7 @@ void app::launch_cold_build()
         // § Handoff): an adopted world and a cold build open on one state hash.
         slot->finish = finish_campaign_world(slot->w, slot->report, slot->registry,
                                              m_worldgen_params, m_worldgen_cfg,
-                                             &m_worldgen_progress);
+                                             &m_worldgen_progress, seat_hook);
         slot->ready  = true;
         return slot;
     });
@@ -1187,6 +1197,13 @@ void app::poll_worldgen()
     // been baking since the roads were laid (BL-1677), and the same landing
     // re-bakes only what the search and the settle moved; if no snapshot was
     // taken it starts now. Either way the rest bakes behind the seat canvas.
+    // BL-1876: the drawn nation the worker published before the settle, if any.
+    std::shared_ptr<const ui::seat_preview> drawn;
+    {
+        std::lock_guard lk(built->preview_mx);
+        drawn = built->preview;
+    }
+    if (drawn) m_seat_preview = drawn;
     built.reset();
     const bool prebaked = ((adopted && m_ground_prebake_wizard) || (!adopted && m_ground_prebake_cold))
                        && m_ground.resnapshot(m_world, /*assume_surveyed=*/false);
@@ -1202,17 +1219,19 @@ void app::poll_worldgen()
     // the worker stamped 0..11 (`run_settle`); the first live quarter is 12.
     m_econ_steps = static_cast<uint64_t>(k_campaign_settle_ticks);
 
-    // BL-630: the settle is over, so the trailing figures the seat card shows
-    // exist (the floor itself reads phase 6's static score — BL-1020). Seat
-    // BEFORE finish_new_game, which is what flips to `in_game` — the first
-    // drawn frame must already have a player.
-    //
-    // BL-1076: THE PLAYER PICKS. Three routes, in precedence order:
-    //   1. `--seat <id>` — a pick made at launch (an agent's route);
-    //   2. the interactive path — open the selection canvas, whose
-    //      Confirm calls finish_new_game itself;
-    //   3. no player to ask (--autostart*, windowed autostart) — the
-    //      weighted draw, said out loud.
+    // BL-1876 (STARTUP.md § The seat): THE SEAT IS DRAWN AT RANDOM. The settle
+    // is over, so the seat can be taken (BEFORE finish_new_game, which is what
+    // flips to `in_game` — the first drawn frame must already have a player).
+    // Routes, in precedence order:
+    //   1. `--seat <id>` — a seat named at launch (an agent's route);
+    //   2. `--spectate` on the interactive path — nobody is seated;
+    //   3. the early draw (the interactive path, or `--draw-seed`): the nation
+    //      the worker drew before the settle and previewed, taken through
+    //      take_seat; if no preview was published (or it no longer names a
+    //      major) the same draw seed draws again here, said out loud;
+    //   4. the autostart paths: the world-seed draw after the settle, exactly
+    //      as it always was (seat_player), so no pinned seat moves.
+    // The retired nation selection screen opens on no path.
     if (m_seat_pick_arg >= 0)
     {
         m_seat_result = rank_spawn_candidates(m_world, m_landscape_winner_score);
@@ -1220,6 +1239,8 @@ void app::poll_worldgen()
             take_seat_pick(static_cast<entity_id>(m_seat_pick_arg));
         if (r == corp_command_result::applied)
         {
+            m_seat_draw_kind = seat_draw_pinned;
+            m_seat_draw_seed = 0;
             finish_new_game();
             return;
         }
@@ -1229,19 +1250,72 @@ void app::poll_worldgen()
                         ? "rejected_no_corp: the major's champion is gone"
                         : "rejected_invalid: not a major nation of this world");
         std::fflush(stdout);
-        if (!m_player_picks_seat)
+        if (!m_seat_draw_early)
         {
             // Headless: a pick that was refused is a failed run, never
             // a silent fall-back to the draw (the AI-facing-seam rule).
             m_seat_pick_failed = true;
             return;
         }
-        open_seat_screen(); // a person is here: let them choose
+        // A person is here and no screen to send them to: the draw seats them,
+        // and the refusal above is the log's record of why.
+        std::printf("[seat] the interactive path falls back to the draw\n");
+        std::fflush(stdout);
+    }
+    if (m_seat_draw_early && m_ui.spectating && !m_draw_seed_pinned)
+    {
+        // --spectate on the interactive path: the session opens with nobody
+        // seated (AI_OPPONENT.md § 10i); no take_seat is issued, and
+        // world::player_entity is a viewpoint anchor only.
+        m_seat_draw_kind = seat_draw_spectated;
+        m_seat_draw_seed = 0;
+        std::printf("[seat] spectating: the world opens with nobody seated (player_entity %lld "
+                    "kept as the viewpoint anchor only)\n",
+                    static_cast<long long>(m_world.player_entity));
+        std::fflush(stdout);
+        frame_launch_view();
+        finish_new_game();
         return;
     }
-    if (m_player_picks_seat)
+    if (m_seat_draw_early || m_draw_seed_pinned)
     {
-        open_seat_screen();
+        m_seat_result = rank_spawn_candidates(m_world, m_landscape_winner_score);
+        const std::uint32_t ds = drawn ? drawn->draw_seed : session_draw_seed();
+        entity_id nation       = drawn ? drawn->nation : null_entity;
+        m_seat_draw_seed       = ds;
+        m_seat_draw_kind       = seat_draw_session;
+        corp_command_result r  = corp_command_result::rejected_invalid;
+        if (nation != null_entity)
+        {
+            m_seat_drawn_because = "the session's draw seed, before the settle (previewed)";
+            r = take_seat_pick(nation);
+        }
+        if (r != corp_command_result::applied)
+        {
+            // No preview landed (no hook ran), or the nation it drew is no
+            // longer a major after the settle: the same draw seed draws again
+            // over the settled ranking. Said out loud, never patched.
+            const entity_id late = draw_spawn_seat(m_seat_result, ds);
+            std::printf("[seat] %s: drawing again after the settle with draw seed %u -> %u\n",
+                        nation == null_entity ? "no preview was drawn"
+                                              : "the previewed nation is not a major now",
+                        ds, static_cast<unsigned>(late));
+            std::fflush(stdout);
+            m_seat_draw_kind     = seat_draw_session_late;
+            m_seat_drawn_because = "the session's draw seed, after the settle";
+            r = take_seat_pick(late);
+        }
+        m_seat_drawn_because = nullptr;
+        if (m_seat_preview && m_seat_preview->nation == m_world.player_entity)
+            m_seat_preview = ui::settle_seat_preview(*m_seat_preview, m_world, m_registry,
+                                                     m_last_econ_report);
+        else
+            m_seat_preview.reset(); // the preview named a nation that was not seated
+        // Nothing could be seated at all (a world with no major): play opens on
+        // whatever the generator flagged, said out loud by finish_seat's lines.
+        if (r != corp_command_result::applied)
+            finish_seat(/*picked=*/false);
+        finish_new_game();
         return;
     }
     m_seat_drawn_because = "no player to ask (autostart)";
@@ -1252,6 +1326,10 @@ void app::poll_worldgen()
 void app::draw_building_screen()
 {
     poll_worldgen();
+    if (m_screen != app_screen::building)
+        return; // the landing took the seat and moved on this frame
+    poll_seat_preview(); // BL-1876: the drawn nation, once the worker has drawn it
+    float preview_top = 0.0f;
 
     // THE TOP BAND (STARTUP.md § Main menu; Ben, 2026-10-08): the window hangs
     // from the top edge, horizontally centred, and its title is padded down so
@@ -1321,9 +1399,16 @@ void app::draw_building_screen()
             ImGui::PopStyleColor();
         }
 
-        draw_building_carve();
+        // BL-1876 (STARTUP.md § The seat): once the seat is drawn, the drawn
+        // nation's preview takes the carve's place below the bars -- its map is
+        // the same home body, with its own territory lit.
+        if (!m_seat_preview)
+            draw_building_carve();
+        preview_top = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
     }
     ImGui::End();
+    if (m_seat_preview)
+        draw_seat_preview_window(preview_top + ui::px(8.0f));
 }
 
 /// BL-1246 (STARTUP.md § Handoff): start the home body's ground master on the
@@ -1453,6 +1538,7 @@ void app::draw_painting_screen()
     m_ground.master_progress(m_world.home_body, ready, total);
     m_paint_wait.weight_total.store(std::max(total, 1), std::memory_order_relaxed);
     m_paint_wait.weight_done.store(ready, std::memory_order_relaxed);
+    float paint_top = 0.0f;
 
     // THE TOP BAND (STARTUP.md § Main menu), as the building screen hangs its bar.
     const ImVec2 disp = ImGui::GetIO().DisplaySize;
@@ -1475,8 +1561,13 @@ void app::draw_painting_screen()
         ImGui::Dummy(ui::px(420.0f, 10.0f));
         ui::draw_generation_wait(m_paint_wait, ui::px(420.0f), "Loading textures",
                                  m_golden_dir.empty());
+        paint_top = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
     }
     ImGui::End();
+    // BL-1876: the drawn nation stays shown through the texture bake, its settle
+    // figures filled in (a loaded save has no preview: nothing was drawn).
+    if (m_seat_preview && !m_loading_save)
+        draw_seat_preview_window(paint_top + ui::px(8.0f));
 
     if (total == 0 || m_ground.master_current(m_world.home_body))
     {
@@ -1762,25 +1853,78 @@ void app::frame_launch_view()
 void app::seat_player()
 {
     // BL-1020: the floor and the rank read phase 6's static score of the winner,
-    // kept from start_new_game_prelude's search.
+    // kept from start_new_game_prelude's search. BL-1876: the autostart paths'
+    // draw, unchanged -- its draw seed IS the world seed, after the settle.
     m_seat_result = seat_player_corporation(m_world, m_active_world_params.seed,
                                             m_landscape_winner_score);
+    m_seat_draw_seed = m_active_world_params.seed;
+    m_seat_draw_kind = seat_draw_world_seed;
     finish_seat(/*picked=*/false);
 }
 
-void app::open_seat_screen()
+std::uint32_t app::session_draw_seed()
 {
-    // BL-1076: rank, seat nobody, and hand the choice to the player. The
-    // ranking is the draw's own (rank_spawn_candidates), so the order the
-    // canvas offers is the order the shortlist has always been walked in.
-    m_seat_result = rank_spawn_candidates(m_world, m_landscape_winner_score);
-    m_seat_ui     = seat_screen_state{};
-    m_screen      = app_screen::choosing_seat;
-    std::printf("[seat] the nation selection screen: %d majors (%d ranked, %d above the floor)%s\n",
-                static_cast<int>(seat_majors().size()),
-                m_seat_result.major_count, m_seat_result.shortlist_size,
-                m_seat_result.floor_unmet ? " (FLOOR UNMET: every firm is marked)" : "");
-    std::fflush(stdout);
+    // BL-1876 (STARTUP.md § The seat): "The draw is seeded by a draw seed the
+    // session rolls at Begin and records, so it is reproducible and the world
+    // seed alone does not reveal the seat." Rolled HERE, in src/core: the one
+    // non-deterministic read in the seat, and it is an input (recorded in the
+    // save), never a value src/world computes. `--draw-seed` pins it.
+    if (m_draw_seed_pinned)
+        return m_draw_seed_arg;
+    if (!m_session_draw_seed_rolled)
+    {
+        std::random_device rd;
+        m_session_draw_seed        = static_cast<std::uint32_t>(rd());
+        m_session_draw_seed_rolled = true;
+        std::printf("[seat] the session's draw seed is rolled: %u (pin it with --draw-seed %u)\n",
+                    m_session_draw_seed, m_session_draw_seed);
+        std::fflush(stdout);
+    }
+    return m_session_draw_seed;
+}
+
+void app::reset_session_draw_seed()
+{
+    m_session_draw_seed_rolled = false;
+    m_session_draw_seed        = 0;
+}
+
+finish_before_settle_hook app::seat_draw_hook(wizard_world_cache* slot, std::int32_t epoch_year)
+{
+    // Only the paths that draw early; a `--seat` names the seat instead, and an
+    // interactive `--spectate` seats nobody.
+    const bool early = (m_seat_draw_early && !(m_ui.spectating && !m_draw_seed_pinned))
+                    || m_draw_seed_pinned;
+    if (!early || m_seat_pick_arg >= 0 || slot == nullptr)
+        return {};
+    const std::uint32_t ds = session_draw_seed();
+    // THE WORKER HALF (seat_preview.hpp § The thread boundary): called on the
+    // worker that owns the world, synchronously inside the finish, so the read
+    // races nothing. It copies plain data out and publishes it under the slot's
+    // mutex; the main thread never reads the world through it.
+    return [slot, ds, epoch_year](const world& w, const generation_report& rep,
+                                  const finish_campaign_result& fin) {
+        std::shared_ptr<const ui::seat_preview> p =
+            ui::build_seat_preview(w, rep, fin.search.winner_score, ds, epoch_year);
+        std::printf("[seat] drawn %u (%s) by draw seed %u before the settle: %d majors ranked, "
+                    "%d above the floor; the preview is published\n",
+                    static_cast<unsigned>(p->nation), p->name.c_str(), ds,
+                    p->ranking.major_count, p->ranking.shortlist_size);
+        std::fflush(stdout);
+        std::lock_guard lk(slot->preview_mx);
+        slot->preview = std::move(p);
+    };
+}
+
+void app::poll_seat_preview()
+{
+    const std::shared_ptr<wizard_world_cache> slot = m_preview_slot.lock();
+    if (!slot)
+        return;
+    std::lock_guard lk(slot->preview_mx);
+    if (slot->preview && slot->preview != m_seat_preview
+        && !(m_seat_preview && m_seat_preview->settled && m_seat_preview->nation == slot->preview->nation))
+        m_seat_preview = slot->preview;
 }
 
 std::vector<app::seat_major> app::seat_majors() const
@@ -1890,17 +2034,21 @@ void app::finish_seat(bool picked)
     const bool seated_major = is_major_nation(m_world, m_world.player_entity);
     // BL-1076: say HOW the seat was taken. A pick names its nation id so a log
     // reader can re-issue it (`--seat <id>`); a draw names why nobody was asked.
-    // The ranking the canvas offers, in its order, so a log reader (and
+    // The ranking the draw walks, in its order, so a log reader (and
     // tools/verify/seat_pick_check.js) can name another nation to pick.
     for (const spawn_seat_candidate& c : m_seat_result.candidates)
         std::printf("[seat] ranked %u landscape %.4f%s\n", static_cast<unsigned>(c.nation),
                     c.landscape, c.shortlisted ? "" : "  (below the floor)");
-    // BL-1281: the MAJORS the selection screen offers -- the ids `--seat
+    // BL-1281: the MAJORS a seat may take -- the ids `--seat
     // <nation-id>` takes. BL-1407: the "champion" a pick seats is the nation.
     for (const seat_major& m : seat_majors())
         std::printf("[seat] major %u champion %u\n", static_cast<unsigned>(m.nation),
                     static_cast<unsigned>(m.champion));
-    if (picked)
+    if (picked && m_seat_drawn_because != nullptr)
+        std::printf("[seat] drawn %u by draw seed %u (take_seat, nation %u) — %s\n",
+                    static_cast<unsigned>(m_seat_result.seated), m_seat_draw_seed,
+                    static_cast<unsigned>(m_seat_picked_nation), m_seat_drawn_because);
+    else if (picked)
         std::printf("[seat] picked %u (take_seat, nation %u)\n",
                     static_cast<unsigned>(m_seat_result.seated),
                     static_cast<unsigned>(m_seat_picked_nation));
@@ -2642,6 +2790,8 @@ bool app::save_game_to(const std::string& path)
     env.selected_entity   = m_ui.selected_entity;
     env.selected_province = m_ui.selected_province;
     env.pins              = m_ui.pinned.pins; // save_game_version 28 (BL-1603)
+    env.seat_draw_seed    = m_seat_draw_seed; // save_game_version 31 (BL-1876)
+    env.seat_draw_kind    = m_seat_draw_kind;
     env.solar_zoom        = m_ui.solar_zoom;
     env.solar_pan_x       = m_ui.solar_pan_x;
     env.solar_pan_y       = m_ui.solar_pan_y;
@@ -2777,6 +2927,9 @@ bool app::load_game_from(const std::string& path, std::string* why_out)
     m_ui.selected_province = env.selected_province;
     m_ui.pinned            = pinned_items_state{};
     m_ui.pinned.pins       = env.pins; // save_game_version 28 (BL-1603); stale ids drop at draw
+    m_seat_draw_seed       = env.seat_draw_seed; // save_game_version 31 (BL-1876); 0 / none before
+    m_seat_draw_kind       = env.seat_draw_kind;
+    m_seat_preview.reset(); // a loaded campaign draws nothing
     m_ui.solar_zoom        = env.solar_zoom;
     m_ui.solar_pan_x       = env.solar_pan_x;
     m_ui.solar_pan_y       = env.solar_pan_y;
@@ -2965,8 +3118,6 @@ void app::render()
             draw_building_screen();
         else if (m_screen == app_screen::painting_ground)
             draw_painting_screen(); // BL-1246: entering play waits for the home master
-        else if (m_screen == app_screen::choosing_seat)
-            draw_seat_screen(); // BL-1076: the corporation selection canvas
         else if (m_screen == app_screen::generating)
             draw_generation_screen();
         else

@@ -1830,35 +1830,22 @@
    ]
   },
   {
-   "id": "UI-124",
-   "name": "Nation selection screen (Begin, before play)",
+   "id": "UI-156",
+   "name": "Drawn nation preview (the loading bar, the texture bake, round 6's tail)",
    "kind": "view",
-   "source": [
-    "docs/ui/STARTUP.md § The seat"
-   ],
-   "summary": "The pre-play screen that answers which nation am I: a list of the MAJOR nations only (name, marked where the viability floor marked it, and treasury - BL-1406: the Champion and Industry columns and the card's champion section retired with the champion) beside a map of the home body lighting the shown nation's territory, and the nation card below the map. A press opens the nation's briefing; Confirm issues take_seat naming the major (which still seats its champion under the hood until BL-1407); Back changes nothing. Shaped for up to six humans, seats one.",
-   "interesting_question": "The card shows neighbours' readings as derived sentiment because no nation-to-nation stance table exists before play - is the derived Trust a faithful enough stand-in for the \"stances and grudges\" the design names?",
-   "resolution": "Open: the derived reading is what the world carries at the seat; a declared nation stance would be new state, which the screen may not add.",
-   "checks": [
-    "nation_select",
-    "seat_pick",
-    "quick_start"
-   ]
-  },
-  {
-   "id": "UI-125",
-   "name": "Nation card (seven parts)",
-   "kind": "sub-element",
-   "parent": "UI-124",
+   "parent": null,
    "source": [
     "docs/ui/STARTUP.md § The seat",
-    "docs/generation/GENERATION_STRATEGY.md § History patterns"
+    "src/ui/seat_preview.cpp",
+    "src/ui/seat_preview.hpp"
    ],
-   "summary": "Two columns under the map. Left: territory (tile count, lit on the map), population and GDP (last cleared quarter, per head), treasury and budget weights, richest deposits, and land-border neighbours with their reading both ways and any grudge. Right: the champion (the firm card unchanged in content) and the history - the nation's pattern tags, its fold line, a timeline of up to eight key events of its lineage, and a toggle link that opens the History ledger's Ages view filtered to the nation.",
-   "interesting_question": "A timeline capped at eight rows keeps foundings, secessions, charters and the revolution first and lets conquests fill the rest - does an old, warlike lineage lose the conquests that made it?",
-   "resolution": "Accepted as drafted; the full record is one press away in the filtered History ledger.",
+   "summary": "The seat is drawn at random (Ben, 2026-12-11: always random, the pick screen retired), and the drawn nation is shown while generation's final steps load: its name and character, its territory lit on a map of the home body with its capital marked, its one origin sentence, its tile count and population, and its land-border neighbours (major or minor, and any grudge). Treasury and GDP fill in once the settle lands. A framed panel below the loading bar on the building screen and the Loading textures step, and in the lower-right corner of round 6 once its worker has drawn. Reading only: no reroll, no Confirm, no press. It replaces the retired nation selection screen (UI-124) and its seven-part nation card (UI-125).",
+   "interesting_question": "The draw is taken before the settle (so it can be shown while the settle runs) but seated after it - can the settle unmake the major it drew?",
+   "resolution": "Majors are final once the reconciliation runs, before the hook; the landing still validates the drawn nation through take_seat and, if it is somehow refused, draws again over the settled ranking with the same draw seed and says so in the log (app::poll_worldgen, BL-1876).",
    "checks": [
-    "nation_select"
+    "seat_preview",
+    "quick_start",
+    "seat_pick"
    ]
   },
   {

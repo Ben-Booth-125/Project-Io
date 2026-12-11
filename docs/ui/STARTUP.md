@@ -21,9 +21,12 @@ the opening view the flow hands over to.
 `app_screen` (`app.hpp`) has five states; `run()` opens on **`menu`**:
 
 ```
-menu  →  generating  →  building  →  choosing_seat  →  in_game
-(main menu)  (New World wizard)  (the cold build, or the wait on round 6)  (the seat canvas)  (play)
+menu  →  generating  →  building  →  painting_ground  →  in_game
+(main menu)  (New World wizard)  (the cold build, or the wait on round 6)  (the texture bake)  (play)
 ```
+
+There is no seat screen between them: the seat is drawn, and the drawn nation is previewed on
+`building` and `painting_ground` (§ The seat).
 
 `building` is the loading screen of the **cold path** — menu → Begin with no wizard behind it,
 or `--autostart` — where the world is carved (CORPORATION_GENERATION.md § Corporate seeding is
@@ -84,8 +87,8 @@ settings hub. **It offers Load (Ben, 2026-11-05)**, because Exit to Menu must no
   title *Loading the save*, then enters play. The save's clock and series stand as they were: the
   wait is not a new game's start and lands no game days.
 - **Quick Start (Ben, 2026-10-08)** — generates the world straight through with no wizard rounds
-  drawn but the setup round, which it opens alone (§ Rounds): the cold build behind one loading bar, then the **seat
-  screen**, so the player still chooses the nation. It is the same world the wizard builds
+  drawn but the setup round, which it opens alone (§ Rounds): the cold build behind one loading bar, then play on the
+  **drawn** nation, previewed while the world finishes (§ The seat). It is the same world the wizard builds
   on the same settings (§ Handoff: a cold build and an adopted world open on one state hash), so
   it is a way past the rounds, not a different game.
 
@@ -708,7 +711,8 @@ landscape search and the settle, and the built world's landing re-bakes only the
 moved. Other bodies bake in the background once play opens.
 
 3. **Seat the player**: draw a major at random (§ The seat) and seat the player on it through
-   the `take_seat` command. `--seat` names the major at launch instead, so a harness can pin it.
+   the `take_seat` command. `--seat` names the major at launch instead, so a harness can pin it;
+   `--draw-seed` pins the draw seed, so a launch reproduces the seat a session was dealt.
 4. **Rebase the clock** (fresh `sim_loop`; speed from the Lua config — generation, search and
    settle wall time must not become in-game days), then `m_screen = in_game`.
 
@@ -800,6 +804,13 @@ territory lit on the map, its origin sentence and its neighbours. Figures the se
 treasury and GDP among them, fill in once it lands. The seat itself is still taken after the
 settle, through `take_seat`, so the settle keeps running with nobody seated. The preview is
 reading, not a choice: there is no reroll and no Confirm.
+
+**A launch with nobody to deal to keeps the world-seed draw.** The autostart and headless paths
+(`--autostart`, `--autostart-windowed`, `--autostart-adopt`, `--spectate-headless`, the harnesses) draw after
+the settle with the world seed as the draw seed, so a check's seat is fixed by the world it names
+and no pinned seat moves; `--draw-seed` puts any of them on the session draw instead. The save
+records the draw seed and how the seat was taken (dealt before the settle, drawn again after it,
+drawn by the world seed, named by `--seat`, or nobody under `--spectate`).
 
 **The nation card (Ben, 2026-10-10), retired with the screen.** *Its question: which nation am I?*
 The card carried:
