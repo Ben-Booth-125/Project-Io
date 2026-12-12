@@ -1482,6 +1482,37 @@
    ],
    "title": "The early space tree is drawn on a circle like the Digitisation tree",
    "design": "Ben, 2026-12-10 (sprint 77 playtest form) (playtest item 20): the Early Space tree is laid out on rings like the Digitisation tree - its three branches as wedges, depth outward - reusing the polar layout machinery instead of three columns. UI only; question_log and goldens move."
+  },
+  {
+   "status": "in_progress",
+   "glyph": "◐",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-12",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-12, proposal 3 of three); filed by Claude",
+   "requires": [],
+   "category": "Economy",
+   "priority": "B",
+   "difficulty": 4,
+   "id": "BL-1885",
+   "short_name": "QUALIFICATION_LADDER",
+   "authority_doc": "docs/economy/POPULATION.md",
+   "files": [
+    "src/world/components.hpp",
+    "src/world/economy_system.cpp",
+    "src/world/economy_system.hpp",
+    "src/world/recipe_registry.hpp",
+    "src/world/recipe_registry.cpp",
+    "src/world/world_save.cpp",
+    "src/world/finish_campaign_world.cpp",
+    "scripts/recipes.lua",
+    "src/ui/corporation_dashboard.cpp",
+    "src/ui/diplomacy_ledger.cpp"
+   ],
+   "title": "The qualification ladder: one national score drained by tier-weighted claims, shown as heads per tier",
+   "design": "Ben, 2026-12-12 (forms): POPULATION.md § Qualification. One national qualification score in technical worker-months; a technical head draws 1 a month, advanced 2, expert 3; drained monthly; ceiling 3 x workforce; schooling and universities refill it. Recipes name per-tier fractions (qualified_workforce = technical, advanced_workforce, expert_workforce); every existing need maps to technical. The qualification fraction becomes (employed qualified heads + spare score) / workforce, the reading roads and growth keep. Public per-nation heads per tier plus spare score beside GDP. Learning by doing deferred until the ladder is measured. Digests move; report, do not re-pin."
   }
  ]
 }

@@ -504,34 +504,70 @@ Habitability is reduced by:
 
 ## Qualification
 
-**Workforce has a skill axis** (Ben, 2026-08-25; BL-613, qualification fraction). Each
-**nation** carries a `qualification` fraction — the share of its workforce that is qualified.
-Nation-grain deliberately: it reads as a national development level, feeds road generation, and
-avoids per-centre bookkeeping the prototype does not need.
+**Workforce has a skill axis** (Ben, 2026-08-25; BL-613, qualification fraction). It is a
+**ladder** (Ben, 2026-12-12): ordinary labour, then three qualified tiers — **technical**,
+**advanced** and **expert**. Nation-grain deliberately: it reads as a national development level,
+feeds road generation, and avoids per-centre bookkeeping the prototype does not need.
 
-- **Raised by schooling buildings and universities.** A schooling building lifts the host
-  nation's fraction; a **university** (City+ only, § Strata gate buildings) lifts it further
-  *and* produces research points (RP — `docs/economy/RESEARCH.md`).
-- **Consumed by complicated methods.** A building running a complicated production method
-  requires that many **qualified** workers from the pool alongside ordinary labour; the
-  qualified pool is the scarcer one, and is what gates organically scaling building levels —
-  a deeper facility costs qualified heads, not only credits.
-- **Seeded from history.** Era −1 industrialisation timing aggregates into the nation's opening
-  fraction: early industrialisers open qualified, late ones raw. **On a generated world the timing
-  read is the polity's own industrial crossing year (Ben, 2026-10-03)**, the one the sim records:
-  the earliest crossing among the polities holding the nation's regions sets the base, and the
-  share of its regions held by a polity that crossed adds breadth; a polity that never crossed
-  reads as never industrialised. The regional furnace flags are never lit on a generated world,
-  so reading them would tie every nation at the floor and no Highway would ever qualify.
-  **The retired corporation focus read a different scalar** (Ben, 2026-10-23, retiring the
-  corporation; `docs/generation/CORPORATION_GENERATION.md` § Pass 2):
-  a region's own furnace year against the world median of those years — on a generated world
-  that median is 0, so focus takes its never-industrialised rung while qualification reads the
-  polity crossing.
+**One national score** (Ben, 2026-12-12). Each nation holds a **qualification score**: a stock of
+trained skill, counted in technical worker-months. Every qualified head a building employs draws
+on it, weighted by tier, and the draw is spent:
+
+- **Tier weights.** A technical head draws 1 a month, an advanced head 2, an expert head 3.
+- **A flow, not a capacity.** What the month's qualified heads draw leaves the score. A nation
+  keeps its deep methods running only while its schooling refills what they spend.
+- **The ceiling is the top tier times the workforce.** The score never exceeds 3 × the nation's
+  workforce (its centres' labour, § The labour pool): every worker trained to expert, none of it
+  spent.
+- **A higher tier fills a lower job.** The score is one pool, so it does not know which tier a
+  point was trained for; a tier is only the weight a job draws at. A nation that schools hard can
+  staff any depth its score covers.
+
+**Raised by schooling buildings and universities.** Each completed schooling building adds a fixed
+score each month, and each **university** (City+ only, § Strata gate buildings) adds more *and*
+produces research points (RP — `docs/economy/RESEARCH.md`). The rates are tuning dials, set so a
+major's opening schooling refills what its opening chains spend (`k_score_per_school_month`,
+`k_score_per_university_month` in `economy_system.cpp`).
+
+**Consumed by complicated methods.** A recipe names, per tier, the fraction of its labour that
+must be qualified at that tier (`qualified_workforce` for technical, `advanced_workforce`,
+`expert_workforce`; together at most 1). A building's claim on the score is its labour request
+times the tier-weighted sum of those fractions. Claims clear by the wage rule (§ Contention),
+before the ordinary pool: a claim the score cannot cover runs partial, and the building's labour
+grant is the product of the two. Every recipe that wanted qualified labour before the ladder wants
+it at the technical tier; the upper tiers are for the later ages' goods.
+
+**Seeded from history.** Era −1 industrialisation timing sets the nation's opening **qualification
+fraction** (below): early industrialisers open qualified, late ones raw. **On a generated world the
+timing read is the polity's own industrial crossing year (Ben, 2026-10-03)**, the one the sim
+records: the earliest crossing among the polities holding the nation's regions sets the base, and
+the share of its regions held by a polity that crossed adds breadth; a polity that never crossed
+reads as never industrialised. The regional furnace flags are never lit on a generated world, so
+reading them would tie every nation at the floor and no Highway would ever qualify. The opening
+**score** is that fraction times the workforce: the opening's qualified workers, all technical.
+**The retired corporation focus read a different scalar** (Ben, 2026-10-23, retiring the
+corporation; `docs/generation/CORPORATION_GENERATION.md` § Pass 2): a region's own furnace year
+against the world median of those years — on a generated world that median is 0, so focus takes
+its never-industrialised rung while qualification reads the polity crossing.
+
+**The qualification fraction is the share of the workforce that is qualified** (Ben, 2026-12-12:
+"technical-and-above share"). It is the heads the month's score employed at any tier, plus the
+spare score counted as technical heads, over the nation's workforce, at most 1. At the opening it
+is exactly the seeded fraction. It is what population growth's base reads (§ Growth, decline and
+razing), what scales the upper rungs (§ The stratum ladder), and what road generation ranks
+(`docs/economy/LOGISTICS.md` § Roads).
+
+**The ladder is public** (Ben, 2026-12-12). Each nation's qualified heads by tier — the heads the
+month's score employed at technical, advanced and expert, as counts and as fractions of the
+workforce — and its spare score are public, as GDP is (`docs/politics/NATIONS.md` § GDP). GDP says
+how much a nation makes; the ladder says how complex what it makes is.
+
 - **Scales generated infrastructure.** A low-qualification nation generates fewer, lower-tier
   roads (`docs/economy/LOGISTICS.md` § Roads; BL-618, roads scale with qualification).
-- **Stays with the nation.** Migration never crosses a border (§ Migration), so a nation's
-  fraction moves only by its own schooling and use.
+- **Stays with the nation.** Migration never crosses a border (§ Migration), so a nation's score
+  moves only by its own schooling and use.
+- **Learning by doing is not a source** (Ben, 2026-12-12). Workers gain no tier by working; the
+  ladder is measured and tuned first.
 
 ## Migration
 
@@ -548,7 +584,7 @@ draws people into its centres over the months.
 whole; a centre's monthly share below one person is carried to the next month, never dropped, so
 a small centre migrates at the same calendar rate as a large one.
 
-Qualification is a nation-grain fraction (§ Qualification), so migration inside one nation
+Qualification is a nation-grain score (§ Qualification), so migration inside one nation
 leaves it unchanged; there is no brain drain between nations.
 
 The strategic consequence, stated once: money stops being the only scarce input to growth.

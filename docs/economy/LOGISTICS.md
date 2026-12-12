@@ -446,7 +446,8 @@ that ended on a bare village street joined nothing, so the nearest pair is chose
 that are on their nation's network.
 
 **The network scales with the nation's qualification** (Ben, 2026-08-25; BL-618, roads scale with
-qualification): a nation's qualification fraction (`docs/economy/POPULATION.md` § Qualification)
+qualification): a nation's qualification fraction, the share of its workforce that is qualified
+(`docs/economy/POPULATION.md` § Qualification),
 modulates how many of its detour loops it keeps and its tier promotion, so a low-qualification
 nation generates a sparser, lower-tier network. A national development level the map already
 shows, not a new dial.
