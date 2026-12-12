@@ -1262,10 +1262,11 @@ void app::poll_worldgen()
         std::printf("[seat] the interactive path falls back to the draw\n");
         std::fflush(stdout);
     }
-    if (m_seat_draw_early && m_ui.spectating && !m_draw_seed_pinned)
+    if (m_seat_draw_early && m_ui.spectating)
     {
         // --spectate on the interactive path: the session opens with nobody
-        // seated (AI_OPPONENT.md § 10i); no take_seat is issued, and
+        // seated (AI_OPPONENT.md § 10i), a --draw-seed notwithstanding (review,
+        // 2026-12-11: spectating wins); no take_seat is issued, and
         // world::player_entity is a viewpoint anchor only.
         m_seat_draw_kind = seat_draw_spectated;
         m_seat_draw_seed = 0;
@@ -1892,9 +1893,9 @@ void app::reset_session_draw_seed()
 finish_before_settle_hook app::seat_draw_hook(wizard_world_cache* slot, std::int32_t epoch_year)
 {
     // Only the paths that draw early; a `--seat` names the seat instead, and an
-    // interactive `--spectate` seats nobody.
-    const bool early = (m_seat_draw_early && !(m_ui.spectating && !m_draw_seed_pinned))
-                    || m_draw_seed_pinned;
+    // interactive `--spectate` seats nobody, a --draw-seed notwithstanding.
+    const bool early = (m_seat_draw_early || m_draw_seed_pinned)
+                    && !(m_seat_draw_early && m_ui.spectating);
     if (!early || m_seat_pick_arg >= 0 || slot == nullptr)
         return {};
     const std::uint32_t ds = session_draw_seed();
@@ -1971,7 +1972,11 @@ void app::open_play_log(const std::string& loaded_from)
         return;
     m_play_log.open(m_world, m_last_econ_report, m_active_world_params.seed,
                     static_cast<int>(m_active_world_params.epoch_year), m_sim_loop.day_tick(),
-                    loaded_from.empty() && m_seat_picked_nation != null_entity, loaded_from);
+                    // "picked" means named (`--seat`, verify.take_seat), not
+                    // drawn: every seat now lands through take_seat_pick.
+                    loaded_from.empty() && m_seat_picked_nation != null_entity
+                        && m_seat_draw_kind == seat_draw_pinned,
+                    loaded_from);
 }
 
 corp_command_result app::take_seat_pick(entity_id nation)

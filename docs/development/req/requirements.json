@@ -9796,64 +9796,64 @@
    "difficulty": 4,
    "importance": "A",
    "evaluated_difficulty": 4,
-   "status": "in-progress",
+   "status": "in_progress",
    "written": "2026-12-11",
    "requirements": [
     {
      "id": "R1",
      "text": "BL-1875 (item gate): tools/verify/lockstep_twin builds each seed in app order, gives a second world the first one's tick-boundary snapshot (a joining client), drives both with ONE identical corp_command stream for at least 24 econ ticks, and the two worlds' digests (snapshot bytes + state_hash) agree after every tick on the quick-tier seeds (0, 28, 46, 12); a divergence names the first tick.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": null
+     "status": "complete",
+     "evidence": "lockstep_twin via par_seeds quick tier on the merged branch (build_gen/verify/par_lockstep78): 4/4 seeds PASS, join@0 agrees 24 ticks, 0 result-mismatches; final host digests 0 BB4DB9F7F81BD3A2, 28 D855A068A7DD9E7B, 46 138A8E7E11F40AC6, 12 89CEBFDB1CEE495B (match the lane run). (2026-12-12)"
     },
     {
      "id": "R2",
      "text": "BL-1875: a process-wide thread cap for world/* passes (default unchanged); lockstep_twin runs one world at cap 1 and the other at the machine count, and the digests agree every tick. Every threaded pass in src/world is listed in the harness header with why its result is independent of the thread count.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": null
+     "status": "complete",
+     "evidence": "world_threads cap: host cap 1 ran 0 passes threaded, clients cap 16 ran 186-532 threaded, and agreed every tick. Cap 0 default leaves all three passes unchanged (cold review). Audit of logistics, market clearing and landscape search in the harness header; no other threaded pass in src/world. (2026-12-12)"
     },
     {
      "id": "R3",
      "text": "BL-1875: late join - the second world takes the snapshot at a mid-run tick k, receives the commands stamped after k, and agrees with the first every tick after k.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": null
+     "status": "complete",
+     "evidence": "join@12 from the host snapshot agrees all 12 remaining ticks on 4/4 seeds. Found and fixed a reader bound (materials owed, stale since the month tick) that refused the game's own saves; bound now a century of days, site check no longer multiplies an unchecked field. (2026-12-12)"
     },
     {
      "id": "R4",
      "text": "BL-1875: not vacuous - the command stream applies a non-trivial number of commands (reported), and a deliberate one-command perturbation on one side is detected at the tick it lands.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": null
+     "status": "complete",
+     "evidence": "102/91/89/105 commands applied of 144; a client dropping one command is detected at exactly tick 4 on every seed. (2026-12-12)"
     },
     {
      "id": "R5",
      "text": "BL-1876 (item gate): Begin with no --seat seats the player on a major drawn by a draw seed the session rolls and records in the save, through corp_verb::take_seat; the same world and draw seed seat the same nation; across 16 draw seeds on one world at least two different majors are seated; the world seed alone does not fix the seat.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": null
+     "status": "complete",
+     "evidence": "seat_draw_harness --seed 0 PASS: same draw seed same major, 5 distinct majors over 16 draw seeds, take_seat applied; draw seed rolled app-side (std::random_device in src/core only), --draw-seed N pins it. (2026-12-12)"
     },
     {
      "id": "R6",
      "text": "BL-1876: the nation selection screen opens on no path; --seat <id> still seats that major and --spectate still seats nobody; the autostart paths take the same draw; save round trip carries the draw seed (format bump) and save_roundtrip, world_determinism and spectator_determinism pass.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": null
+     "status": "complete",
+     "evidence": "No path opens the seat screen (seat_screen.cpp removed; grep clean). seat_pick.lua 0 failures (--seat refusals move nothing); --spectate seats nobody, now also with --draw-seed. Autostart unchanged: seat_player path untouched, D5 identity, world_determinism ALL PASS, save_roundtrip OK. save_game_version 30->31 with seat_draw_seed/kind tail (v30 still reads, per envelope precedent); save_envelope_roundtrip PASS. spectator_determinism 2 FAIL identical to base f82b14e0b (same rows, same hashes 8CB124BDA336FAEF / 9982B3FA9AE43C37). (2026-12-12)"
     },
     {
      "id": "R7",
      "text": "BL-1876: while the final generation steps load (settle, texture bake; round 6's tail or the loading screen), the drawn nation's preview shows: name, territory lit on a map, origin sentence, neighbours; settle figures fill in once landed; no reroll and no Confirm. scripts/verify capture plus a LIVE look in the built app.",
      "kind": "visual",
      "status": "pending",
-     "evidence": null
+     "evidence": "Headless: seat_preview.lua 0 failures; quick_start.lua (lane run) shows the preview during Settling industry and opens play on the drawn nation. LIVE LOOK OWED: computer-use access to ProjectIo was declined 2026-12-12; Ben to look at the preview on Quick Start. (2026-12-12)"
     },
     {
      "id": "R8",
      "text": "BL-1876: ACTIONS.json (gameplay.take_seat, chrome.seat_spectate, the quick-start expected_output), ui_elements.json (UI-124, UI-125 retired; the preview added), question_log.json (the preview's question) and the verify scripts that drove the screen (nation_select, seat_pick, quick_start) are updated; render_actions and render_question_log mirrors regenerate.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": null
+     "status": "complete",
+     "evidence": "ACTIONS.json (chrome.seat_spectate deleted, take_seat/spectate_cli/quick_start updated, mirror re-rendered), ui_elements UI-156 replaces UI-124/125, question_log seat_preview entry, UI_COVERAGE regenerated; nation_select.lua deleted; quick_start/seat_pick/refunds_flow_shown/trade_flow_lens updated. trade_flow_lens and refunds_flow_shown fail identically on the base build (corporation-era assertions), not this change. (2026-12-12)"
     }
    ]
   }

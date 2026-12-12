@@ -1408,7 +1408,10 @@ int main(int argc, char* argv[])
             long long         v    = -1;
             try                           { v = std::stoll(arg, &used); }
             catch (const std::exception&) { used = 0; }
-            if (arg.empty() || used != arg.size() || arg[0] == '-' || arg[0] == '+'
+            const bool all_digits = !arg.empty()
+                && std::all_of(arg.begin(), arg.end(),
+                               [](unsigned char c) { return c >= '0' && c <= '9'; });
+            if (!all_digits || used != arg.size()
                 || v < 0 || v > static_cast<long long>(std::numeric_limits<std::uint32_t>::max()))
             {
                 std::fprintf(stderr,

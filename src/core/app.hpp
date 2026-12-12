@@ -685,6 +685,9 @@ private:
     // over the settled world once the validation run is over, and only on the
     // interactive path — a path with no player to ask still draws the seat and
     // goes straight to `in_game`. Like every pre-play screen it does not tick.
+    // BL-1876 (Ben, 2026-12-11) retired that screen: every seat is drawn at
+    // random, previewed while the world loads (STARTUP.md § The seat), and
+    // `choosing_seat` is opened by no path.
     /// painting_ground (BL-1246): after the seat, while the home body's ground
     /// master finishes baking (STARTUP.md § Handoff).
     ///

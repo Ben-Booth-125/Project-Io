@@ -2032,13 +2032,15 @@ worked there and merged to main once multiplayer is done. Requirement group
 session merges L1 first (it moves no world digest), then L2, builds, verifies and takes a cold
 review per item.
 
-- [ ] **L1 — BL-1875 (twin-sim harness).** Files: `tools/verify/lockstep_twin.cpp` (new), a thread-cap seam in `src/world/` (one small header + `logistics.cpp`, `market_clearing.cpp`), the harness build lists.
-  - [ ] T1 the thread cap: a process-wide `world/*` worker cap, default the current behaviour (R2). provides: the cap setter, named by the lane.
-  - [ ] T2 the harness: app-order build, snapshot copy, one command stream, digest every tick, first divergence named (R1). consumes: T1 for the cap-1 vs cap-N run.
-  - [ ] T3 late join at tick k (R3); the perturbation control and the command count (R4); the threaded-pass audit in the header (R2).
-- [ ] **L2 — BL-1876 (random seat draw).** Files: `src/core/app.{hpp,cpp}`, `src/ui/seat_screen.cpp` (retired), the loading/round-6 surfaces, `src/core/save_game.*` (draw seed), `src/core/verify_api.cpp`, `docs/ai/ACTIONS.json`, `docs/ui/ui_elements.json`, `docs/ui/question_log.json`, `scripts/verify/*`.
-  - [ ] T1 the draw seed: rolled at Begin, recorded in the save (format bump), the draw issued as `take_seat` (R5, R6). provides: the draw entry point.
-  - [ ] T2 retire `app_screen::choosing_seat` and the Spectate press; `--seat` and `--spectate` unchanged (R6).
-  - [ ] T3 the preview on the waiting surface (R7). consumes: T1.
-  - [ ] T4 dictionary, surface inventory, question log and verify scripts (R8).
+- [x] **L1 — BL-1875 (twin-sim harness).** Files: `tools/verify/lockstep_twin.cpp` (new), a thread-cap seam in `src/world/` (one small header + `logistics.cpp`, `market_clearing.cpp`), the harness build lists.
+  - [x] T1 the thread cap: a process-wide `world/*` worker cap, default the current behaviour (R2). provides: the cap setter, named by the lane.
+  - [x] T2 the harness: app-order build, snapshot copy, one command stream, digest every tick, first divergence named (R1). consumes: T1 for the cap-1 vs cap-N run.
+  - [x] T3 late join at tick k (R3); the perturbation control and the command count (R4); the threaded-pass audit in the header (R2).
+- [x] **L2 — BL-1876 (random seat draw).** Files: `src/core/app.{hpp,cpp}`, `src/ui/seat_screen.cpp` (retired), the loading/round-6 surfaces, `src/core/save_game.*` (draw seed), `src/core/verify_api.cpp`, `docs/ai/ACTIONS.json`, `docs/ui/ui_elements.json`, `docs/ui/question_log.json`, `scripts/verify/*`.
+  - [x] T1 the draw seed: rolled at Begin, recorded in the save (format bump), the draw issued as `take_seat` (R5, R6). provides: the draw entry point.
+  - [x] T2 retire `app_screen::choosing_seat` and the Spectate press; `--seat` and `--spectate` unchanged (R6).
+  - [x] T3 the preview on the waiting surface (R7). consumes: T1.
+  - [x] T4 dictionary, surface inventory, question log and verify scripts (R8).
 - [ ] **Main session.** Merge L1 then L2, `verifier-review`, the integrating build, save_roundtrip / world_determinism / spectator_determinism, lockstep_twin, the visual capture, a cold review per item, a live look at the preview, one commit per item.
+  - [x] merged (L1 ef0e46cfe, L2 e7cc2cda1), integrating build OK, harness gate green bar the base-identical spectator_determinism rows, cold review per item (findings fixed).
+  - [ ] live look at the preview: computer-use access declined 2026-12-12, owed to Ben (R7).

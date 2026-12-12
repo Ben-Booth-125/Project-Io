@@ -11,7 +11,7 @@
 #include "presentation.hpp"
 
 #include "world/embargo.hpp"         // embargoes — the Embargo / Lift toggle
-#include "world/building_profit.hpp" // estimate_building_profit — the GDP read (seat_screen's)
+#include "world/building_profit.hpp" // estimate_building_profit — the GDP read (once the retired seat screen's)
 #include "world/fronts.hpp"          // current_fronts — front strength
 #include "world/nation_ai.hpp"       // nation_land_borders - who may join on motive
 #include "world/province.hpp"        // province_holder_for
@@ -145,7 +145,7 @@ std::vector<uint32_t> provinces_of(const diplomacy_ledger_state& d, entity_id na
     return out; // ascending: the map's order
 }
 
-/// GDP per nation per year — seat_screen's reading (NATIONS.md § GDP): the last
+/// GDP per nation per year — the retired seat screen's reading (NATIONS.md § GDP): the last
 /// cleared quarter's output of every building on the nation's ground at its
 /// market's price, times four. Once per econ tick, only while the ledger draws.
 void refresh_gdp(const world& w, const recipe_registry& reg, const economy_report& rep,
