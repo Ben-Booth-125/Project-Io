@@ -1,6 +1,7 @@
 #include "world/opening_kit.hpp"
 
 #include "world/corporation_generation_detail.hpp" // the Pass 3 helpers, shared not copied
+#include "world/corporation_generation.hpp"        // body_power_grid_gap -- the dark-grid pass
 #include "world/input_reach.hpp"
 #include "world/logistic_points.hpp" // lp_consumer, lp_source_network
 #include "world/lp_bill.hpp"         // BL-1843: the cap keeps the nodes that cut the kit's bill
@@ -1125,6 +1126,50 @@ opening_kit_report lay_major_opening_kits(world& w, const recipe_registry& reg,
             }
         }
 
+        // e3. A PLANT ON EVERY DARK GRID (Ben, 2026-12-11; CORPORATION_GENERATION.md § The kit
+        // carries its power plant). The kit lays its processors at the capital and every
+        // market centre, and power moves only within a grid, so one power slot can leave a
+        // second grid of kit buildings drawing power that no generator feeds. Power is a
+        // hard input: every building there would run at nothing. Each such grid gets a
+        // power plant, laid from the places that feed it (else from the kit's own buildings
+        // on it), by the power slot's rule: its own want, its feed gate binding. The grid's
+        // need is read nominally (body_power_grid_gap with no viewer), as the walk reads it;
+        // a grid fed by any generator is not dark, however short. Ascending grid id.
+        if (power_sized_per_grid(reg))
+        {
+            const float plant_out = one_power_plant_output(reg);
+            std::set<std::uint32_t> shorts_unused;
+            std::map<std::uint32_t, std::pair<float, float>> need_out;
+            (void)body_power_grid_gap(w, reg, mk.g.body, plant_out, shorts_unused, nullptr, &need_out);
+            std::map<std::uint32_t, std::vector<entity_id>> own_on; // dark grid -> kit buildings on it
+            for (const entity_id b : mk.own)
+                if (const auto bi = w.buildings.find(b); bi != w.buildings.end() && !bi->second.decommissioned)
+                    if (const std::uint32_t g = tile_power_grid(w, bi->second.tile); g != 0)
+                        if (const auto no = need_out.find(g);
+                            no != need_out.end() && no->second.first > 0.0f && !(no->second.second > 0.0f))
+                            own_on[g].push_back(bi->second.tile);
+            const std::vector<int> power_recipes = recipes_for_good(reg, resource_type::power);
+            const std::vector<entity_id> all_places = mk.places;
+            for (const auto& [g, tiles] : own_on)
+            {
+                ++rm.dark_grids;
+                std::vector<entity_id> grid_places;
+                for (const entity_id pl : all_places)
+                    if (tile_feed_power_grid(w, pl) == g)
+                        grid_places.push_back(pl);
+                if (grid_places.empty())
+                    grid_places = tiles; // no anchor feeds it: lay beside its own buildings
+                mk.places = grid_places;
+                int chosen = -1;
+                proc_refusals dwhy;
+                if (place_processor(L, mk, power_recipes, chosen, &dwhy, false, /*power_slot=*/true) != null_entity)
+                    ++rm.dark_grid_plants;
+                else
+                    rm.dark_grid_why += " [grid " + std::to_string(g) + ": " + dwhy.text() + "]";
+            }
+            mk.places = all_places;
+        }
+
         // f. The opening stock.
         shelve_stock(w, mk.extractors, industrial_focus::extraction);
         shelve_stock(w, mk.processors, industrial_focus::processing);
@@ -1163,6 +1208,7 @@ void print_opening_kit(const opening_kit_report& r)
         std::printf("; mill Marketplace: laid %d, market held %d, slot unbuilt %d, no site %d",
                     m.mill_marketplace_placed, m.mill_marketplace_held, m.mill_marketplace_no_slot,
                     m.mill_marketplace_no_site);
+        std::printf("; dark grids %d, plants laid %d%s", m.dark_grids, m.dark_grid_plants, m.dark_grid_why.c_str());
         for (const opening_kit_slot_record& s : m.slots)
         {
             if (s.result == opening_kit_slot_record::outcome::substituted)

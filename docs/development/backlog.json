@@ -1294,6 +1294,36 @@
    "design": "Ben, 2026-12-11: \"Yes, build that\" (make nations build power plants where their grid is short). Design: AI_OPPONENT.md, \"A dark grid is short, and a generator's forecast is its grid\". Diagnosed on seed 28 with market_viability's PG lines: each nation's opening leaves a second small grid (need 1.4-2.1, under half a plant, 4.67) with no plant; the grid gate called it not short, and once it did, the glut forecast vetoed every generator (903 of 903). Inside the existing scorer grant (AI_OPPONENT.md § 11). The player's own dark grid is not touched: nothing builds on the player's ground."
   },
   {
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-12",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1874"
+   ],
+   "author": "Ben (2026-12-11); filed by Claude",
+   "category": "Generation",
+   "status": "open",
+   "priority": "A",
+   "authority_doc": "docs/generation/CORPORATION_GENERATION.md",
+   "id": "BL-1877",
+   "short_name": "DARK_GRID_PLANTS",
+   "difficulty": 3,
+   "title": "Generation gives every dark grid it fills a power plant: the kit lights each grid its buildings draw on; a dark grid is always short",
+   "files": [
+    "src/world/opening_kit.cpp",
+    "src/world/opening_kit.hpp",
+    "src/world/corporation_generation.cpp",
+    "src/world/corporation_generation.hpp",
+    "src/world/corp_ai.cpp",
+    "docs/generation/CORPORATION_GENERATION.md",
+    "docs/economy/PRODUCTION.md"
+   ],
+   "design": "Ben, 2026-12-11: \"Yes, do it\" (generation gives every dark grid it fills its own power plant, the player's included, at the cost of a re-bless). Design: CORPORATION_GENERATION.md, \"A plant on every dark grid\"; PRODUCTION.md, \"A dark grid is always short\". Moves generation. Per DELIVERY.md (the re-bless is one act per wave) it leaves the digests red and reports its movement; the pins were already red at its parent e6c823036 (66 world commits since the 2026-12-01 pin). Its own movement, rebless_shape_probe, 16 seeds, e6c823036 -> this item: oil_power_plant 90 -> 113, coal 37 -> 36, processing 1711 -> 1750, decommissioned 1311 -> 1169, under construction 239 -> 206, firms 1576 -> 1492, nation treasury sum -2.4% (p50 -10.7%), player balance +5.5%, rivals in the red 172 -> 176, towns +2.7%, villages -2.3%. All four digests move on all 16 seeds. market_viability quick: G1 91.3, G1t50 88.4, G1b 1.4 (all four seeds pass G1b); kits lit 7 of 8 dark grids (seed 28 major 47002: no fuel in reach)."
+  },
+  {
    "status": "designed",
    "glyph": "○",
    "sprint": 77,

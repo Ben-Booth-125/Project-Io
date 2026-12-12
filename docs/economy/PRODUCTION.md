@@ -905,7 +905,10 @@ public of them — that they exist, their type and their recipe: a type's upkeep
 recipe's output at the nominal run, built or building. Where no nation is measuring — generation
 sizing its walk — every building is read nominally. A surplus on the core grid never cancels a
 deficit on another. A grid needing less than half of one plant's output is left to a road that
-joins it to a bigger one rather than given a plant of its own. **Unpowered grids first (Ben,
+joins it to a bigger one rather than given a plant of its own, so long as some generator already
+feeds it. **A dark grid is always short (Ben, 2026-12-11):** a grid that draws power and that no
+generator feeds counts short however small its need, because power is a hard input and every
+building on a dark grid runs at nothing. **Unpowered grids first (Ben,
 2026-10-08):** the body's power plants — a capped number — go first to short grids with no
 generation at all, and only then to grids that already have some, so a core grid's shortfall
 cannot take every plant and leave a secondary grid dark for the campaign. The scorer's power-plant estimate

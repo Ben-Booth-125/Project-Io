@@ -5856,14 +5856,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     std::map<std::uint32_t, std::pair<float, float>> need_out;
                     (void)body_power_grid_gap(w, reg, gbody, power_plant_output, grids, nullptr, &need_out,
                                               actor.is_nation ? actor.id : null_entity); // own buildings live
-                    // AN UNPOWERED GRID IS SHORT, however small (PRODUCTION.md § Power is an
-                    // input, Ben 2026-12-11): power is a hard input now, so a grid that draws
-                    // and that no generator feeds runs its buildings at nothing. The gap's
-                    // "under half a plant waits for a road" rule spares only a grid that some
-                    // generator already feeds.
-                    for (const auto& [g, no] : need_out)
-                        if (no.first > 0.0f && !(no.second > 0.0f))
-                            grids.insert(g);
+                    // A dark grid (no generator feeding it) is short however small - the
+                    // measure's own rule since 2026-12-11 (PRODUCTION.md § Power is an input).
                     for (const std::uint32_t g : grids)
                         if (const auto nit = need_out.find(g); nit != need_out.end())
                             grid_gap_of[std::make_pair(gbody, g)] = std::max(0.0f, nit->second.first - nit->second.second);
