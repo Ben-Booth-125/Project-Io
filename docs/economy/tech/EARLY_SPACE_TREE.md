@@ -162,7 +162,7 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 
 <!-- BEGIN GENERATED NODES (tools/session/tech_tree_store.js) -->
 
-**71 nodes** — 28 travel (0 joints, 4 masteries), 26 minor, 13 major, 4 quest; 0 placeholder nodes. Whole age: 170 cost units.
+**88 nodes** — 35 travel (0 joints, 5 masteries), 32 minor, 16 major, 5 quest; 0 placeholder nodes. Whole age: 210 cost units.
 
 ### Production — what the nation can extract and make off-world
 
@@ -209,6 +209,28 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 | `ES-PR-OA-C` | Quantum Computing | major | 4 | the Quantum Foundry may be built, and Data Centres may run the Quantum Data Centre method | Superconducting Qubits + Error Correction |
 | `ES-PR-OA-M` | Synthetic Cognition | mastery | 4 | +3% intelligence output | Applied AI + Quantum Computing |
 | `ES-PR-OA-Q` | Thinking Machines | quest | 4 | +10% intelligence output. **Deed:** your intelligence output covers your own intelligence demand for 12 months. **Keys next age:** Artificial Minds | Quantum Computing |
+
+#### Asteroid Prospecting (`PR-AP`) — keyed by *Strategic Reserve* (`DG-PR-EX-Q`)
+
+| Id | Node | Tier | Ring | Advantage | Requires |
+|---|---|---|---|---|---|
+| `ES-PR-AP-T1` | Belt Survey I | travel | 1 | +1% platinum-group metal extraction | — (open) |
+| `ES-PR-AP-T2` | Belt Survey II | travel | 1 | +1% platinum-group metal extraction | Belt Survey I |
+| `ES-PR-AP-A1` | Spectral Assay | minor | 1 | +5% platinum-group metal extraction | Belt Survey II |
+| `ES-PR-AP-A2` | Rare Earth Separation | minor | 1 | Rare Earth Refineries +5% output per batch | Belt Survey II |
+| `ES-PR-AP-A` | Superconductors | major | 2 | the Superconductor Works may be built: superconductors from REE alloy and platinum-group metals | Spectral Assay + Rare Earth Separation |
+| `ES-PR-AP-T3` | Belt Survey III | travel | 2 | +1% platinum-group metal extraction | Superconductors |
+| `ES-PR-AP-T4` | Belt Survey IV | travel | 3 | +1% platinum-group metal extraction | Belt Survey III |
+| `ES-PR-AP-T5` | Belt Survey V | travel | 2 | +1% platinum-group metal extraction | Superconductors |
+| `ES-PR-AP-T6` | Belt Survey VI | travel | 3 | +1% platinum-group metal extraction | Belt Survey V |
+| `ES-PR-AP-B1` | Regolith Volatiles | minor | 3 | the Helium-3 Plant may be built: helium-3 from regolith, with steel as a by-product | Belt Survey IV |
+| `ES-PR-AP-B2` | Magnetic Confinement | minor | 3 | +5% superconductor output | Belt Survey IV |
+| `ES-PR-AP-B` | Helium-3 Fusion | major | 4 | the Fusion Cell Works and the Fusion Reactor may be built; the fusion drive for a space hull | Regolith Volatiles + Magnetic Confinement |
+| `ES-PR-AP-C1` | Catalytic Growth | minor | 3 | +5% nanomaterial output | Belt Survey VI |
+| `ES-PR-AP-C2` | Solid-State Electrolytes | minor | 3 | Battery Works may make solid-state cells, and Power Plants may run the Storage Solar Array | Belt Survey VI |
+| `ES-PR-AP-C` | Carbon Nanotubes | major | 4 | the Nanotube Works may be built, and Spacecraft Assembly Plants may run Nanocomposite Assembly | Catalytic Growth + Solid-State Electrolytes |
+| `ES-PR-AP-M` | Belt Industry | mastery | 4 | +3% platinum-group metal extraction | Helium-3 Fusion + Carbon Nanotubes |
+| `ES-PR-AP-Q` | Fusion Economy | quest | 4 | +10% fusion cell output. **Deed:** a Fusion Reactor of yours fully staffed for 12 months. **Keys next age:** Outer-System Industry | Helium-3 Fusion |
 
 ### Network — how far and fast the nation moves goods between bodies
 

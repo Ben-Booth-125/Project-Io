@@ -85,7 +85,7 @@ struct space_effects_params
     /// Life support: food_rations per crew aboard per quarter.
     float rations_per_crew = 1.0f / 3.0f; // per tick, a month (a quarter 1.0, BL-1642)
 
-    /// Microgravity factory: silicon bought, computers sold, per quarter.
+    /// Microgravity factory: silicon bought, orbital crystals sold, per quarter (BL-1893).
     float factory_input_lot  = 20.0f / 3.0f; // per tick, a month (a quarter 20, BL-1642)
     float factory_output_lot = 10.0f / 3.0f; // (a quarter 10)
 

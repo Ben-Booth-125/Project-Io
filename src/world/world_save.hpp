@@ -1016,7 +1016,19 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// array grows; the carve pricing's resource count is the stream's width. No section is added.
 /// v113 is read too (`k_world_save_version_pre_intelligence`), every per-resource array 58 wide (`k_resource_count_pre_intelligence`), the new
 /// goods zero and repriced from the authored table as the kit goods are.
-inline constexpr uint32_t world_save_version = 114;
+///
+/// **115 (BL-1893, Ben 2026-12-12, RESOURCES.md § Era goods) - the late Early Space chain: orbital crystals, superconductors, helium-3, nanomaterials, quantum processors and fusion cells.** `resource_type` gains
+/// 6 values at the enum's tail, so `resource_count` moves 59 -> 65 and every per-resource
+/// array grows; the carve pricing's resource count is the stream's width. No section is added.
+/// v114 is read too (`k_world_save_version_pre_late_chain`), every per-resource array 59 wide (`k_resource_count_pre_late_chain`), the new
+/// goods zero and repriced from the authored table as the kit goods are.
+inline constexpr uint32_t world_save_version = 115;
+
+/// BL-1893: the first version whose per-resource arrays are 65 wide.
+inline constexpr uint32_t k_world_save_version_late_chain = 115;
+
+/// BL-1893: v114, every per-resource array 59 wide; otherwise the v115 layout.
+inline constexpr uint32_t k_world_save_version_pre_late_chain = k_world_save_version_late_chain - 1;
 
 /// BL-1892: the first version whose per-resource arrays are 59 wide.
 inline constexpr uint32_t k_world_save_version_intelligence = 114;
@@ -1587,7 +1599,8 @@ inline constexpr std::size_t world_stream_resource_width(uint32_t version)
          : !world_stream_has_naval(version) ? k_resource_count_pre_ship_hulls // v76..v80, v82, v83: 55
          : version < k_world_save_version_era_goods ? k_resource_count_pre_era_goods // v81, v88..v112: 56
          : version < k_world_save_version_intelligence ? k_resource_count_pre_intelligence // v113: 58
-                                                    : resource_count; // BL-1892: v114 on, 59
+         : version < k_world_save_version_late_chain ? k_resource_count_pre_late_chain // v114: 59
+                                                    : resource_count; // BL-1893: v115 on, 65
 }
 
 /// BL-1480: the first version carrying the peace-refusals section (see above).
@@ -2143,6 +2156,9 @@ void write_world_snapshot_pre_era_goods(const world& w, std::ostream& out);
 /// Not a trailing section, so not in world_save_tail_bytes_after: a sum sizing a v88..v112 stream
 /// against today's adds it (world_save_ship_hulls_bytes, sizing v83 and older, already does).
 std::size_t world_save_era_goods_bytes(const world& w);
+
+/// BL-1893, VERIFICATION ONLY: the v114 stream shape - every per-resource array 59 wide.
+void write_world_snapshot_pre_late_chain(const world& w, std::ostream& out);
 
 /// BL-1892, VERIFICATION ONLY: the v113 stream shape - every per-resource array 58 wide.
 void write_world_snapshot_pre_intelligence(const world& w, std::ostream& out);

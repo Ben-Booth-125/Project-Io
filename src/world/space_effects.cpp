@@ -308,7 +308,9 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
                 if (paid < 0.0f)
                     break; // no input lot: the factory idles this quarter
                 rep.factory_spent  += paid;
-                rep.factory_earned += sell_onto_shelf(w, sw.owner, m, resource_type::computers,
+                // BL-1893 (Ben, 2026-12-12: the factory always makes orbital crystals;
+                // RESOURCES.md § Era goods): orbit is the only place they are grown.
+                rep.factory_earned += sell_onto_shelf(w, sw.owner, m, resource_type::orbital_crystals,
                                                       p.factory_output_lot);
                 ++rep.factory_runs;
                 break;

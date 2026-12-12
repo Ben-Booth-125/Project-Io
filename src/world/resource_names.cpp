@@ -93,6 +93,13 @@ const std::unordered_map<std::string, resource_type>& name_table()
         { "solar_panels",          resource_type::solar_panels },
         // BL-1892 — the Early Space age's grid good (Ben, 2026-12-12).
         { "intelligence",          resource_type::intelligence },
+        // BL-1893 — the late Early Space chain (Ben, 2026-12-12).
+        { "orbital_crystals",    resource_type::orbital_crystals },
+        { "superconductors",     resource_type::superconductors },
+        { "helium_3",            resource_type::helium_3 },
+        { "nanomaterials",       resource_type::nanomaterials },
+        { "quantum_processors",  resource_type::quantum_processors },
+        { "fusion_cells",        resource_type::fusion_cells },
     };
     return table;
 }

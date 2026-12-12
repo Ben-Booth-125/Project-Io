@@ -676,7 +676,7 @@
      "DG-PR-PC-C1"
     ]
    ],
-   "advantage": "every processing building +20% output per batch and wages -10%; station Microgravity factory modules may be fitted",
+   "advantage": "every processing building +20% output per batch and wages -10%; station Microgravity factory modules may be fitted, and Computer Works may run Crystal-Wafer computers on the crystals they grow",
    "effects": [
     {
      "kind": "modifier",
@@ -694,6 +694,10 @@
      "kind": "mechanic",
      "key": "space_module_microgravity_factory",
      "what": "Microgravity factory modules may be fitted"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "computers_crystal_wafer"
     }
    ],
    "cost_units": 6

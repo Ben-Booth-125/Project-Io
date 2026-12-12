@@ -1295,6 +1295,133 @@ recipes = {
         qualified_workforce = 0.45,
         research_opened = true,
     },
+    -- ===== ERA GOODS, the late Early Space chain (Ben, 2026-12-12; BL-1893 LATE_EARLY_SPACE_CHAIN) =====
+    -- RESOURCES.md § Era goods; PRODUCTION.md § Era goods' buildings and methods. Appended.
+    -- One chain off the homeworld: each link pulls a different off-world raw. Every method is
+    -- opened by research (an unlock_recipe row), so generation places none of them.
+    --
+    -- THE NEW PRODUCT BUILDINGS.
+    {
+        name         = "superconductors",
+        display_name = "Superconductor Works",
+        era          = "industrial",
+        group        = "Superconductor Works",
+        inputs       = { ree_alloy = 1.0, platinum_group_metals = 0.25 },
+        outputs      = { superconductors = 1.0 },
+        qualified_workforce = 0.4,
+        research_opened = true, -- Superconductors (ES-PR-AP-A)
+    },
+    {
+        name         = "helium_3",
+        display_name = "Helium-3 Plant",
+        era          = "industrial",
+        group        = "Helium-3 Plant",
+        -- Helium-3 is a by-product of regolith processing, not a deposit layer: the plant
+        -- sieves twenty of regolith for one of helium-3 and keeps the iron as steel.
+        inputs       = { regolith = 20.0 },
+        outputs      = { helium_3 = 1.0, steel = 0.5 },
+        qualified_workforce = 0.3,
+        research_opened = true, -- Regolith Volatiles (ES-PR-AP-B1)
+    },
+    {
+        name         = "nanomaterials",
+        display_name = "Nanotube Works",
+        era          = "industrial",
+        group        = "Nanotube Works",
+        -- Iron-nickel ore is the catalyst the tubes grow on.
+        inputs       = { refined_fuel = 1.0, iron_nickel_ore = 0.5 },
+        outputs      = { nanomaterials = 1.0 },
+        qualified_workforce = 0.4,
+        research_opened = true, -- Carbon Nanotubes (ES-PR-AP-C)
+    },
+    {
+        name         = "quantum_processors",
+        display_name = "Quantum Foundry",
+        era          = "industrial",
+        group        = "Quantum Foundry",
+        inputs       = { orbital_crystals = 1.0, superconductors = 0.5, computers = 0.5 },
+        outputs      = { quantum_processors = 1.0 },
+        qualified_workforce = 0.5,
+        research_opened = true, -- Quantum Computing (ES-PR-OA-C)
+    },
+    {
+        name         = "fusion_cells",
+        display_name = "Fusion Cell Works",
+        era          = "industrial",
+        group        = "Fusion Cell Works",
+        inputs       = { helium_3 = 0.5, superconductors = 0.5 },
+        outputs      = { fusion_cells = 1.0 },
+        qualified_workforce = 0.5,
+        research_opened = true, -- Helium-3 Fusion (ES-PR-AP-B)
+    },
+    -- THE METHODS OPENED ON EXISTING BUILDINGS.
+    {
+        name         = "computers_crystal_wafer",
+        display_name = "Crystal-Wafer Computers",
+        era          = "industrial",
+        group        = "Computer Works",
+        upgrade_of   = "computers_contact_grade", -- crystals read as raw to the depth test (station-made), so level with `computers`
+        inputs       = { orbital_crystals = 0.25, silicon = 0.5, refined_copper = 1.0, ree_alloy = 0.5 },
+        outputs      = { computers = 2.0 },
+        qualified_workforce = 0.5,
+        -- Industrial Robotics (DG-PR-PC-C), the node that fits the Microgravity factory that
+        -- grows the crystals: the method is open wherever the crystals can be.
+        research_opened = true,
+    },
+    {
+        name         = "batteries_solid_state",
+        display_name = "Solid-State Cells",
+        era          = "industrial",
+        group        = "Battery Works",
+        upgrade_of   = "batteries_lithium",
+        inputs       = { nanomaterials = 0.1, ree_alloy = 0.5, refined_copper = 0.5 },
+        outputs      = { batteries = 5.0 },
+        qualified_workforce = 0.4,
+        research_opened = true, -- Solid-State Electrolytes (ES-PR-AP-C2)
+    },
+    {
+        name         = "intelligence_quantum",
+        display_name = "Quantum Data Centre",
+        era          = "industrial",
+        group        = "Data Centre",
+        upgrade_of   = "intelligence",
+        inputs       = { quantum_processors = 0.05, computers = 0.1 },
+        outputs      = { intelligence = 3.0 },
+        qualified_workforce = 0.5,
+        research_opened = true, -- Quantum Computing (ES-PR-OA-C)
+    },
+    {
+        name         = "solar_array_storage",
+        display_name = "Storage Solar Array",
+        era          = "industrial",
+        group        = "Power Plant",
+        upgrade_of   = "wind_turbine", -- level with `solar_array` (required depth 2), so it upgrades the turbine
+        inputs       = { solar_panels = 0.05, batteries = 0.3 },
+        outputs      = { power = 6.0 },
+        research_opened = true, -- Solid-State Electrolytes (ES-PR-AP-C2)
+    },
+    {
+        name         = "fusion_reactor",
+        display_name = "Fusion Reactor",
+        era          = "industrial",
+        group        = "Power Plant",
+        upgrade_of   = "coal_power_plant",
+        inputs       = { fusion_cells = 0.05 },
+        outputs      = { power = 12.0 },
+        qualified_workforce = 0.5,
+        research_opened = true, -- Helium-3 Fusion (ES-PR-AP-B)
+    },
+    {
+        name         = "spacecraft_components_nano",
+        display_name = "Nanocomposite Assembly",
+        era          = "industrial",
+        group        = "Spacecraft Assembly Plant",
+        variant_of   = "spacecraft_components", -- nanomaterials sit at depth 2 like computers: level
+        inputs       = { nanomaterials = 0.5, alloys = 1.0, computers = 2.0 },
+        outputs      = { spacecraft_components = 3.0 },
+        qualified_workforce = 0.55,
+        research_opened = true, -- Carbon Nanotubes (ES-PR-AP-C)
+    },
 }
 
 print(string.format("[Lua] recipes.lua loaded  recipe_count=%d", #recipes))

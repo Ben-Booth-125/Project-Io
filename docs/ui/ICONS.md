@@ -347,6 +347,12 @@ agree. Two do not, because their building shape fails at a row's size. The rest:
 | Batteries | A cell standing upright: a tall body, a terminal nub on top, one charge line across |
 | Solar Panels | A panel tilted toward the sky, on one short stand, a cross of cell lines |
 | Intelligence | Four nodes about a filled centre, each joined to it, the top and bottom pairs joined across |
+| Orbital Crystals | Two long hexagonal prisms leaning together |
+| Superconductors | A bar floating above a ring: a magnet levitating over a cold conductor |
+| Helium-3 | A nucleus of three, two above one, inside one orbit |
+| Nanomaterials | A tube of hexagon rings seen side on |
+| Quantum Processors | A square die with pins above and below, a ring and a dot at its heart |
+| Fusion Cells | A squat capped canister with an eight-point star on its face |
 | Construction Capacity | The `under_construction` crane. A retired slot no market prices; drawn only so no id is left blank |
 
 A good's building (§ 1c) keeps its generic ore chunk or processing square where it has no bespoke

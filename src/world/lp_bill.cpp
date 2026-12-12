@@ -91,6 +91,12 @@ constexpr std::array<float, resource_count> k_haul_weight = [] {
     set(resource_type::ship_hulls, 0.4f);
     set(resource_type::batteries, 0.2f);    // BL-1891: as consumer goods
     set(resource_type::solar_panels, 0.2f); // BL-1891
+    set(resource_type::orbital_crystals, 0.1f); // BL-1893
+    set(resource_type::superconductors, 0.2f); // BL-1893
+    set(resource_type::helium_3, 0.1f); // BL-1893
+    set(resource_type::nanomaterials, 0.1f); // BL-1893
+    set(resource_type::quantum_processors, 0.1f); // BL-1893
+    set(resource_type::fusion_cells, 0.1f); // BL-1893
     // Never cargo
     set(resource_type::power, 0.0f);
     set(resource_type::intelligence, 0.0f); // BL-1892: a grid good, like power

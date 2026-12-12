@@ -23,10 +23,10 @@ enum class tier : std::uint8_t { travel = 0, minor = 1, major = 2, quest = 3 };
 enum class effect_kind : std::uint8_t { modifier = 0, unlock_recipe = 1, unlock_structure = 2, mechanic = 3, unread = 4, unlock_kit = 5 };
 enum class effect_op : std::uint8_t { multiply = 0, add = 1 };
 
-inline constexpr int node_count        = 71;
+inline constexpr int node_count        = 88;
 inline constexpr int max_groups        = 2; ///< Most requirement groups any node has.
 inline constexpr int max_group_members = 1; ///< Most members any one group has.
-inline constexpr int effect_count      = 90; ///< Rows in `effects` (a list scope is one row per member).
+inline constexpr int effect_count      = 112; ///< Rows in `effects` (a list scope is one row per member).
 
 /// One node of the Early Space tree. `groups[g][m]` is a node index, -1 past the group's end;
 /// a node is open when every one of its `group_count` groups has at least one held member.
@@ -140,9 +140,26 @@ inline constexpr std::array<node, node_count> nodes = {{
     /*  65 */ {"ES-PR-OA-B", "Applied AI", tier::major, 4, 6, 2, {{{63}, {64}}}, -1, false, false, false, false, false, "PR-OA", "", "", "fifteen buildings may run a method that draws intelligence for more output", 70, 85, ""},
     /*  66 */ {"ES-PR-OA-C1", "Superconducting Qubits", tier::minor, 3, 2, 1, {{{62}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "+5% quantum processor output", 85, 86, ""},
     /*  67 */ {"ES-PR-OA-C2", "Error Correction", tier::minor, 3, 2, 1, {{{62}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "Data Centres +5% output per batch", 86, 87, ""},
-    /*  68 */ {"ES-PR-OA-C", "Quantum Computing", tier::major, 4, 6, 2, {{{66}, {67}}}, -1, false, false, false, false, false, "PR-OA", "", "", "the Quantum Foundry may be built, and Data Centres may run the Quantum Data Centre method", 87, 88, ""},
-    /*  69 */ {"ES-PR-OA-M", "Synthetic Cognition", tier::travel, 4, 1, 2, {{{65}, {68}}}, -1, false, false, false, true, false, "PR-OA", "", "", "+3% intelligence output", 88, 89, ""},
-    /*  70 */ {"ES-PR-OA-Q", "Thinking Machines", tier::quest, 4, 3, 1, {{{68}, {-1}}}, -1, true, false, false, false, false, "PR-OA", "", "your intelligence output covers your own intelligence demand for 12 months", "+10% intelligence output", 89, 90, "deed history"},
+    /*  68 */ {"ES-PR-OA-C", "Quantum Computing", tier::major, 4, 6, 2, {{{66}, {67}}}, -1, false, false, false, false, false, "PR-OA", "", "", "the Quantum Foundry may be built, and Data Centres may run the Quantum Data Centre method", 87, 89, ""},
+    /*  69 */ {"ES-PR-OA-M", "Synthetic Cognition", tier::travel, 4, 1, 2, {{{65}, {68}}}, -1, false, false, false, true, false, "PR-OA", "", "", "+3% intelligence output", 89, 90, ""},
+    /*  70 */ {"ES-PR-OA-Q", "Thinking Machines", tier::quest, 4, 3, 1, {{{68}, {-1}}}, -1, true, false, false, false, false, "PR-OA", "", "your intelligence output covers your own intelligence demand for 12 months", "+10% intelligence output", 90, 91, "deed history"},
+    /*  71 */ {"ES-PR-AP-T1", "Belt Survey I", tier::travel, 1, 1, 0, {{{-1}, {-1}}}, -1, false, false, true, false, false, "PR-AP", "", "", "+1% platinum-group metal extraction", 91, 92, ""},
+    /*  72 */ {"ES-PR-AP-T2", "Belt Survey II", tier::travel, 1, 1, 1, {{{71}, {-1}}}, -1, false, false, false, false, false, "PR-AP", "", "", "+1% platinum-group metal extraction", 92, 93, ""},
+    /*  73 */ {"ES-PR-AP-A1", "Spectral Assay", tier::minor, 1, 2, 1, {{{72}, {-1}}}, -1, false, false, false, false, false, "PR-AP", "", "", "+5% platinum-group metal extraction", 93, 94, ""},
+    /*  74 */ {"ES-PR-AP-A2", "Rare Earth Separation", tier::minor, 1, 2, 1, {{{72}, {-1}}}, -1, false, false, false, false, false, "PR-AP", "", "", "Rare Earth Refineries +5% output per batch", 94, 95, ""},
+    /*  75 */ {"ES-PR-AP-A", "Superconductors", tier::major, 2, 6, 2, {{{73}, {74}}}, -1, false, false, false, false, false, "PR-AP", "", "", "the Superconductor Works may be built: superconductors from REE alloy and platinum-group metals", 95, 96, ""},
+    /*  76 */ {"ES-PR-AP-T3", "Belt Survey III", tier::travel, 2, 1, 1, {{{75}, {-1}}}, -1, false, false, false, false, false, "PR-AP", "", "", "+1% platinum-group metal extraction", 96, 97, ""},
+    /*  77 */ {"ES-PR-AP-T4", "Belt Survey IV", tier::travel, 3, 1, 1, {{{76}, {-1}}}, -1, false, false, false, false, false, "PR-AP", "", "", "+1% platinum-group metal extraction", 97, 98, ""},
+    /*  78 */ {"ES-PR-AP-T5", "Belt Survey V", tier::travel, 2, 1, 1, {{{75}, {-1}}}, -1, false, false, false, false, false, "PR-AP", "", "", "+1% platinum-group metal extraction", 98, 99, ""},
+    /*  79 */ {"ES-PR-AP-T6", "Belt Survey VI", tier::travel, 3, 1, 1, {{{78}, {-1}}}, -1, false, false, false, false, false, "PR-AP", "", "", "+1% platinum-group metal extraction", 99, 100, ""},
+    /*  80 */ {"ES-PR-AP-B1", "Regolith Volatiles", tier::minor, 3, 2, 1, {{{77}, {-1}}}, -1, false, false, false, false, false, "PR-AP", "", "", "the Helium-3 Plant may be built: helium-3 from regolith, with steel as a by-product", 100, 101, ""},
+    /*  81 */ {"ES-PR-AP-B2", "Magnetic Confinement", tier::minor, 3, 2, 1, {{{77}, {-1}}}, -1, false, false, false, false, false, "PR-AP", "", "", "+5% superconductor output", 101, 102, ""},
+    /*  82 */ {"ES-PR-AP-B", "Helium-3 Fusion", tier::major, 4, 6, 2, {{{80}, {81}}}, -1, false, false, false, false, false, "PR-AP", "", "", "the Fusion Cell Works and the Fusion Reactor may be built; the fusion drive for a space hull", 102, 105, ""},
+    /*  83 */ {"ES-PR-AP-C1", "Catalytic Growth", tier::minor, 3, 2, 1, {{{79}, {-1}}}, -1, false, false, false, false, false, "PR-AP", "", "", "+5% nanomaterial output", 105, 106, ""},
+    /*  84 */ {"ES-PR-AP-C2", "Solid-State Electrolytes", tier::minor, 3, 2, 1, {{{79}, {-1}}}, -1, false, false, false, false, false, "PR-AP", "", "", "Battery Works may make solid-state cells, and Power Plants may run the Storage Solar Array", 106, 108, ""},
+    /*  85 */ {"ES-PR-AP-C", "Carbon Nanotubes", tier::major, 4, 6, 2, {{{83}, {84}}}, -1, false, false, false, false, false, "PR-AP", "", "", "the Nanotube Works may be built, and Spacecraft Assembly Plants may run Nanocomposite Assembly", 108, 110, ""},
+    /*  86 */ {"ES-PR-AP-M", "Belt Industry", tier::travel, 4, 1, 2, {{{82}, {85}}}, -1, false, false, false, true, false, "PR-AP", "", "", "+3% platinum-group metal extraction", 110, 111, ""},
+    /*  87 */ {"ES-PR-AP-Q", "Fusion Economy", tier::quest, 4, 3, 1, {{{82}, {-1}}}, -1, true, false, false, false, false, "PR-AP", "", "a Fusion Reactor of yours fully staffed for 12 months", "+10% fusion cell output", 111, 112, "deed history"},
 }};
 
 inline constexpr std::array<effect, effect_count> effects = {{
@@ -231,11 +248,33 @@ inline constexpr std::array<effect, effect_count> effects = {{
     /*  82 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "computers_ai", "", ""},
     /*  83 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "spacecraft_components_ai", "", ""},
     /*  84 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "batteries_ai", "", ""},
-    /*  85 */ {66, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "+5% quantum processor output", "Quantum Foundry"},
+    /*  85 */ {66, effect_kind::modifier, "processing_yield", "resource:quantum_processors", effect_op::multiply, 1.05f, "", "", ""},
     /*  86 */ {67, effect_kind::modifier, "processing_yield", "group:Data Centre", effect_op::multiply, 1.05f, "", "", ""},
-    /*  87 */ {68, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "the Quantum Foundry and the Quantum Data Centre", "Quantum Foundry"},
-    /*  88 */ {69, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.03f, "", "", ""},
-    /*  89 */ {70, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.1f, "", "", ""},
+    /*  87 */ {68, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "quantum_processors", "", ""},
+    /*  88 */ {68, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "intelligence_quantum", "", ""},
+    /*  89 */ {69, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.03f, "", "", ""},
+    /*  90 */ {70, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.1f, "", "", ""},
+    /*  91 */ {71, effect_kind::modifier, "extraction_rate", "resource:platinum_group_metals", effect_op::multiply, 1.01f, "", "", ""},
+    /*  92 */ {72, effect_kind::modifier, "extraction_rate", "resource:platinum_group_metals", effect_op::multiply, 1.01f, "", "", ""},
+    /*  93 */ {73, effect_kind::modifier, "extraction_rate", "resource:platinum_group_metals", effect_op::multiply, 1.05f, "", "", ""},
+    /*  94 */ {74, effect_kind::modifier, "processing_yield", "group:Rare Earth Refinery", effect_op::multiply, 1.05f, "", "", ""},
+    /*  95 */ {75, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "superconductors", "", ""},
+    /*  96 */ {76, effect_kind::modifier, "extraction_rate", "resource:platinum_group_metals", effect_op::multiply, 1.01f, "", "", ""},
+    /*  97 */ {77, effect_kind::modifier, "extraction_rate", "resource:platinum_group_metals", effect_op::multiply, 1.01f, "", "", ""},
+    /*  98 */ {78, effect_kind::modifier, "extraction_rate", "resource:platinum_group_metals", effect_op::multiply, 1.01f, "", "", ""},
+    /*  99 */ {79, effect_kind::modifier, "extraction_rate", "resource:platinum_group_metals", effect_op::multiply, 1.01f, "", "", ""},
+    /* 100 */ {80, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "helium_3", "", ""},
+    /* 101 */ {81, effect_kind::modifier, "processing_yield", "resource:superconductors", effect_op::multiply, 1.05f, "", "", ""},
+    /* 102 */ {82, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "fusion_cells", "", ""},
+    /* 103 */ {82, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "fusion_reactor", "", ""},
+    /* 104 */ {82, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "the fusion drive for a space hull", "fusion drive"},
+    /* 105 */ {83, effect_kind::modifier, "processing_yield", "resource:nanomaterials", effect_op::multiply, 1.05f, "", "", ""},
+    /* 106 */ {84, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "batteries_solid_state", "", ""},
+    /* 107 */ {84, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "solar_array_storage", "", ""},
+    /* 108 */ {85, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "nanomaterials", "", ""},
+    /* 109 */ {85, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "spacecraft_components_nano", "", ""},
+    /* 110 */ {86, effect_kind::modifier, "extraction_rate", "resource:platinum_group_metals", effect_op::multiply, 1.03f, "", "", ""},
+    /* 111 */ {87, effect_kind::modifier, "processing_yield", "resource:fusion_cells", effect_op::multiply, 1.1f, "", "", ""},
 }};
 
 /// One branch of the ring, in store order (tree by tree, Production / Network / State). The
@@ -248,10 +287,11 @@ struct branch_info
     const char* tree_name; ///< "Production".
 };
 
-inline constexpr int branch_count = 4;
+inline constexpr int branch_count = 5;
 inline constexpr std::array<branch_info, branch_count> branches = {{
     {"PR-IP", "In-Situ Propellant", "PR", "Production"},
     {"PR-OA", "Orbital Assembly", "PR", "Production"},
+    {"PR-AP", "Asteroid Prospecting", "PR", "Production"},
     {"NE-IC", "Interplanetary Convoys", "NE", "Network"},
     {"ST-SF", "Space Force", "ST", "State"},
 }};
@@ -330,9 +370,26 @@ inline constexpr std::array<const char*, node_count> keys_next_branch = {{
     /*  68 */ "",
     /*  69 */ "",
     /*  70 */ "Artificial Minds",
+    /*  71 */ "",
+    /*  72 */ "",
+    /*  73 */ "",
+    /*  74 */ "",
+    /*  75 */ "",
+    /*  76 */ "",
+    /*  77 */ "",
+    /*  78 */ "",
+    /*  79 */ "",
+    /*  80 */ "",
+    /*  81 */ "",
+    /*  82 */ "",
+    /*  83 */ "",
+    /*  84 */ "",
+    /*  85 */ "",
+    /*  86 */ "",
+    /*  87 */ "Outer-System Industry",
 }};
 
-/// The index of the node with store id @p id, or -1. Linear over 71 nodes: a lookup, not a hot path.
+/// The index of the node with store id @p id, or -1. Linear over 88 nodes: a lookup, not a hot path.
 constexpr int find_node(std::string_view id)
 {
     for (int i = 0; i < node_count; ++i)

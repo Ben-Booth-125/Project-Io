@@ -3408,6 +3408,12 @@ void write_world_snapshot_pre_intelligence(const world& w, std::ostream& out)
     write_world_snapshot_at(w, out, k_world_save_version_pre_intelligence);
 }
 
+void write_world_snapshot_pre_late_chain(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1893): the v114 stream shape - arrays 59 wide, nothing else.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_late_chain);
+}
+
 void write_world_snapshot_pre_era_goods(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1891): the v112 stream shape - arrays 56 wide, nothing else.
@@ -4281,8 +4287,10 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1819: v109 appends the space design labels. BL-1828: v110 the space raise queue.
     // BL-1840: v111 the migration carry. BL-1841: v112 the carve pricing.
     // BL-1891: v113 widens the arrays and adds no section.
+    // BL-1893: v115 widens them again (the late Early Space chain: orbital crystals, superconductors, helium-3, nanomaterials, quantum processors and fusion cells), no section.
     // BL-1892: v114 widens them again (the era goods, intelligence), no section.
-    static_assert(world_save_version == k_world_save_version_intelligence
+    static_assert(world_save_version == k_world_save_version_late_chain
+                      && k_world_save_version_late_chain == k_world_save_version_intelligence + 1
                       && k_world_save_version_intelligence == k_world_save_version_era_goods + 1
                       && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1
                       && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1
@@ -4411,6 +4419,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_migration_carry // BL-1840: v110, every migration carry 0
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
             && version != k_world_save_version_pre_era_goods // BL-1891: v112, arrays 56 wide
+            && version != k_world_save_version_pre_late_chain // BL-1893: v114, arrays 59 wide
             && version != k_world_save_version_pre_intelligence // BL-1892: v113, arrays 58 wide
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)

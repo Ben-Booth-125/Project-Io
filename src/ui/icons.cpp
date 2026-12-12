@@ -970,6 +970,89 @@ void item_intelligence(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
         dl->AddCircle(hub, r * 0.34f, outline, 0, 1.0f);
 }
 
+void item_orbital_crystals(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // Two long hexagonal prisms leaning together: a crystal grown in orbit.
+    const ImVec2 a[6] = {at(c, r, -0.55f, 0.8f), at(c, r, -0.85f, 0.2f), at(c, r, -0.45f, -0.85f),
+                         at(c, r, -0.1f, -0.75f), at(c, r, 0.05f, 0.2f), at(c, r, -0.2f, 0.8f)};
+    const ImVec2 b[6] = {at(c, r, 0.15f, 0.8f), at(c, r, 0.2f, -0.1f), at(c, r, 0.55f, -0.7f),
+                         at(c, r, 0.85f, -0.45f), at(c, r, 0.75f, 0.35f), at(c, r, 0.5f, 0.8f)};
+    dl->AddConvexPolyFilled(a, 6, fill);
+    dl->AddConvexPolyFilled(b, 6, fill);
+    if (r >= k_item_edge_min_r)
+    {
+        dl->AddPolyline(a, 6, outline, ImDrawFlags_Closed, 1.0f);
+        dl->AddPolyline(b, 6, outline, ImDrawFlags_Closed, 1.0f);
+    }
+}
+
+void item_superconductors(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // A ring with a bar floating above it: a magnet levitating over a cold conductor.
+    dl->AddCircle(at(c, r, 0.0f, 0.3f), r * 0.55f, fill, 0, item_stroke(r, 0.22f));
+    dl->AddRectFilled(at(c, r, -0.6f, -0.85f), at(c, r, 0.6f, -0.5f), fill);
+    if (r >= k_item_edge_min_r)
+        dl->AddRect(at(c, r, -0.6f, -0.85f), at(c, r, 0.6f, -0.5f), outline, 0.0f, 0, 1.0f);
+}
+
+void item_helium_3(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // A nucleus of three, two above one, inside one orbit: an isotope.
+    dl->AddCircle(c, r * 0.85f, fill, 0, item_stroke(r, 0.12f));
+    const ImVec2 n[3] = {at(c, r, -0.25f, -0.18f), at(c, r, 0.25f, -0.18f), at(c, r, 0.0f, 0.25f)};
+    for (const ImVec2& p : n)
+    {
+        dl->AddCircleFilled(p, r * 0.27f, fill);
+        if (r >= k_item_edge_min_r)
+            dl->AddCircle(p, r * 0.27f, outline, 0, 1.0f);
+    }
+}
+
+void item_nanomaterials(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // A tube of hexagon rings seen side on: a carbon nanotube.
+    for (int i = -1; i <= 1; ++i)
+    {
+        const float x = 0.5f * static_cast<float>(i);
+        dl->AddLine(at(c, r, x - 0.2f, -0.7f), at(c, r, x + 0.2f, -0.7f), fill, item_stroke(r, 0.12f));
+        dl->AddLine(at(c, r, x - 0.2f, 0.7f), at(c, r, x + 0.2f, 0.7f), fill, item_stroke(r, 0.12f));
+        dl->AddLine(at(c, r, x - 0.2f, -0.7f), at(c, r, x - 0.35f, 0.0f), fill, item_stroke(r, 0.12f));
+        dl->AddLine(at(c, r, x - 0.35f, 0.0f), at(c, r, x - 0.2f, 0.7f), fill, item_stroke(r, 0.12f));
+    }
+    dl->AddLine(at(c, r, 0.7f, -0.7f), at(c, r, 0.85f, 0.0f), fill, item_stroke(r, 0.12f));
+    dl->AddLine(at(c, r, 0.85f, 0.0f), at(c, r, 0.7f, 0.7f), fill, item_stroke(r, 0.12f));
+}
+
+void item_quantum_processors(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // A square die with a ring and a dot at its heart: a chip holding a qubit.
+    dl->AddRectFilled(at(c, r, -0.7f, -0.7f), at(c, r, 0.7f, 0.7f), fill, r * 0.1f);
+    for (int i = -1; i <= 1; ++i)
+    {
+        const float t = 0.4f * static_cast<float>(i);
+        dl->AddLine(at(c, r, t, -0.95f), at(c, r, t, -0.7f), fill, item_stroke(r, 0.1f));
+        dl->AddLine(at(c, r, t, 0.7f), at(c, r, t, 0.95f), fill, item_stroke(r, 0.1f));
+    }
+    dl->AddCircle(c, r * 0.38f, outline, 0, item_stroke(r, 0.1f));
+    dl->AddCircleFilled(c, r * 0.13f, outline);
+}
+
+void item_fusion_cells(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // A squat canister with a star on its face: stored fusion fuel.
+    dl->AddRectFilled(at(c, r, -0.55f, -0.75f), at(c, r, 0.55f, 0.85f), fill, r * 0.2f);
+    dl->AddRectFilled(at(c, r, -0.25f, -0.95f), at(c, r, 0.25f, -0.75f), fill);
+    ImVec2 s[8];
+    for (int i = 0; i < 8; ++i)
+    {
+        const float a = 3.14159265f * 0.25f * static_cast<float>(i);
+        const float k = (i % 2 == 0) ? 0.42f : 0.17f;
+        s[i] = at(c, r, k * std::cos(a), 0.05f + k * std::sin(a));
+    }
+    for (int i = 0; i < 8; ++i)
+        dl->AddLine(s[i], s[(i + 1) % 8], outline, item_stroke(r, 0.08f));
+}
+
 void item_small_arms(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
 {
     // A rifle in profile, muzzle right: long barrel, a body, a stock dropping behind.
@@ -1260,6 +1343,12 @@ void item_shape(ImDrawList* dl, ImVec2 centre, float r, resource_type res, ImU32
         case resource_type::batteries:             item_batteries(dl, c, r, fill);      return; // BL-1891
         case resource_type::solar_panels:          item_solar_panels(dl, c, r, fill);   return; // BL-1891
         case resource_type::intelligence:          item_intelligence(dl, c, r, fill);   return; // BL-1892
+        case resource_type::orbital_crystals      : item_orbital_crystals(dl, c, r, fill); return; // BL-1893
+        case resource_type::superconductors       : item_superconductors(dl, c, r, fill); return; // BL-1893
+        case resource_type::helium_3              : item_helium_3(dl, c, r, fill); return; // BL-1893
+        case resource_type::nanomaterials         : item_nanomaterials(dl, c, r, fill); return; // BL-1893
+        case resource_type::quantum_processors    : item_quantum_processors(dl, c, r, fill); return; // BL-1893
+        case resource_type::fusion_cells          : item_fusion_cells(dl, c, r, fill); return; // BL-1893
         // RETIRED SLOT: nothing produces it and no market prices it, so no row
         // draws this. The crane is honest if an old save's shelf ever surfaces it.
         case resource_type::construction_capacity: under_construction(dl, c, r, fill); return;

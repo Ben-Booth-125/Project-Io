@@ -302,7 +302,18 @@ enum class resource_type : uint8_t
     // capped. world_save_version bumped 113 -> 114: a v113 stream is read
     // `k_resource_count_pre_intelligence` wide, the new good zero.
     intelligence           = 58, ///< Data Centre, from computers and grid power.
-    count                  = 59
+
+    // --- The late Early Space chain (BL-1893; Ben, 2026-12-12) ---
+    //
+    // One chain off the homeworld (RESOURCES.md § Era goods). world_save_version bumped
+    // 114 -> 115: a v114 stream is read `k_resource_count_pre_late_chain` wide, these zero.
+    orbital_crystals       = 59, ///< a station's Microgravity factory, from silicon.
+    superconductors        = 60, ///< Superconductor Works, from REE alloy + PGM.
+    helium_3               = 61, ///< Helium-3 Plant, a by-product of regolith processing.
+    nanomaterials          = 62, ///< Nanotube Works, from refined fuel on an iron-nickel catalyst.
+    quantum_processors     = 63, ///< Quantum Foundry, from orbital crystals + superconductors + computers.
+    fusion_cells           = 64, ///< Fusion Cell Works, from helium-3 + superconductors.
+    count                  = 65
 };
 
 static constexpr std::size_t resource_count = static_cast<std::size_t>(resource_type::count);
@@ -325,6 +336,9 @@ static constexpr std::size_t k_resource_count_pre_era_goods = 56;
 
 /// BL-1892: the roster's width before intelligence was appended (v113 streams).
 static constexpr std::size_t k_resource_count_pre_intelligence = 58;
+
+/// BL-1893: the roster's width before the late Early Space chain was appended (v114 streams).
+static constexpr std::size_t k_resource_count_pre_late_chain = 59;
 
 // ===========================================================================
 // BL-762 — where a resource CAME FROM
@@ -444,6 +458,12 @@ constexpr resource_origin resource_origin_of(resource_type r)
         case resource_type::batteries:
         case resource_type::solar_panels:
         case resource_type::intelligence:
+        case resource_type::orbital_crystals:
+        case resource_type::superconductors:
+        case resource_type::helium_3:
+        case resource_type::nanomaterials:
+        case resource_type::quantum_processors:
+        case resource_type::fusion_cells:
             return resource_origin::manufactured;
 
         case resource_type::count:

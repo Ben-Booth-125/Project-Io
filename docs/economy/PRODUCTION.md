@@ -1599,7 +1599,7 @@ the one fact that distinguishes one processor from another.
 | Automobile Works | automobiles | `automobiles` |
 | Alloy Works | alloys | `alloys` |
 | Ordnance Works | ordnance | `ordnance` (industrial); Smithy `ordnance_from_blooms` (ancient). The two never share a band. |
-| Spacecraft Assembly Plant | spacecraft components | `spacecraft_components` (root); Heavy Assembly `spacecraft_components_heavy` (variant: machinery and steel against alloys and computers, both at required depth 2). |
+| Spacecraft Assembly Plant | spacecraft components | `spacecraft_components` (root); Heavy Assembly `spacecraft_components_heavy` (variant: machinery and steel against alloys and computers, both at required depth 2); Nanocomposite Assembly `spacecraft_components_nano` (variant opened by research, § Era goods' buildings and methods). |
 | Water Treatment Plant | clean water | `clean_water` |
 | Consumer Goods Factory | consumer goods | `consumer_goods` |
 | Pharmaceutical Lab | medical supplies | `medical_supplies` |
@@ -1637,7 +1637,10 @@ later technology **spreads** them by opening authored methods on many existing b
 (Ben, 2026-12-12: *"authored production methods, bulk unlocked with tech"*). Each such method is an
 **upgrade** of the building's deepest method so far: it adds the era good as an input and makes
 more of the product per batch, so it earns more at base prices. Like every upgrade it is paid in
-place and one way.
+place and one way. The depth test still decides the tag: where the era good sits no deeper than the
+base's own inputs, the method upgrades the building's shallower root instead, or stands as a variant
+level with its base. A good made off-recipe — orbital crystals grow in a station — reads as a raw to
+that test.
 
 **How a method is opened.** A node of either tree opens a method by `unlock_recipe`, as Wind Power
 opens the Wind Turbine. One node may name many recipes, which is how one node spreads a good across
@@ -1651,7 +1654,7 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 |---|---|---|---|
 | Computer Works | Contact-Grade `computers_contact_grade` (root) | PGM ×0.5 → computers | open |
 | | `computers` (upgrade) | silicon + refined copper + REE alloy ×0.5 → computers | open |
-| | Crystal-Wafer `computers_crystal_wafer` (upgrade of `computers`) | orbital crystals ×0.25 + silicon ×0.5 + refined copper + REE alloy ×0.5 → computers ×2 | open (crystals come only from a station) |
+| | Crystal-Wafer `computers_crystal_wafer` (upgrade of `computers_contact_grade`) | orbital crystals ×0.25 + silicon ×0.5 + refined copper + REE alloy ×0.5 → computers ×2 | Industrial Robotics, the node that fits the Microgravity factory growing the crystals |
 | Battery Works | Lead-Acid `batteries` (root) | refined copper ×0.5 + steel ×0.5 → batteries | open |
 | | Lithium-Ion `batteries_lithium` (variant) | REE alloy ×0.5 + refined copper ×0.5 + refined fuel ×0.25 → batteries ×2.5 | Energy Security |
 | | Solid-State `batteries_solid_state` (upgrade of Lithium-Ion) | nanomaterials ×0.1 + REE alloy ×0.5 + refined copper ×0.5 → batteries ×5 | Solid-State Electrolytes |
@@ -1671,10 +1674,10 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 |---|---|---|---|---|
 | Consumer Goods Factory | Appliance Line `consumer_goods_appliances` (`consumer_goods`) | batteries ×0.25, food rations to ×0.75 | ×1.1 | open — lead-acid's narrow use; no more, so it never undercuts the root route that prices consumer goods |
 | Power Plant | Solar Array `solar_array` (`wind_turbine`) | solar panels ×0.05 + batteries ×0.1, no fuel | power ×3 | Wind Power |
-| Power Plant | Storage Solar Array `solar_array_storage` (`solar_array`) | solar panels ×0.05 + batteries ×0.3 | power ×6 | Solid-State Electrolytes |
+| Power Plant | Storage Solar Array `solar_array_storage` (`wind_turbine`) | solar panels ×0.05 + batteries ×0.3 | power ×6 | Solid-State Electrolytes |
 | Power Plant | Fusion Reactor `fusion_reactor` (`coal_power_plant`) | fusion cells ×0.05, no fuel chain | power ×12 | Helium-3 Fusion |
 | Drone Works | Battery-Electric Drones `drones_battery_electric` (`drones`) | batteries ×1, alloys ×0.5 | drones ×3 | Energy Security |
-| Spacecraft Assembly Plant | Nanocomposite Assembly `spacecraft_components_nano` (`spacecraft_components`) | nanomaterials ×0.5, alloys ×1 | components ×3 | Carbon Nanotubes |
+| Spacecraft Assembly Plant | Nanocomposite Assembly `spacecraft_components_nano` (variant of `spacecraft_components`) | nanomaterials ×0.5, alloys ×1, computers ×2 | components ×3 | Carbon Nanotubes |
 | **The Internet** (Packet Networks) | | **computers** | | |
 | Steel Mill | Computerised Mill `steel_computerised` (`steel`) | computers ×0.02 | ×1.25 | Packet Networks |
 | Fuel Refinery | Process-Controlled Refinery `refined_fuel_process_control` (`refined_fuel`) | computers ×0.03 | ×1.25 | Packet Networks |

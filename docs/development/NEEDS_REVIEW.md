@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*228 entries — 104 open, 124 resolved.*
+*231 entries — 107 open, 124 resolved.*
 
 ---
 
@@ -1196,6 +1196,43 @@ Intelligence is rule-priced as an advanced-family good: the Data Centre earns tw
 
 - A) Keep
 - B) Price intelligence at k = 1 (20) as a basic-family good
+
+> **Recommendation:** A.
+
+### NR-1403 — Three late-chain methods re-tagged by the depth test
+*decision · raised 2026-12-12 · from BL-1893 LATE_EARLY_SPACE_CHAIN build, 2026-12-12 (era goods side session)*
+
+PRODUCTION.md says each spreading method is an upgrade of the building's deepest method. Three cannot be: chain_depth R8b requires an upgrade to be deeper than its base. Crystal-Wafer computers: orbital crystals have no recipe, so the registry reads them as raw and the method sits level with `computers` (depth 1); it now upgrades the root `computers_contact_grade`, so a mill already on silicon computers cannot step to it. Storage Solar Array: batteries are no deeper than solar panels (depth 2); it now upgrades `wind_turbine`, so a Solar Array cannot step to it. Nanocomposite Assembly: nanomaterials sit at depth 2 like computers; it is a variant of `spacecraft_components`, switching both ways. PRODUCTION.md now states the rule (the depth test decides the tag) and names each base.
+
+**Why it matters.** Which plants can step to the late methods. A Solar Array or silicon Computer Works stays on its method.
+
+- A) Keep the re-tags
+- B) Teach the depth registry station-made goods (crystals one step past silicon), restoring Crystal-Wafer as an upgrade of `computers`
+- C) Allow an upgrade level with its base (weakens R8b; not recommended)
+
+> **Recommendation:** A, with B as a follow-up if Crystal-Wafer should reach silicon mills.
+
+### NR-1404 — Crystal-Wafer opened by Industrial Robotics; fusion drive key unwired
+*decision · raised 2026-12-12 · from BL-1893 LATE_EARLY_SPACE_CHAIN build, 2026-12-12 (era goods side session)*
+
+Two tree calls in wave 4. (1) The design left Crystal-Wafer computers 'open' once crystals exist. An open research_opened method fails nation_tech T2y (every such method needs a naming node), so Digitisation's Industrial Robotics (DG-PR-PC-C) now opens it, and its advantage text says so. Crystals still need a station, so the gate is the station, not the node. (2) EARLY_SPACE_TREE.md's key table names `space_drive_fusion` on Helium-3 Fusion; the store carries it as an unread 'fusion drive' row. No code reads a drive key, so fusion drives do nothing yet.
+
+**Why it matters.** Where Crystal-Wafer sits in the research order; whether fusion drives need a backlog item.
+
+- A) Keep both; file fusion drives as work when space fleets want Δv tiers
+- B) Move Crystal-Wafer to an Early Space node (Microgravity Crystals)
+
+> **Recommendation:** A.
+
+### NR-1405 — Late-chain prices: orbital crystals 12.9, helium-3 12.25 over the basic band
+*decision · raised 2026-12-12 · from BL-1893 LATE_EARLY_SPACE_CHAIN build, 2026-12-12 (era goods side session)*
+
+Prices set by building_price_rule.lua, every cut at 0%. Superconductors 19.70, nanomaterials 13.53, quantum processors 37.52 and fusion cells 23.81 are rule-priced (advanced family). Helium-3 is basic-family at k = 1: 20 regolith per unit makes the plant dear (cost 1269, credits 1134.83), above the basic band's usual cost. Orbital crystals have no ground recipe; 12.9 is a third of the 38.7 the Microgravity factory's sale was tuned on (space_effects F1 now prices the lot at 38.7), so a station's crystal sale earns what its computers sale did. recipe_margin M2 industrial reds go 10 to 11 (solar_array_storage, like solar_array).
+
+**Why it matters.** In-band calibration; the anchor margins all clear.
+
+- A) Keep
+- B) Price crystals at the factory's own 38.7
 
 > **Recommendation:** A.
 

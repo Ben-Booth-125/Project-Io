@@ -275,6 +275,19 @@ economy = {
                 computers_ai = 965.83, -- Computer Works: 1100
                 spacecraft_components_ai = 2365.83, -- Spacecraft Assembly Plant: 2500
                 batteries_ai = 684.83, -- Battery Works: 819
+                -- BL-1893 (Ben, 2026-12-12): the late chain's buildings, and each new method at
+                -- its building's figure.
+                superconductors = 1065.83, -- Superconductor Works: 1200
+                helium_3 = 1134.83, -- Helium-3 Plant: 1269
+                nanomaterials = 1065.83, -- Nanotube Works: 1200
+                quantum_processors = 1065.83, -- Quantum Foundry: 1200
+                fusion_cells = 1065.83, -- Fusion Cell Works: 1200
+                computers_crystal_wafer = 965.83, -- Computer Works: 1100
+                batteries_solid_state = 684.83, -- Battery Works: 819
+                intelligence_quantum = 1065.83, -- Data Centre: 1200
+                solar_array_storage = 90.83, -- Power Plant: 225
+                fusion_reactor = 90.83, -- Power Plant: 225
+                spacecraft_components_nano = 2365.83, -- Spacecraft Assembly Plant: 2500
                 wind_turbine = 90.83, -- Power Plant: 225
                 ship_hulls = 2365.83, -- Hull Works: 2500
             },
@@ -851,6 +864,8 @@ economy = {
             ship_hulls = 0.05, -- BL-1527: the bulkiest kit good there is
             -- BL-1891: the Digitisation age's era goods, dense products like consumer goods
             batteries = 0.66, solar_panels = 0.3,
+            -- BL-1893: the late Early Space chain; chips light as computers, fuels as propellant
+            orbital_crystals = 1, superconductors = 0.47, helium_3 = 0.6, nanomaterials = 0.47, quantum_processors = 1, fusion_cells = 0.6,
         },
     },
 
@@ -2297,6 +2312,12 @@ economy = {
         ship_hulls            = 0.006712, -- BL-1527
         batteries             = 0.006712, -- BL-1891
         solar_panels          = 0.006712, -- BL-1891
+        orbital_crystals      = 0.006712, -- BL-1893 (durable)
+        superconductors       = 0.006712, -- BL-1893 (durable)
+        helium_3              = 0.034511, -- BL-1893 (consumable)
+        nanomaterials         = 0.006712, -- BL-1893 (durable)
+        quantum_processors    = 0.006712, -- BL-1893 (durable)
+        fusion_cells          = 0.034511, -- BL-1893 (consumable)
     },
 
     -- ===================================================================
@@ -2347,6 +2368,7 @@ economy = {
             "drones", "airframes", "ship_hulls", "spacecraft_components",
             "solar_panels", -- BL-1891
             "intelligence", -- BL-1892
+            "superconductors", "nanomaterials", "quantum_processors", "fusion_cells", -- BL-1893
         },
     },
 

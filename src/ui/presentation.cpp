@@ -175,6 +175,12 @@ constexpr resource_presentation resource_table[resource_count] = {
     { "Batteries",          "Bat", IM_COL32(120, 200, 120, 255) }, // charge green
     { "Solar Panels",       "Sol", IM_COL32( 70, 110, 190, 255) }, // cell blue
     { "Intelligence",       "Int", IM_COL32(200, 140, 230, 255) }, // BL-1892: synapse violet, a grid good like power
+    { "Orbital Crystals",   "Cry", IM_COL32(150, 210, 230, 255) }, // BL-1893
+    { "Superconductors",    "Spc", IM_COL32(110, 170, 210, 255) }, // BL-1893
+    { "Helium-3",           "He3", IM_COL32(220, 200, 120, 255) }, // BL-1893
+    { "Nanomaterials",      "Nan", IM_COL32( 60,  60,  70, 255) }, // BL-1893
+    { "Quantum Processors", "Qpu", IM_COL32(120, 220, 200, 255) }, // BL-1893
+    { "Fusion Cells",       "Fus", IM_COL32(240, 150,  60, 255) }, // BL-1893
 };
 
 // Reserved corporation identity colours. Slot 0 is the player's corporation; the

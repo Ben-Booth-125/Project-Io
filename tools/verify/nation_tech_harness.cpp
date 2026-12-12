@@ -1575,7 +1575,7 @@ void rows_t2(const recipe_registry& reg)
         check(!nation_has_mechanic(f.w, f.nation, "no_such_mechanic"),
               "SK3 nation_has_mechanic: a key no node carries is closed (unlike nation_mechanic)");
         // Each Early Space branch is keyed by the Digitisation quest naming it.
-        bool keyed = io::es::branch_count == 4; // BL-1892 adds Orbital Assembly
+        bool keyed = io::es::branch_count == 5; // BL-1892 adds Orbital Assembly, BL-1893 Asteroid Prospecting
         for (int b = 0; b < io::es::branch_count; ++b)
         {
             const int q = early_space_branch_key_node(b);

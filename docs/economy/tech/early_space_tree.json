@@ -27,6 +27,12 @@
      "name": "Orbital Assembly",
      "travel_theme": "+1% intelligence output",
      "keyed_by": "DG-PR-PC-Q"
+    },
+    {
+     "key": "PR-AP",
+     "name": "Asteroid Prospecting",
+     "travel_theme": "+1% platinum-group metal extraction",
+     "keyed_by": "DG-PR-EX-Q"
     }
    ]
   },
@@ -58,7 +64,6 @@
   }
  ],
  "reserved_branches": [
-  "Asteroid Prospecting",
   "Off-World Exchange",
   "Orbital Port & Depots",
   "Settlement Charters",
@@ -1717,9 +1722,11 @@
    "advantage": "+5% quantum processor output",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+5% quantum processor output",
-     "waits_on": "Quantum Foundry"
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:quantum_processors",
+     "op": "multiply",
+     "value": 1.05
     }
    ],
    "cost_units": 2
@@ -1766,9 +1773,12 @@
    "advantage": "the Quantum Foundry may be built, and Data Centres may run the Quantum Data Centre method",
    "effects": [
     {
-     "kind": "unread",
-     "what": "the Quantum Foundry and the Quantum Data Centre",
-     "waits_on": "Quantum Foundry"
+     "kind": "unlock_recipe",
+     "recipe": "quantum_processors"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "intelligence_quantum"
     }
    ],
    "cost_units": 6
@@ -1826,6 +1836,431 @@
    "cost_units": 3,
    "deed": "your intelligence output covers your own intelligence demand for 12 months",
    "keys_next_branch": "Artificial Minds",
+   "deed_effect": {
+    "kind": "unread",
+    "waits_on": "deed history"
+   }
+  },
+  {
+   "id": "ES-PR-AP-T1",
+   "name": "Belt Survey I",
+   "tier": "travel",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-T2",
+   "name": "Belt Survey II",
+   "tier": "travel",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T1"
+    ]
+   ],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-A1",
+   "name": "Spectral Assay",
+   "tier": "minor",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T2"
+    ]
+   ],
+   "advantage": "+5% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-A2",
+   "name": "Rare Earth Separation",
+   "tier": "minor",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T2"
+    ]
+   ],
+   "advantage": "Rare Earth Refineries +5% output per batch",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "group:Rare Earth Refinery",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-A",
+   "name": "Superconductors",
+   "tier": "major",
+   "ring": 2,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-A1"
+    ],
+    [
+     "ES-PR-AP-A2"
+    ]
+   ],
+   "advantage": "the Superconductor Works may be built: superconductors from REE alloy and platinum-group metals",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "superconductors"
+    }
+   ],
+   "cost_units": 6
+  },
+  {
+   "id": "ES-PR-AP-T3",
+   "name": "Belt Survey III",
+   "tier": "travel",
+   "ring": 2,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-A"
+    ]
+   ],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-T4",
+   "name": "Belt Survey IV",
+   "tier": "travel",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T3"
+    ]
+   ],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-T5",
+   "name": "Belt Survey V",
+   "tier": "travel",
+   "ring": 2,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-A"
+    ]
+   ],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-T6",
+   "name": "Belt Survey VI",
+   "tier": "travel",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T5"
+    ]
+   ],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-B1",
+   "name": "Regolith Volatiles",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T4"
+    ]
+   ],
+   "advantage": "the Helium-3 Plant may be built: helium-3 from regolith, with steel as a by-product",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "helium_3"
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-B2",
+   "name": "Magnetic Confinement",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T4"
+    ]
+   ],
+   "advantage": "+5% superconductor output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:superconductors",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-B",
+   "name": "Helium-3 Fusion",
+   "tier": "major",
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-B1"
+    ],
+    [
+     "ES-PR-AP-B2"
+    ]
+   ],
+   "advantage": "the Fusion Cell Works and the Fusion Reactor may be built; the fusion drive for a space hull",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "fusion_cells"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "fusion_reactor"
+    },
+    {
+     "kind": "unread",
+     "what": "the fusion drive for a space hull",
+     "waits_on": "fusion drive"
+    }
+   ],
+   "cost_units": 6
+  },
+  {
+   "id": "ES-PR-AP-C1",
+   "name": "Catalytic Growth",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T6"
+    ]
+   ],
+   "advantage": "+5% nanomaterial output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:nanomaterials",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-C2",
+   "name": "Solid-State Electrolytes",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T6"
+    ]
+   ],
+   "advantage": "Battery Works may make solid-state cells, and Power Plants may run the Storage Solar Array",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "batteries_solid_state"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "solar_array_storage"
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-C",
+   "name": "Carbon Nanotubes",
+   "tier": "major",
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-C1"
+    ],
+    [
+     "ES-PR-AP-C2"
+    ]
+   ],
+   "advantage": "the Nanotube Works may be built, and Spacecraft Assembly Plants may run Nanocomposite Assembly",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "nanomaterials"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "spacecraft_components_nano"
+    }
+   ],
+   "cost_units": 6
+  },
+  {
+   "id": "ES-PR-AP-M",
+   "name": "Belt Industry",
+   "tier": "travel",
+   "mastery": true,
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-B"
+    ],
+    [
+     "ES-PR-AP-C"
+    ]
+   ],
+   "advantage": "+3% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.03
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-Q",
+   "name": "Fusion Economy",
+   "tier": "quest",
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-B"
+    ]
+   ],
+   "advantage": "+10% fusion cell output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:fusion_cells",
+     "op": "multiply",
+     "value": 1.1
+    }
+   ],
+   "cost_units": 3,
+   "deed": "a Fusion Reactor of yours fully staffed for 12 months",
+   "keys_next_branch": "Outer-System Industry",
    "deed_effect": {
     "kind": "unread",
     "waits_on": "deed history"

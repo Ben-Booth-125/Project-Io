@@ -480,6 +480,21 @@ const exemption k_actor_consumed[] = {
       "household good. Re-pointed at no pass rather than at a guess, and left red" },
 };
 
+/// A good made by a non-recipe PRODUCER (BL-1893; Ben, 2026-12-12). R1 counts it obtainable
+/// only while the input its producer buys is itself obtainable, so the row cannot name a
+/// producer that has nothing to work on.
+struct station_made
+{
+    resource_type res;
+    resource_type input;
+    const char*   producer;
+};
+const station_made k_station_made[] = {
+    // RESOURCES.md § Era goods: a station's Microgravity factory always grows orbital
+    // crystals from silicon bought off the home shelf (space_effects.cpp, module step).
+    { resource_type::orbital_crystals, resource_type::silicon, "a station's Microgravity factory" },
+};
+
 const exemption* exemption_for(std::size_t r)
 {
     for (const exemption& e : k_actor_consumed)
@@ -939,6 +954,16 @@ int main()
         auto retired_slot = [](std::size_t r) {
             return r == static_cast<std::size_t>(resource_type::construction_capacity);
         };
+        // Station-made goods (k_station_made): obtainable when their producer's input is.
+        for (const station_made& sm : k_station_made)
+        {
+            const std::size_t in = static_cast<std::size_t>(sm.input);
+            const bool fed = produced[in] || extractable[in];
+            std::printf("      made off-recipe: %s by %s, from %s%s\n", res_name(static_cast<std::size_t>(sm.res)).c_str(),
+                        sm.producer, res_name(in).c_str(), fed ? "" : " - which is itself unobtainable");
+            if (fed)
+                produced[static_cast<std::size_t>(sm.res)] = true;
+        }
         std::vector<std::size_t> unobtainable, unwanted, unsubstantiated;
         for (std::size_t r = 0; r < resource_count; ++r)
         {

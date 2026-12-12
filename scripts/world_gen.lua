@@ -205,6 +205,16 @@ world_gen = {
             batteries              = 10.4,
             solar_panels           = 16.5,
             intelligence           = 11.3,
+            -- BL-1893 (Ben, 2026-12-12), the late Early Space chain. Orbital crystals at k = 1 on
+            -- the station's Microgravity factory, which pays no wage: two of silicon a crystal,
+            -- 2 x 6.4 + 0.1. Helium-3 at k = 1 on the Helium-3 Plant: 2 x (20 x 0.3333 + 0.75)
+            -- + 0.1, less its half of steel. The other four by the building rule (rule_priced).
+            orbital_crystals       = 12.9,
+            superconductors        = 19.7000,
+            helium_3               = 12.25,
+            nanomaterials          = 13.5333,
+            quantum_processors     = 37.5167,
+            fusion_cells           = 23.8083,
         },
 
         -- Nation tradeable-resource concentration gates (BL-096): a nation
