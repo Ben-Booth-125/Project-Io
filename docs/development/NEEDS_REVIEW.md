@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*224 entries — 97 open, 127 resolved.*
+*225 entries — 98 open, 127 resolved.*
 
 ---
 
@@ -1113,6 +1113,17 @@ The draw seed is rolled by the session at Begin and recorded in the save, so the
 > **Recommendation:** Keep both; reverse either here if wrong.
 
 *Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1378 — Transport library for the netcode: ENet, not GameNetworkingSockets
+*decision · raised 2026-12-12 · from Sprint 79 open, BL-1877 (MP_NETCODE_CORE), 2026-12-12*
+
+BL-1877 left the transport to be picked and recorded. ENet is taken: one small C library, fetched by CMake like SDL3 and Lua, with reliable ordered channels, which is all host-ordered lockstep needs. GameNetworkingSockets brings protobuf and OpenSSL into the Windows build, and its advantages (encryption, Steam relay) only pay once public lobbies need NAT traversal - a later call (BL-1881, public lobbies).
+
+**Why it matters.** A transport swap later touches only the session layer if it stays behind one small interface, which the brief requires.
+
+> **Recommendation:** Keep ENet for private lobbies; revisit at BL-1881 (public lobbies).
+
+*Files: `CMakeLists.txt`, `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
 
 ---
 

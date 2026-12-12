@@ -3770,6 +3770,23 @@
    "what": "The draw seed is rolled by the session at Begin and recorded in the save, so the world seed alone does not reveal the seat and a run stays reproducible. The session does not pause when a human drops; the rival layer holds the nation from the stamped tick. Same-build play only: the handshake refuses a different build, so Windows and Linux players in one session are not promised (floating-point results can differ across compilers).",
    "why_it_matters": "Either reverses cheaply now, not once the netcode is built.",
    "recommendation": "Keep both; reverse either here if wrong."
+  },
+  {
+   "raised": "2026-12-12",
+   "status": "open",
+   "options": [],
+   "files": [
+    "CMakeLists.txt",
+    "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md"
+   ],
+   "resolution": null,
+   "id": "NR-1378",
+   "title": "Transport library for the netcode: ENet, not GameNetworkingSockets",
+   "kind": "decision",
+   "source": "Sprint 79 open, BL-1877 (MP_NETCODE_CORE), 2026-12-12",
+   "what": "BL-1877 left the transport to be picked and recorded. ENet is taken: one small C library, fetched by CMake like SDL3 and Lua, with reliable ordered channels, which is all host-ordered lockstep needs. GameNetworkingSockets brings protobuf and OpenSSL into the Windows build, and its advantages (encryption, Steam relay) only pay once public lobbies need NAT traversal - a later call (BL-1881, public lobbies).",
+   "why_it_matters": "A transport swap later touches only the session layer if it stays behind one small interface, which the brief requires.",
+   "recommendation": "Keep ENet for private lobbies; revisit at BL-1881 (public lobbies)."
   }
  ]
 }
