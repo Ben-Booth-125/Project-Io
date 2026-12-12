@@ -12,9 +12,8 @@ changes it, and what that does to the people and nations living under it.
 
 **Scope, stated first.** Climate is **Era 2's defining pressure** — Early Space — not Era 1's. Ben,
 2026-08-31: *"I am not against climate change being a large problem for Era 2, but our prototype
-works solely on Era 1 for now."* This document designs it **ahead**, so the Era ladder has a second
-rung that is a real design rather than a placeholder. **Nothing in Era 1 is built against it**, and
-no other doc should lean on it as though it were available.
+works solely on Era 1 for now."* **Climate is in prototype scope (Ben, 2026-12-12)**: *"Let's mark climate as in scope now, although we won't do anything to build it immediately."* That overturns the 2026-08-31 placement: climate is a
+prototype system, still Era 2's pressure, and other docs may design against it.
 
 That placement is also the right one on its own terms: climate state is per body (§ 5), so the
 pressure only has its full shape once more than one body is reachable — which is Era 2's

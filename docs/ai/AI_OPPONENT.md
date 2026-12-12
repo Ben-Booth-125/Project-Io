@@ -85,13 +85,13 @@ itself. This is diplomacy doing the load-bearing work rather than decorating it,
 § 7's medium matters: a coalition that forms in a channel the player can read is a coalition the
 player can join, split, or provoke.
 
-**A second brake exists in the design and is NOT available here.** Climate is a commons that the
-largest operator strains most, and it would brake a runaway without naming anyone. But climate is
-**Era 2's pressure** (`docs/economy/ERAS.md` § The point of an Era; designed ahead in
-`docs/CLIMATE.md`) and sits **outside prototype scope** — so nothing here may lean on it. Stated
-plainly because it changes what this design is claiming: in the prototype, if coalitions do not brake
-a runaway, **nothing else does**, and that is a finding about coalitions rather than an argument for
-reaching for the opt-in dial.
+**A second brake exists in the design, and this design does not lean on it.** Climate is a commons
+that the largest operator strains most, and it would brake a runaway without naming anyone. Climate
+is **Era 2's pressure** (`docs/economy/ERAS.md` § The point of an Era; `docs/CLIMATE.md`) and is in
+prototype scope (Ben, 2026-12-12), but no rival rule here reads it. Stated plainly because it changes
+what this design is claiming: while no rule reads climate, if coalitions do not brake a runaway,
+**nothing else does**, and that is a finding about coalitions rather than an argument for reaching
+for the opt-in dial.
 
 **Alarm** is a genuine second pressure and a different one — it is felt per pair, toward whoever
 is visibly threatening rather than toward the leader as such (`../politics/RELATIONS.md` § 6). It
