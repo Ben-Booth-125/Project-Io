@@ -3691,6 +3691,22 @@
    "recommendation": "A: both are legal verbs priced like the ones the scorer already weighs, and a rival that cannot use them falls behind for a reason the player cannot see.",
    "resolved": "2026-12-11",
    "resolution": "Ben: \"Grant both, option A.\" Written into AI_OPPONENT.md section 11."
+  },
+  {
+   "id": "NR-1374",
+   "title": "Sprint 77 digest re-bless: the world's shape since the 2026-12-01 pin, with one unexplained mover",
+   "raised": "2026-12-12",
+   "kind": "question",
+   "status": "open",
+   "source": "rebless_shape_probe, 16 library seeds at the seat, at the pin cb8b11a6e, three cut points and the tip 477c74140 (BL-1877 dark-grid plants asked for this re-bless)",
+   "what": "The 16 shipped digests (player_seed_sweep --digest-check) fail on all four digests on all 16 seeds. 66 world commits since the pin. Pooled 16-seed sums, pin -> tip, staged by cause: (1) pin -> f69142b00 (space sprint, rival roads BL-1837): nothing material; track roads +6%. (2) f69142b00 -> 0518fee92 (sprint 75 economy: labour per province BL-1745, migration within a nation BL-1840, Logistic Point bill BL-1843, markets found and close BL-1841, recipes seated only where inputs reach BL-1846): cities 3287 -> 2506 (-24%), metropolises 27 -> 14, villages +16%; markets 384 -> 471 (every major capital holds one); logistics hubs 1481 -> 1001 (the LP bill replaces the pool); extraction 5772 -> 4833 (-16%); processing 1821 -> 1459 (-20%), food rations 950 -> 666, consumer goods 11 -> 0; decommissioned 374 -> 1242 (x3.3); rival units +10%, military buildings 215 -> 246; nation treasuries +6%. (3) 0518fee92 -> 720784da8 (sprint 77 lanes: six-sided roads BL-1862, centre building grant BL-1871, flat tech costs BL-1872, construction over ceiling BL-1863): small; firms +3%, rival units +4%, treasuries +3%. (4) 720784da8 -> e6c823036 (BL-1874 power as an input, BL-1875 no fair-price ceiling, BL-1876 rivals power dark grids; not split, the probe at 8526029e6 hung at launch): power plants oil 45 -> 90, coal 8 -> 37; processing +15% (1494 -> 1711), food rations 685 -> 813; treasuries -7%, rival units -3%; and STONE and TIMBER pits 249 -> 17 and 260 -> 15 (-94%), extraction -10%. That last move has no cause found in the diffs. (5) e6c823036 -> tip (BL-1877 dark-grid plants): oil plants 90 -> 113, processing +2.3%, decommissioned -11%, firms -5%, treasuries -2.4%. Net pin -> tip: extraction -25%, processing -5%, logistics hubs -33%, decommissioned x3.1, cities -25%, villages +17%, markets +21%, rival units +11%, treasuries -1.6%, player balance +7.7%. Population, centres, ports, roads and lanes move under 2%; every row seats exactly one player.",
+   "why_it_matters": "The digests stay red until re-pinned, and DELIVERY.md asks Ben to authorise against shape, every cause named. One cause is not yet known: the stone and timber collapse in step (4).",
+   "options": [
+    "A) Find the stone/timber cause first (a probe at 8526029e6 once the machine is rebooted, then trace whichever item drops the pits), then re-pin",
+    "B) Re-pin now on this description, with the stone/timber cause filed as a backlog investigation",
+    "C) Hold the re-pin to sprint close, after the era-goods and qualification-ladder branches land (they move the world again)"
+   ],
+   "recommendation": "A, folded into C: the two branches in flight will move the digests again, so one re-pin at sprint close covers everything; find the stone/timber cause before then."
   }
  ]
 }
