@@ -480,7 +480,8 @@ struct nation_build_tally
     struct proc_trace
     {
         int visit = 0, locked = 0, air = 0, stacked = 0, supply = 0, ceiling = 0, arrive = 0,
-            nodata = 0, veto = 0, best = 0, placement = 0, net = 0, materials = 0, cand = 0;
+            nodata = 0, veto = 0, best = 0, placement = 0, net = 0, materials = 0, cand = 0,
+            grid = 0; ///< a generator refused for its grid (not short)
         std::map<int, int> shorts; ///< the first input that failed, by resource id
     };
     std::map<int, proc_trace> by_product;

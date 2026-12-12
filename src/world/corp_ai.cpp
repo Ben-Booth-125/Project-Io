@@ -336,6 +336,7 @@ struct candidate
     /// pick can be re-asked after an earlier build of the SAME evaluation landed - with
     /// no build limit, two plants scored against one spare would both draw it.
     float                 glut_rate    = 0.0f; ///< its primary output per tick (the glut forecast's added rate)
+    bool                  grid_fed     = false; ///< a generator on a short grid: the grid measure is its forecast
     int                   glut_horizon = 0;    ///< the forecast horizon it was scored at
     float                 batches      = 0.0f; ///< a processor's batches (its draw = inputs x batches)
     /// A STARTUP (Ben, 2026-11-16): admitted without spare input, so the same-evaluation
@@ -5832,13 +5833,40 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             // it asks after is the one its own listings would feed. Where power
             // is not sized per grid nothing here is read.
             std::map<entity_id, std::set<std::uint32_t>> short_grids_of;
+            // Each counted grid's gap (need less output), read with the set above: a
+            // generator's forecast is sized at what its grid is short of (below).
+            std::map<std::pair<entity_id, std::uint32_t>, float> grid_gap_of;
+            // A GENERATOR'S FORECAST IS ITS GRID (AI_OPPONENT.md, "A power-plant candidate is
+            // priced against its grid's shortfall"; Ben 2026-12-11, power is an input): power
+            // stores only to a cap, so a plant whose grid draws less than it makes runs down
+            // to the draw (store_run_limit) and never piles a glut on a shelf. The glut
+            // forecast - listed supply plus a run over a horizon, against posted demand - is a
+            // storable good's test; for a generator on a grid the measure above counts short,
+            // that measure (plants under construction included) is the whole forecast. Read
+            // only after grid_is_short has filled the memo for this body.
+            const auto feeds_short_grid = [&](entity_id gbody, entity_id gtile, resource_type out) -> bool {
+                return power_per_grid && out == resource_type::power
+                    && grid_gap_of.count(std::make_pair(gbody, tile_feed_power_grid(w, gtile))) != 0;
+            };
             const auto grid_is_short = [&](entity_id gbody, entity_id gtile) -> bool {
                 auto it = short_grids_of.find(gbody);
                 if (it == short_grids_of.end())
                 {
                     std::set<std::uint32_t> grids;
-                    (void)body_power_grid_gap(w, reg, gbody, power_plant_output, grids, nullptr, nullptr,
+                    std::map<std::uint32_t, std::pair<float, float>> need_out;
+                    (void)body_power_grid_gap(w, reg, gbody, power_plant_output, grids, nullptr, &need_out,
                                               actor.is_nation ? actor.id : null_entity); // own buildings live
+                    // AN UNPOWERED GRID IS SHORT, however small (PRODUCTION.md § Power is an
+                    // input, Ben 2026-12-11): power is a hard input now, so a grid that draws
+                    // and that no generator feeds runs its buildings at nothing. The gap's
+                    // "under half a plant waits for a road" rule spares only a grid that some
+                    // generator already feeds.
+                    for (const auto& [g, no] : need_out)
+                        if (no.first > 0.0f && !(no.second > 0.0f))
+                            grids.insert(g);
+                    for (const std::uint32_t g : grids)
+                        if (const auto nit = need_out.find(g); nit != need_out.end())
+                            grid_gap_of[std::make_pair(gbody, g)] = std::max(0.0f, nit->second.first - nit->second.second);
                     it = short_grids_of.emplace(gbody, std::move(grids)).first;
                 }
                 const std::uint32_t g = tile_feed_power_grid(w, gtile); // the grid its listings feed
@@ -5966,7 +5994,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     if (power_per_grid
                         && abs->outputs[static_cast<std::size_t>(resource_type::power)] > 0.0f
                         && !grid_is_short(body, tile))
-                        continue;
+                        { if (sct != nullptr) ++sct->grid; continue; }
                     if (stacked)
                     {
                         // The glut-eater (above): the stack's own method where its product
@@ -6186,7 +6214,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     {
                         const float added_rate = abs->outputs[static_cast<std::size_t>(rt)] * batches;
                         const int   horizon    = authored_build_ticks(pe) + p.forecast_clearing_ticks;
-                        if (forecast_glut_multiplier(w, tile, rt, added_rate, horizon, p, &pending_out()) <= 0.0f)
+                        if (!feeds_short_grid(body, tile, rt)
+                            && forecast_glut_multiplier(w, tile, rt, added_rate, horizon, p, &pending_out()) <= 0.0f)
                         { if (sct != nullptr) ++sct->veto; continue; }
                     }
                     if (sct != nullptr) ++sct->best;
@@ -6255,7 +6284,9 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         w, reg, tile, building_type::processing_facility, target, best_recipe));
                     const float added_rate = primary_q * batches;
                     const int   horizon    = authored_build_ticks(pe) + p.forecast_clearing_ticks;
-                    const float glut       = forecast_glut_multiplier(w, tile, target, added_rate, horizon, p, &pending_out());
+                    const bool  grid_fed   = feeds_short_grid(body, tile, target); // a generator: its grid is its forecast
+                    const float glut       = grid_fed ? 1.0f
+                                           : forecast_glut_multiplier(w, tile, target, added_rate, horizon, p, &pending_out());
                     if (glut <= 0.0f)
                         continue; // forecast hard glut — veto, as the extraction half does
 
@@ -6274,6 +6305,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     c.cmd.recipe = best_recipe;
                     c.startup      = is_startup;
                     c.glut_rate    = added_rate;
+                    c.grid_fed     = grid_fed;
                     c.glut_horizon = horizon;
                     c.batches      = batches;
                     // Same curve as the extraction candidate, deliberately: BL-417
@@ -7880,7 +7912,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     pending_ctx.reset();
                     eval_dirty = false;
                 }
-                bool still = forecast_glut_multiplier(w, c.cmd.tile, c.cmd.target, c.glut_rate,
+                bool still = c.grid_fed || forecast_glut_multiplier(w, c.cmd.tile, c.cmd.target, c.glut_rate,
                                                       c.glut_horizon, p, &pending_out()) > 0.0f;
                 if (still && c.cmd.type == building_type::processing_facility && !c.startup)
                     if (const recipe* rc = reg.get_recipe(c.cmd.recipe); rc != nullptr)

@@ -619,6 +619,17 @@ taken. It is the same measure generation sizes power on (`../economy/PRODUCTION.
 nominally, the measure called grids short whose power supply ran 3–4× their demand, priced at
 0.55–0.73 of base. The candidate stands on its own nation's ground and asks only of the grid its own
 listings would feed.
+**A dark grid is short, and a generator's forecast is its grid (Ben, 2026-12-11; power is an input,
+`../economy/PRODUCTION.md` § Power is an input).** Power is a hard input, so a grid that draws
+and that no generator feeds runs every building on it at nothing. The candidate counts such a grid
+short however small its need: the measure's "under half a plant waits for a road" rule spares only
+a grid some generator already feeds. And a generator on a short grid is not asked the glut
+forecast. That forecast sums listed supply and a run over a horizon against posted demand, a test
+for a good that piles up on a shelf. Power stores only to a cap, so a plant whose grid draws less
+than it makes runs down to the draw and burns fuel for that alone; the grid measure, plants under
+construction included, is the whole forecast. Its profit, placement, materials and the solvency
+gate are asked as for any processor. Measured on seed 28: the opening left each nation a second,
+small grid with no plant, and the forecast vetoed every generator offered for it. Like the shortfall pricing above, this corrects an estimate inside the existing scorer grant (§ 11); it is not a new behaviour.
 
 **The processing-facility candidate** (BL-439, AI builds processors) runs on the same score curve
 and the same solvency, glut and reserve-floor gates as the extraction candidate, and differs only
