@@ -8209,14 +8209,16 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     if (world_stream_has_seats(version))
     {
         uint32_t n = 0;
-        if (!r_u32(in, n) || n > k_max_seats - 1)
+        // Cold review (sprint 79): only the states add_seat can produce - extra
+        // seats need a first seat, and every seat is a MAJOR nation.
+        if (!r_u32(in, n) || n > k_max_seats - 1 || (n > 0 && s.player_entity == null_entity))
             return false;
         std::vector<entity_id> seats;
         seats.reserve(n);
         for (uint32_t k = 0; k < n; ++k)
         {
             entity_id id = null_entity;
-            if (!r_id(in, id) || id == null_entity || id == s.player_entity || s.nations.count(id) == 0
+            if (!r_id(in, id) || id == null_entity || id == s.player_entity || !is_major_nation(s, id)
                 || std::find(seats.begin(), seats.end(), id) != seats.end())
                 return false;
             seats.push_back(id);

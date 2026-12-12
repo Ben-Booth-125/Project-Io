@@ -122,9 +122,14 @@
 //       grew (nation_ai writes those directly, not through the seam);
 //   S2  rivals act as before: the scorer applied at least one command for a
 //       non-seated nation;
-//   S3  the viewing nation is app-side (core/viewer.hpp): the host steps viewing
-//       the first seat and every client viewing the last, and the digests above
-//       still agree tick by tick.
+//   S3  a smoke row: the host steps viewing the first seat and every client the
+//       last. It cannot fail (no world code reads the viewer); R3 rests on
+//       src/world never including core/viewer.hpp.
+//   S1's control (cold review, sprint 79): on a copy with the last seat
+//       UNSEATED the scorer must try to act for it within k_control_ticks, so
+//       S1's zero is shown to be able to see a leak. S1 also counts a seat's
+//       buildings' recipes (the reflexes write them outside the seam) and every
+//       scorer ATTEMPT for a seat, refused or not.
 // --seats 1 is the one-seat run, S1..S3 still checked.
 // ---------------------------------------------------------------------------
 //
@@ -146,6 +151,7 @@
 #include "world/world_save.hpp"
 #include "world/world_threads.hpp"
 
+#include <tuple>
 #include <algorithm>
 #include <chrono>
 #include <cinttypes>
@@ -309,7 +315,9 @@ struct seat_watch
     const world* host = nullptr;
     bool         watching = false;
     bool         harness_applying = false;
-    long long    seat_applied = 0;   ///< scorer commands applied for a seated actor: must stay 0
+    long long    seat_applied = 0;   ///< scorer commands TRIED for a seated actor, any result: must stay 0
+    entity_id    control_target = null_entity; ///< control run: the unseated nation watched
+    long long    control_hits = 0;   ///< control run: scorer commands tried for it
     long long    rival_applied = 0;  ///< scorer commands applied for anybody else
     std::string  first_seat_cmd;     ///< the first seat command seen, for the log
 };
@@ -317,9 +325,19 @@ struct seat_watch
 void on_command(void* ctx, const corp_command& cmd, corp_command_result r)
 {
     seat_watch& sw = *static_cast<seat_watch*>(ctx);
-    if (!sw.watching || sw.harness_applying || r != corp_command_result::applied || sw.host == nullptr)
+    if (!sw.watching || sw.harness_applying || sw.host == nullptr)
         return;
+    if (sw.control_target != null_entity)
+    {
+        if (cmd.corp == sw.control_target || cmd.as_nation == sw.control_target)
+            ++sw.control_hits;
+        return;
+    }
+    // Cold review (sprint 79): the scorer TRYING to act for a seat is the bug,
+    // refused or not - so a seat attempt counts whatever its result.
     const bool seat = is_seated(*sw.host, cmd.corp) || is_seated(*sw.host, cmd.as_nation);
+    if (!seat && r != corp_command_result::applied)
+        return;
     if (seat)
     {
         if (sw.seat_applied++ == 0)
@@ -340,6 +358,10 @@ struct seat_books
     entity_id                  nation = null_entity;
     int                        tax_tier = 0;
     std::vector<std::uint16_t> queue, es_queue;
+    /// Cold review (sprint 79): the economy reflexes re-recipe a nation's plants
+    /// directly, outside the command seam. A seat's building's recipe moves only
+    /// on a command, never inside a tick. (building id, recipe, active index)
+    std::vector<std::tuple<entity_id, std::uint32_t, int>> recipes;
 };
 
 std::vector<seat_books> read_seat_books(const world& w)
@@ -356,6 +378,12 @@ std::vector<seat_books> read_seat_books(const world& w)
             b.queue    = tit->second.queue;
             b.es_queue = tit->second.es_queue;
         }
+        for (const entity_id bid : sorted_keys(w.buildings))
+            if (owner_nation_of(w, bid) == s)
+            {
+                const building_component& bc = w.buildings.at(bid);
+                b.recipes.emplace_back(bid, static_cast<std::uint32_t>(bc.recipe), bc.active_recipe_index);
+            }
         out.push_back(std::move(b));
     }
     return out;
@@ -388,6 +416,8 @@ std::unique_ptr<world> join_from_snapshot(const world& host)
 }
 
 /// One played economy tick, as `run_app_live_window` steps it.
+constexpr int k_control_ticks = 6; ///< S1 control's ticks on the unseated copy
+
 void step_world(world& w, const recipe_registry& reg, int t)
 {
     const int day = (t + 1) * k_econ_tick_days;
@@ -452,7 +482,9 @@ struct seed_result
     std::string         seat_books_what;
     long long           rival_auto = 0;     ///< S2: scorer commands applied for a rival
     std::string         first_seat_cmd;
-    bool s1() const { return seat_auto == 0 && seat_books_moved == 0; }
+    long long           control_hits = 0;   ///< S1 control: scorer tries for the unseated copy
+    bool                control_ran = false;
+    bool s1() const { return seat_auto == 0 && seat_books_moved == 0 && (!control_ran || control_hits > 0); }
     bool s2() const { return rival_auto > 0; }
     int                 ticks = 0;
     int                 commands_total = 0;
@@ -543,6 +575,28 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
     std::printf("\n");
     seat_watch sw;
     sw.host = &host;
+    // Cold review (sprint 79): S1's detection power, shown rather than argued. On
+    // a copy of the host with its last seat UNSEATED, the scorer must try to act
+    // for that nation within k_control_ticks, or S1's zero proves nothing.
+    if (seats.size() >= 2)
+    {
+        std::unique_ptr<world> ctl = join_from_snapshot(host);
+        ctl->extra_seats.pop_back();
+        seat_watch cw;
+        cw.host           = ctl.get();
+        cw.control_target = seats.back();
+        cw.watching       = true;
+        corp_command_watch_sink() = corp_command_watch{&on_command, &cw};
+        meter.to(2, 0);
+        for (int ct = 0; ct < k_control_ticks; ++ct)
+            step_world(*ctl, reg, ct);
+        corp_command_watch_sink() = corp_command_watch{};
+        res.control_hits = cw.control_hits;
+        res.control_ran  = true;
+        std::printf("  S1 control: nation %u unseated on a copy -> scorer tried %lld commands for it in %d ticks -> %s\n",
+                    static_cast<unsigned>(seats.back()), cw.control_hits, k_control_ticks,
+                    cw.control_hits > 0 ? "PASS (S1 can see a leak)" : "FAIL (S1 would be blind)");
+    }
     corp_command_watch_sink() = corp_command_watch{&on_command, &sw};
     const entity_id view_host   = seats.empty() ? null_entity : seats.front();
     const entity_id view_client = seats.empty() ? null_entity : seats.back();
@@ -641,13 +695,21 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
         {
             const seat_books& b0 = books_before[si];
             const seat_books& b1 = books_after[si];
-            if (b0.tax_tier != b1.tax_tier || !is_suffix(b1.queue, b0.queue) || !is_suffix(b1.es_queue, b0.es_queue))
+            // A recipe is compared only for buildings present on both sides (one
+            // may finish or fall inside the tick without any AI act).
+            bool recipe_moved = false;
+            for (const auto& r1 : b1.recipes)
+                for (const auto& r0 : b0.recipes)
+                    if (std::get<0>(r0) == std::get<0>(r1) && r0 != r1)
+                        recipe_moved = true;
+            if (b0.tax_tier != b1.tax_tier || !is_suffix(b1.queue, b0.queue) || !is_suffix(b1.es_queue, b0.es_queue)
+                || recipe_moved)
             {
                 if (res.seat_books_moved++ == 0)
                     res.seat_books_what = "seat " + std::to_string(b0.nation) + " at tick " + std::to_string(t)
                                         + " (tax " + std::to_string(b0.tax_tier) + "->" + std::to_string(b1.tax_tier)
                                         + ", queue " + std::to_string(b0.queue.size()) + "->"
-                                        + std::to_string(b1.queue.size()) + ")";
+                                        + std::to_string(b1.queue.size()) + (recipe_moved ? ", a recipe moved" : "") + ")";
             }
         }
         meter.to(1, threads_b);
@@ -721,7 +783,7 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
                 res.s1() ? "PASS" : "FAIL");
     std::printf("  S2 (rivals act): scorer commands applied for rivals %lld -> %s\n", res.rival_auto,
                 res.s2() ? "PASS" : "FAIL");
-    std::printf("  S3 (viewing nation app-side): host viewed %u, clients viewed %u; digests compared above\n",
+    std::printf("  S3 (smoke: no world code reads the viewer, so this cannot fail - R3 rests on src/world never including core/viewer.hpp): host viewed %u, clients viewed %u\n",
                 static_cast<unsigned>(view_host), static_cast<unsigned>(view_client));
     std::printf("  commands: %d issued, %d applied on the host  -> %s  (%.1f s)\n",
                 res.commands_total, res.commands_applied, res.pass() ? "PASS" : "FAIL",

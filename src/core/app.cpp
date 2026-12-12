@@ -2084,6 +2084,9 @@ void app::finish_seat(bool picked)
 
 void app::start_new_game_prelude()
 {
+    // Cold review (sprint 79): a new world starts from the single-player
+    // viewpoint; a multiplayer session sets its seat after the world is built.
+    set_viewing_nation(null_entity);
     // Phase timing, printed once per campaign start. Added while diagnosing the
     // AppHangB1 kills (NR-209/NR-210): this whole function runs on the main
     // thread with the UI frozen, so its wall clock IS the unresponsive window
@@ -2841,6 +2844,7 @@ bool app::save_game_to(const std::string& path)
 
 bool app::load_game_from(const std::string& path, std::string* why_out)
 {
+    set_viewing_nation(null_entity); // cold review (sprint 79): a load never keeps an old seat's view
     if (why_out != nullptr)
         why_out->clear();
     world         w;

@@ -3034,11 +3034,19 @@ int main()
                       "PW pins v113 as the seat set over v112");
         world k = w;
         std::vector<entity_id> others;
-        for (const auto& [nid, nc] : k.nations) { (void)nc; if (nid != k.player_entity) others.push_back(nid); }
+        // Seats are majors only: the v113 reader refuses a minor nation as a seat.
+        entity_id minor = null_entity;
+        for (const auto& [nid, nc] : k.nations)
+        {
+            (void)nc;
+            if (nid == k.player_entity) continue;
+            if (is_major_nation(k, nid)) others.push_back(nid);
+            else if (minor == null_entity || nid < minor) minor = nid;
+        }
         std::sort(others.begin(), others.end());
         check(k.extra_seats.empty() && world_save_seats_section_bytes(k) == 4,
               "PW a one-seat world carries no extra seat (a 4-byte section)");
-        check(others.size() >= 2, "PW the world has two nations past the first seat");
+        check(others.size() >= 2, "PW the world has two major nations past the first seat");
         if (others.size() >= 2)
         {
             const uint64_t h1 = k.state_hash(1);
@@ -3078,6 +3086,8 @@ int main()
                       && refused_u32(4, static_cast<uint32_t>(two.player_entity))
                       && refused_u32(4, static_cast<uint32_t>(not_nation)),
                   "PW a count past five, a null, a repeat, the first seat or a non-nation is REFUSED whole");
+            if (minor != null_entity)
+                check(refused_u32(4, static_cast<uint32_t>(minor)), "PW a minor nation as a seat is REFUSED whole");
         }
     }
 

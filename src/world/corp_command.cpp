@@ -2193,6 +2193,12 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
             // BL-1874: a nation another human holds is never re-pointed onto.
             if (std::find(w.extra_seats.begin(), w.extra_seats.end(), cmd.corp) != w.extra_seats.end())
                 return corp_command_result::rejected_state;
+            // Cold review (sprint 79): take_seat re-points the FIRST seat only. Once
+            // a second human is seated, a re-point would unseat the first human and
+            // hand its nation to the rival AI, so it is refused; multiplayer seats
+            // arrive through the session stream's seat entry (add_seat).
+            if (!w.extra_seats.empty())
+                return corp_command_result::rejected_state;
             const entity_id previous = w.player_entity;
             w.player_entity          = cmd.corp;
             // BL-1206: the clean slate of construction, the same rule as the
