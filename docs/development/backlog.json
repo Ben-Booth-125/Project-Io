@@ -1390,7 +1390,7 @@
    "design": "Ben, 2026-12-11 (build multiplayer now). docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § The work, N seats; § Preserve now 5. WORK: widen world::player_entity and the one-is_player invariant to a set of seats keyed by nation; every reader of the seat reads it through a lookup for the viewing nation; state_hash and the save stream carry the set (save bump). Single player is one seat and must hash as before apart from the format word. Requires the --spectate path (no seat) to stay intact."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 78,
    "version_goal": "v0.6.0",

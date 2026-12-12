@@ -5065,14 +5065,23 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             // to 120 days, which a starved site reaches in play (lockstep_twin,
             // seed 0, a rival site owing 144822 at the ninth played tick) - the
             // game wrote saves its own reader refused. A site owes at most the
-            // days it has built, so its build duration (the longest is 360 days);
-            // ten years of days is a sanity bound, in days, not in ticks.
-            constexpr int k_owed_bound_milli = 3600 * 1000;
+            // days it has built, so its build duration: the authored days times
+            // the site multiplier (landform up to 2, reach up to 1 + the Lua
+            // reach scale, promotion up to 8 - construction.cpp), today at worst
+            // a tier-5 centre works on a mountain at the reach edge, 90 x 8 x 2 x
+            // 2 = 2880 days. The bound is not tied to those caps, which live in
+            // data, so it is a century of days: a sanity bound against a hostile
+            // snapshot with an order of magnitude over today's worst site, in
+            // days, not in ticks. Raise it if a multiplier ever nears it.
+            constexpr int k_owed_bound_milli = 36500 * 1000;
             if (owed < 0 || owed > k_owed_bound_milli || !std::isfinite(credit) || credit < 0.0f
                 || (credit > 0.0f && b.ticks_remaining <= 0))
                 return false;
             const bool site_ok = (b.ticks_remaining > 0)
-                ? (days > 0 && days <= b.ticks_remaining * qd && (days + qd - 1) / qd == b.ticks_remaining)
+                // ceil(days / qd) == ticks_remaining implies days <= ticks * qd;
+                // no multiply, so an unchecked ticks_remaining from a hostile
+                // snapshot cannot overflow here.
+                ? (days > 0 && (days + qd - 1) / qd == b.ticks_remaining)
                 : (days == 0);
             if (!site_ok || rate < 0 || rate > 1000 || paid < 0 || paid > qd
                 || milli < 0 || milli >= 1000 || cday < 0 || cday > qd || share < 0 || share > 1000)
