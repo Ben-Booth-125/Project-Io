@@ -1430,7 +1430,7 @@ int main(int argc, char* argv[])
         // proof. Both build the campaign world from --seed (and --draw-seed),
         // play --net-ticks economy ticks (default 100) and write --hash-log.
         // --net-cmds C (generator draws per step), --net-probe (join only: send
-        // one forged / truncated / oversized / bad-verb message at step 3),
+        // one forged / truncated / overlong-TIME / bad-verb message at step 3),
         // --net-wait S (host: seconds to wait for a client), --net-bind A (host:
         // listen on one IPv4 interface, e.g. 127.0.0.1). EVERY value is an
         // untrusted input, parsed as --draw-seed is: whole token digits, in range

@@ -41,7 +41,7 @@ struct headless_args
     int           econ_ticks = 100;     ///< play until this many economy ticks have run
     int           cmds_per_step = 4;    ///< generator draws per step, per side
     std::string   hash_log;             ///< per-step state_hash log; empty = none
-    bool          probe_once = false;   ///< --join: send one forged / malformed / oversized
+    bool          probe_once = false;   ///< --join: send one forged / truncated / overlong-TIME / bad-verb
                                         ///< message each at step 3 (the host must refuse them)
     int           wait_seconds = 1800;  ///< how long the host waits for a client
 };

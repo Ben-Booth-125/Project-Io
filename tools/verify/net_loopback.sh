@@ -6,7 +6,7 @@
 # --seed and --draw-seed, play >= TICKS economy ticks with commands from both
 # seats (each side's seeded generator, plus time commands from both, plus the
 # host's two-on-one-step time pair) and write one state_hash line per session
-# step. The joiner also sends --net-probe's forged / truncated / oversized /
+# step. The joiner also sends --net-probe's forged / truncated / overlong-TIME /
 # bad-verb messages at step 3, which the host must refuse without moving a hash.
 #
 # PASS when: both exit 0; both logs are byte-identical; the last step ran at
@@ -52,7 +52,14 @@ JPID=$!
 echo "net_loopback: host pid $HPID, join pid $JPID"
 
 # A watchdog that kills only these two, by PID, if the run outlives TIMEOUT_S.
-( sleep "$TIMEOUT_S"; kill "$HPID" "$JPID" 2>/dev/null; echo "net_loopback: TIMEOUT" >> "$OUT/watchdog.txt" ) &
+# It polls once a second and exits as soon as both are gone, with its output
+# detached - a bare `sleep TIMEOUT_S` outlived the run and held a caller's pipe open.
+( i=0
+  while [ "$i" -lt "$TIMEOUT_S" ]; do
+      sleep 1; i=$((i + 1))
+      kill -0 "$HPID" 2>/dev/null || kill -0 "$JPID" 2>/dev/null || exit 0
+  done
+  kill "$HPID" "$JPID" 2>/dev/null; echo "net_loopback: TIMEOUT" >> "$OUT/watchdog.txt" ) >/dev/null 2>&1 &
 WPID=$!
 
 wait "$JPID"; JRC=$?
@@ -82,9 +89,17 @@ if [ "$FAIL" = "0" ]; then
     fi
     [ "${LAST_ECON:-0}" -ge "$TICKS" ] || { echo "  FAIL only $LAST_ECON econ ticks"; FAIL=1; }
     [ "$HOST_E" -gt 0 ] && [ "$OTHER_E" -gt 0 ] || { echo "  FAIL entries from only one seat"; FAIL=1; }
-    REFUSED=$(grep '^\[net\] host: .* econ ticks in' "$OUT/host.out" | sed -n 's/.*; refused \([0-9]*\) .*/\1/p' | head -1)
+    # The probe's own refusals, by reason: one forged actor, three malformed
+    # (truncated command, overlong TIME, bad verb), and nothing else refused.
+    SUMMARY=$(grep '^\[net\] host: .* econ ticks in' "$OUT/host.out" | head -1)
+    REFUSED=$(echo "$SUMMARY" | sed -n 's/.*; refused \([0-9]*\) .*/\1/p')
+    FORGED=$(echo "$SUMMARY" | sed -n 's/.*forged_actor \([0-9]*\).*/\1/p')
+    MALFORMED=$(echo "$SUMMARY" | sed -n 's/.*malformed \([0-9]*\).*/\1/p')
     grep -h '^\[net\]' "$OUT/host.out" "$OUT/join.out" | grep 'econ ticks in\|seated as\|welcomed\|probe' | sed 's/^/  /'
-    [ "${REFUSED:-0}" -ge 4 ] || { echo "  FAIL the host refused ${REFUSED:-0} probe messages (want >= 4)"; FAIL=1; }
+    if [ "${FORGED:-x}" != "1" ] || [ "${MALFORMED:-x}" != "3" ] || [ "${REFUSED:-x}" != "4" ]; then
+        echo "  FAIL probe refusals: forged_actor ${FORGED:-?} (want 1), malformed ${MALFORMED:-?} (want 3), total ${REFUSED:-?} (want 4)"
+        FAIL=1
+    fi
 fi
 
 if [ "$FAIL" = "0" ]; then echo "NET_LOOPBACK PASS"; exit 0; fi

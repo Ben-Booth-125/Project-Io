@@ -79,6 +79,8 @@ inline constexpr std::uint16_t k_protocol_version = 1;
 inline constexpr std::uint16_t k_default_input_delay = 2;    ///< steps between submission and application
 inline constexpr std::uint16_t k_max_input_delay  = 64;
 inline constexpr std::size_t   k_max_set_entries  = 512;     ///< per step; more is refused, never truncated
+inline constexpr std::size_t   k_max_sender_entries = 64;    ///< per step, per sender (commands + time), within the 512
+inline constexpr std::size_t   k_max_connections  = 64;      ///< rows the session table holds at once
 inline constexpr std::size_t   k_command_record_bytes = 81;
 
 enum class msg_type : std::uint8_t
@@ -248,10 +250,13 @@ public:
     void on_disconnect(conn_id c);
 
     /// Feed one received message. Never touches a world. Returns the replies.
-    /// A refused message changes nothing but the refusal counters.
+    /// A refused message changes nothing but the refusal counters - except a
+    /// refused handshake, which closes the connection's seat for good. A HELLO
+    /// after step 0 has closed is refused (out_of_phase): late join is BL-1878's.
     std::vector<outgoing> on_message(conn_id c, const std::uint8_t* p, std::size_t n);
 
-    /// The host's own seat submits through the same gate. False (and nothing
+    /// The host's own seat submits through the same gate, and its command
+    /// through the wire's own encode/decode domain checks. False (and nothing
     /// queued) when refused.
     bool submit_local(const corp_command& cmd);
     bool submit_local_time(const time_command& tc);
@@ -278,11 +283,13 @@ public:
 
 private:
     refusal handshake(const hello_msg& h, entity_id& nation_out) const;
+    bool    enqueue(const set_entry& e); ///< both caps; counts set_full on refusal
     void    count(refusal r) { ++m_refused[static_cast<std::size_t>(r)]; }
 
     host_config               m_cfg;
     std::map<conn_id, seat>   m_seats;
     std::vector<set_entry>    m_pending;
+    std::map<entity_id, int>  m_pending_by; ///< this step's entries per sender
     std::uint32_t             m_next_close = 0;
     std::uint64_t             m_refused[static_cast<std::size_t>(refusal::count_)] = {};
 };
@@ -310,6 +317,7 @@ public:
     phase         state() const { return m_phase; }
     entity_id     nation() const { return m_nation; }
     std::uint16_t input_delay() const { return m_delay; }
+    std::uint32_t first_step() const { return m_first_step; } ///< WELCOME's first step
     refusal       refused_because() const { return m_refusal; }
     std::uint64_t malformed() const { return m_malformed; }
     std::size_t   buffered() const { return m_sets.size(); }
@@ -321,6 +329,7 @@ private:
     entity_id                         m_nation = null_entity;
     std::uint16_t                     m_delay  = 0;
     std::uint32_t                     m_next_set = 0;
+    std::uint32_t                     m_first_step = 0;
     refusal                           m_refusal = refusal::none;
     std::uint64_t                     m_malformed = 0;
     std::map<std::uint32_t, tick_set> m_sets;

@@ -553,6 +553,14 @@ int run_join(const headless_args& a)
         std::fprintf(stderr, "[net] join: REFUSED by the host: %s\n", refusal_name(cs.refused_because()));
         return 3;
     }
+    // The host admits a join only before step 0 closes (late join is BL-1878's
+    // snapshot join), so a welcome naming any other first step is a broken host.
+    if (cs.first_step() != 0)
+    {
+        std::fprintf(stderr, "[net] join: the host welcomed us at step %u, not 0; no late join here\n",
+                     cs.first_step());
+        return 3;
+    }
     const entity_id me = cs.nation();
     if (bw->w.nations.find(me) == bw->w.nations.end())
     {
@@ -586,15 +594,15 @@ int run_join(const headless_args& a)
             bytes truncated = encode_command(forged);
             truncated.resize(truncated.size() / 2);
             t->send(host, truncated);
-            bytes oversized = encode_time({time_kind::set_speed, 2});
-            oversized.resize(4096, 0xEEu);
-            t->send(host, oversized);
+            bytes overlong = encode_time({time_kind::set_speed, 2}); // a TIME with 4093 B of junk after it
+            overlong.resize(4096, 0xEEu);
+            t->send(host, overlong);
             corp_command bad_verb;
             bad_verb.corp = bad_verb.as_nation = me;
             bytes bv = encode_command(bad_verb);
             bv[1] = 0xFFu; // verb byte past corp_verb_count
             t->send(host, bv);
-            std::printf("[net] join: probe sent at step 3 (forged actor, truncated, oversized, bad verb)\n");
+            std::printf("[net] join: probe sent at step 3 (forged actor, truncated command, overlong TIME, bad verb)\n");
         }
         t->flush();
 

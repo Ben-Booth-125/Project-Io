@@ -518,14 +518,17 @@ host_session::host_session(host_config cfg) : m_cfg(std::move(cfg)) {}
 
 void host_session::on_connect(conn_id c)
 {
-    m_seats.emplace(c, seat{});
+    // Review fix (2026-12-12): the table is bounded. A connection past the cap is
+    // never stored; on_message refuses it session_full.
+    if (m_seats.size() < k_max_connections)
+        m_seats.emplace(c, seat{});
 }
 
 void host_session::on_disconnect(conn_id c)
 {
-    const auto it = m_seats.find(c);
-    if (it != m_seats.end())
-        it->second.left = true;
+    // Gone for good (a conn id is never reused), so the row is erased: the table
+    // cannot grow without bound, and its nation returns to the pool.
+    m_seats.erase(c);
 }
 
 std::uint64_t host_session::refused_total() const
@@ -546,14 +549,20 @@ refusal host_session::handshake(const hello_msg& h, entity_id& nation_out) const
     if (h.wi.world_seed != m_cfg.wi.world_seed || h.wi.draw_seed != m_cfg.wi.draw_seed
         || h.wi.start_hash != m_cfg.wi.start_hash)
         return refusal::world_mismatch;
-    // The session table: the first pooled nation no connection holds yet.
+    // Review fix: no join once step 0 has closed. A late joiner needs the host's
+    // snapshot and the sets since (BL-1878, snapshot join); seated here it would
+    // start at ack -1 with sets it never received, and pacing would never pass.
+    if (m_next_close > 0)
+        return refusal::out_of_phase;
+    // The session table: the first pooled nation no live connection holds. A seat
+    // that left gives its nation back (the dropped-seat handover is BL-1878's).
     for (const entity_id n : m_cfg.seat_pool)
     {
         if (n == null_entity || n == m_cfg.host_nation)
             continue;
         bool held = false;
         for (const auto& [id, s] : m_seats)
-            if (s.welcomed && s.nation == n)
+            if (s.welcomed && !s.left && s.nation == n)
                 held = true;
         if (!held)
         {
@@ -564,15 +573,42 @@ refusal host_session::handshake(const hello_msg& h, entity_id& nation_out) const
     return refusal::session_full;
 }
 
+bool host_session::enqueue(const set_entry& e)
+{
+    // Review fix: each sender has its own share of the step, so one connection
+    // (or the host's own seat) cannot fill the set and starve the others. TIME
+    // counts toward it like a command.
+    int& mine = m_pending_by[e.from];
+    if (m_pending.size() >= k_max_set_entries || mine >= static_cast<int>(k_max_sender_entries))
+    {
+        count(refusal::set_full);
+        return false;
+    }
+    ++mine;
+    m_pending.push_back(e);
+    return true;
+}
+
 std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p, std::size_t n)
 {
     std::vector<outgoing> out;
     auto it = m_seats.find(c);
     if (it == m_seats.end())
+    {
+        if (m_seats.size() >= k_max_connections)
+        {
+            // Never stored: the table stays bounded.
+            count(refusal::session_full);
+            out.push_back({c, encode_refuse(refusal::session_full), true});
+            return out;
+        }
         it = m_seats.emplace(c, seat{}).first;
+    }
     seat& s = it->second;
     if (s.left)
     {
+        // A closed seat - refused, said BYE - is never re-handshaken; whatever it
+        // sends is dropped.
         count(refusal::out_of_phase);
         return out;
     }
@@ -593,13 +629,14 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
         if (why != refusal::none)
         {
             count(why);
+            s.left = true; // review fix: closed; a second HELLO cannot try again
             out.push_back({c, encode_refuse(why), true});
             return out;
         }
         s.nation   = nation;
         s.welcomed = true;
-        // A client applies from the next step not yet closed: every set from
-        // there on reaches it, in order.
+        // Only before step 0 closes (handshake), so the client starts at step 0
+        // and every set reaches it, in order.
         out.push_back({c, encode_welcome(nation, m_cfg.input_delay, m_next_close), false});
         return out;
     }
@@ -625,16 +662,11 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
                 count(why);
                 return out;
             }
-            if (m_pending.size() >= k_max_set_entries)
-            {
-                count(refusal::set_full);
-                return out;
-            }
             set_entry e;
             e.what = set_entry::kind::command;
             e.from = s.nation;
             e.cmd  = cmd;
-            m_pending.push_back(e);
+            (void)enqueue(e);
             return out;
         }
         case msg_type::time:
@@ -645,16 +677,11 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
                 count(refusal::malformed);
                 return out;
             }
-            if (m_pending.size() >= k_max_set_entries)
-            {
-                count(refusal::set_full);
-                return out;
-            }
             set_entry e;
             e.what = set_entry::kind::time;
             e.from = s.nation;
             e.tc   = tc;
-            m_pending.push_back(e);
+            (void)enqueue(e);
             return out;
         }
         case msg_type::ack:
@@ -694,23 +721,27 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
 
 bool host_session::submit_local(const corp_command& cmd)
 {
-    const refusal why = gate_command(cmd, m_cfg.host_nation);
+    // Review fix: the host's own command takes the wire's domain checks too - it
+    // is encoded and decoded before it is queued - so a set that cannot decode
+    // (and would end every client's session) is never broadcast.
+    const bytes  wire = encode_command(cmd);
+    corp_command checked;
+    if (!decode_command(wire.data(), wire.size(), checked))
+    {
+        count(refusal::malformed);
+        return false;
+    }
+    const refusal why = gate_command(checked, m_cfg.host_nation);
     if (why != refusal::none)
     {
         count(why);
         return false;
     }
-    if (m_pending.size() >= k_max_set_entries)
-    {
-        count(refusal::set_full);
-        return false;
-    }
     set_entry e;
     e.what = set_entry::kind::command;
     e.from = m_cfg.host_nation;
-    e.cmd  = cmd;
-    m_pending.push_back(e);
-    return true;
+    e.cmd  = checked;
+    return enqueue(e);
 }
 
 bool host_session::submit_local_time(const time_command& tc)
@@ -721,17 +752,11 @@ bool host_session::submit_local_time(const time_command& tc)
         count(refusal::malformed);
         return false;
     }
-    if (m_pending.size() >= k_max_set_entries)
-    {
-        count(refusal::set_full);
-        return false;
-    }
     set_entry e;
     e.what = set_entry::kind::time;
     e.from = m_cfg.host_nation;
     e.tc   = checked;
-    m_pending.push_back(e);
-    return true;
+    return enqueue(e);
 }
 
 bytes host_session::close_step(std::uint32_t step)
@@ -740,6 +765,7 @@ bytes host_session::close_step(std::uint32_t step)
     s.step    = step;
     s.entries = std::move(m_pending);
     m_pending.clear();
+    m_pending_by.clear();
     if (step == m_next_close)
         ++m_next_close;
     return encode_tick_set(s);
@@ -785,6 +811,7 @@ bool client_session::on_message(const std::uint8_t* p, std::size_t n)
             m_nation   = wm.nation;
             m_delay    = wm.input_delay;
             m_next_set = wm.first_step;
+            m_first_step = wm.first_step;
             m_phase    = phase::playing;
             return true;
         }

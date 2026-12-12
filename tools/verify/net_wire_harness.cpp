@@ -12,13 +12,18 @@
 //   - it is refused (the right refusal counted, or the client's decode false);
 //   - nothing was queued (the host's pending set) or buffered (the client's);
 //   - a refused handshake seats nobody and answers REFUSE + disconnect;
-//   - the world's state_hash is unchanged (the session never touches a world
-//     before apply_tick_set; asserted, not assumed).
+// (No per-row world-hash check: host_session and client_session hold no world,
+// so such a row could never fail. apply_tick_set is the one call that takes a
+// world, and its time-only row checks the hash.)
 // Positive controls prove the gate is not a wall: a valid HELLO is welcomed and
 // seated from the session table, a valid command and time command are queued,
 // the closed set decodes on a client, and two time commands on one step apply
 // in the host's order (NR-1376). A seeded fuzz pass throws 50,000 random messages
 // at a welcomed connection: none may be queued.
+// Review rows (2026-12-12): a HELLO after step 0 is refused (late join is
+// BL-1878's); a refused connection cannot re-handshake; a nation whose seat left
+// can be seated again; one sender at its per-step cap cannot block another; an
+// out-of-domain command from the host's own seat is refused and nothing queued.
 //
 // Build: CMake target net_wire_harness (hand-declared: links net_session.cpp and
 // agent_protocol.cpp beside io_world_obj), or
@@ -142,7 +147,7 @@ int main()
         const std::uint64_t before = hs.refused(r.want);
         const auto out = hs.on_message(c, r.msg.data(), r.msg.size());
         const bool ok = refused_reply(out, r.want) && hs.refused(r.want) == before + 1
-                     && !hs.seats().at(c).welcomed && hs.pending() == 0 && w.state_hash(0) == h0;
+                     && !hs.seats().at(c).welcomed && hs.seats().at(c).left && hs.pending() == 0;
         check(ok, std::string("handshake refuses: ") + r.name + " (" + refusal_name(r.want) + ")");
     }
 
@@ -235,9 +240,9 @@ int main()
         const auto o = hs.on_message(100, r.msg.data(), r.msg.size());
         const bool ok = o.empty() && hs.refused(r.want) == before + 1 && hs.pending() == pend
                      && hs.seats().at(100).welcomed && !hs.seats().at(100).left
-                     && hs.seats().at(100).acked == -1 && w.state_hash(0) == h0;
+                     && hs.seats().at(100).acked == -1;
         if (ok) ++refused_rows;
-        check(ok, "refused whole, nothing queued, hash unchanged: " + r.name + " ("
+        check(ok, "refused whole, nothing queued: " + r.name + " ("
                       + refusal_name(r.want) + ")");
     }
     std::printf("   %d / %zu malformed, truncated, oversized, forged and out-of-phase messages refused\n",
@@ -260,7 +265,15 @@ int main()
             bytes m(len);
             for (auto& b : m) b = static_cast<std::uint8_t>(splitmix64(s));
             if (len > 0 && (i & 1)) m[0] = static_cast<std::uint8_t>(1 + splitmix64(s) % 8u);
-            if ((i % 7) == 0 && len > 0) { m.resize(1 + k_command_record_bytes); m[0] = 4; } // right length, random fields
+            if ((i % 7) == 0 && len > 0)
+            {
+                // Right length and B's own actor, so the gate passes and only the
+                // field domain checks can refuse the random fields.
+                m.resize(1 + k_command_record_bytes);
+                m[0] = 4;
+                put32(m, off_corp, B);
+                put32(m, off_as_nation, B);
+            }
             // Two short messages are VALID by construction and may turn up by
             // chance: a bare BYE (the connection would leave, and every row after
             // would be refused for the wrong reason) and a well-formed TIME (any
@@ -279,8 +292,7 @@ int main()
         }
         std::printf("   %d valid-by-chance messages (a bare BYE or a well-formed TIME) skipped\n",
                     valid_by_chance);
-        check(queued == 0 && w.state_hash(0) == h0,
-              "50,000 random messages: none queued, hash unchanged (queued " + std::to_string(queued) + ")");
+        check(queued == 0, "50,000 random messages: none queued (queued " + std::to_string(queued) + ")");
         check(hs.seats().at(100).acked == -1 && !hs.seats().at(100).left,
               "the fuzz moved neither the connection's ack nor its seat");
     }
@@ -391,7 +403,87 @@ int main()
         check(cl.take_set(0, got) && got.entries.size() == 4 && !cl.has_set(0), "control: take_set(0) hands it over");
     }
 
-    check(w.state_hash(0) == h0, "the world's state_hash is unchanged after every row");
+    // ===== 6. review rows =====
+    std::printf("-- review rows\n");
+    {
+        // A re-HELLO on a refused connection (conn 10 was refused bad_magic above).
+        const std::uint64_t oop = hs.refused(refusal::out_of_phase);
+        const auto o = hs.on_message(10, good_hello.data(), good_hello.size());
+        check(o.empty() && !hs.seats().at(10).welcomed && hs.refused(refusal::out_of_phase) == oop + 1,
+              "a good HELLO on a refused connection is dropped, never re-handshaken");
+
+        // A HELLO after step 0 has closed (hs closed step 0 in the controls).
+        hs.on_connect(200);
+        const auto late = hs.on_message(200, good_hello.data(), good_hello.size());
+        check(refused_reply(late, refusal::out_of_phase) && !hs.seats().at(200).welcomed,
+              "a HELLO after step 0 has closed is refused: out_of_phase");
+
+        // One sender at its cap cannot block another (hs: step 1 is filling).
+        const std::size_t base = hs.pending();
+        int taken = 0;
+        for (std::size_t i = 0; i < k_max_sender_entries + 5; ++i)
+        {
+            const std::size_t before = hs.pending();
+            (void)hs.on_message(100, good_cmd.data(), good_cmd.size());
+            taken += hs.pending() > before ? 1 : 0;
+        }
+        const std::uint64_t full = hs.refused(refusal::set_full);
+        const auto t1 = hs.on_message(100, good_time.data(), good_time.size());
+        check(taken == static_cast<int>(k_max_sender_entries) && hs.refused(refusal::set_full) == full + 1
+                  && t1.empty(),
+              "B is capped at k_max_sender_entries a step, and a TIME counts toward it");
+        corp_command cc = good;
+        cc.corp = cc.as_nation = C;
+        const bytes c_cmd = encode_command(cc);
+        const std::size_t before_c = hs.pending();
+        (void)hs.on_message(101, c_cmd.data(), c_cmd.size());
+        check(hs.pending() == before_c + 1, "C's command is still queued while B sits at its cap");
+        check(hs.submit_local(mine) && hs.pending() == before_c + 2, "the host's own seat is not blocked by B either");
+        (void)hs.close_step(1);
+        const std::size_t after_close = hs.pending();
+        (void)hs.on_message(100, good_cmd.data(), good_cmd.size());
+        check(base == 0 && after_close == 0 && hs.pending() == 1, "the cap is per step: B sends again after the close");
+
+        // An out-of-domain command from the host's own seat.
+        const std::size_t pend = hs.pending();
+        const std::uint64_t mal = hs.refused(refusal::malformed);
+        corp_command bad = mine;
+        bad.workforce = 500;
+        corp_command nan = mine;
+        nan.quantity = std::numeric_limits<float>::quiet_NaN();
+        corp_command badverb = mine;
+        badverb.verb = static_cast<corp_verb>(corp_verb_count);
+        check(!hs.submit_local(bad) && !hs.submit_local(nan) && !hs.submit_local(badverb)
+                  && hs.pending() == pend && hs.refused(refusal::malformed) == mal + 3,
+              "submit_local refuses workforce 500, a NaN quantity and an unknown verb; nothing queued");
+
+        // A left seat's nation returns to the pool (a fresh session: before step 0).
+        host_session h2(cfg);
+        h2.on_connect(1);
+        auto o1 = h2.on_message(1, good_hello.data(), good_hello.size());
+        welcome_msg w1;
+        const bool first = o1.size() == 1 && decode_welcome(o1[0].data.data(), o1[0].data.size(), w1) && w1.nation == B;
+        const bytes bye = encode_bye();
+        (void)h2.on_message(1, bye.data(), bye.size());
+        h2.on_connect(2);
+        auto o2 = h2.on_message(2, good_hello.data(), good_hello.size());
+        welcome_msg w2;
+        check(first && h2.seats().at(1).left && o2.size() == 1
+                  && decode_welcome(o2[0].data.data(), o2[0].data.size(), w2) && w2.nation == B,
+              "after B's seat says BYE, a new connection is seated as B");
+        h2.on_disconnect(1);
+        check(h2.seats().count(1) == 0, "a disconnected connection's row is erased (the table stays bounded)");
+
+        // The table is bounded.
+        host_session h3(cfg);
+        for (conn_id c = 1; c <= k_max_connections + 3; ++c)
+            h3.on_connect(c);
+        const conn_id over = static_cast<conn_id>(k_max_connections + 2);
+        const auto ov = h3.on_message(over, good_hello.data(), good_hello.size());
+        check(h3.seats().size() == k_max_connections && refused_reply(ov, refusal::session_full)
+                  && h3.seats().count(over) == 0,
+              "connections past k_max_connections are refused and never stored");
+    }
 
     std::printf("\nnet_wire_harness: %d passed, %d failed -> %s\n", g_pass, g_fail, g_fail == 0 ? "PASS" : "FAIL");
     return g_fail == 0 ? 0 : 1;
