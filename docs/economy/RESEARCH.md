@@ -41,7 +41,7 @@ building is what it costs (Ben, 2026-11-13).** Three sources, and no credit buys
 |---|---|
 | **A base** | Every nation earns **600 RP a month** (Ben, 2026-12-02; was 100), whatever its treasury or size. Every nation starts equal (§ Who holds technology) and reaches its power surges on its own |
 | **Research institutes** | Each research institute the nation runs adds **5% of the base**, 30 RP a month |
-| **Universities** | Each University the nation runs adds **10% of the base**, 60 RP a month. A University may stand only in a City (4)+ centre (`POPULATION.md` § Strata gate buildings), and it also raises the nation's qualification fraction |
+| **Universities** | Each University the nation runs adds **10% of the base**, 60 RP a month. A University may stand only in a City (4)+ centre (`POPULATION.md` § Strata gate buildings), and it also adds to the nation's qualification score (`POPULATION.md` § Qualification) |
 
 A building adds its share only while it runs: staffed and not idled, paying its maintenance and wages as
 any building does.

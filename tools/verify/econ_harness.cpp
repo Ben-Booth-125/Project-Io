@@ -497,8 +497,16 @@ int main()
         deep.outputs[ri(resource_type::steel)]   = 1.0f;
         deep.qualified_workforce = 0.5f;
         const uint16_t deep_id = reg.add_recipe(deep);
+        // BL-1885 (qualification ladder): the same method with its qualified half
+        // at the EXPERT tier — it draws three times the score a month.
+        recipe expert = deep;
+        expert.name = "expert_steel";
+        expert.qualified_workforce = 0.0f;
+        expert.expert_workforce    = 0.5f;
+        const uint16_t expert_id = reg.add_recipe(expert);
 
-        auto run_with_qualification = [&](float qual) -> std::pair<float, float> {
+        struct qual_run { float out, scalar, seed, score_after, drain, tech, exp; };
+        auto run_ladder = [&](float qual, uint16_t rid, int months) -> qual_run {
             world qw;
             const entity_id qb = qw.create_entity();
             qw.bodies[qb] = body_component{};
@@ -518,7 +526,7 @@ int main()
             const entity_id eb = qw.create_entity();
             building_component b{}; b.tile = t_bld;
             b.type = building_type::processing_facility;
-            b.workforce_assigned = 0.5f; b.recipe = deep_id;
+            b.workforce_assigned = 0.5f; b.recipe = rid;
             qw.buildings[eb] = b;
             const entity_id ec = qw.create_entity();
             nation_component cc{}; cc.treasury = 1000.0f;            cc.state_assets.push_back(eb);
@@ -528,13 +536,27 @@ int main()
             { market_component qmc{}; qmc.body = qb;
               qmc.base_price[ri(resource_type::iron_ore)] = 2.5f; qmc.price = qmc.base_price;
               qmc.inventory[ri(resource_type::iron_ore)]  = 100.0f; qw.markets[qm] = qmc; }
-            economy_report r = run_economy_step(qw, reg);
-            float out = -1.0f;
-            for (const auto& br : r.buildings)
-                if (br.building == eb) out = br.output_quantity;
-            const auto qc = r.qualified_contention.find({nid, qb});
-            const float scalar = (qc != r.qualified_contention.end()) ? qc->second : 1.0f;
-            return { out, scalar };
+            qual_run res{};
+            for (int m = 0; m < months; ++m)
+            {
+                economy_report r = run_economy_step(qw, reg);
+                res.out = -1.0f;
+                for (const auto& br : r.buildings)
+                    if (br.building == eb) res.out = br.output_quantity;
+                const auto qc = r.qualified_contention.find(nid);
+                res.scalar = (qc != r.qualified_contention.end()) ? qc->second : 1.0f;
+                const qualification_ladder_row row = r.qualification_ladder.at(nid);
+                if (m == 0) res.seed = row.available; // the seeded score (no schooling here)
+                res.drain = row.drain;
+                res.tech  = row.heads[0];
+                res.exp   = row.heads[2];
+            }
+            res.score_after = qw.nations.at(nid).qualification_score;
+            return res;
+        };
+        auto run_with_qualification = [&](float qual) -> std::pair<float, float> {
+            const qual_run q = run_ladder(qual, deep_id, 1);
+            return { q.out, q.scalar };
         };
 
         const auto [out0, sc0] = run_with_qualification(0.0f);
@@ -543,6 +565,21 @@ int main()
         const auto [out1, sc1] = run_with_qualification(1.0f);
         check(out1 > 0.0f, "QF.R3 (BL-613) the same method RUNS when the nation is qualified", out1, 0.0f);
         check(near(sc1, 1.0f), "QF.R4 (BL-613) ample qualified pool grants in full (contention 1)", sc1, 1.0f);
+
+        // BL-1885 (qualification ladder; POPULATION.md § Qualification, "One national score").
+        const qual_run t1 = run_ladder(1.0f, deep_id, 1);
+        const qual_run e1 = run_ladder(1.0f, expert_id, 1);
+        check(t1.drain > 0.0f && near(t1.score_after, t1.seed - t1.drain),
+              "QL.R1 (BL-1885) the month's qualified heads are SPENT from the score (a flow)", t1.score_after, t1.seed - t1.drain);
+        check(near(e1.drain, 3.0f * t1.drain),
+              "QL.R2 (BL-1885) an expert head draws three times a technical head", e1.drain, 3.0f * t1.drain);
+        check(near(t1.tech, t1.drain) && near(e1.exp, t1.tech) && near(e1.tech, 0.0f),
+              "QL.R3 (BL-1885) heads are reported at the tier the recipe names", e1.exp, t1.tech);
+        // With no schooling the score runs dry: a 0.3-qualified nation's seed lasts a
+        // few months of expert draw, then the method throttles.
+        const qual_run dry = run_ladder(0.3f, expert_id, 24);
+        check(dry.scalar < 1.0f && dry.score_after < 1e-4f,
+              "QL.R4 (BL-1885) with no schooling to refill it the score runs dry and the method throttles", dry.scalar, 1.0f);
     }
 
     std::printf("\n%s  (%d failure%s)\n", g_failures == 0 ? "ALL PASS" : "FAILURES", g_failures, g_failures == 1 ? "" : "s");

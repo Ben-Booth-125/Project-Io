@@ -210,6 +210,49 @@ void standing_body(const world& w, const recipe_registry& reg, const economy_rep
     row("Market share", "%.1f%%", "Your share of what the markets cleared last month.", share);
     row("Reach", "%.0f", "Bodies with at least one of the nation's buildings.", reach);
     row("Total force", "%.0f", "Units in the field. A rival's are the ones on ground you have surveyed.", force);
+
+    // BL-1885 (qualification ladder; POPULATION.md § Qualification, "The ladder is
+    // public"): the workers this month's qualification score employed at each tier,
+    // as heads and as shares of the workforce, and the score left over. GDP says how
+    // much the nation makes; this says how complex what it makes is.
+    ImGui::Spacing();
+    ImGui::PushFont(font_section());
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "QUALIFIED WORKFORCE");
+    ImGui::PopFont();
+    ImGui::Separator();
+    const auto lit = s.diplomacy.ladder.find(me);
+    if (lit == s.diplomacy.ladder.end() || !(lit->second.workforce > 0.0f))
+    {
+        ImGui::TextDisabled("No workforce yet.");
+        return;
+    }
+    const diplomacy_ledger_state::ladder_read& lr = lit->second;
+    const char* const names[3] = {"Technical", "Advanced", "Expert"};
+    const char* const tips[3]  = {
+        "Workers employed at the technical tier. Each draws 1 a month from the qualification score.",
+        "Workers employed at the advanced tier. Each draws 2 a month from the qualification score.",
+        "Workers employed at the expert tier. Each draws 3 a month from the qualification score.",
+    };
+    for (int t = 0; t < 3; ++t)
+    {
+        chrome::label(names[t]);
+        const std::string v = fmt::abbreviate(1000.0 * lr.heads[t]) + "  "
+                            + fmt::percent(lr.heads[t] / lr.workforce, 1);
+        const float vw = ImGui::CalcTextSize(v.c_str()).x;
+        ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - vw));
+        ImGui::TextUnformatted(v.c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s\nShare of the nation's %s workers.", tips[t],
+                              fmt::abbreviate(1000.0 * lr.workforce).c_str());
+    }
+    chrome::label("Spare score");
+    const std::string sv = fmt::abbreviate(1000.0 * lr.spare);
+    const float sw = ImGui::CalcTextSize(sv.c_str()).x;
+    ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - sw));
+    ImGui::TextUnformatted(sv.c_str());
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Qualification score left after this month's draw: enough for that many\n"
+                          "technical workers next month. Schooling and universities refill it.");
 }
 
 } // namespace

@@ -1046,6 +1046,16 @@ struct diplomacy_ledger_state
     /// GDP per nation per year, recomputed once per econ tick.
     int                             gdp_tick = -1;
     std::map<entity_id, double>     gdp_year;
+    /// BL-1885 (qualification ladder; POPULATION.md § Qualification, "The ladder is
+    /// public"): each nation's month of its qualification score, copied off the
+    /// economy report with the GDP cache. Labour units (a thousand workers).
+    struct ladder_read
+    {
+        float workforce = 0.0f;
+        float spare     = 0.0f;
+        float heads[3]  = {}; ///< technical, advanced, expert
+    };
+    std::map<entity_id, ladder_read> ladder;
 
     // ── Published each frame the ledger draws (x < 0 = absent) ───────────────
     float tab_x[2] = {-1.0f, -1.0f}, tab_y[2] = {-1.0f, -1.0f};

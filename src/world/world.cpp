@@ -344,6 +344,23 @@ uint64_t world::state_hash(int tick) const
         }
     }
 
+    // BL-1885 (qualification ladder): each nation's qualification score, a saved
+    // stock the economy step moves — sparse and sorted, only the seeded scores, so
+    // a world no economy step has touched hashes exactly as before.
+    {
+        std::vector<entity_id> seeded;
+        for (const auto& [nid, nc] : nations)
+            if (nc.qualification_score != k_qualification_score_unseeded)
+                seeded.push_back(nid);
+        std::sort(seeded.begin(), seeded.end());
+        for (const entity_id nid : seeded)
+        {
+            fnv1a_u32(h, 0x9A11u);
+            fnv1a_u32(h, nid);
+            fnv1a_f32(h, nations.at(nid).qualification_score);
+        }
+    }
+
     // BL-1404: the majors, a saved fact — sparse and sorted, folded only when
     // any nation is one, so a world with no major hashes exactly as before.
     {

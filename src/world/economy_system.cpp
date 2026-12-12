@@ -2416,35 +2416,17 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // nation's research pool, once a quarter, in the nation step's research
     // pass (`advance_research`, nation_tech.hpp) — the nation holds technology.
 
-    // BL-613 education: the qualification-raising pass.
-    //
-    // ── INTEGRATION POINT (BL-613 ↔ the schooling/university roster) ─────────
-    // `is_education_building` below is the SEAM: it returns false until the
-    // schooling and university roster entries land (a separate slice authors
-    // them; the MAIN SESSION wires this predicate to those entries at merge —
-    // do not invent the buildings here). While it returns false the pass is
-    // wired but inert, so landing the roster entries plus the predicate is the
-    // whole remaining work.
-    //
-    // Shape once live: each COMPLETED education building lifts its host
-    // nation's qualification toward 1 by a flat per-tick rate — the counterpart
-    // of the research pass above, landing on the nation rather than the corp.
-    // Counted per nation in integers (commutes, so the unordered corporations
-    // walk is safe), then applied in ascending nation id so the float writes
-    // are ordered. First-cut flat rate, tune-not-restructure (NR-600).
+    // BL-613 / BL-1885 education: the schooling COUNT the qualified pass refills
+    // the score from (POPULATION.md § Qualification, "Raised by schooling
+    // buildings and universities"). Each COMPLETED schooling building and
+    // university standing on a nation's ground is counted to that nation; the
+    // qualified pass below turns the counts into score, once it knows the
+    // nation's workforce (the score's ceiling). Integers per nation, so the walk
+    // order cannot move them.
+    std::map<entity_id, int> schools_by_nation, universities_by_nation;
     {
-        constexpr float k_qualification_per_education_building_tick = 0.0005f / 3.0f; // a month's third of the quarter's 0.0005 (BL-1642)
-
-        const auto is_education_building = [](const building_component& b) -> bool {
-            // Wired at the Sprint 19 wave-1 integration to BL-615's roster
-            // entries (see the block comment above for the seam's history).
-            return b.type == building_type::schooling
-                || b.type == building_type::university;
-        };
-
         // BL-1402: every economic owner's buildings (corporations and nations
         // holding buildings), ascending id; the count is an integer per nation.
-        std::map<entity_id, int> education_by_nation;
         for (const entity_id owner : economic_owner_ids(w))
         {
             const std::vector<entity_id>* assets = assets_of(w, owner);
@@ -2458,21 +2440,13 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 const building_component& b = bit->second;
                 if (b.ticks_remaining > 0 || b.decommissioned)
                     continue;
-                if (!is_education_building(b))
+                if (b.type != building_type::schooling && b.type != building_type::university)
                     continue;
                 if (const auto tn = w.tile_to_nation.find(b.tile);
                     tn != w.tile_to_nation.end())
-                    ++education_by_nation[tn->second];
+                    ++(b.type == building_type::schooling ? schools_by_nation
+                                                          : universities_by_nation)[tn->second];
             }
-        }
-        for (const auto& [nid, count] : education_by_nation)
-        {
-            const auto nit = w.nations.find(nid);
-            if (nit == w.nations.end())
-                continue;
-            float& q = nit->second.qualification;
-            q = std::min(1.0f, q + k_qualification_per_education_building_tick
-                                       * static_cast<float>(count));
         }
     }
 
@@ -2729,41 +2703,48 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 (gd.second > 0.0f && gd.first < gd.second) ? gd.first / gd.second : 1.0f;
     }
 
-    // ── Pass 1b (BL-613): the QUALIFIED pool, per (nation, body).
+    // ── Pass 1b (BL-613 / BL-1885): THE QUALIFICATION SCORE, per nation.
     //
-    // A recipe carrying a `qualified_workforce` requirement draws that fraction
-    // of its labour from the host NATION's qualified pool —
-    // `nation_component::qualification` × the labour the nation's centres
-    // contribute on the body — a second constraint beside the (corp, body) pool
-    // above, same shape (POPULATION.md § Qualification). Keyed by nation because
-    // the pool is national: every corp running deep methods inside one nation
-    // contends for the same qualified heads. Demand sums in ascending
-    // (nation, body) via the std::map; the walk below is the same sorted
-    // corp/stored-asset order the ordinary pass uses, so the accumulation order
-    // is fixed.
+    // POPULATION.md § Qualification, "One national score" (Ben, 2026-12-12). Each
+    // nation holds one stock of trained skill (`nation_component::
+    // qualification_score`, technical worker-months in labour units). A recipe
+    // names, per tier, the fraction of its labour qualified at that tier; one
+    // unit of its labour draws `recipe::qualification_draw()` a month — 1 per
+    // technical head, 2 per advanced, 3 per expert. This month, per nation:
     //
-    // BL-614: a contended qualified pool clears BY THE SAME RULE as the ordinary
-    // one — offered wage descending, building id ascending — and it settles
-    // first (POPULATION.md § Contention: "the qualified pool clears by the same
-    // rule before the ordinary pool"). The two pools are independent
-    // constraints: a building's final factor is the PRODUCT of its ordinary and
-    // qualified grants, folded below — qualified heads are not subtracted from
-    // the ordinary pool (they are counted inside it), the scarcer constraint
-    // simply bites harder.
+    //   1. SEED an unseeded score (the sentinel) to qualification x workforce:
+    //      the opening's qualified workers, all technical. A nation with no
+    //      workforce yet stays unseeded.
+    //   2. REFILL: each completed schooling building and university adds its
+    //      rate; the result is capped at 3 x workforce (every worker an expert).
+    //   3. CLEAR the claims by the wage rule — offered wage descending, building
+    //      id ascending — against the score, BEFORE the ordinary pool (§
+    //      Contention). A claim the score cannot cover runs partial; its grant
+    //      folds into the building's labour as a product, as the BL-613 pool did.
+    //   4. DRAIN what the granted claims drew. It is spent: a flow, not a
+    //      capacity (Ben, 2026-12-12).
+    //   5. DERIVE the qualification fraction: heads employed at any tier plus
+    //      the spare score as technical heads, over the workforce, at most 1.
     //
-    // A building outside every nation (unclaimed tile, off-nation body) is
-    // ungated — the same jurisdiction reading the levy pass uses: no nation, no
-    // national pool to draw from or be throttled by. A nation whose centres
-    // contribute no labour on the body has an EMPTY qualified pool there, and
-    // its deep methods idle — no people, no qualified people.
+    // One pool, so a higher tier fills a lower job by construction (Ben,
+    // 2026-12-12). A building outside every nation (unclaimed tile) is ungated —
+    // no nation, no score to draw on or be throttled by — as before.
     {
+        // The nation's workforce: its centres' labour on every body, summed in
+        // ascending (body, nation) order.
+        std::map<entity_id, float> workforce_by_nation;
+        for (const auto& [key, units] : pop_supply_by_body_nation)
+            workforce_by_nation[key.second] += units;
+
         struct qual_claim
         {
-            entity_id id;
-            float     demand;
-            float     offered;
+            entity_id     id;
+            float         base;    // the labour request the tier fractions apply to
+            float         claim;   // base x the recipe's tier-weighted draw
+            float         offered;
+            const recipe* rcp;
         };
-        std::map<std::pair<entity_id, entity_id>, std::vector<qual_claim>> qual_claims;
+        std::map<entity_id, std::vector<qual_claim>> qual_claims;
         for (const entity_id corp : corp_ids)
         {
             for (const entity_id building_id : *assets_of(w, corp))
@@ -2777,8 +2758,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 if (b.type != building_type::processing_facility)
                     continue; // extraction has no recipe, hence no qualified draw
                 const recipe* rcp = reg.get_recipe(b.recipe);
-
-                if (rcp == nullptr || rcp->qualified_workforce <= 0.0f)
+                if (rcp == nullptr || rcp->qualification_draw() <= 0.0f)
                     continue;
                 const entity_id body = building_body(w, b);
                 if (body == null_entity)
@@ -2787,48 +2767,94 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 if (tn == w.tile_to_nation.end())
                     continue; // outside every jurisdiction: ungated
                 // Mirror the ordinary pool's demand shape: the assigned request,
-                // capped by habitability, scaled by the qualified fraction.
-                qual_claims[{tn->second, body}].push_back(
-                    { building_id,
-                      b.workforce_assigned * rcp->qualified_workforce * hab_cap_for(body)
-                          * building_output_share(b), // Ben, 2026-10-24: prorated
-                      reg.economics(b.type).base_wage * (1.0f + b.wage_bid) });
+                // capped by habitability, prorated (Ben, 2026-10-24).
+                const float base = b.workforce_assigned * hab_cap_for(body) * building_output_share(b);
+                qual_claims[tn->second].push_back(
+                    { building_id, base, base * rcp->qualification_draw(),
+                      reg.economics(b.type).base_wage * (1.0f + b.wage_bid), rcp });
             }
         }
-        for (auto& [key, list] : qual_claims)
+
+        std::vector<entity_id> qual_nations;
+        qual_nations.reserve(w.nations.size());
+        for (const auto& [nid, nc] : w.nations)
+            if (!nc.ended)
+                qual_nations.push_back(nid);
+        std::sort(qual_nations.begin(), qual_nations.end());
+        for (const entity_id nid : qual_nations)
         {
-            float demand = 0.0f;
-            for (const qual_claim& c : list)
-                demand += c.demand; // insertion order (sorted corp walk) — fixed
-            const auto nit = w.nations.find(key.first);
-            const float qual = (nit != w.nations.end()) ? nit->second.qualification : 0.0f;
-            const auto  pit  = pop_supply_by_body_nation.find({key.second, key.first});
-            const float pool = (pit != pop_supply_by_body_nation.end()) ? pit->second : 0.0f;
-            const float supply = qual * pool;
-            const float scalar = (demand > supply && demand > 0.0f) ? supply / demand : 1.0f;
-            report.qualified_contention[key] = scalar;
-            if (scalar >= 1.0f)
-                continue; // every claim granted in full — no factor below 1 to fold
-            std::sort(list.begin(), list.end(),
-                      [](const qual_claim& a, const qual_claim& b) {
-                          if (a.offered != b.offered) return a.offered > b.offered;
-                          return a.id < b.id;
-                      });
-            float remaining = supply;
-            for (const qual_claim& c : list)
+            nation_component& nc = w.nations.at(nid);
+            qualification_ladder_row row;
+            if (const auto wit = workforce_by_nation.find(nid); wit != workforce_by_nation.end())
+                row.workforce = wit->second;
+
+            // 1. Seed.
+            if (nc.qualification_score < 0.0f)
             {
-                const float alloc = (remaining > 0.0f) ? std::min(c.demand, remaining) : 0.0f;
-                const float grant = (c.demand > 0.0f) ? alloc / c.demand : 1.0f;
-                remaining -= alloc;
-                // Fold into the building's ordinary grant: the product of the
-                // two independent constraints. The ordinary pass above wrote an
-                // entry for every producing building, this one included.
-                const auto blit = report.building_labour.find(c.id);
-                if (blit != report.building_labour.end())
-                    blit->second *= grant;
-                else
-                    report.building_labour[c.id] = grant;
+                if (row.workforce <= 0.0f)
+                {
+                    report.qualification_ladder[nid] = row; // nothing to seed from yet
+                    continue;
+                }
+                nc.qualification_score = nc.qualification * row.workforce;
             }
+
+            // 2. Refill, capped at the top tier times the workforce.
+            const auto count_of = [nid](const std::map<entity_id, int>& m) {
+                const auto it = m.find(nid);
+                return it != m.end() ? static_cast<float>(it->second) : 0.0f;
+            };
+            row.produced  = k_score_per_school_month * count_of(schools_by_nation)
+                          + k_score_per_university_month * count_of(universities_by_nation);
+            const float ceiling = qualification_tier_weight(k_qualification_tier_count - 1) * row.workforce;
+            row.available = std::min(ceiling, nc.qualification_score + row.produced);
+
+            // 3. Clear the claims; 4. drain.
+            if (const auto lit = qual_claims.find(nid); lit != qual_claims.end())
+            {
+                std::vector<qual_claim>& list = lit->second;
+                for (const qual_claim& c : list)
+                    row.claimed += c.claim; // insertion order (sorted corp walk) — fixed
+                const float scalar =
+                    (row.claimed > row.available && row.claimed > 0.0f) ? row.available / row.claimed : 1.0f;
+                report.qualified_contention[nid] = scalar;
+                if (scalar < 1.0f)
+                    std::sort(list.begin(), list.end(),
+                              [](const qual_claim& a, const qual_claim& b) {
+                                  if (a.offered != b.offered) return a.offered > b.offered;
+                                  return a.id < b.id;
+                              });
+                float remaining = row.available;
+                for (const qual_claim& c : list)
+                {
+                    const float alloc = (scalar >= 1.0f) ? c.claim
+                                      : (remaining > 0.0f) ? std::min(c.claim, remaining) : 0.0f;
+                    const float grant = (c.claim > 0.0f) ? alloc / c.claim : 1.0f;
+                    remaining -= alloc;
+                    row.drain += alloc;
+                    for (int t = 0; t < k_qualification_tier_count; ++t)
+                        row.heads[t] += grant * c.base * c.rcp->tier_workforce(t);
+                    if (grant >= 1.0f)
+                        continue;
+                    // Fold into the building's ordinary grant: the product of the
+                    // two independent constraints. The ordinary pass above wrote an
+                    // entry for every producing building, this one included.
+                    const auto blit = report.building_labour.find(c.id);
+                    if (blit != report.building_labour.end())
+                        blit->second *= grant;
+                    else
+                        report.building_labour[c.id] = grant;
+                }
+            }
+            row.spare = std::max(0.0f, row.available - row.drain);
+            nc.qualification_score = row.spare;
+
+            // 5. The qualification fraction: the share of the workforce qualified.
+            float qualified_heads = row.spare;
+            for (int t = 0; t < k_qualification_tier_count; ++t)
+                qualified_heads += row.heads[t];
+            nc.qualification = std::clamp(qualified_heads / row.workforce, 0.0f, 1.0f);
+            report.qualification_ladder[nid] = row;
         }
     }
 

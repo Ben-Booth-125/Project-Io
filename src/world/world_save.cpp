@@ -3117,6 +3117,23 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1841 =====
+
+    // ===== BEGIN BL-1885 (v113): THE QUALIFICATION SCORE, the last section =====
+    if (world_stream_has_qualification_score(version))
+    {
+        std::vector<entity_id> nids;
+        nids.reserve(w.nations.size());
+        for (const auto& [nid, nc] : w.nations)
+            nids.push_back(nid);
+        std::sort(nids.begin(), nids.end());
+        w_u32(out, static_cast<uint32_t>(nids.size()));
+        for (const entity_id nid : nids)
+        {
+            w_id(out, nid);
+            w_f32(out, w.nations.at(nid).qualification_score);
+        }
+    }
+    // ===== END BL-1885 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3402,6 +3419,17 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1841): the v111 stream shape - no carve pricing section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_carve_pricing);
+}
+
+void write_world_snapshot_pre_qualification_score(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1885): the v112 stream shape - no qualification score section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_qualification_score);
+}
+
+std::size_t world_save_qualification_score_section_bytes(const world& w)
+{
+    return 4 + 8 * w.nations.size();
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4235,6 +4263,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_migration_carry, world_save_migration_carry_section_bytes }, // v111
         // BL-1841: after the migration carry in writer order.
         { 2 * k_space_key + k_world_save_version_carve_pricing, world_save_carve_pricing_section_bytes }, // v112
+        // BL-1885: after the carve pricing in writer order.
+        { 2 * k_space_key + k_world_save_version_qualification_score, world_save_qualification_score_section_bytes }, // v113
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -4251,7 +4281,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1802: v107 appends the space books. BL-1798: v108 appends the prospected provinces.
     // BL-1819: v109 appends the space design labels. BL-1828: v110 the space raise queue.
     // BL-1840: v111 the migration carry. BL-1841: v112 the carve pricing.
-    static_assert(world_save_version == k_world_save_version_carve_pricing
+    // BL-1885: v113 the qualification score.
+    static_assert(world_save_version == k_world_save_version_qualification_score
+                      && k_world_save_version_qualification_score == k_world_save_version_carve_pricing + 1
                       && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1
                       && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1
                       && k_world_save_version_space_raises == k_world_save_version_design_labels + 1
@@ -4368,6 +4400,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_space_raises // BL-1828: v109, nothing under construction
             && version != k_world_save_version_pre_migration_carry // BL-1840: v110, every migration carry 0
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
+            && version != k_world_save_version_pre_qualification_score // BL-1885: v112, every score unseeded
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -8162,6 +8195,32 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         s.carve_pricing = std::move(cp);
     }
     // ===== END BL-1841 =====
+    // ===== BEGIN BL-1885 (v113): the qualification score. Untrusted, refused whole on any
+    // breach of world_save.hpp's v113 paragraph. A v112 (and older) stream ends before it:
+    // every score stays unseeded, and the next economy step seeds it. =====
+    if (world_stream_has_qualification_score(version))
+    {
+        uint32_t n = 0;
+        if (!r_u32(in, n) || n > s.nations.size())
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id nid = null_entity;
+            float     score = 0.0f;
+            if (!r_id(in, nid) || !r_f32(in, score))
+                return false;
+            if ((k > 0 && nid <= prev) || !std::isfinite(score)
+                || !(score >= 0.0f || score == k_qualification_score_unseeded))
+                return false;
+            const auto nit = s.nations.find(nid);
+            if (nit == s.nations.end())
+                return false;
+            nit->second.qualification_score = score;
+            prev = nid;
+        }
+    }
+    // ===== END BL-1885 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

@@ -2892,6 +2892,23 @@ enum class economic_focus : uint8_t
 // Nation component
 // ---------------------------------------------------------------------------
 
+/// BL-1885: `nation_component::qualification_score`'s "not yet seeded" value.
+inline constexpr float k_qualification_score_unseeded = -1.0f;
+
+/// BL-1885 (qualification ladder; POPULATION.md § Qualification): the three
+/// qualified tiers above ordinary labour, in ascending depth. A head at tier t
+/// draws `t + 1` from its nation's score a month.
+enum class qualification_tier : std::uint8_t
+{
+    technical = 0,
+    advanced  = 1,
+    expert    = 2,
+};
+inline constexpr int k_qualification_tier_count = 3;
+
+/// BL-1885: what one head at @p t draws from the score each month (1, 2, 3).
+inline constexpr float qualification_tier_weight(int t) { return static_cast<float>(t + 1); }
+
 /// All persistent data describing a single nation at campaign start. Nations
 /// take no autonomous actions in the prototype; every field except `treasury`
 /// is generation output (the treasury is live state, credited each tick by the
@@ -2971,28 +2988,41 @@ struct nation_component
     /// `capital_tile` (exact: no stream before v69 could hold a cession).
     entity_id generation_capital_tile = null_entity;
 
-    /// BL-613 (qualification fraction; docs/economy/POPULATION.md § Qualification):
-    /// the share of this nation's workforce that is QUALIFIED, in [0, 1].
-    /// Nation-grain deliberately — it reads as a national development level.
+    /// BL-613 / BL-1885 (qualification ladder; docs/economy/POPULATION.md
+    /// § Qualification): the QUALIFICATION FRACTION, the share of this nation's
+    /// workforce that is qualified, in [0, 1]. Nation-grain deliberately — it
+    /// reads as a national development level.
     ///
     /// Seeded at generation by `derive_national_character` (settlement.cpp) from
-    /// the Era −1 industrialisation-timing record the settlement pass produces —
-    /// the same `first_furnace` terciles that set ideology, plus the breadth of
-    /// industrialisation across the nation's regions. Early industrialisers open
+    /// the Era −1 industrialisation-timing record. Early industrialisers open
     /// qualified, late ones raw, never-industrialised nations open at a floor.
     /// A harness fixture that skips the settlement pass keeps the honest default:
-    /// no history, no qualified pool.
+    /// no history, no qualified workers.
     ///
-    /// Consumed by the workforce pool (economy_system.cpp): a recipe carrying a
-    /// `qualified_workforce` requirement throttles against qualification × the
-    /// nation's share of the body's labour supply — a factor beside the ordinary
-    /// contention scalar, not a new shape. Raised by education buildings through
-    /// the `is_education_building` seam (returns false until the schooling /
-    /// university roster entries land — see economy_system.cpp's qualification
-    /// pass). SERIALISED (world_save.cpp's nation record) — `world_save_version`
-    /// 12 → 13 moved with it (10 → 11 pre-renumber); a non-finite or out-of-[0,1] value refuses the
-    /// whole stream.
+    /// In play it is DERIVED each month by the qualified pass (economy_system.cpp):
+    /// (qualified heads employed at any tier + the spare score counted as technical
+    /// heads) / the nation's workforce, at most 1 — so it equals the seed until the
+    /// score moves. Read by population growth's base and road generation's
+    /// percentile. SERIALISED (world_save.cpp's nation record, v13); a non-finite
+    /// or out-of-[0,1] value refuses the whole stream.
     float qualification = 0.0f;
+
+    /// BL-1885 (qualification ladder, Ben 2026-12-12; POPULATION.md § Qualification,
+    /// "One national score"): the nation's QUALIFICATION SCORE, a stock of trained
+    /// skill in technical worker-months, counted in labour units (1 = a thousand
+    /// technical workers for a month). Refilled each month by its completed
+    /// schooling buildings and universities; DRAINED each month by the qualified
+    /// heads its buildings employ — 1 per technical head, 2 per advanced, 3 per
+    /// expert; never above 3 × its workforce.
+    ///
+    /// `k_qualification_score_unseeded` (-1) means NOT YET SEEDED: the next
+    /// qualified pass seeds it to `qualification × workforce` (the opening's
+    /// qualified workers, all technical) before it refills or drains. A generated
+    /// world, a hand-built fixture and a pre-v113 stream all start there, so the
+    /// seed is one rule read from one place. SERIALISED in the v113 trailing
+    /// section; a value that is neither the sentinel nor finite and >= 0 refuses
+    /// the stream.
+    float qualification_score = k_qualification_score_unseeded;
 
     /// BL-1296 — THE NATION'S STATE INDUSTRY (NATIONS.md § State industry, Ben
     /// 2026-10-11/13): building entity ids this nation owns OUTRIGHT, with no

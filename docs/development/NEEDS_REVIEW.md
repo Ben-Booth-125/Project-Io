@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*220 entries — 96 open, 124 resolved.*
+*221 entries — 97 open, 124 resolved.*
 
 ---
 
@@ -1102,6 +1102,19 @@ ROADS (BL-1862 roads all six sides): read narrowly - a road crosses any of six s
 **Why it matters.** Each is visible in play or in a gate, and each was small enough to take as a default inside a ruling you gave on 2026-12-10.
 
 > **Recommendation:** Keep all; the one most worth a second look is the ROADS reading, since the wide reading would move every off-road path.
+
+### NR-1390 — Qualification score refill rates: 0.25 a month per school, 0.5 per university
+*decision · raised 2026-12-12 · from BL-1885 (qualification ladder), calibration with tools/verify/qualification_census over the 16 library seeds, 36 play months*
+
+The ladder needs a refill rate per schooling building and university, in labour units of technical worker-months (0.25 = 250 technical worker-months a month). No ruling set a range. I set 0.25 and 0.5 so a major's opening schooling refills what its opening chains spend. Measured: opening qualified demand is tiny (400 to 1,400 technical workers world-wide); schooling adds about 2.4 times what is drawn; no nation is throttled in 36 months.
+
+**Why it matters.** At the opening the rates barely matter: the seeded stock (tens of thousands of worker-months) dwarfs the draw. They start to matter when the later ages' advanced and expert recipes land and draw 2 to 3 a head. The rates then decide how many schools a deep economy needs.
+
+- A) Keep 0.25 / 0.5 until the era goods land, then retune against their draw
+- B) Lower them to match the old fraction's pace (a school moved the fraction 0.0005 a quarter, about 0.05 units a month in a typical nation)
+- C) Something else
+
+> **Recommendation:** A: nothing at the opening reads them, and the right number depends on recipes not yet written.
 
 ---
 

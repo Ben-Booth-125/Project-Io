@@ -189,9 +189,12 @@ recipes = {
         outputs = { ree_alloy = 1.0 },
     },
 
-    -- BL-613 (qualification fraction, POPULATION.md § Qualification):
+    -- BL-613 / BL-1885 (qualification ladder, POPULATION.md § Qualification):
     -- `qualified_workforce` is the fraction of a recipe's labour that must be
-    -- QUALIFIED, drawn from the host nation's qualified pool. Authored on the
+    -- qualified at the TECHNICAL tier; `advanced_workforce` and `expert_workforce`
+    -- name the two upper tiers (the three together at most 1). Each head draws
+    -- its tier's weight (1, 2, 3) from the nation's qualification score a month.
+    -- Every recipe below names the technical tier only. Authored on the
     -- DEEPEST / LATEST methods only, as a ladder that follows chain depth —
     -- deeper method, larger qualified share — so the non-purchasable
     -- constraint gates exactly the buildings the growth spine says are

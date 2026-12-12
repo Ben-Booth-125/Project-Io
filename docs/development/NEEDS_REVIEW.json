@@ -3691,6 +3691,22 @@
    "recommendation": "A: both are legal verbs priced like the ones the scorer already weighs, and a rival that cannot use them falls behind for a reason the player cannot see.",
    "resolved": "2026-12-11",
    "resolution": "Ben: \"Grant both, option A.\" Written into AI_OPPONENT.md section 11."
+  },
+  {
+   "id": "NR-1390",
+   "title": "Qualification score refill rates: 0.25 a month per school, 0.5 per university",
+   "raised": "2026-12-12",
+   "kind": "decision",
+   "status": "open",
+   "source": "BL-1885 (qualification ladder), calibration with tools/verify/qualification_census over the 16 library seeds, 36 play months",
+   "what": "The ladder needs a refill rate per schooling building and university, in labour units of technical worker-months (0.25 = 250 technical worker-months a month). No ruling set a range. I set 0.25 and 0.5 so a major's opening schooling refills what its opening chains spend. Measured: opening qualified demand is tiny (400 to 1,400 technical workers world-wide); schooling adds about 2.4 times what is drawn; no nation is throttled in 36 months.",
+   "why_it_matters": "At the opening the rates barely matter: the seeded stock (tens of thousands of worker-months) dwarfs the draw. They start to matter when the later ages' advanced and expert recipes land and draw 2 to 3 a head. The rates then decide how many schools a deep economy needs.",
+   "options": [
+    "A) Keep 0.25 / 0.5 until the era goods land, then retune against their draw",
+    "B) Lower them to match the old fraction's pace (a school moved the fraction 0.0005 a quarter, about 0.05 units a month in a typical nation)",
+    "C) Something else"
+   ],
+   "recommendation": "A: nothing at the opening reads them, and the right number depends on recipes not yet written."
   }
  ]
 }
