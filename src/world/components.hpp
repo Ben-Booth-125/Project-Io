@@ -295,7 +295,14 @@ enum class resource_type : uint8_t
     // read `k_resource_count_pre_era_goods` wide, the new goods zero.
     batteries              = 56, ///< Battery Works: lead-acid, lithium-ion, solid-state cells.
     solar_panels           = 57, ///< Solar Panel Works, from silicon + refined copper.
-    count                  = 58
+
+    // --- The Early Space age's first era good (BL-1892; Ben, 2026-12-12) ---
+    //
+    // A GRID good like power (economy.grid_goods): never cargo, network-gated, its store
+    // capped. world_save_version bumped 113 -> 114: a v113 stream is read
+    // `k_resource_count_pre_intelligence` wide, the new good zero.
+    intelligence           = 58, ///< Data Centre, from computers and grid power.
+    count                  = 59
 };
 
 static constexpr std::size_t resource_count = static_cast<std::size_t>(resource_type::count);
@@ -315,6 +322,9 @@ static constexpr std::size_t k_resource_count_pre_ship_hulls = 55;
 /// BL-1891: the roster's width before the Digitisation age's era goods were appended
 /// (v81 and v88..v112 streams carry per-resource arrays this wide).
 static constexpr std::size_t k_resource_count_pre_era_goods = 56;
+
+/// BL-1892: the roster's width before intelligence was appended (v113 streams).
+static constexpr std::size_t k_resource_count_pre_intelligence = 58;
 
 // ===========================================================================
 // BL-762 — where a resource CAME FROM
@@ -433,6 +443,7 @@ constexpr resource_origin resource_origin_of(resource_type r)
         case resource_type::ship_hulls:
         case resource_type::batteries:
         case resource_type::solar_panels:
+        case resource_type::intelligence:
             return resource_origin::manufactured;
 
         case resource_type::count:

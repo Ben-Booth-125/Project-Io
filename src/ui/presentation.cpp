@@ -174,6 +174,7 @@ constexpr resource_presentation resource_table[resource_count] = {
     // BL-1891: the Digitisation age's era goods, beside Computers' circuit teal.
     { "Batteries",          "Bat", IM_COL32(120, 200, 120, 255) }, // charge green
     { "Solar Panels",       "Sol", IM_COL32( 70, 110, 190, 255) }, // cell blue
+    { "Intelligence",       "Int", IM_COL32(200, 140, 230, 255) }, // BL-1892: synapse violet, a grid good like power
 };
 
 // Reserved corporation identity colours. Slot 0 is the player's corporation; the

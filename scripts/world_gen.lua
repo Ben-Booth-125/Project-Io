@@ -204,6 +204,7 @@ world_gen = {
             -- rule (rule_priced): the Solar Panel Works earns twice the advanced band's top.
             batteries              = 10.4,
             solar_panels           = 16.5,
+            intelligence           = 11.3,
         },
 
         -- Nation tradeable-resource concentration gates (BL-096): a nation

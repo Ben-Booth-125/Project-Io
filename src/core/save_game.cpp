@@ -1207,7 +1207,8 @@ std::size_t envelope_resource_width(uint32_t version)
     // BL-1891: 58 from v31 (the era goods); v26 and v29..v30 are the 56 of before.
     return version < save_game_version_kit_goods    ? k_resource_count_pre_kit_goods
          : version < save_game_version_airframes    ? k_resource_count_pre_airframes
-         : version > save_game_version_pre_era_goods ? resource_count
+         : version > save_game_version_pre_intelligence ? resource_count
+         : version > save_game_version_pre_era_goods ? k_resource_count_pre_intelligence // BL-1892: v31
          : version == save_game_version_ship_hulls || version >= save_game_version_stacked
                                                     ? k_resource_count_pre_era_goods
                                                     : k_resource_count_pre_ship_hulls;
@@ -1373,6 +1374,7 @@ bool write_save_game_at(const std::string& path, const world& w, const save_enve
     if (version != save_game_version && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked
         && version != save_game_version_pre_era_goods // BL-1891
+        && version != save_game_version_pre_intelligence // BL-1892
         && version != save_game_version_ship_hulls
         && version != save_game_version_pre_ship_hulls
         && version != save_game_version_pre_airframes
@@ -1398,6 +1400,8 @@ bool write_save_game_at(const std::string& path, const world& w, const save_enve
         write_world_snapshot_space_v92(w, out); // the space merge: v28 carries the branch's v92
     else if (version == save_game_version_stacked)
         write_world_snapshot_pre_space_merge(w, out); // the space merge: v29 carries a v89 world
+    else if (version == save_game_version_pre_intelligence)
+        write_world_snapshot_pre_intelligence(w, out); // BL-1892: v31 carries a v113 world
     else if (version == save_game_version_pre_era_goods)
         write_world_snapshot_pre_era_goods(w, out); // BL-1891: v30 carries a v112 world
     else
@@ -1484,6 +1488,7 @@ bool read_save_game(const std::string& path, world& w, save_envelope& env,
         || (version != save_game_version && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked
             && version != save_game_version_pre_era_goods // BL-1891: v30, 56 wide
+            && version != save_game_version_pre_intelligence // BL-1892: v31, 58 wide
             && version != save_game_version_ship_hulls
             && version != save_game_version_pre_ship_hulls
             && version != save_game_version_pre_airframes

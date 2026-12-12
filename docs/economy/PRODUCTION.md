@@ -1639,10 +1639,9 @@ later technology **spreads** them by opening authored methods on many existing b
 more of the product per batch, so it earns more at base prices. Like every upgrade it is paid in
 place and one way.
 
-**How a method is opened.** A Digitisation node opens a method by `unlock_recipe`, as Wind Power
-opens the Wind Turbine. An Early Space node opens one through a **mechanic key** the recipe names
-(`mechanic` in `scripts/recipes.lua`), as Electrolysis Plants opens `propellant_electrolysis`; one
-key opens every recipe that names it, which is how one node spreads a good across many buildings.
+**How a method is opened.** A node of either tree opens a method by `unlock_recipe`, as Wind Power
+opens the Wind Turbine. One node may name many recipes, which is how one node spreads a good across
+many buildings.
 Every research-opened method is `research_opened`, so generation never places one. Quantities
 below are first cuts, set so each later method clears the margin anchor; the anchor check decides.
 
@@ -1684,8 +1683,11 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 | Consumer Goods Factory | Consumer Computers Line `consumer_goods_computers` (`consumer_goods_appliances`) | computers ×0.15 | ×1.5 | Packet Networks |
 | Pharmaceutical Lab | Computational Pharmacy `medical_supplies_computational` (`medical_supplies`) | computers ×0.02 | ×1.3 | Packet Networks |
 | **Applied AI** | | **intelligence** | | |
-| Steel Mill, Fuel Refinery, Machine Works, Alloy Works, Consumer Goods Factory, Pharmaceutical Lab | `<product>_ai` (each the building's Internet method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
-| Silicon Works, Copper Refinery, Rare Earth Refinery, Food Processor, Water Treatment Plant, Ordnance Works, Computer Works, Spacecraft Assembly Plant | `<product>_ai` (the building's deepest open method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
+| Fuel Refinery, Machine Works, Alloy Works | `<product>_ai` (the building's Internet method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
+| Steel Mill | `steel_ai` (an upgrade of `steel`: it draws no deeper than the Computerised Mill, itself an upgrade) | intelligence ×0.1 | ×1.3 over the Computerised Mill | Applied AI |
+| Consumer Goods Factory, Pharmaceutical Lab | `<product>_ai` (the Internet method; a variant, level with it) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
+| Silicon Works, Copper Refinery, Rare Earth Refinery, Water Treatment Plant, Computer Works | `<product>_ai` (the building's deepest open method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
+| Food Processor, Ordnance Works, Spacecraft Assembly Plant | `<product>_ai` (the building's deepest open method; a variant, level with it) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
 | Battery Works | `batteries_ai` (Lithium-Ion) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
 
 **An Applied AI method needs a Data Centre on its own market.** Intelligence is a grid good: never

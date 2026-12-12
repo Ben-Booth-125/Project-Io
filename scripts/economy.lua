@@ -257,6 +257,24 @@ economy = {
                 machinery_cnc = 1065.83, -- Machine Works: 1200
                 alloys_computer_aided = 1065.83, -- Alloy Works: 1200
                 medical_supplies_computational = 320.83, -- Pharmaceutical Lab: 455
+                -- BL-1892 (Ben, 2026-12-12): the Data Centre, and each Applied AI method at its
+                -- building's figure.
+                intelligence = 1065.83, -- Data Centre: 1200
+                steel_ai = 350.83, -- Steel Mill: 485
+                refined_fuel_ai = 270.83, -- Fuel Refinery: 405
+                machinery_ai = 1065.83, -- Machine Works: 1200
+                alloys_ai = 1065.83, -- Alloy Works: 1200
+                consumer_goods_ai = 1065.83, -- Consumer Goods Factory: 1200
+                medical_supplies_ai = 320.83, -- Pharmaceutical Lab: 455
+                silicon_ai = 110.83, -- Silicon Works: 245
+                refined_copper_ai = 215.83, -- Copper Refinery: 350
+                ree_alloy_ai = 535.83, -- Rare Earth Refinery: 670
+                food_rations_ai = 215.83, -- Food Processor: 350
+                clean_water_ai = 60.83, -- Water Treatment Plant: 195
+                ordnance_ai = 2365.83, -- Ordnance Works: 2500
+                computers_ai = 965.83, -- Computer Works: 1100
+                spacecraft_components_ai = 2365.83, -- Spacecraft Assembly Plant: 2500
+                batteries_ai = 684.83, -- Battery Works: 819
                 wind_turbine = 90.83, -- Power Plant: 225
                 ship_hulls = 2365.83, -- Hull Works: 2500
             },
@@ -872,6 +890,12 @@ economy = {
     -- instead of banking an unsellable mountain. First cut; retune by playtest.
     grid_goods = {
         power = { transmitted = true, stockpile_ceiling = 400.0 },
+        -- BL-1892 (Ben, 2026-12-12: "Grid good like power: never cargo, network-gated, capped
+        -- store"; RESOURCES.md § Era goods): a Data Centre's intelligence. It does not cross
+        -- markets as power does: an Applied AI method needs a Data Centre on its own market.
+        -- 100 is a quarter of power's, as a Data Centre makes a quarter of a plant's volume;
+        -- first cut.
+        intelligence = { transmitted = true, stockpile_ceiling = 100.0 },
 
         -- RETIRED SLOT (BL-709 authored it; construction capacity retired, Ben
         -- 2026-10-27, BL-1438): nothing produces or draws it now. The row stays
@@ -2218,6 +2242,7 @@ economy = {
         charcoal              = 0.034511,
         propellant            = 0.034511,
         power                 = 0.034511,
+        intelligence          = 0.034511, -- BL-1892: a grid good, as power
         construction_capacity = 0.034511, -- retired slot (BL-1438): spoils away any old-save stock
         -- consumable: consumer and organic goods
         consumer_goods        = 0.034511,
@@ -2321,6 +2346,7 @@ economy = {
             "ordnance", "small_arms", "armoured_vehicles", "artillery_pieces", "guided_weapons",
             "drones", "airframes", "ship_hulls", "spacecraft_components",
             "solar_panels", -- BL-1891
+            "intelligence", -- BL-1892
         },
     },
 

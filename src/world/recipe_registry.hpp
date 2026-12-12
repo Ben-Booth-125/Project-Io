@@ -1889,7 +1889,9 @@ private:
         // everything else starts unreachable and must earn a depth.
         for (std::size_t r = 0; r < resource_count; ++r)
             m_depth[r] = 0;
-        for (const std::size_t i : m_allowed)
+        // BL-1892: a good only a research-opened method makes (solar panels, intelligence) is
+        // no raw either: it is settled by the second pass below, after the opening list.
+        for (const std::size_t i : m_play_allowed)
             for (std::size_t r = 0; r < resource_count; ++r)
                 if (m_recipes[i].outputs[r] > 0.0f)
                     m_depth[r] = unreachable;
@@ -1934,6 +1936,47 @@ private:
             }
             if (!changed)
                 break; // settled
+        }
+
+        // BL-1892: the second pass. Every good the opening list left unreached may now be
+        // reached through the play list (its research-opened methods too), min across routes
+        // as above. A good the opening list settled keeps its depth: research never shortens
+        // generation's chain, it only places the goods research alone makes.
+        {
+            std::array<bool, resource_count> open = {};
+            for (std::size_t r = 0; r < resource_count; ++r)
+                open[r] = m_depth[r] == unreachable;
+            for (std::size_t pass = 0; pass < resource_count; ++pass)
+            {
+                bool changed = false;
+                for (const std::size_t i : m_play_allowed) // authored order
+                {
+                    const recipe& rc = m_recipes[i];
+                    int deepest_input = 0;
+                    bool inputs_ready = true;
+                    for (std::size_t r = 0; r < resource_count && inputs_ready; ++r)
+                    {
+                        if (rc.inputs[r] <= 0.0f)
+                            continue;
+                        const int d = m_depth[r];
+                        if (d == unreachable)
+                            inputs_ready = false;
+                        else if (d > deepest_input)
+                            deepest_input = d;
+                    }
+                    if (!inputs_ready)
+                        continue;
+                    const int cand = deepest_input + 1;
+                    for (std::size_t r = 0; r < resource_count; ++r)
+                        if (open[r] && rc.outputs[r] > 0.0f && (m_depth[r] == unreachable || cand < m_depth[r]))
+                        {
+                            m_depth[r] = cand;
+                            changed    = true;
+                        }
+                }
+                if (!changed)
+                    break;
+            }
         }
 
         // Required depth per recipe, from the settled table. Walked over ALL

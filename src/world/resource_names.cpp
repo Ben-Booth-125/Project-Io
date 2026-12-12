@@ -91,6 +91,8 @@ const std::unordered_map<std::string, resource_type>& name_table()
         // BL-1891 — the Digitisation age's era goods (Ben, 2026-12-12).
         { "batteries",             resource_type::batteries },
         { "solar_panels",          resource_type::solar_panels },
+        // BL-1892 — the Early Space age's grid good (Ben, 2026-12-12).
+        { "intelligence",          resource_type::intelligence },
     };
     return table;
 }

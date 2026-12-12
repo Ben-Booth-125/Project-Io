@@ -954,6 +954,22 @@ void item_solar_panels(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
     }
 }
 
+void item_intelligence(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // A network of four nodes around a centre, each joined to it: thought on the grid.
+    const ImVec2 hub = c;
+    const ImVec2 n[4] = {at(c, r, -0.75f, -0.55f), at(c, r, 0.75f, -0.55f), at(c, r, 0.75f, 0.55f), at(c, r, -0.75f, 0.55f)};
+    for (const ImVec2& p : n)
+        dl->AddLine(hub, p, fill, item_stroke(r, 0.14f));
+    dl->AddLine(n[0], n[1], fill, item_stroke(r, 0.1f));
+    dl->AddLine(n[2], n[3], fill, item_stroke(r, 0.1f));
+    for (const ImVec2& p : n)
+        dl->AddCircleFilled(p, r * 0.24f, fill);
+    dl->AddCircleFilled(hub, r * 0.34f, fill);
+    if (r >= k_item_edge_min_r)
+        dl->AddCircle(hub, r * 0.34f, outline, 0, 1.0f);
+}
+
 void item_small_arms(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
 {
     // A rifle in profile, muzzle right: long barrel, a body, a stock dropping behind.
@@ -1243,6 +1259,7 @@ void item_shape(ImDrawList* dl, ImVec2 centre, float r, resource_type res, ImU32
         case resource_type::ship_hulls:            anchor(dl, c, r, fill);              return; // BL-1527: the port's own shape
         case resource_type::batteries:             item_batteries(dl, c, r, fill);      return; // BL-1891
         case resource_type::solar_panels:          item_solar_panels(dl, c, r, fill);   return; // BL-1891
+        case resource_type::intelligence:          item_intelligence(dl, c, r, fill);   return; // BL-1892
         // RETIRED SLOT: nothing produces it and no market prices it, so no row
         // draws this. The crane is honest if an old save's shelf ever surfaces it.
         case resource_type::construction_capacity: under_construction(dl, c, r, fill); return;

@@ -542,6 +542,7 @@ struct resolved_unlock
     std::size_t      node = 0;
     std::string_view recipe;                         // unlock_recipe
     building_type    building = building_type::none; // unlock_structure
+    bool             early_space = false;            // BL-1892: `node` is an io::es index
 };
 
 struct resolved_mechanic
@@ -647,8 +648,16 @@ const effect_tables& tables()
         }
         // BL-1613: the Early Space tree's modifier rows fold beside them. Its
         // mechanic keys are answered from the ES held set (nation_has_mechanic).
+        // BL-1892 (Ben, 2026-12-12: "Authored production methods, bulk unlocked with tech"):
+        // its unlock_recipe rows fold into the one recipe list, marked as ES nodes.
         for (const io::es::effect& ee : io::es::effects)
         {
+            if (ee.kind == io::es::effect_kind::unlock_recipe && ee.node >= 0 && ee.node < io::es::node_count
+                && classify_effect(as_dg_effect(ee)) == effect_reading::read)
+            {
+                out.recipe_unlocks.push_back({ static_cast<std::size_t>(ee.node), ee.target, building_type::none, true });
+                continue;
+            }
             if (ee.kind != io::es::effect_kind::modifier || ee.node < 0 || ee.node >= io::es::node_count)
                 continue;
             const io::dg::effect e = as_dg_effect(ee);
@@ -1200,7 +1209,10 @@ bool recipe_unlocked(const world& w, const recipe_registry& reg, entity_id corp,
         if (u.recipe != rc->name)
             continue;
         named = true;
-        if (corp_nation_holds(w, corp, static_cast<int>(u.node)))
+        const bool held = u.early_space // BL-1892: an Early Space node, read from its held set
+            ? nation_holds_early_space(w, owner_home_nation(w, corp), static_cast<int>(u.node))
+            : corp_nation_holds(w, corp, static_cast<int>(u.node));
+        if (held)
             return true;
     }
     return !named;

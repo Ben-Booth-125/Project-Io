@@ -23,10 +23,10 @@ enum class tier : std::uint8_t { travel = 0, minor = 1, major = 2, quest = 3 };
 enum class effect_kind : std::uint8_t { modifier = 0, unlock_recipe = 1, unlock_structure = 2, mechanic = 3, unread = 4, unlock_kit = 5 };
 enum class effect_op : std::uint8_t { multiply = 0, add = 1 };
 
-inline constexpr int node_count        = 54;
+inline constexpr int node_count        = 71;
 inline constexpr int max_groups        = 2; ///< Most requirement groups any node has.
 inline constexpr int max_group_members = 1; ///< Most members any one group has.
-inline constexpr int effect_count      = 59; ///< Rows in `effects` (a list scope is one row per member).
+inline constexpr int effect_count      = 90; ///< Rows in `effects` (a list scope is one row per member).
 
 /// One node of the Early Space tree. `groups[g][m]` is a node index, -1 past the group's end;
 /// a node is open when every one of its `group_count` groups has at least one held member.
@@ -126,6 +126,23 @@ inline constexpr std::array<node, node_count> nodes = {{
     /*  51 */ {"ES-ST-SF-C", "Cruisers", tier::major, 4, 6, 2, {{{49}, {50}}}, -1, false, false, false, false, false, "ST-SF", "", "", "opens the Cruiser hull: the capital ship, built at a Shipyard only", 56, 57, ""},
     /*  52 */ {"ES-ST-SF-M", "Space Superiority", tier::travel, 4, 1, 2, {{{48}, {51}}}, -1, false, false, false, true, false, "ST-SF", "", "", "+3% strength for every space unit", 57, 58, ""},
     /*  53 */ {"ES-ST-SF-Q", "Orbit Held", tier::quest, 2, 3, 1, {{{38}, {-1}}}, -1, true, false, false, false, false, "ST-SF", "", "an armed fleet of yours holds your home world\342\200\231s low orbit for 12 months", "space unit upkeep -5%", 58, 59, "deed history"},
+    /*  54 */ {"ES-PR-OA-T1", "Server Farms I", tier::travel, 1, 1, 0, {{{-1}, {-1}}}, -1, false, false, true, false, false, "PR-OA", "", "", "+1% intelligence output", 59, 60, ""},
+    /*  55 */ {"ES-PR-OA-T2", "Server Farms II", tier::travel, 1, 1, 1, {{{54}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "+1% intelligence output", 60, 61, ""},
+    /*  56 */ {"ES-PR-OA-A1", "Machine Learning", tier::minor, 1, 2, 1, {{{55}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "Computer Works +5% output per batch", 61, 62, ""},
+    /*  57 */ {"ES-PR-OA-A2", "Hyperscale Cooling", tier::minor, 1, 2, 1, {{{55}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "Data Centre power draw -10%", 62, 63, ""},
+    /*  58 */ {"ES-PR-OA-A", "Data Centres", tier::major, 2, 6, 2, {{{56}, {57}}}, -1, false, false, false, false, false, "PR-OA", "", "", "the Data Centre may be built: intelligence from computers and grid power", 63, 64, ""},
+    /*  59 */ {"ES-PR-OA-T3", "Server Farms III", tier::travel, 2, 1, 1, {{{58}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "+1% intelligence output", 64, 65, ""},
+    /*  60 */ {"ES-PR-OA-T4", "Server Farms IV", tier::travel, 3, 1, 1, {{{59}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "+1% intelligence output", 65, 66, ""},
+    /*  61 */ {"ES-PR-OA-T5", "Server Farms V", tier::travel, 2, 1, 1, {{{58}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "+1% intelligence output", 66, 67, ""},
+    /*  62 */ {"ES-PR-OA-T6", "Server Farms VI", tier::travel, 3, 1, 1, {{{61}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "+1% intelligence output", 67, 68, ""},
+    /*  63 */ {"ES-PR-OA-B1", "Neural Networks", tier::minor, 3, 2, 1, {{{60}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "+5% intelligence output", 68, 69, ""},
+    /*  64 */ {"ES-PR-OA-B2", "Robotic Process Automation", tier::minor, 3, 2, 1, {{{60}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "+2% output per batch at every processing building", 69, 70, ""},
+    /*  65 */ {"ES-PR-OA-B", "Applied AI", tier::major, 4, 6, 2, {{{63}, {64}}}, -1, false, false, false, false, false, "PR-OA", "", "", "fifteen buildings may run a method that draws intelligence for more output", 70, 85, ""},
+    /*  66 */ {"ES-PR-OA-C1", "Superconducting Qubits", tier::minor, 3, 2, 1, {{{62}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "+5% quantum processor output", 85, 86, ""},
+    /*  67 */ {"ES-PR-OA-C2", "Error Correction", tier::minor, 3, 2, 1, {{{62}, {-1}}}, -1, false, false, false, false, false, "PR-OA", "", "", "Data Centres +5% output per batch", 86, 87, ""},
+    /*  68 */ {"ES-PR-OA-C", "Quantum Computing", tier::major, 4, 6, 2, {{{66}, {67}}}, -1, false, false, false, false, false, "PR-OA", "", "", "the Quantum Foundry may be built, and Data Centres may run the Quantum Data Centre method", 87, 88, ""},
+    /*  69 */ {"ES-PR-OA-M", "Synthetic Cognition", tier::travel, 4, 1, 2, {{{65}, {68}}}, -1, false, false, false, true, false, "PR-OA", "", "", "+3% intelligence output", 88, 89, ""},
+    /*  70 */ {"ES-PR-OA-Q", "Thinking Machines", tier::quest, 4, 3, 1, {{{68}, {-1}}}, -1, true, false, false, false, false, "PR-OA", "", "your intelligence output covers your own intelligence demand for 12 months", "+10% intelligence output", 89, 90, "deed history"},
 }};
 
 inline constexpr std::array<effect, effect_count> effects = {{
@@ -188,6 +205,37 @@ inline constexpr std::array<effect, effect_count> effects = {{
     /*  56 */ {51, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_hull_cruiser", "the Cruiser hull may be designed and raised at a Shipyard", ""},
     /*  57 */ {52, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "+3% strength for every space unit", "space combat"},
     /*  58 */ {53, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "space unit upkeep -5%", "space combat"},
+    /*  59 */ {54, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.01f, "", "", ""},
+    /*  60 */ {55, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.01f, "", "", ""},
+    /*  61 */ {56, effect_kind::modifier, "processing_yield", "group:Computer Works", effect_op::multiply, 1.05f, "", "", ""},
+    /*  62 */ {57, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "Data Centre power draw -10%", "building fuel draw"},
+    /*  63 */ {58, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "intelligence", "", ""},
+    /*  64 */ {59, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.01f, "", "", ""},
+    /*  65 */ {60, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.01f, "", "", ""},
+    /*  66 */ {61, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.01f, "", "", ""},
+    /*  67 */ {62, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.01f, "", "", ""},
+    /*  68 */ {63, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.05f, "", "", ""},
+    /*  69 */ {64, effect_kind::modifier, "processing_yield", "all", effect_op::multiply, 1.02f, "", "", ""},
+    /*  70 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "steel_ai", "", ""},
+    /*  71 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "refined_fuel_ai", "", ""},
+    /*  72 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "machinery_ai", "", ""},
+    /*  73 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "alloys_ai", "", ""},
+    /*  74 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "consumer_goods_ai", "", ""},
+    /*  75 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "medical_supplies_ai", "", ""},
+    /*  76 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "silicon_ai", "", ""},
+    /*  77 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "refined_copper_ai", "", ""},
+    /*  78 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "ree_alloy_ai", "", ""},
+    /*  79 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "food_rations_ai", "", ""},
+    /*  80 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "clean_water_ai", "", ""},
+    /*  81 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "ordnance_ai", "", ""},
+    /*  82 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "computers_ai", "", ""},
+    /*  83 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "spacecraft_components_ai", "", ""},
+    /*  84 */ {65, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "batteries_ai", "", ""},
+    /*  85 */ {66, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "+5% quantum processor output", "Quantum Foundry"},
+    /*  86 */ {67, effect_kind::modifier, "processing_yield", "group:Data Centre", effect_op::multiply, 1.05f, "", "", ""},
+    /*  87 */ {68, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "the Quantum Foundry and the Quantum Data Centre", "Quantum Foundry"},
+    /*  88 */ {69, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.03f, "", "", ""},
+    /*  89 */ {70, effect_kind::modifier, "processing_yield", "resource:intelligence", effect_op::multiply, 1.1f, "", "", ""},
 }};
 
 /// One branch of the ring, in store order (tree by tree, Production / Network / State). The
@@ -200,9 +248,10 @@ struct branch_info
     const char* tree_name; ///< "Production".
 };
 
-inline constexpr int branch_count = 3;
+inline constexpr int branch_count = 4;
 inline constexpr std::array<branch_info, branch_count> branches = {{
     {"PR-IP", "In-Situ Propellant", "PR", "Production"},
+    {"PR-OA", "Orbital Assembly", "PR", "Production"},
     {"NE-IC", "Interplanetary Convoys", "NE", "Network"},
     {"ST-SF", "Space Force", "ST", "State"},
 }};
@@ -264,9 +313,26 @@ inline constexpr std::array<const char*, node_count> keys_next_branch = {{
     /*  51 */ "",
     /*  52 */ "",
     /*  53 */ "Deep-Space Fleets",
+    /*  54 */ "",
+    /*  55 */ "",
+    /*  56 */ "",
+    /*  57 */ "",
+    /*  58 */ "",
+    /*  59 */ "",
+    /*  60 */ "",
+    /*  61 */ "",
+    /*  62 */ "",
+    /*  63 */ "",
+    /*  64 */ "",
+    /*  65 */ "",
+    /*  66 */ "",
+    /*  67 */ "",
+    /*  68 */ "",
+    /*  69 */ "",
+    /*  70 */ "Artificial Minds",
 }};
 
-/// The index of the node with store id @p id, or -1. Linear over 54 nodes: a lookup, not a hot path.
+/// The index of the node with store id @p id, or -1. Linear over 71 nodes: a lookup, not a hot path.
 constexpr int find_node(std::string_view id)
 {
     for (int i = 0; i < node_count; ++i)

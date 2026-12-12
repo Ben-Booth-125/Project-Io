@@ -93,6 +93,7 @@ constexpr std::array<float, resource_count> k_haul_weight = [] {
     set(resource_type::solar_panels, 0.2f); // BL-1891
     // Never cargo
     set(resource_type::power, 0.0f);
+    set(resource_type::intelligence, 0.0f); // BL-1892: a grid good, like power
     set(resource_type::construction_capacity, 0.0f);
     return h;
 }();

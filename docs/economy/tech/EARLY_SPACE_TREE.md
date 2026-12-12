@@ -138,18 +138,11 @@ the system that builds, launches or designs the thing reads the key through the 
 | `space_module_shipyard` | Orbital Shipyards |
 | `space_grid_9x7` | Heavy Truss |
 | `space_hull_cruiser` | Cruisers |
-| `data_centres` | Data Centres |
-| `applied_ai` | Applied AI |
-| `quantum_computing` | Quantum Computing |
-| `superconductors` | Superconductors |
-| `helium3_extraction` | Regolith Volatiles |
-| `fusion` | Helium-3 Fusion |
 | `space_drive_fusion` | Helium-3 Fusion |
-| `solid_state_batteries` | Solid-State Electrolytes |
-| `nanomaterials` | Carbon Nanotubes |
 
-A goods key is read by every recipe that names it (`../PRODUCTION.md` § Era goods' buildings and
-methods), not by the space layer.
+The goods branches carry no keys but the fusion drive's: they open their buildings and methods by
+`unlock_recipe`, one node naming as many recipes as it opens (`../PRODUCTION.md` § Era goods'
+buildings and methods).
 
 ## The goods branches (Ben, 2026-12-12)
 
@@ -169,7 +162,7 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 
 <!-- BEGIN GENERATED NODES (tools/session/tech_tree_store.js) -->
 
-**54 nodes** — 21 travel (0 joints, 3 masteries), 20 minor, 10 major, 3 quest; 0 placeholder nodes. Whole age: 130 cost units.
+**71 nodes** — 28 travel (0 joints, 4 masteries), 26 minor, 13 major, 4 quest; 0 placeholder nodes. Whole age: 170 cost units.
 
 ### Production — what the nation can extract and make off-world
 
@@ -194,6 +187,28 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 | `ES-PR-IP-C` | Electrolysis Plants | major | 4 | unlocks the Electrolysis Plant: water and power into propellant on its body’s market | Cryogenic Transfer + Solar Electrolysis |
 | `ES-PR-IP-M` | Closed Propellant Loop | mastery | 4 | +3% propellant output | Ice Extraction + Electrolysis Plants |
 | `ES-PR-IP-Q` | Refuelled Off-World | quest | 4 | propellant output +10%; off-world base limit +1. **Deed:** a space unit of yours refuels on propellant made off your home world. **Keys next age:** Outer-System Propellant | Electrolysis Plants |
+
+#### Orbital Assembly (`PR-OA`) — keyed by *Domestic Chips* (`DG-PR-PC-Q`)
+
+| Id | Node | Tier | Ring | Advantage | Requires |
+|---|---|---|---|---|---|
+| `ES-PR-OA-T1` | Server Farms I | travel | 1 | +1% intelligence output | — (open) |
+| `ES-PR-OA-T2` | Server Farms II | travel | 1 | +1% intelligence output | Server Farms I |
+| `ES-PR-OA-A1` | Machine Learning | minor | 1 | Computer Works +5% output per batch | Server Farms II |
+| `ES-PR-OA-A2` | Hyperscale Cooling | minor | 1 | Data Centre power draw -10% | Server Farms II |
+| `ES-PR-OA-A` | Data Centres | major | 2 | the Data Centre may be built: intelligence from computers and grid power | Machine Learning + Hyperscale Cooling |
+| `ES-PR-OA-T3` | Server Farms III | travel | 2 | +1% intelligence output | Data Centres |
+| `ES-PR-OA-T4` | Server Farms IV | travel | 3 | +1% intelligence output | Server Farms III |
+| `ES-PR-OA-T5` | Server Farms V | travel | 2 | +1% intelligence output | Data Centres |
+| `ES-PR-OA-T6` | Server Farms VI | travel | 3 | +1% intelligence output | Server Farms V |
+| `ES-PR-OA-B1` | Neural Networks | minor | 3 | +5% intelligence output | Server Farms IV |
+| `ES-PR-OA-B2` | Robotic Process Automation | minor | 3 | +2% output per batch at every processing building | Server Farms IV |
+| `ES-PR-OA-B` | Applied AI | major | 4 | fifteen buildings may run a method that draws intelligence for more output | Neural Networks + Robotic Process Automation |
+| `ES-PR-OA-C1` | Superconducting Qubits | minor | 3 | +5% quantum processor output | Server Farms VI |
+| `ES-PR-OA-C2` | Error Correction | minor | 3 | Data Centres +5% output per batch | Server Farms VI |
+| `ES-PR-OA-C` | Quantum Computing | major | 4 | the Quantum Foundry may be built, and Data Centres may run the Quantum Data Centre method | Superconducting Qubits + Error Correction |
+| `ES-PR-OA-M` | Synthetic Cognition | mastery | 4 | +3% intelligence output | Applied AI + Quantum Computing |
+| `ES-PR-OA-Q` | Thinking Machines | quest | 4 | +10% intelligence output. **Deed:** your intelligence output covers your own intelligence demand for 12 months. **Keys next age:** Artificial Minds | Quantum Computing |
 
 ### Network — how far and fast the nation moves goods between bodies
 

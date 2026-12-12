@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*225 entries — 101 open, 124 resolved.*
+*228 entries — 104 open, 124 resolved.*
 
 ---
 
@@ -1162,6 +1162,42 @@ chain_depth R1 (no orphan resources) walked only the opening roster, so solar pa
 - B) Keep R1 on the opening roster and add a tracked exemption per research-only good
 
 > **Recommendation:** A
+
+### NR-1400 — The Early Space tree opens recipes by unlock_recipe, not by mechanic keys
+*decision · raised 2026-12-12 · from BL-1892 INTELLIGENCE_APPLIED_AI build, 2026-12-12 (era goods side session)*
+
+The design I wrote this morning opened the goods branches' methods through mechanic keys, as Electrolysis Plants opens its recipe. Built that way, every Applied AI method sits on the OPENING list: offered at every Build door, placeable by generation, and judged by chain_depth R2 as dominated by its cheaper base. I instead taught nation_tech to fold the Early Space tree's unlock_recipe rows into the one recipe list (recipe_unlocked reads an ES node from the ES held set). The sixteen recipes are research_opened, as every Digitisation method is. EARLY_SPACE_TREE.md and PRODUCTION.md now say so; the goods keys left the key table, but the fusion drive's stays.
+
+**Why it matters.** It is a small code widening (one bool on the unlock row, one branch in recipe_unlocked), but it is the path all of wave 4's goods will use too.
+
+- A) Keep unlock_recipe for both trees
+- B) Return to mechanic keys and exempt keyed methods from R2
+
+> **Recommendation:** A: one way to open a method, and generation never places a research method.
+
+### NR-1401 — Chain depth places a good only research makes (it was a raw at depth 0)
+*decision · raised 2026-12-12 · from BL-1892 INTELLIGENCE_APPLIED_AI build, 2026-12-12 (era goods side session)*
+
+recipe_registry::rebuild_depth settled over the opening list only, so a good no opening method makes (solar panels, now intelligence) seeded as a RAW at depth 0. R8b then judged every Applied AI method level with its base. A second pass now settles, over the play list, only the goods the opening list left unreached; a good the opening list settled keeps its depth. Solar panels move from depth 0 to their real depth; no other good moves.
+
+**Why it matters.** depth_of feeds market_saturation and the BL-428 build gate, so solar panels' new depth is a (small) world mover. Generation's own chain is untouched by construction.
+
+- A) Keep the second pass
+- B) Leave depth on the opening list, and have R8b read a play-list depth of its own
+
+> **Recommendation:** A: a raw is a good nothing makes, and these are made.
+
+### NR-1402 — Intelligence priced 11.3 by the building rule; six AI methods are variants
+*decision · raised 2026-12-12 · from BL-1892 INTELLIGENCE_APPLIED_AI build, 2026-12-12 (era goods side session)*
+
+Intelligence is rule-priced as an advanced-family good: the Data Centre earns twice the band's top at 11.3 (k = 1 would ask 20). Each Applied AI method is an alternate, so no base price moves. Six methods cannot be deeper than their base, since the base already draws a depth-2 input: the Steel Mill's builds on the plain mill (an upgrade), and the Consumer, Pharmaceutical, Food, Ordnance and Spacecraft methods are variants (level, chain_depth R8b). PRODUCTION.md's Applied AI rows name which are which. recipe_margin M2 (the fixed-cost floor, W=0.5) gains two reds in the industrial band, 8 to 10: silicon_ai (-0.12) and clean_water_ai (-0.44). Their base methods already sit at the floor (silicon -0.00, clean_water -0.20); the +0.1 worker draw and the intelligence input push the AI method under. Not tuned: the call is whether the Applied AI uplift (x1.3 output) should be larger for thin-margin goods, or whether these two stay red like their bases.
+
+**Why it matters.** In-band calibration and tagging; the margins all clear the anchor.
+
+- A) Keep
+- B) Price intelligence at k = 1 (20) as a basic-family good
+
+> **Recommendation:** A.
 
 ---
 

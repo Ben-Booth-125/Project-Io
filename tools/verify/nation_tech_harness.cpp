@@ -874,6 +874,18 @@ void rows_r3()
 // ES — BL-1612 the Early Space tree is researchable (ERAS.md § Far-space technology)
 // ---------------------------------------------------------------------------
 
+/// The index of Early Space branch @p key in io::es::branches, or -1 (FAIL). Looked up by
+/// key, so a branch the store adds (BL-1892: Orbital Assembly) shifts no assertion.
+int es_branch(const char* key)
+{
+    for (int b = 0; b < io::es::branch_count; ++b)
+        if (std::string_view(io::es::branches[static_cast<std::size_t>(b)].key) == key)
+            return b;
+    std::printf("  FAIL  unknown Early Space branch %s (store changed?)\n", key);
+    ++g_failures;
+    return -1;
+}
+
 int es_node(const char* id)
 {
     const int n = io::es::find_node(id);
@@ -970,7 +982,7 @@ void rows_es()
         stage_ground(g, true, 5.0f);
         const bool gate = nation_meets_space_gate(g.w, g.nation, rp);
         const std::uint64_t h = g.w.state_hash(0);
-        const bool unkeyed = !early_space_branch_keyed(g.w, g.nation, 0)
+        const bool unkeyed = !early_space_branch_keyed(g.w, g.nation, es_branch("PR-IP"))
                           && enqueue_early_space_node(g.w, g.nation, root, rp) == enqueue_result::refused_locked
                           && g.w.state_hash(0) == h && !early_space_node_available(g.w, g.nation, root, rp);
         check(gate && unkeyed, "ES3 gate met, branch not keyed: refused, nothing mutated");
@@ -979,8 +991,9 @@ void rows_es()
         // Convoys (NE-IC); Space Force (ST-SF), keyed through Proven Readiness's
         // major, stays locked.
         g.w.nation_tech[g.nation].held.set(static_cast<std::size_t>(major));
-        check(early_space_branch_keyed(g.w, g.nation, 0) && early_space_branch_keyed(g.w, g.nation, 1)
-                  && !early_space_branch_keyed(g.w, g.nation, 2)
+        check(early_space_branch_keyed(g.w, g.nation, es_branch("PR-IP"))
+                  && early_space_branch_keyed(g.w, g.nation, es_branch("NE-IC"))
+                  && !early_space_branch_keyed(g.w, g.nation, es_branch("ST-SF"))
                   && enqueue_early_space_node(g.w, g.nation, es_node("ES-ST-SF-T1"), rp) == enqueue_result::refused_locked,
               "ES3b the stand-in keys a branch by its own quest's major only (Rocketry is NE-IC's); ST-SF stays locked");
     }
@@ -1562,7 +1575,7 @@ void rows_t2(const recipe_registry& reg)
         check(!nation_has_mechanic(f.w, f.nation, "no_such_mechanic"),
               "SK3 nation_has_mechanic: a key no node carries is closed (unlike nation_mechanic)");
         // Each Early Space branch is keyed by the Digitisation quest naming it.
-        bool keyed = io::es::branch_count == 3;
+        bool keyed = io::es::branch_count == 4; // BL-1892 adds Orbital Assembly
         for (int b = 0; b < io::es::branch_count; ++b)
         {
             const int q = early_space_branch_key_node(b);

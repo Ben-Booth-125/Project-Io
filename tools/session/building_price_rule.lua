@@ -35,6 +35,7 @@ local family = {
   guided_weapons = "heavy", drones = "heavy", airframes = "heavy", ship_hulls = "heavy",
   spacecraft_components = "heavy",
   batteries = "adv", solar_panels = "adv", -- BL-1891 (Ben, 2026-12-12): the era goods
+  intelligence = "adv", -- BL-1892: the Data Centre, priced as the Computer Works it draws on
 }
 local band = { basic = { 400, 600, 60 }, adv = { 800, 1200, 60 }, heavy = { 1500, 2500, 72 } }
 

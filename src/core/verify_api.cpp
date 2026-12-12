@@ -265,6 +265,7 @@ constexpr const char* k_resource_slugs[] = {
     "ship_hulls",              // 55 (BL-1527)
     "batteries",               // 56 (BL-1891)
     "solar_panels",            // 57 (BL-1891)
+    "intelligence",            // 58 (BL-1892)
 };
 static_assert(std::size(k_resource_slugs) == static_cast<std::size_t>(resource_type::count),
               "resource_type grew - append its slug to k_resource_slugs (and keep the order)");
