@@ -1,4 +1,5 @@
 #include "profile_panel.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px, px_const
 #include "foldout_column.hpp"
 #include "chrome_frame.hpp" // BL-1781
@@ -47,10 +48,10 @@ void draw_profile_panel(const world& w)
     // rule beside the name. A world with nobody seated (spectate) falls back to the
     // placeholder.
     const char*     nation_name = "Unseated";
-    const entity_id nation      = player_nation(w);
+    const entity_id nation      = viewing_nation(w);
     const ImU32     nation_col  = nation != null_entity
                                       ? palette::nation_colour(nation)
-                                      : palette::corp_identity_colour(w.player_entity, w.player_entity);
+                                      : palette::corp_identity_colour(viewing_seat(w), viewing_seat(w));
     if (const auto nat_it = w.nations.find(nation); nat_it != w.nations.end())
     {
         if (!nat_it->second.name.empty())

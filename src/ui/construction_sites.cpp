@@ -1,4 +1,5 @@
 #include "construction_sites.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px, px_const
 
 #include "construction_panel.hpp" // grid_explainer / construction_column_card - the shared per-column hover
@@ -407,7 +408,7 @@ void evaluate(world& w, const recipe_registry& reg, ui_state& ui)
     sf.cls.assign(static_cast<std::size_t>(sf.gw) * static_cast<std::size_t>(sf.gh), 0);
     sf.cell_net.assign(sf.cls.size(), std::numeric_limits<float>::quiet_NaN());
 
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     const float balance = purse_room_of(w, actor); // what construct_nation pays from
 
     const site_option& c = sf.choice;
@@ -1089,7 +1090,7 @@ void step_site_grid(world& w, const recipe_registry& reg, ui_state& ui, const st
     site_finder_state& sf = ui.site_finder;
     grid_pass& p = pass_state();
 
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     const float balance = purse_room_of(w, actor); // what construct_nation pays from
     grid_key key{ ui.active_body, make_lp_stamp(w), ui.max_logistics_reach, sf.scope_province, quote_epoch() };
     key.catchment = w.catchment_generation;
@@ -1365,7 +1366,7 @@ bool tile_in_view(const world& w, const ui_state& ui, entity_id tile)
     if (tit == w.tiles.end() || tit->second.body != ui.active_body)
         return false;
     const auto nit = w.tile_to_nation.find(tile);
-    if (nit == w.tile_to_nation.end() || nit->second != player_actor(w))
+    if (nit == w.tile_to_nation.end() || nit->second != viewing_seat(w))
         return false;
     const std::uint32_t scope = ui.site_finder.scope_province;
     return scope == 0 || w.provinces.province_of(tile) == scope;
@@ -1723,7 +1724,7 @@ const char* construction_fold_of(const recipe_registry& reg, building_type t, st
 std::vector<site_option> site_options(const world& w, const recipe_registry& reg)
 {
     std::vector<site_option> out;
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     // Extraction: one per extractable good, named as the door names it ("Farm" for
     // produce, which also covers the coastal Fishing Wharf; "Well" ground passes the
     // water option's placement through `can_place_in_world`).
@@ -2014,7 +2015,7 @@ void update_site_finder(world& w, const recipe_registry& reg, ui_state& ui)
         sf.live = false;
         return;
     }
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     const float balance = purse_room_of(w, actor); // what construct_nation pays from
     const eval_key key{ ui.active_body, make_door_stamp(w), sf.choice.type, sf.choice.target,
                         sf.choice.recipe, balance, ui.max_logistics_reach, sf.scope_province };
@@ -2032,7 +2033,7 @@ std::string site_press_refusal(const world& w, const recipe_registry& reg, const
     const site_option&       o  = sf.choice;
     if (sf.scope_province != 0 && w.provinces.province_of(tile) != sf.scope_province)
         return "That is outside the selected province. Clear the selection to search all your ground.";
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     const float balance = purse_room_of(w, actor); // what construct_nation pays from
     const recipe* rc = (o.type == building_type::processing_facility) ? reg.get_recipe(o.recipe) : nullptr;
     const site_gate_result sg = gate_site(w, reg, o, rc, reg.placement_gate_for(o.type, o.recipe), tile,
@@ -2582,7 +2583,7 @@ tile_build_cache& tile_builds()
 const tile_build_list& tile_build_rows(world& w, const recipe_registry& reg, const ui_state& ui, entity_id tile)
 {
     tile_build_cache& tc = tile_builds();
-    const entity_id actor   = player_actor(w);
+    const entity_id actor   = viewing_seat(w);
     const float     balance = purse_room_of(w, actor); // what construct_nation pays from
     const door_stamp now    = make_door_stamp(w);
     const std::vector<site_option> opts = site_options(w, reg);

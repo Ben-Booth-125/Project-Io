@@ -1,4 +1,5 @@
 #include "market_ledger.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px
 
 #include "foldout_column.hpp" // shell fold-out column host (BL-122)
@@ -385,7 +386,7 @@ bool player_operates_on_body(const world& w, entity_id body)
 {
     // BL-1406: the player's buildings are its NATION's once folded (`assets_of`
     // reads a corporation's `assets` or a nation's `state_assets`).
-    const std::vector<entity_id>* mine = assets_of(w, player_actor(w));
+    const std::vector<entity_id>* mine = assets_of(w, viewing_seat(w));
     if (mine == nullptr)
         return false;
     for (const entity_id bid : *mine)
@@ -415,13 +416,13 @@ float trade_capacity(const recipe_registry& reg, std::size_t r)
 std::vector<trade_row_record> collect_trades(const world& w, const recipe_registry& reg,
                                              entity_id mid, bool mine_only)
 {
-    const entity_id player = player_actor(w); // BL-1406: trades re-owned to the nation
+    const entity_id player = viewing_seat(w); // BL-1406: trades re-owned to the nation
     std::vector<trade_row_record> out;
     for (const standing_trade& t : w.trades)
     {
         if (t.from_market != mid && t.to_market != mid)
             continue;
-        if (mine_only && t.owner != player && t.owner != w.player_entity)
+        if (mine_only && t.owner != player && t.owner != viewing_seat(w))
             continue;
         trade_row_record r;
         r.trade_id    = t.id;
@@ -435,7 +436,7 @@ std::vector<trade_row_record> collect_trades(const world& w, const recipe_regist
         r.to_name     = market_city_name(w, t.to_market);
         r.points      = t.points;
         r.units       = t.points * trade_capacity(reg, static_cast<std::size_t>(t.resource));
-        r.mine        = (t.owner == player || t.owner == w.player_entity);
+        r.mine        = (t.owner == player || t.owner == viewing_seat(w));
         out.push_back(std::move(r));
     }
     return out;
@@ -456,7 +457,7 @@ std::vector<trade_row_record> collect_trades(const world& w, const recipe_regist
 /// route is the one thing this cannot show.
 std::vector<trade_row_record> collect_automatic_trades(const world& w, entity_id mid)
 {
-    const entity_id player = player_actor(w);
+    const entity_id player = viewing_seat(w);
     using route_key = std::tuple<entity_id, entity_id, entity_id, resource_type>;
     std::map<route_key, trade_row_record> routes; // ordered: the tie-break below
     for (const convoy_component& c : w.convoys)
@@ -482,7 +483,7 @@ std::vector<trade_row_record> collect_automatic_trades(const world& w, entity_id
             r.from_name   = market_city_name(w, c.source_market);
             r.to_market   = c.dest_market;
             r.to_name     = market_city_name(w, c.dest_market);
-            r.mine        = (c.corp == player || c.corp == w.player_entity);
+            r.mine        = (c.corp == player || c.corp == viewing_seat(w));
         }
         r.units += c.cargo_qty;
         ++r.convoys;
@@ -506,7 +507,7 @@ trade_points_record collect_trade_points(const world& w)
     p.drawn = true;
     // BL-1406: the player's points are its ACTOR's — its nation's once folded —
     // read through the owner-generic accessors trade.hpp keeps for either owner.
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     if (assets_of(w, actor) == nullptr)
         return p;
     p.made         = trade_points_of(w, actor);
@@ -514,7 +515,7 @@ trade_points_record collect_trade_points(const world& w)
     p.reserve_used = std::min(p.reserve, p.made);
     p.auto_points  = std::max(0.0f, p.made - p.reserve_used);
     for (const standing_trade& t : w.trades)
-        if (t.owner == actor || t.owner == w.player_entity)
+        if (t.owner == actor || t.owner == viewing_seat(w))
         {
             p.manual_asked += t.points;
             ++p.manual_count;
@@ -554,7 +555,7 @@ std::vector<potential_trade_record> derive_potential_trades(
 {
     std::vector<potential_trade_record> out;
 
-    const entity_id corp = player_actor(w); // BL-1406: the routes the NATION would rank
+    const entity_id corp = viewing_seat(w); // BL-1406: the routes the NATION would rank
     if (assets_of(w, corp) == nullptr)
         return out;
     if (w.markets.find(here_mid) == w.markets.end())
@@ -1226,7 +1227,7 @@ void draw_history_table(const std::vector<exchange_row_record>& rows)
 void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
                      entity_id body, entity_id mid)
 {
-    const entity_id corp = w.player_entity;
+    const entity_id corp = viewing_seat(w);
     g_trades_market = mid;
 
     // The trade-points line and reads 1 and 2 are cheap filters and refresh every
@@ -1249,7 +1250,7 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
     // shut a lane outright (a Launchpad gates a space leg; a Port a sea one), and
     // both are presses — they land between econ ticks, so a key of tick alone would
     // leave the derivation stale for the rest of the quarter.
-    const std::vector<entity_id>* owned = assets_of(w, player_actor(w)); // BL-1406
+    const std::vector<entity_id>* owned = assets_of(w, viewing_seat(w)); // BL-1406
     const std::size_t assets = (owned != nullptr) ? owned->size() : 0;
 
     // THE GATE ON TAKING A READ 3 ROW, read every frame rather than with the cache:
@@ -1257,7 +1258,7 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
     // changes whether this market can source anything. Null report: each building at
     // its own assignment, the same structural read the scorer takes.
     {
-        g_potential_market_points = market_trade_points(w, reg, nullptr, player_actor(w));
+        g_potential_market_points = market_trade_points(w, reg, nullptr, viewing_seat(w));
         const auto it = g_potential_market_points.find(mid);
         g_potential_points = (it != g_potential_market_points.end()) ? it->second : 0.0f;
     }
@@ -1615,7 +1616,7 @@ void draw_close_market_row(const world& w, ui_state& s, entity_id mid)
     const auto mit = w.markets.find(mid);
     if (mit == w.markets.end())
         return;
-    const entity_id nation = w.player_entity; // BL-1407: the seat IS the nation
+    const entity_id nation = viewing_seat(w); // BL-1407: the seat IS the nation
     const entity_id centre = mit->second.centre_tile;
     const auto      held   = w.tile_to_nation.find(centre);
     const bool      ours   = w.tile_legal_owner(centre) == nation
@@ -1705,7 +1706,7 @@ void draw_close_market_row(const world& w, ui_state& s, entity_id mid)
     if (ImGui::Button("Confirm"))
     {
         corp_command cmd;
-        cmd.corp    = w.player_entity; // re-pointed to the nation by app::player_command
+        cmd.corp    = viewing_seat(w); // re-pointed to the nation by app::player_command
         cmd.verb    = corp_verb::close_market;
         cmd.subject = mid;
         s.pending_order_commands.push_back(cmd);

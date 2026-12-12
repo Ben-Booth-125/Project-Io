@@ -1991,15 +1991,16 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
     std::map<std::tuple<entity_id, std::size_t, std::uint8_t, bool>, exchange_acc> exchange_rows;
     // BL-1402: the player's NATION's own exchanges (its buildings' sales and
     // purchases, NATIONS.md § What a nation owns) are the player's too.
-    const entity_id my_nation = player_nation(w);
-    auto record_exchange = [&w, &exchange_rows, my_nation](entity_id market, std::size_t r, float qty, float price,
+    // BL-1874: "mine" is any seat's (the ring is world state, so it cannot be
+    // the viewing client's); one seat reads exactly as before.
+    auto record_exchange = [&w, &exchange_rows](entity_id market, std::size_t r, float qty, float price,
                                                 entity_id seller, entity_id buyer) {
         if (qty <= 0.0f)
             return;
         const std::uint8_t side = (buyer == null_entity) ? 0 : 1; // 0: sold TO the market
         const entity_id    corp = (side == 0) ? seller : buyer;
         const bool         mine = corp != null_entity
-                               && (corp == w.player_entity || corp == my_nation);
+                               && is_seated(w, corp);
         exchange_acc& a = exchange_rows[std::make_tuple(market, r, side, mine)];
         a.qty   += qty;
         a.value += qty * price;

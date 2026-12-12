@@ -1422,6 +1422,8 @@ sea_day_tick run_sea_day(world& w, const recipe_registry& reg, int day_tick)
     sea_day_tick out;
     w.ships_found_by_player.clear(); // BL-1534: the map reads today's, written below
     w.sea_sightings.clear();         // BL-1533: so do the sides' own sightings
+    // BL-1874: the FIRST seat's sightings (world state every client holds alike);
+    // one store per seat is owed to multiplayer.
     const entity_id map_viewer = player_nation(w);
     if (w.ships.empty())
     {

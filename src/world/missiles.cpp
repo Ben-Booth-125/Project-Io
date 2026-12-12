@@ -671,7 +671,7 @@ float nuclear_alarm_sum(const world& w, const sentiment_params& sp, entity_id fi
 void score_nation_missiles(world& w, const recipe_registry& reg, entity_id nation, int tick)
 {
     // Never the player's nation: no launcher or stock of another nation, the player's included.
-    if (nation == null_entity || nation == player_nation(w) || !is_live_nation(w, nation))
+    if (nation == null_entity || is_seated(w, nation) || !is_live_nation(w, nation)) // BL-1874: any seat
         return;
     if (!corp_is_mobilised(w, nation))
         return;

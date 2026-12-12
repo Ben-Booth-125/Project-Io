@@ -316,6 +316,8 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
 
     // BL-1222 (trade-flow lens): the PLAYER's shipments this pass. WRITE-ONLY.
     trade_flow_pass tf;
+    // BL-1874: the FIRST seat's window. World state every client holds alike, so it
+    // cannot be the viewing client's; a window per seat is owed to multiplayer.
     tf.corp = w.player_entity;
 
     if (!points.empty())

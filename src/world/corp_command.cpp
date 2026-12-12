@@ -449,7 +449,7 @@ corp_command_result apply_state_command(world& w, const recipe_registry& reg,
     // The SEAT: the player acting as its own nation. Every seat-only verb (rail,
     // the tax tier) and every seat refusal (BL-1322, the workforce lock) keys on
     // this.
-    const bool seat = nation == player_nation(w);
+    const bool seat = is_seated(w, nation); // BL-1874: any seat
 
     // BL-1255 (LOGISTICS.md § 4c): the railway verbs — a station, a tile of track —
     // are the PLAYER NATION's (Ben, 2026-10-13: "the player builds stations and lays
@@ -960,7 +960,7 @@ corp_command_result unit_design_check(const world& w, entity_id nation, uint32_t
                                       uint16_t slot, uint16_t item)
 {
     // The seat's alone: no grant lets a rival design (AI_OPPONENT.md § 11).
-    if (w.nations.find(nation) == w.nations.end() || nation != player_nation(w))
+    if (w.nations.find(nation) == w.nations.end() || !is_seated(w, nation)) // BL-1874: any seat
         return corp_command_result::rejected_not_owner;
     if (cls >= static_cast<uint32_t>(land_class_count))
         return corp_command_result::rejected_invalid;
@@ -1158,9 +1158,31 @@ corp_command_result march_check(world& w, entity_id actor, entity_id unit, entit
     return corp_command_result::applied;
 }
 
+namespace {
+corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg,
+                                            const corp_command& cmd, entity_id* out_building);
+} // namespace
+
+corp_command_watch& corp_command_watch_sink()
+{
+    static corp_command_watch watch;
+    return watch;
+}
+
 corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
                                        const corp_command& cmd,
                                        entity_id* out_building)
+{
+    // BL-1874: the verification watcher sees the answer; it never changes it.
+    const corp_command_result r = apply_corp_command_body(w, reg, cmd, out_building);
+    if (const corp_command_watch& watch = corp_command_watch_sink(); watch.fn != nullptr)
+        watch.fn(watch.ctx, cmd, r);
+    return r;
+}
+
+namespace {
+corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg,
+                                            const corp_command& cmd, entity_id* out_building)
 {
     if (out_building)
         *out_building = null_entity;
@@ -1168,10 +1190,9 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
     // BL-1540: the census's gate, with nothing pressing: did anything order a player's unit? Else null.
     if (rival_march_tally* const census = rival_march_tally_sink(); census != nullptr)
     {
-        const entity_id seat = player_nation(w);
-        const auto subject = w.units.find(cmd.subject);
-        if (seat != null_entity && ((subject != w.units.end() && subject->second.owner == seat)
-                                    || (cmd.verb == corp_verb::set_front_order && cmd.corp == seat)))
+        const auto subject = w.units.find(cmd.subject); // BL-1874: any seat's unit or front
+        if ((subject != w.units.end() && w.nations.count(subject->second.owner) != 0 && is_seated(w, subject->second.owner))
+            || (cmd.verb == corp_verb::set_front_order && w.nations.count(cmd.corp) != 0 && is_seated(w, cmd.corp)))
             ++census->player_verbs;
     }
 
@@ -2169,6 +2190,9 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
             // provisionally named is legitimate and re-points in place.
             if (!is_major_nation(w, cmd.corp))
                 return corp_command_result::rejected_invalid;
+            // BL-1874: a nation another human holds is never re-pointed onto.
+            if (std::find(w.extra_seats.begin(), w.extra_seats.end(), cmd.corp) != w.extra_seats.end())
+                return corp_command_result::rejected_state;
             const entity_id previous = w.player_entity;
             w.player_entity          = cmd.corp;
             // BL-1206: the clean slate of construction, the same rule as the
@@ -2197,7 +2221,7 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
             // player's nation) — the same seat, named as its nation. An AI
             // nation acting as itself is refused exactly as a rival corp is.
             // BL-1407: the actor is a nation; only the player's.
-            if (cmd.corp != player_nation(w))
+            if (w.nations.count(cmd.corp) == 0 || !is_seated(w, cmd.corp)) // BL-1874: any seat
                 return corp_command_result::rejected_state;
             const entity_id nation = cmd.corp;
             if (w.nations.find(nation) == w.nations.end())
@@ -2264,3 +2288,4 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
     }
     return corp_command_result::rejected_invalid;
 }
+} // namespace (apply_corp_command_body, BL-1874)

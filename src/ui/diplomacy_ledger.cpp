@@ -1,4 +1,5 @@
 #include "diplomacy_ledger.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "conduct_words.hpp"  // conduct_words — the factor kinds, read aloud
 #include "ui_scale.hpp" // BL-1495: px
 
@@ -51,7 +52,7 @@ const char* name_of(const world& w, entity_id n)
 /// else the actor `player_actor` resolves.
 entity_id me_of(const world& w)
 {
-    return w.nations.count(w.player_entity) != 0 ? w.player_entity : player_actor(w);
+    return w.nations.count(viewing_seat(w)) != 0 ? viewing_seat(w) : viewing_seat(w);
 }
 
 /// The nation whose ground market @p market's centre stands on (the trade
@@ -486,7 +487,7 @@ bool press(diplomacy_ledger_state& d, const char* label, const char* kind, entit
 corp_command command_for(const world& w, corp_verb verb, entity_id other)
 {
     corp_command c;
-    c.corp         = w.player_entity;
+    c.corp         = viewing_seat(w);
     c.verb         = verb;
     c.counterparty = other;
     c.air_provinces = no_air_provinces();

@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "audio/ui_cues.hpp" // SOUND.md: refused presses
 
 #include "png_writer.hpp"
@@ -598,7 +599,7 @@ int app::run(autostart_mode autostart)
             if (!m_agent_seam.listening())
             {
                 std::string err;
-                if (m_agent_seam.listen(m_agent_port, m_world.player_entity,
+                if (m_agent_seam.listen(m_agent_port, viewing_seat(m_world),
                                         /*as_any=*/false, &err))
                 {
                     std::printf("[agent-seam] listening on 127.0.0.1:%u\n",
@@ -613,7 +614,7 @@ int app::run(autostart_mode autostart)
             }
             if (m_agent_seam.listening())
             {
-                m_agent_seam.set_actor(m_world.player_entity);
+                m_agent_seam.set_actor(viewing_seat(m_world));
                 const agent_seam::pump_events ev =
                     m_agent_seam.pump(m_world, m_registry,
                                       static_cast<int>(m_last_econ_tick));
@@ -1272,7 +1273,7 @@ void app::poll_worldgen()
         m_seat_draw_seed = 0;
         std::printf("[seat] spectating: the world opens with nobody seated (player_entity %lld "
                     "kept as the viewpoint anchor only)\n",
-                    static_cast<long long>(m_world.player_entity));
+                    static_cast<long long>(viewing_seat(m_world)));
         std::fflush(stdout);
         frame_launch_view();
         finish_new_game();
@@ -1307,7 +1308,7 @@ void app::poll_worldgen()
             r = take_seat_pick(late);
         }
         m_seat_drawn_because = nullptr;
-        if (m_seat_preview && m_seat_preview->nation == m_world.player_entity)
+        if (m_seat_preview && m_seat_preview->nation == viewing_seat(m_world))
             m_seat_preview = ui::settle_seat_preview(*m_seat_preview, m_world, m_registry,
                                                      m_last_econ_report);
         else
@@ -1804,7 +1805,7 @@ void app::frame_launch_view()
     // (deliberate navigation) cancels it via planetary_center_pending.
     {
         // BL-1407: the player IS its nation; its holdings are the nation's own.
-        const auto pit = m_world.nations.find(player_nation(m_world));
+        const auto pit = m_world.nations.find(viewing_nation(m_world));
         if (pit != m_world.nations.end())
         {
             long long sum_col = 0, sum_row = 0;
@@ -1841,7 +1842,7 @@ void app::frame_launch_view()
     {
         // BL-1407: the seat is a nation, so its capital tile stands where the
         // retired HQ did.
-        if (const auto pit = m_world.nations.find(player_nation(m_world)); pit != m_world.nations.end())
+        if (const auto pit = m_world.nations.find(viewing_nation(m_world)); pit != m_world.nations.end())
         {
             const auto tit = m_world.tiles.find(pit->second.capital_tile);
             if (tit != m_world.tiles.end() && tit->second.body == m_launch_body)
@@ -1956,7 +1957,7 @@ corp_command_result app::player_command(const corp_command& in, entity_id* out_b
     // building, unit, convoy and trade under (disband, withdraw and hold-convoy
     // included). A command that already names the nation is left as it was.
     corp_command cmd = in;
-    if (cmd.corp == m_world.player_entity && player_nation(m_world) != null_entity)
+    if (cmd.corp == viewing_seat(m_world) && viewing_nation(m_world) != null_entity)
         cmd.as_nation = cmd.corp;
     const corp_command_result r = apply_corp_command(m_world, m_registry, cmd, out_building);
     m_play_log.command(m_world, cmd, r, m_sim_loop.day_tick(), "player");
@@ -1968,7 +1969,7 @@ void app::open_play_log(const std::string& loaded_from)
 {
     // A seated session only: --verify never allows it, and a spectated session
     // has nobody whose play there is to compare (AI_OPPONENT.md § 10i).
-    if (!m_play_log_allowed || m_ui.spectating || player_nation(m_world) == null_entity)
+    if (!m_play_log_allowed || m_ui.spectating || viewing_nation(m_world) == null_entity)
         return;
     m_play_log.open(m_world, m_last_econ_report, m_active_world_params.seed,
                     static_cast<int>(m_active_world_params.epoch_year), m_sim_loop.day_tick(),
@@ -2022,7 +2023,7 @@ void app::finish_seat(bool picked)
     m_balance_history.clear();
     m_income_history.clear();
     m_expenditure_history.clear();
-    if (const float* p = purse_of(m_world, player_actor(m_world)); p != nullptr)
+    if (const float* p = purse_of(m_world, viewing_seat(m_world)); p != nullptr)
         ui::push_capped(m_balance_history, *p);
 
     // Printed alongside the other start_new_game phase lines. AN UNMET FLOOR IS
@@ -2036,7 +2037,7 @@ void app::finish_seat(bool picked)
     // BL-1407: THE SEAT IS ONE MAJOR NATION, stated where it binds: counted, not
     // assumed. A world whose charter walk chartered no champion has no major to
     // seat, and that is said out loud here and never patched.
-    const bool seated_major = is_major_nation(m_world, m_world.player_entity);
+    const bool seated_major = is_major_nation(m_world, viewing_seat(m_world));
     // BL-1076: say HOW the seat was taken. A pick names its nation id so a log
     // reader can re-issue it (`--seat <id>`); a draw names why nobody was asked.
     // The ranking the draw walks, in its order, so a log reader (and
@@ -2240,7 +2241,7 @@ void app::finish_new_game()
         m_income_history.clear();
         m_expenditure_history.clear();
         // BL-1407: the player's money is its nation's treasury.
-        if (const float* p = purse_of(m_world, player_actor(m_world)); p != nullptr)
+        if (const float* p = purse_of(m_world, viewing_seat(m_world)); p != nullptr)
             ui::push_capped(m_balance_history, *p);
     }
 
@@ -3539,7 +3540,7 @@ void app::render()
         // THE BUILD QUEUE (Ben, 2026-11-25): a press on a tile whose site is still building
         // QUEUES the order rather than refusing it (construct_or_queue_nation).
         const construction_result r =
-            construct_or_queue_nation(m_world, m_registry, player_actor(m_world), m_ui.construction.pending_tile,
+            construct_or_queue_nation(m_world, m_registry, viewing_seat(m_world), m_ui.construction.pending_tile,
                                       m_ui.construction.pending_type, m_ui.construction.pending_target,
                                       m_ui.construction.pending_recipe, built);
         if (r != construction_result::placed && r != construction_result::queued)
@@ -3636,7 +3637,7 @@ void app::render()
     if (m_ui.construction.pending_road_tile != null_entity)
     {
         const construction_result r = place_road(
-            m_world, m_registry, player_actor(m_world), m_ui.construction.pending_road_tile, // BL-1402
+            m_world, m_registry, viewing_seat(m_world), m_ui.construction.pending_road_tile, // BL-1402
             m_ui.construction.pending_road_tier, m_ui.construction.pending_road_side);
         if (r != construction_result::placed) audio::note_ui("ui_refused"); // SOUND.md § 3
         m_play_log.direct(m_world, "place_road", construction_result_name(r), m_sim_loop.day_tick(),
@@ -3686,7 +3687,7 @@ void app::render()
                 || !(mit->second.inventory[static_cast<std::size_t>(resource_type::steel)] >= steel));
         corp_command cmd;
         cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::lay_track;
         cmd.tile      = t;
         cmd.as_nation = ui::rail_player_nation(m_world);
@@ -3705,7 +3706,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::build;
         cmd.type      = building_type::railway_station;
         cmd.tile      = m_ui.construction.pending_station_tile;
@@ -3727,7 +3728,7 @@ void app::render()
     if (m_ui.military.pending_obsolete_row >= 0)
     {
         corp_command cmd;
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::set_unit_obsolete;
         cmd.unit_type = static_cast<std::uint16_t>(m_ui.military.pending_obsolete_row);
         cmd.order     = m_ui.military.pending_obsolete_value ? 1u : 0u;
@@ -3741,7 +3742,7 @@ void app::render()
     if (m_ui.construction.pending_hire_tile != null_entity)
     {
         corp_command cmd;
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::hire_unit;
         cmd.tile      = m_ui.construction.pending_hire_tile;
         cmd.unit_type = m_ui.construction.pending_hire_unit_type;
@@ -3765,7 +3766,7 @@ void app::render()
                 // BL-1463 (MILITARY.md § Recruits): the land pool cannot fill its men.
                 m_ui.construction.last_message =
                     recruit_shortfall_text(hire_unit_recruits(cmd.unit_type),
-                                           recruit_pool(m_world, player_actor(m_world), recruit_theatre::land)) + ".";
+                                           recruit_pool(m_world, viewing_seat(m_world), recruit_theatre::land)) + ".";
                 m_ui.military.raise_refused = true; break;
             default:
                 m_ui.construction.last_message = "Hiring failed.";
@@ -3780,7 +3781,7 @@ void app::render()
     if (m_ui.construction.pending_demolish != null_entity)
     {
         const entity_id doomed = m_ui.construction.pending_demolish;
-        const bool      razed  = demolish_building(m_world, player_actor(m_world), doomed); // BL-1402
+        const bool      razed  = demolish_building(m_world, viewing_seat(m_world), doomed); // BL-1402
         if (!razed) audio::note_ui("ui_refused"); // SOUND.md § 3
         m_play_log.direct(m_world, "demolish", razed ? "applied" : "refused", m_sim_loop.day_tick(),
                           null_entity, doomed, -1, -1, 0);
@@ -3802,7 +3803,7 @@ void app::render()
     if (m_ui.construction.pending_reduce_tile != null_entity)
     {
         const tile_reduce_result rr =
-            reduce_on_tile(m_world, m_registry, player_actor(m_world), m_ui.construction.pending_reduce_tile,
+            reduce_on_tile(m_world, m_registry, viewing_seat(m_world), m_ui.construction.pending_reduce_tile,
                            m_ui.construction.pending_reduce_type, m_ui.construction.pending_reduce_target,
                            m_ui.construction.pending_reduce_recipe);
         if (rr == tile_reduce_result::none) audio::note_ui("ui_refused"); // SOUND.md § 3
@@ -3854,7 +3855,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick     = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp     = m_world.player_entity;
+        cmd.corp     = viewing_seat(m_world);
         cmd.verb     = corp_verb::march_unit;
         cmd.subject  = m_ui.pending_march_unit;
         cmd.tile     = m_ui.pending_march_dest_tile; // BL-1443: every march goes to a tile
@@ -3869,7 +3870,7 @@ void app::render()
             {
                 corp_command un;
                 un.tick    = cmd.tick;
-                un.corp    = m_world.player_entity;
+                un.corp    = viewing_seat(m_world);
                 un.verb    = corp_verb::assign_front;
                 un.subject = cmd.subject;
                 un.tile    = null_entity; // unassign: the hand order wins
@@ -3929,7 +3930,7 @@ void app::render()
             for (const entity_id unit : m_ui.pending_unit_order_units)
             {
                 const corp_command_result cr =
-                    march_check(m_world, m_world.player_entity, unit, m_ui.pending_unit_order_tile,
+                    march_check(m_world, viewing_seat(m_world), unit, m_ui.pending_unit_order_tile,
                                 m_ui.pending_unit_order_declare, nullptr, &m_registry.military());
                 any    = any || cr == corp_command_result::applied;
                 walled = walled || cr == corp_command_result::rejected_terrain;
@@ -3956,13 +3957,13 @@ void app::render()
             // joiners (`war_of_member`). Only the leaders' own unanswered war is answered;
             // any other war already across makes them enemies, so the attack needs no
             // declaration and none is sent (a second one would be refused).
-            const war_record* existing = war_of_member(m_world, m_world.player_entity, target);
-            const bool answering = existing != nullptr && existing->defender == m_world.player_entity
+            const war_record* existing = war_of_member(m_world, viewing_seat(m_world), target);
+            const bool answering = existing != nullptr && existing->defender == viewing_seat(m_world)
                                 && existing->declarer == target && !existing->answered;
             const bool already_across = existing != nullptr && !answering;
             corp_command cmd;
             cmd.tick         = tick;
-            cmd.corp         = m_world.player_entity;
+            cmd.corp         = viewing_seat(m_world);
             cmd.verb         = answering ? corp_verb::answer_war : corp_verb::declare_war;
             cmd.counterparty = target;
             cmd.air_provinces = no_air_provinces();
@@ -3980,7 +3981,7 @@ void app::render()
                 : player_command(cmd);
             // Already hostile (the declare raced another): the attack still stands.
             go = r == corp_command_result::applied || already_across
-              || is_hostile(m_world, m_world.player_entity, target);
+              || is_hostile(m_world, viewing_seat(m_world), target);
             if (r == corp_command_result::applied)
             {
                 const char* nm = actor_name(m_world, target);
@@ -3999,7 +4000,7 @@ void app::render()
             {
                 corp_command cmd;
                 cmd.tick     = tick;
-                cmd.corp     = m_world.player_entity;
+                cmd.corp     = viewing_seat(m_world);
                 cmd.verb     = corp_verb::march_unit;
                 cmd.subject  = unit;
                 cmd.tile     = m_ui.pending_unit_order_tile;
@@ -4017,7 +4018,7 @@ void app::render()
                 {
                     corp_command un;
                     un.tick    = tick;
-                    un.corp    = m_world.player_entity;
+                    un.corp    = viewing_seat(m_world);
                     un.verb    = corp_verb::assign_front;
                     un.subject = unit;
                     un.tile    = null_entity; // unassign: the hand order wins
@@ -4058,7 +4059,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick    = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp    = m_world.player_entity;
+        cmd.corp    = viewing_seat(m_world);
         cmd.verb    = corp_verb::halt_unit;
         cmd.subject = m_ui.pending_halt_unit;
         const auto r = player_command(cmd);
@@ -4072,7 +4073,7 @@ void app::render()
         const entity_id doomed = m_ui.pending_disband_unit;
         corp_command    cmd;
         cmd.tick    = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp    = m_world.player_entity;
+        cmd.corp    = viewing_seat(m_world);
         cmd.verb    = corp_verb::disband_unit;
         cmd.subject = doomed;
         const auto r = player_command(cmd);
@@ -4104,7 +4105,7 @@ void app::render()
         {
             corp_command cmd;
             cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-            cmd.corp      = m_world.player_entity;
+            cmd.corp      = viewing_seat(m_world);
             cmd.verb      = p.air ? corp_verb::set_air_design // BL-1450
                           : p.sea ? corp_verb::set_ship_design // BL-1534
                                   : corp_verb::set_unit_design;
@@ -4144,7 +4145,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::hire_ship;
         cmd.tile      = m_ui.military.pending_ship_tile;
         cmd.unit_type = m_ui.military.pending_ship_row;
@@ -4161,7 +4162,7 @@ void app::render()
             case corp_command_result::rejected_no_recruits:
                 m_ui.military.sea_message =
                     recruit_shortfall_text(ship_crew(m_registry, cmd.unit_type),
-                                           recruit_pool(m_world, player_actor(m_world), recruit_theatre::sea)) + ".";
+                                           recruit_pool(m_world, viewing_seat(m_world), recruit_theatre::sea)) + ".";
                 break;
             default:
                 m_ui.military.sea_message = "Raising the ship failed."; break;
@@ -4198,7 +4199,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::hire_wing;
         cmd.tile      = m_ui.military.pending_wing_tile;
         cmd.unit_type = m_ui.military.pending_wing_row;
@@ -4217,7 +4218,7 @@ void app::render()
                 // BL-1463 (MILITARY.md § Recruits): the air pool cannot fill its crew.
                 m_ui.military.air_message =
                     recruit_shortfall_text(wing_crew(m_registry, cmd.unit_type),
-                                           recruit_pool(m_world, player_actor(m_world), recruit_theatre::air)) + ".";
+                                           recruit_pool(m_world, viewing_seat(m_world), recruit_theatre::air)) + ".";
                 break;
             default:
                 m_ui.military.air_message = "Raising the wing failed."; break;
@@ -4230,7 +4231,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick    = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp    = m_world.player_entity;
+        cmd.corp    = viewing_seat(m_world);
         cmd.verb    = corp_verb::assign_air_mission;
         cmd.subject = m_ui.wing.pending_wing;
         cmd.order   = m_ui.wing.pending_mission;
@@ -4264,7 +4265,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::refit_unit;
         cmd.subject   = m_ui.pending_refit_unit;
         cmd.unit_type = m_ui.pending_refit_type;
@@ -4290,7 +4291,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick  = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp  = m_world.player_entity;
+        cmd.corp  = viewing_seat(m_world);
         cmd.verb  = corp_verb::set_front_order;
         cmd.tile  = m_ui.pending_front_order_tile;
         cmd.order = m_ui.pending_front_order_value;
@@ -4321,7 +4322,7 @@ void app::render()
         {
             corp_command cmd;
             cmd.tick     = static_cast<int>(m_sim_loop.day_tick());
-            cmd.corp     = m_world.player_entity;
+            cmd.corp     = viewing_seat(m_world);
             cmd.verb     = corp_verb::defend_province;
             cmd.subject  = unit;
             cmd.province = province;
@@ -4356,7 +4357,7 @@ void app::render()
         {
             corp_command cmd;
             cmd.tick         = static_cast<int>(m_sim_loop.day_tick());
-            cmd.corp         = m_world.player_entity;
+            cmd.corp         = viewing_seat(m_world);
             cmd.verb         = corp_verb::set_army_group;
             cmd.subject      = unit;
             cmd.counterparty = into;
@@ -4397,7 +4398,7 @@ void app::render()
         {
             corp_command cmd;
             cmd.tick    = static_cast<int>(m_sim_loop.day_tick());
-            cmd.corp    = m_world.player_entity;
+            cmd.corp    = viewing_seat(m_world);
             cmd.verb    = corp_verb::assign_front;
             cmd.subject = unit;
             cmd.tile    = tile;

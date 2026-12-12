@@ -1,4 +1,5 @@
 #include "body_surface_canvas.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "stat_grid.hpp" // unit_seen_by_player: a sighted rival's counter bars
 #include "battle_viewer.hpp" // BL-1750: toggle_battle_viewer - the battle mark's press
 #include "ui_scale.hpp" // BL-1495: px, px_const
@@ -2108,7 +2109,7 @@ unit_order_target resolve_unit_order(const world& w, const std::vector<entity_id
     if (t.nation == null_entity)
         t.kind = 1;
     else
-        t.kind = is_hostile(w, player_actor(w), t.nation) ? 2 : 3;
+        t.kind = is_hostile(w, viewing_seat(w), t.nation) ? 2 : 3;
     return t;
 }
 
@@ -2163,7 +2164,7 @@ void update_body_throughput(world& w, ui_state& state, const recipe_registry& re
 
     // THE PLAYER'S OWN NATION (BL-1353, Ben 2026-10-16: "player facing"). With none the
     // lens has nobody to be player-facing for and draws no field at all.
-    const entity_id pn = player_nation(w); // BL-1407: the player IS its nation
+    const entity_id pn = viewing_nation(w); // BL-1407: the player IS its nation
     const auto bit = w.bodies.find(state.active_body);
     if (pn == null_entity || bit == w.bodies.end())
         return;
@@ -2428,7 +2429,7 @@ void update_body_vision(world& w, ui_state& state, double now_days)
     entity_id centre         = null_entity;
     entity_id centre_building = null_entity;
     // BL-1406: the player's buildings are its nation's once folded (`assets_of`).
-    if (const std::vector<entity_id>* mine = assets_of(w, player_actor(w)); mine != nullptr)
+    if (const std::vector<entity_id>* mine = assets_of(w, viewing_seat(w)); mine != nullptr)
     {
         for (const entity_id bid : *mine)
         {
@@ -2455,7 +2456,7 @@ void update_body_vision(world& w, ui_state& state, double now_days)
     // BL-1586 (SPACE_ASSETS.md § Satellites): an ACTIVE Observation satellite of the
     // player's serving this body, its node in comms coverage, lifts the vision fog
     // over the whole body. The survey fog is untouched; this is the reach fog only.
-    if (space_observation_lifts_vision(w, player_actor(w), body))
+    if (space_observation_lifts_vision(w, viewing_seat(w), body))
         for (const entity_id t : grid)
             if (t != null_entity)
                 state.permanent_vision.insert(t);
@@ -2498,12 +2499,12 @@ void update_body_vision(world& w, ui_state& state, double now_days)
     };
     static std::map<std::uint32_t, cached_lane> s_lanes;
     std::map<std::uint32_t, cached_lane> live;
-    const entity_id me_lanes = player_actor(w); // BL-1406: convoys re-owned to the nation
+    const entity_id me_lanes = viewing_seat(w); // BL-1406: convoys re-owned to the nation
     for (const auto& cv : w.convoys)
     {
         // BL-1506: a rival's convoy has a lane on the canvas too; the draw asks the fog.
         // Its markers on another body cost no path read.
-        const bool lane_mine = cv.corp == me_lanes || cv.corp == w.player_entity;
+        const bool lane_mine = cv.corp == me_lanes || cv.corp == viewing_seat(w);
         if (!lane_mine)
         {
             const auto dm = w.markets.find(cv.dest_market);
@@ -2575,11 +2576,11 @@ void update_trade_flow_routes(world& w, ui_state& state)
     state.tf_routes.clear();
     if (state.overlay != overlay_mode::trade_flow || state.active_body == null_entity)
         return;
-    const entity_id me = player_actor(w);
+    const entity_id me = viewing_seat(w);
     std::map<std::tuple<entity_id, entity_id, std::uint16_t>, const trade_flow_shipment*> newest;
     for (const trade_flow_pass& p : w.player_trade_flow)
     {
-        if (p.corp == null_entity || (p.corp != w.player_entity && p.corp != me))
+        if (p.corp == null_entity || (p.corp != viewing_seat(w) && p.corp != me))
             continue;
         for (const trade_flow_shipment& s : p.shipments)
             newest[{s.source, s.dest, s.good}] = &s; // later passes overwrite: the newest
@@ -2710,7 +2711,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         if (!prospect.all && prospect.k != nullptr)
         {
             // BL-1798: prospecting counts provinces; mapping counts regions.
-            const survey_province_tally pt = survey_province_counts(w, player_nation(w), state.active_body);
+            const survey_province_tally pt = survey_province_counts(w, viewing_nation(w), state.active_body);
             std::snprintf(survey_note, sizeof survey_note, "  -  Mapped %d/%d  -  Prospected %d/%d provinces",
                 prospect.k->regions_mapped, prospect.k->regions_total, pt.prospected, pt.total);
         }
@@ -3259,10 +3260,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     // the Selection header, and the corp emblem tags all agree.
     // BL-1406: the player's own ground is its NATION's once folded
     // (`player_actor`); it takes the player identity colour like the seat did.
-    const entity_id player_owner = player_actor(w);
+    const entity_id player_owner = viewing_seat(w);
     auto corp_identity = [&](entity_id corp_id) -> ImU32 {
-        return palette::corp_identity_colour(corp_id == player_owner ? w.player_entity : corp_id,
-                                             w.player_entity);
+        return palette::corp_identity_colour(corp_id == player_owner ? viewing_seat(w) : corp_id,
+                                             viewing_seat(w));
     };
 
     // Resource lens (BL-019): always single-resource. The lens fills the whole
@@ -3339,7 +3340,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     if (state.construction.road_arm_tile != null_entity)
         road_arm_targets = road_crossing_targets(w, state.construction.road_arm_tile,
                                                  state.construction.road_arm_tier,
-                                                 player_actor(w)); // BL-1357/BL-1406: whose border is it
+                                                 viewing_seat(w)); // BL-1357/BL-1406: whose border is it
     state.construction_ui.road_arm_tile = state.construction.road_arm_tile;
     state.construction_ui.road_arm_tier = state.construction.road_arm_tier;
     state.construction_ui.road_drawn    = 0;
@@ -3365,11 +3366,11 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     state.fleet.candidate_tiles_drawn     = 0;
     if (state.fleet.found_armed && state.fleet.unit == state.selected_entity)
         if (const auto uit = w.space_units.find(state.fleet.unit);
-            uit != w.space_units.end() && uit->second.owner == player_nation(w)
+            uit != w.space_units.end() && uit->second.owner == viewing_nation(w)
             && uit->second.state == space_unit_state::landed
             && uit->second.node.kind == orbital_node_kind::surface && uit->second.node.body == state.active_body)
         {
-            for (const offworld_base_site& s : offworld_base_candidates(w, player_nation(w), state.active_body))
+            for (const offworld_base_site& s : offworld_base_candidates(w, viewing_nation(w), state.active_body))
             {
                 found_sites[s.province] = s.tile;
                 if (s.tile == state.fleet.found_tile)
@@ -3412,7 +3413,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     {
         for (const auto& cv : w.convoys)
         {
-            if (cv.corp != player_owner && cv.corp != w.player_entity) // BL-1406
+            if (cv.corp != player_owner && cv.corp != viewing_seat(w)) // BL-1406
                 continue;
             entity_id src_body = null_entity;
             entity_id dst_body = null_entity;
@@ -4526,7 +4527,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // outline stays under the lenses (the tile loop's ring), where the fill path
         // never washed either.
         const bool is_player_tile = has_owner && (corp_it->second == player_owner
-                                                  || corp_it->second == w.player_entity);
+                                                  || corp_it->second == viewing_seat(w));
         (void)is_player_tile;
 
         const bool   selected  = is_selected_ground(id);
@@ -6264,7 +6265,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // three scalars the rest of the loop still needs are recomputed here:
         // they are map lookups, not the colour derivation.
         const bool is_player_tile = has_owner && (corp_it->second == player_owner
-                                                  || corp_it->second == w.player_entity);
+                                                  || corp_it->second == viewing_seat(w));
         const bool selected       = is_selected_ground(id);
         const bool surveyed = survey_tile_visible(body.survey, gw, gh, t_col, t_row);
         const bool revealed = surveyed || god_view_lift;
@@ -6743,7 +6744,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             // picked keeps the outline.
             if (is_player_tile && state.overlay != overlay_mode::none)
             {
-                const ImU32 ring = corp_identity(w.player_entity);
+                const ImU32 ring = corp_identity(viewing_seat(w));
                 dl->AddPolyline(verts, 6, ring, ImDrawFlags_Closed, 2.0f);
             }
 
@@ -6844,8 +6845,8 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                     {
                         const bool mine = (b->attacker == player_owner
                                         || b->defender == player_owner
-                                        || b->attacker == w.player_entity
-                                        || b->defender == w.player_entity); // BL-1406
+                                        || b->attacker == viewing_seat(w)
+                                        || b->defender == viewing_seat(w)); // BL-1406
                         ImVec2 at{ cx, cy };
                         entity_id from = null_entity; // the attacking stack's tile
                         for (const std::vector<entity_id>* side : { &b->attacking_units, &b->attacker_units })
@@ -7999,7 +8000,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     if (raster_ok && state.overlay != overlay_mode::resource
         && state.overlay != overlay_mode::continent && state.overlay != overlay_mode::population)
     {
-        const entity_id pn_star = player_nation(w);
+        const entity_id pn_star = viewing_nation(w);
         const float visible_top    = mark_top - hit_r;
         const float visible_bottom = mark_bot + hit_r;
         const float base_r = std::clamp(hit_r * 0.42f, 7.0f, 14.0f);
@@ -8083,7 +8084,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 || w.ships.count(over_counter) != 0);
         std::vector<entity_id> sites;
         for (const auto& [bid, b] : w.buildings)
-            if (b.ticks_remaining > 0 && is_player_owned(w, bid))
+            if (b.ticks_remaining > 0 && is_viewer_owned(w, bid))
                 sites.push_back(bid);
         std::sort(sites.begin(), sites.end());
         const float cr = std::clamp(draw_r * 0.42f, 5.0f, 13.0f);
@@ -8212,7 +8213,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     state.tf_head_worst_r = 0.0f;
     if (state.overlay == overlay_mode::trade_flow)
         for (const trade_flow_pass& p : w.player_trade_flow)
-            if ((p.corp == w.player_entity || p.corp == player_owner) && p.corp != null_entity) // BL-1406
+            if ((p.corp == viewing_seat(w) || p.corp == player_owner) && p.corp != null_entity) // BL-1406
                 tf_passes.push_back(&p);
     if (state.overlay == overlay_mode::trade_flow && !tf_passes.empty())
     {
@@ -8746,7 +8747,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             w, hovered_tile, state.construction.type, state.construction.target,
             // BL-1406: the player's actor is named, so the own-ground gate (NATIONS.md
             // § Own ground) and the tech gate turn the ghost red before the click.
-            state.max_logistics_reach, player_actor(w),
+            state.max_logistics_reach, viewing_seat(w),
             reg.placement_gate_for(state.construction.type, state.construction.pending_recipe));
         const ImU32 ghost_col = pr ? palette::positive : palette::negative;
 
@@ -9778,7 +9779,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 // ONE rung is live and a repeat click re-selects the same tile.
                 // That is the honest reading: there is nothing else there.
                 const active_battle* battle_here =
-                    (hovered_prov != 0) ? first_battle_in(w, hovered_prov) : nullptr;
+                    (hovered_prov != 0) ? first_battle_in(w, hovered_prov, viewing_seat(w)) : nullptr;
 
                 const entity_id stages[4] = { null_entity,      // battle rung
                                               unit_here,

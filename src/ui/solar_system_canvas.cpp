@@ -1,4 +1,5 @@
 #include "solar_system_canvas.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 
 #include "circum_units.hpp" // BL-1609: the fleet marks
 #include "highlight.hpp"
@@ -306,7 +307,7 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         const bool is_home = (id == w.home_body && w.home_body != null_entity);
         const activity_vis av = is_home
                                     ? activity_vis::visible
-                                    : body_activity_visibility(w, id, w.current_day_tick);
+                                    : body_activity_visibility_for(w, viewing_seat(w), id, w.current_day_tick);
         const int   av_i       = static_cast<int>(av);
         const float fog_bright = is_home ? 1.0f : palette::activity_fog_brightness[av_i];
         const int   fog_shadow = is_home ? 0    : palette::activity_fog_shadow_alpha[av_i];
@@ -415,10 +416,10 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
     // keeping the lanes on, and it weights each one by its convoys over this line.
     if (apply_view && state.overlay == overlay_mode::supply)
     {
-        const entity_id me = player_actor(w); // BL-1406: routes re-owned to the nation
+        const entity_id me = viewing_seat(w); // BL-1406: routes re-owned to the nation
         for (const auto& r : w.trade_routes)
         {
-            if (r.corp != me && r.corp != w.player_entity)
+            if (r.corp != me && r.corp != viewing_seat(w))
                 continue;
             if (w.bodies.find(r.body_a) == w.bodies.end() ||
                 w.bodies.find(r.body_b) == w.bodies.end())
@@ -495,7 +496,7 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         const char* activity_line = nullptr;
         if (body.type != body_type::star)
         {
-            switch (body_activity_visibility(w, hovered_body, w.current_day_tick))
+            switch (body_activity_visibility_for(w, viewing_seat(w), hovered_body, w.current_day_tick))
             {
                 case activity_vis::unknown:     activity_line = "Outside your trade network"; break;
                 case activity_vis::known_stale: activity_line = "Commerce: gone cold (stale)"; break;

@@ -278,6 +278,9 @@ bool repoint_player(world& w, entity_id nation)
     // BL-1407: the seat is a NATION (the player IS its nation).
     if (nation == null_entity || w.nations.find(nation) == w.nations.end())
         return false;
+    // BL-1874: another human's seat is never taken over by a re-point.
+    if (std::find(w.extra_seats.begin(), w.extra_seats.end(), nation) != w.extra_seats.end())
+        return false;
     const entity_id previous = w.player_entity;
     w.player_entity          = nation;
     // BL-1206 (Ben, 2026-10-07): the seat opens with a clean slate of
@@ -290,6 +293,22 @@ bool repoint_player(world& w, entity_id nation)
     // the nation it leaves takes the one every rival has. Deterministic and
     // draw-free: the seeding is a nearest-valid-tile search.
     move_seat_force(w, previous, nation);   // the rule the pick path shares
+    return true;
+}
+
+bool add_seat(world& w, entity_id nation)
+{
+    // BL-1874: validated whole before anything moves (world.hpp's seat set).
+    if (nation == null_entity || !is_major_nation(w, nation) || is_seated(w, nation)
+        || seated_nations(w).size() >= k_max_seats)
+        return false;
+    if (w.player_entity == null_entity)
+        w.player_entity = nation;
+    else
+        w.extra_seats.push_back(nation);
+    seat_clean_slate(w, nation);
+    move_seat_force(w, null_entity, nation);
+    seat_release_dial_idled(w, nation);
     return true;
 }
 

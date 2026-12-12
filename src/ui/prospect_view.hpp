@@ -1,6 +1,7 @@
 #pragma once
 
 #include "world/survey_system.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 
 #include <algorithm>
 #include <cstdint>
@@ -72,7 +73,7 @@ inline prospect_view prospect_view_of(const world& w, entity_id body, bool god_v
     v.gw    = std::max(1, bit->second.grid_width);
     v.gh    = std::max(1, bit->second.grid_height);
     v.s     = &bit->second.survey;
-    v.k     = survey_knowledge_of(w, player_nation(w), body);
+    v.k     = survey_knowledge_of(w, viewing_nation(w), body);
     if (v.k != nullptr && !v.k->provinces.empty())
     {
         v.mask.assign(static_cast<std::size_t>(v.gw) * static_cast<std::size_t>(v.gh), 0);

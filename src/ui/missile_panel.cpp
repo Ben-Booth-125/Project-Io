@@ -1,4 +1,5 @@
 #include "missile_panel.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 
 #include "player_side.hpp"  // is_player_side
 #include "presentation.hpp" // palette, building_type_name
@@ -61,7 +62,7 @@ entity_id owner_of(const world& w, entity_id e)
 corp_command base_cmd(const world& w, corp_verb v)
 {
     corp_command c;
-    c.corp = w.player_entity;
+    c.corp = viewing_seat(w);
     c.verb = v;
     return c;
 }

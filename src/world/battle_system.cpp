@@ -536,12 +536,22 @@ const active_battle* find_battle(const world& w, entity_id corp, entity_id tile)
 
 const active_battle* first_battle_at(const world& w, entity_id tile)
 {
+    return first_battle_at(w, tile, w.player_entity); // BL-1874: the first seat
+}
+
+const active_battle* first_battle_in(const world& w, uint32_t province)
+{
+    return first_battle_in(w, province, w.player_entity); // BL-1874: the first seat
+}
+
+const active_battle* first_battle_at(const world& w, entity_id tile, entity_id viewer)
+{
     const active_battle* fallback = nullptr;
     for (const active_battle& b : w.battles)
     {
         if (b.tile != tile)
             continue;
-        if (b.attacker == w.player_entity || b.defender == w.player_entity)
+        if (b.attacker == viewer || b.defender == viewer)
             return &b;
         if (fallback == nullptr)
             fallback = &b;
@@ -549,14 +559,14 @@ const active_battle* first_battle_at(const world& w, entity_id tile)
     return fallback;
 }
 
-const active_battle* first_battle_in(const world& w, uint32_t province)
+const active_battle* first_battle_in(const world& w, uint32_t province, entity_id viewer)
 {
     const active_battle* fallback = nullptr;
     for (const active_battle& b : w.battles)
     {
         if (b.province != province)
             continue;
-        if (b.attacker == w.player_entity || b.defender == w.player_entity)
+        if (b.attacker == viewer || b.defender == viewer)
             return &b;                    // yours first — it is the one you can act on
         if (fallback == nullptr)
             fallback = &b;                // else the lowest in sorted order

@@ -1,4 +1,5 @@
 #include "selection_panel.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px, px_const
 
 #include "core/battle_dispatch_text.hpp" // battle_phase_word — SHARED with BL-468's dispatches
@@ -230,20 +231,20 @@ void draw_survey_section(const world& w, entity_id body_id)
                 // orbit, prospected on the ground — both steps' progress, and what
                 // is prospecting now (BL-1820: a month, its rate; BL-1798: mapping
                 // counts regions, prospecting provinces).
-                const body_survey_knowledge* k = survey_knowledge_of(w, player_nation(w), body_id);
+                const body_survey_knowledge* k = survey_knowledge_of(w, viewing_nation(w), body_id);
                 int mapped = 0, total = s.regions_total;
                 if (k != nullptr)
                 {
                     mapped = k->regions_mapped;
                     total  = k->regions_total;
                 }
-                const survey_province_tally pt = survey_province_counts(w, player_nation(w), body_id);
+                const survey_province_tally pt = survey_province_counts(w, viewing_nation(w), body_id);
                 const int prospected = pt.prospected;
                 ImGui::Text("Mapped %d/%d from orbit", mapped, total);
                 ImGui::Text("Prospected %d/%d on the ground (provinces)", prospected, pt.total);
                 // The prospectors space_effects.cpp steps and their rate (BL-1820:
                 // the rule's own read, Survey satellites included).
-                const space_prospect_rate_info pri = space_prospect_rate(w, player_nation(w), body_id);
+                const space_prospect_rate_info pri = space_prospect_rate(w, viewing_nation(w), body_id);
                 const int ground = pri.rovers + pri.landers;
                 // A body not yet partitioned (pt.total 0) has nothing prospected and
                 // partitions at its first prospect; mapped ground waits on a prospector.
@@ -281,7 +282,7 @@ void draw_activity_section(const world& w, entity_id body_id)
     if (bit == w.bodies.end() || bit->second.type == body_type::star)
         return;
 
-    const activity_vis av = body_activity_visibility(w, body_id, w.current_day_tick);
+    const activity_vis av = body_activity_visibility_for(w, viewing_seat(w), body_id, w.current_day_tick);
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Commercial activity");
 
     if (av == activity_vis::unknown)
@@ -906,10 +907,10 @@ void draw_selection_icon(const world& w, ImDrawList* dl, selection_kind kind,
             // BL-1406: the owner is a NATION (building_owner_of); the player's
             // nation takes the player identity colour, as the canvas does.
             entity_id owner = building_owner_of(w, id).id;
-            if (owner != null_entity && owner == player_actor(w))
-                owner = w.player_entity;
+            if (owner != null_entity && owner == viewing_seat(w))
+                owner = viewing_seat(w);
             const ImU32 fill = owner != null_entity
-                                   ? palette::corp_identity_colour(owner, w.player_entity)
+                                   ? palette::corp_identity_colour(owner, viewing_seat(w))
                                    : col;
             dl->AddRectFilled({c.x - r, c.y - r}, {c.x + r, c.y + r}, fill, 2.0f);
             break;
@@ -1054,7 +1055,7 @@ std::vector<int> method_grid_candidates(const world& w, const recipe_registry& r
             && (is_active || a_step)
             && (is_active
                 || (recipe_runs_at_tile(w, ri, b.tile)
-                    && recipe_offered(w, reg, player_actor(w), reg.recipe_id(ri.name))))) // same actor as the press
+                    && recipe_offered(w, reg, viewing_seat(w), reg.recipe_id(ri.name))))) // same actor as the press
             candidates.push_back(i);
     }
     return candidates;
@@ -1122,7 +1123,7 @@ recipe_switch_result method_grid_press(world& w, const recipe_registry& reg, ent
         return recipe_switch_result::invalid;
     // BL-1406: the player acts as its nation once folded (try_switch_recipe
     // takes a nation switching one of its own buildings).
-    const recipe_switch_result r = try_switch_recipe(w, reg, player_actor(w), bit->second, recipe);
+    const recipe_switch_result r = try_switch_recipe(w, reg, viewing_seat(w), bit->second, recipe);
     s_switch_refused_building = (r == recipe_switch_result::applied) ? null_entity : id;
     s_switch_refused_result   = r;
     return r;
@@ -2326,7 +2327,7 @@ void draw_unit_selection_body(const world& w, const recipe_registry& reg, ui_sta
         if (ImGui::BeginPopup("unit_refit_menu"))
         {
             const unit_component& u      = uit->second;
-            const entity_id       nation = w.player_entity;
+            const entity_id       nation = viewing_seat(w);
             std::vector<uint16_t> targets =
                 refit_targets(w, nation, u, campaign_roster_band_for(reg.era())); // BL-1434: own row first when its design is stale
             // BL-1447 (4): the live-design entry (the unit's own row) stays FIRST even
@@ -2653,9 +2654,9 @@ void draw_unit_group_selection(const world& w, const recipe_registry& reg, ui_st
         const ImVec2 p  = ImGui::GetCursorScreenPos();
         const ImVec2 mx = {p.x + left_w, p.y + total_h};
         dl->AddRectFilled(p, mx, ui::style::well_alt, 3.0f); // BL-1781: an inset (STYLE.md § 3)
-        const entity_id player_owner = player_actor(w);
+        const entity_id player_owner = viewing_seat(w);
         const ImU32 fill = palette::corp_identity_colour(
-            head.owner == player_owner ? w.player_entity : head.owner, w.player_entity);
+            head.owner == player_owner ? viewing_seat(w) : head.owner, viewing_seat(w));
         const float r = std::max(ui::px(6.0f), std::min(left_w / 2.6f, total_h / 1.9f));
         icons::unit_counter(dl, {(p.x + mx.x) * 0.5f, (p.y + mx.y) * 0.5f}, r, fill, n,
                             est > 0 ? static_cast<float>(men) / static_cast<float>(est) : 0.0f,
@@ -2800,7 +2801,7 @@ void draw_building_actions(world& w, const recipe_registry& reg, ui_state& ui, e
     // Deliberately NOT lifted by spectator god view (BL-408): god view
     // grants sight, never hands — a rival's Mothball/Dismantle stay
     // disabled under it, so the lift stays strictly presentational.
-    const bool owned = is_player_owned(w, sel);
+    const bool owned = is_viewer_owned(w, sel);
 
     // Mothball — reversible, no output/no wages while closed. Toggle button
     // (Toggle rule, io-standing-rules.md): its own active state
@@ -3057,7 +3058,7 @@ void draw_battle_selection(world& w, ui_state& ui)
 
     // BL-1406: the player's side is its nation once folded (units re-owned).
     const entity_id player = is_player_side(w, b.attacker) ? b.attacker
-                           : is_player_side(w, b.defender) ? b.defender : w.player_entity;
+                           : is_player_side(w, b.defender) ? b.defender : viewing_seat(w);
     const bool mine = (b.attacker == player || b.defender == player);
     // The spectator god view lifts the redaction in the UI ONLY (BL-408) — the
     // same pair-test every other read-site uses, never a world-side change.
@@ -3345,7 +3346,7 @@ std::vector<production_stack> tile_stacks(const world& w, entity_id tile, bool g
         production_stack key;
         key.type  = b.type;
         key.owner = building_owner_of(w, id).id; // BL-1406: a nation, once folded
-        key.open  = god || is_player_owned(w, id);
+        key.open  = god || is_viewer_owned(w, id);
         if (key.open)
         {
             if (b.type == building_type::extraction_site)
@@ -3539,7 +3540,7 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
         const production_stack&   st    = stacks[si];
         const entity_id           first = st.members.front();
         const building_component& b0    = w.buildings.at(first);
-        const bool                mine  = is_player_owned(w, first);
+        const bool                mine  = is_viewer_owned(w, first);
         const int                 count = static_cast<int>(st.members.size());
 
         // What the stack makes — only for an OPEN stack. A rival's recipe is
@@ -4115,7 +4116,7 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
 {
     const building_component& b = w.buildings.at(bid); // the card writes nothing (BL-1322)
     const bool          god  = ui.spectating && ui.god_view;
-    const bool          mine = is_player_owned(w, bid);
+    const bool          mine = is_viewer_owned(w, bid);
     const bool          open = mine || god;
 
     int count = 1;
@@ -5099,7 +5100,7 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
         const auto bit = w.buildings.find(r.building);
         if (bit == w.buildings.end() || bit->second.tile != tile_id)
             continue;
-        if (!god && !is_player_owned(w, r.building))
+        if (!god && !is_viewer_owned(w, r.building))
         {
             ++rivals_hidden;
             continue;
@@ -5219,7 +5220,7 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
         std::sort(ids.begin(), ids.end());
         for (const entity_id bid : ids)
         {
-            if (!god && !is_player_owned(w, bid)) { ++wf_hidden; continue; }
+            if (!god && !is_viewer_owned(w, bid)) { ++wf_hidden; continue; }
             const building_component& b = w.buildings.at(bid);
             const float want  = b.state_idle ? 0.0f : b.workforce_assigned;
             const auto  git   = report.building_labour.find(bid);
@@ -5459,7 +5460,7 @@ void draw_found_market_press(const world& w, ui_state& ui, entity_id tile_id)
     if (centre == null_entity || pit == w.population_centres.end())
         return;
 
-    const entity_id nation = w.player_entity; // BL-1407: the seat IS the nation
+    const entity_id nation = viewing_seat(w); // BL-1407: the seat IS the nation
     const std::array<float, resource_count> goods = found_market_goods();
     std::string why;
     const corp_command_result r = found_market_check(w, nation, centre);
@@ -5504,7 +5505,7 @@ void draw_found_market_press(const world& w, ui_state& ui, entity_id tile_id)
     if (ImGui::Button("Found market", {-FLT_MIN, 0.0f}) && enabled)
     {
         corp_command cmd;
-        cmd.corp    = w.player_entity; // re-pointed to the nation by app::player_command
+        cmd.corp    = viewing_seat(w); // re-pointed to the nation by app::player_command
         cmd.verb    = corp_verb::found_market;
         cmd.subject = centre;
         ui.pending_order_commands.push_back(cmd);
@@ -5578,7 +5579,7 @@ void draw_tile_build_here(world& w, const recipe_registry& reg, ui_state& ui, en
     ImGui::BeginChild("##tile_actions", {col_w, col_h}, true, ImGuiWindowFlags_NoSavedSettings
                                                             | ImGuiWindowFlags_NoScrollbar);
     const tile_build_list& list = tile_build_rows(w, reg, ui, tile_id);
-    const entity_id actor  = player_actor(w);
+    const entity_id actor  = viewing_seat(w);
     const float     line_h = ImGui::GetTextLineHeight();
     ImDrawList*     dl     = ImGui::GetWindowDrawList();
 
@@ -6395,7 +6396,7 @@ void draw_market_selection_body(const world& w, ui_state& ui, entity_id mid)
     // ── Left: the goods it moves, by volume ──
     ImGui::BeginChild("##mkt_goods", { goods_w, 0.0f }, false, ImGuiWindowFlags_NoSavedSettings);
     ImGui::TextColored(accent, "Top goods");
-    const activity_vis av = body_activity_visibility(w, mk.body, w.current_day_tick);
+    const activity_vis av = body_activity_visibility_for(w, viewing_seat(w), mk.body, w.current_day_tick);
     if (av == activity_vis::unknown)
         ImGui::TextDisabled("Outside your trade network - no market data.");
     else
@@ -6507,7 +6508,7 @@ void draw_market_selection_body(const world& w, ui_state& ui, entity_id mid)
     ImGui::Spacing();
     ImGui::TextColored(accent, "Your trades");
     {
-        const entity_id me = player_actor(w);
+        const entity_id me = viewing_seat(w);
         int n = 0;
         for (const standing_trade& t : w.trades)
             if (t.owner == me && (t.from_market == mid || t.to_market == mid))
@@ -6614,7 +6615,7 @@ void draw_nation_selection_body(const world& w, const recipe_registry& reg, cons
     if (nit == w.nations.end())
         return;
     const nation_component& n  = nit->second;
-    const entity_id         me = player_actor(w);
+    const entity_id         me = viewing_seat(w);
     const bool              own = (nid == me) || (ui.spectating && ui.god_view);
     const ImVec4            accent = ImGui::ColorConvertU32ToFloat4(palette::selection);
     const ImGuiStyle&       style  = ImGui::GetStyle();
@@ -6759,8 +6760,8 @@ void draw_selection_locator(world& w, ui_state& ui, ImVec2 origin, ImVec2 size)
         entity_id sel = ui.selected_entity;
         if (sel == null_entity || selection_kind_of(w, sel) == selection_kind::none)
         {
-            const entity_id pn = player_nation(w); // the band's resting selection
-            sel = pn != null_entity ? pn : w.player_entity;
+            const entity_id pn = viewing_nation(w); // the band's resting selection
+            sel = pn != null_entity ? pn : viewing_seat(w);
         }
         tile = locator_tile(w, ui, sel);
     }
@@ -6793,7 +6794,7 @@ void draw_selection_locator(world& w, ui_state& ui, ImVec2 origin, ImVec2 size)
             // BL-1810 (station 3D render): a station has no one tile; the locator stands it
             // up as a small turning model (SELECTION.md § The station element). A rival's is
             // the incognito model: outlines only.
-            const entity_id me  = player_nation(w);
+            const entity_id me  = viewing_nation(w);
             const bool      own = me != null_entity && w.stations.at(ui.selected_entity).owner == me;
             dl->PushClipRect(p, mx, true);
             station_model_last() = draw_station_model(dl, w, ui.selected_entity, p, sz,
@@ -7347,7 +7348,7 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
     // The player's money — the affordability context for every Build button below.
     // BL-1406: its nation's treasury once folded. The header shows it (HEADER.md § Contents;
     // Ben, 2026-11-09: no second figure here).
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     float balance = 0.0f;
     if (const float* p = purse_of(w, actor); p != nullptr)
         balance = *p;
@@ -8469,19 +8470,19 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
             {
                 // BL-1406: the base must be the player ACTOR's (its nation's once
                 // folded) — `owner_holds` reads either owner's asset list.
-                if (owner_holds(w, player_actor(w), bid))
+                if (owner_holds(w, viewing_seat(w), bid))
                     has_muster_base = true;
                 break;
             }
         }
         const auto& table = unit_roster_table();
         auto avail = has_muster_base
-            ? available_rows(w, player_actor(w), campaign_roster_band_for(reg.era()))
+            ? available_rows(w, viewing_seat(w), campaign_roster_band_for(reg.era()))
             : std::vector<const roster_row*>{};
         // BL-1437: the tile card hides obsolete types as the Military ledger's Recruit
         // does (MILITARY.md § Land — the classes).
         avail.erase(std::remove_if(avail.begin(), avail.end(), [&](const roster_row* r) {
-                        return roster_row_obsolete(w, player_actor(w),
+                        return roster_row_obsolete(w, viewing_seat(w),
                                                    static_cast<std::uint16_t>(r - table.data()));
                     }),
                     avail.end());

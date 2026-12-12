@@ -1,4 +1,5 @@
 #include "balance_ledger.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "hover_card.hpp" // glyph_tooltip / glyph_text (TOOLTIP.md § The symbols)
 #include "ui_scale.hpp" // BL-1495: px, px_const
 
@@ -192,7 +193,7 @@ rank_player_buildings_by_profit(const world& w, const recipe_registry& reg,
     std::vector<std::pair<entity_id, float>> out;
     for (const auto& [id, b] : w.buildings)
     {
-        if (!is_player_owned(w, id))
+        if (!is_viewer_owned(w, id))
             continue;
         const building_profit p = estimate_building_profit(w, reg, report, id);
         if (!p.has_data)
@@ -222,7 +223,7 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
     // Player-only budget (BL-142): pinned to the player's own books. Rival treasuries
     // stay private per the competitor-visibility rule (BL-068). BL-1406: the books
     // are the player's NATION's once folded (`player_actor`): its name, its buildings.
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     const std::vector<entity_id>* owned = assets_of(w, actor);
     std::string actor_name;
     if (const auto nit = w.nations.find(actor); nit != w.nations.end())
@@ -275,7 +276,7 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
     // nation, so the row is shown but not pressable. Discontent sits beside it.
     // There is no Wages lever: it retired with BL-155 (Ben, 2026-11-20).
     {
-        const entity_id pn  = player_nation(w);
+        const entity_id pn  = viewing_nation(w);
         const auto      pit = w.nations.find(pn);
         if (pit != w.nations.end())
         {
@@ -309,7 +310,7 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
             if (want != nc.tax_tier && !ui.spectating)
             {
                 corp_command cmd;
-                cmd.corp      = w.player_entity;
+                cmd.corp      = viewing_seat(w);
                 cmd.as_nation = pn;
                 cmd.verb      = corp_verb::set_tax_tier;
                 cmd.order     = static_cast<uint32_t>(want);

@@ -1,4 +1,5 @@
 #include "corporation_dashboard.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "hover_card.hpp" // glyph_tooltip / glyph_text (TOOLTIP.md § The symbols)
 #include "ui_scale.hpp" // BL-1495: px
 
@@ -391,7 +392,7 @@ void draw_corporation_dashboard(const world& w, const recipe_registry& reg,
         return;
 
     // BL-1406: the player's NATION (its actor once folded) — the Nation overview.
-    const entity_id corp = player_actor(w);
+    const entity_id corp = viewing_seat(w);
     const char*     name = "Nation";
     if (const auto nit = w.nations.find(corp); nit != w.nations.end())
         name = nit->second.name.c_str();

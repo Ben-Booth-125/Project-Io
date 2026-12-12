@@ -1374,9 +1374,8 @@ std::vector<entity_id> research_ai_nations(const world& w, bool spectating)
     // The player's nation is never queued for in a seated session; under
     // spectate nobody is seated and the seat's nation is queued for too (Ben,
     // 2026-10-15, AI_OPPONENT.md § 11).
-    const entity_id seated = spectating ? null_entity : player_nation(w);
     for (const auto& kv : w.nations)
-        if (kv.first != seated && !kv.second.ended) // BL-1562: an ended nation researches nothing
+        if (!(!spectating && is_seated(w, kv.first)) && !kv.second.ended) // BL-1874: any seat // BL-1562: an ended nation researches nothing
             ids.push_back(kv.first);
     std::sort(ids.begin(), ids.end());
     return ids;
@@ -1734,11 +1733,10 @@ int run_nation_space_ai(world& w, const recipe_registry& reg, std::vector<space_
     const nation_ai_params& p = reg.nation_ai();
     // The player's nation is never acted on, spectated or not (the grant's
     // "Not admitted"). Ascending id.
-    const entity_id seat = player_nation(w);
     int issued = 0;
     for (const entity_id n : sorted_nation_ids(w))
     {
-        if (n == seat)
+        if (is_seated(w, n)) // BL-1874: any seat
             continue;
         space_ai_pick pick = choose_space_action(w, reg, n, p);
         if (pick.action != space_ai_action::none)
@@ -2441,11 +2439,10 @@ int run_nation_far_space_ai(world& w, const recipe_registry& reg, std::vector<fa
     const space_unit_params sup = far_space_params(reg);
     // The player's nation is never acted on, spectated or not (the grant's "Not
     // admitted"). Ascending id.
-    const entity_id seat = player_nation(w);
     int applied = 0;
     for (const entity_id n : sorted_nation_ids(w))
     {
-        if (n == seat)
+        if (is_seated(w, n)) // BL-1874: any seat
             continue;
         far_space_pick pick = choose_far_space_action(w, reg, n, p);
         bool ok = false;
@@ -2597,12 +2594,11 @@ int run_nation_tax_ai(world& w, const recipe_registry& reg, const economy_report
     const int k = std::max(1, reg.nation_ai().cadence_k);
     // The player's nation is never scored in a seated session; under spectate
     // nobody is seated (AI_OPPONENT.md § 10i) and it is scored like any nation.
-    const entity_id seated = spectating ? null_entity : player_nation(w);
     int moved = 0;
     for (std::size_t index = 0; index < ids.size(); ++index)
     {
         const entity_id n = ids[index];
-        if (n == seated || w.nations.at(n).ended) // BL-1562: an ended nation sets no rate
+        if ((!spectating && is_seated(w, n)) || w.nations.at(n).ended) // BL-1874: any seat // BL-1562: an ended nation sets no rate
             continue;
         if ((econ_tick % k) != (static_cast<int>(index) % k)) // nation_is_due's stagger
             continue;

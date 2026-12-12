@@ -1,4 +1,5 @@
 #include "unit_designer.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px
 
 #include "detail_level.hpp"
@@ -681,7 +682,7 @@ void draw_unit_designer(const world& w, const recipe_registry& reg, ui_state& s)
     d.drawn_air   = false;
     d.drawn_sea   = false;
 
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
 
     // THE SAVE'S ANSWER (app::render sent `pending` after the last draw). Refused
     // picks go back into the draft, so the Save row shows them still changed with

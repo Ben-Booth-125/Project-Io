@@ -1,4 +1,5 @@
 #include "strategy_readout.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px
 
 #include "charts.hpp"         // draw_stacked_band / draw_value_bar
@@ -334,7 +335,7 @@ void draw_strategy_readout(const world& w, const strategy_readout_state& s,
         {
             const bool sel = (c == st.strategy_readout_corp);
             ImGui::PushStyleColor(ImGuiCol_Text,
-                                  palette::corp_identity_colour(c, w.player_entity));
+                                  palette::corp_identity_colour(c, viewing_seat(w)));
             if (ImGui::Selectable(corp_name(w, c), sel))
                 st.strategy_readout_corp = c;
             ImGui::PopStyleColor();
@@ -379,7 +380,7 @@ void draw_strategy_readout(const world& w, const strategy_readout_state& s,
             ImGui::PushID(static_cast<int>(c));
 
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(
-                                   palette::corp_identity_colour(c, w.player_entity)),
+                                   palette::corp_identity_colour(c, viewing_seat(w))),
                                "%s", corp_name(w, c));
             ImGui::SameLine();
             ImGui::PushStyleColor(ImGuiCol_Text, palette::text_secondary);
@@ -406,7 +407,7 @@ void draw_strategy_readout(const world& w, const strategy_readout_state& s,
         const auto& p = s.corps.at(st.strategy_readout_corp);
 
         chrome::title(corp_name(w, st.strategy_readout_corp), // BL-1781: the profile's title
-                      palette::corp_identity_colour(st.strategy_readout_corp, w.player_entity));
+                      palette::corp_identity_colour(st.strategy_readout_corp, viewing_seat(w)));
         ImGui::PushStyleColor(ImGuiCol_Text, palette::text_secondary);
         ImGui::Text("%u decisions in window, %llu observed lifetime",
                     p.window_total, static_cast<unsigned long long>(p.lifetime_total));

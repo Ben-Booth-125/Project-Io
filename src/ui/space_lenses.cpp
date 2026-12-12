@@ -1,4 +1,5 @@
 #include "space_lenses.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 
 #include "nav_pane.hpp"     // nav_pane_width: the caption clears the nav rail
 #include "presentation.hpp"
@@ -125,7 +126,7 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
                 const std::vector<space_lens_body>& bodies, const std::vector<circum_node_mark>& nodes,
                 const std::vector<circum_fleet_mark>& fleets, ImVec2 origin, ImVec2 size)
 {
-    const entity_id me = player_actor(w);
+    const entity_id me = viewing_seat(w);
     int marks = 0, hauls = 0;
     std::set<std::pair<orbital_node, orbital_node>> lanes_drawn;
     for (const auto& [uid, h] : w.space_hauls)
@@ -192,7 +193,7 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
     {
         for (const auto& r : w.trade_routes)
         {
-            if (r.corp != me && r.corp != w.player_entity)
+            if (r.corp != me && r.corp != viewing_seat(w))
                 continue;
             bool fa = false, fb = false;
             const ImVec2 a = body_pos(bodies, r.body_a, &fa);
@@ -294,7 +295,7 @@ struct survey_read
 /// (the star, a giant, a body with no grid).
 bool read_survey(const world& w, entity_id body, survey_read* out)
 {
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
     if (body == w.home_body)
     {
         const survey_province_tally t = survey_province_counts(w, nation, body);

@@ -1,4 +1,5 @@
 #include "convoys_ledger.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 
 #include "foldout_column.hpp"
 #include "market_ledger.hpp" // market_city_name — the endpoints' city identity
@@ -94,14 +95,14 @@ void draw_convoys_ledger(const world& w, ui_state& s, bool& open)
 
     // BL-1406: convoys are re-owned to the nation at the fold (`player_actor`); the
     // seat corporation's id still names one dispatched before it.
-    const entity_id corp = player_actor(w);
+    const entity_id corp = viewing_seat(w);
 
     // Sorted by soonest arrival, then by id — "what lands next" is the reading
     // order the question implies, and the id tiebreak keeps it stable frame to
     // frame (world::convoys is dispatch-ordered, which is neither).
     std::vector<const convoy_component*> rows;
     for (const convoy_component& c : w.convoys)
-        if ((c.corp == corp || c.corp == w.player_entity) && !c.arrived)
+        if ((c.corp == corp || c.corp == viewing_seat(w)) && !c.arrived)
             rows.push_back(&c);
     std::sort(rows.begin(), rows.end(),
               [](const convoy_component* a, const convoy_component* b) {
@@ -140,7 +141,7 @@ void draw_convoys_ledger(const world& w, ui_state& s, bool& open)
     // travelling to another body, read day by day. They head the list: a space journey
     // runs months where a convoy runs days, and the row has no press to sit beside.
     const std::vector<space_journey_row> journeys =
-        space_asset_journeys(w, player_nation(w), space_asset_class::rover);
+        space_asset_journeys(w, viewing_nation(w), space_asset_class::rover);
 
     if (rows.empty() && journeys.empty())
     {
@@ -222,7 +223,7 @@ void draw_convoys_ledger(const world& w, ui_state& s, bool& open)
             corp_command cmd;
             // Filed as the seat: app::player_command re-points the actor to the
             // nation only for the verbs the seam admits a nation on (BL-1406).
-            cmd.corp  = w.player_entity;
+            cmd.corp  = viewing_seat(w);
             cmd.verb  = corp_verb::hold_convoy;
             cmd.order = c.id;
             s.pending_order_commands.push_back(cmd);

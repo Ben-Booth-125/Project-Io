@@ -108,13 +108,34 @@
 // byte-identical worlds.
 // ---------------------------------------------------------------------------
 //
+// ---------------------------------------------------------------------------
+// THE SEAT SET (BL-1874, MP_N_SEATS; MULTIPLAYER_PRINCIPLES.md § Seats). By
+// default the host world holds TWO seats (--seats, 1..6): after the draw seats
+// the first, `add_seat` seats the lowest-id live major not yet seated, BEFORE
+// the fork, so every client takes the set from the host's snapshot (the v113
+// section) - and each seat sends its own command stream (the first seat's keys
+// are exactly the one-seat run's; a later seat's are offset). Three more rows:
+//   S1  no seated nation is ever auto-acted: every command the SCORER put
+//       through `apply_corp_command` (`corp_command_watch_sink`, the harness's
+//       own applications excluded) names a non-seated actor, and across every
+//       `run_settle_tick` no seat's tax tier moved and no seat's research queue
+//       grew (nation_ai writes those directly, not through the seam);
+//   S2  rivals act as before: the scorer applied at least one command for a
+//       non-seated nation;
+//   S3  the viewing nation is app-side (core/viewer.hpp): the host steps viewing
+//       the first seat and every client viewing the last, and the digests above
+//       still agree tick by tick.
+// --seats 1 is the one-seat run, S1..S3 still checked.
+// ---------------------------------------------------------------------------
+//
 // USAGE (repo root):
 //   ./build_gen/verify/lockstep_twin.exe --seeds 0,28,46,12
 //   ... [--ticks N (>= 24)] [--join-at K] [--perturb-at P] [--cmds C]
-//       [--threads-b N (default: the machine's count)]
+//       [--threads-b N (default: the machine's count)] [--seats S (1..6, default 2)]
 // Exit 0 when every seed passes, 1 when any fails, 2 on a usage error.
 
 #include "scripting/lua_state.hpp"
+#include "core/viewer.hpp" // BL-1874: the app-side viewing nation (S3)
 #include "harness_params.hpp"
 #include "world_digest.hpp"
 #include "world/corp_command.hpp"
@@ -184,10 +205,10 @@ struct command_record
 /// Propose @p count commands for boundary @p tick, READ-ONLY off @p w. Every
 /// pick walks ascending ids, so the result is a function of the world and the
 /// keys alone.
-std::vector<corp_command> propose_commands(const world& w, std::uint32_t seed, int tick, int count)
+std::vector<corp_command> propose_commands(const world& w, std::uint32_t seed, int tick, int count,
+                                          entity_id me, int key_offset)
 {
     std::vector<corp_command> out;
-    const entity_id me = player_nation(w);
     if (me == null_entity)
         return out;
     const auto nit = w.nations.find(me);
@@ -211,8 +232,8 @@ std::vector<corp_command> propose_commands(const world& w, std::uint32_t seed, i
         c.tick      = tick;
         c.corp      = me;
         c.as_nation = me;
-        const std::uint64_t r = draw(seed, tick, i, 0xA1u);
-        const std::uint64_t a = draw(seed, tick, i, 0xB2u);
+        const std::uint64_t r = draw(seed, tick, i + key_offset, 0xA1u);
+        const std::uint64_t a = draw(seed, tick, i + key_offset, 0xB2u);
         switch (r % 8)
         {
         case 0:
@@ -276,6 +297,74 @@ std::vector<corp_command> propose_commands(const world& w, std::uint32_t seed, i
         out.push_back(c);
     }
     return out;
+}
+
+// --- the seat audit (BL-1874) ------------------------------------------------------
+
+/// Counts what the SCORER put through `apply_corp_command` on the host, split by
+/// whether its actor holds a seat. The harness's own applications are excluded
+/// (`harness_applying`). Only the host's world is watched (`watching`).
+struct seat_watch
+{
+    const world* host = nullptr;
+    bool         watching = false;
+    bool         harness_applying = false;
+    long long    seat_applied = 0;   ///< scorer commands applied for a seated actor: must stay 0
+    long long    rival_applied = 0;  ///< scorer commands applied for anybody else
+    std::string  first_seat_cmd;     ///< the first seat command seen, for the log
+};
+
+void on_command(void* ctx, const corp_command& cmd, corp_command_result r)
+{
+    seat_watch& sw = *static_cast<seat_watch*>(ctx);
+    if (!sw.watching || sw.harness_applying || r != corp_command_result::applied || sw.host == nullptr)
+        return;
+    const bool seat = is_seated(*sw.host, cmd.corp) || is_seated(*sw.host, cmd.as_nation);
+    if (seat)
+    {
+        if (sw.seat_applied++ == 0)
+        {
+            char buf[96];
+            std::snprintf(buf, sizeof buf, "verb %u actor %u tick %d", static_cast<unsigned>(cmd.verb),
+                          static_cast<unsigned>(cmd.corp), cmd.tick);
+            sw.first_seat_cmd = buf;
+        }
+    }
+    else
+        ++sw.rival_applied;
+}
+
+/// What nation_ai writes directly for a nation: its tax tier and its queues.
+struct seat_books
+{
+    entity_id                  nation = null_entity;
+    int                        tax_tier = 0;
+    std::vector<std::uint16_t> queue, es_queue;
+};
+
+std::vector<seat_books> read_seat_books(const world& w)
+{
+    std::vector<seat_books> out;
+    for (const entity_id s : seated_nations(w))
+    {
+        seat_books b;
+        b.nation = s;
+        if (const auto nit = w.nations.find(s); nit != w.nations.end())
+            b.tax_tier = static_cast<int>(nit->second.tax_tier);
+        if (const auto tit = w.nation_tech.find(s); tit != w.nation_tech.end())
+        {
+            b.queue    = tit->second.queue;
+            b.es_queue = tit->second.es_queue;
+        }
+        out.push_back(std::move(b));
+    }
+    return out;
+}
+
+bool is_suffix(const std::vector<std::uint16_t>& after, const std::vector<std::uint16_t>& before)
+{
+    return after.size() <= before.size()
+        && std::equal(after.begin(), after.end(), before.end() - static_cast<std::ptrdiff_t>(after.size()));
 }
 
 // --- the worlds ----------------------------------------------------------------
@@ -356,6 +445,15 @@ struct thread_meter
 struct seed_result
 {
     std::uint32_t       seed = 0;
+    int                 seats = 0;          ///< BL-1874: seats the host held
+    int                 seats_wanted = 0;   ///< --seats: a seed that cannot seat them all FAILS
+    long long           seat_auto = 0;      ///< S1: scorer commands applied for a seat
+    int                 seat_books_moved = 0; ///< S1: ticks a seat's tax or queue moved in the tick
+    std::string         seat_books_what;
+    long long           rival_auto = 0;     ///< S2: scorer commands applied for a rival
+    std::string         first_seat_cmd;
+    bool s1() const { return seat_auto == 0 && seat_books_moved == 0; }
+    bool s2() const { return rival_auto > 0; }
     int                 ticks = 0;
     int                 commands_total = 0;
     int                 commands_applied = 0;
@@ -376,6 +474,8 @@ struct seed_result
         if (commands_applied <= 0)
             return false;
         if (!r2_exercised())
+            return false;
+        if (!s1() || !s2() || seats != seats_wanted)
             return false;
         for (const client& c : clients)
             if (!c.pass())
@@ -402,7 +502,7 @@ const char* verb_name(corp_verb v)
 }
 
 seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at, int perturb_at,
-                     int cmds_per_tick, unsigned threads_b)
+                     int cmds_per_tick, unsigned threads_b, int seats_wanted)
 {
     seed_result res;
     res.seed  = seed;
@@ -422,9 +522,30 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
                                                            start->land.search.winner_score);
     world&                 host = start->w;
     const recipe_registry& reg  = start->reg;
+    // BL-1874: the seats past the first, before the fork - the lowest-id live
+    // majors not yet seated, through the one door a seat is taken by.
+    for (const entity_id n : sorted_keys(host.nations))
+    {
+        if (static_cast<int>(seated_nations(host).size()) >= seats_wanted)
+            break;
+        if (is_major_nation(host, n) && !host.nations.at(n).ended && !is_seated(host, n))
+            (void)add_seat(host, n);
+    }
+    const std::vector<entity_id> seats = seated_nations(host);
+    res.seats        = static_cast<int>(seats.size());
+    res.seats_wanted = seats_wanted;
     const clk::time_point  t_ready = clk::now();
     std::printf("\nseed %u  seat %u  (build+settle+seat %.1f s, host cap 1, clients cap %u)\n",
                 seed, static_cast<unsigned>(seat.seated), secs(t0, t_ready), threads_b);
+    std::printf("  seats (%d of %d wanted):", res.seats, seats_wanted);
+    for (const entity_id s : seats)
+        std::printf(" %u", static_cast<unsigned>(s));
+    std::printf("\n");
+    seat_watch sw;
+    sw.host = &host;
+    corp_command_watch_sink() = corp_command_watch{&on_command, &sw};
+    const entity_id view_host   = seats.empty() ? null_entity : seats.front();
+    const entity_id view_client = seats.empty() ? null_entity : seats.back();
 
     res.clients.resize(3);
     res.clients[0].name = "join@0";
@@ -457,8 +578,15 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
 
         // --- the host proposes and applies boundary t's commands (cap 1) ---
         meter.to(0, 1);
-        const std::vector<corp_command> proposed = propose_commands(host, seed, t, cmds_per_tick);
+        std::vector<corp_command> proposed;
+        for (std::size_t si = 0; si < seats.size(); ++si) // each seat sends its own stream
+        {
+            const std::vector<corp_command> mine =
+                propose_commands(host, seed, t, cmds_per_tick, seats[si], static_cast<int>(si) * 1000);
+            proposed.insert(proposed.end(), mine.begin(), mine.end());
+        }
         std::vector<command_record>& recs = stream[static_cast<std::size_t>(t)];
+        sw.harness_applying = true;
         for (const corp_command& c : proposed)
         {
             command_record r;
@@ -469,6 +597,7 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
                 ++res.commands_applied;
             recs.push_back(r);
         }
+        sw.harness_applying = false;
 
         // --- every joined client applies the SAME records (stamped t >= its join) ---
         meter.to(1, threads_b);
@@ -502,11 +631,31 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
 
         // --- the tick, on every world ---
         meter.to(0, 1);
+        set_viewing_nation(view_host); // S3: the host looks from the first seat
+        const std::vector<seat_books> books_before = read_seat_books(host);
+        sw.watching = true;
         step_world(host, reg, t);
+        sw.watching = false;
+        const std::vector<seat_books> books_after = read_seat_books(host);
+        for (std::size_t si = 0; si < books_before.size() && si < books_after.size(); ++si)
+        {
+            const seat_books& b0 = books_before[si];
+            const seat_books& b1 = books_after[si];
+            if (b0.tax_tier != b1.tax_tier || !is_suffix(b1.queue, b0.queue) || !is_suffix(b1.es_queue, b0.es_queue))
+            {
+                if (res.seat_books_moved++ == 0)
+                    res.seat_books_what = "seat " + std::to_string(b0.nation) + " at tick " + std::to_string(t)
+                                        + " (tax " + std::to_string(b0.tax_tier) + "->" + std::to_string(b1.tax_tier)
+                                        + ", queue " + std::to_string(b0.queue.size()) + "->"
+                                        + std::to_string(b1.queue.size()) + ")";
+            }
+        }
         meter.to(1, threads_b);
+        set_viewing_nation(view_client); // S3: every client looks from the last seat
         for (client& c : res.clients)
             if (c.w && t >= c.join_at)
                 step_world(*c.w, reg, t);
+        set_viewing_nation(null_entity);
 
         // --- the digests ---
         const std::uint64_t dh = world_state_digest(host);
@@ -535,6 +684,10 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
         std::fflush(stdout);
     }
     meter.to(2, 0);
+    corp_command_watch_sink() = corp_command_watch{};
+    res.seat_auto      = sw.seat_applied;
+    res.rival_auto     = sw.rival_applied;
+    res.first_seat_cmd = sw.first_seat_cmd;
 
     res.final_host = tick_digest_host.empty() ? 0 : tick_digest_host.back();
     res.seconds    = secs(t0, clk::now());
@@ -561,6 +714,15 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
     std::printf("  R2 (cap 1 vs cap %u): %s\n", threads_b,
                 res.r2_exercised() ? "exercised -- the host ran every threaded pass serial, the clients ran them threaded"
                                    : "NOT EXERCISED -- no client pass ran threaded, or the host's did: FAIL");
+    std::printf("  S1 (no seat auto-acted): scorer commands for a seat %lld, ticks a seat's tax/queue moved %d%s%s -> %s\n",
+                res.seat_auto, res.seat_books_moved,
+                res.first_seat_cmd.empty() ? "" : ("  [first: " + res.first_seat_cmd + "]").c_str(),
+                res.seat_books_what.empty() ? "" : ("  [first: " + res.seat_books_what + "]").c_str(),
+                res.s1() ? "PASS" : "FAIL");
+    std::printf("  S2 (rivals act): scorer commands applied for rivals %lld -> %s\n", res.rival_auto,
+                res.s2() ? "PASS" : "FAIL");
+    std::printf("  S3 (viewing nation app-side): host viewed %u, clients viewed %u; digests compared above\n",
+                static_cast<unsigned>(view_host), static_cast<unsigned>(view_client));
     std::printf("  commands: %d issued, %d applied on the host  -> %s  (%.1f s)\n",
                 res.commands_total, res.commands_applied, res.pass() ? "PASS" : "FAIL",
                 res.seconds);
@@ -602,6 +764,7 @@ int main(int argc, char** argv)
     int      perturb_at = 4;
     int      cmds       = 6;
     unsigned threads_b  = std::max(1u, std::thread::hardware_concurrency());
+    int      seats      = 2; // BL-1874: the two-seat run by default
     for (int a = 1; a < argc; ++a)
     {
         const std::string arg  = argv[a];
@@ -618,36 +781,38 @@ int main(int argc, char** argv)
             cmds = std::atoi(argv[++a]);
         else if (arg == "--threads-b" && more)
             threads_b = static_cast<unsigned>(std::max(1, std::atoi(argv[++a])));
+        else if (arg == "--seats" && more)
+            seats = std::atoi(argv[++a]);
         else
         {
             std::printf("usage: %s --seeds a,b,c [--ticks N>=24] [--join-at K] [--perturb-at P] "
-                        "[--cmds C] [--threads-b N]\n", argv[0]);
+                        "[--cmds C] [--threads-b N] [--seats S]\n", argv[0]);
             return 2;
         }
     }
     if (join_at < 0)
         join_at = ticks / 2;
     if (seeds.empty() || ticks < 24 || join_at < 1 || join_at >= ticks || perturb_at < 0
-        || perturb_at >= ticks || cmds < 1)
+        || perturb_at >= ticks || cmds < 1 || seats < 1 || seats > static_cast<int>(k_max_seats))
     {
         std::printf("need --seeds, --ticks >= 24, 1 <= --join-at < ticks, 0 <= --perturb-at < "
-                    "ticks, --cmds >= 1\n");
+                    "ticks, --cmds >= 1, 1 <= --seats <= 6\n");
         return 2;
     }
 
     std::printf("lockstep_twin (BL-1875): %zu seed(s), %d ticks, join@k = %d, perturb at %d, "
-                "%d cmds/boundary; host cap 1, clients cap %u (machine %u)\n",
-                seeds.size(), ticks, join_at, perturb_at, cmds, threads_b,
+                "%d cmds/boundary per seat, %d seat(s); host cap 1, clients cap %u (machine %u)\n",
+                seeds.size(), ticks, join_at, perturb_at, cmds, seats, threads_b,
                 std::thread::hardware_concurrency());
 
     const clk::time_point t0 = clk::now();
     lua_state lua;
     std::vector<seed_result> results;
     for (const std::uint32_t s : seeds)
-        results.push_back(run_seed(lua, s, ticks, join_at, perturb_at, cmds, threads_b));
+        results.push_back(run_seed(lua, s, ticks, join_at, perturb_at, cmds, threads_b, seats));
 
     std::printf("\n seed  verdict  issued  applied  thr A/B      R1/R2 join@0  R3 join@%-2d  R4 perturbed@%-2d  "
-                "final host        seconds\n", join_at, perturb_at);
+                "seats  S1 seat-auto  S2 rival-auto  final host        seconds\n", join_at, perturb_at);
     int failed = 0;
     for (const seed_result& r : results)
     {
@@ -662,11 +827,12 @@ int main(int argc, char** argv)
                 std::snprintf(b, sizeof b, "%s", c.pass() ? "agree" : "RESULT-MISMATCH");
             return std::string(b);
         };
-        std::printf(" %4u  %-7s  %6d  %7d  %5llu/%-5llu  %-12s  %-10s  %-15s  %016" PRIX64 "  %7.1f\n", r.seed,
+        std::printf(" %4u  %-7s  %6d  %7d  %5llu/%-5llu  %-12s  %-10s  %-15s  %5d  %4lld/%-6d  %13lld  %016" PRIX64 "  %7.1f\n", r.seed,
                     r.pass() ? "PASS" : "FAIL", r.commands_total, r.commands_applied,
                     r.meter.ran[0], r.meter.ran[1],
                     cell(r.clients[0]).c_str(), cell(r.clients[1]).c_str(),
-                    cell(r.clients[2]).c_str(), r.final_host, r.seconds);
+                    cell(r.clients[2]).c_str(), r.seats, r.seat_auto, r.seat_books_moved, r.rival_auto,
+                    r.final_host, r.seconds);
         if (!r.pass())
             ++failed;
     }

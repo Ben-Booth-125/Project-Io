@@ -1,4 +1,5 @@
 #include "core/agent_protocol.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "core/app.hpp"
 #include "core/playtest_recorder.hpp" // BL-1747: the monthly virtual-playtest record
 #include "core/sim_loop.hpp"
@@ -181,7 +182,7 @@ int run_serve(int ticks, long long as_corp, bool as_any)
     // the same as it would in-process.
     const entity_id session_actor = (as_corp >= 0)
         ? static_cast<entity_id>(as_corp)
-        : w.player_entity;
+        : viewing_seat(w);
 
     // One econ tick, in one place. The warm-up loop and the TICK opcode used to
     // carry byte-identical copies of this sequence, which is how the survey step

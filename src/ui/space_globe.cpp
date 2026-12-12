@@ -1,4 +1,5 @@
 #include "space_globe.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 
 #include "core/gpu_effects.hpp" // gfx::renderer: the renderer textures are made on
 #include "terrain_palette.hpp"
@@ -130,7 +131,7 @@ rgb banded(const body_component& b, entity_id id, float u, float v)
 
 const surface& surface_of(const world& w, entity_id id, const body_component& b)
 {
-    const entity_id me = player_nation(w);
+    const entity_id me = viewing_nation(w);
     const body_survey_knowledge* k = survey_knowledge_of(w, me, id);
     const bool home   = id == w.home_body;
     const bool gridded = !body_type_is_giant(b.type) && b.type != body_type::star && b.grid_width > 0
@@ -203,7 +204,7 @@ float body_prospected_share(const world& w, entity_id body)
     const body_component& b = it->second;
     if (body == w.home_body || b.type == body_type::star || body_type_is_giant(b.type) || b.grid_width <= 0)
         return 1.0f;
-    const body_survey_knowledge* k = survey_knowledge_of(w, player_nation(w), body);
+    const body_survey_knowledge* k = survey_knowledge_of(w, viewing_nation(w), body);
     int total = 0, done = 0;
     for (const province& pr : w.provinces.provinces)
     {

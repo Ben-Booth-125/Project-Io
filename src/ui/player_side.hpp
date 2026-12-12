@@ -1,6 +1,7 @@
 #pragma once
 
 #include "world/world.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 
 namespace ui {
 
@@ -14,7 +15,8 @@ namespace ui {
 /// `player_actor(w)` out of the loop and compare against it there instead.
 inline bool is_player_side(const world& w, entity_id id)
 {
-    return id != null_entity && (id == player_actor(w) || id == w.player_entity);
+    // BL-1874: "the player" is the nation this client looks from (core/viewer.hpp).
+    return id != null_entity && id == viewing_seat(w);
 }
 
 /// BL-1406: the display name of an OWNER — a nation (after the fold every

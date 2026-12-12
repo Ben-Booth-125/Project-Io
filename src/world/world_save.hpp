@@ -1002,7 +1002,21 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// of them; both endemic figures finite and >= 0. Refused whole otherwise. v111 is a
 /// STRICT PREFIX of v112 and is read too (`k_world_save_version_pre_carve_pricing`), as
 /// a world with no carve pricing recorded: it founds no market (v110 and older as well).
-inline constexpr uint32_t world_save_version = 112;
+/// **113 (BL-1874 (N seats); MULTIPLAYER_PRINCIPLES.md § Seats) - THE SEAT SET.** Appended
+/// last, after v112's carve pricing: `world::extra_seats`, the seats past the first
+/// (`player_entity`, written at the head as ever), as a u32 count then that many ids in
+/// seat order. Zero in single player (4 bytes). Untrusted: the count at most
+/// `k_max_seats - 1`; each id a nation of the stream, not null, not `player_entity`, and
+/// no id twice. Refused whole otherwise. v112 is a STRICT PREFIX of v113 and is read too
+/// (`k_world_save_version_pre_seats`), as a world with one seat or none (v111 and older
+/// as well).
+inline constexpr uint32_t world_save_version = 113;
+
+/// BL-1874: the first version carrying the seat set section (see above).
+inline constexpr uint32_t k_world_save_version_seats = 113;
+
+/// BL-1874: v112, a strict prefix of v113.
+inline constexpr uint32_t k_world_save_version_pre_seats = k_world_save_version_seats - 1;
 
 /// BL-1841: the first version carrying the carve pricing section (see above).
 inline constexpr uint32_t k_world_save_version_carve_pricing = 112;
@@ -1479,6 +1493,8 @@ inline constexpr bool world_stream_has_space_raises(uint32_t v) { return v >= k_
 inline constexpr bool world_stream_has_migration_carry(uint32_t v) { return v >= k_world_save_version_migration_carry && !world_stream_is_space_line(v); }
 /// BL-1841: the carve pricing section.
 inline constexpr bool world_stream_has_carve_pricing(uint32_t v) { return v >= k_world_save_version_carve_pricing && !world_stream_is_space_line(v); }
+/// BL-1874: the seat set section.
+inline constexpr bool world_stream_has_seats(uint32_t v) { return v >= k_world_save_version_seats && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1877,6 +1893,12 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out);
 /// BL-1841: the v112 section's bytes (4; with a body, + 4 + 4 per resource + 4 + 1 per
 /// endemic good + 8).
 std::size_t world_save_carve_pricing_section_bytes(const world& w);
+
+/// BL-1874, VERIFICATION ONLY: the v112 stream shape - no seat set section.
+void write_world_snapshot_pre_seats(const world& w, std::ostream& out);
+
+/// BL-1874: the v113 section's bytes (4 + 4 per seat past the first).
+std::size_t world_save_seats_section_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit

@@ -1,4 +1,5 @@
 #include "ship_card.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 
 #include "icons.hpp"
 #include "missile_panel.hpp" // BL-1431: the card's missile section
@@ -118,7 +119,7 @@ sea_mission current_mission(const ui_state& u, const sea_ship& s, entity_id id)
 corp_command mission_cmd(const world& w, entity_id ship, sea_mission m, const std::vector<uint32_t>& provinces)
 {
     corp_command cmd;
-    cmd.corp    = w.player_entity;
+    cmd.corp    = viewing_seat(w);
     cmd.verb    = corp_verb::assign_sea_mission;
     cmd.subject = ship;
     cmd.order   = static_cast<uint32_t>(m);
@@ -173,7 +174,7 @@ void draw_refit_press(const world& w, ship_ui_state& u, const sea_ship& s, entit
     if (pressed && enabled)
     {
         corp_command cmd;
-        cmd.corp    = w.player_entity;
+        cmd.corp    = viewing_seat(w);
         cmd.verb    = corp_verb::refit_ship;
         cmd.subject = id;
         u.pending.push_back(cmd);
@@ -311,7 +312,7 @@ ship_order_preview preview_ship_order(const world& w, const recipe_registry& reg
                 if (holder != null_entity && holder != s.owner
                     && (is_hostile(w, s.owner, holder) || is_hostile(w, holder, s.owner)))
                     p.text += " (hostile: it waits off the coast until your side holds the water)";
-                p.cmd.corp    = w.player_entity;
+                p.cmd.corp    = viewing_seat(w);
                 p.cmd.verb    = corp_verb::land_units;
                 p.cmd.subject = ship;
                 p.cmd.tile    = tile;
@@ -427,7 +428,7 @@ bool draw_ship_selection(const world& w, const recipe_registry& reg, ui_state& u
         const ImVec2 hc = ImGui::GetCursorScreenPos();
         const float  ir = fh * 0.46f;
         icons::ship(dl, {hc.x + ir, hc.y + fh * 0.5f}, ir, cls,
-                    palette::corp_identity_colour(s.owner, w.player_entity));
+                    palette::corp_identity_colour(s.owner, viewing_seat(w)));
         ImGui::SetCursorScreenPos({hc.x + ir * 2.0f + style.ItemSpacing.x, hc.y});
         ImGui::AlignTextToFramePadding();
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s", ship_display_name(w, id));
@@ -484,7 +485,7 @@ bool draw_ship_selection(const world& w, const recipe_registry& reg, ui_state& u
             if (pressed && can_recall)
             {
                 corp_command cmd;
-                cmd.corp    = w.player_entity;
+                cmd.corp    = viewing_seat(w);
                 cmd.verb    = corp_verb::land_units;
                 cmd.subject = id;
                 cmd.tile    = null_entity;
@@ -621,7 +622,7 @@ bool draw_ship_selection(const world& w, const recipe_registry& reg, ui_state& u
             if (pressed)
             {
                 corp_command cmd;
-                cmd.corp    = w.player_entity;
+                cmd.corp    = viewing_seat(w);
                 cmd.verb    = corp_verb::embark_unit;
                 cmd.subject = uid;
                 cmd.order   = static_cast<uint32_t>(id);

@@ -248,3 +248,14 @@ entity_id draw_spawn_seat(const spawn_seat_result& ranked, std::uint32_t seed);
 /// when @p nation is not a nation of @p w. The pick path (`corp_verb::take_seat`)
 /// applies the same rule through the same function.
 bool repoint_player(world& w, entity_id nation);
+
+/// BL-1874 (MULTIPLAYER_PRINCIPLES.md § Seats): seat one more human at MAJOR
+/// nation @p nation. With nobody seated it takes the first seat
+/// (`world::player_entity`); otherwise it joins `world::extra_seats`. The seat
+/// opens as every seat does: its unfinished construction cancelled and refunded
+/// (`seat_clean_slate`), its opening force disarmed (`move_seat_force`, with no
+/// nation left behind to arm) and its dial-idled plants back on auto
+/// (`seat_release_dial_idled`). Returns false and mutates NOTHING when
+/// @p nation is not a major nation of @p w, already holds a seat, or the world
+/// already seats `k_max_seats`. Deterministic; no draw.
+bool add_seat(world& w, entity_id nation);

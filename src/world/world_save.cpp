@@ -3117,6 +3117,15 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1841 =====
+
+    // ===== BEGIN BL-1874 (v113): THE SEAT SET past the first, the last section =====
+    if (world_stream_has_seats(version))
+    {
+        w_u32(out, static_cast<uint32_t>(w.extra_seats.size()));
+        for (const entity_id s : w.extra_seats)
+            w_id(out, s);
+    }
+    // ===== END BL-1874 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3402,6 +3411,17 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1841): the v111 stream shape - no carve pricing section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_carve_pricing);
+}
+
+void write_world_snapshot_pre_seats(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1874): the v112 stream shape - no seat set section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_seats);
+}
+
+std::size_t world_save_seats_section_bytes(const world& w)
+{
+    return 4 + 4 * w.extra_seats.size();
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4235,6 +4255,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_migration_carry, world_save_migration_carry_section_bytes }, // v111
         // BL-1841: after the migration carry in writer order.
         { 2 * k_space_key + k_world_save_version_carve_pricing, world_save_carve_pricing_section_bytes }, // v112
+        // BL-1874: after the carve pricing in writer order.
+        { 2 * k_space_key + k_world_save_version_seats, world_save_seats_section_bytes }, // v113
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -4251,7 +4273,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1802: v107 appends the space books. BL-1798: v108 appends the prospected provinces.
     // BL-1819: v109 appends the space design labels. BL-1828: v110 the space raise queue.
     // BL-1840: v111 the migration carry. BL-1841: v112 the carve pricing.
-    static_assert(world_save_version == k_world_save_version_carve_pricing
+    // BL-1874: v113 the seat set.
+    static_assert(world_save_version == k_world_save_version_seats
+                      && k_world_save_version_seats == k_world_save_version_carve_pricing + 1
                       && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1
                       && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1
                       && k_world_save_version_space_raises == k_world_save_version_design_labels + 1
@@ -4368,6 +4392,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_space_raises // BL-1828: v109, nothing under construction
             && version != k_world_save_version_pre_migration_carry // BL-1840: v110, every migration carry 0
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
+            && version != k_world_save_version_pre_seats // BL-1874: v112, one seat or none
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -8178,6 +8203,27 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         s.carve_pricing = std::move(cp);
     }
     // ===== END BL-1841 =====
+    // ===== BEGIN BL-1874 (v113): the seat set past the first. Untrusted, refused whole on
+    // any breach of world_save.hpp's v113 paragraph. A v112 (and older) stream ends before
+    // it: one seat or none. =====
+    if (world_stream_has_seats(version))
+    {
+        uint32_t n = 0;
+        if (!r_u32(in, n) || n > k_max_seats - 1)
+            return false;
+        std::vector<entity_id> seats;
+        seats.reserve(n);
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id id = null_entity;
+            if (!r_id(in, id) || id == null_entity || id == s.player_entity || s.nations.count(id) == 0
+                || std::find(seats.begin(), seats.end(), id) != seats.end())
+                return false;
+            seats.push_back(id);
+        }
+        s.extra_seats = std::move(seats);
+    }
+    // ===== END BL-1874 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

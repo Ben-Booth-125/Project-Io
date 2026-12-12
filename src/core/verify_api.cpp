@@ -11,6 +11,7 @@
 #include <chrono>
 #include <thread>
 #include "app.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "core/save_game.hpp" // BL-1876: the seat_draw_* kinds verify.seat_draw names
 #include "world/army_groups.hpp" // BL-1737: verify.army_groups
 #include "core/ground_slice_3d.hpp" // set_unbudgeted: whole 3D ground per capture
@@ -1707,7 +1708,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         // Where the player nation's capital is, so a capture can aim at its star: the
         // nation's seat is public (the star marks it on the map), a position and no
         // tile data. has_capital false = the nation names no capital tile.
-        const entity_id pn = player_nation(m_world);
+        const entity_id pn = viewing_nation(m_world);
         out["player_nation"] = static_cast<unsigned>(pn);
         out["has_capital"]   = false;
         if (const auto nit = m_world.nations.find(pn); nit != m_world.nations.end())
@@ -1954,9 +1955,9 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["buildings_folded"] = r.buildings_folded;
         out["units_reowned"]    = r.units_reowned;
         out["folded"]           = true; // BL-1407: every building is a nation's
-        out["actor"]            = static_cast<unsigned int>(player_actor(m_world));
-        out["nation"]           = static_cast<unsigned int>(player_nation(m_world));
-        const float* purse      = purse_of(m_world, player_actor(m_world));
+        out["actor"]            = static_cast<unsigned int>(viewing_seat(m_world));
+        out["nation"]           = static_cast<unsigned int>(viewing_nation(m_world));
+        const float* purse      = purse_of(m_world, viewing_seat(m_world));
         out["treasury"]         = purse != nullptr ? static_cast<double>(*purse) : 0.0;
         m_ground.touch(); // ownership moved: the ground's owner washes re-bake
         return out;
@@ -2069,7 +2070,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         for (const seat_major& m : majors)
             if (m_seat_result.candidates[static_cast<std::size_t>(m.candidate)].shortlisted) ++clear;
         return std::make_tuple(static_cast<int>(majors.size()), clear,
-                               static_cast<long long>(m_world.player_entity));
+                               static_cast<long long>(viewing_seat(m_world)));
     });
     // Major row @p row's NATION id (the ranking's order) and whether the floor
     // marked it. Ranks first when nothing is ranked yet.
@@ -3395,7 +3396,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         sol::state& st = m_lua.state();
         sol::table out = st.create_table();
         out["ok"] = false;
-        const entity_id nation = player_nation(m_world);
+        const entity_id nation = viewing_nation(m_world);
         const auto nit = m_world.nations.find(nation);
         if (nit == m_world.nations.end())
             return out;
@@ -3709,7 +3710,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("recruit_pools", [this]() {
         sol::state& st = m_lua.state();
         sol::table out = st.create_table();
-        const entity_id nation = player_actor(m_world);
+        const entity_id nation = viewing_seat(m_world);
         const auto nit = m_world.nations.find(nation);
         const recruit_params& rp = m_registry.military().recruits;
         for (int t = 0; t < 3; ++t)
@@ -3748,7 +3749,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // have not run a quarter yet (pools open at zero). Not held to the cap, as a refund
     // is not; clamped to the save's pool ceiling. Returns the pool after, -1 if refused.
     v.set_function("grant_recruits", [this](const std::string& theatre, int n) -> int {
-        const auto nit = m_world.nations.find(player_actor(m_world));
+        const auto nit = m_world.nations.find(viewing_seat(m_world));
         if (nit == m_world.nations.end() || n < 0 || (theatre != "land" && theatre != "air" && theatre != "sea"))
             return -1;
         int32_t& pool = theatre == "land" ? nit->second.land_recruits : theatre == "air" ? nit->second.air_recruits : nit->second.sea_recruits;
@@ -3771,7 +3772,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["ok"] = false;
         world& w = m_world;
         const int per_class = std::clamp(per_class_opt.value_or(2), 1, 8);
-        const entity_id A = player_actor(w);
+        const entity_id A = viewing_seat(w);
         if (w.nations.find(A) == w.nations.end())
         {
             out["why"] = "no player nation";
@@ -4128,7 +4129,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         int k = 0;
         for (const auto& [sid, sh] : m_world.ships)
         {
-            if (sh.owner != m_world.player_entity)
+            if (sh.owner != viewing_seat(m_world))
                 continue;
             sol::table e = st.create_table();
             e["id"] = static_cast<unsigned>(sid);
@@ -4152,7 +4153,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // body, since a seat's opening port may stand on a lake and a lake has no mouth. Returns the
     // building's id, or 0; `verify.buildings()` is the existing read of where it stands. Verify-only.
     v.set_function("stage_sea_port", [this]() -> unsigned {
-        const entity_id nation = player_nation(m_world);
+        const entity_id nation = viewing_nation(m_world);
         if (nation == null_entity)
             return 0u;
         std::vector<entity_id> ids;
@@ -4216,10 +4217,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("stage_unit_at_port", [this](unsigned port) -> unsigned {
         const auto bit = m_world.buildings.find(static_cast<entity_id>(port));
         if (bit == m_world.buildings.end() || bit->second.type != building_type::port
-            || !owner_holds(m_world, m_world.player_entity, bit->first))
+            || !owner_holds(m_world, viewing_seat(m_world), bit->first))
             return 0u;
         for (auto& [uid, u] : m_world.units)
-            if (u.owner == m_world.player_entity && u.count > 0 && !unit_in_battle(m_world, uid))
+            if (u.owner == viewing_seat(m_world) && u.count > 0 && !unit_in_battle(m_world, uid))
             {
                 u.position = bit->second.tile;
                 return static_cast<unsigned>(uid);
@@ -4245,7 +4246,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             return false;
         economy_report rep;
         interception_record rec;
-        rec.victim_corp = player_nation(m_world);
+        rec.victim_corp = viewing_nation(m_world);
         rec.tile        = bit->second.tile;
         rec.cargo_qty   = 12.0f;
         rec.outcome     = interception_outcome::raid_sunk;
@@ -4300,11 +4301,11 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         int k = 0;
         for (const auto& [wid, wg] : m_world.wings)
         {
-            if (wg.owner != m_world.player_entity)
+            if (wg.owner != viewing_seat(m_world))
                 continue;
             sol::table e = st.create_table();
             e["id"] = static_cast<unsigned>(wid);
-            e["player"] = (wg.owner == m_world.player_entity);
+            e["player"] = (wg.owner == viewing_seat(m_world));
             e["row"] = static_cast<int>(wg.type);
             e["cls"] = static_cast<int>(wing_class(wg));
             e["mission"] = static_cast<int>(wg.mission);
@@ -4323,14 +4324,14 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("stage_wing", [this](unsigned airbase, int row) -> unsigned {
         const auto bit = m_world.buildings.find(static_cast<entity_id>(airbase));
         if (bit == m_world.buildings.end() || bit->second.type != building_type::airbase
-            || !owner_holds(m_world, m_world.player_entity, bit->first) // the player's own airbase only
+            || !owner_holds(m_world, viewing_seat(m_world), bit->first) // the player's own airbase only
             || row < 0 || row >= static_cast<int>(air_roster_table().size()))
             return 0u;
         air_wing wg;
-        wg.owner   = m_world.player_entity;
+        wg.owner   = viewing_seat(m_world);
         wg.airbase = bit->first;
         wg.type    = static_cast<std::uint16_t>(row);
-        wg.kit     = air_design_of(m_world, m_world.player_entity,
+        wg.kit     = air_design_of(m_world, viewing_seat(m_world),
                                    air_roster_table()[static_cast<std::size_t>(row)].cls);
         const entity_id wid = m_world.create_entity();
         m_world.wings.emplace(wid, std::move(wg));
@@ -4342,7 +4343,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("air_design_fitted", [this](int cls, int slot) -> int {
         if (cls < 0 || cls >= air_class_count || slot < 0 || slot >= k_air_kit_slot_count)
             return -1;
-        return static_cast<int>(air_design_fitted(m_world, m_world.player_entity, static_cast<air_class>(cls), slot));
+        return static_cast<int>(air_design_fitted(m_world, viewing_seat(m_world), static_cast<air_class>(cls), slot));
     });
 
     // Select a wing (its card on the Selection band), as select_unit does a unit.
@@ -4597,7 +4598,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         sol::table out = lua.create_table();
         sol::table gs = lua.create_table();
         int i = 0;
-        for (const entity_id g : army_groups_of(m_world, player_nation(m_world)))
+        for (const entity_id g : army_groups_of(m_world, viewing_nation(m_world)))
         {
             sol::table row = lua.create_table();
             row["id"]      = static_cast<double>(g);
@@ -4733,7 +4734,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             sol::table row = m_lua.state().create_table();
             row["id"]            = static_cast<unsigned int>(id);
             row["name"]          = nc.name;
-            row["is_player"]     = id == m_world.player_entity;
+            row["is_player"]     = id == viewing_seat(m_world);
             row["is_background"] = false;
             out[i++] = row;
         }
@@ -4763,7 +4764,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // always exists and (under spectate) always has decisions to show.
     v.set_function("strategy_filter", [this](int corp) {
         m_ui.strategy_readout_corp =
-            (corp == -1) ? m_world.player_entity : static_cast<entity_id>(corp);
+            (corp == -1) ? viewing_seat(m_world) : static_cast<entity_id>(corp);
     });
 
     // Park a fold-out ledger on one of its button-strip views (BL-117 sweep), so a
@@ -5164,7 +5165,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             mapped = pv.k->regions_mapped;
             total  = pv.k->regions_total;
         }
-        const survey_province_tally pt = survey_province_counts(m_world, player_nation(m_world), m_ui.active_body);
+        const survey_province_tally pt = survey_province_counts(m_world, viewing_nation(m_world), m_ui.active_body);
         out["mapped"] = mapped; out["total"] = total;
         out["prospected"] = pv.k != nullptr ? pt.prospected : 0;
         out["provinces"]  = pt.total;
@@ -5183,7 +5184,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         sol::state_view lua(ts);
         sol::table out = lua.create_table();
         out["staged"] = false;
-        const entity_id pn   = player_nation(m_world);
+        const entity_id pn   = viewing_nation(m_world);
         const entity_id home = m_world.home_body;
         if (pn == null_entity || !m_world.bodies.count(home))
             return out;
@@ -5263,7 +5264,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // first of each pick-one pair where both would be held, so the rest of the tree
     // is left to research live. Returns how many nodes it holds.
     v.set_function("hold_early_space", [this](int max_ring) -> int {
-        const entity_id pn = player_nation(m_world);
+        const entity_id pn = viewing_nation(m_world);
         if (pn == null_entity)
             return 0;
         auto& es = m_world.nation_tech[pn].es_held;
@@ -5282,7 +5283,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // the active body for the player nation, by the prospecting rule itself (a seeded
     // draw, BL-1820, never ahead of mapping). Returns how many it prospected.
     v.set_function("stage_prospect", [this](int n) -> int {
-        return survey_prospect_provinces(m_world, player_nation(m_world), m_ui.active_body, n);
+        return survey_prospect_provinces(m_world, viewing_nation(m_world), m_ui.active_body, n);
     });
     // BL-1609: the Design tab's Space theatre as drawn - each hull row (name, centre,
     // whether a live design stands), the open hull (-1 none) and its Save press.
@@ -5345,7 +5346,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["units"] = 0;
         out["in_transit"] = 0;
         out["debris"] = false;
-        const entity_id pn   = player_nation(m_world);
+        const entity_id pn   = viewing_nation(m_world);
         const entity_id home = m_world.home_body;
         if (pn == null_entity || !m_world.bodies.count(home))
             return out;
@@ -5434,7 +5435,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         sol::table out = lua.create_table();
         out["satellites"] = 0;
         out["stations"]   = 0;
-        const entity_id pn   = player_nation(m_world);
+        const entity_id pn   = viewing_nation(m_world);
         const entity_id home = m_world.home_body;
         if (pn == null_entity || !m_world.bodies.count(home))
             return out;
@@ -6035,7 +6036,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         int i = 1;
         for (const standing_trade& t : m_world.trades)
         {
-            if (t.owner != m_world.player_entity)
+            if (t.owner != viewing_seat(m_world))
                 continue;
             sol::table row = m_lua.state().create_table();
             row["trade_id"]    = t.id;
@@ -6062,7 +6063,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         if (!ok || !std::isfinite(points))
             return false;
         corp_command cmd;
-        cmd.corp         = m_world.player_entity;
+        cmd.corp         = viewing_seat(m_world);
         cmd.verb         = corp_verb::set_trade;
         cmd.target       = r;
         cmd.subject      = static_cast<entity_id>(from);
@@ -6073,7 +6074,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     });
     v.set_function("trades_tab_remove", [this](unsigned trade_id) {
         corp_command cmd;
-        cmd.corp  = m_world.player_entity;
+        cmd.corp  = viewing_seat(m_world);
         cmd.verb  = corp_verb::clear_trade;
         cmd.order = static_cast<std::uint32_t>(trade_id);
         m_ui.pending_order_commands.push_back(cmd);
@@ -6159,7 +6160,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // as a source. Figures the Trades tab already prints; no position.
     v.set_function("potential_gate", [this]() {
         sol::table out = m_lua.state().create_table();
-        const entity_id actor = player_actor(m_world);
+        const entity_id actor = viewing_seat(m_world);
         const entity_id mid   = ui::trades_market();
         const std::map<entity_id, float> pts = market_trade_points(m_world, m_registry, nullptr, actor);
         const auto it = pts.find(mid);
@@ -6229,7 +6230,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             const bool o = on_body(t.from_market), i = on_body(t.to_market);
             if (o) ++outs;
             if (i) ++ins;
-            if ((o || i) && t.owner == m_world.player_entity) ++mine;
+            if ((o || i) && t.owner == viewing_seat(m_world)) ++mine;
         }
         out["sells"] = outs;
         out["buys"]  = ins;
@@ -6248,7 +6249,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             return std::string("rejected_invalid");
         corp_command cmd;
         cmd.tick         = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp         = m_world.player_entity;
+        cmd.corp         = viewing_seat(m_world);
         cmd.verb         = corp_verb::set_trade;
         cmd.subject      = static_cast<entity_id>(from);
         cmd.counterparty = static_cast<entity_id>(to);
@@ -6262,7 +6263,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("set_trade_reserve", [this](double points) -> bool {
         corp_command cmd;
         cmd.tick     = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp     = m_world.player_entity;
+        cmd.corp     = viewing_seat(m_world);
         cmd.verb     = corp_verb::set_trade_reserve;
         cmd.quantity = static_cast<float>(points);
         return apply_corp_command(m_world, m_registry, cmd) == corp_command_result::applied;
@@ -6270,14 +6271,14 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
 
     // BL-1266: the trade points the player's trade buildings made on the last pass.
     v.set_function("player_trade_points", [this]() -> double {
-        const auto it = m_world.nations.find(m_world.player_entity); // BL-1407: the player IS its nation
+        const auto it = m_world.nations.find(viewing_seat(m_world)); // BL-1407: the player IS its nation
         return it == m_world.nations.end() ? 0.0 : static_cast<double>(it->second.trade_points);
     });
 
     // Does the player own a building on this body — read from the world, not
     // from the surface. `market_trades().open` must equal this and nothing else.
     v.set_function("player_operates_on", [this](entity_id body) {
-        const auto cit = m_world.nations.find(m_world.player_entity); // BL-1407
+        const auto cit = m_world.nations.find(viewing_seat(m_world)); // BL-1407
         if (cit == m_world.nations.end())
             return false;
         for (const entity_id bid : cit->second.state_assets)
@@ -6313,7 +6314,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             const auto bit = m_world.bodies.find(b);
             row["name"] = (bit != m_world.bodies.end()) ? bit->second.name : std::string{};
             bool operates = false;
-            const auto cit = m_world.nations.find(m_world.player_entity); // BL-1407
+            const auto cit = m_world.nations.find(viewing_seat(m_world)); // BL-1407
             if (cit != m_world.nations.end())
                 for (const entity_id bid : cit->second.state_assets)
                 {
@@ -6447,7 +6448,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             shipments += static_cast<int>(tp.shipments.size());
         int convoys = 0;
         for (const auto& cv : m_world.convoys)
-            if (cv.corp == m_world.player_entity || cv.corp == player_actor(m_world))
+            if (cv.corp == viewing_seat(m_world) || cv.corp == viewing_seat(m_world))
                 ++convoys;
         out["shipments"]  = shipments;
         out["convoys"]    = convoys;
@@ -6496,14 +6497,14 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         if (m_world.markets.find(a) == m_world.markets.end() || m_world.markets.find(b) == m_world.markets.end())
             return out;
         const logistics_nodes nodes = collect_logistics_nodes(m_world);
-        const convoy_leg leg = price_trade_leg(m_world, m_registry, nodes, m_world.player_entity, a, b,
+        const convoy_leg leg = price_trade_leg(m_world, m_registry, nodes, viewing_seat(m_world), a, b,
                                                static_cast<std::size_t>(r), static_cast<float>(units));
         if (!leg.viable)
             return out;
-        if (m_world.player_trade_flow.empty() || m_world.player_trade_flow.back().corp != m_world.player_entity)
+        if (m_world.player_trade_flow.empty() || m_world.player_trade_flow.back().corp != viewing_seat(m_world))
         {
             trade_flow_pass tp;
-            tp.corp = m_world.player_entity;
+            tp.corp = viewing_seat(m_world);
             m_world.player_trade_flow.push_back(std::move(tp));
         }
         m_world.player_trade_flow.back().shipments.push_back(
@@ -6719,11 +6720,11 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             // only on its own ground) filters the scan the build door will enforce.
             if (!placement_rules::can_place_in_world(m_world, tid, bt, tgt,
                                                      m_registry.construction().max_logistics_reach,
-                                                     m_world.player_entity))
+                                                     viewing_seat(m_world)))
                 continue;
             entity_id built = null_entity;
             const construction_result r = construct_building(
-                m_world, m_registry, m_world.player_entity, tid, bt, tgt, built);
+                m_world, m_registry, viewing_seat(m_world), tid, bt, tgt, built);
             const char* name =
                 r == construction_result::placed                 ? "placed" :
                 r == construction_result::invalid_tile           ? "invalid_tile" :
@@ -6766,7 +6767,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 continue;
             entity_id built = null_entity;
             const construction_result r = construct_building(
-                m_world, m_registry, m_world.player_entity, tid,
+                m_world, m_registry, viewing_seat(m_world), tid,
                 m_ui.construction.type, m_ui.construction.target, built);
             const char* name =
                 r == construction_result::placed                 ? "placed" :
@@ -6884,7 +6885,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("first_processing_building", [this]() {
         sol::state& s = m_lua.state();
         sol::table  out = s.create_table();
-        const auto cit = m_world.nations.find(m_world.player_entity); // BL-1407
+        const auto cit = m_world.nations.find(viewing_seat(m_world)); // BL-1407
         if (cit != m_world.nations.end())
         {
             for (const entity_id bld_id : cit->second.state_assets)
@@ -7048,7 +7049,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         corp_command cmd;
         cmd.tick = static_cast<int>(m_sim_loop.day_tick());
         cmd.corp = static_cast<entity_id>(t.get_or("corp",
-                       static_cast<unsigned int>(m_world.player_entity)));
+                       static_cast<unsigned int>(viewing_seat(m_world))));
         cmd.verb = static_cast<corp_verb>(verb_i);
 
         cmd.subject      = static_cast<entity_id>(t.get_or("subject", 0u));
@@ -7507,7 +7508,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 // with the highlight at every border.
                 if (!placement_rules::can_place_road(m_world, tile, s,
                                                      static_cast<std::uint8_t>(tier),
-                                                     m_world.player_entity))
+                                                     viewing_seat(m_world)))
                     continue;
                 const entity_id other = road_edge_neighbour(m_world, tile, s);
                 const auto      oit   = m_world.tiles.find(other);
@@ -8278,7 +8279,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             out["result"] = std::string("unknown_recipe");
             return out;
         }
-        const auto cit = m_world.nations.find(m_world.player_entity); // BL-1407
+        const auto cit = m_world.nations.find(viewing_seat(m_world)); // BL-1407
         if (cit == m_world.nations.end())
         {
             out["result"] = std::string("no_corp");
@@ -8299,7 +8300,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             cit->second.treasury = 1.0e9f;
             entity_id built = null_entity;
             const construction_result r =
-                construct_building(m_world, m_registry, m_world.player_entity, tid,
+                construct_building(m_world, m_registry, viewing_seat(m_world), tid,
                                    building_type::processing_facility,
                                    resource_type::iron_ore, built, rid);
             last = r == construction_result::placed                 ? "placed" :
@@ -8403,7 +8404,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         // taken, so the head can be seen on land as well as at sea. 0 = any.
         const int min_span = std::max(0, min_span_opt.value_or(0));
         const entity_id body = m_ui.active_body;
-        const entity_id corp = m_world.player_entity;
+        const entity_id corp = viewing_seat(m_world);
         if (m_world.nations.find(corp) == m_world.nations.end()) // BL-1407
             return out;
 
@@ -8572,7 +8573,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         int n = 0;
         for (const convoy_component& cv : m_world.convoys)
         {
-            if (cv.corp != m_world.player_entity) continue;
+            if (cv.corp != viewing_seat(m_world)) continue;
             sol::table row = st.create_table();
             row["id"]       = cv.id;
             row["src"]      = static_cast<unsigned>(cv.source_market);
@@ -8919,7 +8920,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             row["count"] = u.count;
             row["type"]  = static_cast<int>(u.type);
             // BL-1425: whose unit — the counter draws its bars for the player's own.
-            row["player"] = (u.owner == player_actor(m_world) || u.owner == m_world.player_entity);
+            row["player"] = (u.owner == viewing_seat(m_world) || u.owner == viewing_seat(m_world));
             // BL-1443: whether the unit holds a movement order, and whether it is on a
             // front — the two facts a right-click order changes. Booleans only.
             row["marching"] = (u.order.dest != null_entity);
@@ -9004,7 +9005,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             // the zone's shift (BL-1671 (flat ground retired): no squash remains).
             e["x"]      = hz.centre.x + (hz.stands ? hz.shift.x : 0.0f);
             e["y"]      = hz.centre.y + (hz.stands ? hz.shift.y : 0.0f);
-            e["player"] = uit->second.owner == player_actor(m_world) || uit->second.owner == m_world.player_entity;
+            e["player"] = uit->second.owner == viewing_seat(m_world) || uit->second.owner == viewing_seat(m_world);
             out[i++] = e;
         }
         return out;
@@ -9079,14 +9080,14 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("home_shelf", [this](const std::string& res) -> double {
         const resource_type rt = resource_from_name(res);
         return static_cast<double>(
-            corp_shelf_stock(m_world, m_world.player_entity, static_cast<std::size_t>(rt)));
+            corp_shelf_stock(m_world, viewing_seat(m_world), static_cast<std::size_t>(rt)));
     });
 
     // Survey read accessor: the player balance; the regions revealed on a named body
     // are `survey_regions_done` below. (BL-1639 (retire survey probe): the dispatch,
     // its day clock and its cost preview retired with the probe.)
     v.set_function("player_balance", [this]() -> double {
-        const auto it = m_world.nations.find(m_world.player_entity); // BL-1407: the treasury
+        const auto it = m_world.nations.find(viewing_seat(m_world)); // BL-1407: the treasury
         return it == m_world.nations.end() ? 0.0
                                            : static_cast<double>(it->second.treasury);
     });
@@ -9106,7 +9107,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
 
         // BL-1406: the Nation overview's subject is the player's actor (its nation).
         const ui::corp_rollups r = ui::derive_corp_rollups(
-            m_world, m_registry, m_last_econ_report, player_actor(m_world));
+            m_world, m_registry, m_last_econ_report, viewing_seat(m_world));
 
         out["cards"]    = static_cast<int>(ui::corp_card_count());
         out["measured"] = r.budget_measured;
@@ -9286,7 +9287,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             if (tc.body != m_ui.active_body || tc.grid_x != col || tc.grid_y != row)
                 continue;
             const uint32_t pid = m_world.provinces.province_of(tid);
-            const active_battle* b = (pid != 0) ? first_battle_in(m_world, pid) : nullptr;
+            const active_battle* b = (pid != 0) ? first_battle_in(m_world, pid, viewing_seat(m_world)) : nullptr;
             if (b == nullptr)
                 return false;
             m_ui.selected_entity      = null_entity;
@@ -9540,7 +9541,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // (nothing mutated).
     v.set_function("grant_marketplace", [this](unsigned market) -> unsigned {
         const auto mit = m_world.markets.find(static_cast<entity_id>(market));
-        const auto cit = m_world.nations.find(m_world.player_entity); // BL-1407
+        const auto cit = m_world.nations.find(viewing_seat(m_world)); // BL-1407
         if (mit == m_world.markets.end() || cit == m_world.nations.end())
             return 0u;
         long long cx = 0, cy = 0;
@@ -9567,7 +9568,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 continue;
             if (!placement_rules::can_place_in_world(m_world, tid, building_type::planetary_marketplace,
                                                      resource_type::iron_ore, -1.0f,
-                                                     m_world.player_entity, gate))
+                                                     viewing_seat(m_world), gate))
                 continue;
             best_d2 = d2;
             best    = tid;
@@ -9587,13 +9588,13 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     });
 
     v.set_function("grant_stock", [this](const std::string& res, double qty) {
-        const auto it = m_world.nations.find(m_world.player_entity); // BL-1407
+        const auto it = m_world.nations.find(viewing_seat(m_world)); // BL-1407
         if (it == m_world.nations.end())
             return false;
         // BL-1265: onto the SHELF of the player's home market on the home body
         // (the HQ's market) — where a hire buys its kit. Corporations hold no
         // pools, so a lent good is stock the hire then BUYS at the posted price.
-        const entity_id mid = corp_home_market(m_world, m_world.player_entity, m_world.home_body);
+        const entity_id mid = corp_home_market(m_world, viewing_seat(m_world), m_world.home_body);
         if (mid == null_entity)
             return false;
         m_world.markets.at(mid).inventory[static_cast<std::size_t>(resource_from_name(res))] +=
@@ -9614,7 +9615,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // -1 when the tile holds no building or the player has no corp.
     v.set_function("stock_building_inputs", [this](unsigned tile_u, double qty) -> int {
         const entity_id tile = static_cast<entity_id>(tile_u);
-        if (m_world.nations.find(m_world.player_entity) == m_world.nations.end()) // BL-1407
+        if (m_world.nations.find(viewing_seat(m_world)) == m_world.nations.end()) // BL-1407
             return -1;
         for (const auto& [bid, b] : m_world.buildings)
         {
@@ -9641,7 +9642,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     });
 
     v.set_function("set_balance", [this](float value) {
-        const auto it = m_world.nations.find(m_world.player_entity); // BL-1407: the treasury
+        const auto it = m_world.nations.find(viewing_seat(m_world)); // BL-1407: the treasury
         if (it != m_world.nations.end())
             it->second.treasury = value;
     });
@@ -9673,13 +9674,13 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             std::sort(nation_ids.begin(), nation_ids.end());
             sorted_owner_ids.insert(sorted_owner_ids.end(), nation_ids.begin(), nation_ids.end());
         }
-        const entity_id player_owner = player_actor(m_world);
+        const entity_id player_owner = viewing_seat(m_world);
         for (entity_id corp_id : sorted_owner_ids)
         {
             const std::vector<entity_id>* owned = assets_of(m_world, corp_id);
             if (owned == nullptr)
                 continue;
-            const bool  player = (corp_id == m_world.player_entity || corp_id == player_owner);
+            const bool  player = (corp_id == viewing_seat(m_world) || corp_id == player_owner);
             // BL-365 `is_background`: a "company" rather than a "corporation"
             // since Ben's 2026-08-28 split. A nation is neither.
             const bool  background = false; // BL-1407: no firm exists
@@ -9895,7 +9896,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("log_buildings", [this]() {
         for (const auto& [corp_id, corp] : m_world.nations) // BL-1407: every owner is a nation
         {
-            const bool player = (corp_id == m_world.player_entity);
+            const bool player = (corp_id == viewing_seat(m_world));
             for (entity_id bld_id : corp.state_assets)
             {
                 const auto bld_it = m_world.buildings.find(bld_id);
@@ -9942,7 +9943,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             cv.mode           = convoy_mode::space;
             cv.progress       = progress_opt.value_or(0.5f);
             cv.arrived        = false;
-            cv.corp           = m_world.player_entity;
+            cv.corp           = viewing_seat(m_world);
             cv.speed          = 0.1f;
             m_world.convoys.push_back(cv);
         });
@@ -9954,7 +9955,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     v.set_function("seed_lane_convoy",
         [this](const std::string& res_name, float qty, float progress, sol::optional<bool> rival) -> unsigned
         {
-            const entity_id me = player_actor(m_world);
+            const entity_id me = viewing_seat(m_world);
             // The anchor is the player's lowest-id unit here: a script frames it through
             // verify.units(), so the staging takes no position to hand back.
             const tile_component* anchor = nullptr;
@@ -10074,12 +10075,12 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 }
         }
         bc.ticks_remaining = site ? 60 : 0;
-        entity_id owner = m_world.player_entity;
+        entity_id owner = viewing_seat(m_world);
         if (rival)
         {
             entity_id best = null_entity;
             for (const auto& [cid, cc] : m_world.nations) // BL-1407: a rival nation
-                if (cid != m_world.player_entity && (best == null_entity || cid < best))
+                if (cid != viewing_seat(m_world) && (best == null_entity || cid < best))
                     best = cid;
             if (best != null_entity)
                 owner = best;
@@ -10139,7 +10140,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         sol::state_view lua(ts);
         sol::table out = lua.create_table();
         out["ok"] = false;
-        const entity_id pn  = player_nation(m_world);
+        const entity_id pn  = viewing_nation(m_world);
         const auto      nit = m_world.nations.find(pn);
         if (nit == m_world.nations.end())
             return out;
@@ -10322,7 +10323,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     });
     // The pad bank alone, for after a run forward (BL-1791).
     v.set_function("bank_pads", [this]() -> int {
-        const entity_id pn = player_nation(m_world);
+        const entity_id pn = viewing_nation(m_world);
         const auto nit = m_world.nations.find(pn);
         if (nit == m_world.nations.end())
             return 0;
@@ -10354,7 +10355,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         sol::state& s = m_lua.state();
         sol::table out = s.create_table();
         out["ok"] = false;
-        const entity_id pn = player_nation(m_world);
+        const entity_id pn = viewing_nation(m_world);
         const auto nit = m_world.nations.find(pn);
         if (nit == m_world.nations.end())
             return out;
@@ -10547,7 +10548,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["ok"] = false;
         out["near"] = false;
         out["far"]  = false;
-        const entity_id pn   = player_nation(m_world);
+        const entity_id pn   = viewing_nation(m_world);
         const entity_id body = m_ui.active_body;
         if (pn == null_entity || m_world.bodies.find(body) == m_world.bodies.end())
             return out;
@@ -10905,7 +10906,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             // nation's capital tile, and whether that nation is the player's - public
             // facts about a city, so a capture can aim at the star.
             bool capital = false, player_capital = false;
-            const entity_id pn = player_nation(m_world);
+            const entity_id pn = viewing_nation(m_world);
             for (const auto& [nid, nc] : m_world.nations)
                 if (nc.capital_tile == tit->second)
                 {

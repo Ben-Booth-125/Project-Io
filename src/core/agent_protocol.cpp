@@ -1,4 +1,5 @@
 #include "agent_protocol.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 
 #include "world/corp_ai.hpp"
 #include "world/world.hpp"
@@ -649,7 +650,7 @@ host_op service_line(const std::string& line, world& w, const recipe_registry& r
             const nation_component& nc = w.nations.at(id);
             rows << "{\"id\":" << static_cast<long>(id)
                  << ",\"name\":\"" << nc.name << "\""
-                 << ",\"is_player\":" << (id == w.player_entity ? "true" : "false")
+                 << ",\"is_player\":" << (id == viewing_seat(w) ? "true" : "false")
                  << ",\"home_nation\":" << static_cast<long>(id)
                  << ",\"is_major\":" << (nc.is_major ? "true" : "false")
                  << "}" << '\n';

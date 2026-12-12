@@ -316,7 +316,23 @@ struct world
     /// 2026-10-23: the player IS its nation). A major nation's id, chosen by the
     /// seat (`repoint_player`, `corp_verb::take_seat`); null with nobody seated.
     /// Every player verb is sent as this nation (`corp == as_nation`).
+    ///
+    /// BL-1874 (MULTIPLAYER_PRINCIPLES.md § Seats): THE FIRST SEAT of the seat
+    /// set. The set is this id followed by `extra_seats`; a simulation reader
+    /// asks `is_seated(w, nation)`, never this field. A screen asks which nation
+    /// ITS CLIENT looks from (`viewing_nation`, src/core/viewer.hpp), which is
+    /// app-side and never world state. Kept as a field because a single-player
+    /// world (and every fixture) is exactly one seat; under --spectate it is the
+    /// viewpoint anchor only (the `spectating` flag says nobody is seated).
     entity_id player_entity = null_entity;
+
+    /// BL-1874 (MULTIPLAYER_PRINCIPLES.md § Seats): the seats past the first, in
+    /// the order they were taken. Up to `k_max_seats - 1`, each a distinct nation
+    /// and never `player_entity`; taken through `add_seat` (spawn_seat.hpp).
+    /// Empty in single player, so a one-seat world hashes and saves its seat
+    /// exactly as before (state_hash folds this only when non-empty; the save
+    /// writes a u32 zero, v113). Saved; folded into `state_hash`.
+    std::vector<entity_id> extra_seats;
 
     /// The system's central star (a body entity of type body_type::star). Drawn
     /// at the Solar canvas centre; its name titles the minimap when the Solar
@@ -1577,6 +1593,9 @@ struct world
     /// pick) reproduces the seat (`tools/verify/seat_pick_check.js`,
     /// `scripts/verify/seat_pick.lua` S5). Two picks on one world hash apart;
     /// the same pick, or the draw and a pick of the drawn firm, hash alike.
+    /// BL-1874: the seats past the first (`extra_seats`) are folded after it
+    /// ONLY WHEN THERE ARE ANY (a tag, the count, the ids in seat order), so a
+    /// one-seat or seatless world hashes exactly as it did before the set.
     ///
     /// @param tick The sim day tick this snapshot is taken at (folded into the hash).
     /// @return An FNV-1a 64-bit checksum of the canonicalised snapshot.
@@ -1766,6 +1785,29 @@ bool owner_holds(const world& w, entity_id owner, entity_id building);
 /// `world::player_entity` names (Ben, 2026-10-23: the player is its nation).
 entity_id player_actor(const world& w);
 
+// ---------------------------------------------------------------------------
+// BL-1874 — the seat set (MULTIPLAYER_PRINCIPLES.md § Seats, § Preserve now 5)
+// ---------------------------------------------------------------------------
+// Up to six humans sit in one world, one major each. The set is
+// `world::player_entity` (the first seat) followed by `world::extra_seats`. A
+// SIMULATION reader — the AI prohibition, a seat-only verb, the seat's dial,
+// anything that writes state — asks membership; a VIEW reader asks the app-side
+// viewing nation (src/core/viewer.hpp), never the world.
+
+/// The most seats one world holds (six humans, one major each).
+inline constexpr std::size_t k_max_seats = 6;
+
+/// True iff @p id holds a seat: it is not null and is `player_entity` or one of
+/// `extra_seats`. Raw membership, like the `id == w.player_entity` test it
+/// replaces: under --spectate the anchor still answers true, and the callers
+/// that must see nobody seated there consult their `spectating` flag first, as
+/// they did before the set existed.
+bool is_seated(const world& w, entity_id id);
+
+/// The seat set in seat order: `player_entity` when not null, then every extra
+/// seat. Empty with nobody seated.
+std::vector<entity_id> seated_nations(const world& w);
+
 /// GENERATION ONLY (BL-1407): a nation's lowest-id SPECIALIST CHARTER
 /// (`world::gen_charters`), the record the charter walk and the reconciliation
 /// reason over; null for a minor and always null once the charters close.
@@ -1848,6 +1890,16 @@ inline constexpr int glimpse_fresh_ticks_default = 90;
 activity_vis body_activity_visibility(const world& w, entity_id body, int now_tick,
                                       int route_fresh_ticks   = route_fresh_ticks_default,
                                       int glimpse_fresh_ticks = glimpse_fresh_ticks_default);
+
+/// BL-1874: the same tier as seen BY @p viewer (raw: the nation a client looks
+/// from, `viewing_seat` in src/core/viewer.hpp) — its buildings, convoys, routes
+/// and comms satellites. `body_activity_visibility` is this with the first seat
+/// (`world::player_entity`), which the corp AI's blackboard and single player
+/// read. The glimpse store (`body_last_glimpse_tick`) is still one store for
+/// every seat.
+activity_vis body_activity_visibility_for(const world& w, entity_id viewer, entity_id body, int now_tick,
+                                          int route_fresh_ticks   = route_fresh_ticks_default,
+                                          int glimpse_fresh_ticks = glimpse_fresh_ticks_default);
 
 // ---------------------------------------------------------------------------
 // Proximity-glimpse peek (BL-099)

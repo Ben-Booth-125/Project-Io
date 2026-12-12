@@ -1,4 +1,5 @@
 #include "play_log.hpp"
+#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 
 #include "ui/format.hpp"          // date_from_day: the in-game date
 #include "ui/presentation.hpp"    // building_type_name
@@ -282,7 +283,7 @@ bool play_log::open(const world& w, const economy_report& last_report, std::uint
     m_prev_held.clear();
     m_seen_decisions = w.ai_decisions.total;
     m_quarters       = 0;
-    m_seat_nation    = player_nation(w);
+    m_seat_nation    = viewing_nation(w);
 
     // The wall clock: the file name and the header's opened_at, nothing else.
     const std::time_t now = std::time(nullptr);
@@ -329,8 +330,8 @@ bool play_log::open(const world& w, const economy_report& last_report, std::uint
     o += '{';
     kv_int(o, "nation", m_seat_nation);
     kv_str(o, "nation_name", entity_name(w, m_seat_nation));
-    kv_int(o, "champion", w.player_entity);
-    kv_str(o, "champion_name", entity_name(w, w.player_entity));
+    kv_int(o, "champion", viewing_seat(w));
+    kv_str(o, "champion_name", entity_name(w, viewing_seat(w)));
     o += '}';
     key(o, "nations");
     o += '[';
@@ -359,7 +360,7 @@ bool play_log::open(const world& w, const economy_report& last_report, std::uint
     {
         corp_command cmd;
         cmd.tick = w.current_econ_tick;
-        cmd.corp = w.player_entity;
+        cmd.corp = viewing_seat(w);
         cmd.verb = corp_verb::take_seat;
         command(w, cmd, corp_command_result::applied, day_tick, "player");
     }
@@ -465,7 +466,7 @@ void play_log::direct(const world& w, const char* verb, const char* result, std:
     kv_str(o, "result", result);
     key(o, "args");
     o += '{';
-    kv_int(o, "corp", w.player_entity);
+    kv_int(o, "corp", viewing_seat(w));
     if (tile != null_entity)    kv_int(o, "tile", tile);
     if (subject != null_entity) kv_int(o, "subject", subject);
     if (building_type >= 0)
