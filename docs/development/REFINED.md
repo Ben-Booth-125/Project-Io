@@ -2041,6 +2041,6 @@ review per item.
   - [x] T2 retire `app_screen::choosing_seat` and the Spectate press; `--seat` and `--spectate` unchanged (R6).
   - [x] T3 the preview on the waiting surface (R7). consumes: T1.
   - [x] T4 dictionary, surface inventory, question log and verify scripts (R8).
-- [ ] **Main session.** Merge L1 then L2, `verifier-review`, the integrating build, save_roundtrip / world_determinism / spectator_determinism, lockstep_twin, the visual capture, a cold review per item, a live look at the preview, one commit per item.
+- [x] **Main session.** Merge L1 then L2, `verifier-review`, the integrating build, save_roundtrip / world_determinism / spectator_determinism, lockstep_twin, the visual capture, a cold review per item, a live look at the preview, one commit per item.
   - [x] merged (L1 ef0e46cfe, L2 e7cc2cda1), integrating build OK, harness gate green bar the base-identical spectator_determinism rows, cold review per item (findings fixed).
-  - [ ] live look at the preview: computer-use access declined 2026-12-12, owed to Ben (R7).
+  - [x] live look at the preview: Ben, release build, 2026-12-12 ("Preview looks good"; heading drops "drawn at random").

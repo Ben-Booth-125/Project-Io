@@ -9796,7 +9796,7 @@
    "difficulty": 4,
    "importance": "A",
    "evaluated_difficulty": 4,
-   "status": "in_progress",
+   "status": "complete",
    "written": "2026-12-11",
    "requirements": [
     {
@@ -9845,8 +9845,8 @@
      "id": "R7",
      "text": "BL-1876: while the final generation steps load (settle, texture bake; round 6's tail or the loading screen), the drawn nation's preview shows: name, territory lit on a map, origin sentence, neighbours; settle figures fill in once landed; no reroll and no Confirm. scripts/verify capture plus a LIVE look in the built app.",
      "kind": "visual",
-     "status": "pending",
-     "evidence": "Headless: seat_preview.lua 0 failures; quick_start.lua (lane run) shows the preview during Settling industry and opens play on the drawn nation. LIVE LOOK OWED: computer-use access to ProjectIo was declined 2026-12-12; Ben to look at the preview on Quick Start. (2026-12-12)"
+     "status": "complete",
+     "evidence": "Headless: seat_preview.lua 0 failures; quick_start.lua (lane run) shows the preview during Settling industry and opens play on the drawn nation. Live look: Ben opened Quick Start in the release build 2026-12-12, \"Preview looks good\"; heading trimmed to YOUR NATION at his word. (2026-12-12)"
     },
     {
      "id": "R8",

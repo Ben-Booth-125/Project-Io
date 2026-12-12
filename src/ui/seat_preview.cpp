@@ -415,7 +415,7 @@ void app::draw_seat_preview_window(float top_y, bool corner)
 
         ImGui::PushFont(ui::font_label());
         ImGui::PushStyleColor(ImGuiCol_Text, ui::style::mute);
-        ImGui::TextUnformatted("YOUR NATION, DRAWN AT RANDOM");
+        ImGui::TextUnformatted("YOUR NATION"); // Ben, 2026-12-12: drop "drawn at random"
         ImGui::PopStyleColor();
         ImGui::PopFont();
 

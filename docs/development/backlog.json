@@ -1414,7 +1414,7 @@
    "design": "Ben, 2026-12-11. docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Desync, § The work (deterministic threaded passes). WORK: a tools/verify harness that builds one world twice (and once from its own save snapshot), feeds both the same corp_command stream across the seed library, and compares world::state_hash every tick, naming the first diverging tick. Audit every threaded pass in world/* (logistics.cpp, market_clearing.cpp and any other std::thread/async user) so its results combine in a fixed order regardless of thread count; run the harness at 1 and N threads. Wrap as a skill (needs Ben's permission)."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 78,
    "version_goal": "v0.6.0",
