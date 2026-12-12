@@ -432,6 +432,75 @@ Arms Works on its own; like ordnance they are the arms sector of state industry.
 
 ---
 
+## Era goods (Ben, 2026-12-12)
+
+**Each age unlocks goods that were not mass-produced before it.** Ben's pattern, from his two
+examples (computers in the Digitisation age, artificial intelligence in Early Space): a good first
+becomes buildable for a **narrow use**, and a later technology **spreads** it — its demand and its
+production methods across many buildings. The spreading is done by **authored production methods,
+bulk-unlocked by a technology** (Ben, 2026-12-12): one node opens a method on each of a range of
+buildings, each method an ordinary upgrade (`PRODUCTION.md` § Era goods' buildings and methods). A
+later method is the more profitable one, so researching the spread pays.
+
+Every era good is **Manufactured** (§ Origin) and held to the admission rule: a producer and a
+consumer in the same band. Every base price comes from the recipe margin anchor
+(`PRODUCTION.md` § The recipe margin anchor); none is picked. Each is an **append** to
+`resource_type`, never an insertion.
+
+| Good | Age | Opened by | Made by | Consumed by |
+|---|---|---|---|---|
+| **Computers** | Digitisation, open | — | Computer Works | spacecraft components, the kit goods, data centres; households once the Internet is held |
+| **Batteries** | Digitisation, open | — | Battery Works | the Appliance Line; the Solar Array; Battery-Electric Drones |
+| **Solar panels** | Digitisation | Wind Power | Solar Panel Works | the Solar Array (power with no fuel chain) |
+| **Intelligence** | Early Space | Data Centres | Data Centre | the Applied AI methods on most buildings |
+| **Orbital crystals** | from a station | the Microgravity factory module | a station's Microgravity factory | Crystal-Wafer computers; quantum processors |
+| **Superconductors** | late Early Space | Superconductors | Superconductor Works | quantum processors, fusion cells |
+| **Helium-3** | late Early Space | Regolith Volatiles | Helium-3 Plant, from regolith | fusion cells |
+| **Nanomaterials** | late Early Space | Carbon Nanotubes | Nanotube Works | Nanocomposite Assembly; Solid-State Cells |
+| **Quantum processors** | late Early Space | Quantum Computing | Quantum Foundry | the Quantum Data Centre |
+| **Fusion cells** | late Early Space | Helium-3 Fusion | Fusion Cell Works | the Fusion Reactor; the fusion drive (`../military/SPACE_FLEETS.md`) |
+| **Antimatter** | Era 3 | an Era 3 key no tree yet carries | Antimatter Works | none yet — exempted (below) |
+
+**Computers are the good once called electronics.** The rename is total: enum, recipes, building,
+prose. Computers are an important spacecraft component from the start. Households buy none until
+their nation holds the Internet (`POPULATION.md` § The stratum ladder).
+
+**Batteries climb in three methods.** Lead-acid cells are open in 1960 and feed one narrow use, the
+Consumer Goods Factory's Appliance Line. Lithium-ion cells (Energy Security, Digitisation) and
+solid-state cells (Solid-State Electrolytes, Early Space) are upgrades of the Battery Works, each
+more output per input, and each opens a better battery use: the Solar Array's storage and
+Battery-Electric Drones. Ben: *"better use cases for advanced batteries and higher profit from
+these later tech unlocks."*
+
+**Intelligence is a grid good, like power (Ben, 2026-12-12).** It is never cargo, it reaches only
+a tile its network reaches, and its store has a ceiling (`economy.grid_goods`). A Data Centre runs
+on grid power and computers, and an Applied AI method buys its intelligence from its own market.
+Compute is made where the power is and used close by.
+
+**The late goods are one chain off the homeworld.** Each link pulls a different off-world raw:
+regolith (helium-3), platinum-group metals (superconductors), iron-nickel ore (nanomaterials,
+as the catalyst), rare earths (superconductors) and silicon grown in orbit (orbital crystals).
+They sit late in the Early Space tree, because early space builds unprofitable colonies and
+these come once mass production and trade off-world begin. They double as the preparation for far
+space. Helium-3 is a **by-product of regolith processing**, not a new deposit layer.
+
+**Orbital crystals are made only on a station (Ben, 2026-12-12).** A station's Microgravity factory
+module always grows orbital crystals from silicon bought off the home shelf, and sells them onto
+the home market (`SPACE_ASSETS.md` § Space stations). They need no other research.
+
+**Antimatter enters now, as a placeholder (Ben, 2026-12-12).** It has an enum value and one
+recipe, the Antimatter Works (fusion cells into a trace of antimatter). That recipe names a
+mechanic key that no tree carries until Era 3 has one (`ERAS.md` § Era 3 and beyond), so nobody
+can build it. With no consumer it would fail the admission rule; it is named in `chain_depth`'s
+exemption table as a placeholder instead.
+
+**Qualification.** Each era good's recipe carries a skill need (`qualified_workforce`, PRODUCTION.md
+§ Labour demand and the shortfall): computers, batteries and solar panels at the precision tier; data centres,
+superconductors and nanomaterials above it; orbital-crystal computers, quantum processors, fusion
+cells and antimatter at the top.
+
+---
+
 ## Habitability goods
 
 Habitability goods are consumed by population centres for welfare rather than production. They do not feed industrial chains, but their supply raises local habitability, which raises workforce efficiency, which indirectly raises production throughput. Their profit margins are lower than industrial products, but they are load-bearing for any body that hosts a significant population.

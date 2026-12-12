@@ -37,20 +37,22 @@ construction; the check holds them equal.
 (`../ERAS.md` § Era 1 → Era 2 gate — space access): Rocketry held, a staffed Launchpad on the home
 body, propellant on the home shelf. A nation that has not met the gate researches none of this tree, whatever quests it holds.
 
-## The shape: three trees, one branch each
+## The shape: three trees, five branches
 
 The tree keeps the age's three trees — *Production*, *Network*, *State* — and authors one branch in
-each, the branch that carries far space's load-bearing technology. Each is the next-age branch of a
+each that carries far space's load-bearing technology, plus two more in Production that carry the
+age's goods (Ben, 2026-12-12; `../RESOURCES.md` § Era goods). Each is the next-age branch of a
 Digitisation branch, keyed by that branch's quest:
 
 | Tree | Branch | Keyed by | Carries |
 |---|---|---|---|
 | **Production** | In-Situ Propellant | *Propellant at Scale* (Energy) | prospecting, base founding, the Ice Extractor, the Electrolysis Plant |
+| **Production** | Orbital Assembly | *Domestic Chips* (Processing) | intelligence: Data Centres, Applied AI; Quantum Computing |
+| **Production** | Asteroid Prospecting | *Strategic Reserve* (Extraction) | Superconductors; Helium-3 and fusion; Carbon Nanotubes and solid-state cells |
 | **Network** | Interplanetary Convoys | *First Cargo to Orbit* (Signal & Orbit) | the Hauler, Lander and Tug hulls; drives, tanks, the debris arm |
 | **State** | Space Force | *Proven Readiness* (Force) | the Frigate and Cruiser hulls; armament, armour, bombardment, the orbital defence battery, the Shipyard module, the 9 × 7 grid |
 
-**The other seven keyed branches are reserved**: *Asteroid Prospecting*, *Orbital Assembly*,
-*Off-World Exchange*, *Orbital Port & Depots*, *Settlement Charters*, *Planetary Accords* and
+**The other five keyed branches are reserved**: *Off-World Exchange*, *Orbital Port & Depots*, *Settlement Charters*, *Planetary Accords* and
 *Orbital Fleet* (keyed by the naval quest *Blue Water*). Each
 names a branch of this age that a Digitisation quest keys; it holds no node, so holding its quest
 opens nothing. The store lists them (`reserved_branches`), and the check holds the authored and
@@ -83,6 +85,8 @@ the wedge at the rim.
 | In-Situ Propellant | +1% propellant output |
 | Interplanetary Convoys | −1% launch propellant |
 | Space Force | +1% strength for every space unit |
+| Orbital Assembly | +1% intelligence output |
+| Asteroid Prospecting | +1% platinum-group metal extraction |
 
 ## The trap
 
@@ -101,6 +105,8 @@ Each branch carries one quest, which keys the same branch of the age after this 
 | In-Situ Propellant | Refuelled Off-World | Outer-System Propellant |
 | Interplanetary Convoys | Interplanetary Trade | Deep-Space Convoys |
 | Space Force | Orbit Held | Deep-Space Fleets |
+| Orbital Assembly | Thinking Machines | Artificial Minds |
+| Asteroid Prospecting | Fusion Economy | Outer-System Industry |
 
 ## Effects
 
@@ -132,6 +138,32 @@ the system that builds, launches or designs the thing reads the key through the 
 | `space_module_shipyard` | Orbital Shipyards |
 | `space_grid_9x7` | Heavy Truss |
 | `space_hull_cruiser` | Cruisers |
+| `data_centres` | Data Centres |
+| `applied_ai` | Applied AI |
+| `quantum_computing` | Quantum Computing |
+| `superconductors` | Superconductors |
+| `helium3_extraction` | Regolith Volatiles |
+| `fusion` | Helium-3 Fusion |
+| `space_drive_fusion` | Helium-3 Fusion |
+| `solid_state_batteries` | Solid-State Electrolytes |
+| `nanomaterials` | Carbon Nanotubes |
+
+A goods key is read by every recipe that names it (`../PRODUCTION.md` § Era goods' buildings and
+methods), not by the space layer.
+
+## The goods branches (Ben, 2026-12-12)
+
+**Orbital Assembly carries intelligence.** Its first major, *Data Centres*, opens the Data Centre.
+Its left arm ends in *Applied AI*, which opens an intelligence-drawing method on most production
+buildings at once. Its right arm ends in *Quantum Computing*: the Quantum Foundry and the Quantum
+Data Centre. Orbital crystals need no node: a station's Microgravity factory grows them.
+
+**Asteroid Prospecting carries the late chain off the homeworld.** Its first major,
+*Superconductors*, opens the Superconductor Works. Its left arm runs *Regolith Volatiles* (the
+Helium-3 Plant) to *Helium-3 Fusion*: the Fusion Cell Works, the Fusion Reactor and the fusion
+drive. Its right arm runs *Solid-State Electrolytes* (solid-state cells and the Storage Solar
+Array) to *Carbon Nanotubes*: the Nanotube Works and Nanocomposite Assembly. These nodes sit at
+rings 3 and 4, late in the age, after colonies exist to feed them.
 
 ## Every node
 

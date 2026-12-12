@@ -286,6 +286,12 @@ The ritual of finalising a version: merge the working branch into `main`, snapsh
 **Era**
 A named phase in the game's industrial arc, defined by the accessible territory, available buildings, dominant strategic challenge, and **the achievement that opens it** — never a catastrophe avoided (Ben, 2026-10-26). The ladder is 1-based (renumbered 2026-08-31): a nation passes from **Era 1** (Terrestrial — its pressure Alarm) to **Era 2** (Early Space — its pressure climate) by meeting an explicit gate condition. Note this is the *document's* Era axis; `era_band` and `condition_subject::era` are separate axes that did not renumber with it. See `docs/economy/ERAS.md` § The ladder and `docs/CONCEPT.md` § Eras.
 
+**Era good**
+A good one age unlocks that was not mass-produced before it — computers and batteries in the Digitisation age, intelligence and the late chain off the homeworld in Early Space, antimatter in Era 3 (Ben, 2026-12-12). It is first buildable for a narrow use; a later technology spreads it across many buildings through authored methods it opens at once. See `docs/economy/RESOURCES.md` § Era goods.
+
+**Intelligence**
+The Early Space era good a Data Centre makes from computers and grid power, and that the Applied AI methods draw. A **grid good**, like power: never cargo, network-gated, its store capped (Ben, 2026-12-12). See `docs/economy/RESOURCES.md` § Era goods.
+
 **ISRU**
 In-situ resource utilisation. The practice of producing resources — particularly propellant — from materials extracted at the operating location rather than shipped from the home planet. The primary logistical lever in Era 1. See `docs/economy/ERAS.md`.
 
