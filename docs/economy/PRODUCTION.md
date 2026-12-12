@@ -569,7 +569,11 @@ the floor half regardless. A recipe whose primary output is an extractable raw i
 alternate: extraction is that good's cheapest route. The anchor is chosen among the routes a
 **home body can run**, since the base-price table prices home-body markets: a route that runs only
 on an airless body (§ Propellant Plant, "And it runs only there") is always an alternate (Ben,
-2026-10-09) — so propellant anchors on `propellant_atmospheric`.
+2026-10-09) — so propellant anchors on `propellant_atmospheric`. A method research opens on top of
+another, drawing inputs, does not price its good either: the opening route does, so the later method earns the
+better margin on the same price (Ben, 2026-12-12: *"higher profit from these later tech unlocks"*).
+Batteries are priced on lead-acid, not lithium-ion. The check (`recipe_margin`) still holds such a
+method to the anchor's bar where it is the cheapest route, which the opening route's price clears.
 
 **One price table for both bands.** A good's price is the larger of the two bands' anchor-route
 needs, and the bands are kept compatible by keeping their routes to a shared good at comparable
@@ -1650,7 +1654,7 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 | | `computers` (upgrade) | silicon + refined copper + REE alloy ×0.5 → computers | open |
 | | Crystal-Wafer `computers_crystal_wafer` (upgrade of `computers`) | orbital crystals ×0.25 + silicon ×0.5 + refined copper + REE alloy ×0.5 → computers ×2 | open (crystals come only from a station) |
 | Battery Works | Lead-Acid `batteries` (root) | refined copper ×0.5 + steel ×0.5 → batteries | open |
-| | Lithium-Ion `batteries_lithium` (upgrade) | REE alloy ×0.5 + refined copper ×0.5 + refined fuel ×0.25 → batteries ×2.5 | Energy Security |
+| | Lithium-Ion `batteries_lithium` (variant) | REE alloy ×0.5 + refined copper ×0.5 + refined fuel ×0.25 → batteries ×2.5 | Energy Security |
 | | Solid-State `batteries_solid_state` (upgrade of Lithium-Ion) | nanomaterials ×0.1 + REE alloy ×0.5 + refined copper ×0.5 → batteries ×5 | Solid-State Electrolytes |
 | Solar Panel Works | `solar_panels` | silicon ×2 + refined copper ×0.5 → solar panels | Wind Power |
 | Data Centre | `intelligence` (root) | computers ×0.25 → intelligence; draws grid power as every processor does | Data Centres |
@@ -1662,22 +1666,22 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 | Fusion Cell Works | `fusion_cells` | helium-3 ×0.5 + superconductors ×0.5 → fusion cells | Helium-3 Fusion |
 | Antimatter Works | `antimatter` (placeholder) | fusion cells ×4 → antimatter ×0.05 | an Era 3 key no tree carries |
 
-**Methods opened on existing buildings.**
+**Methods opened on existing buildings.** Each is an upgrade where it draws a deeper input than its base and a variant where it does not (`chain_depth` R8): computers add no depth, since contact-grade computers sit one step above a raw.
 
-| Building | Method (recipe, upgrade of) | Adds | Output | Opened by |
+| Building | Method (recipe, the method it is built on) | Adds | Output | Opened by |
 |---|---|---|---|---|
-| Consumer Goods Factory | Appliance Line `consumer_goods_appliances` (`consumer_goods`) | batteries ×0.25 | ×1.3 | open — lead-acid's narrow use |
+| Consumer Goods Factory | Appliance Line `consumer_goods_appliances` (`consumer_goods`) | batteries ×0.25, food rations to ×0.75 | ×1.1 | open — lead-acid's narrow use; no more, so it never undercuts the root route that prices consumer goods |
 | Power Plant | Solar Array `solar_array` (`wind_turbine`) | solar panels ×0.05 + batteries ×0.1, no fuel | power ×3 | Wind Power |
 | Power Plant | Storage Solar Array `solar_array_storage` (`solar_array`) | solar panels ×0.05 + batteries ×0.3 | power ×6 | Solid-State Electrolytes |
 | Power Plant | Fusion Reactor `fusion_reactor` (`coal_power_plant`) | fusion cells ×0.05, no fuel chain | power ×12 | Helium-3 Fusion |
 | Drone Works | Battery-Electric Drones `drones_battery_electric` (`drones`) | batteries ×1, alloys ×0.5 | drones ×3 | Energy Security |
 | Spacecraft Assembly Plant | Nanocomposite Assembly `spacecraft_components_nano` (`spacecraft_components`) | nanomaterials ×0.5, alloys ×1 | components ×3 | Carbon Nanotubes |
 | **The Internet** (Packet Networks) | | **computers** | | |
-| Steel Mill | Computerised Mill `steel_computerised` (`steel_bessemer`) | computers ×0.02 | ×1.25 | Packet Networks |
+| Steel Mill | Computerised Mill `steel_computerised` (`steel`) | computers ×0.02 | ×1.25 | Packet Networks |
 | Fuel Refinery | Process-Controlled Refinery `refined_fuel_process_control` (`refined_fuel`) | computers ×0.03 | ×1.25 | Packet Networks |
 | Machine Works | CNC Machine Shop `machinery_cnc` (`machinery`) | computers ×0.1 | ×1.3 | Packet Networks |
 | Alloy Works | Computer-Aided Alloying `alloys_computer_aided` (`alloys`) | computers ×0.1 | ×1.3 | Packet Networks |
-| Consumer Goods Factory | Consumer Computers Line `consumer_goods_computers` (`consumer_goods_appliances`) | computers ×0.15 | ×1.7 | Packet Networks |
+| Consumer Goods Factory | Consumer Computers Line `consumer_goods_computers` (`consumer_goods_appliances`) | computers ×0.15 | ×1.5 | Packet Networks |
 | Pharmaceutical Lab | Computational Pharmacy `medical_supplies_computational` (`medical_supplies`) | computers ×0.02 | ×1.3 | Packet Networks |
 | **Applied AI** | | **intelligence** | | |
 | Steel Mill, Fuel Refinery, Machine Works, Alloy Works, Consumer Goods Factory, Pharmaceutical Lab | `<product>_ai` (each the building's Internet method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |

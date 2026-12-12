@@ -197,6 +197,13 @@ world_gen = {
             -- BL-1527, the seventh kit good, derived the same way: ship hulls
             -- 2 x (16.1 + 42.5 + 30.5 + 0.75) + 0.1.
             ship_hulls             = 31.7771,
+            -- BL-1891 (Ben, 2026-12-12), the Digitisation age's era goods, each at k = 1 on its
+            -- opening route (PRODUCTION.md § The recipe margin anchor; a method research opens
+            -- as an upgrade is an alternate): batteries on lead-acid, 2 x (0.5 x 4.5333 +
+            -- 0.5 x 5.3667 + 0.1), so lithium-ion earns k = 2.2 on it; solar panels by the building
+            -- rule (rule_priced): the Solar Panel Works earns twice the advanced band's top.
+            batteries              = 10.4,
+            solar_panels           = 16.5,
         },
 
         -- Nation tradeable-resource concentration gates (BL-096): a nation

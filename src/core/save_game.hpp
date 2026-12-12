@@ -396,7 +396,9 @@ inline constexpr uint32_t save_game_magic =
 /// resource_count-wide array 56 wide, the last report, then the pins. The reader takes
 /// v25, v26, v27, v28 (55, report, pins), v29 (56, report, no pins) and v30; a stream
 /// without the pins tail opens with no pins.
-inline constexpr uint32_t save_game_version = 30; // the space merge: 56 wide, report, pins
+inline constexpr uint32_t save_game_version = 31; // BL-1891: v30's layout, 58 wide (the era goods)
+/// BL-1891: v30, the v31 layout with every resource_count-wide array 56 wide.
+inline constexpr uint32_t save_game_version_pre_era_goods = 30;
 /// The space-mechanics branch's layout (BL-1603): 55 wide, report, pins.
 inline constexpr uint32_t save_game_version_space_pins = 28;
 /// Does an envelope of @p version carry the pins tail? v28 and v30 on (v29 does not).

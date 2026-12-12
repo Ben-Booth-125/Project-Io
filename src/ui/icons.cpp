@@ -930,6 +930,30 @@ void item_power(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
     }
 }
 
+void item_batteries(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // A cell standing upright: a tall body, a small terminal nub on top.
+    const ImVec2 body[4] = {{-0.5f, -0.72f}, {0.5f, -0.72f}, {0.5f, 1.0f}, {-0.5f, 1.0f}};
+    item_poly(dl, c, r, body, 4, fill);
+    const ImVec2 nub[4] = {{-0.2f, -1.0f}, {0.2f, -1.0f}, {0.2f, -0.72f}, {-0.2f, -0.72f}};
+    item_poly(dl, c, r, nub, 4, fill);
+    if (r >= k_item_edge_min_r) // the charge line, so it reads as a cell rather than a box
+        dl->AddLine(at(c, r, -0.5f, 0.1f), at(c, r, 0.5f, 0.1f), outline, 1.0f);
+}
+
+void item_solar_panels(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // A panel tilted toward the sky: a parallelogram, cell lines across it.
+    const ImVec2 panel[4] = {{-0.7f, -0.6f}, {1.0f, -0.6f}, {0.7f, 0.7f}, {-1.0f, 0.7f}};
+    item_poly(dl, c, r, panel, 4, fill);
+    dl->AddLine(at(c, r, 0.0f, 0.7f), at(c, r, 0.0f, 1.0f), fill, item_stroke(r, 0.18f)); // the stand
+    if (r >= k_item_edge_min_r)
+    {
+        dl->AddLine(at(c, r, -0.85f, 0.05f), at(c, r, 0.85f, 0.05f), outline, 1.0f);
+        dl->AddLine(at(c, r, 0.15f, -0.6f), at(c, r, -0.15f, 0.7f), outline, 1.0f);
+    }
+}
+
 void item_small_arms(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
 {
     // A rifle in profile, muzzle right: long barrel, a body, a stock dropping behind.
@@ -1217,6 +1241,8 @@ void item_shape(ImDrawList* dl, ImVec2 centre, float r, resource_type res, ImU32
         case resource_type::drones:                item_drones(dl, c, r, fill);         return;
         case resource_type::airframes:             aircraft(dl, c, r, fill, true);      return; // the airbase's own shape
         case resource_type::ship_hulls:            anchor(dl, c, r, fill);              return; // BL-1527: the port's own shape
+        case resource_type::batteries:             item_batteries(dl, c, r, fill);      return; // BL-1891
+        case resource_type::solar_panels:          item_solar_panels(dl, c, r, fill);   return; // BL-1891
         // RETIRED SLOT: nothing produces it and no market prices it, so no row
         // draws this. The crane is honest if an old save's shelf ever surfaces it.
         case resource_type::construction_capacity: under_construction(dl, c, r, fill); return;

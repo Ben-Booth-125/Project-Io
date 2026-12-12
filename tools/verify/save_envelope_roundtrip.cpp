@@ -1136,7 +1136,7 @@ int main()
     // S12 -- a v25 stream (no tail) still reads whole and opens with an EMPTY
     // report, as every load did before v27.
     // -----------------------------------------------------------------------
-    static_assert(save_game_version == 30 && save_game_version_econ_report == 27
+    static_assert(save_game_version == 31 && save_game_version_econ_report == 27
                       && save_game_version_pre_econ_report == 25,
                   "S11/S12 pin v27 as the first last-report layout over a v25 prefix (v30 today)");
     {
@@ -1356,7 +1356,7 @@ int main()
         // S14 (BL-1603; the space merge): the pins ride at the tail of v28 (the space
         // branch's layout, 55 wide) and v30; v27 and v29 carry none and open with none.
         // Every one reads its report whole.
-        static_assert(save_game_version == 30 && save_game_version_space_pins == 28
+        static_assert(save_game_version == 31 && save_game_version_space_pins == 28
                           && envelope_has_pins(28) && envelope_has_pins(30) && !envelope_has_pins(29)
                           && !envelope_has_pins(27),
                       "S14 pins v28 and v30 as the pins layouts");
@@ -1370,6 +1370,20 @@ int main()
             const bool pok = read_save_game(k_path, pw, pe);
             check(!pok && pe.pins == std::vector<uint32_t>{ 99 },
                   "S14 a v27, v28 or v29 stream is REFUSED: its world predates the monthly tick (world v94, BL-1642)");
+        }
+        // BL-1891 (the era goods): v30, today's layout 56 wide carrying a v112 world, still
+        // reads whole - its report and pins too - and the two new goods open at zero.
+        static_assert(save_game_version_pre_era_goods == 30 && envelope_has_pins(30),
+                      "S14b pins v30 as the 56-wide layout before the era goods");
+        {
+            check(write_save_game_at(k_path, w, env, save_game_version_pre_era_goods),
+                  "S14b the verification writer wrote a v30 file");
+            world         ew;
+            save_envelope ee;
+            const bool eok = read_save_game(k_path, ew, ee);
+            check(eok && ee.pins == env.pins
+                      && ee.last_corp_standings.size() == env.last_corp_standings.size(),
+                  "S14b a v30 stream (56 wide, v112 world) reads whole, its report and pins too");
         }
         // A version no build has written is refused.
         write_save_game(k_path, w, env);

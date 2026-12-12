@@ -288,7 +288,14 @@ enum class resource_type : uint8_t
     // machinery at the Arms Works. world_save_version bumped 80 -> 81 for this append: a
     // v76..v80 stream is read 55 wide (`k_resource_count_pre_ship_hulls`), the new good zero.
     ship_hulls             = 55, ///< Arms Works, from steel + alloys + machinery. Later ship hulls.
-    count                  = 56
+
+    // --- The Digitisation age's era goods (BL-1891; Ben, 2026-12-12, RESOURCES.md § Era goods) ---
+    //
+    // world_save_version bumped 112 -> 113 for this append: a v81..v112 stream (56 wide) is
+    // read `k_resource_count_pre_era_goods` wide, the new goods zero.
+    batteries              = 56, ///< Battery Works: lead-acid, lithium-ion, solid-state cells.
+    solar_panels           = 57, ///< Solar Panel Works, from silicon + refined copper.
+    count                  = 58
 };
 
 static constexpr std::size_t resource_count = static_cast<std::size_t>(resource_type::count);
@@ -304,6 +311,10 @@ static constexpr std::size_t k_resource_count_pre_airframes = 54;
 /// BL-1527: the roster's width before ship hulls was appended (v76..v80 streams carry
 /// per-resource arrays this wide).
 static constexpr std::size_t k_resource_count_pre_ship_hulls = 55;
+
+/// BL-1891: the roster's width before the Digitisation age's era goods were appended
+/// (v81 and v88..v112 streams carry per-resource arrays this wide).
+static constexpr std::size_t k_resource_count_pre_era_goods = 56;
 
 // ===========================================================================
 // BL-762 — where a resource CAME FROM
@@ -420,6 +431,8 @@ constexpr resource_origin resource_origin_of(resource_type r)
         case resource_type::drones:
         case resource_type::airframes:
         case resource_type::ship_hulls:
+        case resource_type::batteries:
+        case resource_type::solar_panels:
             return resource_origin::manufactured;
 
         case resource_type::count:

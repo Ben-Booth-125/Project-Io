@@ -437,8 +437,9 @@ constexpr const auto& k_read_mechanics = space_keys::near_space;
 /// Mechanic keys with a reader that are not space keys. `offshore_drilling` (Offshore
 /// Drilling, BL-1522, Ben 2026-11-10): read by placement_rules::can_place_in_world - an
 /// Oil Platform may stand on shelf sea. tech_tree_store.js --check exempts exactly these
-/// from the space-key lists.
-constexpr std::string_view k_read_other_mechanics[] = { "offshore_drilling" };
+/// from the space-key lists. `internet` (Packet Networks, BL-1891, Ben 2026-12-12): read by
+/// inject_population_demand - a gated household row (computers) waits on it.
+constexpr std::string_view k_read_other_mechanics[] = { "offshore_drilling", "internet" };
 
 /// Named extraction sites a scope may name (`extraction_site_name`).
 constexpr std::string_view k_sites[] = { "farm", "fishing_wharf", "well" };

@@ -34,6 +34,7 @@ local family = {
   ordnance = "heavy", small_arms = "heavy", armoured_vehicles = "heavy", artillery_pieces = "heavy",
   guided_weapons = "heavy", drones = "heavy", airframes = "heavy", ship_hulls = "heavy",
   spacecraft_components = "heavy",
+  batteries = "adv", solar_panels = "adv", -- BL-1891 (Ben, 2026-12-12): the era goods
 }
 local band = { basic = { 400, 600, 60 }, adv = { 800, 1200, 60 }, heavy = { 1500, 2500, 72 } }
 
@@ -76,9 +77,16 @@ for _, g in ipairs(order) do
     local rcs = by_good[g]
     -- the anchor route: the cheapest a HOME body can run (an airless-only route is always an
     -- alternate, PRODUCTION.md § The recipe margin anchor)
+    -- A method research opens off another (an upgrade or a variant) that draws inputs is an
+    -- alternate too (Ben, 2026-12-12, the era goods: "higher profit from these later tech
+    -- unlocks"): the opening route prices the good, and the later method earns the better
+    -- margin on it. The input-free Wind Turbine still prices power.
     table.sort(rcs, function(a, b)
       local ha, hb = a.air ~= "airless", b.air ~= "airless"
       if ha ~= hb then return ha end
+      local function later(r) return r.research_opened and (r.upgrade_of or r.variant_of) and next(r.inputs or {}) ~= nil end
+      local la, lb = not later(a), not later(b)
+      if la ~= lb then return la end
       return val(a.inputs) / a.outputs[primary(a)] < val(b.inputs) / b.outputs[primary(b)]
     end)
     local rc, pg = rcs[1], primary(rcs[1])

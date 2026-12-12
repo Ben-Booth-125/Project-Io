@@ -1002,7 +1002,21 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// of them; both endemic figures finite and >= 0. Refused whole otherwise. v111 is a
 /// STRICT PREFIX of v112 and is read too (`k_world_save_version_pre_carve_pricing`), as
 /// a world with no carve pricing recorded: it founds no market (v110 and older as well).
-inline constexpr uint32_t world_save_version = 112;
+///
+/// **113 (BL-1891, Ben 2026-12-12, RESOURCES.md § Era goods) - THE ERA GOODS, batteries and solar
+/// panels.** `resource_type` gains `batteries` and `solar_panels` at the enum's tail, so
+/// `resource_count` moves 56 -> 58 and every per-resource array is two elements longer; the
+/// carve pricing's resource count is the stream's width. No section is added. v112 is read too
+/// (`k_world_save_version_pre_era_goods`), every per-resource array 56 wide
+/// (`k_resource_count_pre_era_goods`), the new goods zero and repriced from the authored table
+/// as the kit goods are.
+inline constexpr uint32_t world_save_version = 113;
+
+/// BL-1891: the first version whose per-resource arrays are 58 wide.
+inline constexpr uint32_t k_world_save_version_era_goods = 113;
+
+/// BL-1891: v112, every per-resource array 56 wide; otherwise the v113 layout.
+inline constexpr uint32_t k_world_save_version_pre_era_goods = k_world_save_version_era_goods - 1;
 
 /// BL-1841: the first version carrying the carve pricing section (see above).
 inline constexpr uint32_t k_world_save_version_carve_pricing = 112;
@@ -1558,8 +1572,9 @@ inline constexpr std::size_t world_stream_resource_width(uint32_t version)
 {
     return version < 74 ? k_resource_count_pre_kit_goods
          : version < 76 ? k_resource_count_pre_airframes
-         : world_stream_has_naval(version) ? resource_count // v81, v88 on: 56 wide
-                        : k_resource_count_pre_ship_hulls; // v76..v80, v82, v83: 55
+         : !world_stream_has_naval(version) ? k_resource_count_pre_ship_hulls // v76..v80, v82, v83: 55
+         : version < k_world_save_version_era_goods ? k_resource_count_pre_era_goods // v81, v88..v112: 56
+                                                    : resource_count; // BL-1891: v113 on, 58
 }
 
 /// BL-1480: the first version carrying the peace-refusals section (see above).
@@ -2106,6 +2121,15 @@ void write_world_snapshot_pre_stacked(const world& w, std::ostream& out);
 /// BL-1527: the bytes ship hulls' one extra element adds to every per-resource array of the
 /// stream `w` writes. A harness comparing a pre-v81 stream's length against today's adds it.
 std::size_t world_save_ship_hulls_bytes(const world& w);
+
+/// BL-1891, VERIFICATION ONLY: the v112 stream shape - every per-resource array 56 wide.
+void write_world_snapshot_pre_era_goods(const world& w, std::ostream& out);
+
+/// BL-1891: the bytes v113's two new columns add over v112 (the carve pricing's two new
+/// prices excluded: world_save_carve_pricing_section_bytes counts them at today's width).
+/// Not a trailing section, so not in world_save_tail_bytes_after: a sum sizing a v88..v112 stream
+/// against today's adds it (world_save_ship_hulls_bytes, sizing v83 and older, already does).
+std::size_t world_save_era_goods_bytes(const world& w);
 /// VERIFICATION ONLY (BL-1583): the v80 stream shape - no station section.
 void write_world_snapshot_pre_stations(const world& w, std::ostream& out);
 

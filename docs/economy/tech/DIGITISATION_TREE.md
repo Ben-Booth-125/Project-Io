@@ -303,9 +303,9 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-PR-EN-B` | Civil Nuclear Power | major | 4 | unlocks the Nuclear Plant: powers 4 province buildings with no fuel draw. Trap: each one raises every rival’s Alarm toward you by 2 | Reactor Safety + Uranium Enrichment |
 | `DG-PR-EN-C1` | Cryogenic Storage | minor | 3 | propellant holding losses -50%; station Fuel depot modules may be fitted | Fuel Economy III |
 | `DG-PR-EN-C` | Propellant Synthesis | major | 4 | propellant recipes +20% yield | Cryogenic Storage |
-| `DG-PR-EN-M` | Energy Security | mastery | 4 | -3% fuel draw at every building | Civil Nuclear Power + Propellant Synthesis |
+| `DG-PR-EN-M` | Energy Security | mastery | 4 | -3% fuel draw at every building; Battery Works may make lithium-ion cells; Drone Works may make battery-electric drones | Civil Nuclear Power + Propellant Synthesis |
 | `DG-PR-EN-Q` | Propellant at Scale | quest | 4 | propellant output +15%. **Deed:** a propellant plant fully staffed for 24 months. **Keys next age:** In-Situ Propellant | Propellant Synthesis |
-| `DG-PR-EN-W` | Wind Power | major | 2 | unlocks the Wind Turbine: land power with no fuel | Fuel Economy II + Fuel Economy III |
+| `DG-PR-EN-W` | Wind Power | major | 2 | unlocks the Wind Turbine: land power with no fuel; unlocks the Solar Panel Works and the Solar Array: power from panels and batteries, with no fuel chain | Fuel Economy II + Fuel Economy III |
 
 ### Network — how far and fast the nation moves goods and word
 
@@ -342,7 +342,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-NE-MK-T3` | Trade Desk II | travel | 2 | +2% trade capacity at every Marketplace | Electronic Settlement |
 | `DG-NE-MK-T5` | Trade Desk III | travel | 2 | +2% trade capacity at every Marketplace | Electronic Settlement |
 | `DG-NE-MK-B1` | Communication Satellites | minor | 3 | activity fog lifts on every market you trade with; Comms satellites may be launched | Trade Desk II |
-| `DG-NE-MK-B` | Packet Networks | major | 4 | trade capacity +30% at every Marketplace; national research +10%; station Comms relay modules may be fitted; stock holding cost and spoilage -20% | Communication Satellites |
+| `DG-NE-MK-B` | Packet Networks | major | 4 | trade capacity +30% at every Marketplace; national research +10%; station Comms relay modules may be fitted; stock holding cost and spoilage -20%; the Internet: households of stratum 3 and up buy computers, and six buildings may run a computer-using method | Communication Satellites |
 | `DG-NE-MK-M` | Market Depth | mastery | 4 | +3% trade capacity at every Marketplace | Packet Networks |
 | `DG-NE-MK-Q` | Open Markets | quest | 2 | trade points +5%. **Deed:** trade with the markets of 3 other nations in three months. **Keys next age:** Off-World Exchange | Electronic Settlement |
 

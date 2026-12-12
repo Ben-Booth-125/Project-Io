@@ -60,6 +60,14 @@ struct era_basket
 {
     era_band                          era           = era_band::any;
     std::array<float, resource_count> demand_basket = {};
+    /// BL-1891 (Ben, 2026-12-12; POPULATION.md § Computers join the rungs): a GATED
+    /// household row. `mechanic` names the technology key the centre's nation must hold
+    /// (empty: none), `min_scale` the least centre scale the row reaches (0: every
+    /// centre). A gated row is kept OUT of the registry's fold - it varies by centre - and
+    /// inject_population_demand adds it per centre. Only the population basket may gate.
+    std::string                       mechanic;
+    int                               min_scale     = 0;
+    bool gated() const { return !mechanic.empty() || min_scale > 0; }
 };
 
 /// Which bodies a recipe may run on, by their air (Ben, 2026-10-09). `any` for
@@ -1333,6 +1341,11 @@ public:
         return m_population_basket;
     }
 
+    /// BL-1891: the GATED household rows the current band admits, in authored order -
+    /// kept out of population_demand_basket() above because each one reaches only the
+    /// centres its key and scale floor admit. inject_population_demand adds them per centre.
+    const std::vector<era_basket>& population_gated_baskets() const { return m_population_gated; }
+
     /// BL-340/BL-365 background-industrial-demand tunables (economy.background_demand in Lua).
     const background_demand_params& background_demand() const { return m_background_demand; }
 
@@ -1841,13 +1854,17 @@ private:
             dst = shared;
             for (const era_basket& b : rows)
             {
-                if (!era_permits(m_era, b.era))
+                if (!era_permits(m_era, b.era) || b.gated()) // BL-1891: gated rows add per centre
                     continue;
                 for (std::size_t r = 0; r < resource_count; ++r)
                     dst[r] += b.demand_basket[r];
             }
         };
         fold(m_population_demand.demand_basket, m_population_demand.baskets, m_population_basket);
+        m_population_gated.clear();
+        for (const era_basket& b : m_population_demand.baskets)
+            if (b.gated() && era_permits(m_era, b.era))
+                m_population_gated.push_back(b);
         fold(m_background_demand.demand_basket, m_background_demand.baskets, m_background_basket);
         fold(m_endemic_demand.demand_basket,    m_endemic_demand.baskets,    m_endemic_basket); // BL-647
     }
@@ -2004,6 +2021,7 @@ private:
     growth_params m_growth = {};
     migration_params m_migration = {};
     population_demand_params m_population_demand = {};
+    std::vector<era_basket>  m_population_gated; ///< BL-1891: see population_gated_baskets()
     background_demand_params m_background_demand = {};
     endemic_demand_params    m_endemic_demand    = {}; // BL-647
     /// BL-640: the era-resolved folds of the three above, rebuilt by

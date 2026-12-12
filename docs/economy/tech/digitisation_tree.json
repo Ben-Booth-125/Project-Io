@@ -1025,12 +1025,20 @@
      "DG-PR-EN-C"
     ]
    ],
-   "advantage": "-3% fuel draw at every building",
+   "advantage": "-3% fuel draw at every building; Battery Works may make lithium-ion cells; Drone Works may make battery-electric drones",
    "effects": [
     {
      "kind": "unread",
      "what": "-3% fuel draw at every building",
      "waits_on": "building fuel draw"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "batteries_lithium"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "drones_battery_electric"
     }
    ],
    "cost_units": 1
@@ -1453,7 +1461,7 @@
      "DG-NE-MK-B1"
     ]
    ],
-   "advantage": "trade capacity +30% at every Marketplace; national research +10%; station Comms relay modules may be fitted; stock holding cost and spoilage -20%",
+   "advantage": "trade capacity +30% at every Marketplace; national research +10%; station Comms relay modules may be fitted; stock holding cost and spoilage -20%; the Internet: households of stratum 3 and up buy computers, and six buildings may run a computer-using method",
    "effects": [
     {
      "kind": "unread",
@@ -1476,6 +1484,35 @@
      "kind": "unread",
      "what": "stock holding cost and spoilage -20%",
      "waits_on": "holding losses by nation"
+    },
+    {
+     "kind": "mechanic",
+     "key": "internet",
+     "what": "households of stratum 3 and up buy computers"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "steel_computerised"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "refined_fuel_process_control"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "machinery_cnc"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "alloys_computer_aided"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "consumer_goods_computers"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "medical_supplies_computational"
     }
    ],
    "cost_units": 6
@@ -3389,11 +3426,19 @@
      "DG-PR-EN-T5"
     ]
    ],
-   "advantage": "unlocks the Wind Turbine: land power with no fuel",
+   "advantage": "unlocks the Wind Turbine: land power with no fuel; unlocks the Solar Panel Works and the Solar Array: power from panels and batteries, with no fuel chain",
    "effects": [
     {
      "kind": "unlock_recipe",
      "recipe": "wind_turbine"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "solar_panels"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "solar_array"
     }
    ],
    "cost_units": 6

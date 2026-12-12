@@ -872,16 +872,36 @@ int main()
         // output feeds the Shipwright, so it is expected to show
         // `consumed[r] == true` on its own merits.
 
+        // THE PLAY LIST, not the opening one (BL-1891, the era goods): a good only a
+        // method research opens makes - solar panels behind Wind Power - is obtainable in
+        // play, and a good only such a method draws is wanted there. Each still needs a
+        // real producer and a real consumer; what moves is only that a tree-gated recipe
+        // counts as one. The goods that stand on gated recipes alone are printed, so the
+        // widening is never silent.
         std::vector<bool> produced(resource_count, false);
         std::vector<bool> consumed(resource_count, false);
-        for (int i = 0; i < reg.recipe_count(building_type::processing_facility); ++i)
+        std::vector<bool> produced_open(resource_count, false);
+        std::vector<bool> consumed_open(resource_count, false);
+        for (int i = 0; i < reg.play_recipe_count(building_type::processing_facility); ++i)
         {
-            const recipe& rc = reg.recipe_at(building_type::processing_facility, i);
+            const recipe& rc = reg.play_recipe_at(building_type::processing_facility, i);
             for (std::size_t r = 0; r < resource_count; ++r)
             {
-                if (rc.outputs[r] > 0.0f) produced[r] = true;
-                if (rc.inputs[r]  > 0.0f) consumed[r] = true;
+                if (rc.outputs[r] > 0.0f) { produced[r] = true; if (!rc.research_opened) produced_open[r] = true; }
+                if (rc.inputs[r]  > 0.0f) { consumed[r] = true; if (!rc.research_opened) consumed_open[r] = true; }
             }
+        }
+        {
+            std::string made, drawn;
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                if (produced[r] && !produced_open[r])
+                    made += (made.empty() ? "" : ", ") + res_name(r);
+                if (consumed[r] && !consumed_open[r])
+                    drawn += (drawn.empty() ? "" : ", ") + res_name(r);
+            }
+            std::printf("      made only by a method research opens: %s\n", made.empty() ? "(none)" : made.c_str());
+            std::printf("      drawn only by a method research opens: %s\n", drawn.empty() ? "(none)" : drawn.c_str());
         }
         std::vector<bool> extractable(resource_count, false);
         for (const resource_type e : placement_rules::k_extractable)

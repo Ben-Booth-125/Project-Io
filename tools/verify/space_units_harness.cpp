@@ -881,7 +881,7 @@ int main()
         std::ostringstream os82(std::ios::binary);
         write_world_snapshot_pre_space_units(w, os82);
         const std::string b82 = os82.str();
-        check(b82.size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, w) /* the space merge: a v89 stream carries no space section */ == b.size(),
+        check(b82.size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, w) /* the space merge: a v89 stream carries no space section */ + world_save_era_goods_bytes(w) /* BL-1891 (v113) */ == b.size(),
               "U16b", fmt("section %zu bytes; v89 (no space section) %zu, (+ %zu after) == %zu", sec, b82.size(),
                           tail, b.size()));
         // The v82 prefix of a unit-free world reads, as a world with none.

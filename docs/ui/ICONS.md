@@ -344,6 +344,8 @@ agree. Two do not, because their building shape fails at a row's size. The rest:
 | Guided Weapons | A missile on the diagonal with swept fins. Ordnance's shell stands upright and has none |
 | Drones | A quadcopter from above: four rotor rings on a crossed frame |
 | Airframes | The `aircraft` (§ 1, Airbase), the airbase's own shape |
+| Batteries | A cell standing upright: a tall body, a terminal nub on top, one charge line across |
+| Solar Panels | A panel tilted toward the sky, on one short stand, a cross of cell lines |
 | Construction Capacity | The `under_construction` crane. A retired slot no market prices; drawn only so no id is left blank |
 
 A good's building (§ 1c) keeps its generic ore chunk or processing square where it has no bespoke

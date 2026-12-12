@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*220 entries — 96 open, 124 resolved.*
+*225 entries — 101 open, 124 resolved.*
 
 ---
 
@@ -1102,6 +1102,66 @@ ROADS (BL-1862 roads all six sides): read narrowly - a road crosses any of six s
 **Why it matters.** Each is visible in play or in a gate, and each was small enough to take as a default inside a ruling you gave on 2026-12-10.
 
 > **Recommendation:** Keep all; the one most worth a second look is the ROADS reading, since the wide reading would move every off-road path.
+
+### NR-1395 — A method research opens on top of another does not set its good's base price
+*decision · raised 2026-12-12 · from BL-1891 INTERNET_BATTERIES_SOLAR build, 2026-12-12 (era goods side session)*
+
+The building price rule (tools/session/building_price_rule.lua) prices each good off its cheapest route. The Internet methods, Lithium-Ion Cells and Battery-Electric Drones are cheaper per unit by design, so as anchors they would cut machinery 17%, alloys 18%, consumer goods 29% and drones 27%. I made a research-opened method built on another route (upgrade or variant) that draws inputs an alternate in the rule, so the opening route keeps pricing the good. No existing anchor moves (the input-free Wind Turbine stays power's anchor). recipe_margin is unchanged: its k bar is a floor, and every new method clears it.
+
+**Why it matters.** Your note asked that later tech unlocks earn higher profit. Anchoring on the new method would hand the gain back as a lower price. PRODUCTION.md § The recipe margin anchor still says "the cheapest route"; if you keep this reading, that sentence gains the exception.
+
+- A) Keep it: a method research opens on top of another, drawing inputs, is an alternate; the exception is written into PRODUCTION.md
+- B) Anchor on the cheapest route as written, and let the new methods cut the base prices
+
+> **Recommendation:** A: it is what makes the tech unlocks worth taking.
+
+### NR-1396 — Batteries priced on lead-acid (10.4); the Appliance Line is a variant at 1.1
+*decision · raised 2026-12-12 · from BL-1891 INTERNET_BATTERIES_SOLAR build, 2026-12-12 (era goods side session)*
+
+Under NR-1395's reading batteries are priced at k = 1 on the open lead-acid route: 10.4. Lithium-ion then earns k = 2.2 on it. The Appliance Line is open from the start, so two checks bind it. The price rule: at the designed 1.3 it undercut the root consumer goods route (a 12% cut). chain_depth R2: an open method at the root's depth must not dominate it or be dominated by it on input cost. It is now a variant (food rations 0.75, steel 1, batteries 0.25), its basket costing the root's 9.00 to the digit at R2's reference prices, the precedent the steel frame and reinforced concrete set, and it yields 1.1 (k = 0.70). The Consumer Computers Line built on it yields 1.5, not 1.7. The Internet methods, Lithium-Ion and Battery-Electric Drones are variants, not upgrades: contact-grade computers add no chain depth (R8b).
+
+**Why it matters.** Both are in-band calibrations off the design tables (PRODUCTION.md now reads 1.25).
+
+- A) Keep all of it
+- B) Gate the Appliance Line behind research, so neither check binds it, and restore 1.3
+
+> **Recommendation:** A.
+
+### NR-1397 — Solar panels are rule-priced at 16.5
+*decision · raised 2026-12-12 · from BL-1891 INTERNET_BATTERIES_SOLAR build, 2026-12-12 (era goods side session)*
+
+Solar panels have one route, at k = 1 17.83. The Solar Panel Works would then cost over the advanced band's top, so the building rule cuts the price to 16.5 and the good joins rule_priced (anchor at k_alt), as machinery and alloys do.
+
+**Why it matters.** In-band, by the rule as written.
+
+- A) Keep 16.5
+- B) Make the works heavy-family
+
+> **Recommendation:** A.
+
+### NR-1398 — Household computers weigh 0.15 a scale point
+*decision · raised 2026-12-12 · from BL-1891 INTERNET_BATTERIES_SOLAR build, 2026-12-12 (era goods side session)*
+
+The gated household row (centres of scale 3 and up, nation holds the Internet) wants computers at 0.15, medical supplies' weight. POPULATION.md says rung volumes are measured against the recipe-margin anchor; no measurement exists yet for a rung that opens mid-campaign.
+
+**Why it matters.** A first cut, not a measurement. It moves nothing at the 1960 start: no nation holds Packet Networks then.
+
+- A) Keep 0.15 until a rung census measures it
+- B) Set another first cut
+
+> **Recommendation:** A.
+
+### NR-1399 — chain_depth R1 reads the play list: a good research alone makes counts as obtainable
+*decision · raised 2026-12-12 · from BL-1891 INTERNET_BATTERIES_SOLAR build, 2026-12-12 (era goods side session)*
+
+chain_depth R1 (no orphan resources) walked only the opening roster, so solar panels, which only the Wind Power method makes and only the Solar Array draws, read as unobtainable and unwanted. Every later era good (intelligence, helium-3, the quantum chain) stands on research-gated recipes alone, so the rule would refuse the design itself. I made R1 read the play list (opening plus research-opened recipes). A good still needs a real producer and a real consumer; the goods that stand on gated recipes alone are printed on two census lines, so the widening is never silent. Depth (R8, R1b bands) still reads the opening roster.
+
+**Why it matters.** Every later era-goods wave depends on it; B means one exemption row per gated good.
+
+- A) Keep it: R1 reads the play list, with the census lines
+- B) Keep R1 on the opening roster and add a tracked exemption per research-only good
+
+> **Recommendation:** A
 
 ---
 

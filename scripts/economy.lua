@@ -243,6 +243,20 @@ economy = {
                 guided_weapons = 2365.83, -- Guided Weapons Works: 2500
                 drones = 2365.83, -- Drone Works: 2500
                 airframes = 2365.83, -- Airframe Works: 2500
+                -- BL-1891 (Ben, 2026-12-12): the era goods' buildings, and each new method at
+                -- its building's figure.
+                batteries = 684.83, -- Battery Works: 819
+                batteries_lithium = 684.83, -- Battery Works: 819
+                solar_panels = 1065.83, -- Solar Panel Works: 1200
+                consumer_goods_appliances = 1065.83, -- Consumer Goods Factory: 1200
+                consumer_goods_computers = 1065.83, -- Consumer Goods Factory: 1200
+                solar_array = 90.83, -- Power Plant: 225
+                drones_battery_electric = 2365.83, -- Drone Works: 2500
+                steel_computerised = 350.83, -- Steel Mill: 485
+                refined_fuel_process_control = 270.83, -- Fuel Refinery: 405
+                machinery_cnc = 1065.83, -- Machine Works: 1200
+                alloys_computer_aided = 1065.83, -- Alloy Works: 1200
+                medical_supplies_computational = 320.83, -- Pharmaceutical Lab: 455
                 wind_turbine = 90.83, -- Power Plant: 225
                 ship_hulls = 2365.83, -- Hull Works: 2500
             },
@@ -817,6 +831,8 @@ economy = {
             guided_weapons = 0.2, drones = 0.3,
             airframes = 0.1, -- BL-1436: a hull is as bulky as a vehicle
             ship_hulls = 0.05, -- BL-1527: the bulkiest kit good there is
+            -- BL-1891: the Digitisation age's era goods, dense products like consumer goods
+            batteries = 0.66, solar_panels = 0.3,
         },
     },
 
@@ -1984,6 +2000,14 @@ economy = {
                 consumer_goods   = 0.25,
                 medical_supplies = 0.15,
             } },
+            -- BL-1891 (Ben, 2026-12-12; POPULATION.md § Computers join the rungs): no
+            -- household buys computers until its nation holds the Internet (Packet
+            -- Networks); then every centre of scale 3 and up does. A GATED row: the
+            -- registry keeps it out of its fold and the injector adds it per centre.
+            -- 0.15 is a first cut, medical supplies' weight, until a rung measurement.
+            { era = "industrial", mechanic = "internet", min_scale = 3, demand_basket = {
+                computers        = 0.15,
+            } },
         },
         demand_elasticity = 0.80, -- exponent on (base_price / price); matches the substrate shape
         elasticity_min    = 0.30,
@@ -2246,6 +2270,8 @@ economy = {
         drones                = 0.006712,
         airframes             = 0.006712, -- BL-1436
         ship_hulls            = 0.006712, -- BL-1527
+        batteries             = 0.006712, -- BL-1891
+        solar_panels          = 0.006712, -- BL-1891
     },
 
     -- ===================================================================
@@ -2294,6 +2320,7 @@ economy = {
             "machinery", "alloys", "consumer_goods", "propellant",
             "ordnance", "small_arms", "armoured_vehicles", "artillery_pieces", "guided_weapons",
             "drones", "airframes", "ship_hulls", "spacecraft_components",
+            "solar_panels", -- BL-1891
         },
     },
 

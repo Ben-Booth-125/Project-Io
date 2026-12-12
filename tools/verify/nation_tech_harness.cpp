@@ -1078,7 +1078,7 @@ void rows_es()
         std::stringstream in81(s81, std::ios::in | std::ios::binary);
         const bool ok81 = read_world_snapshot(old, in81);
         check(world_save_version >= k_world_save_version_space_nodes
-                  && s81.size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, f.w) /* the space merge: a v89 stream carries no space section */ == bytes.size()
+                  && s81.size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, f.w) /* the space merge: a v89 stream carries no space section */ + world_save_era_goods_bytes(f.w) /* BL-1891 (v113) */ == bytes.size()
                   && ok81 && old.nation_tech.at(f.nation).es_empty(),
               "ES8b the pre-Early-Space writer (v89 since the space merge) is today less every space section, and reads as no Early Space progress");
 
@@ -1498,8 +1498,13 @@ void rows_t2(const recipe_registry& reg)
             if (rc.research_opened)
                 flagged.push_back(rc.name);
         }
+        // As SETS (BL-1891): the tree names its unlocks in node order and recipes.lua in
+        // authored order, and the claim is which recipes, not in what order.
+        std::vector<std::string> named = research_opened_recipes();
+        std::sort(named.begin(), named.end());
+        std::sort(flagged.begin(), flagged.end());
         check(!on_generation_list && play_n == generation_n + static_cast<int>(flagged.size())
-                  && flagged == research_opened_recipes(),
+                  && flagged == named,
               "T2y the play list is generation's plus exactly the recipes the tree opens");
     }
 

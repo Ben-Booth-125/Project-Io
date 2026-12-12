@@ -89,6 +89,8 @@ constexpr std::array<float, resource_count> k_haul_weight = [] {
     set(resource_type::drones, 0.1f);
     set(resource_type::airframes, 0.15f);
     set(resource_type::ship_hulls, 0.4f);
+    set(resource_type::batteries, 0.2f);    // BL-1891: as consumer goods
+    set(resource_type::solar_panels, 0.2f); // BL-1891
     // Never cargo
     set(resource_type::power, 0.0f);
     set(resource_type::construction_capacity, 0.0f);

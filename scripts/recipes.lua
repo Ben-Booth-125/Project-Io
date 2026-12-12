@@ -963,6 +963,154 @@ recipes = {
         outputs      = { ship_hulls = 2.0 },
         qualified_workforce = 0.25,
     },
+    -- ===== ERA GOODS, the Digitisation age (Ben, 2026-12-12; BL-1891 INTERNET_BATTERIES_SOLAR) =====
+    -- RESOURCES.md § Era goods; PRODUCTION.md § Era goods' buildings and methods. Appended:
+    -- a recipe's id is its index and is stored in every processing building.
+    --
+    -- BATTERIES. Lead-acid cells are open in 1960 and feed one narrow use, the Appliance
+    -- Line. Lithium-ion (Energy Security) is the Battery Works' upgrade and opens the
+    -- battery-electric drone. Qualification tags (the ladder branch maps them):
+    -- the precision tier, qualified_workforce 0.35.
+    {
+        name         = "batteries",
+        display_name = "Lead-Acid Cells",
+        era          = "industrial",
+        group        = "Battery Works",
+        inputs       = { refined_copper = 0.5, steel = 0.5 },
+        outputs      = { batteries = 1.0 },
+        qualified_workforce = 0.25,
+    },
+    {
+        name         = "batteries_lithium",
+        display_name = "Lithium-Ion Cells",
+        era          = "industrial",
+        group        = "Battery Works",
+        variant_of   = "batteries", -- level with lead-acid: chain_depth R8b
+        inputs       = { ree_alloy = 0.5, refined_copper = 0.5, refined_fuel = 0.25 },
+        outputs      = { batteries = 2.5 },
+        qualified_workforce = 0.35,
+        research_opened = true, -- Energy Security (DG-PR-EN-M)
+    },
+    -- The Appliance Line: lead-acid's narrow use, open from the start. Radios, torches and
+    -- appliances in the household's consumer goods.
+    {
+        name         = "consumer_goods_appliances",
+        display_name = "Appliance Line",
+        era          = "industrial",
+        group        = "Consumer Goods Factory",
+        -- A VARIANT, level with the root route, its basket costing the root's to the digit at
+        -- chain_depth R2's reference prices (food 0.75 + steel 8 + batteries 0.25 = 9.00), so
+        -- neither dominates. 1.1, not more: open from the start, it must not undercut the
+        -- root route that prices consumer goods (building_price_rule.lua; k = 0.70 at base).
+        variant_of   = "consumer_goods",
+        inputs       = { food_rations = 0.75, steel = 1.0, batteries = 0.25 },
+        outputs      = { consumer_goods = 1.1 },
+    },
+    -- SOLAR (Wind Power, DG-PR-EN-W): the Solar Panel Works, and the Solar Array, power with
+    -- no fuel chain - panels as they wear and batteries as its night storage.
+    {
+        name         = "solar_panels",
+        display_name = "Solar Panel Works",
+        era          = "industrial",
+        group        = "Solar Panel Works",
+        inputs       = { silicon = 2.0, refined_copper = 0.5 },
+        outputs      = { solar_panels = 1.0 },
+        qualified_workforce = 0.35,
+        research_opened = true,
+    },
+    {
+        name         = "solar_array",
+        display_name = "Solar Array",
+        era          = "industrial",
+        group        = "Power Plant",
+        upgrade_of   = "wind_turbine",
+        inputs       = { solar_panels = 0.05, batteries = 0.1 },
+        outputs      = { power = 3.0 },
+        research_opened = true,
+    },
+    -- Battery-electric drones (Energy Security): a better battery use.
+    {
+        name         = "drones_battery_electric",
+        display_name = "Battery-Electric Drones",
+        era          = "industrial",
+        group        = "Drone Works",
+        variant_of   = "drones", -- level: batteries are no deeper than computers
+        inputs       = { computers = 2.0, alloys = 0.5, batteries = 1.0 },
+        outputs      = { drones = 3.0 },
+        qualified_workforce = 0.25,
+        research_opened = true,
+    },
+    -- THE INTERNET (Packet Networks, DG-NE-MK-B): six computer-using methods, each the
+    -- building's deepest method so far plus computers, for more output per batch.
+    {
+        name         = "steel_computerised",
+        display_name = "Computerised Mill",
+        era          = "industrial",
+        group        = "Steel Mill",
+        -- An upgrade of the open-hearth root, as Bessemer is: a variant may not name an upgrade,
+        -- and its required depth (2, machinery) is deeper than the root's raws.
+        upgrade_of   = "steel",
+        inputs       = { iron_ore = 1.5, coal = 0.5, machinery = 0.05, computers = 0.02 },
+        outputs      = { steel = 1.25 },
+        qualified_workforce = 0.2,
+        centre_proximity_radius = 6,
+        research_opened = true,
+    },
+    {
+        name         = "refined_fuel_process_control",
+        display_name = "Process-Controlled Refinery",
+        era          = "industrial",
+        group        = "Fuel Refinery",
+        upgrade_of   = "refined_fuel",
+        inputs       = { petroleum = 2.0, computers = 0.03 },
+        outputs      = { refined_fuel = 1.25 },
+        qualified_workforce = 0.1,
+        research_opened = true,
+    },
+    {
+        name         = "machinery_cnc",
+        display_name = "CNC Machine Shop",
+        era          = "industrial",
+        group        = "Machine Works",
+        variant_of   = "machinery", -- level: contact-grade computers sit at depth 1, as steel
+        inputs       = { steel = 1.0, refined_copper = 1.0, computers = 0.1 },
+        outputs      = { machinery = 1.3 },
+        qualified_workforce = 0.3,
+        research_opened = true,
+    },
+    {
+        name         = "alloys_computer_aided",
+        display_name = "Computer-Aided Alloying",
+        era          = "industrial",
+        group        = "Alloy Works",
+        variant_of   = "alloys", -- level, as the CNC Machine Shop
+        inputs       = { steel = 1.0, ree_alloy = 1.0, computers = 0.1 },
+        outputs      = { alloys = 1.3 },
+        qualified_workforce = 0.3,
+        research_opened = true,
+    },
+    {
+        name         = "consumer_goods_computers",
+        display_name = "Consumer Computers Line",
+        era          = "industrial",
+        group        = "Consumer Goods Factory",
+        variant_of   = "consumer_goods_appliances", -- level, as the Appliance Line
+        inputs       = { food_rations = 0.75, steel = 1.0, batteries = 0.25, computers = 0.15 },
+        outputs      = { consumer_goods = 1.5 },
+        qualified_workforce = 0.2,
+        research_opened = true,
+    },
+    {
+        name         = "medical_supplies_computational",
+        display_name = "Computational Pharmacy",
+        era          = "industrial",
+        group        = "Pharmaceutical Lab",
+        variant_of   = "medical_supplies", -- level, as the CNC Machine Shop
+        inputs       = { water = 1.0, agricultural_produce = 1.0, computers = 0.02 },
+        outputs      = { medical_supplies = 1.3 },
+        qualified_workforce = 0.35,
+        research_opened = true,
+    },
 }
 
 print(string.format("[Lua] recipes.lua loaded  recipe_count=%d", #recipes))

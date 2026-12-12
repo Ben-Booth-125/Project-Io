@@ -88,6 +88,9 @@ const std::unordered_map<std::string, resource_type>& name_table()
         { "airframes",             resource_type::airframes },
         // BL-1527 — the seventh kit good (Ben, 2026-11-05). Same rule.
         { "ship_hulls",            resource_type::ship_hulls },
+        // BL-1891 — the Digitisation age's era goods (Ben, 2026-12-12).
+        { "batteries",             resource_type::batteries },
+        { "solar_panels",          resource_type::solar_panels },
     };
     return table;
 }
