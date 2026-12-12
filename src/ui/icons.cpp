@@ -776,7 +776,7 @@ void item_alloys(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
     ingot(0.0f, -0.2f);
 }
 
-void item_electronics(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+void item_computers(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
 {
     // A chip: a square body with pins on all four sides and a dark die.
     const float t = item_stroke(r, 0.14f);
@@ -1199,7 +1199,7 @@ void item_shape(ImDrawList* dl, ImVec2 centre, float r, resource_type res, ImU32
         case resource_type::ree_alloy:             item_ree_alloy(dl, c, r, fill);      return;
         case resource_type::machinery:             item_machinery(dl, c, r, fill);      return;
         case resource_type::alloys:                item_alloys(dl, c, r, fill);         return;
-        case resource_type::electronics:           item_electronics(dl, c, r, fill);    return;
+        case resource_type::computers:           item_computers(dl, c, r, fill);    return;
         case resource_type::spacecraft_components: item_spacecraft(dl, c, r, fill);     return;
         case resource_type::clean_water:           item_clean_water(dl, c, r, fill);    return;
         case resource_type::consumer_goods:        item_consumer_goods(dl, c, r, fill); return;

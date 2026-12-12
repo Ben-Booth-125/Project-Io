@@ -1,6 +1,6 @@
 // Headless harness for BL-340 (processing chain roster): every one of the
 // seven new resource_type values (silicon, refined_copper, ree_alloy,
-// machinery, alloys, electronics, spacecraft_components) is produced,
+// machinery, alloys, computers, spacecraft_components) is produced,
 // priced, and cleared at least once over a multi-tick rollout, and no
 // priced good sits pegged at the [0.25x, 4x] band ceiling for the whole run.
 // Kept outside src/ so the CMake glob does not pull it into the real build.
@@ -48,8 +48,8 @@ int main()
     const uint16_t id_reealloy   = add("ree_alloy",   {{resource_type::rare_earth_ore, 2.0f}}, resource_type::ree_alloy);
     const uint16_t id_machinery  = add("machinery",   {{resource_type::steel, 1.0f}, {resource_type::refined_copper, 1.0f}}, resource_type::machinery);
     const uint16_t id_alloys     = add("alloys",      {{resource_type::steel, 1.0f}, {resource_type::ree_alloy, 1.0f}}, resource_type::alloys);
-    const uint16_t id_electronics = add("electronics", {{resource_type::silicon, 1.0f}, {resource_type::refined_copper, 1.0f}, {resource_type::ree_alloy, 0.5f}}, resource_type::electronics);
-    const uint16_t id_spacecraft  = add("spacecraft_components", {{resource_type::alloys, 2.0f}, {resource_type::electronics, 1.0f}}, resource_type::spacecraft_components);
+    const uint16_t id_computers = add("computers", {{resource_type::silicon, 1.0f}, {resource_type::refined_copper, 1.0f}, {resource_type::ree_alloy, 0.5f}}, resource_type::computers);
+    const uint16_t id_spacecraft  = add("spacecraft_components", {{resource_type::alloys, 2.0f}, {resource_type::computers, 1.0f}}, resource_type::spacecraft_components);
 
     const entity_id body = w.create_entity();
     w.bodies[body] = body_component{};
@@ -65,7 +65,7 @@ int main()
     mc.base_price[ri(resource_type::ree_alloy)]                = 16.0f;
     mc.base_price[ri(resource_type::machinery)]               = 22.0f;
     mc.base_price[ri(resource_type::alloys)]                  = 34.0f;
-    mc.base_price[ri(resource_type::electronics)]             = 29.0f;
+    mc.base_price[ri(resource_type::computers)]             = 29.0f;
     mc.base_price[ri(resource_type::spacecraft_components)]   = 140.0f;
     mc.price = mc.base_price;
     // BL-130: real inventory now gates a processor's draw beyond its own pool.
@@ -131,11 +131,11 @@ int main()
     make_processor(id_reealloy);
     make_processor(id_machinery);
     make_processor(id_alloys);
-    make_processor(id_electronics);
+    make_processor(id_computers);
     make_processor(id_spacecraft);
     // Seven processors at workforce 1.0 each want 7 labour against the default
     // (corp, body) supply of 3.0, and BL-614 staffs the first three by id IN
-    // FULL and the rest NOT AT ALL — so machinery, alloys, electronics and
+    // FULL and the rest NOT AT ALL — so machinery, alloys, computers and
     // spacecraft never ran (a fixture gap independent of BL-1265, found in the
     // shelf sweep). This harness is about the chain shape, not labour: supply
     // the labour every stage needs.
@@ -143,11 +143,11 @@ int main()
 
     const resource_type new_goods[] = {
         resource_type::silicon, resource_type::refined_copper, resource_type::ree_alloy,
-        resource_type::machinery, resource_type::alloys, resource_type::electronics,
+        resource_type::machinery, resource_type::alloys, resource_type::computers,
         resource_type::spacecraft_components,
     };
     const uint16_t recipe_for_good[] = {
-        id_silicon, id_refcopper, id_reealloy, id_machinery, id_alloys, id_electronics, id_spacecraft,
+        id_silicon, id_refcopper, id_reealloy, id_machinery, id_alloys, id_computers, id_spacecraft,
     };
     bool produced[7] = {};
     bool off_ceiling[7] = {};
@@ -178,7 +178,7 @@ int main()
 
     std::printf("Resource-chain harness (BL-340), %d ticks\n", k_ticks);
     const char* names[7] = {"silicon", "refined_copper", "ree_alloy", "machinery",
-                             "alloys", "electronics", "spacecraft_components"};
+                             "alloys", "computers", "spacecraft_components"};
     for (std::size_t g = 0; g < 7; ++g)
     {
         char buf[128];

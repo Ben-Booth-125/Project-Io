@@ -29,7 +29,7 @@ local popex = pf.maintenance * mm + pf.base_wage
 local family = {
   steel = "basic", refined_fuel = "basic", food_rations = "basic", refined_copper = "basic",
   silicon = "basic", clean_water = "basic", power = "basic", hydroponics = "basic",
-  machinery = "adv", alloys = "adv", electronics = "adv", consumer_goods = "adv",
+  machinery = "adv", alloys = "adv", computers = "adv", consumer_goods = "adv",
   medical_supplies = "adv", ree_alloy = "adv", propellant = "adv",
   ordnance = "heavy", small_arms = "heavy", armoured_vehicles = "heavy", artillery_pieces = "heavy",
   guided_weapons = "heavy", drones = "heavy", airframes = "heavy", ship_hulls = "heavy",

@@ -136,7 +136,7 @@ in Processing.
 vehicles in **Force**; armour materials and airframes in **Processing**; sensors, fire control,
 drones and networked kit in **Signal & Orbit**; every ship's kit in **Naval**. No kit node requires a
 node of another branch (Ben, 2026-11-03); the tie between them is the goods — later kit draws
-electronics off the shelf.
+computers off the shelf.
 
 ## Naval
 
@@ -278,12 +278,12 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-PR-PC-A` | Bulk Petrochemicals | major | 2 | Chemical Plants unlock the plastics recipe; Fuel Refineries +20% output per batch | Polymer Chemistry |
 | `DG-PR-PC-T3` | Shop-Floor Practice II | travel | 2 | +2% output per batch at every processing building | Bulk Petrochemicals |
 | `DG-PR-PC-T5` | Shop-Floor Practice III | travel | 2 | +2% output per batch at every processing building | Bulk Petrochemicals |
-| `DG-PR-PC-B2` | Photolithography | minor | 3 | Silicon Works +5%, Rare Earth Refineries +5% and Electronics Labs +5% output per batch; station Power modules may be fitted | Reactive Armour |
-| `DG-PR-PC-B` | Semiconductor Foundry | major | 4 | Electronics Labs unlock the microchip recipe; Silicon Works +10%, Rare Earth Refineries +10% and Electronics Labs +10% output per batch | Photolithography |
+| `DG-PR-PC-B2` | Photolithography | minor | 3 | Silicon Works +5%, Rare Earth Refineries +5% and Computer Works +5% output per batch; station Power modules may be fitted | Reactive Armour |
+| `DG-PR-PC-B` | Semiconductor Foundry | major | 4 | Computer Works unlock the microchip recipe; Silicon Works +10%, Rare Earth Refineries +10% and Computer Works +10% output per batch | Photolithography |
 | `DG-PR-PC-C1` | Numerical Control | minor | 3 | Machine Works +5%, Alloy Works +5%, Ordnance Works +5% and Spacecraft Assembly Plants +5% output per batch; opens lightweight composite tracks (armour); station grids may be upgraded to 7 x 5 | Low-Observable Airframes |
 | `DG-PR-PC-C` | Industrial Robotics | major | 4 | every processing building +20% output per batch and wages -10%; station Microgravity factory modules may be fitted | Numerical Control |
 | `DG-PR-PC-M` | Industrial Depth | mastery | 4 | +3% output per batch at every processing building | Semiconductor Foundry + Industrial Robotics |
-| `DG-PR-PC-Q` | Domestic Chips | quest | 4 | Silicon Works +10%, Rare Earth Refineries +10% and Electronics Labs +10% output per batch. **Deed:** your microchip output covers your own electronics demand for 12 months. **Keys next age:** Orbital Assembly | Semiconductor Foundry |
+| `DG-PR-PC-Q` | Domestic Chips | quest | 4 | Silicon Works +10%, Rare Earth Refineries +10% and Computer Works +10% output per batch. **Deed:** your microchip output covers your own computers demand for 12 months. **Keys next age:** Orbital Assembly | Semiconductor Foundry |
 | `DG-PR-PC-D1` | Composite Armour | minor | 2 | opens composite armour (armour, the light-armour applique); opens the ceramic plate carrier (infantry, motorised and mechanised armour) | Shop-Floor Practice II |
 | `DG-PR-PC-D` | Reactive Armour | major | 3 | opens reactive armour (armour) | Composite Armour |
 | `DG-PR-PC-E1` | Jet Airframes | minor | 2 | opens jet airframes (the twin-engine fighter, the multirole, the supersonic bomber, the high-altitude recon aircraft); opens the armoured tandem-seat helicopter (helicopter airframe) | Shop-Floor Practice III |
@@ -358,7 +358,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-NE-FR-B1` | Asphalt Paving | minor | 3 | road maintenance -10% | Route Planning II |
 | `DG-NE-FR-B` | Motorway Grid | major | 4 | road-tier upgrades cost -30%; road travel time -15%; infrastructure buildings raise the province building ceiling +50% | Asphalt Paving |
 | `DG-NE-FR-C2` | Satellite Navigation | minor | 3 | travel time -5% everywhere; Navigation satellites may be launched | Route Planning III |
-| `DG-NE-FR-C` | Jet Freight | major | 4 | perishables and electronics travel time -40% | Satellite Navigation |
+| `DG-NE-FR-C` | Jet Freight | major | 4 | perishables and computers travel time -40% | Satellite Navigation |
 | `DG-NE-FR-M` | Logistics Backbone | mastery | 4 | -3% logistics cost | Motorway Grid + Jet Freight |
 | `DG-NE-FR-Q` | Ten Lanes | quest | 4 | logistics cost -5%. **Deed:** 10 convoy routes served every month for 12 months. **Keys next age:** Orbital Port & Depots | Motorway Grid |
 

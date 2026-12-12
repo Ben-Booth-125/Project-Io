@@ -128,7 +128,7 @@ the arm's rim cluster sits later. A kit cluster is never a pair. **Kit minors on
 node (Ben, 2026-11-19)** — a technology's armour for the tank and for the soldier, a ship's
 surface and submarine sensors — and a single item rides its cluster's major rather than a minor of
 its own. **No kit node requires a node of another branch**: the tie between kit branches is
-economic, later kit drawing electronics off the shelf. A kit node opens one technology's item in
+economic, later kit drawing computers off the shelf. A kit node opens one technology's item in
 every class it fits.
 
 ### Pairs

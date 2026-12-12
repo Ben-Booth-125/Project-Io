@@ -56,7 +56,7 @@ past that. Everything below it goes to the Goods and Trades tabs. It splits left
   price, summed over goods); **Traded in** and **Traded out** — the value of goods moved into and
   out of this market by trades to and from other markets, for the last completed month
   (`../../economy/TRADE.md` § The trade value record).
-  Values, not quantities, because a ton of ore and a ton of electronics do not add.
+  Values, not quantities, because a ton of ore and a ton of computers do not add.
 
 **Goods carries shelf stock and sorts (Ben, 2026-11-05).** Each row shows the good's stock on this
 market's shelf, and the table sorts by every heading: the glyph's heading by name, **Shelf**, **Price**,

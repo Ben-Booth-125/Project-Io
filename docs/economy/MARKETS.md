@@ -345,11 +345,11 @@ and sells the landings. In order:
      The bid is also kept on the market's own household register (`household_bid`), because
      the households draw it in step 9. Tunables in `scripts/economy.lua` § `population_demand`.
    - `inject_background_demand` — **a labelled STOPGAP**: the offstage economy's own pull on the
-     mid-chain processing goods (silicon, refined copper, REE alloy, machinery, alloys, electronics
+     mid-chain processing goods (silicon, refined copper, REE alloy, machinery, alloys, computers
      — **not** `spacecraft_components`, which stays procurement-only so the militia's contracts
      remain its only buyer), because real buildings alone would under-consume these before
      enough of them exist. **It retires good by good as a real channel claims each one (Ben,
-     2026-09-15):** electronics leaves it when the metropolis rung of the household ladder takes it
+     2026-09-15):** computers leaves it when the metropolis rung of the household ladder takes it
      (`POPULATION.md` § The stratum ladder), and not before — until then this pull is its only
      final buyer; the intermediates stay until the Industry channel's building upkeep buys them.
      **A body's pull is SPLIT across its markets in proportion to their catchment population**
@@ -662,14 +662,14 @@ deadlock the goods that need it.
 
 - **Household** (BL-640, era-banded household basket). The basket gains an era band and the
   stratum ladder (`POPULATION.md` § The stratum ladder, Ben 2026-09-15): volume by headcount,
-  cumulative rungs up to electronics at a metropolis, upper rungs scaled by qualification. It is
+  cumulative rungs up to computers at a metropolis, upper rungs scaled by qualification. It is
   the sink for terminal artisan goods — the ancient roster's ceramics, cloth, leather, dressed
-  stone — and, in the industrial band, the first genuine buyer for electronics.
+  stone — and, in the industrial band, the first genuine buyer for computers.
 - **Industry** (BL-641, building upkeep in goods). Today a building pays maintenance and wages in
   **credits only**, while a unit pays credits **and a goods vector** (`run_unit_upkeep`). Giving
   buildings the same shape turns every building in the world into a consumer, and it is the single
   largest structural sink available: tools and planks keep an ancient workshop running, machinery
-  and electronics an industrial one. The precedent, the shortfall rule and the shelf-draw ordering
+  and computers an industrial one. The precedent, the shortfall rule and the shelf-draw ordering
   all already exist — this is the unit-upkeep vector applied to the other kind of asset.
 - **Construction** (BL-642, construction actually draws). Materials are authored per building
   (`resource_costs`) and charged at the build press — but generation *places* buildings rather than

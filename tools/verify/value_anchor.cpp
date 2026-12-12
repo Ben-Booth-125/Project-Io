@@ -858,7 +858,7 @@ int main()
         // peers to. Their markups no longer sit within 5% of each other and are
         // not meant to: a cheap good's wage term is a larger share of its price,
         // so refined_fuel (2.23) sits above machinery (2.06). The peers are named
-        // by their ANCHOR route where a good has several (electronics is priced
+        // by their ANCHOR route where a good has several (computers are priced
         // off the contact-grade route, spacecraft_components off the heavy one);
         // tools/verify/recipe_margin is the full statement, this is the echo the
         // military anchor needs so that ordnance's price is a derived one.
@@ -867,7 +867,7 @@ int main()
         static const peer peers[] = {
             { "machinery", "machinery" },
             { "alloys", "alloys" },
-            { "electronics_contact_grade", "electronics" },
+            { "computers_contact_grade", "computers" },
             { "spacecraft_components_heavy", "spacecraft_components" },
             { "refined_fuel", "refined_fuel" },
         };

@@ -643,11 +643,11 @@ struct seed_row
 bool is_tier3_good(std::size_t r)
 {
     // INDUSTRIALISATION.md sec 2: "1960's 'computers and parts' are the existing
-    // tier-3 goods" — electronics, machinery and alloys, named there. No
+    // tier-3 goods" — computers, machinery and alloys, named there. No
     // other good is counted, so the reading cannot be widened by a roster add.
     return r == static_cast<std::size_t>(resource_type::machinery)
         || r == static_cast<std::size_t>(resource_type::alloys)
-        || r == static_cast<std::size_t>(resource_type::electronics);
+        || r == static_cast<std::size_t>(resource_type::computers);
 }
 
 bool recipe_makes_tier3(const recipe& rc)
@@ -3968,11 +3968,11 @@ int main(int argc, char** argv)
             std::printf("[ 3] Advanced chains - STRUCTURAL ZERO on at least one campaign world: the band that world\n"
                         "     derived at its 1960 fold (BL-1101: ancient, because no living polity's materials\n"
                         "     capacity reached the Industrial rung) admits no tier-3 recipe, so no installation can\n"
-                        "     make machinery, alloys or electronics there. The counts below are the band, not a\n"
+                        "     make machinery, alloys or computers there. The counts below are the band, not a\n"
                         "     finding, on those seeds; the reading is the history's verdict, never forced.\n");
         else
             std::printf("[ 3] Advanced chains - MEASURED on the campaign world (installations running a recipe that\n"
-                        "     makes machinery, alloys or electronics - INDUSTRIALISATION.md sec 2's tier-3 goods; the\n"
+                        "     makes machinery, alloys or computers - INDUSTRIALISATION.md sec 2's tier-3 goods; the\n"
                         "     wealth-to-production force that is meant to place them does not exist)\n");
         std::printf("     tier-3 recipes the campaign's era band admits: %d (the minimum across seeds; bands derived: "
                     "industrial %d, ancient %d, unset %d)\n",

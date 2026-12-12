@@ -35,9 +35,9 @@ struct station_params;
 //      `research_rp_per_module` RP to its owner's research pool, wherever the
 //      station is (the data comes home at once, NR-1284).
 //   3. Microgravity factory. Each working, not starved factory buys an input
-//      lot of silicon off the home shelf and sells an output lot of electronics
+//      lot of silicon off the home shelf and sells an output lot of computers
 //      onto it, both at the posted price. The resource roster has no orbit-only
-//      good; electronics from silicon is the stand-in (see the report).
+//      good; computers from silicon is the stand-in (see the report).
 //   4. Survey satellites. Each ACTIVE Survey satellite, wherever it is, maps
 //      `survey_regions_per_quarter` regions of the body it serves, for its owner.
 //   5. Observatory. Each working, not starved Observatory maps
@@ -85,7 +85,7 @@ struct space_effects_params
     /// Life support: food_rations per crew aboard per quarter.
     float rations_per_crew = 1.0f / 3.0f; // per tick, a month (a quarter 1.0, BL-1642)
 
-    /// Microgravity factory: silicon bought, electronics sold, per quarter.
+    /// Microgravity factory: silicon bought, computers sold, per quarter.
     float factory_input_lot  = 20.0f / 3.0f; // per tick, a month (a quarter 20, BL-1642)
     float factory_output_lot = 10.0f / 3.0f; // (a quarter 10)
 

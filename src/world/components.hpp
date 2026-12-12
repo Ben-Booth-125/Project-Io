@@ -28,7 +28,7 @@ enum class resource_type : uint8_t
     petroleum             = 2,  ///< Liquid hydrocarbon; fuel precursor.
     silica                = 3,  ///< Silicon dioxide; semiconductor and bulk input.
     copper_ore            = 4,  ///< Primary conductive metal ore.
-    rare_earth_ore        = 5,  ///< Critical minerals for electronics and magnets.
+    rare_earth_ore        = 5,  ///< Critical minerals for computers and magnets.
     agricultural_produce  = 6,  ///< Food crop output; needs water and habitability.
     // --- Tier 1: raw materials (space-sourced) ---
     water                 = 7,  ///< Extracted from surface/subsurface ice.
@@ -107,8 +107,8 @@ enum class resource_type : uint8_t
     ree_alloy              = 29, ///< Refined from rare earth ore. Refinery.
     machinery              = 30, ///< Steel + refined copper. Fabricator. Alloys' alternative path.
     alloys                 = 31, ///< Steel + REE alloy. Fabricator.
-    electronics            = 32, ///< Silicon + refined copper + REE alloy. Electronics Lab.
-    spacecraft_components  = 33, ///< Alloys + electronics. Assembly Plant. Terminal — the militia's
+    computers            = 32, ///< Silicon + refined copper + REE alloy. Computer Works.
+    spacecraft_components  = 33, ///< Alloys + computers. Assembly Plant. Terminal — the militia's
                                  ///< procurement contract object (BL-350); no background demand.
     // --- Habitability tranche (BL-368, 2026-08-11) ---
     //
@@ -252,9 +252,9 @@ enum class resource_type : uint8_t
     //     manpower, Ben 2026-10-27) ---
     //
     // "Six goods, by kind, not by generation": small arms, armoured vehicles,
-    // artillery pieces, guided weapons and drones, with the existing electronics. A
+    // artillery pieces, guided weapons and drones, with the existing computers. A
     // later kit item names how many of each it takes (unit_designs.cpp); later items
-    // need more and add electronics, so the economy feels each generation without a
+    // need more and add computers, so the economy feels each generation without a
     // good for every rung. Ordnance stays every unit's per-tick draw.
     //
     // Admission rule (PRODUCTION.md / BL-340): PRODUCED by five authored Arms Works
@@ -269,18 +269,18 @@ enum class resource_type : uint8_t
     small_arms             = 49, ///< Arms Works, from steel + machinery. Rifles and section weapons.
     armoured_vehicles      = 50, ///< Arms Works, from steel + machinery + alloys. Fighting vehicles, tanks, scouts.
     artillery_pieces       = 51, ///< Arms Works, from steel + machinery. Guns and launchers.
-    guided_weapons         = 52, ///< Arms Works, from electronics + ordnance. Missiles, guided rockets, submunitions.
-    drones                 = 53, ///< Arms Works, from electronics + alloys. Every drone item.
+    guided_weapons         = 52, ///< Arms Works, from computers + ordnance. Missiles, guided rockets, submunitions.
+    drones                 = 53, ///< Arms Works, from computers + alloys. Every drone item.
 
     // --- The sixth kit good (BL-1436; Ben, 2026-11-03, kit tree form ruling 6) ---
     //
     // Airframes: every manned aircraft's hull (fighter, multirole, bomber, helicopter
     // and recon airframes; a drone's airframe is drones'). Made from alloys,
-    // machinery and electronics at the Arms Works; consumed by the air kit draw.
+    // machinery and computers at the Arms Works; consumed by the air kit draw.
     // world_save_version bumped 75 -> 76 for this append: every per-resource array
     // widens 54 -> 55, and a v74/v75 stream is read 54 wide
     // (`k_resource_count_pre_airframes`), an older one 49 wide, the new good zero.
-    airframes              = 54, ///< Arms Works, from alloys + machinery + electronics. Manned airframes.
+    airframes              = 54, ///< Arms Works, from alloys + machinery + computers. Manned airframes.
 
     // --- The seventh kit good (BL-1527; Ben, 2026-11-05, MILITARY.md § Sea) ---
     //
@@ -398,7 +398,7 @@ constexpr resource_origin resource_origin_of(resource_type r)
         case resource_type::ree_alloy:
         case resource_type::machinery:
         case resource_type::alloys:
-        case resource_type::electronics:
+        case resource_type::computers:
         case resource_type::spacecraft_components:
         case resource_type::clean_water:
         case resource_type::consumer_goods:

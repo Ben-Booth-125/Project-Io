@@ -308,7 +308,7 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
                 if (paid < 0.0f)
                     break; // no input lot: the factory idles this quarter
                 rep.factory_spent  += paid;
-                rep.factory_earned += sell_onto_shelf(w, sw.owner, m, resource_type::electronics,
+                rep.factory_earned += sell_onto_shelf(w, sw.owner, m, resource_type::computers,
                                                       p.factory_output_lot);
                 ++rep.factory_runs;
                 break;

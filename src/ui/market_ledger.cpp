@@ -1435,7 +1435,7 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
 //   RIGHT 2/5 — "How much moves through it?" Three stacked metrics, each a
 //   LABEL AND ITS FIGURE ON ONE LINE (Ben, 2026-10-13: label-over-figure overran
 //   the section at 1280x720), VALUES per quarter (a ton of ore and a ton of
-//   electronics do not add). Each figure is read from a record or shown as "—"
+//   computers do not add). Each figure is read from a record or shown as "—"
 //   with the reason:
 //
 //   * Sold here — the exchange record (MARKETS.md § The exchange record): the

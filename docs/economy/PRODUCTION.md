@@ -434,11 +434,11 @@ the ground of a nation holding Electrolysis Plants. A recipe names that key as d
 `scripts/recipes.lua`), and every door that asks whether a recipe may run at a tile asks it with the
 body's air: the build door and the retool door refuse it as locked technology without.
 
-#### Electronics Lab
+#### Computer Works
 
 | Inputs | Output | Era |
 |--------|--------|-----|
-| Silicon + refined copper + REE alloy ×0.5 | Electronics | 0 |
+| Silicon + refined copper + REE alloy ×0.5 | Computers | 0 |
 
 #### Machine Works, Alloy Works, Ordnance Works
 
@@ -470,7 +470,7 @@ army needs.
 
 | Inputs | Output | Era |
 |--------|--------|-----|
-| Alloys ×3 + electronics ×2 | Spacecraft components ×2 | 1 |
+| Alloys ×3 + computers ×2 | Spacecraft components ×2 | 1 |
 | Machinery ×4 + steel ×4 | Spacecraft components ×2 | 1 |
 
 **Both routes clear a margin** (Ben, 2026-12-09, NR-1342). The components price is the
@@ -479,7 +479,7 @@ alloys route is authored to earn at that price rather than to set it. At four al
 sat at its own break-even, the rule floored the price there, and the route never ran.
 
 The second route is the **heavy** one (NR-257): more structural mass and worked machinery, none
-of the refined-electronics chain. It is a **variant** of the alloys and electronics route
+of the refined-computers chain. It is a **variant** of the alloys and computers route
 (§ Upgrades and variants): the two draw different goods at the same required depth (2), so neither
 is the deeper route, and they switch both ways. Their inputs are disjoint, so the no-dominance
 guard reads them as a supply route rather than compares their prices. It is also `machinery`'s
@@ -499,7 +499,7 @@ see the note on the recipe in `scripts/recipes.lua`.
 | Inputs | Output | Era | Why it exists |
 |--------|--------|-----|---------------|
 | Regolith ×8.5 | Steel | 1 | The Steel Mill's In-Situ Smelter, a variant. In-situ reduction on an airless body. Eight and a half regolith per steel against the Smelter's two iron ore: regolith is on every tile of every airless body, so the point is that you can build **from where you are**. |
-| Platinum group metals ×0.5 | Electronics | 1 | The Electronics Lab's Contact-Grade root, which the silicon chain upgrades. Contact-grade/catalytic route. At base price 40 this is a premium alternative to the silicon + copper + REE chain, not a cheap bypass of it. |
+| Platinum group metals ×0.5 | Computers | 1 | The Computer Works's Contact-Grade root, which the silicon chain upgrades. Contact-grade/catalytic route. At base price 40 this is a premium alternative to the silicon + copper + REE chain, not a cheap bypass of it. |
 
 #### Food Processor
 
@@ -1115,7 +1115,7 @@ prices. Every family has a band:
 | Camps: stone, timber, sand, clay, peat, hides, fibre | 120-150 | 3-4 years, varying by good |
 | Extraction: ores, coal, petroleum, water, farms, crops | 200 | 2.5-4 years, varying by good |
 | Basic processing: steel, fuel, copper, food, silicon, water, power | 400-600 | 5 years |
-| Advanced processing: machinery, alloys, electronics, consumer goods, medical, rare earth alloy, propellant | 800-1,200 | 5 years |
+| Advanced processing: machinery, alloys, computers, consumer goods, medical, rare earth alloy, propellant | 800-1,200 | 5 years |
 | Heavy works: arms, vehicles, artillery, drones, airframes, hulls, ordnance, spacecraft | 1,500-2,500 | 6 years |
 
 **A band is a ceiling for the top tiers and a guide below (Ben, 2026-11-25).** An advanced or heavy
@@ -1595,7 +1595,7 @@ the one fact that distinguishes one processor from another.
 | Automobile Works | automobiles | `automobiles` |
 | Alloy Works | alloys | `alloys` |
 | Ordnance Works | ordnance | `ordnance` (industrial); Smithy `ordnance_from_blooms` (ancient). The two never share a band. |
-| Spacecraft Assembly Plant | spacecraft components | `spacecraft_components` (root); Heavy Assembly `spacecraft_components_heavy` (variant: machinery and steel against alloys and electronics, both at required depth 2). |
+| Spacecraft Assembly Plant | spacecraft components | `spacecraft_components` (root); Heavy Assembly `spacecraft_components_heavy` (variant: machinery and steel against alloys and computers, both at required depth 2). |
 | Water Treatment Plant | clean water | `clean_water` |
 | Consumer Goods Factory | consumer goods | `consumer_goods` |
 | Pharmaceutical Lab | medical supplies | `medical_supplies` |
@@ -1646,7 +1646,7 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 
 | Building | Method (recipe) | Inputs → output | Opened by |
 |---|---|---|---|
-| Computer Works (was Electronics Lab) | Contact-Grade `computers_contact_grade` (root) | PGM ×0.5 → computers | open |
+| Computer Works | Contact-Grade `computers_contact_grade` (root) | PGM ×0.5 → computers | open |
 | | `computers` (upgrade) | silicon + refined copper + REE alloy ×0.5 → computers | open |
 | | Crystal-Wafer `computers_crystal_wafer` (upgrade of `computers`) | orbital crystals ×0.25 + silicon ×0.5 + refined copper + REE alloy ×0.5 → computers ×2 | open (crystals come only from a station) |
 | Battery Works | Lead-Acid `batteries` (root) | refined copper ×0.5 + steel ×0.5 → batteries | open |
@@ -1677,7 +1677,7 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 | Fuel Refinery | Process-Controlled Refinery `refined_fuel_process_control` (`refined_fuel`) | computers ×0.03 | ×1.25 | Packet Networks |
 | Machine Works | CNC Machine Shop `machinery_cnc` (`machinery`) | computers ×0.1 | ×1.3 | Packet Networks |
 | Alloy Works | Computer-Aided Alloying `alloys_computer_aided` (`alloys`) | computers ×0.1 | ×1.3 | Packet Networks |
-| Consumer Goods Factory | Consumer Electronics Line `consumer_goods_electronics` (`consumer_goods_appliances`) | computers ×0.15 | ×1.7 | Packet Networks |
+| Consumer Goods Factory | Consumer Computers Line `consumer_goods_computers` (`consumer_goods_appliances`) | computers ×0.15 | ×1.7 | Packet Networks |
 | Pharmaceutical Lab | Computational Pharmacy `medical_supplies_computational` (`medical_supplies`) | computers ×0.02 | ×1.3 | Packet Networks |
 | **Applied AI** | | **intelligence** | | |
 | Steel Mill, Fuel Refinery, Machine Works, Alloy Works, Consumer Goods Factory, Pharmaceutical Lab | `<product>_ai` (each the building's Internet method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |

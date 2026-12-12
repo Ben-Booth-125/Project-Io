@@ -225,13 +225,13 @@ economy = {
                 ree_alloy = 535.83, -- Rare Earth Refinery: 670
                 machinery = 1065.83, -- Machine Works: 1200
                 alloys = 1065.83, -- Alloy Works: 1200
-                electronics = 965.83, -- Electronics Lab: 1100
+                computers = 965.83, -- Computer Works: 1100
                 spacecraft_components = 2365.83, -- Spacecraft Assembly Plant: 2500
                 clean_water = 60.83, -- Water Treatment Plant: 195
                 consumer_goods = 1065.83, -- Consumer Goods Factory: 1200
                 medical_supplies = 320.83, -- Pharmaceutical Lab: 455
                 spacecraft_components_heavy = 2365.83, -- Spacecraft Assembly Plant: 2500
-                electronics_contact_grade = 965.83, -- Electronics Lab: 1100
+                computers_contact_grade = 965.83, -- Computer Works: 1100
                 steel_from_regolith = 350.83, -- Steel Mill: 485
                 ordnance = 2365.83, -- Ordnance Works: 2500
                 steel_bessemer = 350.83, -- Steel Mill: 485
@@ -432,7 +432,7 @@ economy = {
         -- Produces nothing and staffs at zero, as the bunker; no research gates it
         -- (the 1960 standard fields one). A first cut priced in-band above the
         -- airbase (450, 240 days, steel 50) and the battery (400): a hardened shaft
-        -- and its launch control are more concrete, steel and electronics than a
+        -- and its launch control are more concrete, steel and computers than a
         -- runway, and it takes longer to sink. Its maintenance (10) sits between the
         -- bunker's 5 and the battery's 20: it holds its missiles, it does not fire
         -- a daily round.
@@ -443,7 +443,7 @@ economy = {
             base_wage   = 0.0,
             build_cost  = 2579.66666,
             build_duration_days = 300,
-            resource_costs = { stone = 40.0, steel = 50.0, electronics = 10.0 },
+            resource_costs = { stone = 40.0, steel = 50.0, computers = 10.0 },
         },
         -- BL-1776 (POPULATION.md § Promotion is a build, Ben 2026-11-25): Centre
         -- Works - raising a centre one tier, or founding a village. A site only:
@@ -537,7 +537,7 @@ economy = {
     --
     -- ERA-BANDED, because MARKETS.md property 2 says demand is. An ancient
     -- workshop runs on tools and planks; an industrial one on machinery and
-    -- electronics. A basket under `any` applies in every campaign, one under a
+    -- computers. A basket under `any` applies in every campaign, one under a
     -- band only in that band, and a building's draw is the SUM of the baskets
     -- that apply — so a line common to both arcs is authored once.
     --
@@ -566,7 +566,7 @@ economy = {
     -- corp's outgoings.
     --
     -- Authored base_price, from scripts/world_gen.lua: tools 25.5, planks 4.3,
-    -- machinery 22.0, electronics 29.0.
+    -- machinery 22.0, computers 29.0.
     --
     --   extraction_site      maintenance 5.0  -> target ~2.5 of goods
     --     ancient : tools  0.07 x 25.5 = 1.785
@@ -584,7 +584,7 @@ economy = {
     --       EXACTLY twice the extraction site's basket, as its maintenance is
     --       exactly twice — one ratio, not two independently-picked numbers.
     --     industrial : machinery   0.15 x 22.0 = 3.30
-    --                  electronics 0.06 x 29.0 = 1.74   total 5.04
+    --                  computers 0.06 x 29.0 = 1.74   total 5.04
     --
     --   port / inland_logistics_hub / military_base / research_institute /
     --   schooling / university / launchpad: NOT AUTHORED, deliberately, and it
@@ -697,7 +697,7 @@ economy = {
         -- against a single plant's output of order tens per tick — a handful of
         -- plants covers the map, which is the margin the induction needs. A
         -- processor draws more than a mine because it runs machinery rather than
-        -- pumps, the same ordering the machinery/electronics rows above assume.
+        -- pumps, the same ordering the machinery/computers rows above assume.
         -- NR-600's first-cut-then-tune idiom: the SHAPE is the deliverable, the
         -- numbers are for playtest.
         --
@@ -732,7 +732,7 @@ economy = {
             },
             processing_facility = {
                 ancient    = { tools = 0.0, planks = 0.0 }, -- derived 0.14 / 0.30 a quarter
-                industrial = { machinery = 0.0, electronics = 0.0, power = 0.133333, timber = 0.026667, stone = 0.026667 }, -- a quarter: power 0.40, timber/stone 0.08; derived 0.15 / 0.06; power BL-708; repair BL-738 stage 2
+                industrial = { machinery = 0.0, computers = 0.0, power = 0.133333, timber = 0.026667, stone = 0.026667 }, -- a quarter: power 0.40, timber/stone 0.08; derived 0.15 / 0.06; power BL-708; repair BL-738 stage 2
             },
             -- BL-1266 (Ben, 2026-10-10): TRADE BUILDINGS CARRY AN UPKEEP OF FUEL
             -- AND BUILDING MATERIALS, bought off their own market's shelf like any
@@ -808,7 +808,7 @@ economy = {
             medical_supplies = 2.9, ceramics = 6, dressed_stone = 6.5, planks = 5,
             leather = 3.4, cloth = 6, rigging = 1,
             -- dense products
-            machinery = 0.66, alloys = 0.47, electronics = 1.0,
+            machinery = 0.66, alloys = 0.47, computers = 1.0,
             spacecraft_components = 0.13, consumer_goods = 0.66, ordnance = 0.26,
             tools = 0.44,
             -- BL-1422: the kit goods by kind, dense products like ordnance; a
@@ -1330,21 +1330,21 @@ economy = {
                 submarine = {
                     hp = 60, attack = 3000, detection = 20, stealth = 600, range = 40,
                     days_per_tile_permille = 700, muster_days = 180, crew = 20, hire_cost = 800.0,
-                    hire_goods = { steel = 4.0, machinery = 3.0, electronics = 2.0 },
+                    hire_goods = { steel = 4.0, machinery = 3.0, computers = 2.0 },
                     missions = { "raid" },
                     targets = { "capital", "transport" },
                 },
                 destroyer = {
                     hp = 80, attack = 2000, detection = 200, stealth = 50, range = 25,
                     days_per_tile_permille = 400, muster_days = 180, crew = 30, hire_cost = 600.0,
-                    hire_goods = { steel = 5.0, machinery = 3.0, electronics = 1.0 },
+                    hire_goods = { steel = 5.0, machinery = 3.0, computers = 1.0 },
                     missions = { "patrol", "escort", "raid", "blockade" },
                     targets = { "submarine", "destroyer", "capital", "transport" },
                 },
                 capital = {
                     hp = 200, attack = 6000, detection = 50, stealth = 30, range = 30,
                     days_per_tile_permille = 500, muster_days = 360, crew = 100, hire_cost = 2333.333333,
-                    hire_goods = { steel = 14.0, alloys = 4.0, machinery = 6.0, electronics = 2.0 },
+                    hire_goods = { steel = 14.0, alloys = 4.0, machinery = 6.0, computers = 2.0 },
                     missions = { "patrol", "escort", "raid", "blockade" },
                     targets = { "destroyer", "capital", "transport" },
                 },
@@ -1372,37 +1372,37 @@ economy = {
                 fighter = {
                     hp = 100, air = 2000, superiority_permille = 1000, range = 15,
                     ad_vulnerability_permille = 700, muster_days = 135, hire_cost = 600.0, crew = 20,
-                    hire_goods = { alloys = 4.0, electronics = 3.0, machinery = 2.0, refined_fuel = 2.0 },
+                    hire_goods = { alloys = 4.0, computers = 3.0, machinery = 2.0, refined_fuel = 2.0 },
                     missions = { "superiority" },
                 },
                 multirole = {
                     hp = 100, air = 1500, superiority_permille = 600, soft = 80, hard = 60,
                     range = 12, ad_vulnerability_permille = 1000, muster_days = 135, hire_cost = 733.333333, crew = 24,
-                    hire_goods = { alloys = 4.0, electronics = 3.0, machinery = 2.0, ordnance = 2.0 },
+                    hire_goods = { alloys = 4.0, computers = 3.0, machinery = 2.0, ordnance = 2.0 },
                     missions = { "tactical", "superiority" },
                 },
                 bomber = {
                     hp = 140, strategic = 12, superiority_permille = 0, range = 40,
                     ad_vulnerability_permille = 1600, muster_days = 180, hire_cost = 1066.666667, crew = 40,
-                    hire_goods = { alloys = 6.0, electronics = 3.0, machinery = 3.0, ordnance = 3.0 },
+                    hire_goods = { alloys = 6.0, computers = 3.0, machinery = 3.0, ordnance = 3.0 },
                     missions = { "strategic" },
                 },
                 helicopter = {
                     hp = 60, soft = 50, hard = 120, superiority_permille = 0, range = 6,
                     ad_vulnerability_permille = 1300, muster_days = 90, hire_cost = 333.333333, crew = 12,
-                    hire_goods = { alloys = 2.0, machinery = 2.0, electronics = 1.0 },
+                    hire_goods = { alloys = 2.0, machinery = 2.0, computers = 1.0 },
                     missions = { "tactical" },
                 },
                 drone = {
                     hp = 40, soft = 40, hard = 40, recon = 150, superiority_permille = 0, range = 10,
                     ad_vulnerability_permille = 1200, has_morale = false, muster_days = 90, hire_cost = 266.666667, crew = 6,
-                    hire_goods = { electronics = 2.0, alloys = 1.0 },
+                    hire_goods = { computers = 2.0, alloys = 1.0 },
                     missions = { "tactical", "recon" },
                 },
                 recon = {
                     hp = 80, recon = 300, superiority_permille = 0, range = 20,
                     ad_vulnerability_permille = 800, muster_days = 135, hire_cost = 533.333333, crew = 30,
-                    hire_goods = { alloys = 3.0, electronics = 4.0 },
+                    hire_goods = { alloys = 3.0, computers = 4.0 },
                     missions = { "recon" },
                 },
             },
@@ -1851,10 +1851,10 @@ economy = {
                 ree_alloy       = 0.15,
                 machinery       = 0.15,
                 alloys          = 0.15,
-                -- electronics STAYS (2026-10-07, NR-981): the metropolis
+                -- computers STAYS (2026-10-07, NR-981): the metropolis
                 -- household rung that was to take it (BL-996) was cancelled
                 -- unmerged, so this stopgap is still its only final buyer.
-                electronics     = 0.15,
+                computers     = 0.15,
                 -- spacecraft_components intentionally absent — militia-only demand.
             } },
         },
@@ -2234,7 +2234,7 @@ economy = {
         alloys                = 0.006712,
         -- durable: components
         machinery             = 0.006712,
-        electronics           = 0.006712,
+        computers           = 0.006712,
         spacecraft_components = 0.006712,
         ordnance              = 0.006712,
         tools                 = 0.006712,

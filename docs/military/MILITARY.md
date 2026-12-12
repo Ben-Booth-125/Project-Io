@@ -401,7 +401,7 @@ tab (`../ui/ledgers/military.md`).
   every gun, launcher and tow artillery pieces; every missile, guided shell and submunition guided
   weapons; every drone drones; every manned airframe airframes. A later item in its slot takes more
   of them, and the second
-  generation and later add electronics.
+  generation and later add computers.
 - **A unit records its design (Ben, 2026-10-28).** A hire is raised to its class's live design as
   it stood when the hire was paid, and the unit keeps that design: changing the live design leaves
   units in the field on their old kit until they **refit to it** (§ The muster interface, "Refit
@@ -429,12 +429,12 @@ whose weapon slot has room for it (motorised and mechanised infantry).
 
 **Equipment is goods on the shelf**, bought as muster already buys (§ The muster interface).
 **Goods by kind, not by generation (Ben, 2026-10-27):** small arms, armoured vehicles,
-artillery pieces, guided weapons and drones, with the existing electronics — and a sixth made kit
+artillery pieces, guided weapons and drones, with the existing computers — and a sixth made kit
 good, **airframes**, for every manned aircraft's hull (Ben, 2026-11-03); later kit needs more of
-them and adds electronics, so the economy feels each generation without a good for every rung.
+them and adds computers, so the economy feels each generation without a good for every rung.
 Each is made in an Arms Works from the goods below it: small arms and artillery pieces from steel
-and machinery, armoured vehicles from steel, machinery and alloys, guided weapons from electronics
-and ordnance, drones from electronics and alloys, airframes from alloys, machinery and electronics
+and machinery, armoured vehicles from steel, machinery and alloys, guided weapons from computers
+and ordnance, drones from computers and alloys, airframes from alloys, machinery and computers
 (`../economy/RESOURCES.md` § The kit goods).
 Ordnance stays every unit's per-tick draw. **Refit**: a wounded unit regains HP by drawing equipment off the shelf and men from its nation's
 recruit pool (§ Recruits). A unit whose kit cannot be bought, or whose pool is empty, stays
@@ -764,7 +764,7 @@ Each class has an authored **range in tiles**, and its slots in the designer are
 armament and avionics** (Ben, 2026-10-28), on the same one-live-design rule as the land classes
 (§ The kit). **Air kit is kit goods (Ben, 2026-11-03):** a manned airframe draws airframes, armament
 draws guided weapons, a drone's airframe and its loitering munitions draw drones, and avionics draw
-electronics.
+computers.
 
 **Assignment is to provinces in range, straight line (Ben, 2026-10-28).** A wing is assigned a
 mission and a set of provinces; a province is in range when the straight-line tile distance from
@@ -824,7 +824,7 @@ goods, so a damaged ship goes home to mend. A dropped hire refunds its recruits 
 design per class (§ The kit), refitting at the home port as kit arrives. The slots are **hull, armament
 and sensors**, and a transport has no armament. Hull sets HP, speed, stealth and a transport's capacity,
 and draws ship hulls (`../economy/RESOURCES.md` § The kit goods). Armament sets attack and target mask,
-and draws artillery pieces or guided weapons. Sensors set detection, and draw electronics. Ship kit opens
+and draws artillery pieces or guided weapons. Sensors set detection, and draw computers. Ship kit opens
 in the **Naval** research branch (`../economy/tech/DIGITISATION_TREE.md` § Naval). Armament may widen a
 class's mask, never so far that a capital ship can hit a submarine. Base kit draws nothing beyond the
 class's hire goods. A ship keeps the kit it recorded until it **refits**: lying at its home port with no
@@ -967,8 +967,8 @@ have no column in the magazine.
 | Kind | Goods per missile | At base prices | Range | Interceptor stops | Lands on |
 |---|---|---|---|---|---|
 | Short range | 1 guided weapons, 1 ordnance | about 396 | 12 tiles | 700‰ | one unit: 60‰ of its men, 120‰ readiness; or a building: 150‰ condition |
-| Long range | 3 guided weapons, 2 electronics, 4 refined fuel | about 867 | 45 tiles | 250‰ | one unit: 80‰ of its men, 120‰ readiness; or a building: 300‰ condition |
-| Tactical nuclear | 4 guided weapons, 6 electronics, 6 machinery, 4 alloys | about 1,918 | 12 tiles | 500‰ | every hostile unit in the province: 600‰ of its men, all its readiness; every hostile building there: 700‰ condition |
+| Long range | 3 guided weapons, 2 computers, 4 refined fuel | about 867 | 45 tiles | 250‰ | one unit: 80‰ of its men, 120‰ readiness; or a building: 300‰ condition |
+| Tactical nuclear | 4 guided weapons, 6 computers, 6 machinery, 4 alloys | about 1,918 | 12 tiles | 500‰ | every hostile unit in the province: 600‰ of its men, all its readiness; every hostile building there: 700‰ condition |
 
 A tactical warhead may be stocked only by a nation holding **Uranium Enrichment**
 (`../economy/tech/DIGITISATION_TREE.md`). The other kinds need no research: the 1960
@@ -1038,7 +1038,7 @@ bombed one does. A tactical warhead strikes the whole province whatever was name
 strike is one blow, so it takes no day scale.
 
 **Interception is arithmetic, not a draw.** An **interceptor** is a missile of its own,
-2 guided weapons and 3 electronics, about 606 at base prices. That is more than a short-range
+2 guided weapons and 3 computers, about 606 at base prices. That is more than a short-range
 missile, so a defence that stops a cheap strike pays more than the strike did. An interceptor
 is stocked at an **air defence unit**, up to 24 to a unit; a unit that boards a ship, or is
 disbanded, loses its stock. A strike draws on every air defence unit standing in the target

@@ -1796,7 +1796,7 @@ std::array<bool, resource_count> body_producible(const world& w, const recipe_re
 /// turned on. With power it is decisive, because the corp AI's build scorer
 /// cannot cover for it — that scorer maximises NET MARGIN per site, and power is
 /// the cheapest good in the industrial roster, so it loses every comparison to a
-/// price-ceiled electronics or alloys and a plant is never built. The seeder
+/// price-ceiled computers or alloys and a plant is never built. The seeder
 /// chooses on ABSOLUTE SHORTFALL instead (`biggest_gap_resource` /
 /// `best_recipe_for_gaps`), which is the selection rule a cheap, universally
 /// needed good can actually win under. Generation provisions the utility; the

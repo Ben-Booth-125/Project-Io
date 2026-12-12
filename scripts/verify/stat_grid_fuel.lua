@@ -82,7 +82,7 @@ if fuelled == nil then
     -- manufactured goods a vehicle row can ask for.
     for _, good in ipairs({ "iron_ore", "steel", "coal", "petroleum", "refined_fuel",
                             "agricultural_produce", "machinery", "food_rations", "ordnance",
-                            "alloys", "electronics", "small_arms", "tools", "armoured_vehicles",
+                            "alloys", "computers", "small_arms", "tools", "armoured_vehicles",
                             "artillery_pieces", "guided_weapons", "consumer_goods", "power" }) do
         verify.grant_stock(good, 2000)
     end

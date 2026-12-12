@@ -104,14 +104,14 @@ inline sea_params default_sea_params()
     ship_class_stats& s = p.cls[static_cast<std::size_t>(ship_class::submarine)];
     s.hp = 60; s.attack = 3000; s.detection = 20; s.stealth = 600; s.range = 40;
     s.days_per_tile_permille = 700; s.muster_days = 180; s.crew = 20; s.hire_cost = 2400.0f;
-    g(s.hire_goods, rt::steel, 4.0f); g(s.hire_goods, rt::machinery, 3.0f); g(s.hire_goods, rt::electronics, 2.0f);
+    g(s.hire_goods, rt::steel, 4.0f); g(s.hire_goods, rt::machinery, 3.0f); g(s.hire_goods, rt::computers, 2.0f);
     s.missions = rai;
     s.targets  = static_cast<uint8_t>(t_cap | t_tra);
 
     ship_class_stats& d = p.cls[static_cast<std::size_t>(ship_class::destroyer)];
     d.hp = 80; d.attack = 2000; d.detection = 200; d.stealth = 50; d.range = 25;
     d.days_per_tile_permille = 400; d.muster_days = 180; d.crew = 30; d.hire_cost = 1800.0f;
-    g(d.hire_goods, rt::steel, 5.0f); g(d.hire_goods, rt::machinery, 3.0f); g(d.hire_goods, rt::electronics, 1.0f);
+    g(d.hire_goods, rt::steel, 5.0f); g(d.hire_goods, rt::machinery, 3.0f); g(d.hire_goods, rt::computers, 1.0f);
     d.missions = static_cast<uint8_t>(pat | esc | rai | blo);
     d.targets  = static_cast<uint8_t>(t_sub | t_des | t_cap | t_tra);
 
@@ -119,7 +119,7 @@ inline sea_params default_sea_params()
     c.hp = 200; c.attack = 6000; c.detection = 50; c.stealth = 30; c.range = 30;
     c.days_per_tile_permille = 500; c.muster_days = 360; c.crew = 100; c.hire_cost = 7000.0f;
     g(c.hire_goods, rt::steel, 14.0f); g(c.hire_goods, rt::alloys, 4.0f); g(c.hire_goods, rt::machinery, 6.0f);
-    g(c.hire_goods, rt::electronics, 2.0f);
+    g(c.hire_goods, rt::computers, 2.0f);
     c.missions = static_cast<uint8_t>(pat | esc | rai | blo);
     c.targets  = static_cast<uint8_t>(t_des | t_cap | t_tra);
 

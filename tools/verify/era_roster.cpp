@@ -86,7 +86,7 @@ const char* k_industrial_recipes[] = {
     "steel", // BL-429: coal-fired direct smelting is the INDUSTRIAL route
     "refined_fuel", "hydroponics_bay", "steel_from_iron_nickel",
     "propellant_atmospheric", "propellant_electrolysis",
-    "silicon", "ree_alloy", "machinery", "alloys", "electronics",
+    "silicon", "ree_alloy", "machinery", "alloys", "computers",
     "spacecraft_components", "clean_water", "consumer_goods", "medical_supplies",
 };
 

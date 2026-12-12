@@ -24,7 +24,7 @@ Resources fall into three **production tiers** and four **value tracks**. The ti
 |------|-------------|---------|
 | 1 — Raw materials | Extracted directly from tile deposits | Iron ore, petroleum, water |
 | 2 — Refined goods | Produced by processing one or more raw inputs | Steel, refined fuel, food rations |
-| 3 — Products | Manufactured from refined goods; highest value, widest price divergence | Electronics, propellant, spacecraft components |
+| 3 — Products | Manufactured from refined goods; highest value, widest price divergence | Computers, propellant, spacecraft components |
 
 Price volatility and trade margins increase with tier. Raw materials are abundant and cheap on their source body; products are scarce and expensive wherever supply chains have not yet reached.
 
@@ -60,7 +60,7 @@ the cost model, and reported; Ben rules on the reading.
 | 0.25 | machinery |
 | 0.2 | furs, trade goods, REE alloy, alloys, consumer goods, tools, rigging, leather, cloth |
 | 0.15 | small arms, airframes |
-| 0.1 | spices, electronics, spacecraft components, medical supplies, guided weapons, drones |
+| 0.1 | spices, computers, spacecraft components, medical supplies, guided weapons, drones |
 | 0.05 | platinum-group metals |
 | 0 | power (never cargo), construction capacity (retired) |
 
@@ -79,7 +79,7 @@ hides are the biosphere's residue and belong with life. Every resource therefore
 |---|---|---|
 | **Geological** | The lithosphere's. Seeded with the body itself, in the Body phase. | Iron ore, copper ore, silica, stone, sand, clay, water ice, regolith |
 | **Biological** | The biosphere's residue — **fossil and living alike**. Placed by the Life phase. | Coal, petroleum, peat; timber, agricultural produce, fibre, tobacco, spices, coffee, furs, hides |
-| **Manufactured** | Made by a recipe, never deposited. It has no origin in the ground at all, and asking for one is a category error rather than a missing entry. | Steel, refined fuel, machinery, electronics, ordnance |
+| **Manufactured** | Made by a recipe, never deposited. It has no origin in the ground at all, and asking for one is a category error rather than a missing entry. | Steel, refined fuel, machinery, computers, ordnance |
 
 **Fossil and living are ONE origin, deliberately.** Coal and timber differ in *when* their life
 existed, not in whether it did, and planetology already encodes that difference in which scalar
@@ -158,7 +158,7 @@ Available in Era 1 and all subsequent eras. Found predominantly on habitable or 
 | Petroleum | **Substrate**: barren (marine legacy — ore-field siting wants ground that sat low) | Liquid hydrocarbon; chemical feedstock and fuel precursor. |
 | Silica | **Substrate**: barren, rocky | Silicon dioxide; raw input for semiconductor-grade silicon and bulk construction. |
 | Copper ore | **Substrate**: rocky, volcanic | Primary conductive metal ore. |
-| Rare earth ore | **Substrate**: volcanic, rocky | Suite of critical minerals used in electronics and high-performance magnets. Low deposit concentration; high base price. |
+| Rare earth ore | **Substrate**: volcanic, rocky | Suite of critical minerals used in computers and high-performance magnets. Low deposit concentration; high base price. |
 | Agricultural produce | **Cover**: grass, forest or marsh — scaled by `cover_density` — on **substrate** sedimentary | Food crop output. Only viable on planets with substantial surface water and habitability above a settlement threshold. Three producers: the Farm (terrain deposit), the Hydroponics Bay (a processing_facility recipe, only where the Farm's deposit was NOT seeded), and the Fishing Wharf (an extraction_site gated on coastal adjacency instead of a deposit) — see `docs/economy/PRODUCTION.md` § Extraction / § Processing. |
 
 ### Space-sourced
@@ -174,7 +174,7 @@ Found predominantly on moons, asteroids, and outer bodies; reachable in Era 1 an
 |----------|-----------------|-------|
 | Water | **Substrate**: icy; **or** fresh-water adjacency | Deposits on icy ground, extracted as liquid water by the Ice Extractor; on a habitable world also drawn by the **Well** from any land tile on a river or beside a lake, with no deposit (Ben, 2026-10-05, NR-971; `PRODUCTION.md` § Extraction buildings). Also the baseline life-support input for off-world populations. Trades terrestrially from tick 0 — see note above. |
 | Iron-nickel ore | Rocky (metallic asteroid) | Found in metallic asteroids; feeds the same smelting chain as iron ore and eliminates dependence on Earth-side steel once accessible. |
-| Platinum group metals | Rocky, volcanic (asteroid) | Ultra-rare catalytic and industrial metals. Very low deposit concentration; extremely high base price (13.33). The primary high-value trade good of the asteroid belt — a good to be *sold*. It also has one consumer, `electronics_contact_grade`, a contact-grade/catalytic route to electronics at 0.5 PGM per unit: at base price 13.33 a premium alternative rather than a cheap bypass, so the belt export remains the obvious use. |
+| Platinum group metals | Rocky, volcanic (asteroid) | Ultra-rare catalytic and industrial metals. Very low deposit concentration; extremely high base price (13.33). The primary high-value trade good of the asteroid belt — a good to be *sold*. It also has one consumer, `computers_contact_grade`, a contact-grade/catalytic route to computers at 0.5 PGM per unit: at base price 13.33 a premium alternative rather than a cheap bypass, so the belt export remains the obvious use. |
 | Regolith | All terrain (airless bodies) | Loose surface dust and broken rock, present on every tile of every airless body at deposits of 20–50. Its purpose is **in-situ construction** — the route for building where you already are, not a trade good. |
 
 **Regolith pricing and its one consumer are one decision (Ben, 2026-08-16, NR-257).** Regolith
@@ -356,20 +356,20 @@ Products are the highest-value goods and the primary driver of market price dive
 | Resource | Primary inputs | Processing building | Base price |
 |----------|---------------|---------------------|-----------|
 | Machinery | Steel + refined copper | Fabricator | 17.7 |
-| Electronics | Silicon + refined copper + REE alloy | Electronics Lab | 13.9 |
+| Computers | Silicon + refined copper + REE alloy | Computer Works | 13.9 |
 | Propellant | Refined fuel + liquid oxygen | Chemical Plant | 18.2 |
 | Alloys | Steel + REE alloy | Fabricator | 21.7 |
-| Spacecraft components | Alloys + electronics | Assembly Plant | 52.9 |
+| Spacecraft components | Alloys + computers | Assembly Plant | 52.9 |
 | **Ordnance** | **Steel + machinery** | **Fabricator**; also the **Smithy** on the ancient roster | 29.8 |
 | Small arms | Steel + machinery | Arms Works | 20.9 |
 | Armoured vehicles | Steel + machinery + alloys | Arms Works | 56.9 |
 | Artillery pieces | Steel + machinery | Arms Works | 35.1 |
-| Guided weapons | Electronics + ordnance | Arms Works | 35.4 |
-| Drones | Electronics + alloys | Arms Works | 31.4 |
-| Airframes | Alloys + machinery + electronics | Arms Works | 44.2 |
+| Guided weapons | Computers + ordnance | Arms Works | 35.4 |
+| Drones | Computers + alloys | Arms Works | 31.4 |
+| Airframes | Alloys + machinery + computers | Arms Works | 44.2 |
 | Ship hulls | Steel + alloys + machinery | Arms Works | 31.8 |
 | **Engines** | **Steel + machinery + refined copper** | **Engine Works** | set by the margin anchor |
-| **Automobiles** | **Engines + steel + electronics** | **Automobile Works** | set by the margin anchor |
+| **Automobiles** | **Engines + steel + computers** | **Automobile Works** | set by the margin anchor |
 
 **Engines and automobiles (Ben, 2026-12-11).** An engine is the industrial band's machine good: the
 Mechanised extraction method draws it (`PRODUCTION.md` § Extraction methods) and the Automobile
@@ -419,9 +419,9 @@ consumer can also be made wherever it is drawn.
 A unit's equipment is goods on the shelf, **by kind, not by generation** (Ben, 2026-10-27;
 `docs/military/MILITARY.md` § Land — equipment, refit and manpower): **small arms, armoured
 vehicles, artillery pieces, guided weapons, drones, airframes and ship hulls**, with the existing
-electronics (airframes, Ben, 2026-11-03: every manned aircraft's hull; a drone's airframe is drones'.
+computers (airframes, Ben, 2026-11-03: every manned aircraft's hull; a drone's airframe is drones'.
 Ship hulls, Ben, 2026-11-05: every ship's hull, `docs/military/MILITARY.md` § Sea). A kit
-item names how many of each it takes; a later item takes more and adds electronics, so the
+item names how many of each it takes; a later item takes more and adds computers, so the
 economy feels each generation without a good for every rung. A hire, a refit and a wounded
 unit's refill buy them off the shelf. They are terminal: no recipe takes them in.
 
@@ -461,7 +461,7 @@ consumer in the same band. Every base price comes from the recipe margin anchor
 | **Fusion cells** | late Early Space | Helium-3 Fusion | Fusion Cell Works | the Fusion Reactor; the fusion drive (`../military/SPACE_FLEETS.md`) |
 | **Antimatter** | Era 3 | an Era 3 key no tree yet carries | Antimatter Works | none yet — exempted (below) |
 
-**Computers are the good once called electronics.** The rename is total: enum, recipes, building,
+**Computers replace the name electronics (Ben, 2026-12-12).** The rename is total: enum, recipes, building,
 prose. Computers are an important spacecraft component from the start. Households buy none until
 their nation holds the Internet (`POPULATION.md` § The stratum ladder).
 
@@ -573,7 +573,7 @@ tradeable, and `resolve_price` / the clearing pass ignore everything else
   prices: `1.5 × (1 + 7.0 × normalised distance to the nearest source)` (§ Mercantile). Only
   the 2–3 goods the world's biosphere actually evolved get priced.
 - **The processing-chain goods**: silicon 9.6, refined copper 13.6, REE alloy 25.6, machinery
-  61.0, alloys 85.0, electronics 41.6, spacecraft components 310.0.
+  61.0, alloys 85.0, computers 41.6, spacecraft components 310.0.
 - **The habitability tranche**: clean water 7.7, consumer goods 61.0, medical supplies 14.0.
 - **Ordnance** 140.8 (ancient 113.0).
 - **Propellant** 64.0 — derived below.

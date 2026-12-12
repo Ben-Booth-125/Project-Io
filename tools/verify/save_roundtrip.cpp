@@ -1680,7 +1680,7 @@ int main()
 
         f.procurement_quotes.push_back({ 3, c1, c2, b1, b2, resource_type::alloys,
                                          15.0f, 3.25f, 6, 12.5f });
-        f.procurement_contracts.push_back({ 4, c2, c1, b2, resource_type::electronics, b1,
+        f.procurement_contracts.push_back({ 4, c2, c1, b2, resource_type::computers, b1,
                                             20.0f, 7.5f, 8, 3, 25.0f, 6.25f });
 
         condition_set embargo;

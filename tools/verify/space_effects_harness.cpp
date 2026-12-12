@@ -20,7 +20,7 @@
 //   L1  Life support buys rations x crew off the home shelf at the posted price;
 //       an empty shelf (or treasury) starves the station: its crewed modules stop
 //       for the step (no RP), its crewless relay still covers.
-//   F1  a Microgravity factory buys a silicon lot and sells an electronics lot;
+//   F1  a Microgravity factory buys a silicon lot and sells an computers lot;
 //       an empty silicon shelf idles it with nothing moved.
 //   S1  a Survey satellite maps its body, covered or not: hidden -> scanning,
 //       four regions a quarter until mapped whole (not surveyed: that
@@ -117,7 +117,7 @@ entity_id add_body(world& w, const char* name, body_type t, entity_id parent, fl
 
 constexpr std::size_t k_rations = static_cast<std::size_t>(resource_type::food_rations);
 constexpr std::size_t k_silicon = static_cast<std::size_t>(resource_type::silicon);
-constexpr std::size_t k_elec    = static_cast<std::size_t>(resource_type::electronics);
+constexpr std::size_t k_elec    = static_cast<std::size_t>(resource_type::computers);
 
 void build(fixture& f)
 {
@@ -413,7 +413,7 @@ void rows_factory()
     const float want = -3.0f * k_p.rations_per_crew * 13.6f - in_lot * 9.6f + out_lot * 41.6f;
     check(r.factory_runs == 1 && std::fabs(m.inventory[k_silicon] - (100.0f - in_lot)) < 1e-4f
               && std::fabs(m.inventory[k_elec] - out_lot) < 1e-4f, "F1",
-          fmt("a lot of %.2f silicon bought, %.2f electronics sold (shelf %.2f / %.2f)",
+          fmt("a lot of %.2f silicon bought, %.2f computers sold (shelf %.2f / %.2f)",
               in_lot, out_lot, m.inventory[k_silicon], m.inventory[k_elec]));
     check(std::fabs((f.w.nations.at(f.a).treasury - t0) - want) < 0.01f, "F1b",
           fmt("treasury moves by rations + input - output at posted prices: %.2f", f.w.nations.at(f.a).treasury - t0));

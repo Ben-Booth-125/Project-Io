@@ -82,7 +82,7 @@ enum class processing_family : std::uint8_t
     chemical_works,
     refinery,
     power_generation,
-    electronics,
+    computers,
     advanced_fabrication,
     welfare_goods,
     count

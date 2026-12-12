@@ -62,7 +62,7 @@ const char* unit_row_name(const unit_component& u)
     return u.type < t.size() ? t[u.type].name : "Unit";
 }
 
-/// "steel 2, electronics 1": a non-zero goods vector in the player's words.
+/// "steel 2, computers 1": a non-zero goods vector in the player's words.
 std::string goods_line(const std::array<float, resource_count>& g)
 {
     std::string out;

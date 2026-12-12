@@ -220,18 +220,18 @@ recipes = {
         qualified_workforce = 0.25, -- BL-613: depth-3 fabrication
     },
 
-    -- id 12 — Electronics Lab: silicon + refined copper + REE alloy -> electronics.
+    -- id 12 — Computer Works: silicon + refined copper + REE alloy -> computers.
     {
-        name    = "electronics",
+        name    = "computers",
         era     = "industrial", -- BL-433
-        group   = "Electronics Lab", -- BL-1641: the product building
-        upgrade_of = "electronics_contact_grade", -- BL-1641: the deeper method, one way
+        group   = "Computer Works", -- BL-1641: the product building
+        upgrade_of = "computers_contact_grade", -- BL-1641: the deeper method, one way
         inputs  = { silicon = 1.0, refined_copper = 1.0, ree_alloy = 0.5 },
-        outputs = { electronics = 1.0 },
+        outputs = { computers = 1.0 },
         qualified_workforce = 0.35, -- BL-613: precision work above plain fabrication
     },
 
-    -- id 13 — Assembly Plant: alloys + electronics -> spacecraft components.
+    -- id 13 — Assembly Plant: alloys + computers -> spacecraft components.
     -- Terminal good; BL-365 gives it deliberately NO background demand so
     -- the militia's BL-350 contracts are its only buyer.
     {
@@ -241,7 +241,7 @@ recipes = {
         -- Alloys 4 -> 3 (Ben, 2026-12-09, NR-1342): at 4 the route sat at its own
         -- break-even and set the components price; at 3 both routes clear a margin
         -- at the price the building price rule cuts off the heavy route.
-        inputs  = { alloys = 3.0, electronics = 2.0 },
+        inputs  = { alloys = 3.0, computers = 2.0 },
         outputs = { spacecraft_components = 2.0 },
         qualified_workforce = 0.50, -- BL-613: the roster's deepest chain terminal
     },
@@ -431,8 +431,8 @@ recipes = {
     -- =====================================================================
 
     -- id 24 — Assembly Plant, HEAVY route: machinery + steel -> spacecraft
-    -- components. The crude counterpart to id 13's alloys + electronics: more
-    -- structural mass and worked machinery, none of the refined-electronics
+    -- components. The crude counterpart to id 13's alloys + computers: more
+    -- structural mass and worked machinery, none of the refined-computers
     -- chain. This is machinery's first consumer — before it, the Fabricator
     -- produced machinery and nothing in the roster wanted any.
     {
@@ -446,8 +446,8 @@ recipes = {
         qualified_workforce = 0.40, -- BL-613: below id 13's 0.50 — the crude route needs fewer specialists, a real trade
     },
 
-    -- id 25 — Electronics Lab, CONTACT-GRADE route: platinum group metals ->
-    -- electronics. PGM are catalytic and contact metals (RESOURCES.md), and at
+    -- id 25 — Computer Works, CONTACT-GRADE route: platinum group metals ->
+    -- computers. PGM are catalytic and contact metals (RESOURCES.md), and at
     -- base_price 40 this is a deliberately EXPENSIVE premium route rather than
     -- a cheap bypass of id 12's silicon + copper + REE chain.
     --
@@ -458,12 +458,12 @@ recipes = {
     -- market stays the obvious use, and this is the route for a corp that would
     -- rather refine its own than ship it out.
     {
-        name         = "electronics_contact_grade",
-        display_name = "Contact-Grade Electronics Lab",
+        name         = "computers_contact_grade",
+        display_name = "Contact-Grade Computer Works",
         era          = "industrial",
-        group        = "Electronics Lab", -- BL-1641: the product building
+        group        = "Computer Works", -- BL-1641: the product building
         inputs       = { platinum_group_metals = 0.5 },
-        outputs      = { electronics = 1.0 },
+        outputs      = { computers = 1.0 },
         qualified_workforce = 0.35, -- BL-613: same precision tier as id 12
     },
 
@@ -500,7 +500,7 @@ recipes = {
     -- terminated only in spacecraft_components, so the "trade coloured by
     -- military use" half of the 2026-08-10 refocus had no object to trade.
     --
-    -- Sits at the same depth as alloys (id 11) and electronics (id 12) — one
+    -- Sits at the same depth as alloys (id 11) and computers (id 12) — one
     -- step below the Assembly Plant — deliberately, so BL-428's chain-depth gate
     -- treats it as a real growth-track object rather than something a starting
     -- corp can make on tick one. It draws machinery, which gives that good a
@@ -508,7 +508,7 @@ recipes = {
     --
     -- PRICE IS DERIVED, NOT PICKED. The processing roster prices an output at a
     -- strikingly tight markup over its input basket: machinery 1.419, alloys
-    -- 1.417, electronics 1.415, spacecraft_components 1.443. Inputs here cost
+    -- 1.417, computers 1.415, spacecraft_components 1.443. Inputs here cost
     -- steel 8.0 + machinery 22.0 = 30.0, so base_price 43.0 (world_gen.lua) is
     -- a ratio of 1.433 — inside the observed band rather than beside it. Change
     -- either input quantity and re-derive rather than leaving the price to drift.
@@ -855,14 +855,14 @@ recipes = {
     -- BL-1422 (MILITARY.md § Land — equipment, refit and manpower; Ben,
     -- 2026-10-27): THE KIT GOODS, BY KIND. "Six goods, by kind, not by
     -- generation: small arms, armoured vehicles, artillery pieces, guided
-    -- weapons and drones, with the existing electronics." Electronics already
-    -- has its Electronics Lab; these five are the Arms Works, one recipe each,
+    -- weapons and drones, with the existing computers." Computers already
+    -- has its Computer Works; these five are the Arms Works, one recipe each,
     -- APPENDED (a recipe's id is its index and is stored in every building).
     --
     -- The inputs are docs/research/MILITARY_KIT.md § 3's proposal: small arms
     -- and artillery pieces from steel + machinery, armoured vehicles from steel
-    -- + machinery + alloys, guided weapons from electronics + ordnance, drones
-    -- from electronics + alloys. Same depth tier as ordnance (id 27) and the
+    -- + machinery + alloys, guided weapons from computers + ordnance, drones
+    -- from computers + alloys. Same depth tier as ordnance (id 27) and the
     -- same qualified share, so they are a growth-track object, not a tick-one
     -- build. Industrial band: the kit is 1960 and later.
     --
@@ -902,7 +902,7 @@ recipes = {
         display_name = "Guided Weapons Works",
         era          = "industrial",
         group        = "Guided Weapons Works", -- BL-1641: the product building
-        inputs       = { electronics = 2.0, ordnance = 1.0 },
+        inputs       = { computers = 2.0, ordnance = 1.0 },
         outputs      = { guided_weapons = 2.0 },
         qualified_workforce = 0.25,
     },
@@ -911,20 +911,20 @@ recipes = {
         display_name = "Drone Works",
         era          = "industrial",
         group        = "Drone Works", -- BL-1641: the product building
-        inputs       = { electronics = 2.0, alloys = 1.0 },
+        inputs       = { computers = 2.0, alloys = 1.0 },
         outputs      = { drones = 2.0 },
         qualified_workforce = 0.25,
     },
     -- BL-1436 (Ben, 2026-11-03, kit tree form ruling 6): THE SIXTH KIT GOOD,
     -- airframes - every manned aircraft's hull (a drone's airframe is drones').
-    -- From alloys, machinery and electronics (MILITARY_KIT.md § 8.5, Q6 A).
+    -- From alloys, machinery and computers (MILITARY_KIT.md § 8.5, Q6 A).
     -- APPENDED, as the five before it; same Arms Works group and tier.
     {
         name         = "airframes",
         display_name = "Airframe Works",
         era          = "industrial",
         group        = "Airframe Works", -- BL-1641: the product building
-        inputs       = { alloys = 2.0, machinery = 1.0, electronics = 1.0 },
+        inputs       = { alloys = 2.0, machinery = 1.0, computers = 1.0 },
         outputs      = { airframes = 2.0 },
         qualified_workforce = 0.25,
     },

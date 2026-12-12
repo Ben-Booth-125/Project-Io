@@ -125,7 +125,7 @@ void add_market(fixture& f, int x, int y, float shelf)
     market_component mc{};
     mc.body = f.body;
     mc.centre_tile = f.at(x, y);
-    for (const resource_type g : {resource_type::guided_weapons, resource_type::ordnance, resource_type::electronics,
+    for (const resource_type g : {resource_type::guided_weapons, resource_type::ordnance, resource_type::computers,
                                   resource_type::refined_fuel, resource_type::machinery, resource_type::alloys,
                                   resource_type::steel})
     {

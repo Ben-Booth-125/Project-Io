@@ -534,7 +534,7 @@
      "DG-PR-PC-D"
     ]
    ],
-   "advantage": "Silicon Works +5%, Rare Earth Refineries +5% and Electronics Labs +5% output per batch; station Power modules may be fitted",
+   "advantage": "Silicon Works +5%, Rare Earth Refineries +5% and Computer Works +5% output per batch; station Power modules may be fitted",
    "effects": [
     {
      "kind": "modifier",
@@ -553,7 +553,7 @@
     {
      "kind": "modifier",
      "subject": "processing_yield",
-     "scope": "group:Electronics Lab",
+     "scope": "group:Computer Works",
      "op": "multiply",
      "value": 1.05
     },
@@ -577,11 +577,11 @@
      "DG-PR-PC-B2"
     ]
    ],
-   "advantage": "Electronics Labs unlock the microchip recipe; Silicon Works +10%, Rare Earth Refineries +10% and Electronics Labs +10% output per batch",
+   "advantage": "Computer Works unlock the microchip recipe; Silicon Works +10%, Rare Earth Refineries +10% and Computer Works +10% output per batch",
    "effects": [
     {
      "kind": "unread",
-     "what": "Electronics Labs unlock the microchip recipe",
+     "what": "Computer Works unlock the microchip recipe",
      "waits_on": "microchip recipe"
     },
     {
@@ -601,7 +601,7 @@
     {
      "kind": "modifier",
      "subject": "processing_yield",
-     "scope": "group:Electronics Lab",
+     "scope": "group:Computer Works",
      "op": "multiply",
      "value": 1.1
     }
@@ -738,12 +738,12 @@
      "DG-PR-PC-B"
     ]
    ],
-   "deed": "your microchip output covers your own electronics demand for 12 months",
+   "deed": "your microchip output covers your own computers demand for 12 months",
    "deed_effect": {
     "kind": "unread",
     "waits_on": "microchip recipe"
    },
-   "advantage": "Silicon Works +10%, Rare Earth Refineries +10% and Electronics Labs +10% output per batch",
+   "advantage": "Silicon Works +10%, Rare Earth Refineries +10% and Computer Works +10% output per batch",
    "effects": [
     {
      "kind": "modifier",
@@ -762,7 +762,7 @@
     {
      "kind": "modifier",
      "subject": "processing_yield",
-     "scope": "group:Electronics Lab",
+     "scope": "group:Computer Works",
      "op": "multiply",
      "value": 1.1
     }
@@ -1755,11 +1755,11 @@
      "DG-NE-FR-C2"
     ]
    ],
-   "advantage": "perishables and electronics travel time -40%",
+   "advantage": "perishables and computers travel time -40%",
    "effects": [
     {
      "kind": "unread",
-     "what": "perishables and electronics travel time -40%",
+     "what": "perishables and computers travel time -40%",
      "waits_on": "travel time by nation"
     }
    ],

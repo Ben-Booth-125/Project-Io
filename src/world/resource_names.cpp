@@ -45,7 +45,7 @@ const std::unordered_map<std::string, resource_type>& name_table()
         { "ree_alloy",             resource_type::ree_alloy },
         { "machinery",             resource_type::machinery },
         { "alloys",                resource_type::alloys },
-        { "electronics",           resource_type::electronics },
+        { "computers",           resource_type::computers },
         { "spacecraft_components", resource_type::spacecraft_components },
         { "clean_water",           resource_type::clean_water },
         { "consumer_goods",        resource_type::consumer_goods },

@@ -344,7 +344,7 @@ inline float richness_rate_scalar(const building_economics& e, float richness)
 // WHY THE RATES LIVE HERE AND NOT IN `building_economics`. The credit half
 // (maintenance, base_wage) is per-type and nothing else; the goods half is per
 // type AND per era band, because an ancient workshop runs on tools and planks
-// while an industrial one runs on machinery and electronics. One table keyed by
+// while an industrial one runs on machinery and computers. One table keyed by
 // both, plus the one decay curve that governs every type, reads as one feature
 // rather than as a field scattered across nine building entries.
 
@@ -402,7 +402,7 @@ struct building_upkeep_params
 /// unset default every hand-built harness registry carries) draws the `any`
 /// basket alone, never the union of both arcs: a registry that was never told
 /// which era it is in must not be handed an ancient workshop's tools AND an
-/// industrial one's electronics.
+/// industrial one's computers.
 inline std::array<float, resource_count>
 building_upkeep_goods(const building_upkeep_params& p, building_type bt, era_band campaign)
 {
@@ -719,7 +719,7 @@ struct population_demand_params
 /// scripts/economy.lua under `economy.background_demand`. A world-scale pull
 /// (not per-centre, unlike population_demand_params above) representing the
 /// aggregate offstage economy's appetite for mid-chain processing goods —
-/// silicon, refined_copper, ree_alloy, machinery, alloys, electronics.
+/// silicon, refined_copper, ree_alloy, machinery, alloys, computers.
 /// Deliberately excludes spacecraft_components: BL-340's design keeps the
 /// militia's procurement contracts as that good's only buyer. Applied at tick
 /// time by inject_background_demand (market_clearing.cpp), called from

@@ -108,7 +108,7 @@ verify.hover(4, 4, 3)
 check(not verify.military_ledger().card_frozen, "leaving the frozen card closes it")
 
 -- 2. A real Raise through hire_ship.
-for _, g in ipairs({"steel", "machinery", "electronics", "alloys"}) do verify.grant_stock(g, 30) end
+for _, g in ipairs({"steel", "machinery", "computers", "alloys"}) do verify.grant_stock(g, 30) end
 settle()
 led = verify.military_ledger()
 local before = #verify.ships()

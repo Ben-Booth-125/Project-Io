@@ -122,7 +122,7 @@ std::vector<resource_type> unspoiled_priced_goods(const world& w, const recipe_r
 
 /// Inject background-industrial demand into body markets (BL-340/BL-365). A
 /// world-scale pull for the mid-chain processing goods (silicon, refined_copper,
-/// ree_alloy, machinery, alloys, electronics — deliberately NOT
+/// ree_alloy, machinery, alloys, computers — deliberately NOT
 /// spacecraft_components, whose only intended buyer is the militia's
 /// procurement contracts) — the offstage economy's own appetite for these
 /// goods, layered on top of whatever real background corporations produce and

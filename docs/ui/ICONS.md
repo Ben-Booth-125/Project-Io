@@ -327,7 +327,7 @@ agree. Two do not, because their building shape fails at a row's size. The rest:
 | REE Alloy | A horseshoe magnet with dark pole bands |
 | Machinery | A gear: eight teeth around a dark bore |
 | Alloys | Three ingots stacked two under one, against steel's single bar |
-| Electronics | A chip: a square body, pins on all four sides, a dark die |
+| Computers | A chip: a square body, pins on all four sides, a dark die |
 | Spacecraft Components | A satellite: a small bus between two solar wings, an antenna on top |
 | Clean Water | A tap with a drop falling from it, against water's bare teardrop |
 | Consumer Goods | A carrier bag: a flaring body under a looped handle |

@@ -1035,7 +1035,7 @@ int main()
         // deriving it against UNBANDED baskets would have added the whole
         // population and background baskets to "wanted in every band" and
         // reported an ancient campaign as genuinely wanting silicon, machinery,
-        // alloys and electronics. That report would have been CORRECT - it was
+        // alloys and computers. That report would have been CORRECT - it was
         // the defect, not a false alarm - but it belonged to the item that bands
         // the baskets. This is that item, so the derivation lands here.
         //

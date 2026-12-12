@@ -25,7 +25,7 @@ constexpr float k_inf = std::numeric_limits<float>::infinity();
 
 /// Haul weights by resource index (RESOURCES.md § Haul weight). calibrated, BL-1843.
 /// Bulk raws 1.0; grain and crude a little less; refined goods about half; products a
-/// quarter or less; the value-dense goods (electronics, PGM, spices) a tenth or less.
+/// quarter or less; the value-dense goods (computers, PGM, spices) a tenth or less.
 constexpr std::array<float, resource_count> k_haul_weight = [] {
     std::array<float, resource_count> h{};
     for (float& v : h)
@@ -75,7 +75,7 @@ constexpr std::array<float, resource_count> k_haul_weight = [] {
     // Tier 3 products
     set(resource_type::machinery, 0.25f);
     set(resource_type::alloys, 0.2f);
-    set(resource_type::electronics, 0.1f);
+    set(resource_type::computers, 0.1f);
     set(resource_type::spacecraft_components, 0.1f);
     set(resource_type::consumer_goods, 0.2f);
     set(resource_type::medical_supplies, 0.1f);

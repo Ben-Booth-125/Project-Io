@@ -367,7 +367,7 @@ tick). Clean water, consumer goods and medical supplies are tradeable `resource_
 
 **Demand ladders with scale** (Ben, 2026-08-25). The basket's *composition*, not only its size,
 follows the stratum: higher strata consume up the value chain — a city pulls consumer goods, a
-metropolis electronics — so big centres are demand **endpoints** that give goods value from day
+metropolis computers — so big centres are demand **endpoints** that give goods value from day
 one, and the markets worth reaching.
 
 ### The stratum ladder — size, rungs, wealth, promotion (Ben, 2026-09-15)
@@ -410,7 +410,7 @@ decides how far up it a centre reaches.
 **3. Qualification scales the UPPER rungs.** A nation's qualification fraction (§ Qualification) —
 already seeded from how early it industrialised — multiplies the volume of rungs 4 and 5,
 normalised to the world mean at generation. A qualified nation's cities buy more fuel and
-electronics than an equally large city in a nation that industrialised late. Staples and welfare
+computers than an equally large city in a nation that industrialised late. Staples and welfare
 goods do not scale with it: a head eats whatever the nation's history. This is the campaign's half
 of *wealthier nations leverage their wealth into production* (`../generation/INDUSTRIALISATION.md` § 2),
 read from a slow, seeded quantity rather than from balances that swing every tick.

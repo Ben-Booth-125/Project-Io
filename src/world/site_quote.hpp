@@ -7,7 +7,7 @@
 // `estimate_prospective_profit` alone prices inputs at the posted price with a full
 // run, and output at the posted price however much it would add. On a scarce good
 // that price is high exactly because nobody is making it, so the figure was a mirage
-// (build_payback_census, 2026-11-05: alloys quoted 4,669, earned 615; electronics
+// (build_payback_census, 2026-11-05: alloys quoted 4,669, earned 615; computers
 // quoted 2,332, earned -6).
 //
 // This asks the two questions the player would ask:
