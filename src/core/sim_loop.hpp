@@ -73,6 +73,20 @@ public:
     void restore(uint64_t sim_tick_v, uint64_t day_tick_v, uint64_t econ_tick_v,
                  double elapsed_days_v, int speed_v);
 
+    /// THE LOCKSTEP STALL (BL-1877; MULTIPLAYER_PRINCIPLES.md § Host-ordered
+    /// lockstep: "No client advances past a tick until it holds that tick's
+    /// set"). The clock never steps past sim tick @p max_sim_tick: tick() and
+    /// advance_days() stop there, and tick() treats a held frame as paused (the
+    /// backlog dropped, so a release does not fast-forward). The session raises
+    /// the limit as each boundary's set arrives. Unlimited by default, so a
+    /// single-player clock is untouched. Never saved: it is session state.
+    void set_step_limit(uint64_t max_sim_tick) { m_step_limit = max_sim_tick; }
+    void clear_step_limit() { m_step_limit = no_step_limit; }
+    uint64_t step_limit() const { return m_step_limit; }
+    /// True while the clock stands at its step limit.
+    bool held() const { return m_sim_tick >= m_step_limit; }
+    static constexpr uint64_t no_step_limit = ~uint64_t{0};
+
     int  speed()  const { return m_speed; }
     bool paused() const { return m_speed == 0; }
 
@@ -115,4 +129,5 @@ private:
     uint64_t m_day_tick  = 0;
     uint64_t m_econ_tick = 0;
     double   m_elapsed_days = 0.0; ///< Continuous in-game days; smooth, advanced in tick().
+    uint64_t m_step_limit   = no_step_limit; ///< BL-1877: the lockstep stall.
 };

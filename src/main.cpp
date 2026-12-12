@@ -1,6 +1,7 @@
 #include "core/agent_protocol.hpp"
 #include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
 #include "core/app.hpp"
+#include "core/net_headless.hpp" // BL-1877: --host / --join, the loopback proof
 #include "core/playtest_recorder.hpp" // BL-1747: the monthly virtual-playtest record
 #include "core/sim_loop.hpp"
 #include "scripting/lua_state.hpp"
@@ -42,6 +43,7 @@
 #endif
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <map>
@@ -1422,6 +1424,114 @@ int main(int argc, char* argv[])
             }
             draw_seed     = static_cast<std::uint32_t>(v);
             draw_seed_set = true;
+        }
+
+        // --host <port> | --join <addr:port>  (BL-1877; MULTIPLAYER_PRINCIPLES.md
+        // § Host-ordered lockstep): the headless lockstep session, the loopback
+        // proof. Both build the campaign world from --seed (and --draw-seed),
+        // play --net-ticks economy ticks (default 100) and write --hash-log.
+        // --net-cmds C (generator draws per step), --net-probe (join only: send
+        // one forged / truncated / overlong-TIME / bad-verb message at step 3),
+        // --net-wait S (host: seconds to wait for a client), --net-bind A (host:
+        // listen on one IPv4 interface, e.g. 127.0.0.1). EVERY value is an
+        // untrusted input, parsed as --draw-seed is: whole token digits, in range
+        // before any narrowing, or the launch is refused.
+        {
+            const auto parse_num = [](const std::string& s, long long lo, long long hi,
+                                      long long& out) {
+                if (s.empty() || s.size() > 10
+                    || !std::all_of(s.begin(), s.end(),
+                                    [](unsigned char c) { return c >= '0' && c <= '9'; }))
+                    return false;
+                const long long v = std::stoll(s);
+                if (v < lo || v > hi)
+                    return false;
+                out = v;
+                return true;
+            };
+            net::headless_args na;
+            bool net_mode = false, bad = false;
+            for (int i = 1; i < argc && !bad; ++i)
+            {
+                const std::string a    = argv[i];
+                const bool        more = i + 1 < argc;
+                long long         v    = 0;
+                if (a == "--host" || a == "--join")
+                {
+                    if (net_mode || !more) { bad = true; break; }
+                    net_mode   = true;
+                    na.hosting = a == "--host";
+                    std::string tok = argv[++i];
+                    if (!na.hosting)
+                    {
+                        const std::size_t colon = tok.rfind(':');
+                        if (colon == std::string::npos || colon == 0) { bad = true; break; }
+                        na.address = tok.substr(0, colon);
+                        // A host name or dotted address: letters, digits, '.', '-' only.
+                        if (na.address.size() > 253
+                            || !std::all_of(na.address.begin(), na.address.end(), [](unsigned char c) {
+                                   return std::isalnum(c) || c == '.' || c == '-';
+                               }))
+                        { bad = true; break; }
+                        tok = tok.substr(colon + 1);
+                    }
+                    if (!parse_num(tok, 1, 65535, v)) { bad = true; break; }
+                    na.port = static_cast<std::uint16_t>(v);
+                }
+                else if (a == "--seed" && more)
+                {
+                    if (!parse_num(argv[++i], 0, std::numeric_limits<std::uint32_t>::max(), v)) bad = true;
+                    else na.world_seed = static_cast<std::uint32_t>(v);
+                }
+                else if (a == "--net-ticks" && more)
+                {
+                    if (!parse_num(argv[++i], 1, 100000, v)) bad = true;
+                    else na.econ_ticks = static_cast<int>(v);
+                }
+                else if (a == "--net-cmds" && more)
+                {
+                    if (!parse_num(argv[++i], 0, 64, v)) bad = true;
+                    else na.cmds_per_step = static_cast<int>(v);
+                }
+                else if (a == "--net-wait" && more)
+                {
+                    if (!parse_num(argv[++i], 1, 86400, v)) bad = true;
+                    else na.wait_seconds = static_cast<int>(v);
+                }
+                else if (a == "--net-bind" && more)
+                {
+                    // A dotted IPv4 address only: digits and dots, nothing to resolve.
+                    na.bind_address = argv[++i];
+                    if (na.bind_address.empty() || na.bind_address.size() > 15
+                        || !std::all_of(na.bind_address.begin(), na.bind_address.end(),
+                                        [](unsigned char c) { return std::isdigit(c) || c == '.'; }))
+                        bad = true;
+                }
+                else if (a == "--hash-log" && more)
+                    na.hash_log = argv[++i];
+                else if (a == "--net-probe")
+                    na.probe_once = true;
+            }
+            // --seed and the rest are shared with other modes; a bad value refuses
+            // the launch only when this mode was asked for (a bad --host/--join
+            // token is itself the ask).
+            const bool asked = net_mode || std::any_of(argv + 1, argv + argc, [](const char* s) {
+                return std::string(s) == "--host" || std::string(s) == "--join";
+            });
+            if (bad && asked)
+            {
+                std::fprintf(stderr, "ProjectIo: usage: --host <port> | --join <addr:port>, with "
+                                     "[--seed N] [--draw-seed N] [--net-ticks N] [--net-cmds C] "
+                                     "[--hash-log PATH] [--net-probe] [--net-wait S] [--net-bind IPv4]; every number "
+                                     "a whole decimal in range\n");
+                return 1;
+            }
+            if (net_mode)
+            {
+                na.draw_seed_set = draw_seed_set;
+                na.draw_seed     = draw_seed;
+                return net::run_headless(na);
+            }
         }
 
         // --autostart: boot straight into a new campaign, headlessly, and exit.

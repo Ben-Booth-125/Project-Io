@@ -134,7 +134,8 @@ foreach(dep_spec IN ITEMS
         "sdl3|CMakeLists.txt"
         "lua_src|lua.h"
         "sol2_src|include/sol/sol.hpp"
-        "imgui_src|imgui.cpp")
+        "imgui_src|imgui.cpp"
+        "enet_src|include/enet/enet.h")
     string(REPLACE "|" ";" dep_parts "${dep_spec}")
     list(GET dep_parts 0 dep_name)
     list(GET dep_parts 1 dep_marker)
@@ -273,6 +274,44 @@ if(NOT imgui_src_POPULATED)
 endif()
 
 # ---------------------------------------------------------------------------
+# ENet  (the multiplayer transport; built as a static lib from source)
+# ---------------------------------------------------------------------------
+# NR-1378 (2026-12-12): ENet, not GameNetworkingSockets - one small C library
+# with reliable ordered channels, which is all host-ordered lockstep needs
+# (docs/multiplayer/MULTIPLAYER_PRINCIPLES.md). Pinned to a release tag AND its
+# archive hash. Built from its sources here rather than through its own
+# CMakeLists, which declares cmake_minimum_required(2.8.12) and is refused by
+# CMake 4. Only src/core/net_transport.cpp includes <enet/enet.h>.
+FetchContent_Declare(
+    enet_src
+    URL https://codeload.github.com/lsalzman/enet/tar.gz/refs/tags/v1.3.18
+    URL_HASH SHA256=28603c895f9ed24a846478180ee72c7376b39b4bb1287b73877e5eae7d96b0dd
+)
+FetchContent_GetProperties(enet_src)
+if(NOT enet_src_POPULATED)
+    FetchContent_Populate(enet_src)
+    add_library(enet STATIC
+        "${enet_src_SOURCE_DIR}/callbacks.c"
+        "${enet_src_SOURCE_DIR}/compress.c"
+        "${enet_src_SOURCE_DIR}/host.c"
+        "${enet_src_SOURCE_DIR}/list.c"
+        "${enet_src_SOURCE_DIR}/packet.c"
+        "${enet_src_SOURCE_DIR}/peer.c"
+        "${enet_src_SOURCE_DIR}/protocol.c"
+        "${enet_src_SOURCE_DIR}/unix.c"
+        "${enet_src_SOURCE_DIR}/win32.c")
+    target_include_directories(enet PUBLIC "${enet_src_SOURCE_DIR}/include")
+    if(WIN32)
+        target_link_libraries(enet PUBLIC ws2_32 winmm)
+        target_compile_definitions(enet PRIVATE _WINSOCK_DEPRECATED_NO_WARNINGS _CRT_SECURE_NO_WARNINGS)
+    else()
+        # What enet's own configure probes for; every POSIX target Io builds on has them.
+        target_compile_definitions(enet PRIVATE HAS_FCNTL=1 HAS_POLL=1 HAS_GETADDRINFO=1
+            HAS_GETNAMEINFO=1 HAS_INET_PTON=1 HAS_INET_NTOP=1 HAS_MSGHDR_FLAGS=1 HAS_SOCKLEN_T=1)
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
 # Game executable
 # ---------------------------------------------------------------------------
 file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
@@ -326,6 +365,7 @@ target_link_libraries(ProjectIo PRIVATE
     SDL3::SDL3
     lua54
     imgui
+    enet
 )
 
 # IMGUI_DEFINE_MATH_OPERATORS must be visible before imgui.h in every TU.
@@ -1278,6 +1318,23 @@ target_include_directories(battle_engagement_harness PRIVATE
 target_link_libraries(battle_engagement_harness PRIVATE io_world_obj)
 target_compile_features(battle_engagement_harness PRIVATE cxx_std_20)
 target_compile_options(battle_engagement_harness PRIVATE ${IO_WARNING_FLAGS})
+
+# net_wire_harness (BL-1877, R7) — every netcode message untrusted. Hand-declared
+# because it links two src/core TUs the world superset excludes: net_session.cpp
+# (the lockstep session and its wire codec) and agent_protocol.cpp (the one wire
+# verb list it shares with --serve). Neither includes ENet, SDL or ImGui, so the
+# harness stays in the headless tier; net_transport.cpp (ENet) is not linked.
+add_executable(net_wire_harness
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools/verify/net_wire_harness.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/core/net_session.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/core/agent_protocol.cpp"
+)
+target_include_directories(net_wire_harness PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+target_link_libraries(net_wire_harness PRIVATE io_world_obj)
+target_compile_features(net_wire_harness PRIVATE cxx_std_20)
+target_compile_options(net_wire_harness PRIVATE ${IO_WARNING_FLAGS})
 
 # contract_dispatch_harness (BL-577) is GONE. It exercised contract_dispatch_line
 # for the mercenary contract, which was torn out in cc88997c (NR-731) — the
