@@ -219,6 +219,10 @@ bool wire_nation_verb(corp_verb v)
 
 namespace agent_protocol {
 
+// BL-1877: the netcode's wire (net_session.cpp) gates the same verb set, so it
+// asks here rather than keeping a second list that would drift from this one.
+bool is_wire_nation_verb(corp_verb v) { return wire_nation_verb(v); }
+
 const char* result_name(corp_command_result r)
 {
     switch (r)

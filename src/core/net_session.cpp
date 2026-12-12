@@ -1,0 +1,865 @@
+#include "net_session.hpp"
+
+#include "agent_protocol.hpp" // is_wire_nation_verb: one verb list for every wire
+#include "sim_loop.hpp"       // sim_loop::max_speed (constants only; no SDL here)
+#include "world/components.hpp"
+#include "world/world.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <limits>
+#include <utility>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
+namespace net
+{
+namespace
+{
+
+// --- little-endian writer / bounds-checked reader --------------------------------
+
+struct writer
+{
+    bytes b;
+    void u8(std::uint8_t v) { b.push_back(v); }
+    void u16(std::uint16_t v)
+    {
+        for (int i = 0; i < 2; ++i) b.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+    }
+    void u32(std::uint32_t v)
+    {
+        for (int i = 0; i < 4; ++i) b.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+    }
+    void u64(std::uint64_t v)
+    {
+        for (int i = 0; i < 8; ++i) b.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+    }
+    void f32(float v)
+    {
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &v, sizeof bits);
+        u32(bits);
+    }
+};
+
+/// Every read checks the remaining length first; a short read fails the reader
+/// for good, and the caller rejects the whole message.
+struct reader
+{
+    const std::uint8_t* p  = nullptr;
+    std::size_t         n  = 0;
+    std::size_t         at = 0;
+    bool                ok = true;
+
+    bool need(std::size_t k)
+    {
+        if (!ok || n - at < k)
+            ok = false;
+        return ok;
+    }
+    std::uint8_t u8()
+    {
+        if (!need(1)) return 0;
+        return p[at++];
+    }
+    std::uint16_t u16()
+    {
+        if (!need(2)) return 0;
+        std::uint16_t v = 0;
+        for (int i = 0; i < 2; ++i) v |= static_cast<std::uint16_t>(p[at++]) << (8 * i);
+        return v;
+    }
+    std::uint32_t u32()
+    {
+        if (!need(4)) return 0;
+        std::uint32_t v = 0;
+        for (int i = 0; i < 4; ++i) v |= static_cast<std::uint32_t>(p[at++]) << (8 * i);
+        return v;
+    }
+    std::uint64_t u64()
+    {
+        if (!need(8)) return 0;
+        std::uint64_t v = 0;
+        for (int i = 0; i < 8; ++i) v |= static_cast<std::uint64_t>(p[at++]) << (8 * i);
+        return v;
+    }
+    float f32()
+    {
+        const std::uint32_t bits = u32();
+        float v = 0.0f;
+        std::memcpy(&v, &bits, sizeof v);
+        return v;
+    }
+    bool done() const { return ok && at == n; }
+};
+
+void put_command_record(writer& w, const corp_command& c)
+{
+    w.u8(static_cast<std::uint8_t>(c.verb));
+    w.u32(c.corp);
+    w.u32(c.subject);
+    w.u32(c.tile);
+    w.u8(static_cast<std::uint8_t>(c.type));
+    w.u8(static_cast<std::uint8_t>(c.target));
+    w.u16(c.recipe);
+    // workforce is an int whose domain is [0, 200]; a value outside it is not
+    // encodable and goes out as an out-of-domain word the receiver refuses.
+    w.u32(static_cast<std::uint32_t>(c.workforce));
+    w.u8(c.road_tier);
+    w.u8(c.road_side);
+    w.u16(c.unit_type);
+    w.f32(c.quantity);
+    w.f32(c.floor_price);
+    w.u32(c.order);
+    w.u32(c.counterparty);
+    w.u32(c.province);
+    w.u32(c.as_nation);
+    for (const std::uint32_t pv : c.air_provinces)
+        w.u32(pv);
+}
+
+/// Read one command record and validate every field AS THE VALUE THAT LANDS,
+/// the --serve COMMAND parse's domains (agent_protocol.cpp, BL-396) at binary
+/// width. `out` is written only when every field passed.
+bool get_command_record(reader& r, corp_command& out)
+{
+    const std::uint8_t  verb      = r.u8();
+    const std::uint32_t corp      = r.u32();
+    const std::uint32_t subject   = r.u32();
+    const std::uint32_t tile      = r.u32();
+    const std::uint8_t  type      = r.u8();
+    const std::uint8_t  target    = r.u8();
+    const std::uint16_t recipe    = r.u16();
+    const std::uint32_t workforce = r.u32();
+    const std::uint8_t  road_tier = r.u8();
+    const std::uint8_t  road_side = r.u8();
+    const std::uint16_t unit_type = r.u16();
+    const float         quantity  = r.f32();
+    const float         floor_pr  = r.f32();
+    const std::uint32_t order     = r.u32();
+    const std::uint32_t cp        = r.u32();
+    const std::uint32_t province  = r.u32();
+    const std::uint32_t as_nation = r.u32();
+    std::array<std::uint32_t, k_air_mission_provinces_max> air{};
+    for (auto& a : air)
+        a = r.u32();
+    if (!r.ok)
+        return false;
+
+    if (verb >= corp_verb_count) return false;                   // an enum the caller never named
+    if (type >= building_type_count) return false;               // indexes per-type tables
+    if (target >= static_cast<std::uint8_t>(resource_count)) return false;
+    if (workforce > 200u) return false;                          // 0-200 internal (BL-1322); before the int cast
+    if (road_tier < 1u || road_tier > 3u) return false;
+    if (road_side > 5u && road_side != k_road_side_auto) return false;
+    // Floats as the floats they are: NaN, an infinity or a negative is refused,
+    // never replaced by a default (quantity 0 is NO CAP, floor 0 is "at market").
+    if (!std::isfinite(quantity) || !std::isfinite(floor_pr)) return false;
+    if (quantity < 0.0f || floor_pr < 0.0f) return false;
+    if (std::signbit(quantity) || std::signbit(floor_pr)) return false; // -0.0 is not a canonical 0
+    // air_provinces: packed ids first, no_province after - one canonical form.
+    bool tail = false;
+    for (const std::uint32_t a : air)
+    {
+        if (a == no_province) tail = true;
+        else if (tail) return false;
+    }
+
+    corp_command c;
+    c.verb         = static_cast<corp_verb>(verb);
+    c.corp         = corp;
+    c.subject      = subject;
+    c.tile         = tile;
+    c.type         = static_cast<building_type>(type);
+    c.target       = static_cast<resource_type>(target);
+    c.recipe       = recipe;
+    c.workforce    = static_cast<int>(workforce);
+    c.road_tier    = road_tier;
+    c.road_side    = road_side;
+    c.unit_type    = unit_type;
+    c.quantity     = quantity;
+    c.floor_price  = floor_pr;
+    c.order        = order;
+    c.counterparty = cp;
+    c.province     = province;
+    c.as_nation    = as_nation;
+    c.air_provinces = air;
+    out = c;
+    return true;
+}
+
+bool valid_time(std::uint8_t kind, std::uint8_t speed, time_command& out)
+{
+    if (kind > static_cast<std::uint8_t>(time_kind::resume))
+        return false;
+    const time_kind k = static_cast<time_kind>(kind);
+    if (k == time_kind::set_speed)
+    {
+        if (speed < 1u || speed > static_cast<unsigned>(sim_loop::max_speed))
+            return false;
+    }
+    else if (speed != 0u)
+        return false;
+    out.kind  = k;
+    out.speed = speed;
+    return true;
+}
+
+bool type_is(const std::uint8_t* p, std::size_t n, msg_type t)
+{
+    return n >= 1 && p[0] == static_cast<std::uint8_t>(t);
+}
+
+constexpr std::size_t k_hello_bytes   = 39;
+constexpr std::size_t k_welcome_bytes = 13;
+
+} // namespace
+
+const char* refusal_name(refusal r)
+{
+    switch (r)
+    {
+        case refusal::none:               return "none";
+        case refusal::malformed:          return "malformed";
+        case refusal::bad_magic:          return "bad_magic";
+        case refusal::protocol_version:   return "protocol_version";
+        case refusal::build_id:           return "build_id";
+        case refusal::world_save_version: return "world_save_version";
+        case refusal::save_game_version:  return "save_game_version";
+        case refusal::world_mismatch:     return "world_mismatch";
+        case refusal::session_full:       return "session_full";
+        case refusal::out_of_phase:       return "out_of_phase";
+        case refusal::forged_actor:       return "forged_actor";
+        case refusal::verb_not_allowed:   return "verb_not_allowed";
+        case refusal::set_full:           return "set_full";
+        default:                          return "?";
+    }
+}
+
+std::uint64_t this_build_id()
+{
+    // FNV-1a over this executable's own image: two instances agree exactly when
+    // they run the same binary (MULTIPLAYER_PRINCIPLES.md: "Same binary is the
+    // guarantee"). A build stamp alone could match across Debug and Release, or
+    // across two builds of one commit with different compilers.
+    std::uint64_t h = 0xCBF29CE484222325ull;
+    const auto mix = [&h](const unsigned char* p, std::size_t n) {
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            h ^= p[i];
+            h *= 0x100000001B3ull;
+        }
+    };
+    std::FILE* f = nullptr;
+#ifdef _WIN32
+    wchar_t path[4096];
+    const DWORD len = GetModuleFileNameW(nullptr, path, 4096);
+    if (len > 0 && len < 4096)
+        f = _wfopen(path, L"rb");
+#else
+    f = std::fopen("/proc/self/exe", "rb");
+#endif
+    if (f)
+    {
+        unsigned char buf[1 << 16];
+        std::size_t   got = 0;
+        while ((got = std::fread(buf, 1, sizeof buf, f)) > 0)
+            mix(buf, got);
+        std::fclose(f);
+        return h;
+    }
+    // No readable image: fall back to the compile stamp, and say so.
+    std::fprintf(stderr, "[net] this_build_id: own image unreadable; using the compile stamp\n");
+    const char stamp[] = __DATE__ " " __TIME__;
+    mix(reinterpret_cast<const unsigned char*>(stamp), sizeof stamp);
+    return h;
+}
+
+// --- encoders ---------------------------------------------------------------------
+
+bytes encode_hello(const build_identity& id, const world_identity& wi)
+{
+    writer w;
+    w.u8(static_cast<std::uint8_t>(msg_type::hello));
+    w.u32(k_magic);
+    w.u16(k_protocol_version);
+    w.u64(id.build_id);
+    w.u32(id.world_save_version);
+    w.u32(id.save_game_version);
+    w.u32(wi.world_seed);
+    w.u32(wi.draw_seed);
+    w.u64(wi.start_hash);
+    return std::move(w.b);
+}
+
+bytes encode_welcome(entity_id nation, std::uint16_t input_delay, std::uint32_t first_step)
+{
+    writer w;
+    w.u8(static_cast<std::uint8_t>(msg_type::welcome));
+    w.u16(k_protocol_version);
+    w.u32(nation);
+    w.u16(input_delay);
+    w.u32(first_step);
+    return std::move(w.b);
+}
+
+bytes encode_refuse(refusal r)
+{
+    writer w;
+    w.u8(static_cast<std::uint8_t>(msg_type::refuse));
+    w.u8(static_cast<std::uint8_t>(r));
+    return std::move(w.b);
+}
+
+bytes encode_command(const corp_command& c)
+{
+    writer w;
+    w.u8(static_cast<std::uint8_t>(msg_type::command));
+    put_command_record(w, c);
+    return std::move(w.b);
+}
+
+bytes encode_time(const time_command& t)
+{
+    writer w;
+    w.u8(static_cast<std::uint8_t>(msg_type::time));
+    w.u8(static_cast<std::uint8_t>(t.kind));
+    w.u8(t.speed);
+    return std::move(w.b);
+}
+
+bytes encode_tick_set(const tick_set& s)
+{
+    writer w;
+    w.u8(static_cast<std::uint8_t>(msg_type::tick_set));
+    w.u32(s.step);
+    w.u16(static_cast<std::uint16_t>(s.entries.size()));
+    for (const set_entry& e : s.entries)
+    {
+        w.u8(static_cast<std::uint8_t>(e.what));
+        w.u32(e.from);
+        if (e.what == set_entry::kind::command)
+            put_command_record(w, e.cmd);
+        else
+        {
+            w.u8(static_cast<std::uint8_t>(e.tc.kind));
+            w.u8(e.tc.speed);
+        }
+    }
+    return std::move(w.b);
+}
+
+bytes encode_ack(std::uint32_t step)
+{
+    writer w;
+    w.u8(static_cast<std::uint8_t>(msg_type::ack));
+    w.u32(step);
+    return std::move(w.b);
+}
+
+bytes encode_bye()
+{
+    return bytes{static_cast<std::uint8_t>(msg_type::bye)};
+}
+
+// --- decoders ---------------------------------------------------------------------
+
+bool decode_hello(const std::uint8_t* p, std::size_t n, hello_msg& out)
+{
+    if (!type_is(p, n, msg_type::hello) || n != k_hello_bytes)
+        return false;
+    reader r{p, n, 1};
+    hello_msg h;
+    h.magic                 = r.u32();
+    h.protocol              = r.u16();
+    h.id.build_id           = r.u64();
+    h.id.world_save_version = r.u32();
+    h.id.save_game_version  = r.u32();
+    h.wi.world_seed         = r.u32();
+    h.wi.draw_seed          = r.u32();
+    h.wi.start_hash         = r.u64();
+    if (!r.done())
+        return false;
+    out = h;
+    return true;
+}
+
+bool decode_welcome(const std::uint8_t* p, std::size_t n, welcome_msg& out)
+{
+    if (!type_is(p, n, msg_type::welcome) || n != k_welcome_bytes)
+        return false;
+    reader r{p, n, 1};
+    welcome_msg m;
+    m.protocol    = r.u16();
+    m.nation      = r.u32();
+    m.input_delay = r.u16();
+    m.first_step  = r.u32();
+    if (!r.done())
+        return false;
+    if (m.nation == null_entity || m.input_delay < 1u || m.input_delay > k_max_input_delay
+        || m.first_step > static_cast<std::uint32_t>(std::numeric_limits<int>::max()))
+        return false;
+    out = m;
+    return true;
+}
+
+bool decode_refuse(const std::uint8_t* p, std::size_t n, refusal& out)
+{
+    if (!type_is(p, n, msg_type::refuse) || n != 2)
+        return false;
+    if (p[1] == 0 || p[1] >= static_cast<std::uint8_t>(refusal::count_))
+        return false;
+    out = static_cast<refusal>(p[1]);
+    return true;
+}
+
+bool decode_command(const std::uint8_t* p, std::size_t n, corp_command& out)
+{
+    if (!type_is(p, n, msg_type::command) || n != 1 + k_command_record_bytes)
+        return false;
+    reader       r{p, n, 1};
+    corp_command c;
+    if (!get_command_record(r, c) || !r.done())
+        return false;
+    out = c;
+    return true;
+}
+
+bool decode_time(const std::uint8_t* p, std::size_t n, time_command& out)
+{
+    if (!type_is(p, n, msg_type::time) || n != 3)
+        return false;
+    time_command t;
+    if (!valid_time(p[1], p[2], t))
+        return false;
+    out = t;
+    return true;
+}
+
+bool decode_tick_set(const std::uint8_t* p, std::size_t n, tick_set& out)
+{
+    if (!type_is(p, n, msg_type::tick_set))
+        return false;
+    reader r{p, n, 1};
+    tick_set s;
+    s.step = r.u32();
+    const std::uint16_t count = r.u16();
+    if (!r.ok || count > k_max_set_entries
+        || s.step > static_cast<std::uint32_t>(std::numeric_limits<int>::max()))
+        return false; // the step lands in corp_command::tick, an int
+    s.entries.reserve(count);
+    for (std::uint16_t i = 0; i < count; ++i)
+    {
+        set_entry e;
+        const std::uint8_t kind = r.u8();
+        e.from = r.u32();
+        if (!r.ok || e.from == null_entity)
+            return false;
+        if (kind == static_cast<std::uint8_t>(set_entry::kind::command))
+        {
+            e.what = set_entry::kind::command;
+            if (!get_command_record(r, e.cmd))
+                return false;
+            // Defence in depth: even the host's stream must carry only commands
+            // its sender could legally send as itself.
+            if (gate_command(e.cmd, e.from) != refusal::none)
+                return false;
+        }
+        else if (kind == static_cast<std::uint8_t>(set_entry::kind::time))
+        {
+            e.what = set_entry::kind::time;
+            const std::uint8_t k  = r.u8();
+            const std::uint8_t sp = r.u8();
+            if (!r.ok || !valid_time(k, sp, e.tc))
+                return false;
+        }
+        else
+            return false;
+        s.entries.push_back(e);
+    }
+    if (!r.done())
+        return false;
+    out = std::move(s);
+    return true;
+}
+
+bool decode_ack(const std::uint8_t* p, std::size_t n, std::uint32_t& out)
+{
+    if (!type_is(p, n, msg_type::ack) || n != 5)
+        return false;
+    reader r{p, n, 1};
+    const std::uint32_t v = r.u32();
+    if (!r.done())
+        return false;
+    out = v;
+    return true;
+}
+
+refusal gate_command(const corp_command& c, entity_id nation)
+{
+    if (nation == null_entity)
+        return refusal::forged_actor;
+    if (!agent_protocol::is_wire_nation_verb(c.verb) || c.verb == corp_verb::take_seat)
+        return refusal::verb_not_allowed;
+    if (c.corp != nation || c.as_nation != nation)
+        return refusal::forged_actor;
+    return refusal::none;
+}
+
+// --- host ---------------------------------------------------------------------------
+
+host_session::host_session(host_config cfg) : m_cfg(std::move(cfg)) {}
+
+void host_session::on_connect(conn_id c)
+{
+    m_seats.emplace(c, seat{});
+}
+
+void host_session::on_disconnect(conn_id c)
+{
+    const auto it = m_seats.find(c);
+    if (it != m_seats.end())
+        it->second.left = true;
+}
+
+std::uint64_t host_session::refused_total() const
+{
+    std::uint64_t t = 0;
+    for (std::size_t i = 1; i < static_cast<std::size_t>(refusal::count_); ++i)
+        t += m_refused[i];
+    return t;
+}
+
+refusal host_session::handshake(const hello_msg& h, entity_id& nation_out) const
+{
+    if (h.magic != k_magic) return refusal::bad_magic;
+    if (h.protocol != k_protocol_version) return refusal::protocol_version;
+    if (h.id.build_id != m_cfg.id.build_id) return refusal::build_id;
+    if (h.id.world_save_version != m_cfg.id.world_save_version) return refusal::world_save_version;
+    if (h.id.save_game_version != m_cfg.id.save_game_version) return refusal::save_game_version;
+    if (h.wi.world_seed != m_cfg.wi.world_seed || h.wi.draw_seed != m_cfg.wi.draw_seed
+        || h.wi.start_hash != m_cfg.wi.start_hash)
+        return refusal::world_mismatch;
+    // The session table: the first pooled nation no connection holds yet.
+    for (const entity_id n : m_cfg.seat_pool)
+    {
+        if (n == null_entity || n == m_cfg.host_nation)
+            continue;
+        bool held = false;
+        for (const auto& [id, s] : m_seats)
+            if (s.welcomed && s.nation == n)
+                held = true;
+        if (!held)
+        {
+            nation_out = n;
+            return refusal::none;
+        }
+    }
+    return refusal::session_full;
+}
+
+std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p, std::size_t n)
+{
+    std::vector<outgoing> out;
+    auto it = m_seats.find(c);
+    if (it == m_seats.end())
+        it = m_seats.emplace(c, seat{}).first;
+    seat& s = it->second;
+    if (s.left)
+    {
+        count(refusal::out_of_phase);
+        return out;
+    }
+
+    if (!s.welcomed)
+    {
+        // Before the handshake only HELLO is admitted; anything else ends the
+        // connection with the reason, and nothing is seated.
+        hello_msg h;
+        refusal   why = refusal::none;
+        entity_id nation = null_entity;
+        if (!type_is(p, n, msg_type::hello))
+            why = (n >= 1 && p[0] >= 1 && p[0] <= 8) ? refusal::out_of_phase : refusal::malformed;
+        else if (!decode_hello(p, n, h))
+            why = refusal::malformed;
+        else
+            why = handshake(h, nation);
+        if (why != refusal::none)
+        {
+            count(why);
+            out.push_back({c, encode_refuse(why), true});
+            return out;
+        }
+        s.nation   = nation;
+        s.welcomed = true;
+        // A client applies from the next step not yet closed: every set from
+        // there on reaches it, in order.
+        out.push_back({c, encode_welcome(nation, m_cfg.input_delay, m_next_close), false});
+        return out;
+    }
+
+    if (n == 0)
+    {
+        count(refusal::malformed);
+        return out;
+    }
+    switch (static_cast<msg_type>(p[0]))
+    {
+        case msg_type::command:
+        {
+            corp_command cmd;
+            if (!decode_command(p, n, cmd))
+            {
+                count(refusal::malformed);
+                return out;
+            }
+            const refusal why = gate_command(cmd, s.nation);
+            if (why != refusal::none)
+            {
+                count(why);
+                return out;
+            }
+            if (m_pending.size() >= k_max_set_entries)
+            {
+                count(refusal::set_full);
+                return out;
+            }
+            set_entry e;
+            e.what = set_entry::kind::command;
+            e.from = s.nation;
+            e.cmd  = cmd;
+            m_pending.push_back(e);
+            return out;
+        }
+        case msg_type::time:
+        {
+            time_command tc;
+            if (!decode_time(p, n, tc))
+            {
+                count(refusal::malformed);
+                return out;
+            }
+            if (m_pending.size() >= k_max_set_entries)
+            {
+                count(refusal::set_full);
+                return out;
+            }
+            set_entry e;
+            e.what = set_entry::kind::time;
+            e.from = s.nation;
+            e.tc   = tc;
+            m_pending.push_back(e);
+            return out;
+        }
+        case msg_type::ack:
+        {
+            std::uint32_t step = 0;
+            if (!decode_ack(p, n, step))
+            {
+                count(refusal::malformed);
+                return out;
+            }
+            // Exactly the next step, and only a step already closed: an ack of a
+            // set that was never sent is a lie, and a skipped one is a gap.
+            if (static_cast<std::int64_t>(step) != s.acked + 1 || step >= m_next_close)
+            {
+                count(refusal::out_of_phase);
+                return out;
+            }
+            s.acked = step;
+            return out;
+        }
+        case msg_type::bye:
+            if (n != 1)
+            {
+                count(refusal::malformed);
+                return out;
+            }
+            s.left = true;
+            return out;
+        case msg_type::hello:
+            count(refusal::out_of_phase);
+            return out;
+        default:
+            count(refusal::malformed);
+            return out;
+    }
+}
+
+bool host_session::submit_local(const corp_command& cmd)
+{
+    const refusal why = gate_command(cmd, m_cfg.host_nation);
+    if (why != refusal::none)
+    {
+        count(why);
+        return false;
+    }
+    if (m_pending.size() >= k_max_set_entries)
+    {
+        count(refusal::set_full);
+        return false;
+    }
+    set_entry e;
+    e.what = set_entry::kind::command;
+    e.from = m_cfg.host_nation;
+    e.cmd  = cmd;
+    m_pending.push_back(e);
+    return true;
+}
+
+bool host_session::submit_local_time(const time_command& tc)
+{
+    time_command checked;
+    if (!valid_time(static_cast<std::uint8_t>(tc.kind), tc.speed, checked))
+    {
+        count(refusal::malformed);
+        return false;
+    }
+    if (m_pending.size() >= k_max_set_entries)
+    {
+        count(refusal::set_full);
+        return false;
+    }
+    set_entry e;
+    e.what = set_entry::kind::time;
+    e.from = m_cfg.host_nation;
+    e.tc   = checked;
+    m_pending.push_back(e);
+    return true;
+}
+
+bytes host_session::close_step(std::uint32_t step)
+{
+    tick_set s;
+    s.step    = step;
+    s.entries = std::move(m_pending);
+    m_pending.clear();
+    if (step == m_next_close)
+        ++m_next_close;
+    return encode_tick_set(s);
+}
+
+bool host_session::clients_caught_up(std::uint32_t step) const
+{
+    const std::int64_t need = static_cast<std::int64_t>(step) - m_cfg.input_delay;
+    for (const auto& [id, s] : m_seats)
+        if (s.welcomed && !s.left && s.acked < need)
+            return false;
+    return true;
+}
+
+bool host_session::any_client_welcomed() const
+{
+    for (const auto& [id, s] : m_seats)
+        if (s.welcomed)
+            return true;
+    return false;
+}
+
+bool host_session::all_clients_left() const
+{
+    for (const auto& [id, s] : m_seats)
+        if (s.welcomed && !s.left)
+            return false;
+    return true;
+}
+
+// --- client ---------------------------------------------------------------------------
+
+bool client_session::on_message(const std::uint8_t* p, std::size_t n)
+{
+    // A refusal here changes nothing but the malformed counter: the caller, who
+    // knows a client cannot play on without the host's stream, decides to end.
+    if (m_phase == phase::awaiting_welcome)
+    {
+        welcome_msg wm;
+        refusal     why = refusal::none;
+        if (decode_welcome(p, n, wm) && wm.protocol == k_protocol_version)
+        {
+            m_nation   = wm.nation;
+            m_delay    = wm.input_delay;
+            m_next_set = wm.first_step;
+            m_phase    = phase::playing;
+            return true;
+        }
+        if (decode_refuse(p, n, why))
+        {
+            m_refusal = why;
+            m_phase   = phase::refused;
+            return true;
+        }
+        ++m_malformed;
+        return false;
+    }
+    if (m_phase != phase::playing)
+    {
+        ++m_malformed;
+        return false;
+    }
+    if (type_is(p, n, msg_type::tick_set))
+    {
+        tick_set s;
+        if (!decode_tick_set(p, n, s) || s.step != m_next_set)
+        {
+            ++m_malformed;
+            return false;
+        }
+        const std::uint32_t step = s.step;
+        m_sets.emplace(step, std::move(s));
+        ++m_next_set;
+        return true;
+    }
+    if (type_is(p, n, msg_type::bye) && n == 1)
+        return true;
+    ++m_malformed;
+    return false;
+}
+
+bool client_session::take_set(std::uint32_t step, tick_set& out)
+{
+    const auto it = m_sets.find(step);
+    if (it == m_sets.end())
+        return false;
+    out = std::move(it->second);
+    m_sets.erase(it);
+    return true;
+}
+
+// --- the step boundary ------------------------------------------------------------------
+
+int apply_tick_set(world& w, const recipe_registry& reg, const tick_set& set, session_time& clock,
+                   std::vector<corp_command_result>* results)
+{
+    int applied = 0;
+    for (const set_entry& e : set.entries)
+    {
+        if (e.what == set_entry::kind::command)
+        {
+            corp_command c = e.cmd;
+            c.tick = static_cast<int>(set.step); // decode refused any step past INT_MAX
+            const corp_command_result r = apply_corp_command(w, reg, c);
+            if (r == corp_command_result::applied)
+                ++applied;
+            if (results)
+                results->push_back(r);
+        }
+        else
+        {
+            switch (e.tc.kind)
+            {
+                case time_kind::set_speed: clock.speed  = e.tc.speed; break;
+                case time_kind::pause:     clock.paused = true;       break;
+                case time_kind::resume:    clock.paused = false;      break;
+            }
+        }
+    }
+    return applied;
+}
+
+} // namespace net

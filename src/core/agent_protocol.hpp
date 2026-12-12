@@ -68,6 +68,11 @@ struct command_echo
 
 const char* result_name(corp_command_result r);
 
+/// BL-1406's wire verb set: the verbs a NATION may send as itself over an
+/// untrusted seam (--serve, the live seam, and BL-1877's netcode). Every other
+/// verb is a retired firm's and is refused whole before apply_corp_command.
+bool is_wire_nation_verb(corp_verb v);
+
 /// Service one request line against @p w. Appends the complete response —
 /// newline-terminated line(s), byte-identical to what run_serve has always
 /// printed — to @p out, and reports what the host owes beyond replying.
