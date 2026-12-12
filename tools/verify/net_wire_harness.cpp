@@ -163,6 +163,10 @@ int main()
     out = hs.on_message(101, good_hello.data(), good_hello.size());
     check(out.size() == 1 && decode_welcome(out[0].data.data(), out[0].data.size(), wm) && wm.nation == C,
           "control: a second client is seated as C");
+    // BL-1874 x BL-1877: each welcome queues one seat entry for the step being
+    // filled, so every instance seats that human at the same step.
+    const std::size_t seats_q = hs.pending();
+    check(seats_q == 2, "each welcome queues one seat entry (B, then C)");
     hs.on_connect(102);
     out = hs.on_message(102, good_hello.data(), good_hello.size());
     check(refused_reply(out, refusal::session_full), "a third client is refused: session_full");
@@ -251,7 +255,7 @@ int main()
     // The host's own seat goes through the same gate.
     {
         corp_command f = good; // B's command, submitted as the host (A)
-        check(!hs.submit_local(f) && hs.pending() == 0, "the host's own seat cannot submit as another nation");
+        check(!hs.submit_local(f) && hs.pending() == seats_q, "the host's own seat cannot submit as another nation");
     }
 
     // ===== 3. the fuzz pass =====
@@ -300,22 +304,48 @@ int main()
     // ===== 4. positive controls: queue, close, decode, ack =====
     std::printf("-- controls\n");
     out = hs.on_message(100, good_cmd.data(), good_cmd.size());
-    check(out.empty() && hs.pending() == 1, "control: a valid command from B is queued");
+    check(out.empty() && hs.pending() == seats_q + 1, "control: a valid command from B is queued");
     const bytes good_time = encode_time({time_kind::set_speed, 3});
     out = hs.on_message(101, good_time.data(), good_time.size());
-    check(out.empty() && hs.pending() == 2, "control: a valid time command from C is queued");
-    check(hs.submit_local_time({time_kind::set_speed, 5}) && hs.pending() == 3,
+    check(out.empty() && hs.pending() == seats_q + 2, "control: a valid time command from C is queued");
+    check(hs.submit_local_time({time_kind::set_speed, 5}) && hs.pending() == seats_q + 3,
           "control: the host's own time command is queued after it");
     corp_command mine = good;
     mine.corp = mine.as_nation = A;
-    check(hs.submit_local(mine) && hs.pending() == 4, "control: the host's own command is queued");
+    check(hs.submit_local(mine) && hs.pending() == seats_q + 4, "control: the host's own command is queued");
     const bytes set0 = hs.close_step(0);
     check(hs.pending() == 0 && hs.next_step_to_close() == 1, "close_step(0) empties the queue");
     tick_set ts;
-    check(decode_tick_set(set0.data(), set0.size(), ts) && ts.step == 0 && ts.entries.size() == 4
-              && ts.entries[0].from == B && ts.entries[1].from == C
-              && ts.entries[1].tc.speed == 3 && ts.entries[2].tc.speed == 5 && ts.entries[3].from == A,
-          "the closed set carries all four entries in arrival (host) order");
+    check(decode_tick_set(set0.data(), set0.size(), ts) && ts.step == 0 && ts.entries.size() == 6
+              && ts.entries[0].what == set_entry::kind::seat && ts.entries[0].from == B
+              && ts.entries[1].what == set_entry::kind::seat && ts.entries[1].from == C
+              && ts.entries[2].from == B && ts.entries[3].from == C
+              && ts.entries[3].tc.speed == 3 && ts.entries[4].tc.speed == 5 && ts.entries[5].from == A,
+          "the closed set carries both seats, then all four entries, in arrival (host) order");
+    {
+        // A seat entry carries nothing past its nation: a trailing byte is refused.
+        bytes padded = set0;
+        padded.push_back(0);
+        tick_set junk;
+        check(!decode_tick_set(padded.data(), padded.size(), junk), "a set with a trailing byte is refused");
+        tick_set only_seat;
+        only_seat.step = 9;
+        set_entry se;
+        se.what = set_entry::kind::seat;
+        se.from = C;
+        only_seat.entries.push_back(se);
+        const bytes enc = encode_tick_set(only_seat);
+        tick_set back;
+        check(enc.size() == 1 + 4 + 2 + 1 + 4 && decode_tick_set(enc.data(), enc.size(), back)
+                  && back.entries.size() == 1 && back.entries[0].what == set_entry::kind::seat
+                  && back.entries[0].from == C,
+              "a seat entry is kind + nation (5 bytes) and round-trips");
+        bytes kind3 = enc;
+        kind3[1 + 4 + 2] = 3;
+        tick_set b3;
+        check(!decode_tick_set(kind3.data(), kind3.size(), b3),
+              "an unknown entry kind (3) is refused");
+    }
     check(!hs.clients_caught_up(2) && hs.clients_caught_up(1), "pacing: step 2 waits for the clients' ack of 0");
     const bytes ack0 = encode_ack(0);
     out = hs.on_message(100, ack0.data(), ack0.size());
@@ -343,8 +373,8 @@ int main()
 
     // ===== 5. the client side: the host's stream is untrusted too =====
     std::printf("-- client\n");
-    if (ts.entries.size() != 4)
-        check(false, "the client rows need the four-entry set from the controls; skipped");
+    if (ts.entries.size() != 6)
+        check(false, "the client rows need the six-entry set from the controls; skipped");
     else
     {
         client_session refused_client(cfg.id, cfg.wi);
@@ -375,18 +405,18 @@ int main()
         m = set0; m.push_back(0);              crows.push_back({"tick set + trailing byte", m});
         tick_set s1 = ts; s1.step = 1;         crows.push_back({"tick set for step 1 when 0 is due", encode_tick_set(s1)});
         m = set0; m[5] = 0xFF; m[6] = 0xFF;    crows.push_back({"tick set count 65535", m});
-        tick_set big; big.step = 0; big.entries.resize(k_max_set_entries + 1, ts.entries[1]);
+        tick_set big; big.step = 0; big.entries.resize(k_max_set_entries + 1, ts.entries[3]);
         crows.push_back({"tick set over k_max_set_entries", encode_tick_set(big)});
-        tick_set forged = ts; forged.entries[0].cmd.corp = C; forged.entries[0].cmd.as_nation = C;
+        tick_set forged = ts; forged.entries[2].cmd.corp = C; forged.entries[2].cmd.as_nation = C;
         crows.push_back({"tick set carrying a command its sender could not send", encode_tick_set(forged)});
-        tick_set nofrom = ts; nofrom.entries[1].from = null_entity;
+        tick_set nofrom = ts; nofrom.entries[3].from = null_entity;
         crows.push_back({"tick set entry from no nation", encode_tick_set(nofrom)});
-        tick_set badtime = ts; badtime.entries[1].tc.speed = 9;
+        tick_set badtime = ts; badtime.entries[3].tc.speed = 9;
         crows.push_back({"tick set with set_speed 9", encode_tick_set(badtime)});
-        tick_set firm = ts; firm.entries[0].cmd.verb = corp_verb::buy_corporation;
+        tick_set firm = ts; firm.entries[2].cmd.verb = corp_verb::buy_corporation;
         crows.push_back({"tick set carrying a firm's verb", encode_tick_set(firm)});
         tick_set late; late.step = 0x80000000u; crows.push_back({"tick set step past INT_MAX", encode_tick_set(late)});
-        m = set0; m[7] = 2;                    crows.push_back({"tick set entry kind 2", m});
+        m = set0; m[7] = 3;                    crows.push_back({"tick set entry kind 3", m});
         crows.push_back({"a COMMAND sent to a client", good_cmd});
         crows.push_back({"empty message", bytes{}});
         for (const crow& r : crows)
@@ -400,7 +430,7 @@ int main()
         check(cl.on_message(set0.data(), set0.size()) && cl.has_set(0), "control: the real set 0 is taken");
         check(!cl.on_message(set0.data(), set0.size()) && cl.buffered() == 1, "set 0 again is refused (order)");
         tick_set got;
-        check(cl.take_set(0, got) && got.entries.size() == 4 && !cl.has_set(0), "control: take_set(0) hands it over");
+        check(cl.take_set(0, got) && got.entries.size() == 6 && !cl.has_set(0), "control: take_set(0) hands it over");
     }
 
     // ===== 6. review rows =====

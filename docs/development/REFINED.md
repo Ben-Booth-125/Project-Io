@@ -2053,15 +2053,15 @@ Base: `claude/multiplayer-lobbies-nations-92c630` after the sprint 78 close. Req
 the seat set and the session layer meet only in the main session's integration. BL-1878 follows
 on the merged branch, since it needs both.
 
-- [ ] **L1 — BL-1874 (N seats).** Files: `src/world/world.{hpp,cpp}`, `src/world/world_save.cpp`, the `world/*` readers of `player_entity` / `is_player`, `src/core` and `src/ui` readers through a viewing-nation lookup, `tools/verify/lockstep_twin.cpp` (a two-seat run).
-  - [ ] T1 audit every reader of `player_entity` / `is_player` and sort it: simulation (membership of the seat set) or view (the viewing nation). The audit goes in the commit message.
-  - [ ] T2 the seat set on `world`, hashed and saved (bump); a one-seat world hashes as before (R1).
-  - [ ] T3 simulation readers to set membership; a two-seat harness run (R2).
-  - [ ] T4 view readers to an app-side viewing nation; `--spectate` intact (R3); gate harnesses (R4).
-- [ ] **L2 — BL-1877 (netcode core).** Files: `CMakeLists.txt` (ENet FetchContent at a pinned tag), `src/core/net_transport.{hpp,cpp}` (the only file that includes ENet), `src/core/net_session.{hpp,cpp}`, `src/core/sim_loop.*` (the stall), `src/main.cpp` (`--host`, `--join`), a harness.
-  - [ ] T1 ENet in the build, behind the transport interface (R5).
-  - [ ] T2 the session: stamping, the per-tick set, the stall, time as session commands (R6).
-  - [ ] T3 the handshake and the wire validation, with a malformed-message harness (R7).
-  - [ ] T4 the loopback proof: two headless instances, same world seed and draw seed, >=100 econ ticks, identical hash logs (R8). Before seats exist the session table, not the world, says which nation a connection commands.
-- [ ] **Main session.** Merge L1 then L2; wire the session's connection table to the seat set; build; gate harnesses; cold review per item.
+- [x] **L1 — BL-1874 (N seats).** Files: `src/world/world.{hpp,cpp}`, `src/world/world_save.cpp`, the `world/*` readers of `player_entity` / `is_player`, `src/core` and `src/ui` readers through a viewing-nation lookup, `tools/verify/lockstep_twin.cpp` (a two-seat run).
+  - [x] T1 audit every reader of `player_entity` / `is_player` and sort it: simulation (membership of the seat set) or view (the viewing nation). The audit goes in the commit message.
+  - [x] T2 the seat set on `world`, hashed and saved (bump); a one-seat world hashes as before (R1).
+  - [x] T3 simulation readers to set membership; a two-seat harness run (R2).
+  - [x] T4 view readers to an app-side viewing nation; `--spectate` intact (R3); gate harnesses (R4).
+- [x] **L2 — BL-1877 (netcode core).** Files: `CMakeLists.txt` (ENet FetchContent at a pinned tag), `src/core/net_transport.{hpp,cpp}` (the only file that includes ENet), `src/core/net_session.{hpp,cpp}`, `src/core/sim_loop.*` (the stall), `src/main.cpp` (`--host`, `--join`), a harness.
+  - [x] T1 ENet in the build, behind the transport interface (R5).
+  - [x] T2 the session: stamping, the per-tick set, the stall, time as session commands (R6).
+  - [x] T3 the handshake and the wire validation, with a malformed-message harness (R7).
+  - [x] T4 the loopback proof: two headless instances, same world seed and draw seed, >=100 econ ticks, identical hash logs (R8). Before seats exist the session table, not the world, says which nation a connection commands.
+- [x] **Main session.** Merge L1 then L2; wire the session's connection table to the seat set; build; gate harnesses; cold review per item.
 - [ ] **L3 — BL-1878 (join and resync)**, on the merged branch: snapshot join in framed pieces (R9), per-tick hash exchange (R10), reload and replay with a desync folder (R11).

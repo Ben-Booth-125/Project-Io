@@ -3,6 +3,7 @@
 #include "agent_protocol.hpp" // is_wire_nation_verb: one verb list for every wire
 #include "sim_loop.hpp"       // sim_loop::max_speed (constants only; no SDL here)
 #include "world/components.hpp"
+#include "world/spawn_seat.hpp"   // add_seat: a seat entry seats its nation
 #include "world/world.hpp"
 
 #include <cmath>
@@ -346,6 +347,10 @@ bytes encode_tick_set(const tick_set& s)
         w.u32(e.from);
         if (e.what == set_entry::kind::command)
             put_command_record(w, e.cmd);
+        else if (e.what == set_entry::kind::seat)
+        {
+            // no payload: the nation seated is `from`
+        }
         else
         {
             w.u8(static_cast<std::uint8_t>(e.tc.kind));
@@ -479,6 +484,8 @@ bool decode_tick_set(const std::uint8_t* p, std::size_t n, tick_set& out)
             if (!r.ok || !valid_time(k, sp, e.tc))
                 return false;
         }
+        else if (kind == static_cast<std::uint8_t>(set_entry::kind::seat))
+            e.what = set_entry::kind::seat; // from already read and non-null
         else
             return false;
         s.entries.push_back(e);
@@ -631,6 +638,19 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
             count(why);
             s.left = true; // review fix: closed; a second HELLO cannot try again
             out.push_back({c, encode_refuse(why), true});
+            return out;
+        }
+        // BL-1874 x BL-1877: the seat is taken in the world through the stream,
+        // at the step being filled, so every instance seats this human at the
+        // same step. It is the nation's first entry, so only a full set (512)
+        // can refuse it - and then the connection is not welcomed at all.
+        set_entry seat_e;
+        seat_e.what = set_entry::kind::seat;
+        seat_e.from = nation;
+        if (!enqueue(seat_e))
+        {
+            s.left = true;
+            out.push_back({c, encode_refuse(refusal::session_full), true});
             return out;
         }
         s.nation   = nation;
@@ -875,6 +895,12 @@ int apply_tick_set(world& w, const recipe_registry& reg, const tick_set& set, se
                 ++applied;
             if (results)
                 results->push_back(r);
+        }
+        else if (e.what == set_entry::kind::seat)
+        {
+            // add_seat refuses (and mutates nothing) on a non-major, an already
+            // seated nation or a full set - identically on every instance.
+            (void)add_seat(w, e.from);
         }
         else
         {

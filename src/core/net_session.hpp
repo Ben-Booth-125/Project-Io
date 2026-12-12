@@ -46,8 +46,8 @@
 //   COMMAND  c->h  type=4 | <command record>                             (82 B)
 //   TIME     c->h  type=5 | kind u8 | speed u8                            (3 B)
 //   TICK_SET h->c  type=6 | step u32 | count u16 | count x <entry>
-//            entry: kind u8 (0 command, 1 time) | from_nation u32
-//                   | <command record> or (kind u8 | speed u8)
+//            entry: kind u8 (0 command, 1 time, 2 seat) | from_nation u32
+//                   | <command record> or (kind u8 | speed u8) or nothing (seat)
 //   ACK      c->h  type=7 | step u32                                      (5 B)
 //   BYE      both  type=8                                                 (1 B)
 // <command record> (81 B): verb u8 | corp u32 | subject u32 | tile u32 | type u8
@@ -162,9 +162,13 @@ struct session_time
 
 struct set_entry
 {
-    enum class kind : std::uint8_t { command = 0, time = 1 };
+    /// seat (BL-1874 x BL-1877): the host seats `from` in the world's seat set
+    /// at this step, so every instance seats the same human at the same step
+    /// and the scored AI stops playing that nation. Only the host writes one,
+    /// when it welcomes a connection; a client never sends it.
+    enum class kind : std::uint8_t { command = 0, time = 1, seat = 2 };
     kind         what = kind::command;
-    entity_id    from = null_entity; ///< the nation that sent it
+    entity_id    from = null_entity; ///< the nation that sent it (seat: the nation seated)
     corp_command cmd{};
     time_command tc{};
 };

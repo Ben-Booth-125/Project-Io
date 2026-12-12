@@ -73,6 +73,13 @@ current tick, and broadcasts the ordered set for that tick to every client, itse
 No client advances past a tick until it holds that tick's set. That is Factorio's shape: the
 slowest instance sets the pace, and the delay hides ordinary latency.
 
+**A session step is not an economy tick.** The stream runs in steps. Each step applies its set,
+then advances one economy tick unless the session is paused. A paused session still runs steps,
+because the resume travels in a step's set; were the step the tick, a pause would stop the stream
+that carries its own end. "The tick a command is stamped with" means that step throughout this
+doc. The host stalls a step until every connected client has applied the step one input delay
+behind it.
+
 **The netcode lives in the engine (Ben, 2026-12-11).** Ben weighed it against a sidecar process
 speaking stdio and chose the engine: *"In engine, amend rule."* It connects Io instances to each
 other and nothing else (`../tech/TECH_FOUNDATIONS.md` § Agent interface). Every message is wire
@@ -107,8 +114,10 @@ directory it is stays open.
 **Every human is seated as a major nation drawn at random (Ben, 2026-12-11).** The pick screen is
 retired, in multiplayer and single player alike (`../ui/STARTUP.md` § The seat). Up to six humans
 sit in one world, one major each; the majors no human holds run under the rival AI. Two humans are
-never drawn the same major. The draw is reproducible from the world and the draw seed, and the
-seat is taken through `take_seat`, so every client applies the same seats on the same tick. Each
+never drawn the same major. The draw is reproducible from the world and the draw seed. Every seat is taken through the
+command stream: a seat entry the host stamps when it admits a human, so every client applies the
+same seats on the same tick. The seat set is world state, hashed and saved; which nation a screen
+shows is each instance's own and is never hashed. Each
 human sees a preview of their drawn nation while generation's final steps load
 (`../ui/STARTUP.md` § The seat).
 

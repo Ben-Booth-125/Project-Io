@@ -1366,7 +1366,7 @@
    "design": "Ben, 2026-12-10 (sprint 77 playtest form) (playtest item 20): the Early Space tree is laid out on rings like the Digitisation tree - its three branches as wedges, depth outward - reusing the polar layout machinery instead of three columns. UI only; question_log and goldens move."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 79,
    "version_goal": "v0.6.0",
@@ -1440,7 +1440,7 @@
    "design": "Ben, 2026-12-11: \"Always random, pick screen retired.\" STARTUP.md § The seat. WORK: Begin draws a major from a draw seed the session rolls and records in the save, and issues take_seat; --seat still names one for harnesses; --spectate stays the spectate route. Retire app_screen::choosing_seat, the nation card and the Spectate press; update ACTIONS.json (gameplay.take_seat, chrome.seat_spectate, the quick-start expected_output), ui_elements.json (UI-124, UI-125), question_log.json, and the verify scripts that drive the screen (nation_select, seat_pick, quick_start). Ben, 2026-12-11 (NR-1375): the draw is taken once the landscape search has chosen the world, and the drawn nation is previewed (name, territory lit, origin sentence, neighbours; settle figures fill in) on whatever surface waits on the settle and the texture bake; no reroll, no Confirm; take_seat still lands after the settle. Needs a live click."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 79,
    "version_goal": "v0.6.0",
@@ -1514,7 +1514,7 @@
     "src/ui/"
    ],
    "title": "Private lobbies: host a game, join by address or code, see the seats, start",
-   "design": "Ben, 2026-12-11: \"Private first (join code / IP), public later.\" docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Lobbies. WORK: main-menu Host and Join; the host runs the wizard, then a lobby screen lists connected humans and their drawn seats; Join takes an address or the host's join code; the host's Start seats everyone through take_seat on one stamped tick and opens play paused. New surface: question_log, ui_elements and ACTIONS.json entries. Needs a live click with two instances."
+   "design": "Ben, 2026-12-11: \"Private first (join code / IP), public later.\" docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Lobbies. WORK: main-menu Host and Join; the host runs the wizard, then a lobby screen lists connected humans and their drawn seats; Join takes an address or the host's join code; the host's Start seats everyone on one stamped step, through the stream's seat entry (net_session set_entry::kind::seat -> add_seat), and opens play paused. Each joining human's major is DRAWN from the draw seed (MULTIPLAYER_PRINCIPLES § Seats); the headless --host pool hands seats out in seat-ranking order, a test convenience the lobby replaces (2026-12-12). New surface: question_log, ui_elements and ACTIONS.json entries. Needs a live click with two instances."
   },
   {
    "status": "designed",
@@ -1564,6 +1564,59 @@
    ],
    "title": "Public lobbies a directory lists",
    "design": "Ben, 2026-12-11: public lobbies follow private ones. docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Lobbies, § What is open (the directory: Steam, Epic Online Services, or Io's own server). Blocked on that call; also weigh full-world knowledge for strangers."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-12",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude, from the sprint 79 cold review of BL-1874 (seat per human)",
+   "requires": [
+    "BL-1874"
+   ],
+   "id": "BL-1882",
+   "short_name": "MP_PER_SEAT_VIEWS",
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/world/survey_system.cpp",
+    "src/world/supply_system.cpp",
+    "src/world/sea_combat.cpp",
+    "src/world/market_clearing.cpp",
+    "src/world/trade.cpp",
+    "src/world/world.hpp",
+    "src/world/world_save.cpp"
+   ],
+   "title": "Per-seat knowledge: each human's survey, glimpses, sightings and ledger rows are their own",
+   "design": "MULTIPLAYER_PRINCIPLES.md § Preserve now 5 and 6: knowledge is keyed by nation and a viewer's knowledge is a function of the viewer. The sprint 79 cold review of BL-1874 found the world still holds ONE store each, so a second human shares or loses it: (1) the per-body survey (survey_system.cpp:98) and the convoy glimpse store (supply_system.cpp:533) are now written by EVERY seat, so seat B's survey shows on seat A's screen, and the survey also gates rival site picks (corp_ai.cpp tile_surveyed), so B's surveying moves what rivals build; (2) ships_found_by_player (sea_combat.cpp:1427) stays the first seat's, so seat B is shown A's sightings and loses its own; (3) market clearing folds every seat's exchanges into one 'mine' row (market_clearing.cpp:2001); (4) the trade-flow window, standings is_player/capital_disclosed and the levy author still read the first seat. WORK: key each by nation (a per-seat store, hashed and saved, a save bump), readers take the viewing nation on screen and the owning nation in the sim; a one-seat world must hash and play as today. lockstep_twin with two seats checks seat B's survey never shows on A."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-12",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude, from the sprint 79 gate (fails at the merge base too)",
+   "requires": [],
+   "id": "BL-1895",
+   "short_name": "HARNESS_BASE_FAILS",
+   "category": "Economy",
+   "priority": "B",
+   "difficulty": 2,
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "files": [
+    "tools/verify/base_harness.cpp",
+    "tools/verify/nation_tech_harness.cpp"
+   ],
+   "title": "Two economy harness rows fail on the sprint 79 base: base_harness R1b and nation_tech_harness T2p/T2r",
+   "design": "Found 2026-12-12 by the sprint 79 gate; both fail identically at merge base 720784da8 (built and run there), so neither is multiplayer work. base_harness R1b: \"with no hub the same mine extracts 12.00: a base makes no points of its own, as no city does\" fails (30/31). nation_tech_harness T2p \"Route Planning I: the holder's corp prices an overland leg x0.98\" and T2r \"a ported leg discounts its haul, never its port handling\" fail. WORK: find the commit that moved each (bisect on main), fix the cause or bring Ben the re-pin with the cause. Never weaken a row to pass."
   }
  ]
 }
