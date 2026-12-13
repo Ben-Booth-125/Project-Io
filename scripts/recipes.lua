@@ -56,6 +56,7 @@ recipes = {
         -- binds visibly tighter than reach without demanding co-location —
         -- POPULATION.md § Strata gate buildings.
         centre_proximity_radius = 6,
+        qualified_workforce = 0.10, -- BL-1885: chain-depth ladder (Ben, 2026-12-12)
     },
 
     -- id 1 — Refinery: petroleum -> refined fuel.
@@ -65,6 +66,7 @@ recipes = {
         group   = "Fuel Refinery", -- BL-1641: the product building
         inputs  = { petroleum = 2.0 },
         outputs = { refined_fuel = 1.0 },
+        qualified_workforce = 0.10, -- BL-1885: chain-depth ladder (Ben, 2026-12-12)
     },
 
     -- id 2 — Food Processor: agricultural produce -> food rations.
@@ -161,6 +163,7 @@ recipes = {
         group   = "Silicon Works", -- BL-1641: the product building
         inputs  = { silica = 2.0 },
         outputs = { silicon = 1.0 },
+        qualified_workforce = 0.15, -- BL-1885: chain-depth ladder (Ben, 2026-12-12)
     },
 
     -- id 8 — Smelter: copper ore -> refined copper.
@@ -178,6 +181,7 @@ recipes = {
         group   = "Copper Refinery", -- BL-1641: the product building
         inputs  = { copper_ore = 2.0 },
         outputs = { refined_copper = 1.0 },
+        qualified_workforce = 0.10, -- BL-1885: chain-depth ladder (Ben, 2026-12-12)
     },
 
     -- id 9 — Refinery: rare earth ore -> REE alloy.
@@ -187,6 +191,7 @@ recipes = {
         group   = "Rare Earth Refinery", -- BL-1641: the product building
         inputs  = { rare_earth_ore = 2.0 },
         outputs = { ree_alloy = 1.0 },
+        qualified_workforce = 0.15, -- BL-1885: chain-depth ladder (Ben, 2026-12-12)
     },
 
     -- BL-613 / BL-1885 (qualification ladder, POPULATION.md § Qualification):
@@ -194,11 +199,11 @@ recipes = {
     -- qualified at the TECHNICAL tier; `advanced_workforce` and `expert_workforce`
     -- name the two upper tiers (the three together at most 1). Each head draws
     -- its tier's weight (1, 2, 3) from the nation's qualification score a month.
-    -- Every recipe below names the technical tier only. Authored on the
-    -- DEEPEST / LATEST methods only, as a ladder that follows chain depth —
-    -- deeper method, larger qualified share — so the non-purchasable
-    -- constraint gates exactly the buildings the growth spine says are
-    -- hardest to reach. First-cut values, tune-not-restructure (NR-600).
+    -- A ladder that follows chain depth (Ben, 2026-12-12): the opening's
+    -- mid-chain processors want a technical share, the deep fabricators more,
+    -- and electronics and spacecraft assembly add an advanced share beside
+    -- it. The expert tier waits for the later ages' goods. First-cut values,
+    -- tune-not-restructure (NR-600).
     -- Every recipe without the field runs on ordinary labour alone.
 
     -- id 10 — Fabricator: steel + refined copper -> machinery. The
@@ -231,7 +236,8 @@ recipes = {
         upgrade_of = "electronics_contact_grade", -- BL-1641: the deeper method, one way
         inputs  = { silicon = 1.0, refined_copper = 1.0, ree_alloy = 0.5 },
         outputs = { electronics = 1.0 },
-        qualified_workforce = 0.35, -- BL-613: precision work above plain fabrication
+        qualified_workforce = 0.20, -- BL-1885: chain-depth ladder (Ben, 2026-12-12) (was 0.35)
+        advanced_workforce = 0.15, -- BL-1885: chain-depth ladder (Ben, 2026-12-12)
     },
 
     -- id 13 — Assembly Plant: alloys + electronics -> spacecraft components.
@@ -246,7 +252,8 @@ recipes = {
         -- at the price the building price rule cuts off the heavy route.
         inputs  = { alloys = 3.0, electronics = 2.0 },
         outputs = { spacecraft_components = 2.0 },
-        qualified_workforce = 0.50, -- BL-613: the roster's deepest chain terminal
+        qualified_workforce = 0.25, -- BL-1885: chain-depth ladder (Ben, 2026-12-12) (was 0.50)
+        advanced_workforce = 0.25, -- BL-1885: chain-depth ladder (Ben, 2026-12-12)
     },
 
     -- BL-368 (2026-08-11) — the habitability tranche (RESOURCES.md § Habitability
@@ -446,7 +453,8 @@ recipes = {
         variant_of   = "spacecraft_components", -- BL-1641: same product, other raws, both ways
         inputs       = { machinery = 4.0, steel = 4.0 },
         outputs      = { spacecraft_components = 2.0 },
-        qualified_workforce = 0.40, -- BL-613: below id 13's 0.50 — the crude route needs fewer specialists, a real trade
+        qualified_workforce = 0.25, -- BL-1885: chain-depth ladder (Ben, 2026-12-12) (was 0.40)
+        advanced_workforce = 0.15, -- BL-1885: chain-depth ladder (Ben, 2026-12-12)
     },
 
     -- id 25 — Electronics Lab, CONTACT-GRADE route: platinum group metals ->
@@ -467,7 +475,8 @@ recipes = {
         group        = "Electronics Lab", -- BL-1641: the product building
         inputs       = { platinum_group_metals = 0.5 },
         outputs      = { electronics = 1.0 },
-        qualified_workforce = 0.35, -- BL-613: same precision tier as id 12
+        qualified_workforce = 0.20, -- BL-1885: chain-depth ladder (Ben, 2026-12-12) (was 0.35)
+        advanced_workforce = 0.15, -- BL-1885: chain-depth ladder (Ben, 2026-12-12)
     },
 
     -- id 26 — Smelter, IN-SITU route: regolith -> steel. Regolith reduction on
@@ -800,6 +809,7 @@ recipes = {
         group        = "Power Plant", -- BL-1641: the product building
         inputs       = { petroleum = 1.0 },
         outputs      = { power = 3.5 },
+        qualified_workforce = 0.15, -- BL-1885: chain-depth ladder (Ben, 2026-12-12)
     },
 
     {
@@ -810,6 +820,7 @@ recipes = {
         variant_of   = "oil_power_plant", -- BL-1641: same product, other raws, both ways
         inputs       = { coal = 1.5 },
         outputs      = { power = 3.0 },
+        qualified_workforce = 0.10, -- BL-1885: chain-depth ladder (Ben, 2026-12-12)
     },
 
     -- ======================================================================

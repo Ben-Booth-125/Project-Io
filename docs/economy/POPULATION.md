@@ -509,33 +509,40 @@ Habitability is reduced by:
 **advanced** and **expert**. Nation-grain deliberately: it reads as a national development level,
 feeds road generation, and avoids per-centre bookkeeping the prototype does not need.
 
-**One national score** (Ben, 2026-12-12). Each nation holds a **qualification score**: a stock of
-trained skill, counted in technical worker-months. Every qualified head a building employs draws
+**One national score** (Ben, 2026-12-12). Each nation holds a **qualification score**: a month's
+budget of trained skill, counted in technical worker-months. Every qualified head a building employs draws
 on it, weighted by tier, and the draw is spent:
 
 - **Tier weights.** A technical head draws 1 a month, an advanced head 2, an expert head 3.
-- **A flow, not a capacity.** What the month's qualified heads draw leaves the score. A nation
-  keeps its deep methods running only while its schooling refills what they spend.
-- **The ceiling is the top tier times the workforce.** The score never exceeds 3 × the nation's
-  workforce (its centres' labour, § The labour pool): every worker trained to expert, none of it
-  spent.
+- **A flow, not a stock.** Each month the score is refilled, the month's qualified heads draw on
+  it, and what is left expires. A nation keeps its deep methods running only while its people and
+  schooling train what they spend, month after month; idle skill is not banked.
+- **The ceiling is the top tier times the workforce.** A month's score never exceeds 3 × the
+  nation's workforce (its centres' labour, § The labour pool): every worker trained to expert.
 - **A higher tier fills a lower job.** The score is one pool, so it does not know which tier a
   point was trained for; a tier is only the weight a job draws at. A nation that schools hard can
   staff any depth its score covers.
 
-**Raised by schooling buildings and universities.** Each completed schooling building adds a fixed
-score each month, and each **university** (City+ only, § Strata gate buildings) adds more *and*
-produces research points (RP — `docs/economy/RESEARCH.md`). The rates are tuning dials, set so a
-major's opening schooling refills what its opening chains spend (`k_score_per_school_month`,
-`k_score_per_university_month` in `economy_system.cpp`).
+**Raised by the people, then by schooling buildings and universities** (Ben, 2026-12-12). Each
+month a nation's people train its **qualification rate** of its workforce: the score gains rate ×
+workforce. The rate is the history-seeded fraction (below), fixed when the score seeds, so a
+nation that opens 5% qualified keeps about 5% of its workforce in qualified work with no building
+at all. On top of that, each completed schooling building adds a fixed score each month, and each
+**university** (City+ only, § Strata gate buildings) adds more *and* produces research points (RP —
+`docs/economy/RESEARCH.md`). Buildings are how a nation climbs above its history; the people are
+what keeps a nation without them from running dry. The building rates are tuning dials
+(`k_score_per_school_month`, `k_score_per_university_month` in `economy_system.cpp`).
 
 **Consumed by complicated methods.** A recipe names, per tier, the fraction of its labour that
 must be qualified at that tier (`qualified_workforce` for technical, `advanced_workforce`,
 `expert_workforce`; together at most 1). A building's claim on the score is its labour request
 times the tier-weighted sum of those fractions. Claims clear by the wage rule (§ Contention),
 before the ordinary pool: a claim the score cannot cover runs partial, and the building's labour
-grant is the product of the two. Every recipe that wanted qualified labour before the ladder wants
-it at the technical tier; the upper tiers are for the later ages' goods.
+grant is the product of the two. A recipe may mix tiers: precision work takes advanced workers
+beside technical ones. The ladder follows chain depth (Ben, 2026-12-12): the opening's mid-chain
+processors (steel, copper, silicon, the refineries, power plants) want a technical share; the
+deep-chain fabricators want more; electronics and spacecraft assembly add an advanced share; the
+expert tier is for the later ages' goods.
 
 **Seeded from history.** Era −1 industrialisation timing sets the nation's opening **qualification
 fraction** (below): early industrialisers open qualified, late ones raw. **On a generated world the
@@ -544,7 +551,8 @@ records: the earliest crossing among the polities holding the nation's regions s
 the share of its regions held by a polity that crossed adds breadth; a polity that never crossed
 reads as never industrialised. The regional furnace flags are never lit on a generated world, so
 reading them would tie every nation at the floor and no Highway would ever qualify. The opening
-**score** is that fraction times the workforce: the opening's qualified workers, all technical.
+**score** is that fraction times the workforce: the opening's qualified workers, all technical. The
+same fraction becomes the nation's qualification rate.
 **The retired corporation focus read a different scalar** (Ben, 2026-10-23, retiring the
 corporation; `docs/generation/CORPORATION_GENERATION.md` § Pass 2): a region's own furnace year
 against the world median of those years — on a generated world that median is 0, so focus takes
@@ -552,8 +560,8 @@ its never-industrialised rung while qualification reads the polity crossing.
 
 **The qualification fraction is the share of the workforce that is qualified** (Ben, 2026-12-12:
 "technical-and-above share"). It is the heads the month's score employed at any tier, plus the
-spare score counted as technical heads, over the nation's workforce, at most 1. At the opening it
-is exactly the seeded fraction. It is what population growth's base reads (§ Growth, decline and
+month's unspent score counted as technical heads, over the nation's workforce, at most 1. With no
+schooling it is the nation's rate; schools and universities lift it. It is what population growth's base reads (§ Growth, decline and
 razing), what scales the upper rungs (§ The stratum ladder), and what road generation ranks
 (`docs/economy/LOGISTICS.md` § Roads).
 

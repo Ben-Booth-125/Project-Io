@@ -2713,16 +2713,19 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // technical head, 2 per advanced, 3 per expert. This month, per nation:
     //
     //   1. SEED an unseeded score (the sentinel) to qualification x workforce:
-    //      the opening's qualified workers, all technical. A nation with no
+    //      the opening's qualified workers, all technical; fix the nation's
+    //      qualification_rate to that same fraction. A nation with no
     //      workforce yet stays unseeded.
-    //   2. REFILL: each completed schooling building and university adds its
-    //      rate; the result is capped at 3 x workforce (every worker an expert).
+    //   2. REFILL: the people add qualification_rate x workforce (the seeded
+    //      fraction, fixed at the seed; Ben, 2026-12-12, option A), then each
+    //      completed schooling building and university adds its rate; the
+    //      result is capped at 3 x workforce (every worker an expert).
     //   3. CLEAR the claims by the wage rule — offered wage descending, building
     //      id ascending — against the score, BEFORE the ordinary pool (§
     //      Contention). A claim the score cannot cover runs partial; its grant
     //      folds into the building's labour as a product, as the BL-613 pool did.
-    //   4. DRAIN what the granted claims drew. It is spent: a flow, not a
-    //      capacity (Ben, 2026-12-12).
+    //   4. DRAIN what the granted claims drew; what is left EXPIRES. The score is a
+    //      month's budget, not a stock (Ben, 2026-12-12, option A).
     //   5. DERIVE the qualification fraction: heads employed at any tier plus
     //      the spare score as technical heads, over the workforce, at most 1.
     //
@@ -2796,7 +2799,10 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                     report.qualification_ladder[nid] = row; // nothing to seed from yet
                     continue;
                 }
-                nc.qualification_score = nc.qualification * row.workforce;
+                // The score is a month's budget (below): seeding fixes the rate, and
+                // the people's first refill IS the opening score, fraction x workforce.
+                nc.qualification_rate  = std::clamp(nc.qualification, 0.0f, 1.0f);
+                nc.qualification_score = 0.0f;
             }
 
             // 2. Refill, capped at the top tier times the workforce.
@@ -2804,7 +2810,10 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 const auto it = m.find(nid);
                 return it != m.end() ? static_cast<float>(it->second) : 0.0f;
             };
-            row.produced  = k_score_per_school_month * count_of(schools_by_nation)
+            // Option A (Ben, 2026-12-12): the people train their own rate of the
+            // workforce each month; buildings add on top.
+            row.produced  = nc.qualification_rate * row.workforce
+                          + k_score_per_school_month * count_of(schools_by_nation)
                           + k_score_per_university_month * count_of(universities_by_nation);
             const float ceiling = qualification_tier_weight(k_qualification_tier_count - 1) * row.workforce;
             row.available = std::min(ceiling, nc.qualification_score + row.produced);
@@ -2846,8 +2855,13 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                         report.building_labour[c.id] = grant;
                 }
             }
+            // Unspent score EXPIRES (Ben, 2026-12-12, option A: a month's budget, not a
+            // stock). The people refill rate x workforce every month, so a carried
+            // remainder would climb every nation to the 3 x workforce ceiling within a
+            // few years of light use, and the fraction with it. `spare` is reported as
+            // this month's idle skill and does not carry.
             row.spare = std::max(0.0f, row.available - row.drain);
-            nc.qualification_score = row.spare;
+            nc.qualification_score = 0.0f;
 
             // 5. The qualification fraction: the share of the workforce qualified.
             float qualified_heads = row.spare;

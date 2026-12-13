@@ -3131,6 +3131,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         {
             w_id(out, nid);
             w_f32(out, w.nations.at(nid).qualification_score);
+            w_f32(out, w.nations.at(nid).qualification_rate);
         }
     }
     // ===== END BL-1885 =====
@@ -3429,7 +3430,7 @@ void write_world_snapshot_pre_qualification_score(const world& w, std::ostream& 
 
 std::size_t world_save_qualification_score_section_bytes(const world& w)
 {
-    return 4 + 8 * w.nations.size();
+    return 4 + 12 * w.nations.size();
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -8208,15 +8209,18 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         {
             entity_id nid = null_entity;
             float     score = 0.0f;
-            if (!r_id(in, nid) || !r_f32(in, score))
+            float     rate  = 0.0f;
+            if (!r_id(in, nid) || !r_f32(in, score) || !r_f32(in, rate))
                 return false;
             if ((k > 0 && nid <= prev) || !std::isfinite(score)
-                || !(score >= 0.0f || score == k_qualification_score_unseeded))
+                || !(score >= 0.0f || score == k_qualification_score_unseeded)
+                || !std::isfinite(rate) || rate < 0.0f || rate > 1.0f)
                 return false;
             const auto nit = s.nations.find(nid);
             if (nit == s.nations.end())
                 return false;
             nit->second.qualification_score = score;
+            nit->second.qualification_rate  = rate;
             prev = nid;
         }
     }

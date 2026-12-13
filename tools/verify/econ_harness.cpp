@@ -505,7 +505,7 @@ int main()
         expert.expert_workforce    = 0.5f;
         const uint16_t expert_id = reg.add_recipe(expert);
 
-        struct qual_run { float out, scalar, seed, score_after, drain, tech, exp; };
+        struct qual_run { float out, scalar, seed, score_after, drain, tech, exp, produced1, workforce1; };
         auto run_ladder = [&](float qual, uint16_t rid, int months) -> qual_run {
             world qw;
             const entity_id qb = qw.create_entity();
@@ -546,7 +546,12 @@ int main()
                 const auto qc = r.qualified_contention.find(nid);
                 res.scalar = (qc != r.qualified_contention.end()) ? qc->second : 1.0f;
                 const qualification_ladder_row row = r.qualification_ladder.at(nid);
-                if (m == 0) res.seed = row.available; // the seeded score (no schooling here)
+                if (m == 0)
+                {
+                    res.seed       = row.available; // the seed plus the people's first refill (no schooling here)
+                    res.produced1  = row.produced;
+                    res.workforce1 = row.workforce;
+                }
                 res.drain = row.drain;
                 res.tech  = row.heads[0];
                 res.exp   = row.heads[2];
@@ -569,17 +574,21 @@ int main()
         // BL-1885 (qualification ladder; POPULATION.md § Qualification, "One national score").
         const qual_run t1 = run_ladder(1.0f, deep_id, 1);
         const qual_run e1 = run_ladder(1.0f, expert_id, 1);
-        check(t1.drain > 0.0f && near(t1.score_after, t1.seed - t1.drain),
-              "QL.R1 (BL-1885) the month's qualified heads are SPENT from the score (a flow)", t1.score_after, t1.seed - t1.drain);
+        check(t1.drain > 0.0f && t1.seed > t1.drain && near(t1.score_after, 0.0f),
+              "QL.R1 (BL-1885) the month's draw is spent and the unspent rest EXPIRES (a month's budget)", t1.score_after, 0.0f);
         check(near(e1.drain, 3.0f * t1.drain),
               "QL.R2 (BL-1885) an expert head draws three times a technical head", e1.drain, 3.0f * t1.drain);
         check(near(t1.tech, t1.drain) && near(e1.exp, t1.tech) && near(e1.tech, 0.0f),
               "QL.R3 (BL-1885) heads are reported at the tier the recipe names", e1.exp, t1.tech);
-        // With no schooling the score runs dry: a 0.3-qualified nation's seed lasts a
-        // few months of expert draw, then the method throttles.
-        const qual_run dry = run_ladder(0.3f, expert_id, 24);
-        check(dry.scalar < 1.0f && dry.score_after < 1e-4f,
-              "QL.R4 (BL-1885) with no schooling to refill it the score runs dry and the method throttles", dry.scalar, 1.0f);
+        // Option A (Ben, 2026-12-12): the people refill rate x workforce a month, so
+        // a nation with no schooling neither runs dry nor runs free. A 1%-qualified
+        // nation's seed lasts a few months of expert draw; then the method settles
+        // partly staffed, held up by what the people train, and the score is spent.
+        const qual_run thin = run_ladder(0.01f, expert_id, 24);
+        check(thin.scalar < 1.0f && thin.scalar > 0.0f && thin.score_after < 1e-4f,
+              "QL.R4 (BL-1885) with no schooling a thin rate throttles the method but never idles it", thin.scalar, 0.5f);
+        check(thin.workforce1 > 0.0f && near(thin.produced1, 0.01f * thin.workforce1),
+              "QL.R5 (BL-1885) with no schooling the month's refill is the rate times the workforce", thin.produced1, 0.01f * thin.workforce1);
     }
 
     std::printf("\n%s  (%d failure%s)\n", g_failures == 0 ? "ALL PASS" : "FAILURES", g_failures, g_failures == 1 ? "" : "s");

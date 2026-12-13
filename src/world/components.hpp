@@ -3008,10 +3008,11 @@ struct nation_component
     float qualification = 0.0f;
 
     /// BL-1885 (qualification ladder, Ben 2026-12-12; POPULATION.md § Qualification,
-    /// "One national score"): the nation's QUALIFICATION SCORE, a stock of trained
-    /// skill in technical worker-months, counted in labour units (1 = a thousand
-    /// technical workers for a month). Refilled each month by its completed
-    /// schooling buildings and universities; DRAINED each month by the qualified
+    /// "One national score"): the nation's QUALIFICATION SCORE, a month's budget of
+    /// trained skill in technical worker-months, counted in labour units (1 = a thousand
+    /// technical workers for a month). Refilled each month by its
+    /// `qualification_rate` × workforce, then its completed schooling buildings
+    /// and universities; DRAINED each month by the qualified
     /// heads its buildings employ — 1 per technical head, 2 per advanced, 3 per
     /// expert; never above 3 × its workforce.
     ///
@@ -3023,6 +3024,16 @@ struct nation_component
     /// section; a value that is neither the sentinel nor finite and >= 0 refuses
     /// the stream.
     float qualification_score = k_qualification_score_unseeded;
+
+    /// BL-1885 (Ben, 2026-12-12, refill option A): the nation's QUALIFICATION RATE,
+    /// the share of its workforce its people train each month. Fixed when the
+    /// score seeds, to the history-seeded `qualification` fraction, and read
+    /// every month after: the score refills by rate × workforce, then schools and
+    /// universities add on top. So a nation that opens 5% qualified keeps about 5%
+    /// of its workforce in qualified work without a school. 0 until seeded.
+    /// SERIALISED beside the score in the v113 section; a value outside [0, 1] or
+    /// non-finite refuses the stream.
+    float qualification_rate = 0.0f;
 
     /// BL-1296 — THE NATION'S STATE INDUSTRY (NATIONS.md § State industry, Ben
     /// 2026-10-11/13): building entity ids this nation owns OUTRIGHT, with no

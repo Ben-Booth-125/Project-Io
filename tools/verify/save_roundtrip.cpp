@@ -3036,14 +3036,21 @@ int main()
             world unseeded = k;
             unseeded.nations.at(nid).qualification_score = k_qualification_score_unseeded;
             k.nations.at(nid).qualification_score = 12.625f;
+            k.nations.at(nid).qualification_rate  = 0.375f;
             check(unseeded.state_hash(1) != k.state_hash(1), "PZ a seeded score is folded into the state hash");
+            {
+                world other_rate = k;
+                other_rate.nations.at(nid).qualification_rate = 0.25f;
+                check(other_rate.state_hash(1) != k.state_hash(1), "PZ a seeded nation's rate is folded into the state hash");
+            }
             const std::string b = to_bytes(k);
             world back;
             const bool ok = from_bytes(b, back);
             check(ok && back.nations.at(nid).qualification_score == 12.625f
+                      && back.nations.at(nid).qualification_rate == 0.375f
                       && back.state_hash(1) == k.state_hash(1) && to_bytes(back) == b
-                      && world_save_qualification_score_section_bytes(k) == 4 + 8 * k.nations.size(),
-                  "PZ the v113 section round-trips a score (bytes and hash equal)");
+                      && world_save_qualification_score_section_bytes(k) == 4 + 12 * k.nations.size(),
+                  "PZ the v113 section round-trips a score and its rate (bytes and hash equal)");
             std::ostringstream o112(std::ios::binary);
             write_world_snapshot_pre_qualification_score(k, o112);
             world w112;
@@ -3054,7 +3061,7 @@ int main()
                     all_unseeded = all_unseeded && nc.qualification_score == k_qualification_score_unseeded;
             check(all_unseeded && o112.str().size() + world_save_qualification_score_section_bytes(k) == b.size(),
                   "PZ a v112 stream (the strict prefix) reads with every score unseeded");
-            // The lowest nation's record opens the section: count 4, then id 4, score 4.
+            // The lowest nation's record opens the section: count 4, then id 4, score 4, rate 4.
             const std::size_t at = b.size() - world_save_qualification_score_section_bytes(k) + 4;
             const auto refused = [&](std::size_t off, const void* v) {
                 std::string bad = b;
@@ -3062,10 +3069,12 @@ int main()
                 world sentinel;
                 return !from_bytes(bad, sentinel) && sentinel.tiles.empty();
             };
-            const float neg = -0.5f, nan = std::nanf("");
+            const float neg = -0.5f, nan = std::nanf(""), over = 1.5f;
             const uint32_t no_nation = 0;
             check(refused(4, &neg) && refused(4, &nan) && refused(0, &no_nation),
                   "PZ a negative score, a NaN score or an unknown nation is REFUSED whole");
+            check(refused(8, &neg) && refused(8, &nan) && refused(8, &over),
+                  "PZ a rate below 0, above 1 or NaN is REFUSED whole");
         }
     }
 

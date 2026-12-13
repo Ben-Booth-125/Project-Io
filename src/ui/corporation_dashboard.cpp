@@ -251,8 +251,9 @@ void standing_body(const world& w, const recipe_registry& reg, const economy_rep
     ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - sw));
     ImGui::TextUnformatted(sv.c_str());
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Qualification score left after this month's draw: enough for that many\n"
-                          "technical workers next month. Schooling and universities refill it.");
+        ImGui::SetTooltip("Qualification score this month's qualified workers left unused: room for\n"
+                          "that many more technical workers. It does not carry over; the people,\n"
+                          "schooling and universities refill it each month.");
 }
 
 } // namespace
