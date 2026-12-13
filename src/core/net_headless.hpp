@@ -4,19 +4,23 @@
 // net_headless — `--host <port>` / `--join <addr:port>`: the loopback proof
 // (BL-1877, MP_NETCODE_CORE, R8)
 // ---------------------------------------------------------------------------
-// Two headless instances, each building the campaign world the app opens on
-// (world_gen.lua's parsed config, make_hard_coded_world, finish_campaign_world,
-// then the seat - by --draw-seed when given, else the world-seed draw) from the
-// same --seed, play host-ordered lockstep over net_session + net_transport and
-// write one state_hash line per session step. Identical logs are the proof.
+// Two headless instances play host-ordered lockstep over net_session +
+// net_transport and write one state_hash line per session step. The HOST builds
+// the campaign world the app opens on (world_gen.lua's parsed config,
+// make_hard_coded_world, finish_campaign_world, then the seat - by --draw-seed
+// when given, else the world-seed draw) from --seed. The CLIENT builds none: it
+// takes the host's snapshot of its current boundary (BL-1878), at step 0 or,
+// with --net-solo-steps, late. Agreeing logs are the proof.
 //
-// Until the snapshot join (BL-1878) the client BUILDS the world rather than
-// receiving it; the handshake refuses a client whose seeds or start hash differ.
-// Until the seat set (BL-1874) the host's session table says which nation the
-// joining connection commands: the first major in the seat ranking that is not
-// the host's own seat. That nation stays under the rival layer in the world -
-// widening the seat to N nations is BL-1874's - so the proof exercises the
-// command stream and the actor gate, not the seat set.
+// The host's session table says which nation the joining connection commands:
+// the first major in the seat ranking no live connection holds (a test
+// convenience; the lobby's random draw is BL-1879's). The seat entry the host
+// stamps at the welcome seats it in the world on every instance (BL-1874).
+//
+// Every ACK carries the client's state_hash; the host compares it with its own
+// and, on the first disagreement, sends a resync snapshot. --net-desync-at
+// injects one divergence (verify-only) so that path runs; the client writes
+// both worlds to --net-desync-dir.
 //
 // Both sides drive a SEEDED command generator over their own nation (the
 // lockstep_twin generator: keyed (seed, step, i), read-only off the world), plus
@@ -44,6 +48,9 @@ struct headless_args
     bool          probe_once = false;   ///< --join: send one forged / truncated / overlong-TIME / bad-verb
                                         ///< message each at step 3 (the host must refuse them)
     int           wait_seconds = 1800;  ///< how long the host waits for a client
+    int           solo_steps = 0;       ///< --host: steps played alone before waiting, so the client joins late
+    int           desync_at  = -1;      ///< --join, verify-only: diverge this instance once, after this step
+    std::string   desync_dir;           ///< --join: where a desync's snapshots go; empty = ./desync
 };
 
 /// Run the session. 0 on a completed run; non-zero on a refusal, a dropped peer

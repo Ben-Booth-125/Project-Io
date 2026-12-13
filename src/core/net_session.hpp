@@ -36,10 +36,20 @@
 // boundary and goes through apply_corp_command (the player-grade seam) only.
 // No ENet here: the session speaks bytes; net_transport moves them.
 //
+// THE WORLD ARRIVES AS THE SNAPSHOT (BL-1878, MP_JOIN_AND_RESYNC; § Lobbies,
+// § Desync). A client never builds the world. The host welcomes it at its
+// current step boundary and sends that boundary's world snapshot in framed
+// pieces (SNAP_BEGIN, then SNAP_PIECEs), then every set already closed past the
+// boundary; the client loads the snapshot, checks the loaded world's state_hash
+// against the header's, and plays on from the header's first step. A late join
+// and a resync are the same path. Each ACK carries the client's state_hash after
+// that step; the host compares it with its own for the same step, and the first
+// disagreement names the step and sends that client a fresh snapshot (a resync)
+// under a new EPOCH, so ACKs still in flight from before it are told apart.
+//
 // WIRE FORMAT (little-endian, one message per transport packet; byte 0 the type):
 //   HELLO    c->h  type u8=1 | magic u32 'IOMP' | protocol u16 | build_id u64
-//                  | world_save_version u32 | save_game_version u32
-//                  | world_seed u32 | draw_seed u32 | start_hash u64      (39 B)
+//                  | world_save_version u32 | save_game_version u32        (23 B)
 //   WELCOME  h->c  type=2 | protocol u16 | nation u32 | input_delay u16
 //                  | first_step u32                                      (13 B)
 //   REFUSE   h->c  type=3 | reason u8                                     (2 B)
@@ -48,8 +58,16 @@
 //   TICK_SET h->c  type=6 | step u32 | count u16 | count x <entry>
 //            entry: kind u8 (0 command, 1 time, 2 seat) | from_nation u32
 //                   | <command record> or (kind u8 | speed u8) or nothing (seat)
-//   ACK      c->h  type=7 | step u32                                      (5 B)
+//   ACK      c->h  type=7 | epoch u16 | step u32 | state_hash u64        (15 B)
 //   BYE      both  type=8                                                 (1 B)
+//   SNAP_BEGIN h->c type=9 | epoch u16 | reason u8 (0 join, 1 resync)
+//                  | first_step u32 | diverged_step u32 | host_hash u64
+//                  | client_hash u64 | econ_tick i32 | day_tick i32
+//                  | speed u8 | paused u8 | session_econ u32 | first_live i32
+//                  | clock_sim_tick u64 | state_hash u64 | total_bytes u32
+//                  | piece_count u16                                      (68 B)
+//   SNAP_PIECE h->c type=10 | epoch u16 | index u16 | bytes (k_snap_piece_bytes,
+//                  the last piece the remainder)
 // <command record> (81 B): verb u8 | corp u32 | subject u32 | tile u32 | type u8
 //   | target u8 | recipe u16 | workforce u32 | road_tier u8 | road_side u8
 //   | unit_type u16 | quantity f32 | floor_price f32 | order u32
@@ -75,13 +93,17 @@ using conn_id = std::uint32_t; // net_transport.hpp's handle, repeated so this h
 using bytes   = std::vector<std::uint8_t>;
 
 inline constexpr std::uint32_t k_magic            = 0x504D4F49u; // "IOMP" little-endian
-inline constexpr std::uint16_t k_protocol_version = 1;
+inline constexpr std::uint16_t k_protocol_version = 2;       ///< 2: the snapshot join (BL-1878)
 inline constexpr std::uint16_t k_default_input_delay = 2;    ///< steps between submission and application
 inline constexpr std::uint16_t k_max_input_delay  = 64;
 inline constexpr std::size_t   k_max_set_entries  = 512;     ///< per step; more is refused, never truncated
 inline constexpr std::size_t   k_max_sender_entries = 64;    ///< per step, per sender (commands + time), within the 512
 inline constexpr std::size_t   k_max_connections  = 64;      ///< rows the session table holds at once
 inline constexpr std::size_t   k_command_record_bytes = 81;
+inline constexpr std::size_t   k_snap_piece_bytes = 256u * 1024u;  ///< one SNAP_PIECE's payload (under the transport's 1 MiB)
+inline constexpr std::size_t   k_max_snapshot_bytes = 256u * 1024u * 1024u; ///< a larger snapshot is refused
+inline constexpr std::size_t   k_hash_window      = 1024;    ///< steps of the host's own hashes kept for comparison
+inline constexpr int           k_max_resyncs      = 8;       ///< a seat diverging again after this many is dropped
 
 enum class msg_type : std::uint8_t
 {
@@ -93,6 +115,8 @@ enum class msg_type : std::uint8_t
     tick_set = 6,
     ack      = 7,
     bye      = 8,
+    snap_begin = 9,
+    snap_piece = 10,
 };
 
 /// Why a join was refused (REFUSE's reason byte) - or, for the counters, why a
@@ -106,7 +130,7 @@ enum class refusal : std::uint8_t
     build_id,            ///< a different binary: same-build play is the guarantee
     world_save_version,
     save_game_version,
-    world_mismatch,      ///< seed, draw seed or the start state_hash disagree
+    world_mismatch,      ///< retired with protocol 1 (the world now arrives as the snapshot); never sent
     session_full,        ///< no nation left to seat this connection as
     out_of_phase,        ///< a message the connection's phase does not admit
     forged_actor,        ///< a command naming a nation this connection does not hold
@@ -129,14 +153,39 @@ struct build_identity
 /// instances agree exactly when they run the same binary.
 std::uint64_t this_build_id();
 
-/// The world both sides must hold before the first step. Until the snapshot join
-/// (BL-1878) both instances BUILD it from the same seeds, so the host refuses a
-/// client whose seeds or start hash disagree.
-struct world_identity
+/// Why a snapshot is sent: a client taking its first world, or a diverged client
+/// taking the host's again.
+enum class snap_reason : std::uint8_t { join = 0, resync = 1 };
+
+/// SNAP_BEGIN: everything a client needs, beside the snapshot's own bytes, to
+/// stand where the host stands at the boundary and play on from `first_step`.
+/// `econ_tick` and `day_tick` are the world's counters the snapshot stream does
+/// not carry; `speed` .. `clock_sim_tick` are the session's own clock.
+struct snapshot_header
 {
-    std::uint32_t world_seed = 0;
-    std::uint32_t draw_seed  = 0;
-    std::uint64_t start_hash = 0;
+    std::uint16_t epoch         = 0;  ///< >= 1, strictly rising per connection
+    snap_reason   reason        = snap_reason::join;
+    std::uint32_t first_step    = 0;  ///< the first set applied after loading
+    std::uint32_t diverged_step = 0;  ///< resync: the first step whose hashes disagreed (join: 0)
+    std::uint64_t host_hash     = 0;  ///< resync: the host's state_hash at diverged_step
+    std::uint64_t client_hash   = 0;  ///< resync: the client's, as its ACK reported it
+    std::int32_t  econ_tick     = 0;
+    std::int32_t  day_tick      = 0;
+    std::uint8_t  speed         = 1;  ///< [1, max_speed]
+    bool          paused        = false;
+    std::uint32_t session_econ  = 0;  ///< economy ticks the session has played
+    std::int32_t  first_live    = 0;  ///< the econ step the session's first tick ran as
+    std::uint64_t clock_sim_tick = 0;
+    std::uint64_t state_hash    = 0;  ///< the boundary world's; the loaded world must match it
+    std::uint32_t total_bytes   = 0;  ///< [1, k_max_snapshot_bytes]
+    std::uint16_t piece_count   = 0;  ///< exactly ceil(total_bytes / k_snap_piece_bytes)
+};
+
+struct ack_msg
+{
+    std::uint16_t epoch      = 0;
+    std::uint32_t step       = 0;
+    std::uint64_t state_hash = 0;
 };
 
 enum class time_kind : std::uint8_t
@@ -182,21 +231,27 @@ struct tick_set
 // --- codec: pure, total, and refusing ------------------------------------------
 // Every decoder leaves its output untouched unless it returns true.
 
-bytes encode_hello(const build_identity& id, const world_identity& wi);
+bytes encode_hello(const build_identity& id);
 bytes encode_welcome(entity_id nation, std::uint16_t input_delay, std::uint32_t first_step);
 bytes encode_refuse(refusal r);
 bytes encode_command(const corp_command& c);
 bytes encode_time(const time_command& t);
 bytes encode_tick_set(const tick_set& s);
-bytes encode_ack(std::uint32_t step);
+bytes encode_ack(const ack_msg& a);
 bytes encode_bye();
+/// SNAP_BEGIN alone, exactly as @p h says (the codec does not fill the counts).
+bytes encode_snap_begin(const snapshot_header& h);
+bytes encode_snap_piece(std::uint16_t epoch, std::uint16_t index, const std::uint8_t* p, std::size_t n);
+/// The whole framed snapshot: SNAP_BEGIN (with total_bytes and piece_count set
+/// from @p snapshot) and then every SNAP_PIECE, in order. Empty when the
+/// snapshot is empty or larger than k_max_snapshot_bytes.
+std::vector<bytes> encode_snapshot(snapshot_header h, const bytes& snapshot);
 
 struct hello_msg
 {
     std::uint32_t  magic    = 0;
     std::uint16_t  protocol = 0;
     build_identity id{};
-    world_identity wi{};
 };
 struct welcome_msg
 {
@@ -212,7 +267,12 @@ bool decode_refuse(const std::uint8_t* p, std::size_t n, refusal& out);
 bool decode_command(const std::uint8_t* p, std::size_t n, corp_command& out);
 bool decode_time(const std::uint8_t* p, std::size_t n, time_command& out);
 bool decode_tick_set(const std::uint8_t* p, std::size_t n, tick_set& out);
-bool decode_ack(const std::uint8_t* p, std::size_t n, std::uint32_t& out);
+bool decode_ack(const std::uint8_t* p, std::size_t n, ack_msg& out);
+bool decode_snap_begin(const std::uint8_t* p, std::size_t n, snapshot_header& out);
+/// A SNAP_PIECE's fields; @p data points into @p p. The piece's length is checked
+/// against the header it belongs to by the client, not here.
+bool decode_snap_piece(const std::uint8_t* p, std::size_t n, std::uint16_t& epoch, std::uint16_t& index,
+                       const std::uint8_t*& data, std::size_t& len);
 
 /// The host's actor gate for one command from the holder of @p nation: the verb
 /// must be one a nation may send as itself on a wire, and both `corp` and
@@ -224,7 +284,6 @@ refusal gate_command(const corp_command& c, entity_id nation);
 struct host_config
 {
     build_identity         id{};
-    world_identity         wi{};
     std::uint16_t          input_delay = k_default_input_delay;
     entity_id              host_nation = null_entity;
     std::vector<entity_id> seat_pool;  ///< nations a joining connection may be given, in order
@@ -248,6 +307,14 @@ public:
         bool          welcomed = false;
         bool          left     = false;
         std::int64_t  acked    = -1; ///< the last step this client has applied
+        std::uint16_t epoch    = 0;  ///< the last snapshot sent; 0 = none yet
+        bool          needs_snapshot = false; ///< owed one at the next boundary
+        snap_reason   reason   = snap_reason::join;
+        std::uint32_t diverged_step = 0;
+        std::uint64_t host_hash   = 0;
+        std::uint64_t client_hash = 0;
+        int           resyncs  = 0;
+        std::map<std::uint32_t, std::uint64_t> unverified; ///< ACKed hashes for steps the host has not applied
     };
 
     void on_connect(conn_id c);
@@ -256,8 +323,40 @@ public:
     /// Feed one received message. Never touches a world. Returns the replies.
     /// A refused message changes nothing but the refusal counters - except a
     /// refused handshake, which closes the connection's seat for good. A HELLO
-    /// after step 0 has closed is refused (out_of_phase): late join is BL-1878's.
+    /// is admitted at any step: the welcomed client is then owed a snapshot of
+    /// the host's current boundary (snapshot_requests / begin_snapshot).
     std::vector<outgoing> on_message(conn_id c, const std::uint8_t* p, std::size_t n);
+
+    /// The host's own state_hash after applying @p step. The runner records every
+    /// step, in order; it is what clients' ACKs are compared against, and the
+    /// last recorded step is the boundary a snapshot is taken at.
+    void record_hash(std::uint32_t step, std::uint64_t hash);
+
+    /// Connections owed a snapshot (a fresh join, or a desync caught), in conn
+    /// order. The runner serves each at its next step boundary, BEFORE it applies
+    /// another step or broadcasts another set.
+    std::vector<conn_id> snapshot_requests() const;
+
+    /// Start serving @p c's snapshot of the current boundary: a new epoch, the
+    /// first step the last recorded step + 1, the client's ack reset to the
+    /// boundary and its unverified hashes dropped. Returns the header's session
+    /// fields (epoch, reason, first_step, diverged_step, the two hashes); the
+    /// runner fills the world's. After it, the runner sends encode_snapshot and
+    /// then every set already closed from first_step on.
+    snapshot_header begin_snapshot(conn_id c);
+
+    /// May @p c be sent this step's set? Welcomed, not gone, and not owed a snapshot.
+    bool streaming(conn_id c) const;
+
+    /// Connections dropped since the last call because they diverged again after
+    /// k_max_resyncs resyncs: a divergence that recurs is a bug a snapshot cannot
+    /// heal, and resending the world forever would wedge the session (and wrap the
+    /// epoch). Their seats are left; the runner disconnects them.
+    std::vector<conn_id> take_dropped();
+
+    /// The last step record_hash was given; -1 before the first.
+    std::int64_t last_applied() const { return m_last_applied; }
+    std::uint64_t desyncs() const { return m_desyncs; }
 
     /// The host's own seat submits through the same gate, and its command
     /// through the wire's own encode/decode domain checks. False (and nothing
@@ -289,12 +388,17 @@ private:
     refusal handshake(const hello_msg& h, entity_id& nation_out) const;
     bool    enqueue(const set_entry& e); ///< both caps; counts set_full on refusal
     void    count(refusal r) { ++m_refused[static_cast<std::size_t>(r)]; }
+    void    flag_desync(conn_id c, seat& s, std::uint32_t step, std::uint64_t host_h, std::uint64_t client_h);
 
     host_config               m_cfg;
     std::map<conn_id, seat>   m_seats;
     std::vector<set_entry>    m_pending;
     std::map<entity_id, int>  m_pending_by; ///< this step's entries per sender
     std::uint32_t             m_next_close = 0;
+    std::int64_t              m_last_applied = -1;
+    std::map<std::uint32_t, std::uint64_t> m_hashes; ///< the host's own, the last k_hash_window steps
+    std::uint64_t             m_desyncs = 0;
+    std::vector<conn_id>      m_dropped;
     std::uint64_t             m_refused[static_cast<std::size_t>(refusal::count_)] = {};
 };
 
@@ -303,33 +407,50 @@ private:
 class client_session
 {
 public:
-    client_session(build_identity id, world_identity wi) : m_id(id), m_wi(wi) {}
+    explicit client_session(build_identity id) : m_id(id) {}
 
-    enum class phase : std::uint8_t { awaiting_welcome, playing, refused, failed };
+    /// awaiting_welcome -> (WELCOME) awaiting_snapshot -> (the last SNAP_PIECE)
+    /// playing. A resync's SNAP_BEGIN may arrive while playing: the client then
+    /// drops its buffered sets and takes TICK_SETs again only once every piece
+    /// of the new snapshot has arrived.
+    enum class phase : std::uint8_t { awaiting_welcome, awaiting_snapshot, playing, refused, failed };
 
-    bytes hello() const { return encode_hello(m_id, m_wi); }
+    bytes hello() const { return encode_hello(m_id); }
 
     /// Feed one message from the host. A malformed or out-of-order message is
-    /// refused whole; from the host that is fatal (phase::failed), since a
-    /// client cannot play on without the host's stream.
+    /// refused whole and changes nothing but the malformed counter; the caller,
+    /// which knows a client cannot play on without the host's stream, ends.
     bool on_message(const std::uint8_t* p, std::size_t n);
 
     bool has_set(std::uint32_t step) const { return m_sets.count(step) != 0; }
     /// Move step @p step's set out (false when it has not arrived).
     bool take_set(std::uint32_t step, tick_set& out);
 
+    /// A whole snapshot has arrived and not yet been taken.
+    bool snapshot_ready() const { return m_snap_ready; }
+    /// Move the arrived snapshot out (false when none is ready). The caller
+    /// loads it, checks the loaded world against `state_hash`, and plays from
+    /// `first_step`; sets for first_step on may already be buffered.
+    bool take_snapshot(snapshot_header& h, bytes& snapshot);
+
     phase         state() const { return m_phase; }
     entity_id     nation() const { return m_nation; }
     std::uint16_t input_delay() const { return m_delay; }
     std::uint32_t first_step() const { return m_first_step; } ///< WELCOME's first step
+    std::uint16_t epoch() const { return m_epoch; }           ///< the snapshot ACKs answer to
     refusal       refused_because() const { return m_refusal; }
     std::uint64_t malformed() const { return m_malformed; }
     std::size_t   buffered() const { return m_sets.size(); }
 
 private:
     build_identity                    m_id;
-    world_identity                    m_wi;
     phase                             m_phase  = phase::awaiting_welcome;
+    std::uint16_t                     m_epoch  = 0;
+    bool                              m_receiving = false; ///< a snapshot's pieces are still arriving
+    bool                              m_snap_ready = false;
+    snapshot_header                   m_snap{};
+    bytes                             m_snap_bytes;
+    std::uint16_t                     m_next_piece = 0;
     entity_id                         m_nation = null_entity;
     std::uint16_t                     m_delay  = 0;
     std::uint32_t                     m_next_set = 0;

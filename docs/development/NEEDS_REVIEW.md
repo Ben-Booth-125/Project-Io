@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*225 entries — 98 open, 127 resolved.*
+*226 entries — 99 open, 127 resolved.*
 
 ---
 
@@ -1124,6 +1124,17 @@ BL-1877 left the transport to be picked and recorded. ENet is taken: one small C
 > **Recommendation:** Keep ENet for private lobbies; revisit at BL-1881 (public lobbies).
 
 *Files: `CMakeLists.txt`, `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1407 — A resync reloads the host's CURRENT boundary, not the boundary of the diverged step
+*decision · raised 2026-12-13 · from Sprint 79, BL-1878 (MP_JOIN_AND_RESYNC), 2026-12-13*
+
+MULTIPLAYER_PRINCIPLES.md § Desync said the diverged client reloads the host's snapshot of that tick boundary. Built: the host serves its CURRENT boundary (at or after the diverged step, at most the input delay later) plus every set already closed past it, exactly the late-join path. Holding a snapshot per step to serve the diverged one would cost a full world serialisation every step. The outcome is the same world: the client stands where the host stands and replays the same sets. The desync folder therefore holds the host's boundary and the client's world as it stood when the resync arrived, which can be a few steps apart; report.txt names both steps and both hashes. The doc now says this.
+
+**Why it matters.** A diagnosis that wants both worlds at the SAME step would need the host to keep the diverged step's snapshot, or the client to keep its previous boundary - a per-step cost.
+
+> **Recommendation:** Keep it; revisit if desync diagnosis needs same-step pairs.
+
+*Files: `src/core/net_headless.cpp`, `src/core/net_session.cpp`, `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
 
 ---
 

@@ -87,8 +87,8 @@ input, so the untrusted-boundary standing rule applies to every field: validate 
 lands, reject the whole message on a violation, mutate nothing on a rejection. The host decides
 which nation each connection may command, as `--serve` does for its actor.
 
-**Every instance must run the same build.** The join handshake compares the build identity and
-the save-stream versions, and refuses a mismatch rather than playing on. Same binary is the
+**Every instance must run the same build.** The join handshake compares the build identity, the
+protocol version and the save-stream versions, and refuses a mismatch rather than playing on. Same binary is the
 guarantee; cross-compiler play is not promised (§ The one sleeper risk).
 
 **Time belongs to the session, and every player controls it (Ben, 2026-12-11, NR-1376).** The
@@ -132,10 +132,21 @@ snapshot, as a late joiner does.
 ### Desync — caught and healed
 
 **Clients exchange `world::state_hash` at every economy tick** (§ The deterministic state hash).
-A mismatch names the tick. The diverged client then reloads the host's snapshot of that tick
-boundary and replays the commands since, the same path as a late join. Each desync also saves
-both snapshots for diagnosis, as Factorio's desync report does: the cause is a bug, never
-latency.
+Each client reports its hash after every session step, and the host compares it with its own for
+the same step, whichever arrives first. A mismatch names the step. The host then sends the
+diverged client its snapshot of the host's current boundary, which stands at or a few steps past
+the diverged one, and the sets already closed past it; the client reloads it and replays them, the
+same path as a late join. Each snapshot a client is sent opens a new epoch, so reports still in
+flight from the diverged world are told apart from reports from the healed one. Each desync also
+saves both worlds for diagnosis, as Factorio's desync report does: the host's boundary snapshot,
+the client's own world as it stood when the resync arrived, and a report naming the step and both
+hashes. The cause is a bug, never latency.
+
+**A joining client receives the world, never builds it.** The host welcomes a client at its
+current boundary and sends that boundary's snapshot in framed pieces, then the sets already closed
+past it. The client checks that the loaded world's `state_hash` matches the host's before it plays
+a step. The snapshot stream does not carry the world's economy and day counters, or the session's
+own clock (speed, pause, economy ticks played); those travel beside it.
 
 ---
 

@@ -20,8 +20,14 @@
 // the closed set decodes on a client, and two time commands on one step apply
 // in the host's order (NR-1376). A seeded fuzz pass throws 50,000 random messages
 // at a welcomed connection: none may be queued.
-// Review rows (2026-12-12): a HELLO after step 0 is refused (late join is
-// BL-1878's); a refused connection cannot re-handshake; a nation whose seat left
+// BL-1878 rows: a HELLO is admitted at any step and owed the snapshot of the
+// host's boundary; the snapshot codec refuses every out-of-domain header field
+// and every out-of-order, wrong-epoch or wrong-length piece; a client takes no
+// set before its snapshot is whole; ACKs carry the epoch and the state_hash, and
+// the host names the first step whose hashes disagree - whether the client's
+// hash arrives before or after the host's own - and owes that client a resync
+// under a new epoch, dropping ACKs from the old one.
+// Review rows (2026-12-12): a refused connection cannot re-handshake; a nation whose seat left
 // can be seated again; one sender at its per-step cap cannot block another; an
 // out-of-domain command from the host's own seat is refused and nothing queued.
 //
@@ -104,7 +110,6 @@ int main()
 
     host_config cfg;
     cfg.id          = {0x1877ABCDEF012345ull, 112, 31};
-    cfg.wi          = {7u, 9u, h0};
     cfg.input_delay = 2;
     cfg.host_nation = A;
     cfg.seat_pool   = {A, B, C};
@@ -118,25 +123,24 @@ int main()
 
     // ===== 1. the handshake =====
     std::printf("-- handshake\n");
-    const bytes good_hello = encode_hello(cfg.id, cfg.wi);
+    const bytes good_hello = encode_hello(cfg.id);
+    check(good_hello.size() == 23, "HELLO is 23 bytes (protocol 2: no world identity; the world arrives as the snapshot)");
     struct hrow { const char* name; bytes msg; refusal want; };
     std::vector<hrow> hrows;
     {
         bytes m = good_hello; put32(m, 1, 0xDEADBEEFu);         hrows.push_back({"bad magic", m, refusal::bad_magic});
-        m = good_hello; m[5] = 2;                                hrows.push_back({"protocol 2", m, refusal::protocol_version});
-        hrows.push_back({"another build id", encode_hello({cfg.id.build_id ^ 1u, 112, 31}, cfg.wi), refusal::build_id});
-        hrows.push_back({"world save v111", encode_hello({cfg.id.build_id, 111, 31}, cfg.wi), refusal::world_save_version});
-        hrows.push_back({"save game v30", encode_hello({cfg.id.build_id, 112, 30}, cfg.wi), refusal::save_game_version});
-        hrows.push_back({"other world seed", encode_hello(cfg.id, {8u, 9u, h0}), refusal::world_mismatch});
-        hrows.push_back({"other draw seed", encode_hello(cfg.id, {7u, 10u, h0}), refusal::world_mismatch});
-        hrows.push_back({"other start hash", encode_hello(cfg.id, {7u, 9u, h0 ^ 1u}), refusal::world_mismatch});
-        m = good_hello; m.pop_back();                            hrows.push_back({"truncated hello (38 B)", m, refusal::malformed});
-        m = good_hello; m.push_back(0);                          hrows.push_back({"oversized hello (40 B)", m, refusal::malformed});
+        m = good_hello; m[5] = 1;                                hrows.push_back({"protocol 1 (the seed-building client)", m, refusal::protocol_version});
+        hrows.push_back({"another build id", encode_hello({cfg.id.build_id ^ 1u, 112, 31}), refusal::build_id});
+        hrows.push_back({"world save v111", encode_hello({cfg.id.build_id, 111, 31}), refusal::world_save_version});
+        hrows.push_back({"save game v30", encode_hello({cfg.id.build_id, 112, 30}), refusal::save_game_version});
+        m = good_hello; m.pop_back();                            hrows.push_back({"truncated hello (22 B)", m, refusal::malformed});
+        m = good_hello; m.push_back(0);                          hrows.push_back({"oversized hello (24 B)", m, refusal::malformed});
+        m = good_hello; m.resize(39, 0);                         hrows.push_back({"a protocol-1-sized hello (39 B)", m, refusal::malformed});
         m = bytes(1 << 20, 0x01);                                hrows.push_back({"1 MiB hello", m, refusal::malformed});
         hrows.push_back({"empty message", bytes{}, refusal::malformed});
         corp_command c; c.verb = corp_verb::set_tax_tier; c.corp = c.as_nation = B; c.order = 2;
         hrows.push_back({"command before hello", encode_command(c), refusal::out_of_phase});
-        hrows.push_back({"ack before hello", encode_ack(0), refusal::out_of_phase});
+        hrows.push_back({"ack before hello", encode_ack({1, 0, 0}), refusal::out_of_phase});
         hrows.push_back({"unknown type 0x77", bytes{0x77, 1, 2}, refusal::malformed});
     }
     conn_id next = 10;
@@ -170,6 +174,19 @@ int main()
     hs.on_connect(102);
     out = hs.on_message(102, good_hello.data(), good_hello.size());
     check(refused_reply(out, refusal::session_full), "a third client is refused: session_full");
+    // BL-1878: both welcomed clients are owed the snapshot of the boundary (none
+    // applied yet: the start world), and are not streamed sets until it is sent.
+    {
+        const std::vector<conn_id> req = hs.snapshot_requests();
+        check(req.size() == 2 && req[0] == 100 && req[1] == 101 && !hs.streaming(100),
+              "each welcome is owed a snapshot, and is not streamed sets before it");
+        const snapshot_header s100 = hs.begin_snapshot(100);
+        const snapshot_header s101 = hs.begin_snapshot(101);
+        check(s100.epoch == 1 && s100.reason == snap_reason::join && s100.first_step == 0
+                  && s100.diverged_step == 0 && s101.epoch == 1 && hs.snapshot_requests().empty()
+                  && hs.streaming(100) && hs.streaming(101) && hs.seats().at(100).acked == -1,
+              "begin_snapshot: epoch 1, a join from step 0, ack at the boundary; then streamed");
+    }
 
     // ===== 2. commands from a welcomed connection (100 holds B) =====
     std::printf("-- commands\n");
@@ -224,13 +241,20 @@ int main()
         mrows.push_back({"time truncated", bytes{5, 0}, refusal::malformed});
         mrows.push_back({"time oversized", bytes{5, 0, 2, 0}, refusal::malformed});
         // acks
-        mrows.push_back({"ack of a step never closed", encode_ack(0), refusal::out_of_phase});
-        mrows.push_back({"ack skipping ahead", encode_ack(5), refusal::out_of_phase});
+        mrows.push_back({"ack of a step never closed", encode_ack({1, 0, 0}), refusal::out_of_phase});
+        mrows.push_back({"ack skipping ahead", encode_ack({1, 5, 0}), refusal::out_of_phase});
+        mrows.push_back({"ack for an epoch never sent (2)", encode_ack({2, 0, 0}), refusal::out_of_phase});
+        mrows.push_back({"ack with epoch 0", encode_ack({0, 0, 0}), refusal::malformed});
+        mrows.push_back({"ack step past INT_MAX", encode_ack({1, 0x80000000u, 0}), refusal::malformed});
         mrows.push_back({"ack truncated", bytes{7, 0, 0}, refusal::malformed});
+        { bytes a = encode_ack({1, 0, 0}); a.push_back(0); mrows.push_back({"ack + 1 trailing byte", a, refusal::malformed}); }
+        mrows.push_back({"a protocol-1 ack (5 B)", bytes{7, 0, 0, 0, 0}, refusal::malformed});
         // phase and type
         mrows.push_back({"a second HELLO", good_hello, refusal::out_of_phase});
         mrows.push_back({"type 0", bytes{0}, refusal::malformed});
-        mrows.push_back({"type 9", bytes{9, 0, 0, 0}, refusal::malformed});
+        mrows.push_back({"type 9 (SNAP_BEGIN) sent to the host", bytes{9, 0, 0, 0}, refusal::malformed});
+        mrows.push_back({"type 10 (SNAP_PIECE) sent to the host", bytes{10, 1, 0, 0, 0, 7}, refusal::malformed});
+        mrows.push_back({"type 11", bytes{11, 0}, refusal::malformed});
         mrows.push_back({"a WELCOME sent to the host", encode_welcome(B, 2, 0), refusal::malformed});
         mrows.push_back({"a TICK_SET sent to the host", encode_tick_set(tick_set{}), refusal::malformed});
         mrows.push_back({"BYE with a payload", bytes{8, 0}, refusal::malformed});
@@ -268,7 +292,7 @@ int main()
             const std::size_t len = static_cast<std::size_t>(splitmix64(s) % 200u);
             bytes m(len);
             for (auto& b : m) b = static_cast<std::uint8_t>(splitmix64(s));
-            if (len > 0 && (i & 1)) m[0] = static_cast<std::uint8_t>(1 + splitmix64(s) % 8u);
+            if (len > 0 && (i & 1)) m[0] = static_cast<std::uint8_t>(1 + splitmix64(s) % 10u);
             if ((i % 7) == 0 && len > 0)
             {
                 // Right length and B's own actor, so the gate passes and only the
@@ -347,11 +371,27 @@ int main()
               "an unknown entry kind (3) is refused");
     }
     check(!hs.clients_caught_up(2) && hs.clients_caught_up(1), "pacing: step 2 waits for the clients' ack of 0");
-    const bytes ack0 = encode_ack(0);
+    // BL-1878 (R10): an ACK carries the client's state_hash after the step. Here
+    // the clients are AHEAD of the host (it has not applied step 0): B's hash
+    // agrees, C's does not; both wait for the host's own, and the host's record
+    // of step 0 names C's divergence at step 0.
+    const std::uint64_t H0 = 0x0123456789ABCDEFull;
+    const bytes ack0 = encode_ack({1, 0, H0});
     out = hs.on_message(100, ack0.data(), ack0.size());
     check(out.empty() && hs.seats().at(100).acked == 0, "control: ack 0 is taken once step 0 is closed");
     out = hs.on_message(100, ack0.data(), ack0.size());
     check(hs.seats().at(100).acked == 0, "a repeated ack 0 is refused");
+    const bytes ack0_bad = encode_ack({1, 0, H0 ^ 1u});
+    out = hs.on_message(101, ack0_bad.data(), ack0_bad.size());
+    check(out.empty() && hs.seats().at(101).acked == 0 && hs.snapshot_requests().empty()
+              && hs.seats().at(101).unverified.count(0) == 1,
+          "a client ahead of the host: its hash waits for the host's own (nothing flagged yet)");
+    hs.record_hash(0, H0);
+    {
+        const std::vector<conn_id> req = hs.snapshot_requests();
+        check(req.size() == 1 && req[0] == 101 && hs.desyncs() == 1 && !hs.streaming(101) && hs.streaming(100),
+              "record_hash(0) catches C's disagreement at step 0, and only C's (R10: caught at the step)");
+    }
 
     // Two time commands on one step apply in the host's order: the last stands.
     {
@@ -377,14 +417,14 @@ int main()
         check(false, "the client rows need the six-entry set from the controls; skipped");
     else
     {
-        client_session refused_client(cfg.id, cfg.wi);
+        client_session refused_client(cfg.id);
         const bytes rf = encode_refuse(refusal::build_id);
         check(refused_client.on_message(rf.data(), rf.size())
                   && refused_client.state() == client_session::phase::refused
                   && refused_client.refused_because() == refusal::build_id,
               "control: a REFUSE before the welcome reports its reason");
 
-        client_session cl(cfg.id, cfg.wi);
+        client_session cl(cfg.id);
         const bytes early = encode_tick_set(ts);
         check(!cl.on_message(early.data(), early.size()) && cl.buffered() == 0,
               "a TICK_SET before the welcome is refused");
@@ -395,9 +435,116 @@ int main()
         const bytes null_welcome = encode_welcome(null_entity, 2, 0);
         check(!cl.on_message(null_welcome.data(), null_welcome.size()), "a WELCOME seating no nation is refused");
         const bytes wel = encode_welcome(B, 2, 0);
-        check(cl.on_message(wel.data(), wel.size()) && cl.state() == client_session::phase::playing
+        check(cl.on_message(wel.data(), wel.size()) && cl.state() == client_session::phase::awaiting_snapshot
                   && cl.nation() == B,
-              "control: a good WELCOME seats the client as B");
+              "control: a good WELCOME seats the client as B, awaiting the snapshot");
+        check(!cl.on_message(set0.data(), set0.size()) && cl.buffered() == 0,
+              "a TICK_SET before the snapshot is refused");
+
+        // ----- BL-1878 (R9): the snapshot, framed in pieces -----
+        bytes snap(2 * k_snap_piece_bytes + 777);
+        {
+            std::uint64_t ss = 0x5A4Bull;
+            for (auto& b : snap) b = static_cast<std::uint8_t>(splitmix64(ss));
+        }
+        snapshot_header sh;
+        sh.epoch = 1; sh.reason = snap_reason::join; sh.first_step = 0;
+        sh.econ_tick = 81; sh.day_tick = 2430; sh.speed = 3; sh.paused = false; sh.session_econ = 0;
+        sh.first_live = 81; sh.clock_sim_tick = 0; sh.state_hash = 0xFEEDu;
+        const std::vector<bytes> framed = encode_snapshot(sh, snap);
+        snapshot_header back;
+        check(framed.size() == 4 && framed[0].size() == 68 && decode_snap_begin(framed[0].data(), framed[0].size(), back)
+                  && back.total_bytes == snap.size() && back.piece_count == 3 && back.econ_tick == 81
+                  && back.day_tick == 2430 && back.speed == 3 && back.state_hash == 0xFEEDu
+                  && framed[3].size() == 5 + 777,
+              "encode_snapshot: a 68-byte SNAP_BEGIN and three pieces, the last the remainder");
+        check(encode_snapshot(sh, bytes{}).empty(), "an empty snapshot is not framed");
+
+        // Each header field as the value that lands.
+        struct srow { const char* name; snapshot_header h; bool raw_count; };
+        std::vector<srow> srows;
+        const auto with = [&](auto f) { snapshot_header h = back; f(h); return h; };
+        srows.push_back({"epoch 0", with([](snapshot_header& h) { h.epoch = 0; }), false});
+        srows.push_back({"speed 0", with([](snapshot_header& h) { h.speed = 0; }), false});
+        srows.push_back({"speed 6", with([](snapshot_header& h) { h.speed = 6; }), false});
+        srows.push_back({"econ_tick -1", with([](snapshot_header& h) { h.econ_tick = -1; }), false});
+        srows.push_back({"day_tick -1", with([](snapshot_header& h) { h.day_tick = -1; }), false});
+        srows.push_back({"first_live -1", with([](snapshot_header& h) { h.first_live = -1; }), false});
+        srows.push_back({"first_step past INT_MAX", with([](snapshot_header& h) { h.first_step = 0x80000000u; }), false});
+        srows.push_back({"session_econ past INT_MAX", with([](snapshot_header& h) { h.session_econ = 0x80000000u; }), false});
+        srows.push_back({"total_bytes 0", with([](snapshot_header& h) { h.total_bytes = 0; h.piece_count = 0; }), false});
+        srows.push_back({"total_bytes past the cap", with([](snapshot_header& h) {
+                             h.total_bytes = static_cast<std::uint32_t>(k_max_snapshot_bytes + 1);
+                             h.piece_count = static_cast<std::uint16_t>((k_max_snapshot_bytes + 1 + k_snap_piece_bytes - 1) / k_snap_piece_bytes); }), false});
+        srows.push_back({"piece_count one short", with([](snapshot_header& h) { h.piece_count = 2; }), false});
+        srows.push_back({"piece_count one over", with([](snapshot_header& h) { h.piece_count = 4; }), false});
+        srows.push_back({"a join naming a divergence", with([](snapshot_header& h) { h.diverged_step = 3; }), false});
+        srows.push_back({"a join carrying a hash", with([](snapshot_header& h) { h.host_hash = 1; }), false});
+        for (const srow& r : srows)
+        {
+            const bytes m = encode_snap_begin(r.h);
+            snapshot_header got;
+            check(!decode_snap_begin(m.data(), m.size(), got), std::string("SNAP_BEGIN refused: ") + r.name);
+        }
+        {
+            bytes m = framed[0]; m[3] = 2; // reason byte 2
+            snapshot_header got;
+            check(!decode_snap_begin(m.data(), m.size(), got), "SNAP_BEGIN refused: reason 2");
+            m = framed[0]; m[m.size() - 31] = 2; // the paused byte (pieces 2, total 4, hash 8, sim 8, first_live 4, session 4 after it)
+            check(!decode_snap_begin(m.data(), m.size(), got), "SNAP_BEGIN refused: paused 2");
+            m = framed[0]; m.pop_back();
+            check(!decode_snap_begin(m.data(), m.size(), got), "SNAP_BEGIN refused: truncated");
+            m = framed[0]; m.push_back(0);
+            check(!decode_snap_begin(m.data(), m.size(), got), "SNAP_BEGIN refused: a trailing byte");
+        }
+
+        // On the client: refused whole, nothing taken, still awaiting.
+        const auto client_refuses = [&](const bytes& m, const char* name) {
+            const std::uint64_t mal = cl.malformed();
+            const std::size_t   buf = cl.buffered();
+            const bool ok = !cl.on_message(m.data(), m.size()) && cl.malformed() == mal + 1
+                         && !cl.snapshot_ready() && cl.buffered() == buf;
+            check(ok, std::string("client refuses: ") + name);
+        };
+        client_refuses(framed[1], "a piece before any SNAP_BEGIN");
+        {
+            snapshot_header off = back; off.first_step = 4;
+            client_refuses(encode_snapshot(off, snap)[0], "a join starting at another step than its WELCOME");
+            snapshot_header rs = back; rs.reason = snap_reason::resync;
+            client_refuses(encode_snapshot(rs, snap)[0], "a resync before the client has played");
+        }
+        check(cl.on_message(framed[0].data(), framed[0].size()) && !cl.snapshot_ready() && cl.epoch() == 1,
+              "control: the SNAP_BEGIN is taken (epoch 1)");
+        client_refuses(framed[0], "a second SNAP_BEGIN while pieces are arriving");
+        client_refuses(set0, "a TICK_SET while pieces are arriving");
+        client_refuses(framed[2], "piece 1 before piece 0");
+        {
+            bytes m = framed[1]; m[1] = 2; // epoch 2
+            client_refuses(m, "a piece of another epoch");
+            m = framed[1]; m.pop_back();
+            client_refuses(m, "piece 0 one byte short");
+            m = framed[1]; m.push_back(0);
+            client_refuses(m, "piece 0 one byte long (past k_snap_piece_bytes)");
+            m = bytes{10, 1, 0, 0, 0};
+            client_refuses(m, "a piece with no payload");
+        }
+        check(cl.on_message(framed[1].data(), framed[1].size()) && cl.on_message(framed[2].data(), framed[2].size())
+                  && !cl.snapshot_ready(),
+              "control: pieces 0 and 1 are taken");
+        {
+            bytes m = framed[3]; m.push_back(0);
+            client_refuses(m, "the last piece one byte past the promised total");
+        }
+        check(cl.on_message(framed[3].data(), framed[3].size()) && cl.snapshot_ready(),
+              "control: the last piece completes the snapshot");
+        {
+            snapshot_header got_h;
+            bytes           got_b;
+            check(cl.take_snapshot(got_h, got_b) && got_b == snap && got_h.state_hash == 0xFEEDu
+                      && got_h.econ_tick == 81 && cl.state() == client_session::phase::playing
+                      && !cl.snapshot_ready(),
+                  "take_snapshot hands over the very bytes and header; the client plays");
+        }
 
         struct crow { const char* name; bytes msg; };
         std::vector<crow> crows;
@@ -431,6 +578,39 @@ int main()
         check(!cl.on_message(set0.data(), set0.size()) && cl.buffered() == 1, "set 0 again is refused (order)");
         tick_set got;
         check(cl.take_set(0, got) && got.entries.size() == 6 && !cl.has_set(0), "control: take_set(0) hands it over");
+
+        // ----- BL-1878 (R11): a resync while playing -----
+        {
+            tick_set s1; s1.step = 1;
+            const bytes e1 = encode_tick_set(s1);
+            check(cl.on_message(e1.data(), e1.size()) && cl.has_set(1), "control: set 1 is buffered");
+            snapshot_header jn = back; jn.epoch = 2;
+            client_refuses(encode_snapshot(jn, snap)[0], "a JOIN snapshot while playing");
+            snapshot_header same = back; same.reason = snap_reason::resync; same.diverged_step = 1;
+            client_refuses(encode_snapshot(same, snap)[0], "a resync that does not raise the epoch");
+            snapshot_header jump = back;
+            jump.epoch = 3; jump.reason = snap_reason::resync; jump.first_step = 1;
+            client_refuses(encode_snapshot(jump, snap)[0], "a resync that skips an epoch (1 -> 3)");
+            snapshot_header after = back;
+            after.epoch = 2; after.reason = snap_reason::resync; after.first_step = 1; after.diverged_step = 1;
+            client_refuses(encode_snapshot(after, snap)[0], "a resync whose diverged step is not before its first step");
+            snapshot_header rs = back;
+            rs.epoch = 2; rs.reason = snap_reason::resync; rs.first_step = 1; rs.diverged_step = 0;
+            rs.host_hash = 5; rs.client_hash = 6;
+            const std::vector<bytes> rf = encode_snapshot(rs, snap);
+            check(cl.on_message(rf[0].data(), rf[0].size()) && cl.epoch() == 2 && cl.buffered() == 0,
+                  "control: a resync's SNAP_BEGIN is taken (epoch 2) and drops the buffered sets");
+            client_refuses(e1, "a set while the resync's pieces arrive");
+            check(cl.on_message(rf[1].data(), rf[1].size()) && cl.on_message(rf[2].data(), rf[2].size())
+                      && cl.on_message(rf[3].data(), rf[3].size()) && cl.snapshot_ready()
+                      && cl.on_message(e1.data(), e1.size()) && cl.has_set(1),
+                  "control: the resync completes, and set 1 is taken again after it");
+            snapshot_header got_h;
+            bytes           got_b;
+            check(cl.take_snapshot(got_h, got_b) && got_h.reason == snap_reason::resync && got_h.first_step == 1
+                      && got_h.diverged_step == 0 && got_h.host_hash == 5 && got_h.client_hash == 6,
+                  "the resync header names the diverged step and both hashes");
+        }
     }
 
     // ===== 6. review rows =====
@@ -442,11 +622,81 @@ int main()
         check(o.empty() && !hs.seats().at(10).welcomed && hs.refused(refusal::out_of_phase) == oop + 1,
               "a good HELLO on a refused connection is dropped, never re-handshaken");
 
-        // A HELLO after step 0 has closed (hs closed step 0 in the controls).
-        hs.on_connect(200);
-        const auto late = hs.on_message(200, good_hello.data(), good_hello.size());
-        check(refused_reply(late, refusal::out_of_phase) && !hs.seats().at(200).welcomed,
-              "a HELLO after step 0 has closed is refused: out_of_phase");
+        // BL-1878 (R10/R11): C's resync. ACKs while it is owed are dropped, not
+        // refused; begin_snapshot opens epoch 2 from the boundary and names the
+        // step; ACKs of epoch 1 still in flight are then dropped too.
+        {
+            const std::uint64_t oop = hs.refused(refusal::out_of_phase);
+            const bytes ack1 = encode_ack({1, 1, 0});
+            (void)hs.on_message(101, ack1.data(), ack1.size());
+            check(hs.seats().at(101).acked == 0 && hs.refused(refusal::out_of_phase) == oop,
+                  "an ACK while a resync is owed is dropped, not refused");
+            const snapshot_header r = hs.begin_snapshot(101);
+            check(r.epoch == 2 && r.reason == snap_reason::resync && r.first_step == 1 && r.diverged_step == 0
+                      && r.host_hash == H0 && r.client_hash == (H0 ^ 1u) && hs.streaming(101)
+                      && hs.seats().at(101).acked == 0 && hs.seats().at(101).resyncs == 1,
+                  "begin_snapshot: a resync, epoch 2, from step 1, naming step 0 and both hashes");
+            (void)hs.on_message(101, ack1.data(), ack1.size());
+            check(hs.seats().at(101).acked == 0 && hs.refused(refusal::out_of_phase) == oop,
+                  "a stale epoch-1 ACK after the resync is dropped");
+            const bytes ack1e2 = encode_ack({2, 1, 0});
+            check(hs.on_message(101, ack1e2.data(), ack1e2.size()).empty() && hs.seats().at(101).acked == 0
+                      && hs.refused(refusal::out_of_phase) == oop + 1,
+                  "an epoch-2 ACK of step 1 is refused while step 1 is not closed");
+        }
+
+        // A seat that diverges again after k_max_resyncs is dropped, not healed
+        // forever (review fix 2026-12-13): a recurring divergence is a bug.
+        {
+            host_session h5(cfg);
+            for (std::uint32_t st = 0; st < 64; ++st) (void)h5.close_step(st);
+            h5.on_connect(1);
+            (void)h5.on_message(1, good_hello.data(), good_hello.size());
+            std::uint16_t ep = h5.begin_snapshot(1).epoch;
+            int healed = 0;
+            bool dropped_early = false;
+            for (std::uint32_t r = 0; r <= static_cast<std::uint32_t>(k_max_resyncs); ++r)
+            {
+                h5.record_hash(r, 1000u + r);
+                const bytes bad_ack = encode_ack({ep, r, 5000u + r});
+                (void)h5.on_message(1, bad_ack.data(), bad_ack.size());
+                if (!h5.take_dropped().empty()) { dropped_early = r < static_cast<std::uint32_t>(k_max_resyncs); break; }
+                if (h5.snapshot_requests().size() == 1) { ep = h5.begin_snapshot(1).epoch; ++healed; }
+            }
+            const bool still = h5.seats().count(1) == 1;
+            check(!dropped_early && healed == k_max_resyncs && still && h5.seats().at(1).left
+                      && h5.snapshot_requests().empty() && h5.desyncs() == static_cast<std::uint64_t>(k_max_resyncs + 1),
+                  "k_max_resyncs resyncs heal; the next divergence drops the seat (no snapshot owed)");
+        }
+
+        // A late HELLO is welcomed at the host's boundary and owed its snapshot.
+        {
+            host_session h4(cfg);
+            for (std::uint32_t st = 0; st < 2; ++st) (void)h4.close_step(st);
+            for (std::uint32_t st = 0; st < 5; ++st)
+            {
+                (void)h4.close_step(st + 2);
+                h4.record_hash(st, 100u + st);
+            }
+            h4.on_connect(200);
+            const auto late = h4.on_message(200, good_hello.data(), good_hello.size());
+            welcome_msg lw;
+            const bool welcomed = late.size() == 1 && decode_welcome(late[0].data.data(), late[0].data.size(), lw)
+                               && lw.first_step == 5 && lw.nation == B;
+            const std::vector<conn_id> req = h4.snapshot_requests();
+            check(welcomed && req.size() == 1 && req[0] == 200 && h4.seats().at(200).acked == 4
+                      && h4.clients_caught_up(5) && !h4.streaming(200),
+                  "a HELLO after step 4 is welcomed at boundary 5, owed a snapshot, and does not stall pacing");
+            const snapshot_header lh = h4.begin_snapshot(200);
+            check(lh.epoch == 1 && lh.reason == snap_reason::join && lh.first_step == 5 && h4.streaming(200),
+                  "its snapshot is a join from step 5");
+            // The host is AHEAD here: a disagreeing ACK of step 5 is caught on arrival.
+            h4.record_hash(5, 777u);
+            const bytes a5 = encode_ack({1, 5, 778u});
+            (void)h4.on_message(200, a5.data(), a5.size());
+            check(h4.snapshot_requests().size() == 1 && h4.desyncs() == 1 && h4.seats().at(200).diverged_step == 5,
+                  "the host ahead: a disagreeing ACK of step 5 is caught on arrival, naming step 5");
+        }
 
         // One sender at its cap cannot block another (hs: step 1 is filling).
         const std::size_t base = hs.pending();

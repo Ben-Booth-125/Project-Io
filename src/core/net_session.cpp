@@ -6,6 +6,7 @@
 #include "world/spawn_seat.hpp"   // add_seat: a seat entry seats its nation
 #include "world/world.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -217,8 +218,17 @@ bool type_is(const std::uint8_t* p, std::size_t n, msg_type t)
     return n >= 1 && p[0] == static_cast<std::uint8_t>(t);
 }
 
-constexpr std::size_t k_hello_bytes   = 39;
-constexpr std::size_t k_welcome_bytes = 13;
+constexpr std::size_t k_hello_bytes      = 23;
+constexpr std::size_t k_welcome_bytes    = 13;
+constexpr std::size_t k_ack_bytes        = 15;
+constexpr std::size_t k_snap_begin_bytes = 68;
+constexpr std::size_t k_snap_piece_head  = 5; ///< type, epoch, index
+
+/// Pieces a snapshot of @p total bytes is framed in.
+std::size_t pieces_for(std::size_t total)
+{
+    return (total + k_snap_piece_bytes - 1) / k_snap_piece_bytes;
+}
 
 } // namespace
 
@@ -284,7 +294,7 @@ std::uint64_t this_build_id()
 
 // --- encoders ---------------------------------------------------------------------
 
-bytes encode_hello(const build_identity& id, const world_identity& wi)
+bytes encode_hello(const build_identity& id)
 {
     writer w;
     w.u8(static_cast<std::uint8_t>(msg_type::hello));
@@ -293,9 +303,6 @@ bytes encode_hello(const build_identity& id, const world_identity& wi)
     w.u64(id.build_id);
     w.u32(id.world_save_version);
     w.u32(id.save_game_version);
-    w.u32(wi.world_seed);
-    w.u32(wi.draw_seed);
-    w.u64(wi.start_hash);
     return std::move(w.b);
 }
 
@@ -360,12 +367,67 @@ bytes encode_tick_set(const tick_set& s)
     return std::move(w.b);
 }
 
-bytes encode_ack(std::uint32_t step)
+bytes encode_ack(const ack_msg& a)
 {
     writer w;
     w.u8(static_cast<std::uint8_t>(msg_type::ack));
-    w.u32(step);
+    w.u16(a.epoch);
+    w.u32(a.step);
+    w.u64(a.state_hash);
     return std::move(w.b);
+}
+
+bytes encode_snap_begin(const snapshot_header& h)
+{
+    writer w;
+    w.u8(static_cast<std::uint8_t>(msg_type::snap_begin));
+    w.u16(h.epoch);
+    w.u8(static_cast<std::uint8_t>(h.reason));
+    w.u32(h.first_step);
+    w.u32(h.diverged_step);
+    w.u64(h.host_hash);
+    w.u64(h.client_hash);
+    w.u32(static_cast<std::uint32_t>(h.econ_tick));
+    w.u32(static_cast<std::uint32_t>(h.day_tick));
+    w.u8(h.speed);
+    w.u8(h.paused ? 1u : 0u);
+    w.u32(h.session_econ);
+    w.u32(static_cast<std::uint32_t>(h.first_live));
+    w.u64(h.clock_sim_tick);
+    w.u64(h.state_hash);
+    w.u32(h.total_bytes);
+    w.u16(h.piece_count);
+    return std::move(w.b);
+}
+
+bytes encode_snap_piece(std::uint16_t epoch, std::uint16_t index, const std::uint8_t* p, std::size_t n)
+{
+    writer w;
+    w.b.reserve(k_snap_piece_head + n);
+    w.u8(static_cast<std::uint8_t>(msg_type::snap_piece));
+    w.u16(epoch);
+    w.u16(index);
+    w.b.insert(w.b.end(), p, p + n);
+    return std::move(w.b);
+}
+
+std::vector<bytes> encode_snapshot(snapshot_header h, const bytes& snapshot)
+{
+    std::vector<bytes> out;
+    if (snapshot.empty() || snapshot.size() > k_max_snapshot_bytes)
+        return out;
+    const std::size_t pieces = pieces_for(snapshot.size());
+    h.total_bytes = static_cast<std::uint32_t>(snapshot.size());
+    h.piece_count = static_cast<std::uint16_t>(pieces); // <= 1024 under the 256 MiB cap
+    out.reserve(pieces + 1);
+    out.push_back(encode_snap_begin(h));
+    for (std::size_t i = 0; i < pieces; ++i)
+    {
+        const std::size_t at = i * k_snap_piece_bytes;
+        const std::size_t n  = std::min(k_snap_piece_bytes, snapshot.size() - at);
+        out.push_back(encode_snap_piece(h.epoch, static_cast<std::uint16_t>(i), snapshot.data() + at, n));
+    }
+    return out;
 }
 
 bytes encode_bye()
@@ -386,9 +448,6 @@ bool decode_hello(const std::uint8_t* p, std::size_t n, hello_msg& out)
     h.id.build_id           = r.u64();
     h.id.world_save_version = r.u32();
     h.id.save_game_version  = r.u32();
-    h.wi.world_seed         = r.u32();
-    h.wi.draw_seed          = r.u32();
-    h.wi.start_hash         = r.u64();
     if (!r.done())
         return false;
     out = h;
@@ -496,15 +555,84 @@ bool decode_tick_set(const std::uint8_t* p, std::size_t n, tick_set& out)
     return true;
 }
 
-bool decode_ack(const std::uint8_t* p, std::size_t n, std::uint32_t& out)
+bool decode_ack(const std::uint8_t* p, std::size_t n, ack_msg& out)
 {
-    if (!type_is(p, n, msg_type::ack) || n != 5)
+    if (!type_is(p, n, msg_type::ack) || n != k_ack_bytes)
         return false;
-    reader r{p, n, 1};
-    const std::uint32_t v = r.u32();
+    reader  r{p, n, 1};
+    ack_msg a;
+    a.epoch      = r.u16();
+    a.step       = r.u32();
+    a.state_hash = r.u64();
+    if (!r.done() || a.epoch == 0
+        || a.step > static_cast<std::uint32_t>(std::numeric_limits<int>::max()))
+        return false; // epoch 0 answers no snapshot; the step is an int downstream
+    out = a;
+    return true;
+}
+
+bool decode_snap_begin(const std::uint8_t* p, std::size_t n, snapshot_header& out)
+{
+    if (!type_is(p, n, msg_type::snap_begin) || n != k_snap_begin_bytes)
+        return false;
+    reader          r{p, n, 1};
+    snapshot_header h;
+    h.epoch = r.u16();
+    const std::uint8_t reason = r.u8();
+    h.first_step    = r.u32();
+    h.diverged_step = r.u32();
+    h.host_hash     = r.u64();
+    h.client_hash   = r.u64();
+    const std::uint32_t econ = r.u32();
+    const std::uint32_t day  = r.u32();
+    h.speed = r.u8();
+    const std::uint8_t paused = r.u8();
+    h.session_econ = r.u32();
+    const std::uint32_t first_live = r.u32();
+    h.clock_sim_tick = r.u64();
+    h.state_hash     = r.u64();
+    h.total_bytes    = r.u32();
+    h.piece_count    = r.u16();
     if (!r.done())
         return false;
-    out = v;
+    constexpr std::uint32_t int_max = static_cast<std::uint32_t>(std::numeric_limits<int>::max());
+    // Each field as the value that lands: the ticks and steps are ints downstream
+    // (never negative), the speed a tier, the flag a flag, and the counts must
+    // frame exactly the bytes the header promises.
+    if (h.epoch == 0 || reason > static_cast<std::uint8_t>(snap_reason::resync)
+        || h.first_step > int_max || h.diverged_step > int_max || econ > int_max || day > int_max
+        || h.session_econ > int_max || first_live > int_max
+        || h.speed < 1u || h.speed > static_cast<unsigned>(sim_loop::max_speed) || paused > 1u
+        || h.total_bytes == 0 || h.total_bytes > k_max_snapshot_bytes
+        || h.piece_count != pieces_for(h.total_bytes))
+        return false;
+    if (reason == static_cast<std::uint8_t>(snap_reason::join)
+        && (h.diverged_step != 0 || h.host_hash != 0 || h.client_hash != 0))
+        return false; // a join names no divergence
+    h.reason     = static_cast<snap_reason>(reason);
+    h.econ_tick  = static_cast<std::int32_t>(econ);
+    h.day_tick   = static_cast<std::int32_t>(day);
+    h.paused     = paused == 1u;
+    h.first_live = static_cast<std::int32_t>(first_live);
+    out = h;
+    return true;
+}
+
+bool decode_snap_piece(const std::uint8_t* p, std::size_t n, std::uint16_t& epoch, std::uint16_t& index,
+                       const std::uint8_t*& data, std::size_t& len)
+{
+    if (!type_is(p, n, msg_type::snap_piece) || n <= k_snap_piece_head
+        || n > k_snap_piece_head + k_snap_piece_bytes)
+        return false;
+    reader r{p, n, 1};
+    const std::uint16_t e = r.u16();
+    const std::uint16_t i = r.u16();
+    if (!r.ok || e == 0)
+        return false;
+    epoch = e;
+    index = i;
+    data  = p + k_snap_piece_head;
+    len   = n - k_snap_piece_head;
     return true;
 }
 
@@ -553,14 +681,8 @@ refusal host_session::handshake(const hello_msg& h, entity_id& nation_out) const
     if (h.id.build_id != m_cfg.id.build_id) return refusal::build_id;
     if (h.id.world_save_version != m_cfg.id.world_save_version) return refusal::world_save_version;
     if (h.id.save_game_version != m_cfg.id.save_game_version) return refusal::save_game_version;
-    if (h.wi.world_seed != m_cfg.wi.world_seed || h.wi.draw_seed != m_cfg.wi.draw_seed
-        || h.wi.start_hash != m_cfg.wi.start_hash)
-        return refusal::world_mismatch;
-    // Review fix: no join once step 0 has closed. A late joiner needs the host's
-    // snapshot and the sets since (BL-1878, snapshot join); seated here it would
-    // start at ack -1 with sets it never received, and pacing would never pass.
-    if (m_next_close > 0)
-        return refusal::out_of_phase;
+    // No world identity is compared: the client holds no world until the host's
+    // snapshot arrives (BL-1878), so a join is admitted at any step.
     // The session table: the first pooled nation no live connection holds. A seat
     // that left gives its nation back (the dropped-seat handover is BL-1878's).
     for (const entity_id n : m_cfg.seat_pool)
@@ -628,7 +750,7 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
         refusal   why = refusal::none;
         entity_id nation = null_entity;
         if (!type_is(p, n, msg_type::hello))
-            why = (n >= 1 && p[0] >= 1 && p[0] <= 8) ? refusal::out_of_phase : refusal::malformed;
+            why = (n >= 1 && p[0] >= 1 && p[0] <= 10) ? refusal::out_of_phase : refusal::malformed;
         else if (!decode_hello(p, n, h))
             why = refusal::malformed;
         else
@@ -655,9 +777,14 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
         }
         s.nation   = nation;
         s.welcomed = true;
-        // Only before step 0 closes (handshake), so the client starts at step 0
-        // and every set reaches it, in order.
-        out.push_back({c, encode_welcome(nation, m_cfg.input_delay, m_next_close), false});
+        // BL-1878: owed the snapshot of the current boundary. Its ack stands at
+        // that boundary from now, so the host's pacing does not wait on a client
+        // that has not yet been sent a world.
+        s.needs_snapshot = true;
+        s.reason         = snap_reason::join;
+        s.acked          = m_last_applied;
+        out.push_back({c, encode_welcome(nation, m_cfg.input_delay,
+                                         static_cast<std::uint32_t>(m_last_applied + 1)), false});
         return out;
     }
 
@@ -706,20 +833,37 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
         }
         case msg_type::ack:
         {
-            std::uint32_t step = 0;
-            if (!decode_ack(p, n, step))
+            ack_msg a;
+            if (!decode_ack(p, n, a))
             {
                 count(refusal::malformed);
                 return out;
             }
-            // Exactly the next step, and only a step already closed: an ack of a
-            // set that was never sent is a lie, and a skipped one is a gap.
-            if (static_cast<std::int64_t>(step) != s.acked + 1 || step >= m_next_close)
+            // An ACK answering an older snapshot was sent before the client took
+            // the newer one; it says nothing about the world it now holds. Dropped,
+            // not refused: the client did nothing wrong. Likewise while a snapshot
+            // is owed (a desync caught, its resync not yet sent).
+            if (a.epoch < s.epoch || s.needs_snapshot)
+                return out;
+            // An epoch never sent is a lie; so is an ack of a set never sent, and a
+            // skipped one is a gap.
+            if (a.epoch != s.epoch || static_cast<std::int64_t>(a.step) != s.acked + 1
+                || a.step >= m_next_close)
             {
                 count(refusal::out_of_phase);
                 return out;
             }
-            s.acked = step;
+            s.acked = a.step;
+            // BL-1878 (§ Desync): compare with the host's own hash for that step.
+            // The client may be up to the input delay ahead; then its hash waits
+            // for the host's (record_hash compares it).
+            if (const auto h = m_hashes.find(a.step); h != m_hashes.end())
+            {
+                if (h->second != a.state_hash)
+                    flag_desync(c, s, a.step, h->second, a.state_hash);
+            }
+            else if (static_cast<std::int64_t>(a.step) > m_last_applied)
+                s.unverified[a.step] = a.state_hash;
             return out;
         }
         case msg_type::bye:
@@ -737,6 +881,91 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
             count(refusal::malformed);
             return out;
     }
+}
+
+void host_session::flag_desync(conn_id c, seat& s, std::uint32_t step, std::uint64_t host_h,
+                               std::uint64_t client_h)
+{
+    // The first disagreement names the step; one resync heals it, so a second
+    // mismatch reported before that resync is sent adds nothing.
+    if (s.needs_snapshot || s.left)
+        return;
+    ++m_desyncs;
+    if (s.resyncs >= k_max_resyncs)
+    {
+        s.left = true;
+        m_dropped.push_back(c);
+        return;
+    }
+    s.needs_snapshot = true;
+    s.reason         = snap_reason::resync;
+    s.diverged_step  = step;
+    s.host_hash      = host_h;
+    s.client_hash    = client_h;
+    ++s.resyncs;
+}
+
+std::vector<conn_id> host_session::take_dropped()
+{
+    std::vector<conn_id> out;
+    out.swap(m_dropped);
+    return out;
+}
+
+void host_session::record_hash(std::uint32_t step, std::uint64_t hash)
+{
+    m_hashes[step] = hash;
+    m_last_applied = static_cast<std::int64_t>(step);
+    while (m_hashes.size() > k_hash_window)
+        m_hashes.erase(m_hashes.begin());
+    for (auto& [id, s] : m_seats)
+    {
+        if (const auto u = s.unverified.find(step); u != s.unverified.end())
+        {
+            if (u->second != hash && !s.left)
+                flag_desync(id, s, step, hash, u->second);
+        }
+        s.unverified.erase(s.unverified.begin(), s.unverified.upper_bound(step));
+    }
+}
+
+std::vector<conn_id> host_session::snapshot_requests() const
+{
+    std::vector<conn_id> out;
+    for (const auto& [id, s] : m_seats)
+        if (s.welcomed && !s.left && s.needs_snapshot)
+            out.push_back(id);
+    return out;
+}
+
+snapshot_header host_session::begin_snapshot(conn_id c)
+{
+    snapshot_header h;
+    const auto it = m_seats.find(c);
+    if (it == m_seats.end())
+        return h;
+    seat& s = it->second;
+    s.epoch = static_cast<std::uint16_t>(s.epoch + 1u); // a connection is never resynced 65535 times
+    s.needs_snapshot = false;
+    s.acked = m_last_applied;
+    s.unverified.clear();
+    h.epoch      = s.epoch;
+    h.reason     = s.reason;
+    h.first_step = static_cast<std::uint32_t>(m_last_applied + 1);
+    if (s.reason == snap_reason::resync)
+    {
+        h.diverged_step = s.diverged_step;
+        h.host_hash     = s.host_hash;
+        h.client_hash   = s.client_hash;
+    }
+    return h;
+}
+
+bool host_session::streaming(conn_id c) const
+{
+    const auto it = m_seats.find(c);
+    return it != m_seats.end() && it->second.welcomed && !it->second.left
+        && !it->second.needs_snapshot && it->second.epoch > 0;
 }
 
 bool host_session::submit_local(const corp_command& cmd)
@@ -828,11 +1057,10 @@ bool client_session::on_message(const std::uint8_t* p, std::size_t n)
         refusal     why = refusal::none;
         if (decode_welcome(p, n, wm) && wm.protocol == k_protocol_version)
         {
-            m_nation   = wm.nation;
-            m_delay    = wm.input_delay;
-            m_next_set = wm.first_step;
+            m_nation     = wm.nation;
+            m_delay      = wm.input_delay;
             m_first_step = wm.first_step;
-            m_phase    = phase::playing;
+            m_phase      = phase::awaiting_snapshot;
             return true;
         }
         if (decode_refuse(p, n, why))
@@ -844,15 +1072,67 @@ bool client_session::on_message(const std::uint8_t* p, std::size_t n)
         ++m_malformed;
         return false;
     }
-    if (m_phase != phase::playing)
+    if (m_phase != phase::playing && m_phase != phase::awaiting_snapshot)
     {
         ++m_malformed;
         return false;
     }
+    if (type_is(p, n, msg_type::snap_begin))
+    {
+        // A new snapshot: a join's first, or a resync's. Its epoch must rise, a
+        // join may come only before play and a resync only during it, and the
+        // first must start where the welcome said.
+        snapshot_header h;
+        // The host opens exactly one epoch per snapshot it sends this client; a
+        // resync names a step before the one it starts from.
+        if (!decode_snap_begin(p, n, h) || h.epoch != m_epoch + 1u || m_receiving || m_snap_ready
+            || (h.reason == snap_reason::resync && h.diverged_step >= h.first_step)
+            || (m_phase == phase::awaiting_snapshot
+                && (h.reason != snap_reason::join || h.first_step != m_first_step))
+            || (m_phase == phase::playing && h.reason != snap_reason::resync))
+        {
+            ++m_malformed;
+            return false;
+        }
+        m_epoch      = h.epoch;
+        m_snap       = h;
+        m_snap_bytes.clear(); // grown piece by piece: nothing is allocated before the bytes arrive
+        m_next_piece = 0;
+        m_receiving  = true;
+        m_sets.clear();            // every set from first_step on is sent again after the pieces
+        m_next_set = h.first_step;
+        return true;
+    }
+    if (type_is(p, n, msg_type::snap_piece))
+    {
+        std::uint16_t       epoch = 0, index = 0;
+        const std::uint8_t* data  = nullptr;
+        std::size_t         len   = 0;
+        const std::size_t   at    = static_cast<std::size_t>(m_next_piece) * k_snap_piece_bytes;
+        const std::size_t   want  = m_receiving && at < m_snap.total_bytes
+                                        ? std::min(k_snap_piece_bytes, m_snap.total_bytes - at)
+                                        : 0;
+        if (!decode_snap_piece(p, n, epoch, index, data, len) || !m_receiving || epoch != m_epoch
+            || index != m_next_piece || len != want)
+        {
+            ++m_malformed;
+            return false;
+        }
+        m_snap_bytes.insert(m_snap_bytes.end(), data, data + len);
+        ++m_next_piece;
+        if (m_next_piece == m_snap.piece_count)
+        {
+            m_receiving  = false;
+            m_snap_ready = true;
+        }
+        return true;
+    }
     if (type_is(p, n, msg_type::tick_set))
     {
+        // No set before the snapshot it follows has fully arrived.
         tick_set s;
-        if (!decode_tick_set(p, n, s) || s.step != m_next_set)
+        if (m_receiving || (m_phase == phase::awaiting_snapshot && !m_snap_ready)
+            || !decode_tick_set(p, n, s) || s.step != m_next_set)
         {
             ++m_malformed;
             return false;
@@ -866,6 +1146,18 @@ bool client_session::on_message(const std::uint8_t* p, std::size_t n)
         return true;
     ++m_malformed;
     return false;
+}
+
+bool client_session::take_snapshot(snapshot_header& h, bytes& snapshot)
+{
+    if (!m_snap_ready)
+        return false;
+    h          = m_snap;
+    snapshot   = std::move(m_snap_bytes);
+    m_snap_bytes.clear();
+    m_snap_ready = false;
+    m_phase    = phase::playing;
+    return true;
 }
 
 bool client_session::take_set(std::uint32_t step, tick_set& out)

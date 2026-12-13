@@ -1433,7 +1433,12 @@ int main(int argc, char* argv[])
         // --net-cmds C (generator draws per step), --net-probe (join only: send
         // one forged / truncated / overlong-TIME / bad-verb message at step 3),
         // --net-wait S (host: seconds to wait for a client), --net-bind A (host:
-        // listen on one IPv4 interface, e.g. 127.0.0.1). EVERY value is an
+        // listen on one IPv4 interface, e.g. 127.0.0.1). BL-1878: the joiner builds
+        // no world - it takes the host's snapshot; --net-solo-steps N (host: play N
+        // steps alone first, so the client joins late), --net-desync-at STEP (join,
+        // verify-only: diverge once at STEP, so the host's hash check and the resync
+        // are exercised), --net-desync-dir PATH (join: where a desync's two
+        // snapshots are written; default ./desync). EVERY value is an
         // untrusted input, parsed as --draw-seed is: whole token digits, in range
         // before any narrowing, or the launch is refused.
         {
@@ -1511,6 +1516,18 @@ int main(int argc, char* argv[])
                     na.hash_log = argv[++i];
                 else if (a == "--net-probe")
                     na.probe_once = true;
+                else if (a == "--net-solo-steps" && more)
+                {
+                    if (!parse_num(argv[++i], 0, 100000, v)) bad = true;
+                    else na.solo_steps = static_cast<int>(v);
+                }
+                else if (a == "--net-desync-at" && more)
+                {
+                    if (!parse_num(argv[++i], 0, 1000000, v)) bad = true;
+                    else na.desync_at = static_cast<int>(v);
+                }
+                else if (a == "--net-desync-dir" && more)
+                    na.desync_dir = argv[++i];
             }
             // --seed and the rest are shared with other modes; a bad value refuses
             // the launch only when this mode was asked for (a bad --host/--join
@@ -1522,7 +1539,8 @@ int main(int argc, char* argv[])
             {
                 std::fprintf(stderr, "ProjectIo: usage: --host <port> | --join <addr:port>, with "
                                      "[--seed N] [--draw-seed N] [--net-ticks N] [--net-cmds C] "
-                                     "[--hash-log PATH] [--net-probe] [--net-wait S] [--net-bind IPv4]; every number "
+                                     "[--hash-log PATH] [--net-probe] [--net-wait S] [--net-bind IPv4] "
+                                     "[--net-solo-steps N] [--net-desync-at STEP] [--net-desync-dir PATH]; every number "
                                      "a whole decimal in range\n");
                 return 1;
             }
