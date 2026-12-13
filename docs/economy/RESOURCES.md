@@ -447,6 +447,14 @@ consumer in the same band. Every base price comes from the recipe margin anchor
 (`PRODUCTION.md` § The recipe margin anchor); none is picked. Each is an **append** to
 `resource_type`, never an insertion.
 
+**A good is listed only once the player knows it (Ben, 2026-12-13).** A goods list — the market's
+Goods table, the Add a trade form, the lens's good picker — names a good once the player's nation
+can run a recipe that makes it (holding the recipe's mechanic key, where it names one), once the
+ground yields it, or once some market holds it on its shelf, since a good a rival sells is one the
+player can see and buy. Until then an era good stays off every list. A retired slot (construction
+capacity) is never listed. A spectator's god view lists every live good. One function answers it,
+`goods_known_to` (`nation_tech.hpp`).
+
 | Good | Age | Opened by | Made by | Consumed by |
 |---|---|---|---|---|
 | **Computers** | Digitisation, open | — | Computer Works | spacecraft components, the kit goods, data centres; households once the Internet is held |

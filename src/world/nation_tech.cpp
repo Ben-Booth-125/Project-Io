@@ -3,6 +3,7 @@
 #include "campaign_settle.hpp" // k_campaign_settle_ticks (BL-1324: the age quarter)
 #include "components.hpp"
 #include "nation_budget.hpp"
+#include "placement_rules.hpp" // goods_known_to: k_extractable, the goods the ground yields
 #include "recipe_registry.hpp"
 #include "resource_names.hpp"
 #include "space_assets.hpp"    // BL-1612: space_home_body_of (the gate's home body)
@@ -1190,6 +1191,46 @@ bool recipe_offered(const world& w, const recipe_registry& reg, entity_id viewer
         return rc == nullptr || !rc->research_opened;
     }
     return recipe_unlocked(w, reg, viewer, recipe_id);
+}
+
+std::bitset<resource_count> goods_known_to(const world& w, const recipe_registry& reg, entity_id viewer)
+{
+    std::bitset<resource_count> known;
+    const std::size_t retired = static_cast<std::size_t>(resource_type::construction_capacity);
+    if (viewer == null_entity)
+    {
+        known.set();
+        known.reset(retired);
+        return known;
+    }
+    for (const resource_type r : placement_rules::k_extractable)
+        known.set(static_cast<std::size_t>(r));
+    for (const auto& [mid, m] : w.markets)
+    {
+        (void)mid;
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (m.inventory[r] > 0.0f)
+                known.set(r);
+    }
+    const entity_id home = owner_home_nation(w, viewer);
+    for (std::size_t i = 0; i < reg.recipe_count(); ++i)
+    {
+        const recipe* rc = reg.get_recipe(static_cast<std::uint16_t>(i));
+        if (rc == nullptr)
+            continue;
+        bool makes_unknown = false;
+        for (std::size_t r = 0; r < resource_count && !makes_unknown; ++r)
+            makes_unknown = rc->outputs[r] > 0.0f && !known.test(r);
+        if (!makes_unknown || !recipe_offered(w, reg, viewer, static_cast<std::uint16_t>(i)))
+            continue;
+        if (!rc->mechanic.empty() && !nation_has_mechanic(w, home, rc->mechanic))
+            continue;
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (rc->outputs[r] > 0.0f)
+                known.set(r);
+    }
+    known.reset(retired);
+    return known;
 }
 
 bool recipe_unlocked(const world& w, const recipe_registry& reg, entity_id corp,

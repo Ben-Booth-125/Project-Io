@@ -1521,6 +1521,31 @@ void rows_t2(const recipe_registry& reg)
               "T2y the play list is generation's plus exactly the recipes the tree opens");
     }
 
+    // (e3) GK - the goods a list names (Ben, 2026-12-13: hide goods not yet unlocked).
+    {
+        fixture f = make_fixture();
+        const auto idx = [](resource_type r) { return static_cast<std::size_t>(r); };
+        const std::bitset<resource_count> all = goods_known_to(f.w, reg, null_entity);
+        check(!all.test(idx(resource_type::construction_capacity)) && all.count() == resource_count - 1,
+              "GK1 a spectator knows every good but the retired construction-capacity slot");
+        const std::bitset<resource_count> start = goods_known_to(f.w, reg, f.corp);
+        check(start.test(idx(resource_type::iron_ore)) && start.test(idx(resource_type::batteries))
+                  && !start.test(idx(resource_type::intelligence)) && !start.test(idx(resource_type::solar_panels))
+                  && !start.test(idx(resource_type::antimatter))
+                  && !start.test(idx(resource_type::construction_capacity)),
+              "GK2 at the start a nation knows ground goods and lead-acid batteries, not intelligence, solar panels or antimatter");
+        f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-PR-EN-W")));
+        check(goods_known_to(f.w, reg, f.corp).test(idx(resource_type::solar_panels))
+                  && !goods_known_to(f.w, reg, f.corp2).test(idx(resource_type::solar_panels)),
+              "GK3 Wind Power makes solar panels known to its holder, and to no other");
+        const entity_id mid = f.w.create_entity();
+        market_component mk{};
+        mk.inventory[idx(resource_type::intelligence)] = 5.0f;
+        f.w.markets[mid] = mk;
+        check(goods_known_to(f.w, reg, f.corp2).test(idx(resource_type::intelligence)),
+              "GK4 a good some market holds is known to a nation that cannot make it");
+    }
+
     // (f) Rocketry gates launch: the space_dispatch mechanic.
     {
         fixture f = make_fixture();

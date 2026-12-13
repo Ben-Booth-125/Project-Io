@@ -10,6 +10,7 @@
 
 #include <imgui.h>
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -1734,6 +1735,10 @@ struct ui_state
     // active lens reads it. The Resource lens is always single-resource (BL-019),
     // so it carries no highest-value toggle.
     resource_type lens_resource = resource_type::iron_ore; ///< Selected good for the Market price surface and the Scarcity shortfall surface.
+    /// The goods a goods list may name for the seated player (Ben, 2026-12-13: hide goods not yet
+    /// unlocked; `goods_known_to`). Refreshed by the app each frame before the panels draw; all set
+    /// until then, so a panel drawn without it hides nothing.
+    std::bitset<resource_count> goods_known = std::bitset<resource_count>{}.set();
     /// The Resource lens's OWN selection (Ben, 2026-10-04): a toggled SET of
     /// extractable resources, in toggle order, at most k_lens_resource_cap — one per
     /// hex edge, since a tile carrying several splits into that many pie wedges. It
