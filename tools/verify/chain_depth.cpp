@@ -79,6 +79,8 @@
 #include "world/recipe_registry.hpp"
 #include "world/resource_names.hpp" // BL-648: NAME the good in a failure, never an id
 #include "world/economy_system.hpp" // BL-1637: the pad intake declares what it draws
+#include "world/digitisation_tree_data.hpp" // BL-1894: a placeholder's key is carried by no node
+#include "world/early_space_tree_data.hpp"
 #include "world/supply_system.hpp"  // BL-648: the launch draw declares what it burns
 #include "world/world.hpp"
 
@@ -494,6 +496,40 @@ const station_made k_station_made[] = {
     // crystals from silicon bought off the home shelf (space_effects.cpp, module step).
     { resource_type::orbital_crystals, resource_type::silicon, "a station's Microgravity factory" },
 };
+
+/// A PLACEHOLDER good (BL-1894; Ben, 2026-12-12): authored ahead of its age, with a recipe that
+/// names a mechanic key no tree carries, so nothing can make it and it needs no consumer yet.
+/// R1 skips its "wanted" half, and checks the claim that makes the skip honest: every recipe
+/// producing the good names a mechanic key, and no node of either tree carries that key.
+struct placeholder
+{
+    resource_type res;
+    const char*   claim;
+};
+const placeholder k_placeholders[] = {
+    { resource_type::antimatter,
+      "Era 3 (ERAS.md § Era 3 and beyond): the Antimatter Works is locked behind a key no tree yet carries" },
+};
+
+bool is_placeholder(std::size_t r)
+{
+    for (const placeholder& p : k_placeholders)
+        if (static_cast<std::size_t>(p.res) == r)
+            return true;
+    return false;
+}
+
+/// Whether any node of either tree carries a mechanic effect keyed @p key, read or unread.
+bool any_tree_carries(const std::string& key)
+{
+    for (const io::dg::effect& e : io::dg::effects)
+        if (e.kind == io::dg::effect_kind::mechanic && key == e.target)
+            return true;
+    for (const io::es::effect& e : io::es::effects)
+        if (e.kind == io::es::effect_kind::mechanic && key == e.target)
+            return true;
+    return false;
+}
 
 const exemption* exemption_for(std::size_t r)
 {
@@ -980,6 +1016,8 @@ int main()
                 unobtainable.push_back(r);
             if (consumed[r])
                 continue; // a recipe wants it; the exemption machinery is not involved
+            if (is_placeholder(r))
+                continue; // locked ahead of its age (k_placeholders); checked below
             if (exemption_for(r) == nullptr)
                 unwanted.push_back(r);
             else if (!exemption_substantiated(reg, r))
@@ -1017,6 +1055,34 @@ int main()
               "every resource is obtainable - produced by a recipe or extractable from a deposit");
         check(unwanted.empty(),
               "every resource is wanted - consumed by a recipe, or by a named actor on the exemption list");
+
+        // The placeholder claim, checked rather than trusted (BL-1894): each placeholder is made by
+        // at least one recipe, and every recipe making it is locked by a key no node carries.
+        int placeholder_bad = 0;
+        for (const placeholder& p : k_placeholders)
+        {
+            const std::size_t r = static_cast<std::size_t>(p.res);
+            int makers = 0, locked = 0;
+            for (std::size_t i = 0; i < reg.recipe_count(); ++i)
+            {
+                const recipe* rc = reg.get_recipe(static_cast<uint16_t>(i));
+                if (rc == nullptr || rc->outputs[r] <= 0.0f)
+                    continue;
+                ++makers;
+                if (!rc->mechanic.empty() && !any_tree_carries(rc->mechanic))
+                    ++locked;
+                else
+                    std::printf("      PLACEHOLDER UNLOCKED: %s is made by '%s', which names %s\n",
+                                res_name(r).c_str(), rc->name.c_str(),
+                                rc->mechanic.empty() ? "no key" : "a key a node carries");
+            }
+            std::printf("      placeholder: %s (%d recipe%s, %d locked) - %s\n", res_name(r).c_str(), makers,
+                        makers == 1 ? "" : "s", locked, p.claim);
+            if (makers == 0 || locked != makers)
+                ++placeholder_bad;
+        }
+        check(placeholder_bad == 0,
+              "every placeholder good is made only by recipes locked behind a key no tree carries (BL-1894)");
         // BL-648. EXPECTED RED, and expected to STAY red until the demand
         // channels MARKETS.md registers are built: a known-red guard carrying a
         // named list is worth more than a green one that means nothing. It must
@@ -1176,6 +1242,10 @@ int main()
                 {
                     const recipe& rc = reg.recipe_at(building_type::processing_facility, i);
                     if (!era_permits(band, rc.era))
+                        continue;
+                    // BL-1894: a recipe locked behind a key no tree carries (a placeholder's
+                    // works) can never run, so its inputs are not wanted - and it reaches nothing.
+                    if (!rc.mechanic.empty() && !any_tree_carries(rc.mechanic))
                         continue;
                     if (rc.inputs[r]  > 0.0f) wanted    = true;
                     if (rc.outputs[r] > 0.0f) reachable = true;

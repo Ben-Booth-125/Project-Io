@@ -100,6 +100,8 @@ const std::unordered_map<std::string, resource_type>& name_table()
         { "nanomaterials",       resource_type::nanomaterials },
         { "quantum_processors",  resource_type::quantum_processors },
         { "fusion_cells",        resource_type::fusion_cells },
+        // BL-1894 — antimatter, the Era 3 placeholder (Ben, 2026-12-12).
+        { "antimatter",          resource_type::antimatter },
     };
     return table;
 }

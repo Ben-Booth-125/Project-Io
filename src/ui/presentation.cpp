@@ -181,6 +181,7 @@ constexpr resource_presentation resource_table[resource_count] = {
     { "Nanomaterials",      "Nan", IM_COL32( 60,  60,  70, 255) }, // BL-1893
     { "Quantum Processors", "Qpu", IM_COL32(120, 220, 200, 255) }, // BL-1893
     { "Fusion Cells",       "Fus", IM_COL32(240, 150,  60, 255) }, // BL-1893
+    { "Antimatter",         "Atm", IM_COL32(250, 110, 230, 255) }, // BL-1894
 };
 
 // Reserved corporation identity colours. Slot 0 is the player's corporation; the

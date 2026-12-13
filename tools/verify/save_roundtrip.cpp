@@ -1863,7 +1863,7 @@ int main()
         // follows the five at v76 - the five stay five values past 49, airframes one more.
         static_assert(k_resource_count_pre_airframes == k_resource_count_pre_kit_goods + 5
                           && k_resource_count_pre_ship_hulls == k_resource_count_pre_airframes + 1
-                          && k_resource_count_pre_era_goods == k_resource_count_pre_ship_hulls + 1 && k_resource_count_pre_intelligence == k_resource_count_pre_era_goods + 2 && k_resource_count_pre_late_chain == k_resource_count_pre_intelligence + 1 && resource_count == k_resource_count_pre_late_chain + 6,
+                          && k_resource_count_pre_era_goods == k_resource_count_pre_ship_hulls + 1 && k_resource_count_pre_intelligence == k_resource_count_pre_era_goods + 2 && k_resource_count_pre_late_chain == k_resource_count_pre_intelligence + 1 && k_resource_count_pre_antimatter == k_resource_count_pre_late_chain + 6 && resource_count == k_resource_count_pre_antimatter + 1,
                       "PK: the kit goods are five appended values, then airframes (BL-1436), then ship hulls (BL-1527)");
         world k = w;
         entity_id mid = null_entity;
@@ -2325,7 +2325,7 @@ int main()
         // and v88 is read as its strict prefix; every PG size below adds that section.
         // The space merge: today is v93 (every space section after the missiles); v89 is read
         // as its prefix less the space sections.
-        static_assert(world_save_version == k_world_save_version_late_chain /* BL-1893 (v115) the late Early Space chain: orbital crystals, superconductors, helium-3, nanomaterials, quantum processors and fusion cells, no section */ && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 && k_world_save_version_build_queue == 105 // the build queue (Ben, 2026-11-25), after the sub-units
+        static_assert(world_save_version == k_world_save_version_antimatter /* BL-1894 (v116) antimatter, no section */ && k_world_save_version_antimatter == k_world_save_version_late_chain + 1 && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 && k_world_save_version_build_queue == 105 // the build queue (Ben, 2026-11-25), after the sub-units
                           && k_world_save_version_occupier_owns == 104 // BL-1772: the occupier owns taken ground, no section
                           && k_world_save_version_sub_units == 103 // BL-1749: the sub-units and day records
                           && k_world_save_version_land_establishment == 102 // BL-1748: the class-sized units
@@ -2454,7 +2454,7 @@ int main()
     {
         // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
         // monthly tick), so today's stream is v93's layout.
-        static_assert(world_save_version == 115 /* BL-1893: v115 the late Early Space chain: orbital crystals, superconductors, helium-3, nanomaterials, quantum processors and fusion cells, no section; BL-1892: v114 the era goods, intelligence, no section; BL-1891: v113 the era goods, no section; BL-1841: v112 the carve pricing; BL-1840: v111 the migration carry; BL-1828: v110 the space raise queue; BL-1819: v109 the design labels; BL-1798: v108 the prospected provinces; BL-1802: v107 the space books; BL-1801: v106 signal delay retired, no section; v105 the build queue (Ben, 2026-11-25); BL-1772: v104 the occupier owns taken ground, no section; BL-1749: v103 the sub-units; BL-1748: v102 the class-sized units; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
+        static_assert(world_save_version == 116 /* BL-1894: v116 antimatter, no section; BL-1893: v115 the late Early Space chain: orbital crystals, superconductors, helium-3, nanomaterials, quantum processors and fusion cells, no section; BL-1892: v114 the era goods, intelligence, no section; BL-1891: v113 the era goods, no section; BL-1841: v112 the carve pricing; BL-1840: v111 the migration carry; BL-1828: v110 the space raise queue; BL-1819: v109 the design labels; BL-1798: v108 the prospected provinces; BL-1802: v107 the space books; BL-1801: v106 signal delay retired, no section; v105 the build queue (Ben, 2026-11-25); BL-1772: v104 the occupier owns taken ground, no section; BL-1749: v103 the sub-units; BL-1748: v102 the class-sized units; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
                           && k_world_save_version_pre_space_merge == 89,
                       "PH pins v93 as the space merge over main's v89");
         static_assert(world_stream_is_space_line(84) && world_stream_is_space_line(87)
@@ -2636,7 +2636,7 @@ int main()
     // and reads with neither; a malformed record refuses the stream whole.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_late_chain /* BL-1893 (v115) the late Early Space chain: orbital crystals, superconductors, helium-3, nanomaterials, quantum processors and fusion cells, no section */ && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 /* the build queue (v105) */ && k_world_save_version_sub_units == 103
+        static_assert(world_save_version == k_world_save_version_antimatter /* BL-1894 (v116) antimatter, no section */ && k_world_save_version_antimatter == k_world_save_version_late_chain + 1 && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 /* the build queue (v105) */ && k_world_save_version_sub_units == 103
                           && k_world_save_version_pre_sub_units == 102
                           && world_stream_has_sub_units(103) && !world_stream_has_sub_units(102),
                       "PL pins v103 as the sub-units over v102");
@@ -2711,7 +2711,7 @@ int main()
     // malformed section is refused whole.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_late_chain /* BL-1893 (v115) the late Early Space chain: orbital crystals, superconductors, helium-3, nanomaterials, quantum processors and fusion cells, no section */ && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
+        static_assert(world_save_version == k_world_save_version_antimatter /* BL-1894 (v116) antimatter, no section */ && k_world_save_version_antimatter == k_world_save_version_late_chain + 1 && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
                           && k_world_save_version_pre_build_queue == 104
                           && world_stream_has_build_queue(105) && !world_stream_has_build_queue(104),
                       "PQ pins v105 as the build queue over v104");
@@ -3168,6 +3168,40 @@ int main()
             check(from_bytes(o114.str(), w114) && w114.markets.at(mid).base_price[in] == 0.0f
                       && w114.markets.at(mid).base_price[ba] == 11.3f,
                   "PY a v114 stream reads 59 wide: fusion cells zero, intelligence as written");
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // PZ (BL-1894; RESOURCES.md § Era goods) -- v116 appends antimatter, widening every
+    // per-resource array 65 -> 66; no section is added. A v115 stream reads 65 wide, the
+    // new good zero, everything else as written.
+    // -----------------------------------------------------------------------
+    {
+        static_assert(k_world_save_version_antimatter == 116 && k_world_save_version_pre_antimatter == 115
+                          && world_stream_resource_width(115) == k_resource_count_pre_antimatter
+                          && k_resource_count_pre_antimatter == 65,
+                      "PZ pins v116 as antimatter's widening over v115");
+        world k = w;
+        entity_id mid = null_entity;
+        for (const auto& [id, m] : k.markets) { (void)m; if (mid == null_entity || id < mid) mid = id; }
+        check(mid != null_entity, "PZ the world has a market");
+        if (mid != null_entity)
+        {
+            const std::size_t in = static_cast<std::size_t>(resource_type::antimatter);
+            const std::size_t ba = static_cast<std::size_t>(resource_type::fusion_cells);
+            k.markets.at(mid).base_price[in] = 900.0f;
+            k.markets.at(mid).base_price[ba] = 40.0f;
+            const std::string b = to_bytes(k);
+            world back;
+            check(from_bytes(b, back) && back.markets.at(mid).base_price[in] == 900.0f
+                      && back.state_hash(1) == k.state_hash(1) && to_bytes(back) == b,
+                  "PZ antimatter round-trips (bytes and hash equal)");
+            std::ostringstream o115(std::ios::binary);
+            write_world_snapshot_pre_antimatter(k, o115);
+            world w115;
+            check(from_bytes(o115.str(), w115) && w115.markets.at(mid).base_price[in] == 0.0f
+                      && w115.markets.at(mid).base_price[ba] == 40.0f,
+                  "PZ a v115 stream reads 65 wide: antimatter zero, fusion cells as written");
         }
     }
 

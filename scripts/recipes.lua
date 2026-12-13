@@ -1422,6 +1422,22 @@ recipes = {
         qualified_workforce = 0.55,
         research_opened = true, -- Carbon Nanotubes (ES-PR-AP-C)
     },
+
+    -- BL-1894 (Ben, 2026-12-12; RESOURCES.md § Era goods): ANTIMATTER, the Era 3 placeholder.
+    -- The recipe names a mechanic key no tree carries (`nation_has_mechanic` reads an unnamed
+    -- key CLOSED), so no ground may place or run it until Era 3 has a node that does. It is
+    -- not research_opened: no node names it, and the key is the lock. chain_depth exempts its
+    -- good as a placeholder rather than an unwanted one.
+    {
+        name         = "antimatter",
+        display_name = "Antimatter Works",
+        era          = "industrial",
+        group        = "Antimatter Works",
+        inputs       = { fusion_cells = 4.0 },
+        outputs      = { antimatter = 0.05 },
+        qualified_workforce = 0.5,
+        mechanic     = "antimatter_containment",
+    },
 }
 
 print(string.format("[Lua] recipes.lua loaded  recipe_count=%d", #recipes))

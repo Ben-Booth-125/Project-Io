@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*231 entries — 107 open, 124 resolved.*
+*232 entries — 108 open, 124 resolved.*
 
 ---
 
@@ -1233,6 +1233,18 @@ Prices set by building_price_rule.lua, every cut at 0%. Superconductors 19.70, n
 
 - A) Keep
 - B) Price crystals at the factory's own 38.7
+
+> **Recommendation:** A.
+
+### NR-1406 — Antimatter placeholder: locked by its key, priced 2061, two chain_depth reads
+*decision · raised 2026-12-13 · from BL-1894 ANTIMATTER_PLACEHOLDER build, 2026-12-13 (era goods side session)*
+
+The Antimatter Works names `antimatter_containment`; no node of either tree carries it, and `nation_has_mechanic` reads an unnamed key closed, so no ground may place, run or switch to it. It is NOT research_opened: no node names it (nation_tech T2y), and the key is the lock. Price 2061.33 is the building rule run on the locked works: the band-top price at which an Antimatter Works costs 1200. chain_depth gains a placeholder table that checks its own claim (every recipe making the good names a key no node carries), and R1b now skips a recipe so locked, since it can never run; without that, the locked works made fusion cells read as wanted in the opening list.
+
+**Why it matters.** Whether the R1b skip is the right reading, and whether antimatter should carry a price before Era 3 exists.
+
+- A) Keep
+- B) Leave antimatter unpriced until Era 3 (fails recipe_margin R5: every in-band input and output must be priced)
 
 > **Recommendation:** A.
 

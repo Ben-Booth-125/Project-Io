@@ -38,7 +38,7 @@ local family = {
   intelligence = "adv", -- BL-1892: the Data Centre, priced as the Computer Works it draws on
   -- BL-1893: the late Early Space chain; the Helium-3 Plant sieves bulk like a refinery
   helium_3 = "basic", superconductors = "adv", nanomaterials = "adv",
-  quantum_processors = "adv", fusion_cells = "adv",
+  quantum_processors = "adv", fusion_cells = "adv", antimatter = "adv",
 }
 local band = { basic = { 400, 600, 60 }, adv = { 800, 1200, 60 }, heavy = { 1500, 2500, 72 } }
 

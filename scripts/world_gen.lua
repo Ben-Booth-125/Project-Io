@@ -215,6 +215,7 @@ world_gen = {
             nanomaterials          = 13.5333,
             quantum_processors     = 37.5167,
             fusion_cells           = 23.8083,
+            antimatter             = 2061.3307, -- BL-1894: the placeholder; rule-priced so its locked works cost the band top, 1200
         },
 
         -- Nation tradeable-resource concentration gates (BL-096): a nation

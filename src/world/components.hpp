@@ -313,7 +313,14 @@ enum class resource_type : uint8_t
     nanomaterials          = 62, ///< Nanotube Works, from refined fuel on an iron-nickel catalyst.
     quantum_processors     = 63, ///< Quantum Foundry, from orbital crystals + superconductors + computers.
     fusion_cells           = 64, ///< Fusion Cell Works, from helium-3 + superconductors.
-    count                  = 65
+
+    // --- Antimatter (BL-1894; Ben, 2026-12-12) ---
+    //
+    // A placeholder for Era 3 (RESOURCES.md § Era goods): its one recipe names a mechanic key
+    // no tree carries, so nothing makes it. world_save_version bumped 115 -> 116: a v115
+    // stream is read `k_resource_count_pre_antimatter` wide, this zero.
+    antimatter             = 65, ///< Antimatter Works, from fusion cells (placeholder, locked).
+    count                  = 66
 };
 
 static constexpr std::size_t resource_count = static_cast<std::size_t>(resource_type::count);
@@ -339,6 +346,9 @@ static constexpr std::size_t k_resource_count_pre_intelligence = 58;
 
 /// BL-1893: the roster's width before the late Early Space chain was appended (v114 streams).
 static constexpr std::size_t k_resource_count_pre_late_chain = 59;
+
+/// BL-1894: the roster's width before antimatter was appended (v115 streams).
+static constexpr std::size_t k_resource_count_pre_antimatter = 65;
 
 // ===========================================================================
 // BL-762 — where a resource CAME FROM
@@ -464,6 +474,7 @@ constexpr resource_origin resource_origin_of(resource_type r)
         case resource_type::nanomaterials:
         case resource_type::quantum_processors:
         case resource_type::fusion_cells:
+        case resource_type::antimatter:
             return resource_origin::manufactured;
 
         case resource_type::count:

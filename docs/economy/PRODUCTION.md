@@ -1666,7 +1666,7 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 | Nanotube Works | `nanomaterials` | refined fuel + iron-nickel ore ×0.5 (catalyst) → nanomaterials | Carbon Nanotubes |
 | Quantum Foundry | `quantum_processors` | orbital crystals + superconductors ×0.5 + computers ×0.5 → quantum processors | Quantum Computing |
 | Fusion Cell Works | `fusion_cells` | helium-3 ×0.5 + superconductors ×0.5 → fusion cells | Helium-3 Fusion |
-| Antimatter Works | `antimatter` (placeholder) | fusion cells ×4 → antimatter ×0.05 | an Era 3 key no tree carries |
+| Antimatter Works | `antimatter` (placeholder) | fusion cells ×4 → antimatter ×0.05 | `antimatter_containment`, an Era 3 key no tree carries |
 
 **Methods opened on existing buildings.** Each is an upgrade where it draws a deeper input than its base and a variant where it does not (`chain_depth` R8): computers add no depth, since contact-grade computers sit one step above a raw.
 

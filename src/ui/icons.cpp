@@ -1053,6 +1053,17 @@ void item_fusion_cells(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
         dl->AddLine(s[i], s[(i + 1) % 8], outline, item_stroke(r, 0.08f));
 }
 
+void item_antimatter(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // A ring holding a dot at its centre, two short bars outside it: a particle held in a trap.
+    dl->AddCircle(c, r * 0.6f, fill, 0, item_stroke(r, 0.16f));
+    dl->AddCircleFilled(c, r * 0.2f, fill);
+    dl->AddLine(at(c, r, -0.95f, -0.6f), at(c, r, -0.95f, 0.6f), fill, item_stroke(r, 0.14f));
+    dl->AddLine(at(c, r, 0.95f, -0.6f), at(c, r, 0.95f, 0.6f), fill, item_stroke(r, 0.14f));
+    if (r >= k_item_edge_min_r)
+        dl->AddCircle(c, r * 0.2f, outline, 0, 1.0f);
+}
+
 void item_small_arms(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
 {
     // A rifle in profile, muzzle right: long barrel, a body, a stock dropping behind.
@@ -1349,6 +1360,7 @@ void item_shape(ImDrawList* dl, ImVec2 centre, float r, resource_type res, ImU32
         case resource_type::nanomaterials         : item_nanomaterials(dl, c, r, fill); return; // BL-1893
         case resource_type::quantum_processors    : item_quantum_processors(dl, c, r, fill); return; // BL-1893
         case resource_type::fusion_cells          : item_fusion_cells(dl, c, r, fill); return; // BL-1893
+        case resource_type::antimatter            : item_antimatter(dl, c, r, fill); return; // BL-1894
         // RETIRED SLOT: nothing produces it and no market prices it, so no row
         // draws this. The crane is honest if an old save's shelf ever surfaces it.
         case resource_type::construction_capacity: under_construction(dl, c, r, fill); return;
