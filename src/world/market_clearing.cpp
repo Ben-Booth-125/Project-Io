@@ -2000,7 +2000,7 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
         const std::uint8_t side = (buyer == null_entity) ? 0 : 1; // 0: sold TO the market
         const entity_id    corp = (side == 0) ? seller : buyer;
         const bool         mine = corp != null_entity
-                               && is_seated(w, corp);
+                               && holds_seat(w, corp); // BL-1880: a view row, held or not
         exchange_acc& a = exchange_rows[std::make_tuple(market, r, side, mine)];
         a.qty   += qty;
         a.value += qty * price;

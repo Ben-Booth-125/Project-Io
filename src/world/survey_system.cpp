@@ -95,7 +95,7 @@ bool every_province_prospected(const world& w, const body_survey_knowledge& k, e
 /// a body not already `surveyed`: `hidden`, or already mapped from orbit.
 void mirror_player_view(world& w, entity_id nation, entity_id body, const body_survey_knowledge& k)
 {
-    if (nation == null_entity || w.nations.count(nation) == 0 || !is_seated(w, nation)) // BL-1874: any seat
+    if (nation == null_entity || w.nations.count(nation) == 0 || !holds_seat(w, nation)) // BL-1874: any seat; BL-1880: a dropped seat's view keeps filling
         return;
     survey_state& s = w.bodies.at(body).survey;
     const bool orbit_owned = s.phase == survey_phase::hidden

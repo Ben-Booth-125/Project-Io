@@ -354,9 +354,10 @@ bytes encode_tick_set(const tick_set& s)
         w.u32(e.from);
         if (e.what == set_entry::kind::command)
             put_command_record(w, e.cmd);
-        else if (e.what == set_entry::kind::seat)
+        else if (e.what == set_entry::kind::seat || e.what == set_entry::kind::unseat
+                 || e.what == set_entry::kind::reseat)
         {
-            // no payload: the nation seated is `from`
+            // no payload: the nation is `from`
         }
         else
         {
@@ -545,6 +546,10 @@ bool decode_tick_set(const std::uint8_t* p, std::size_t n, tick_set& out)
         }
         else if (kind == static_cast<std::uint8_t>(set_entry::kind::seat))
             e.what = set_entry::kind::seat; // from already read and non-null
+        else if (kind == static_cast<std::uint8_t>(set_entry::kind::unseat))
+            e.what = set_entry::kind::unseat; // BL-1880: from already read and non-null
+        else if (kind == static_cast<std::uint8_t>(set_entry::kind::reseat))
+            e.what = set_entry::kind::reseat; // BL-1880
         else
             return false;
         s.entries.push_back(e);
@@ -661,6 +666,33 @@ void host_session::on_connect(conn_id c)
 
 void host_session::on_disconnect(conn_id c)
 {
+    // BL-1880 (§ A dropped seat): a welcomed seat that did not say BYE has lost
+    // its connection, and the rival layer holds its nation from the next set
+    // closed. A BYE (left) is a human leaving for good: not this grant. A refused
+    // or never-welcomed connection seated nothing. The host's nation never drops.
+    if (const auto it = m_seats.find(c); it != m_seats.end())
+    {
+        const seat& s = it->second;
+        if (s.welcomed && !s.left && s.nation != null_entity && s.nation != m_cfg.host_nation
+            && m_rival_held.count(s.nation) == 0)
+        {
+            const entity_id n = s.nation;
+            m_rival_held.insert(n);
+            // A reseat for this nation that never left the queue is cancelled
+            // instead: the stream never named it, so the nation is still held.
+            const auto r = std::find_if(m_owed_front.begin(), m_owed_front.end(),
+                                        [n](const set_entry& e) { return e.from == n; });
+            if (r != m_owed_front.end())
+                m_owed_front.erase(r);
+            else
+            {
+                set_entry e;
+                e.what = set_entry::kind::unseat;
+                e.from = n;
+                m_owed_back.push_back(e);
+            }
+        }
+    }
     // Gone for good (a conn id is never reused), so the row is erased: the table
     // cannot grow without bound, and its nation returns to the pool.
     m_seats.erase(c);
@@ -683,8 +715,17 @@ refusal host_session::handshake(const hello_msg& h, entity_id& nation_out) const
     if (h.id.save_game_version != m_cfg.id.save_game_version) return refusal::save_game_version;
     // No world identity is compared: the client holds no world until the host's
     // snapshot arrives (BL-1878), so a join is admitted at any step.
+    // BL-1880: a nation the rival layer holds for a dropped human is offered
+    // first, in pool order, so a rejoin takes its nation back. TODO (lobby
+    // identity): nothing yet proves this HELLO is that human.
+    for (const entity_id n : m_cfg.seat_pool)
+        if (n != null_entity && n != m_cfg.host_nation && m_rival_held.count(n) != 0)
+        {
+            nation_out = n;
+            return refusal::none;
+        }
     // The session table: the first pooled nation no live connection holds. A seat
-    // that left gives its nation back (the dropped-seat handover is BL-1878's).
+    // that left gives its nation back.
     for (const entity_id n : m_cfg.seat_pool)
     {
         if (n == null_entity || n == m_cfg.host_nation)
@@ -766,14 +807,36 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
         // at the step being filled, so every instance seats this human at the
         // same step. It is the nation's first entry, so only a full set (512)
         // can refuse it - and then the connection is not welcomed at all.
-        set_entry seat_e;
-        seat_e.what = set_entry::kind::seat;
-        seat_e.from = nation;
-        if (!enqueue(seat_e))
+        if (m_rival_held.count(nation) != 0)
         {
-            s.left = true;
-            out.push_back({c, encode_refuse(refusal::session_full), true});
-            return out;
+            // BL-1880: a rejoin onto a nation the rival layer holds. The human
+            // holds it again from the step its RESEAT closes into (ahead of every
+            // command in that set); an unseat still queued is cancelled instead,
+            // and the stream never names either. Owed, so never refused.
+            m_rival_held.erase(nation);
+            const auto u = std::find_if(m_owed_back.begin(), m_owed_back.end(),
+                                        [nation](const set_entry& e) { return e.from == nation; });
+            if (u != m_owed_back.end())
+                m_owed_back.erase(u);
+            else
+            {
+                set_entry re;
+                re.what = set_entry::kind::reseat;
+                re.from = nation;
+                m_owed_front.push_back(re);
+            }
+        }
+        else
+        {
+            set_entry seat_e;
+            seat_e.what = set_entry::kind::seat;
+            seat_e.from = nation;
+            if (!enqueue(seat_e))
+            {
+                s.left = true;
+                out.push_back({c, encode_refuse(refusal::session_full), true});
+                return out;
+            }
         }
         s.nation   = nation;
         s.welcomed = true;
@@ -1011,8 +1074,24 @@ bool host_session::submit_local_time(const time_command& tc)
 bytes host_session::close_step(std::uint32_t step)
 {
     tick_set s;
-    s.step    = step;
-    s.entries = std::move(m_pending);
+    s.step = step;
+    if (m_owed_front.empty() && m_owed_back.empty())
+        s.entries = std::move(m_pending); // every session with no drop: exactly as before
+    else
+    {
+        // BL-1880: reseats ahead of the queued entries, unseats after them, as
+        // many as the set's cap leaves room for; the rest close into the next.
+        std::size_t room = k_max_set_entries - std::min(k_max_set_entries, m_pending.size());
+        const std::size_t f = std::min(room, m_owed_front.size());
+        room -= f;
+        const std::size_t b = std::min(room, m_owed_back.size());
+        s.entries.reserve(f + m_pending.size() + b);
+        s.entries.insert(s.entries.end(), m_owed_front.begin(), m_owed_front.begin() + static_cast<std::ptrdiff_t>(f));
+        s.entries.insert(s.entries.end(), m_pending.begin(), m_pending.end());
+        s.entries.insert(s.entries.end(), m_owed_back.begin(), m_owed_back.begin() + static_cast<std::ptrdiff_t>(b));
+        m_owed_front.erase(m_owed_front.begin(), m_owed_front.begin() + static_cast<std::ptrdiff_t>(f));
+        m_owed_back.erase(m_owed_back.begin(), m_owed_back.begin() + static_cast<std::ptrdiff_t>(b));
+    }
     m_pending.clear();
     m_pending_by.clear();
     if (step == m_next_close)
@@ -1172,6 +1251,14 @@ bool client_session::take_set(std::uint32_t step, tick_set& out)
 
 // --- the step boundary ------------------------------------------------------------------
 
+std::size_t count_entries(const tick_set& s, set_entry::kind k)
+{
+    std::size_t n = 0;
+    for (const set_entry& e : s.entries)
+        n += e.what == k ? 1u : 0u;
+    return n;
+}
+
 int apply_tick_set(world& w, const recipe_registry& reg, const tick_set& set, session_time& clock,
                    std::vector<corp_command_result>* results)
 {
@@ -1193,6 +1280,16 @@ int apply_tick_set(world& w, const recipe_registry& reg, const tick_set& set, se
             // add_seat refuses (and mutates nothing) on a non-major, an already
             // seated nation or a full set - identically on every instance.
             (void)add_seat(w, e.from);
+        }
+        else if (e.what == set_entry::kind::unseat)
+        {
+            // BL-1880: refuses (and mutates nothing) on a nation that is not an
+            // extra seat or is already held - identically on every instance.
+            (void)hand_seat_to_rival(w, e.from);
+        }
+        else if (e.what == set_entry::kind::reseat)
+        {
+            (void)return_seat_to_human(w, e.from); // BL-1880: refuses on a nation not held
         }
         else
         {

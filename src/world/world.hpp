@@ -334,6 +334,21 @@ struct world
     /// writes a u32 zero, v113). Saved; folded into `state_hash`.
     std::vector<entity_id> extra_seats;
 
+    /// BL-1880 (MULTIPLAYER_PRINCIPLES.md § A dropped seat; AI_OPPONENT.md § 11,
+    /// "A dropped human's nation is run by the rival layer"): the seats whose
+    /// human's connection is lost, HELD BY THE RIVAL LAYER until the human
+    /// rejoins. Ascending ids, each one of `extra_seats` (never `player_entity`:
+    /// the first seat is the host's or single player's, and neither drops).
+    /// Written only by `hand_seat_to_rival` / `return_seat_to_human`
+    /// (spawn_seat.hpp), which the session stream's unseat / reseat entries call
+    /// on a step the host stamps. While a nation is here, `is_seated` answers
+    /// false for it, so every simulation reader treats it as a rival major; the
+    /// raw membership is `holds_seat`. Empty outside a drop, so a world with no
+    /// drop hashes and saves exactly as before (state_hash folds it only when
+    /// non-empty; the save writes a u32 zero, v114). Saved; folded into
+    /// `state_hash`.
+    std::vector<entity_id> rival_held_seats;
+
     /// The system's central star (a body entity of type body_type::star). Drawn
     /// at the Solar canvas centre; its name titles the minimap when the Solar
     /// canvas is shown there.
@@ -1802,10 +1817,24 @@ inline constexpr std::size_t k_max_seats = 6;
 /// replaces: under --spectate the anchor still answers true, and the callers
 /// that must see nobody seated there consult their `spectating` flag first, as
 /// they did before the set existed.
+///
+/// BL-1880: a seat HELD BY THE RIVAL LAYER (`world::rival_held_seats`, its human
+/// dropped) answers false: while held, the nation is a rival major to every
+/// simulation reader - the scorer's actor set, the reflexes, the seat-only
+/// verbs. `holds_seat` is the raw membership a dropped seat keeps.
 bool is_seated(const world& w, entity_id id);
 
+/// BL-1880: raw membership of the seat set, held by the rival layer or not -
+/// for what the seat itself owns while its human is away: the seat count, the
+/// seat's view stores (survey mirror, glimpses, its exchange rows).
+bool holds_seat(const world& w, entity_id id);
+
+/// BL-1880: true iff @p id is in `world::rival_held_seats`.
+bool is_rival_held(const world& w, entity_id id);
+
 /// The seat set in seat order: `player_entity` when not null, then every extra
-/// seat. Empty with nobody seated.
+/// seat. Empty with nobody seated. BL-1880: a seat held by the rival layer is
+/// left out (see `is_seated`).
 std::vector<entity_id> seated_nations(const world& w);
 
 /// GENERATION ONLY (BL-1407): a nation's lowest-id SPECIALIST CHARTER

@@ -27,6 +27,14 @@
 // the host names the first step whose hashes disagree - whether the client's
 // hash arrives before or after the host's own - and owes that client a resync
 // under a new epoch, dropping ACKs from the old one.
+// BL-1880 rows (a dropped seat): the unseat and reseat entries are kind + nation and
+// refuse a null, a trailing byte and an unknown kind; a welcomed seat that disconnects
+// without BYE is stamped UNSEAT into the next set closed (after its own last commands),
+// never into one already closed; a BYE stamps nothing; a rejoin is offered the held
+// nation first and stamped RESEAT (ahead of the set's commands) with no seat entry, and
+// owed its snapshot; a drop and rejoin that never left the queue cancel; apply_tick_set
+// hands the nation over and back on a world, refuses the first seat, a non-seat and a
+// repeat, and a reseat restores the pre-drop hash with the layer's cooldown cleared.
 // Review rows (2026-12-12): a refused connection cannot re-handshake; a nation whose seat left
 // can be seated again; one sender at its per-step cap cannot block another; an
 // out-of-domain command from the host's own seat is refused and nothing queued.
@@ -364,11 +372,12 @@ int main()
                   && back.entries.size() == 1 && back.entries[0].what == set_entry::kind::seat
                   && back.entries[0].from == C,
               "a seat entry is kind + nation (5 bytes) and round-trips");
-        bytes kind3 = enc;
-        kind3[1 + 4 + 2] = 3;
-        tick_set b3;
-        check(!decode_tick_set(kind3.data(), kind3.size(), b3),
-              "an unknown entry kind (3) is refused");
+        // BL-1880: kinds 3 (unseat) and 4 (reseat) are named now; 5 is the first unknown.
+        bytes kind5 = enc;
+        kind5[1 + 4 + 2] = 5;
+        tick_set b5;
+        check(!decode_tick_set(kind5.data(), kind5.size(), b5),
+              "an unknown entry kind (5) is refused");
     }
     check(!hs.clients_caught_up(2) && hs.clients_caught_up(1), "pacing: step 2 waits for the clients' ack of 0");
     // BL-1878 (R10): an ACK carries the client's state_hash after the step. Here
@@ -563,7 +572,7 @@ int main()
         tick_set firm = ts; firm.entries[2].cmd.verb = corp_verb::buy_corporation;
         crows.push_back({"tick set carrying a firm's verb", encode_tick_set(firm)});
         tick_set late; late.step = 0x80000000u; crows.push_back({"tick set step past INT_MAX", encode_tick_set(late)});
-        m = set0; m[7] = 3;                    crows.push_back({"tick set entry kind 3", m});
+        m = set0; m[7] = 5;                    crows.push_back({"tick set entry kind 5 (3, 4: unseat, reseat - BL-1880)", m});
         crows.push_back({"a COMMAND sent to a client", good_cmd});
         crows.push_back({"empty message", bytes{}});
         for (const crow& r : crows)
@@ -763,6 +772,184 @@ int main()
         check(h3.seats().size() == k_max_connections && refused_reply(ov, refusal::session_full)
                   && h3.seats().count(over) == 0,
               "connections past k_max_connections are refused and never stored");
+    }
+
+    // ===== BL-1880: a dropped seat =====
+    std::printf("-- dropped seat (BL-1880)\n");
+    {
+        // The codec.
+        tick_set hs_set;
+        hs_set.step = 12;
+        set_entry un, re;
+        un.what = set_entry::kind::unseat;
+        un.from = B;
+        re.what = set_entry::kind::reseat;
+        re.from = C;
+        hs_set.entries = {un, re};
+        const bytes enc = encode_tick_set(hs_set);
+        tick_set back;
+        check(enc.size() == 1 + 4 + 2 + 5 + 5 && decode_tick_set(enc.data(), enc.size(), back) && back.step == 12
+                  && back.entries.size() == 2 && back.entries[0].what == set_entry::kind::unseat
+                  && back.entries[0].from == B && back.entries[1].what == set_entry::kind::reseat
+                  && back.entries[1].from == C,
+              "unseat and reseat entries are kind + nation (5 bytes each) and round-trip");
+        tick_set sentinel;
+        sentinel.step = 77;
+        bytes padded = enc;
+        padded.push_back(0);
+        bytes null_un = enc;
+        put32(null_un, 1 + 4 + 2 + 1, 0);
+        bytes null_re = enc;
+        put32(null_re, 1 + 4 + 2 + 5 + 1, 0);
+        bytes short_re = enc;
+        short_re.pop_back();
+        check(!decode_tick_set(padded.data(), padded.size(), sentinel)
+                  && !decode_tick_set(null_un.data(), null_un.size(), sentinel)
+                  && !decode_tick_set(null_re.data(), null_re.size(), sentinel)
+                  && !decode_tick_set(short_re.data(), short_re.size(), sentinel)
+                  && sentinel.step == 77 && sentinel.entries.empty(),
+              "a trailing byte, a null unseat or reseat nation, or a short entry is refused whole; nothing written");
+
+        // The host: pool {A, C, B} so the held-first offer is visible.
+        host_config dc = cfg;
+        dc.seat_pool = {A, C, B};
+        host_session h(dc);
+        const bytes hello = encode_hello(dc.id);
+        h.on_connect(1);
+        h.on_connect(3);
+        welcome_msg w1, w3;
+        auto o1 = h.on_message(1, hello.data(), hello.size());
+        auto o3 = h.on_message(3, hello.data(), hello.size());
+        check(o1.size() == 1 && decode_welcome(o1[0].data.data(), o1[0].data.size(), w1) && w1.nation == C
+                  && o3.size() == 1 && decode_welcome(o3[0].data.data(), o3[0].data.size(), w3) && w3.nation == B,
+              "control: connection 1 seated as C, connection 3 as B");
+        const bytes s0 = h.close_step(0);
+        // B sends one command, then its connection is lost with no BYE.
+        corp_command bc = good; // B's set_tax_tier
+        const bytes b_cmd = encode_command(bc);
+        (void)h.on_message(3, b_cmd.data(), b_cmd.size());
+        h.on_disconnect(3);
+        check(h.rival_held().size() == 1 && h.rival_held().count(B) == 1 && h.owed() == 1 && h.pending() == 1,
+              "a welcomed seat lost without BYE: B held by the rival layer, its unseat owed");
+        tick_set t0;
+        check(decode_tick_set(s0.data(), s0.size(), t0) && t0.entries.size() == 2
+                  && count_entries(t0, set_entry::kind::unseat) == 0,
+              "the set already closed carries no unseat");
+        const bytes s1 = h.close_step(1);
+        tick_set t1;
+        check(decode_tick_set(s1.data(), s1.size(), t1) && t1.entries.size() == 2
+                  && t1.entries[0].what == set_entry::kind::command && t1.entries[0].from == B
+                  && t1.entries[1].what == set_entry::kind::unseat && t1.entries[1].from == B
+                  && h.owed() == 0 && h.rival_held().count(B) == 1,
+              "the unseat closes into the NEXT set, after B's own last command");
+        const bytes s2 = h.close_step(2);
+        tick_set t2;
+        check(decode_tick_set(s2.data(), s2.size(), t2) && t2.entries.empty(), "the unseat is stamped once");
+
+        // C leaves for good (BYE): not this grant, nothing stamped.
+        const bytes bye = encode_bye();
+        (void)h.on_message(1, bye.data(), bye.size());
+        h.on_disconnect(1);
+        check(h.rival_held().count(C) == 0 && h.owed() == 0, "a BYE then disconnect stamps no unseat");
+
+        // A rejoin: offered the held B before the free C (C is first in the pool).
+        h.on_connect(2);
+        welcome_msg w2;
+        auto o2 = h.on_message(2, hello.data(), hello.size());
+        check(o2.size() == 1 && decode_welcome(o2[0].data.data(), o2[0].data.size(), w2) && w2.nation == B
+                  && h.rival_held().empty() && h.owed() == 1 && h.pending() == 0,
+              "a HELLO is offered the held nation first: B, a reseat owed and no seat entry queued");
+        const std::vector<conn_id> req = h.snapshot_requests();
+        check(req.size() == 1 && req[0] == 2, "the rejoin is owed the snapshot, as a late joiner is");
+        corp_command am = good;
+        am.corp = am.as_nation = A;
+        check(h.submit_local(am), "control: the host queues a command in the same step");
+        const bytes s3 = h.close_step(3);
+        tick_set t3;
+        check(decode_tick_set(s3.data(), s3.size(), t3) && t3.entries.size() == 2
+                  && t3.entries[0].what == set_entry::kind::reseat && t3.entries[0].from == B
+                  && t3.entries[1].what == set_entry::kind::command && t3.entries[1].from == A
+                  && h.owed() == 0,
+              "the reseat closes AHEAD of the set's commands");
+
+        // A drop and a rejoin that never leave the queue cancel.
+        h.on_disconnect(2);
+        check(h.owed() == 1 && h.rival_held().count(B) == 1, "B drops again: an unseat owed");
+        h.on_connect(4);
+        welcome_msg w4;
+        auto o4 = h.on_message(4, hello.data(), hello.size());
+        check(o4.size() == 1 && decode_welcome(o4[0].data.data(), o4[0].data.size(), w4) && w4.nation == B
+                  && h.owed() == 0 && h.rival_held().empty() && h.pending() == 0,
+              "a rejoin before the unseat closed cancels it: nothing owed, nothing queued");
+        tick_set t4;
+        const bytes s4 = h.close_step(4);
+        check(decode_tick_set(s4.data(), s4.size(), t4) && t4.entries.empty(),
+              "the cancelled pair never reaches the stream");
+        h.on_disconnect(4);
+        (void)h.close_step(5); // the unseat closes
+        h.on_connect(5);
+        (void)h.on_message(5, hello.data(), hello.size()); // a reseat owed
+        h.on_disconnect(5);                                // dropped before it closed
+        check(h.owed() == 0 && h.rival_held().count(B) == 1,
+              "a drop before a queued reseat closed cancels the reseat: still held, nothing owed");
+
+        // A refused connection disconnecting stamps nothing.
+        host_session hr(dc);
+        hr.on_connect(9);
+        const bytes bad_hello = encode_hello({dc.id.build_id ^ 1u, dc.id.world_save_version, dc.id.save_game_version});
+        (void)hr.on_message(9, bad_hello.data(), bad_hello.size());
+        hr.on_disconnect(9);
+        check(hr.owed() == 0 && hr.rival_held().empty(), "a refused connection's disconnect stamps nothing");
+
+        // The world side, through apply_tick_set.
+        world wd;
+        const entity_id dA = wd.create_entity();
+        const entity_id dB = wd.create_entity();
+        const entity_id dC = wd.create_entity();
+        wd.nations[dA].name = "Aster";
+        wd.nations[dB].name = "Brann";
+        wd.nations[dC].name = "Cyrel";
+        wd.player_entity = dA;
+        wd.extra_seats   = {dB}; // a second seat, as add_seat would leave it
+        const entity_id bb = wd.create_entity(); // one of B's buildings
+        wd.buildings[bb];
+        wd.nations[dB].state_assets.push_back(bb);
+        const std::uint64_t hd0 = wd.state_hash(0);
+        recipe_registry reg;
+        session_time clock;
+        const auto one = [](std::uint32_t step, set_entry::kind k, entity_id n) {
+            tick_set t;
+            t.step = step;
+            set_entry e;
+            e.what = k;
+            e.from = n;
+            t.entries.push_back(e);
+            return t;
+        };
+        check(is_seated(wd, dB) && !is_rival_held(wd, dB), "control: B is seated, not held");
+        (void)apply_tick_set(wd, reg, one(1, set_entry::kind::unseat, dB), clock);
+        const std::uint64_t hd1 = wd.state_hash(0);
+        check(is_rival_held(wd, dB) && !is_seated(wd, dB) && holds_seat(wd, dB) && seated_nations(wd).size() == 1
+                  && hd1 != hd0,
+              "an unseat entry: B held by the rival layer, not seated to the simulation, hashed apart");
+        (void)apply_tick_set(wd, reg, one(2, set_entry::kind::unseat, dB), clock);
+        (void)apply_tick_set(wd, reg, one(2, set_entry::kind::unseat, dA), clock);
+        (void)apply_tick_set(wd, reg, one(2, set_entry::kind::unseat, dC), clock);
+        check(wd.state_hash(0) == hd1 && wd.rival_held_seats.size() == 1 && is_seated(wd, dA),
+              "an unseat of a held nation, of the first seat, or of a nation with no seat changes nothing");
+        // The layer touched B's building while it held the nation.
+        wd.buildings[bb].ai_cooldown = 3;
+        wd.buildings[bb].loss_streak = 2;
+        (void)apply_tick_set(wd, reg, one(3, set_entry::kind::reseat, dB), clock);
+        check(!is_rival_held(wd, dB) && is_seated(wd, dB) && wd.buildings[bb].ai_cooldown == 0
+                  && wd.buildings[bb].loss_streak == 0 && wd.state_hash(0) != hd1,
+              "a reseat entry: B seated again, the layer's cooldown and loss streak cleared");
+        check(wd.state_hash(0) == hd0, "the reseat restores the pre-drop hash (nothing the layer queued carries)");
+        const std::uint64_t hd3 = wd.state_hash(0);
+        (void)apply_tick_set(wd, reg, one(4, set_entry::kind::reseat, dB), clock);
+        (void)apply_tick_set(wd, reg, one(4, set_entry::kind::reseat, dC), clock);
+        check(wd.state_hash(0) == hd3 && wd.rival_held_seats.empty(),
+              "a reseat of a nation not held changes nothing");
     }
 
     std::printf("\nnet_wire_harness: %d passed, %d failed -> %s\n", g_pass, g_fail, g_fail == 0 ? "PASS" : "FAIL");

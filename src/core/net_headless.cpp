@@ -385,6 +385,21 @@ struct stepper
             ++double_time_steps;
         const int applied = apply_tick_set(bw.w, bw.reg, set, time);
         applied_sum += applied;
+        // BL-1880: a handover is applied inside apply_tick_set, on host and client
+        // alike; the runner only says so.
+        for (const set_entry& e : set.entries)
+            if (e.what == set_entry::kind::unseat || e.what == set_entry::kind::reseat)
+            {
+                const bool to_rival = e.what == set_entry::kind::unseat;
+                std::printf("[net] step %u: nation %u %s (held by the rival layer: %s)\n", set.step,
+                            static_cast<unsigned>(e.from),
+                            to_rival ? "handed to the rival layer" : "held by its human again",
+                            is_rival_held(bw.w, e.from) ? "yes" : "no");
+                std::fflush(stdout);
+                if (log)
+                    std::fprintf(log, "handover at step %u: %s %u held %d\n", set.step, to_rival ? "unseat" : "reseat",
+                                 static_cast<unsigned>(e.from), is_rival_held(bw.w, e.from) ? 1 : 0);
+            }
         if (time.effective() > 0)
         {
             // Release the stall by exactly one economy tick, then take it.
@@ -624,10 +639,12 @@ int run_host(const headless_args& a)
         if (step == static_cast<std::uint32_t>(a.solo_steps) && !wait_for_client())
             return 2;
         pump(0);
-        // A dropped seat is not yet handed to the rival layer (BL-1880), so the
-        // proof ends when its only client is gone. A left row is erased on
-        // disconnect, so the host remembers that it had one.
-        if (had_client && hs.all_clients_left())
+        // BL-1880 (§ A dropped seat): the session does not pause for a drop - a
+        // dropped seat's nation is handed to the rival layer and play goes on.
+        // The proof ends only when every client has LEFT (said BYE) and none is
+        // held for. A left row is erased on disconnect, so the host remembers
+        // that it had one.
+        if (had_client && hs.all_clients_left() && hs.rival_held().empty())
         {
             std::fprintf(stderr, "[net] host: the client left at step %u\n", step);
             return 3;
