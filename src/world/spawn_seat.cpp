@@ -333,6 +333,15 @@ bool hand_seat_to_rival(world& w, entity_id nation)
     // up on their own cadence, exactly as they take up any rival major.
     w.rival_held_seats.insert(
         std::upper_bound(w.rival_held_seats.begin(), w.rival_held_seats.end(), nation), nation);
+    // NR-1412: keep the human's research queue as it stands, so the rejoin can
+    // tell the layer's entries from theirs.
+    world::held_research kept;
+    if (const auto t = w.nation_tech.find(nation); t != w.nation_tech.end())
+    {
+        kept.queue = t->second.queue;
+        kept.es_queue = t->second.es_queue;
+    }
+    w.rival_held_research[nation] = std::move(kept);
     return true;
 }
 
@@ -343,6 +352,27 @@ bool return_seat_to_human(world& w, entity_id nation)
     if (nation == null_entity || it == w.rival_held_seats.end() || *it != nation)
         return false;
     w.rival_held_seats.erase(it);
+    // NR-1412 (Ben, 2026-12-14: "Clear research too"): the research the layer
+    // queued is dropped. Every entry not in the queue the human left at the
+    // handover is the layer's; the human's own keep their current order. The
+    // pool stays (RESEARCH.md: the pool is the head's progress), as on any
+    // unqueue. A node the layer already researched stays researched.
+    if (const auto kept = w.rival_held_research.find(nation); kept != w.rival_held_research.end())
+    {
+        if (const auto t = w.nation_tech.find(nation); t != w.nation_tech.end())
+        {
+            const auto keep_only = [](std::vector<std::uint16_t>& q, const std::vector<std::uint16_t>& own)
+            {
+                q.erase(std::remove_if(q.begin(), q.end(),
+                                       [&own](std::uint16_t n)
+                                       { return std::find(own.begin(), own.end(), n) == own.end(); }),
+                        q.end());
+            };
+            keep_only(t->second.queue, kept->second.queue);
+            keep_only(t->second.es_queue, kept->second.es_queue);
+        }
+        w.rival_held_research.erase(kept);
+    }
     // NOTHING THE LAYER QUEUED CARRIES AS A PLAN (the grant's terms). The layer
     // is never a planner, so it keeps no queue of intended acts; what it does
     // keep is its per-building memory, which a human's buildings never carry:
@@ -367,6 +397,7 @@ void release_extra_seats(world& w)
 {
     w.extra_seats.clear();
     w.rival_held_seats.clear();
+    w.rival_held_research.clear(); // NR-1412
     w.seat_views.clear();
 }
 

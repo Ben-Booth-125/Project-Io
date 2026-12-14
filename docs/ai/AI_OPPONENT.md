@@ -2728,6 +2728,8 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   rival grant above and no other. The takeover begins and ends on a tick the host stamps into the
   command stream, so every client flips on the same tick. When the human rejoins, the human holds
   the nation again from the next stamped tick, and nothing the layer queued is carried as a plan.
+  The research the layer queued is dropped on rejoin; the queue the human left at the drop stays,
+  in order (Ben, 2026-12-14: "Clear research too").
   **Not admitted:** acting on a nation whose human is connected; a single-player session, where
   there is no drop; a human who leaves for good is a separate question, not this grant; a
   sequence of actions planned ahead. Pure, seeded, deterministic, replayable, legal verbs only,

@@ -139,6 +139,11 @@ drop and the rejoin into the command stream as ticks, so every client hands the 
 back on the same tick. The session does not pause for a drop. A rejoining client takes the
 snapshot, as a late joiner does.
 
+**On rejoin, the research the layer queued is cleared (Ben, 2026-12-14).** The research queue the
+human left at the drop is kept with the held seat. When the human returns, every entry the layer
+added is dropped and the human's own stay in their order. Progress on the head stays, as on any
+unqueue. A node the layer already researched stays researched: it is an act, not a plan.
+
 ### Desync — caught and healed
 
 **Clients exchange `world::state_hash` at every economy tick** (§ The deterministic state hash).

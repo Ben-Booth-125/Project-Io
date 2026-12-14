@@ -381,6 +381,19 @@ struct world
     /// `state_hash`.
     std::vector<entity_id> rival_held_seats;
 
+    /// NR-1412 (Ben, 2026-12-14: "Clear research too"): for each seat in
+    /// `rival_held_seats`, the research queue its human left at the handover
+    /// (both halves, `nation_tech_state::queue` and `es_queue`). On rejoin
+    /// (`return_seat_to_human`) every queued entry not in it is the layer's and
+    /// is dropped. Keyed exactly as `rival_held_seats`; empty outside a drop.
+    /// Saved (v116); folded into `state_hash` when non-empty.
+    struct held_research
+    {
+        std::vector<std::uint16_t> queue;
+        std::vector<std::uint16_t> es_queue;
+    };
+    std::map<entity_id, held_research> rival_held_research;
+
     /// The system's central star (a body entity of type body_type::star). Drawn
     /// at the Solar canvas centre; its name titles the minimap when the Solar
     /// canvas is shown there.

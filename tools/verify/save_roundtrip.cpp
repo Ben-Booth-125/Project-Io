@@ -38,6 +38,7 @@
 #include "world/nation_tech.hpp"     // BL-1273: P5, the nation tech state
 #include "world/nation_budget.hpp"
 #include "world/space_units.hpp"     // BL-1819: PT, the space design labels
+#include "world/spawn_seat.hpp"      // NR-1412: PZ, hand_seat_to_rival / return_seat_to_human
 #include "world/survey_system.hpp"   // BL-1882: PX, survey_region_count
 #include "world/unit_roster.hpp"   // BL-1748: PK, row_establishment
 #include "world/world.hpp"
@@ -2326,7 +2327,7 @@ int main()
         // and v88 is read as its strict prefix; every PG size below adds that section.
         // The space merge: today is v93 (every space section after the missiles); v89 is read
         // as its prefix less the space sections.
-        static_assert(world_save_version == k_world_save_version_rival_held /* BL-1880 (v115) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v114) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 && k_world_save_version_build_queue == 105 // the build queue (Ben, 2026-11-25), after the sub-units
+        static_assert(world_save_version == k_world_save_version_held_research /* NR-1412 (v116) the held seats' research queues */ && k_world_save_version_held_research == k_world_save_version_rival_held + 1 /* BL-1880 (v115) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v114) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 && k_world_save_version_build_queue == 105 // the build queue (Ben, 2026-11-25), after the sub-units
                           && k_world_save_version_occupier_owns == 104 // BL-1772: the occupier owns taken ground, no section
                           && k_world_save_version_sub_units == 103 // BL-1749: the sub-units and day records
                           && k_world_save_version_land_establishment == 102 // BL-1748: the class-sized units
@@ -2453,7 +2454,7 @@ int main()
     {
         // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
         // monthly tick), so today's stream is v93's layout.
-        static_assert(world_save_version == 115 /* BL-1880: v115 the seats held by the rival layer; BL-1882: v114 the seat views, no section; BL-1874: v113 the seat set; BL-1841: v112 the carve pricing; BL-1840: v111 the migration carry; BL-1828: v110 the space raise queue; BL-1819: v109 the design labels; BL-1798: v108 the prospected provinces; BL-1802: v107 the space books; BL-1801: v106 signal delay retired, no section; v105 the build queue (Ben, 2026-11-25); BL-1772: v104 the occupier owns taken ground, no section; BL-1749: v103 the sub-units; BL-1748: v102 the class-sized units; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
+        static_assert(world_save_version == 116 /* NR-1412: v116 the held seats' research queues; BL-1880: v115 the seats held by the rival layer; BL-1882: v114 the seat views, no section; BL-1874: v113 the seat set; BL-1841: v112 the carve pricing; BL-1840: v111 the migration carry; BL-1828: v110 the space raise queue; BL-1819: v109 the design labels; BL-1798: v108 the prospected provinces; BL-1802: v107 the space books; BL-1801: v106 signal delay retired, no section; v105 the build queue (Ben, 2026-11-25); BL-1772: v104 the occupier owns taken ground, no section; BL-1749: v103 the sub-units; BL-1748: v102 the class-sized units; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
                           && k_world_save_version_pre_space_merge == 89,
                       "PH pins v93 as the space merge over main's v89");
         static_assert(world_stream_is_space_line(84) && world_stream_is_space_line(87)
@@ -2635,7 +2636,7 @@ int main()
     // and reads with neither; a malformed record refuses the stream whole.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_rival_held /* BL-1880 (v115) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v114) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 /* the build queue (v105) */ && k_world_save_version_sub_units == 103
+        static_assert(world_save_version == k_world_save_version_held_research /* NR-1412 (v116) the held seats' research queues */ && k_world_save_version_held_research == k_world_save_version_rival_held + 1 /* BL-1880 (v115) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v114) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 /* the build queue (v105) */ && k_world_save_version_sub_units == 103
                           && k_world_save_version_pre_sub_units == 102
                           && world_stream_has_sub_units(103) && !world_stream_has_sub_units(102),
                       "PL pins v103 as the sub-units over v102");
@@ -2710,7 +2711,7 @@ int main()
     // malformed section is refused whole.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_rival_held /* BL-1880 (v115) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v114) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
+        static_assert(world_save_version == k_world_save_version_held_research /* NR-1412 (v116) the held seats' research queues */ && k_world_save_version_held_research == k_world_save_version_rival_held + 1 /* BL-1880 (v115) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v114) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
                           && k_world_save_version_pre_build_queue == 104
                           && world_stream_has_build_queue(105) && !world_stream_has_build_queue(104),
                       "PQ pins v105 as the build queue over v104");
@@ -3217,19 +3218,21 @@ int main()
             check(held.state_hash(1) != h_seated, "PY the held set is folded into the state hash");
             world released = held;
             released.rival_held_seats.clear();
-            check(released.state_hash(1) == h_seated && to_bytes(released).size() + 8 == b.size(),
+            check(released.state_hash(1) == h_seated
+                      && to_bytes(released).size() + 8 + world_save_held_research_section_bytes(held) == b.size(),
                   "PY an emptied held set hashes and sizes as a world with no drop");
             check(!is_seated(held, others[0]) && holds_seat(held, others[0]) && is_seated(two, others[0])
                       && seated_nations(held).size() == 1 && seated_nations(two).size() == 3,
                   "PY a held seat is not seated to the simulation, and still holds its seat");
             std::ostringstream o113(std::ios::binary);
             write_world_snapshot_pre_rival_held(held, o113);
+            const std::size_t v116_bytes = world_save_held_research_section_bytes(held); // NR-1412
             world w113;
             const bool ok113 = from_bytes(o113.str(), w113);
             check(ok113 && w113.rival_held_seats.empty() && w113.extra_seats == held.extra_seats
-                      && o113.str().size() + world_save_rival_held_section_bytes(held) == b.size(),
+                      && o113.str().size() + world_save_rival_held_section_bytes(held) + v116_bytes == b.size(),
                   "PY a v114 stream (the strict prefix) reads as no seat held");
-            const std::size_t at = b.size() - world_save_rival_held_section_bytes(held);
+            const std::size_t at = b.size() - world_save_rival_held_section_bytes(held) - v116_bytes;
             const auto refused_u32 = [&](std::size_t off, uint32_t v) {
                 std::string bad = b;
                 std::memcpy(&bad[at + off], &v, 4);
@@ -3240,6 +3243,88 @@ int main()
                       && refused_u32(4, static_cast<uint32_t>(held.player_entity))
                       && (others.size() < 3 || refused_u32(8, static_cast<uint32_t>(others[2]))),
                   "PY a count past the extra seats, a null, a repeat, the first seat or a non-seat is REFUSED whole");
+        }
+    }
+
+    // PZ (NR-1412, Ben 2026-12-14: "Clear research too") -- v116 appends, per held seat, the
+    // research queue its human left at the handover. A handover keeps the queue; the rejoin
+    // drops every entry the layer added and keeps the human's in order; the kept queues
+    // round-trip and hash; v115 is the strict prefix and reads as empty kept queues; an
+    // index past its tree or a count past the tree is refused whole.
+    // -----------------------------------------------------------------------
+    {
+        static_assert(k_world_save_version_held_research == 116 && k_world_save_version_pre_held_research == 115
+                          && world_stream_has_held_research(116) && !world_stream_has_held_research(115),
+                      "PZ pins v116 as the held seats' research queues over v115");
+        world k = w;
+        std::vector<entity_id> others;
+        for (const auto& [nid, nc] : k.nations)
+        {
+            (void)nc;
+            if (nid != k.player_entity && is_major_nation(k, nid)) others.push_back(nid);
+        }
+        std::sort(others.begin(), others.end());
+        check(world_save_held_research_section_bytes(k) == 0, "PZ a world with no drop writes no v116 bytes");
+        if (!others.empty())
+        {
+            const entity_id seat = others[0];
+            k.extra_seats = {seat};
+            k.nation_tech[seat].queue = {5, 9};
+            k.nation_tech[seat].es_queue = {2};
+            const bool handed = hand_seat_to_rival(k, seat);
+            const auto kept = k.rival_held_research.find(seat);
+            check(handed && kept != k.rival_held_research.end()
+                      && kept->second.queue == std::vector<uint16_t>{5, 9}
+                      && kept->second.es_queue == std::vector<uint16_t>{2},
+                  "PZ the handover keeps the human's queue, both halves");
+            // The layer's work while held: the human's head researched and gone, three of
+            // its own queued (one a prerequisite placed ahead of the human's 9), a tail entry.
+            k.nation_tech[seat].queue = {7, 9, 11, 12};
+            k.nation_tech[seat].es_queue = {2, 4};
+            k.nation_tech[seat].pool_milli = 1234;
+            const std::string b = to_bytes(k);
+            world back;
+            const bool ok = from_bytes(b, back);
+            check(ok && back.rival_held_research.size() == 1
+                      && back.rival_held_research.at(seat).queue == kept->second.queue
+                      && back.rival_held_research.at(seat).es_queue == kept->second.es_queue
+                      && back.state_hash(1) == k.state_hash(1) && to_bytes(back) == b
+                      && world_save_held_research_section_bytes(k) == 8 + 2 * 3,
+                  "PZ the kept queue round-trips (bytes and hash equal)");
+            world unkept = k;
+            unkept.rival_held_research.at(seat) = {};
+            check(unkept.state_hash(1) != k.state_hash(1), "PZ the kept queue is folded into the state hash");
+            std::ostringstream o115(std::ios::binary);
+            write_world_snapshot_pre_held_research(k, o115);
+            world w115;
+            const bool ok115 = from_bytes(o115.str(), w115);
+            check(ok115 && w115.rival_held_seats == k.rival_held_seats && w115.rival_held_research.size() == 1
+                      && w115.rival_held_research.at(seat).queue.empty()
+                      && o115.str().size() + world_save_held_research_section_bytes(k) == b.size()
+                      && w115.state_hash(1) == unkept.state_hash(1),
+                  "PZ a v115 stream (the strict prefix) reads as an empty kept queue");
+            const std::size_t at = b.size() - world_save_held_research_section_bytes(k);
+            const auto refused = [&](std::size_t off, const void* v, std::size_t n) {
+                std::string bad = b;
+                std::memcpy(&bad[at + off], v, n);
+                world sentinel;
+                return !from_bytes(bad, sentinel) && sentinel.tiles.empty();
+            };
+            const uint32_t big = static_cast<uint32_t>(io::dg::node_count) + 1;
+            const uint16_t past = static_cast<uint16_t>(io::dg::node_count);
+            const uint16_t es_past = static_cast<uint16_t>(io::es::node_count);
+            check(refused(0, &big, 4) && refused(4, &past, 2) && refused(4 + 2 * 2 + 4, &es_past, 2),
+                  "PZ a count past the tree or an index past it is REFUSED whole");
+            const bool back_home = return_seat_to_human(k, seat);
+            check(back_home && k.nation_tech[seat].queue == std::vector<uint16_t>{9}
+                      && k.nation_tech[seat].es_queue == std::vector<uint16_t>{2}
+                      && k.nation_tech[seat].pool_milli == 1234 && k.rival_held_research.empty(),
+                  "PZ the rejoin drops what the layer queued, keeps the human's in order and the pool");
+            world r = k;
+            hand_seat_to_rival(r, seat);
+            release_extra_seats(r);
+            check(r.rival_held_research.empty() && r.rival_held_seats.empty(),
+                  "PZ releasing the seats lets go the kept queues");
         }
     }
 

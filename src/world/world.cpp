@@ -97,6 +97,21 @@ uint64_t world::state_hash(int tick) const
         for (const entity_id s : rival_held_seats)
             fnv1a_u32(h, s);
     }
+    // NR-1412: the human queues kept for the held seats, sparse as above. An
+    // empty kept queue folds nothing, so a missing entry and an empty one (a v115
+    // stream's held seat) hash alike - as the save writes them alike.
+    for (const auto& [nation, q] : rival_held_research) // std::map: ordered
+        if (!q.queue.empty() || !q.es_queue.empty())
+        {
+            fnv1a_u32(h, 0x41E1Eu);
+            fnv1a_u32(h, nation);
+            fnv1a_u32(h, static_cast<uint32_t>(q.queue.size()));
+            for (const std::uint16_t n : q.queue)
+                fnv1a_u32(h, n);
+            fnv1a_u32(h, static_cast<uint32_t>(q.es_queue.size()));
+            for (const std::uint16_t n : q.es_queue)
+                fnv1a_u32(h, n);
+        }
     // Construction days (Ben, 2026-10-24): the one cursor, sparse (0 at every
     // quarter's close, which is where every step-driven hash is taken).
     if (construction_quarter_day != 0)

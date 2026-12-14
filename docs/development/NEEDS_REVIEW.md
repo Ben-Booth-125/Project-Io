@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*231 entries — 104 open, 127 resolved.*
+*231 entries — 102 open, 129 resolved.*
 
 ---
 
@@ -1168,31 +1168,6 @@ Three readings taken by BL-1880: (1) a joiner is offered a rival-held nation fir
 > **Recommendation:** (1) give each seat a rejoin token in the snapshot so the held nation goes back only to its holder; (2) widen the grant to cover a leave and a desync drop, which is your call.
 
 *Files: `src/core/net_session.cpp`, `src/world/spawn_seat.cpp`*
-
-### NR-1411 — Re-pin player_seed_sweep D_land / D_settle / D_seat for the multiplayer save bumps
-*question · raised 2026-12-14 · from Sprint 80, BL-1882 + BL-1880, 2026-12-14*
-
-Both lanes bumped the save format (per-seat views, held seats). The three snapshot-byte digests fail 16/16 as a result; D_search passes. Each lane rebuilt the digest's snapshot in the old shape and got 16/16 PASS against the current pins, so play is unchanged and only the bytes moved.
-
-**Why it matters.** A digest that hashes the snapshot bytes moves on every format bump, as the sprint 79 re-pin did.
-
-> **Recommendation:** Re-pin once, after both merges, as a format-only re-pin.
-
-*Files: `tools/verify/world_digest.hpp`*
-
-### NR-1412 — Does the research the AI queued for a dropped seat carry to the human on rejoin?
-*question · raised 2026-12-14 · from Sprint 80, BL-1880 cold review, 2026-12-14*
-
-While a human is dropped, the research AI fills the nation's empty research queue, and enqueue_node can add a node plus its prerequisites. On rejoin those nodes stay at the head of the human's queue. The grant says nothing the layer queued carries as a plan.
-
-**Why it matters.** A multi-node research chain the human did not choose spends their research after they return.
-
-- A) On rejoin, clear the research the layer queued while it held the nation (needs one per-nation marker of where its queue began).
-- B) Keep it: a queued node is an act the layer already took, like a raise order.
-
-> **Recommendation:** A: clear it. The layer only queues into an empty queue, so everything after its first pick is its own.
-
-*Files: `src/world/spawn_seat.cpp`, `src/world/nation_ai.cpp`*
 
 ---
 
@@ -2852,4 +2827,33 @@ Speed tiers I-V and pause become session commands so every client changes on the
 > **RESOLVED.** Ben: "all players can control time and send pauses." Written into MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep: any player may set speed, pause or resume; same-tick time commands apply in host order.
 
 *Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1411 — Re-pin player_seed_sweep D_land / D_settle / D_seat for the multiplayer save bumps
+*question · raised 2026-12-14 · from Sprint 80, BL-1882 + BL-1880, 2026-12-14*
+
+Both lanes bumped the save format (per-seat views, held seats). The three snapshot-byte digests fail 16/16 as a result; D_search passes. Each lane rebuilt the digest's snapshot in the old shape and got 16/16 PASS against the current pins, so play is unchanged and only the bytes moved.
+
+**Why it matters.** A digest that hashes the snapshot bytes moves on every format bump, as the sprint 79 re-pin did.
+
+> **Recommendation:** Re-pin once, after both merges, as a format-only re-pin.
+
+> **RESOLVED.** Ben, 2026-12-14: "Yes, re-pin". Re-pinned once, format only, after the v116 bump (NR-1412) in player_seed_sweep.cpp.
+
+*Files: `tools/verify/world_digest.hpp`*
+
+### NR-1412 — Does the research the AI queued for a dropped seat carry to the human on rejoin?
+*question · raised 2026-12-14 · from Sprint 80, BL-1880 cold review, 2026-12-14*
+
+While a human is dropped, the research AI fills the nation's empty research queue, and enqueue_node can add a node plus its prerequisites. On rejoin those nodes stay at the head of the human's queue. The grant says nothing the layer queued carries as a plan.
+
+**Why it matters.** A multi-node research chain the human did not choose spends their research after they return.
+
+- A) On rejoin, clear the research the layer queued while it held the nation (needs one per-nation marker of where its queue began).
+- B) Keep it: a queued node is an act the layer already took, like a raise order.
+
+> **Recommendation:** A: clear it. The layer only queues into an empty queue, so everything after its first pick is its own.
+
+> **RESOLVED.** Ben, 2026-12-14: "Clear research too" (A). The handover keeps the human's research queue with the held seat (world::rival_held_research, save v116); the rejoin drops every entry the layer added and keeps the human's in order; the pool stays. Written into MULTIPLAYER_PRINCIPLES.md § A dropped seat and AI_OPPONENT.md § 11.
+
+*Files: `src/world/spawn_seat.cpp`, `src/world/nation_ai.cpp`*
 

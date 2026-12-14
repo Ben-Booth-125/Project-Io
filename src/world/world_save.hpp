@@ -1039,7 +1039,22 @@ inline constexpr uint32_t k_world_save_version_pre_seat_views = k_world_save_ver
 /// the stream's `extra_seats`, strictly ascending (so no id twice). Refused whole otherwise.
 /// v114 is a STRICT PREFIX of v115 and is read too (`k_world_save_version_pre_rival_held`),
 /// as a world where no seat is held (v113 and older as well).
-inline constexpr uint32_t world_save_version = 115;
+///
+/// **116 (NR-1412; MULTIPLAYER_PRINCIPLES.md § A dropped seat) - THE RESEARCH QUEUES KEPT FOR
+/// THE HELD SEATS.** Appended last, after v115's section: for each seat in `rival_held_seats`,
+/// in that order, the queue its human left at the handover (`world::rival_held_research`):
+/// a u32 count then that many u16 Digitisation node indices, then a u32 count then that many
+/// u16 Early Space node indices. Nothing outside a drop (zero bytes). Untrusted: each count at
+/// most its tree's `node_count`, each index below it. Refused whole otherwise. v115 is a
+/// STRICT PREFIX of v116 and is read too (`k_world_save_version_pre_held_research`): each
+/// held seat then keeps an empty queue, so its rejoin drops everything the layer queued.
+inline constexpr uint32_t world_save_version = 116;
+
+/// NR-1412: the first version carrying the held seats' research queues (see above).
+inline constexpr uint32_t k_world_save_version_held_research = 116;
+
+/// NR-1412: v115, a strict prefix of v116.
+inline constexpr uint32_t k_world_save_version_pre_held_research = k_world_save_version_held_research - 1;
 
 /// BL-1880: the first version carrying the rival-held seats section (see above).
 inline constexpr uint32_t k_world_save_version_rival_held = 115;
@@ -1534,6 +1549,8 @@ inline constexpr bool world_stream_has_seats(uint32_t v) { return v >= k_world_s
 inline constexpr bool world_stream_has_seat_views(uint32_t v) { return v >= k_world_save_version_seat_views && !world_stream_is_space_line(v); }
 /// BL-1880: the rival-held seats section.
 inline constexpr bool world_stream_has_rival_held(uint32_t v) { return v >= k_world_save_version_rival_held && !world_stream_is_space_line(v); }
+/// NR-1412: the held seats' research queues section.
+inline constexpr bool world_stream_has_held_research(uint32_t v) { return v >= k_world_save_version_held_research && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1948,6 +1965,12 @@ void write_world_snapshot_pre_rival_held(const world& w, std::ostream& out);
 
 /// BL-1880: the v115 section's bytes (4 + 4 per seat held by the rival layer).
 std::size_t world_save_rival_held_section_bytes(const world& w);
+
+/// NR-1412, VERIFICATION ONLY: the v115 stream shape - no held seats' research queues.
+void write_world_snapshot_pre_held_research(const world& w, std::ostream& out);
+
+/// NR-1412: the v116 section's bytes (per held seat, 8 + 2 per queued entry).
+std::size_t world_save_held_research_section_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit

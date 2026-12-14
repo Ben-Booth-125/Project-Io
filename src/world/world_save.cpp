@@ -3159,6 +3159,22 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
             w_id(out, s);
     }
     // ===== END BL-1880 =====
+
+    // ===== BEGIN NR-1412 (v116): THE HELD SEATS' RESEARCH QUEUES, the last section =====
+    if (world_stream_has_held_research(version))
+        for (const entity_id s : w.rival_held_seats)
+        {
+            const auto it = w.rival_held_research.find(s);
+            const world::held_research empty{};
+            const world::held_research& q = it != w.rival_held_research.end() ? it->second : empty;
+            w_u32(out, static_cast<uint32_t>(q.queue.size()));
+            for (const std::uint16_t n : q.queue)
+                w_u16(out, n);
+            w_u32(out, static_cast<uint32_t>(q.es_queue.size()));
+            for (const std::uint16_t n : q.es_queue)
+                w_u16(out, n);
+        }
+    // ===== END NR-1412 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3479,6 +3495,24 @@ void write_world_snapshot_pre_rival_held(const world& w, std::ostream& out)
 std::size_t world_save_rival_held_section_bytes(const world& w)
 {
     return 4 + 4 * w.rival_held_seats.size();
+}
+
+void write_world_snapshot_pre_held_research(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (NR-1412): the v115 stream shape - no held seats' research queues.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_held_research);
+}
+
+std::size_t world_save_held_research_section_bytes(const world& w)
+{
+    std::size_t n = 0;
+    for (const entity_id s : w.rival_held_seats)
+    {
+        n += 8;
+        if (const auto it = w.rival_held_research.find(s); it != w.rival_held_research.end())
+            n += 2 * (it->second.queue.size() + it->second.es_queue.size());
+    }
+    return n;
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4316,6 +4350,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_seats, world_save_seats_section_bytes }, // v113
         // BL-1880: after the seat set in writer order.
         { 2 * k_space_key + k_world_save_version_rival_held, world_save_rival_held_section_bytes }, // v115
+        // NR-1412: after the rival-held seats in writer order.
+        { 2 * k_space_key + k_world_save_version_held_research, world_save_held_research_section_bytes }, // v116
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -4334,8 +4370,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1840: v111 the migration carry. BL-1841: v112 the carve pricing.
     // BL-1874: v113 the seat set. BL-1882: v114 adds no section (the seat set grows each
     // seat's views, counted in world_save_seats_section_bytes). BL-1880: v115 the seats
-    // held by the rival layer.
-    static_assert(world_save_version == k_world_save_version_rival_held
+    // held by the rival layer. NR-1412: v116 the held seats' research queues.
+    static_assert(world_save_version == k_world_save_version_held_research
+                      && k_world_save_version_held_research == k_world_save_version_rival_held + 1
                       && k_world_save_version_rival_held == k_world_save_version_seat_views + 1
                       && k_world_save_version_seat_views == k_world_save_version_seats + 1
                       && k_world_save_version_seats == k_world_save_version_carve_pricing + 1
@@ -4458,6 +4495,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_seats // BL-1874: v112, one seat or none
             && version != k_world_save_version_pre_seat_views // BL-1882: v113, no seat's own views
             && version != k_world_save_version_pre_rival_held // BL-1880: v114, no seat held by the rival layer
+            && version != k_world_save_version_pre_held_research // NR-1412: v115, no held seat's research queue
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -8367,6 +8405,36 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         s.rival_held_seats = std::move(held);
     }
     // ===== END BL-1880 =====
+    // ===== BEGIN NR-1412 (v116): the held seats' research queues, one per held seat in
+    // order. Untrusted, refused whole on any breach of world_save.hpp's v116 paragraph. A
+    // v115 stream ends before it: each held seat keeps an empty queue. =====
+    if (world_stream_has_held_research(version))
+    {
+        std::map<entity_id, world::held_research> kept;
+        const auto read_queue = [&in](std::vector<std::uint16_t>& q, int limit)
+        {
+            uint32_t n = 0;
+            if (!r_u32(in, n) || n > static_cast<uint32_t>(limit))
+                return false;
+            q.resize(n);
+            for (std::uint16_t& e : q)
+                if (!r_u16(in, e) || e >= limit)
+                    return false;
+            return true;
+        };
+        for (const entity_id seat : s.rival_held_seats)
+        {
+            world::held_research q;
+            if (!read_queue(q.queue, io::dg::node_count) || !read_queue(q.es_queue, io::es::node_count))
+                return false;
+            kept.emplace(seat, std::move(q));
+        }
+        s.rival_held_research = std::move(kept);
+    }
+    else
+        for (const entity_id seat : s.rival_held_seats)
+            s.rival_held_research.emplace(seat, world::held_research{});
+    // ===== END NR-1412 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all
