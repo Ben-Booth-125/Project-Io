@@ -87,19 +87,26 @@ void init_survey_states(world& w);
 // draw's month and the count the nation has prospected there, so two draws in one
 // month differ and a replay is byte-identical. No landing site orders it.
 //
-// THE PLAYER'S MIRROR. The canvases draw the player's geographic fog from the one
-// per-body store, `body_component::survey`. So mapping or prospecting for the
-// PLAYER'S nation also writes that store, unless it is already `surveyed` (the
-// body is `hidden`, or already being mapped from orbit): `scanning` with
-// `regions_done` = the mapped count and `ticks_remaining` =
-// `k_survey_ticks_orbit_mapped`, and `surveyed` once every region is mapped and
-// every province prospected.
-// Another nation's mapping never writes it.
+// THE SEAT'S MIRROR. The canvases draw a seat's geographic fog from its fog store:
+// the first seat's is the per-body `body_component::survey`, a seat past the
+// first's its `world::seat_views` entry (BL-1882; `seat_survey_of`, world.hpp). So
+// mapping or prospecting for a SEATED nation also writes THAT SEAT'S store, unless
+// it is already `surveyed` (the body is `hidden`, or already being mapped from
+// orbit): `scanning` with `regions_done` = the mapped count and
+// `ticks_remaining` = `k_survey_ticks_orbit_mapped`, and `surveyed` once every
+// region is mapped and every province prospected.
+// An unseated nation's mapping writes no mirror, and one seat's never writes another's.
 // ---------------------------------------------------------------------------
 
 /// `survey_state::ticks_remaining` of a body being mapped from orbit for the
 /// player: the one value the field holds below `surveyed` (no schedule runs).
 inline constexpr int k_survey_ticks_orbit_mapped = -1;
+
+/// BL-1882: seed seat @p seat's fog mirror from what its nation already knows
+/// (`world::survey_knowledge`), as each mapping or prospecting step would have.
+/// For a seat PAST THE FIRST only (`add_seat` calls it when a human takes a nation
+/// mid-campaign); a no-op for the first seat, whose mirror is the old store.
+void seed_seat_survey_view(world& w, entity_id seat);
 
 /// Is @p body one survey knowledge may be recorded for? A non-star body with a
 /// grid, other than the home world.

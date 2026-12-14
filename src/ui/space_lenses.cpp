@@ -312,7 +312,7 @@ bool read_survey(const world& w, entity_id body, survey_read* out)
         return false;
     const survey_province_tally t = survey_province_counts(w, nation, body);
     out->provinces = t.total;
-    if (bit->second.survey.phase == survey_phase::surveyed)
+    if (seat_survey_of(w, viewing_seat(w), body).phase == survey_phase::surveyed) // BL-1882
     {
         // Every region mapped and every province prospected, or a dispatched
         // probe finished it: known whole.

@@ -38,6 +38,7 @@
 #include "world/nation_tech.hpp"     // BL-1273: P5, the nation tech state
 #include "world/nation_budget.hpp"
 #include "world/space_units.hpp"     // BL-1819: PT, the space design labels
+#include "world/survey_system.hpp"   // BL-1882: PX, survey_region_count
 #include "world/unit_roster.hpp"   // BL-1748: PK, row_establishment
 #include "world/world.hpp"
 #include "world/world_save.hpp"
@@ -2325,7 +2326,7 @@ int main()
         // and v88 is read as its strict prefix; every PG size below adds that section.
         // The space merge: today is v93 (every space section after the missiles); v89 is read
         // as its prefix less the space sections.
-        static_assert(world_save_version == k_world_save_version_seats /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 && k_world_save_version_build_queue == 105 // the build queue (Ben, 2026-11-25), after the sub-units
+        static_assert(world_save_version == k_world_save_version_seat_views /* BL-1882 (v114) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 && k_world_save_version_build_queue == 105 // the build queue (Ben, 2026-11-25), after the sub-units
                           && k_world_save_version_occupier_owns == 104 // BL-1772: the occupier owns taken ground, no section
                           && k_world_save_version_sub_units == 103 // BL-1749: the sub-units and day records
                           && k_world_save_version_land_establishment == 102 // BL-1748: the class-sized units
@@ -2452,7 +2453,7 @@ int main()
     {
         // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
         // monthly tick), so today's stream is v93's layout.
-        static_assert(world_save_version == 113 /* BL-1874: v113 the seat set; BL-1841: v112 the carve pricing; BL-1840: v111 the migration carry; BL-1828: v110 the space raise queue; BL-1819: v109 the design labels; BL-1798: v108 the prospected provinces; BL-1802: v107 the space books; BL-1801: v106 signal delay retired, no section; v105 the build queue (Ben, 2026-11-25); BL-1772: v104 the occupier owns taken ground, no section; BL-1749: v103 the sub-units; BL-1748: v102 the class-sized units; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
+        static_assert(world_save_version == 114 /* BL-1882: v114 the seat views, no section; BL-1874: v113 the seat set; BL-1841: v112 the carve pricing; BL-1840: v111 the migration carry; BL-1828: v110 the space raise queue; BL-1819: v109 the design labels; BL-1798: v108 the prospected provinces; BL-1802: v107 the space books; BL-1801: v106 signal delay retired, no section; v105 the build queue (Ben, 2026-11-25); BL-1772: v104 the occupier owns taken ground, no section; BL-1749: v103 the sub-units; BL-1748: v102 the class-sized units; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
                           && k_world_save_version_pre_space_merge == 89,
                       "PH pins v93 as the space merge over main's v89");
         static_assert(world_stream_is_space_line(84) && world_stream_is_space_line(87)
@@ -2634,7 +2635,7 @@ int main()
     // and reads with neither; a malformed record refuses the stream whole.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_seats /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 /* the build queue (v105) */ && k_world_save_version_sub_units == 103
+        static_assert(world_save_version == k_world_save_version_seat_views /* BL-1882 (v114) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 /* the build queue (v105) */ && k_world_save_version_sub_units == 103
                           && k_world_save_version_pre_sub_units == 102
                           && world_stream_has_sub_units(103) && !world_stream_has_sub_units(102),
                       "PL pins v103 as the sub-units over v102");
@@ -2709,7 +2710,7 @@ int main()
     // malformed section is refused whole.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_seats /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
+        static_assert(world_save_version == k_world_save_version_seat_views /* BL-1882 (v114) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1874 (v113) the seat set */ && k_world_save_version_seats == k_world_save_version_carve_pricing + 1 /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
                           && k_world_save_version_pre_build_queue == 104
                           && world_stream_has_build_queue(105) && !world_stream_has_build_queue(104),
                       "PQ pins v105 as the build queue over v104");
@@ -3056,7 +3057,7 @@ int main()
             world back;
             const bool ok = from_bytes(b, back);
             check(ok && back.extra_seats == two.extra_seats && back.state_hash(1) == two.state_hash(1)
-                      && to_bytes(back) == b && world_save_seats_section_bytes(two) == 4 + 8,
+                      && to_bytes(back) == b && world_save_seats_section_bytes(two) == 4 + 8 + 2 * 8 /* BL-1882: two empty views */,
                   "PW two extra seats round-trip in seat order (bytes and hash equal)");
             check(two.state_hash(1) != h1, "PW the seat set is folded into the state hash");
             world swapped = two;
@@ -3088,6 +3089,92 @@ int main()
                   "PW a count past five, a null, a repeat, the first seat or a non-nation is REFUSED whole");
             if (minor != null_entity)
                 check(refused_u32(4, static_cast<uint32_t>(minor)), "PW a minor nation as a seat is REFUSED whole");
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // PX (BL-1882 (per-seat views); MULTIPLAYER_PRINCIPLES.md § Preserve now 5 and 6) --
+    // v114 grows the seat set section by each seat past the first's own views. A one-seat
+    // world writes nothing more (the section stays 4 bytes) and hashes as before; a seat's
+    // fog mirror and glimpses round-trip and are folded into the hash; v113 is the strict
+    // prefix and reads with no seat's own views; a probe's retired phase byte, a mirror past
+    // its regions, a wrong schedule word or a body that is no body is refused whole.
+    // -----------------------------------------------------------------------
+    {
+        static_assert(k_world_save_version_seat_views == 114 && k_world_save_version_pre_seat_views == 113
+                          && world_stream_has_seat_views(114) && !world_stream_has_seat_views(113),
+                      "PX pins v114 as the seat views over v113");
+        world k = w;
+        check(k.extra_seats.empty() && k.seat_views.empty() && world_save_seats_section_bytes(k) == 4,
+              "PX a one-seat world holds no seat view (the section stays 4 bytes)");
+        entity_id seat = null_entity;
+        for (const auto& [nid, nc] : k.nations)
+        {
+            (void)nc;
+            if (nid != k.player_entity && is_major_nation(k, nid) && (seat == null_entity || nid < seat))
+                seat = nid;
+        }
+        entity_id body = null_entity;
+        for (const auto& [bid, bc] : k.bodies)
+            if (bid != k.home_body && bid != k.star_body && survey_region_count(bc.grid_width, bc.grid_height) > 1
+                && (body == null_entity || bid < body))
+                body = bid;
+        check(seat != null_entity && body != null_entity, "PX the world has a major past the first seat and a gridded body");
+        if (seat != null_entity && body != null_entity)
+        {
+            world two = k;
+            two.extra_seats = {seat};
+            const uint64_t h_bare = two.state_hash(1);
+            const std::string b_bare = to_bytes(two);
+            const int total = survey_region_count(two.bodies.at(body).grid_width, two.bodies.at(body).grid_height);
+            survey_state st;
+            st.phase           = survey_phase::scanning;
+            st.regions_total   = total;
+            st.regions_done    = 1;
+            st.ticks_remaining = k_survey_ticks_orbit_mapped;
+            two.seat_views[seat].survey[body]       = st;
+            two.seat_views[seat].glimpse_tick[body] = 42;
+            const survey_state first_before = two.bodies.at(body).survey;
+            check(seat_survey_of(two, seat, body).regions_done == 1
+                      && seat_survey_of(two, two.player_entity, body).regions_done == first_before.regions_done
+                      && seat_glimpse_ticks(two, two.player_entity).count(body) == two.body_last_glimpse_tick.count(body),
+                  "PX the seat's view is its own; the first seat still reads its old slots");
+            const std::string b = to_bytes(two);
+            world back;
+            const bool ok = from_bytes(b, back);
+            check(ok && to_bytes(back) == b && back.state_hash(1) == two.state_hash(1)
+                      && back.seat_views.count(seat) == 1
+                      && back.seat_views.at(seat).survey.at(body).regions_done == 1
+                      && back.seat_views.at(seat).glimpse_tick.at(body) == 42
+                      && world_save_seats_section_bytes(two) == 4 + 4 + 4 + 17 + 4 + 8
+                      && b.size() == b_bare.size() + 17 + 8,
+                  "PX a seat's fog mirror and glimpse round-trip (bytes, hash, 25 bytes more)");
+            check(two.state_hash(1) != h_bare, "PX a seat's views are folded into the state hash");
+            std::ostringstream o113(std::ios::binary);
+            write_world_snapshot_pre_seat_views(two, o113);
+            world w113;
+            const bool ok113 = from_bytes(o113.str(), w113);
+            check(ok113 && w113.seat_views.empty() && w113.extra_seats == two.extra_seats
+                      && w113.state_hash(1) == h_bare
+                      && o113.str().size() + 4 + 17 + 4 + 8 == b.size(),
+                  "PX a v113 stream (the strict prefix) reads with no seat's own views");
+            // The view is the last 33 bytes: u32 1, body, phase, total, done, ticks, u32 1, body, tick.
+            const std::size_t at = b.size() - (4 + 17 + 4 + 8);
+            const auto refused = [&](std::size_t off, const void* v, std::size_t n) {
+                std::string bad = b;
+                std::memcpy(&bad[at + off], v, n);
+                world sentinel;
+                return !from_bytes(bad, sentinel) && sentinel.tiles.empty();
+            };
+            const uint8_t  probe     = 1;
+            const int32_t  past      = total + 1;
+            const int32_t  no_sched  = 0;
+            entity_id      not_body  = 1;
+            while (two.bodies.count(not_body) != 0) ++not_body;
+            const uint32_t nb32      = static_cast<uint32_t>(not_body);
+            check(refused(8, &probe, 1) && refused(13, &past, 4) && refused(17, &no_sched, 4)
+                      && refused(4, &nb32, 4) && refused(25, &nb32, 4),
+                  "PX a probe's phase byte, a mirror past its regions, a wrong schedule word or a non-body is REFUSED whole");
         }
     }
 

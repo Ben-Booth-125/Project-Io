@@ -3124,6 +3124,30 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         w_u32(out, static_cast<uint32_t>(w.extra_seats.size()));
         for (const entity_id s : w.extra_seats)
             w_id(out, s);
+        // BL-1882 (v114): each seat past the first's own views, in seat order.
+        if (world_stream_has_seat_views(version))
+            for (const entity_id s : w.extra_seats)
+            {
+                const auto vit = w.seat_views.find(s);
+                const seat_view* v = vit == w.seat_views.end() ? nullptr : &vit->second;
+                w_u32(out, v ? static_cast<uint32_t>(v->survey.size()) : 0u);
+                if (v)
+                    for (const auto& [body, st] : v->survey)
+                    {
+                        w_id(out, body);
+                        w_enum(out, st.phase);
+                        w_int(out, st.regions_total);
+                        w_int(out, st.regions_done);
+                        w_int(out, st.ticks_remaining);
+                    }
+                w_u32(out, v ? static_cast<uint32_t>(v->glimpse_tick.size()) : 0u);
+                if (v)
+                    for (const auto& [body, t] : v->glimpse_tick)
+                    {
+                        w_id(out, body);
+                        w_int(out, t);
+                    }
+            }
     }
     // ===== END BL-1874 =====
 }
@@ -3419,9 +3443,22 @@ void write_world_snapshot_pre_seats(const world& w, std::ostream& out)
     write_world_snapshot_at(w, out, k_world_save_version_pre_seats);
 }
 
+void write_world_snapshot_pre_seat_views(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1882): the v113 stream shape - the seat set with no views.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_seat_views);
+}
+
 std::size_t world_save_seats_section_bytes(const world& w)
 {
-    return 4 + 4 * w.extra_seats.size();
+    std::size_t n = 4 + 4 * w.extra_seats.size();
+    for (const entity_id s : w.extra_seats) // BL-1882 (v114): each seat's views
+    {
+        n += 8;
+        if (const auto vit = w.seat_views.find(s); vit != w.seat_views.end())
+            n += 17 * vit->second.survey.size() + 8 * vit->second.glimpse_tick.size();
+    }
+    return n;
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4273,8 +4310,10 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1802: v107 appends the space books. BL-1798: v108 appends the prospected provinces.
     // BL-1819: v109 appends the space design labels. BL-1828: v110 the space raise queue.
     // BL-1840: v111 the migration carry. BL-1841: v112 the carve pricing.
-    // BL-1874: v113 the seat set.
-    static_assert(world_save_version == k_world_save_version_seats
+    // BL-1874: v113 the seat set. BL-1882: v114 adds no section (the seat set grows each
+    // seat's views, counted in world_save_seats_section_bytes).
+    static_assert(world_save_version == k_world_save_version_seat_views
+                      && k_world_save_version_seat_views == k_world_save_version_seats + 1
                       && k_world_save_version_seats == k_world_save_version_carve_pricing + 1
                       && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1
                       && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1
@@ -4393,6 +4432,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_migration_carry // BL-1840: v110, every migration carry 0
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
             && version != k_world_save_version_pre_seats // BL-1874: v112, one seat or none
+            && version != k_world_save_version_pre_seat_views // BL-1882: v113, no seat's own views
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -8224,6 +8264,54 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             seats.push_back(id);
         }
         s.extra_seats = std::move(seats);
+        // BL-1882 (v114): each seat past the first's own views, refused whole on any breach
+        // of world_save.hpp's v114 paragraph. A v113 stream ends before them: no seat past the
+        // first has a view of its own, and the first seat's live in the old stores.
+        s.seat_views.clear();
+        if (world_stream_has_seat_views(version))
+            for (const entity_id seat : s.extra_seats)
+            {
+                seat_view v;
+                uint32_t ns = 0;
+                if (!r_u32(in, ns) || ns > s.bodies.size())
+                    return false;
+                entity_id prev = null_entity;
+                for (uint32_t k = 0; k < ns; ++k)
+                {
+                    entity_id body = null_entity;
+                    survey_state st;
+                    if (!r_id(in, body) || !r_enum(in, st.phase, max_survey) || !r_int(in, st.regions_total)
+                        || !r_int(in, st.regions_done) || !r_int(in, st.ticks_remaining))
+                        return false;
+                    const auto bit = s.bodies.find(body);
+                    if (bit == s.bodies.end() || (k > 0 && body <= prev) || static_cast<uint8_t>(st.phase) == 1)
+                        return false;
+                    const int regions = survey_region_count(bit->second.grid_width, bit->second.grid_height);
+                    if (st.regions_done < 0 || st.regions_done > st.regions_total || st.regions_total > regions)
+                        return false;
+                    const int want_ticks = st.phase == survey_phase::scanning ? k_survey_ticks_orbit_mapped : 0;
+                    if (st.ticks_remaining != want_ticks
+                        || (st.phase == survey_phase::surveyed && st.regions_done != st.regions_total))
+                        return false;
+                    v.survey.emplace_hint(v.survey.end(), body, st);
+                    prev = body;
+                }
+                uint32_t ng = 0;
+                if (!r_u32(in, ng) || ng > s.bodies.size())
+                    return false;
+                prev = null_entity;
+                for (uint32_t k = 0; k < ng; ++k)
+                {
+                    entity_id body = null_entity;
+                    int t = 0;
+                    if (!r_id(in, body) || !r_int(in, t) || s.bodies.count(body) == 0 || (k > 0 && body <= prev))
+                        return false;
+                    v.glimpse_tick.emplace_hint(v.glimpse_tick.end(), body, t);
+                    prev = body;
+                }
+                if (!v.survey.empty() || !v.glimpse_tick.empty())
+                    s.seat_views.emplace(seat, std::move(v));
+            }
     }
     // ===== END BL-1874 =====
 

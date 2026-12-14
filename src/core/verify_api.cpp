@@ -6444,7 +6444,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         // The record under the lens, for a check that finds nothing drawn: how many
         // shipments the player's window holds, and the player's convoys in flight.
         int shipments = 0;
-        for (const trade_flow_pass& tp : m_world.player_trade_flow)
+        for (const trade_flow_pass& tp : seat_trade_flow(m_world, viewing_seat(m_world))) // BL-1882
             shipments += static_cast<int>(tp.shipments.size());
         int convoys = 0;
         for (const auto& cv : m_world.convoys)
@@ -8247,7 +8247,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 bc.atmosphere == atmosphere_class::thin     ? "thin" :
                 bc.atmosphere == atmosphere_class::moderate ? "moderate" : "thick";
             row["airless"] = atmosphere_is_airless(bc.atmosphere);
-            row["surveyed"] = (bc.survey.phase == survey_phase::surveyed);
+            row["surveyed"] = (seat_survey_of(m_world, viewing_seat(m_world), bid).phase == survey_phase::surveyed); // BL-1882
             row["home"]     = (bid == m_world.home_body); // the player's home planet (generated name)
             out[++n] = row;
         }
@@ -9140,7 +9140,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         if (body == null_entity) return -1;
         const auto bit = m_world.bodies.find(body);
         if (bit == m_world.bodies.end()) return -1;
-        return bit->second.survey.regions_done;
+        return seat_survey_of(m_world, viewing_seat(m_world), body).regions_done; // BL-1882: the viewer's
     });
 
     // Discrete navigation by the shared command vocabulary — the same dispatch the
@@ -10015,7 +10015,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             const auto it = m_world.bodies.find(b);
             if (it == m_world.bodies.end())
                 return;
-            survey_state& s = it->second.survey;
+            survey_state& s = *seat_survey_slot(m_world, viewing_seat(m_world), b); // BL-1882: the viewer's
             const int total = survey_region_count(it->second.grid_width, it->second.grid_height);
             s.regions_total = total;
             s.regions_done  = std::clamp(regions_done, 0, total);
@@ -10701,7 +10701,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 const int cw = ((c % gw) + gw) % gw;
                 const entity_id id = grid[static_cast<std::size_t>(r) * gw + cw];
                 if (occupied.count(id)
-                    || !survey_tile_visible(bit->second.survey, gw, gh, cw, r))
+                    || !survey_tile_visible(seat_survey_of(m_world, viewing_seat(m_world), bit->first), gw, gh, cw, r))
                     continue;
                 bool coast = false;
                 for (int dr = -1; dr <= 1 && !coast; ++dr)

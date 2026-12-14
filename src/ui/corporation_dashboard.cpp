@@ -117,7 +117,8 @@ int visible_force(const world& w, const ui_state& s, entity_id nation, bool mine
                 continue;
             const auto bit = w.bodies.find(tit->second.body);
             if (bit == w.bodies.end()
-                || !survey_tile_visible(bit->second.survey, bit->second.grid_width, bit->second.grid_height,
+                || !survey_tile_visible(seat_survey_of(w, viewing_seat(w), bit->first), // BL-1882
+                                        bit->second.grid_width, bit->second.grid_height,
                                         tit->second.grid_x, tit->second.grid_y))
                 continue;
         }

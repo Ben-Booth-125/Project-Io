@@ -316,9 +316,21 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
 
     // BL-1222 (trade-flow lens): the PLAYER's shipments this pass. WRITE-ONLY.
     trade_flow_pass tf;
-    // BL-1874: the FIRST seat's window. World state every client holds alike, so it
-    // cannot be the viewing client's; a window per seat is owed to multiplayer.
+    // BL-1882: ONE WINDOW PER SEAT. World state every client holds alike, so it cannot
+    // be the viewing client's: the first seat's pass is `tf` (its window the old
+    // `player_trade_flow`), each seat past the first's is its own, read through
+    // `seat_trade_flow`. `flow_of` names the pass a shipment by @p corp records into,
+    // or null for an unseated trader.
     tf.corp = w.player_entity;
+    std::map<entity_id, trade_flow_pass> extra_tf;
+    for (const entity_id s : w.extra_seats)
+        extra_tf[s].corp = s;
+    const auto flow_of = [&](entity_id corp) -> trade_flow_pass* {
+        if (corp == w.player_entity)
+            return &tf;
+        const auto it = extra_tf.find(corp);
+        return it == extra_tf.end() ? nullptr : &it->second;
+    };
 
     if (!points.empty())
     {
@@ -342,8 +354,8 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
             // Trade-flow lens (a better class this pass, e.g. sent, is kept).
             if (embargo_refuses(w, corp, b))
             {
-                if (corp == w.player_entity)
-                    tf.best.emplace(std::make_pair(b, static_cast<std::uint16_t>(ri)),
+                if (trade_flow_pass* f = flow_of(corp))
+                    f->best.emplace(std::make_pair(b, static_cast<std::uint16_t>(ri)),
                                     trade_refusal::embargoed);
                 ++out.refused_embargo;
                 return 0.0f;
@@ -355,8 +367,8 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
                 // for the Trade-flow lens, as the embargo's is above.
                 if (front_closes_lane(w, reg, nodes, corp, a, b))
                 {
-                    if (corp == w.player_entity)
-                        tf.best.emplace(std::make_pair(b, static_cast<std::uint16_t>(ri)),
+                    if (trade_flow_pass* f = flow_of(corp))
+                        f->best.emplace(std::make_pair(b, static_cast<std::uint16_t>(ri)),
                                         trade_refusal::front_closed);
                     ++out.refused_front;
                 }
@@ -388,13 +400,13 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
                 if (std::isfinite(v) && v > 0.0f)
                     src_m.traded_out_accum += v;
             }
-            if (corp == w.player_entity)
+            if (trade_flow_pass* f = flow_of(corp))
             {
-                tf.shipments.push_back({a, b, static_cast<std::uint16_t>(ri), sent,
+                f->shipments.push_back({a, b, static_cast<std::uint16_t>(ri), sent,
                                         dispatch_market_price(w.markets.at(b), ri),
                                         leg.mode, leg.origin_tile,
                                         leg.port_a, leg.port_b, leg.station_a, leg.station_b});
-                tf.best[std::make_pair(b, static_cast<std::uint16_t>(ri))] = trade_refusal::sent;
+                f->best[std::make_pair(b, static_cast<std::uint16_t>(ri))] = trade_refusal::sent;
             }
             return sent;
         };
@@ -463,8 +475,8 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
                     cit = closed_pair.emplace(key, front_closes_lane(w, reg, nodes, corp, a, b)).first;
                 if (!cit->second)
                     continue;
-                if (corp == w.player_entity)
-                    tf.best.emplace(std::make_pair(b, static_cast<std::uint16_t>(ri)), trade_refusal::front_closed);
+                if (trade_flow_pass* f = flow_of(corp))
+                    f->best.emplace(std::make_pair(b, static_cast<std::uint16_t>(ri)), trade_refusal::front_closed);
                 ++out.refused_front;
             }
             for (const trade_route_offer& c : cands)
@@ -497,6 +509,15 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
     w.player_trade_flow.push_back(std::move(tf));
     while (w.player_trade_flow.size() > world::trade_flow_window)
         w.player_trade_flow.erase(w.player_trade_flow.begin());
+    // BL-1882: each seat past the first rolls its own window (seat order is the
+    // map's, ascending id; each writes only its own).
+    for (auto& [seat, pass] : extra_tf)
+    {
+        std::vector<trade_flow_pass>& win = w.seat_views[seat].trade_flow;
+        win.push_back(std::move(pass));
+        while (win.size() > world::trade_flow_window)
+            win.erase(win.begin());
+    }
 
     // BL-1843 fix round: the tick's shared route cache closes with the trade pass; until the
     // next funding gate, every caller prices on a cache of its own (lp_bill.hpp).

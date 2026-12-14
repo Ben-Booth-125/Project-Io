@@ -2157,6 +2157,7 @@ void app::adopt_settle_readings(settle_readings&& r)
     // series' sample days, the rank history) still take nothing from the settle.
     m_last_econ_report    = std::move(r.last.report);
     m_last_corp_standings = std::move(r.last.standings);
+    stamp_standings_for_viewer(m_last_corp_standings, viewing_seat(m_world)); // BL-1882: this client's books
     m_market_history.clear();
     for (const std::vector<settle_market_sample>& row : r.market_ticks)
         for (const settle_market_sample& ms : row)
@@ -2424,6 +2425,7 @@ void app::step_economy()
     // report for the ledgers (their read slice is saved: save_game.hpp part 5).
     m_last_econ_report    = std::move(tick.report);
     m_last_corp_standings = std::move(tick.standings);
+    stamp_standings_for_viewer(m_last_corp_standings, viewing_seat(m_world)); // BL-1882: this client's books
     ui::battle_viewer_note_dispatches(m_ui, m_last_econ_report.battle_dispatches); // BL-1750: the step's catch-up days
     const auto& flows     = tick.flows;
 

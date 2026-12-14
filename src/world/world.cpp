@@ -1,6 +1,7 @@
 #include "world.hpp"
 
 #include "solar_storm.hpp" // BL-1605: the activity-fog twin darkens a struck Comms satellite
+#include "survey_system.hpp" // BL-1882: survey_region_count, the per-seat fog default
 
 #include <algorithm>
 #include <cmath>
@@ -60,6 +61,32 @@ uint64_t world::state_hash(int tick) const
         fnv1a_u32(h, static_cast<uint32_t>(extra_seats.size()));
         for (const entity_id s : extra_seats)
             fnv1a_u32(h, s);
+    }
+    // BL-1882: each seat past the first's own fog mirror and glimpses, sparse - an
+    // entry holding neither folds nothing, and a one-seat world holds no entry, so
+    // it hashes exactly as before. Ascending seat, then ascending body.
+    for (const auto& [seat, v] : seat_views)
+    {
+        if ((v.survey.empty() && v.glimpse_tick.empty())
+            || std::find(extra_seats.begin(), extra_seats.end(), seat) == extra_seats.end()) // as saved
+            continue;
+        fnv1a_u32(h, 0x5EA7Fu);
+        fnv1a_u32(h, seat);
+        fnv1a_u32(h, static_cast<uint32_t>(v.survey.size()));
+        for (const auto& [body, s] : v.survey)
+        {
+            fnv1a_u32(h, body);
+            fnv1a_u32(h, static_cast<uint32_t>(s.phase));
+            fnv1a_i32(h, s.regions_total);
+            fnv1a_i32(h, s.regions_done);
+            fnv1a_i32(h, s.ticks_remaining);
+        }
+        fnv1a_u32(h, static_cast<uint32_t>(v.glimpse_tick.size()));
+        for (const auto& [body, t] : v.glimpse_tick)
+        {
+            fnv1a_u32(h, body);
+            fnv1a_i32(h, t);
+        }
     }
     // Construction days (Ben, 2026-10-24): the one cursor, sparse (0 at every
     // quarter's close, which is where every step-driven hash is taken).
@@ -1853,6 +1880,93 @@ std::vector<entity_id> seated_nations(const world& w)
     return out;
 }
 
+// ---------------------------------------------------------------------------
+// BL-1882 — per-seat views (world.hpp)
+// ---------------------------------------------------------------------------
+
+bool is_extra_seat(const world& w, entity_id id)
+{
+    return id != null_entity && id != w.player_entity
+        && std::find(w.extra_seats.begin(), w.extra_seats.end(), id) != w.extra_seats.end();
+}
+
+survey_state seat_survey_default(const world& w, entity_id body)
+{
+    survey_state s;
+    const auto it = w.bodies.find(body);
+    if (it != w.bodies.end() && (body == w.home_body || body == w.star_body))
+    {
+        // init_survey_states' always-known seeding, field for field.
+        s.phase           = survey_phase::surveyed;
+        s.regions_total   = survey_region_count(it->second.grid_width, it->second.grid_height);
+        s.regions_done    = s.regions_total;
+        s.ticks_remaining = 0;
+    }
+    return s;
+}
+
+survey_state seat_survey_of(const world& w, entity_id seat, entity_id body)
+{
+    if (is_extra_seat(w, seat))
+    {
+        if (const auto vit = w.seat_views.find(seat); vit != w.seat_views.end())
+            if (const auto sit = vit->second.survey.find(body); sit != vit->second.survey.end())
+                return sit->second;
+        return seat_survey_default(w, body);
+    }
+    const auto it = w.bodies.find(body);
+    return it == w.bodies.end() ? survey_state{} : it->second.survey;
+}
+
+survey_state* seat_survey_slot(world& w, entity_id seat, entity_id body)
+{
+    const auto it = w.bodies.find(body);
+    if (it == w.bodies.end())
+        return nullptr;
+    if (!is_extra_seat(w, seat))
+        return &it->second.survey;
+    auto& m = w.seat_views[seat].survey;
+    auto sit = m.find(body);
+    if (sit == m.end())
+        sit = m.emplace(body, seat_survey_default(w, body)).first;
+    return &sit->second;
+}
+
+namespace {
+const seat_view* view_of(const world& w, entity_id seat)
+{
+    if (!is_extra_seat(w, seat))
+        return nullptr;
+    const auto it = w.seat_views.find(seat);
+    return it == w.seat_views.end() ? nullptr : &it->second;
+}
+const seat_view k_empty_seat_view{};
+} // namespace
+
+const std::map<entity_id, int>& seat_glimpse_ticks(const world& w, entity_id seat)
+{
+    if (!is_extra_seat(w, seat))
+        return w.body_last_glimpse_tick;
+    const seat_view* v = view_of(w, seat);
+    return v ? v->glimpse_tick : k_empty_seat_view.glimpse_tick;
+}
+
+const std::set<entity_id>& seat_ships_found(const world& w, entity_id seat)
+{
+    if (!is_extra_seat(w, seat))
+        return w.ships_found_by_player;
+    const seat_view* v = view_of(w, seat);
+    return v ? v->ships_found : k_empty_seat_view.ships_found;
+}
+
+const std::vector<trade_flow_pass>& seat_trade_flow(const world& w, entity_id seat)
+{
+    if (!is_extra_seat(w, seat))
+        return w.player_trade_flow;
+    const seat_view* v = view_of(w, seat);
+    return v ? v->trade_flow : k_empty_seat_view.trade_flow;
+}
+
 entity_id champion_of(const world& w, entity_id nation)
 {
     if (nation == null_entity)
@@ -2040,8 +2154,10 @@ activity_vis body_activity_visibility_for(const world& w, entity_id viewer, enti
         // No route of its own — but a proximity glimpse (BL-099) may light it faintly. A
         // glimpse never rises above known_stale (a peek, not a data feed) and decays once
         // its freshness window passes.
-        const auto git = w.body_last_glimpse_tick.find(body);
-        if (git != w.body_last_glimpse_tick.end() && now_tick - git->second <= glimpse_fresh_ticks)
+        // BL-1882: the VIEWER's own glimpses (the first seat's are the old store).
+        const std::map<entity_id, int>& glimpses = seat_glimpse_ticks(w, viewer);
+        const auto git = glimpses.find(body);
+        if (git != glimpses.end() && now_tick - git->second <= glimpse_fresh_ticks)
             return activity_vis::known_stale;
         return activity_vis::unknown;
     }
@@ -2091,8 +2207,17 @@ float body_closest_approach_au(const world& w, entity_id body, entity_id lane_a,
 
 void record_proximity_glimpses(world& w, entity_id lane_a, entity_id lane_b, int tick, float radius_au)
 {
+    record_proximity_glimpses_for(w, w.player_entity, lane_a, lane_b, tick, radius_au);
+}
+
+void record_proximity_glimpses_for(world& w, entity_id seat, entity_id lane_a, entity_id lane_b, int tick,
+                                   float radius_au)
+{
     if (lane_a == null_entity || lane_b == null_entity || lane_a == lane_b)
         return;
+    // BL-1882: the seat's own store - the first seat's is the old one.
+    std::map<entity_id, int>& stamps =
+        is_extra_seat(w, seat) ? w.seat_views[seat].glimpse_tick : w.body_last_glimpse_tick;
 
     for (const auto& entry : w.bodies)
     {
@@ -2100,6 +2225,6 @@ void record_proximity_glimpses(world& w, entity_id lane_a, entity_id lane_b, int
         if (id == lane_a || id == lane_b || id == w.star_body)
             continue;
         if (body_closest_approach_au(w, id, lane_a, lane_b) <= radius_au)
-            w.body_last_glimpse_tick[id] = tick; // latest glimpse wins; tick is monotonic
+            stamps[id] = tick; // latest glimpse wins; tick is monotonic
     }
 }

@@ -2,6 +2,7 @@
 
 #include "terrain_palette.hpp"
 #include "world/world.hpp"
+#include "core/viewer.hpp" // BL-1882: the viewing seat's fog
 #include "world/survey_system.hpp" // survey_tile_visible — the region mask (BL-067)
 #include "world/hex_neighbors.hpp" // the shared odd-r side table — landform runs, river chains
 
@@ -805,6 +806,8 @@ bake_source prepare_source(const world& w, entity_id body, bool reveal_all,
     if (bit == w.bodies.end())
         return s;
     const body_component& b = bit->second;
+    // BL-1882: the fog of the seat this client looks from (src/core/viewer.hpp).
+    const survey_state fog = seat_survey_of(w, viewing_seat(w), body);
     s.gw = b.grid_width;
     s.gh = b.grid_height;
     const std::size_t n = static_cast<std::size_t>(s.gw) * s.gh;
@@ -854,7 +857,7 @@ bake_source prepare_source(const world& w, entity_id body, bool reveal_all,
                         || t.substrate == terrain_substrate::coast
                         || t.substrate == terrain_substrate::lake;
         const bool seen  = reveal_all
-                        || survey_tile_visible(b.survey, s.gw, s.gh, t.grid_x, t.grid_y);
+                        || survey_tile_visible(fog, s.gw, s.gh, t.grid_x, t.grid_y);
 
         if (!seen)
         {

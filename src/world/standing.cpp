@@ -91,3 +91,15 @@ std::vector<corp_standing> compute_corp_standings(
 
     return out;
 }
+
+void stamp_standings_for_viewer(std::vector<corp_standing>& rows, entity_id viewer)
+{
+    // compute_corp_standings' two stamps with the viewer in the first seat's place:
+    // is_player = (id == seat); disclosed = is_player || id == the seat's nation, which
+    // is the same id (every ranked owner is a nation, BL-1407).
+    for (corp_standing& cs : rows)
+    {
+        cs.is_player         = viewer != null_entity && cs.corp == viewer;
+        cs.capital_disclosed = cs.is_player;
+    }
+}
