@@ -2578,7 +2578,7 @@ void update_trade_flow_routes(world& w, ui_state& state)
         return;
     const entity_id me = viewing_seat(w);
     std::map<std::tuple<entity_id, entity_id, std::uint16_t>, const trade_flow_shipment*> newest;
-    for (const trade_flow_pass& p : w.player_trade_flow)
+    for (const trade_flow_pass& p : seat_trade_flow(w, viewing_seat(w))) // BL-1882: the viewer's own window
     {
         if (p.corp == null_entity || (p.corp != viewing_seat(w) && p.corp != me))
             continue;
@@ -2667,6 +2667,8 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     }
 
     const body_component& body = body_it->second;
+    // BL-1882: the fog this CLIENT draws is its own seat's (seat_survey_of, world.hpp).
+    const survey_state body_survey = seat_survey_of(w, viewing_seat(w), state.active_body);
 
     // BL-1822: an orbit-only giant has no ground. Every door to this rung
     // refuses a giant; this is the floor under them.
@@ -2697,13 +2699,13 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // Survey status suffix (BL-067): a surveyed body shows none; others read
         // their phase so the locked surface is explained in the header.
         char survey_note[64] = "";
-        switch (body.survey.phase)
+        switch (body_survey.phase)
         {
             case survey_phase::hidden:
                 std::snprintf(survey_note, sizeof survey_note, "  -  UNSURVEYED"); break;
             case survey_phase::scanning:
                 std::snprintf(survey_note, sizeof survey_note, "  -  Surveying %d/%d",
-                    body.survey.regions_done, body.survey.regions_total); break;
+                    body_survey.regions_done, body_survey.regions_total); break;
             case survey_phase::surveyed: break;
         }
         // BL-1610: a body the player maps from orbit and prospects on the ground
@@ -4589,7 +4591,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // where the fog still sits — the corps' own blindness — stays legible even
         // while the watcher sees through it. The header's UNSURVEYED/Surveying
         // suffix stays for the same reason.
-        const bool surveyed = survey_tile_visible(body.survey, gw, gh, tile.grid_x, tile.grid_y);
+        const bool surveyed = survey_tile_visible(body_survey, gw, gh, tile.grid_x, tile.grid_y);
         const bool revealed = surveyed || god_view_lift;
         if (!surveyed)
             fill = god_view_lift ? lerp_colour(fill, IM_COL32(12, 14, 20, 255), 0.62f)
@@ -4799,7 +4801,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // surveyed one blends with its fill. (The raster IS the grid, so the
         // survey test reads (cc, cr), not the record.)
         if (ground_on && !god_view_lift
-            && survey_tile_visible(body.survey, gw, gh, cc, cr))
+            && survey_tile_visible(body_survey, gw, gh, cc, cr))
         {
             sh.blend = false;
             continue;
@@ -4819,7 +4821,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // blending terrain. Keeping the exclusion would have left the built hex as
         // the one crisp, 1 px-bordered cell inside an otherwise seamless province:
         // a plate-shaped hole where the plate used to be.
-        const bool ct_seen  = survey_tile_visible(body.survey, gw, gh, ct.grid_x, ct.grid_y)
+        const bool ct_seen  = survey_tile_visible(body_survey, gw, gh, ct.grid_x, ct.grid_y)
                               || god_view_lift;
         //
         // WATER IS EXCLUDED EXPLICITLY (BL-516). It used to fall out of
@@ -4886,7 +4888,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             for (int c = 0; c < gw; ++c)
             {
                 const std::size_t ci = static_cast<std::size_t>(r) * gw + c;
-                if (raster[ci] == null_entity || !survey_tile_visible(body.survey, gw, gh, c, r))
+                if (raster[ci] == null_entity || !survey_tile_visible(body_survey, gw, gh, c, r))
                     continue;
                 const tile_component* t = tile_rc(c, r);
                 if (t && placement_rules::is_water_tile(t->substrate))
@@ -4912,7 +4914,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             for (int c = 0; c < gw; ++c)
             {
                 const std::size_t ci = static_cast<std::size_t>(r) * gw + c;
-                if (raster[ci] == null_entity || !survey_tile_visible(body.survey, gw, gh, c, r))
+                if (raster[ci] == null_entity || !survey_tile_visible(body_survey, gw, gh, c, r))
                     continue;
                 const tile_component* t = tile_rc(c, r);
                 if (!t)
@@ -4934,7 +4936,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 for (int c = 0; c < gw; ++c)
                 {
                     const std::size_t ci = static_cast<std::size_t>(r) * gw + c;
-                    if (raster[ci] == null_entity || !survey_tile_visible(body.survey, gw, gh, c, r))
+                    if (raster[ci] == null_entity || !survey_tile_visible(body_survey, gw, gh, c, r))
                         continue;
                     const tile_component* t = tile_rc(c, r);
                     if (!t)
@@ -5002,7 +5004,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                     continue; // unclaimed: key 0, draws nothing
                 const ImU32 mc = muted_nation_colour(palette::nation_colour(nat));
                 const unsigned key  = 1u + static_cast<unsigned>(nat % 126u);
-                const unsigned draw = survey_tile_visible(body.survey, gw, gh, c, r) ? 128u : 0u;
+                const unsigned draw = survey_tile_visible(body_survey, gw, gh, c, r) ? 128u : 0u;
                 border_table[ci] = (mc & ~IM_COL32_A_MASK) | ((key | draw) << IM_COL32_A_SHIFT);
             }
     }
@@ -5287,7 +5289,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 const int link_tier = link_of(tile, ldc, ldr);
                 if (link_tier == 0)
                     continue; // nothing is laid across THIS boundary (BL-1340)
-                if (!(survey_tile_visible(body.survey, gw, gh, ncol, nrow) || god_view_lift))
+                if (!(survey_tile_visible(body_survey, gw, gh, ncol, nrow) || god_view_lift))
                     continue; // BL-408: god view draws into the masked region too
                 if (skip_rungs && n < 4)
                 {
@@ -5327,7 +5329,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 if (nb.gy < 0 || nb.gy >= gh)
                     continue;
                 const int pc = ((nb.gx % gw) + gw) % gw;
-                if (!(survey_tile_visible(body.survey, gw, gh, pc, nb.gy) || god_view_lift))
+                if (!(survey_tile_visible(body_survey, gw, gh, pc, nb.gy) || god_view_lift))
                     continue;
                 // The raw column places the centre across the seam on its own.
                 ImVec2 p_sc = to_scr(vo, hex_local_centre(nb.gx, nb.gy, hex_size));
@@ -5968,7 +5970,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 }
                 // Bit 20: clear of the road mask (0-11) and the lane (12-19). See the
                 // layout note in the shade pass above.
-                v |= std::uint64_t{ survey_tile_visible(body.survey, gw, gh, cc, rr) } << 20;
+                v |= std::uint64_t{ survey_tile_visible(body_survey, gw, gh, cc, rr) } << 20;
                 v ^= fbits(vision_rc(cc, rr)) << 24;
                 if (draw_border_band)
                     v = mix(v, nation_rc(cc, rr));
@@ -6075,7 +6077,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                         break;
                     const std::size_t ci = static_cast<std::size_t>(r) * gw + cc;
                     if (raster[ci] == null_entity
-                        || !survey_tile_visible(body.survey, gw, gh, cc, r))
+                        || !survey_tile_visible(body_survey, gw, gh, cc, r))
                         continue; // the mask owns it: no route or rule
                     const tile_component* t = tile_rc(cc, r);
                     if (!t)
@@ -6267,7 +6269,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         const bool is_player_tile = has_owner && (corp_it->second == player_owner
                                                   || corp_it->second == viewing_seat(w));
         const bool selected       = is_selected_ground(id);
-        const bool surveyed = survey_tile_visible(body.survey, gw, gh, t_col, t_row);
+        const bool surveyed = survey_tile_visible(body_survey, gw, gh, t_col, t_row);
         const bool revealed = surveyed || god_view_lift;
         const float vision  = vision_rc(t_col, t_row);
 
@@ -7332,7 +7334,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             if (tit == w.tiles.end())
                 continue;
             const int col = tit->second.grid_x, row = tit->second.grid_y;
-            if (!(survey_tile_visible(body.survey, gw, gh, col, row) || god_view_lift))
+            if (!(survey_tile_visible(body_survey, gw, gh, col, row) || god_view_lift))
                 continue;
             if (!m.mine && !god_view_lift)
             {
@@ -7566,7 +7568,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             const auto tb = w.tiles.find(g.to);
             if (ta == w.tiles.end() || tb == w.tiles.end())
                 continue;
-            if (!(survey_tile_visible(body.survey, gw, gh, ta->second.grid_x, ta->second.grid_y)
+            if (!(survey_tile_visible(body_survey, gw, gh, ta->second.grid_x, ta->second.grid_y)
                   || god_view_lift))
                 continue;
             bool stack_behind = false;
@@ -7945,8 +7947,8 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         {
             const int rc = d.road_cell % gw, rr = d.road_cell / gw;
             const int uc = d.unit_cell % gw, ur = d.unit_cell / gw;
-            if (!god_view_lift && !(survey_tile_visible(body.survey, gw, gh, rc, rr)
-                                    && survey_tile_visible(body.survey, gw, gh, uc, ur)))
+            if (!god_view_lift && !(survey_tile_visible(body_survey, gw, gh, rc, rr)
+                                    && survey_tile_visible(body_survey, gw, gh, uc, ur)))
                 continue; // the survey mask owns unseen ground
             ImVec2 a = to_screen(hex_local_centre(rc, rr, hex_size));
             const ImVec2 b = to_screen(hex_local_centre(uc, ur, hex_size));
@@ -8015,7 +8017,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             const auto ct = w.tiles.find(nc.capital_tile);
             if (ct == w.tiles.end() || ct->second.body != state.active_body)
                 continue;
-            if (!(survey_tile_visible(body.survey, gw, gh, ct->second.grid_x, ct->second.grid_y)
+            if (!(survey_tile_visible(body_survey, gw, gh, ct->second.grid_x, ct->second.grid_y)
                   || god_view_lift))
                 continue;
             caps.push_back({ nid, ct->second.grid_x, ct->second.grid_y });
@@ -8212,7 +8214,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     state.tf_heads_drawn = state.tf_heads_in_dest_hex = state.tf_routes_end_at_centre = 0;
     state.tf_head_worst_r = 0.0f;
     if (state.overlay == overlay_mode::trade_flow)
-        for (const trade_flow_pass& p : w.player_trade_flow)
+        for (const trade_flow_pass& p : seat_trade_flow(w, viewing_seat(w))) // BL-1882: the viewer's own window
             if ((p.corp == viewing_seat(w) || p.corp == player_owner) && p.corp != null_entity) // BL-1406
                 tf_passes.push_back(&p);
     if (state.overlay == overlay_mode::trade_flow && !tf_passes.empty())

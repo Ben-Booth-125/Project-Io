@@ -1988,19 +1988,22 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
     // "what I bought"). Accumulated in a std::map and flushed in key order once
     // both sites have run, so the ring's order is the map's — deterministic.
     struct exchange_acc { float qty = 0.0f; float value = 0.0f; entity_id corp = null_entity; std::uint16_t parties = 0; };
-    std::map<std::tuple<entity_id, std::size_t, std::uint8_t, bool>, exchange_acc> exchange_rows;
+    // The last key is the SEAT the row is kept apart for: null for every
+    // unseated corporation's folded row, else the seat's own nation (it sorts
+    // after null exactly as the old `true` sorted after `false`).
+    std::map<std::tuple<entity_id, std::size_t, std::uint8_t, entity_id>, exchange_acc> exchange_rows;
     // BL-1402: the player's NATION's own exchanges (its buildings' sales and
     // purchases, NATIONS.md § What a nation owns) are the player's too.
-    // BL-1874: "mine" is any seat's (the ring is world state, so it cannot be
-    // the viewing client's); one seat reads exactly as before.
+    // BL-1882: "mine" is EACH SEAT'S OWN row - two seats' exchanges never fold
+    // into one (the ring is world state, so it cannot be the viewing client's);
+    // one seat reads exactly as before.
     auto record_exchange = [&w, &exchange_rows](entity_id market, std::size_t r, float qty, float price,
                                                 entity_id seller, entity_id buyer) {
         if (qty <= 0.0f)
             return;
         const std::uint8_t side = (buyer == null_entity) ? 0 : 1; // 0: sold TO the market
         const entity_id    corp = (side == 0) ? seller : buyer;
-        const bool         mine = corp != null_entity
-                               && is_seated(w, corp);
+        const entity_id    mine = (corp != null_entity && is_seated(w, corp)) ? corp : null_entity;
         exchange_acc& a = exchange_rows[std::make_tuple(market, r, side, mine)];
         a.qty   += qty;
         a.value += qty * price;

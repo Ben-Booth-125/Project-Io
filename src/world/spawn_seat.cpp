@@ -3,6 +3,7 @@
 #include "components.hpp"
 #include "market_clearing.hpp" // market_for_tile — the score's own catchment partition
 #include "corporation_generation.hpp" // BL-1154: the seat opens unarmed
+#include "survey_system.hpp" // BL-1882: a new seat's fog mirror
 
 #include <algorithm>
 #include <random>
@@ -305,7 +306,11 @@ bool add_seat(world& w, entity_id nation)
     if (w.player_entity == null_entity)
         w.player_entity = nation;
     else
+    {
         w.extra_seats.push_back(nation);
+        // BL-1882: the new seat's own fog mirror opens on what its nation knows.
+        seed_seat_survey_view(w, nation);
+    }
     seat_clean_slate(w, nation);
     move_seat_force(w, null_entity, nation);
     seat_release_dial_idled(w, nation);

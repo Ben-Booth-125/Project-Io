@@ -216,7 +216,7 @@ void draw_survey_section(const world& w, entity_id body_id)
     const auto bit = w.bodies.find(body_id);
     if (bit == w.bodies.end() || bit->second.type == body_type::star)
         return;
-    const survey_state& s = bit->second.survey;
+    const survey_state s = seat_survey_of(w, viewing_seat(w), body_id); // BL-1882: the viewer's own
 
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Survey");
 
@@ -941,7 +941,7 @@ void draw_selection_action(const world& w, const recipe_registry& reg,
             const auto bit = w.bodies.find(sel);
             const bool star = (bit != w.bodies.end() && bit->second.type == body_type::star);
             if (!star && bit != w.bodies.end() &&
-                bit->second.survey.phase != survey_phase::surveyed)
+                seat_survey_of(w, viewing_seat(w), sel).phase != survey_phase::surveyed) // BL-1882
             {
                 draw_survey_section(w, sel);   // the move is to survey it
             }

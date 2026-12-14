@@ -65,6 +65,17 @@ struct corp_standing
 /// result from clear_markets (src/world/market_clearing.hpp's corp_cash_flow) — pass an empty
 /// map if none is available yet (market_share resolves to 0 for everyone in that case, not a
 /// crash).
+///
+/// BL-1882: `is_player` and `capital_disclosed` are stamped for the FIRST seat
+/// (`world::player_entity`), the settle's own result. A screen re-stamps them for the nation
+/// its client looks from with `stamp_standings_for_viewer`, so one seat never reads
+/// another's books as its own.
 std::vector<corp_standing> compute_corp_standings(
     const world& w,
     const std::unordered_map<entity_id, corp_cash_flow>& cash_flow);
+
+/// BL-1882: re-stamp `is_player` and `capital_disclosed` on @p rows for @p viewer (the
+/// nation a client looks from, src/core/viewer.hpp): each true exactly on the viewer's own
+/// row. With the first seat as viewer it reproduces `compute_corp_standings`' stamps
+/// exactly; no other field is touched (every other axis is public).
+void stamp_standings_for_viewer(std::vector<corp_standing>& rows, entity_id viewer);

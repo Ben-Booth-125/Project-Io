@@ -1010,7 +1010,28 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// no id twice. Refused whole otherwise. v112 is a STRICT PREFIX of v113 and is read too
 /// (`k_world_save_version_pre_seats`), as a world with one seat or none (v111 and older
 /// as well).
-inline constexpr uint32_t world_save_version = 113;
+/// **114 (BL-1882 (per-seat views); MULTIPLAYER_PRINCIPLES.md § Preserve now 5 and 6) - EACH
+/// SEAT'S OWN VIEWS.** No section is added: v113's seat set section GROWS. After the seat
+/// ids, for each seat past the first in seat order, that seat's `world::seat_views` entry:
+/// a u32 count of fog mirror records, each (u32 body, u8 `survey_phase`, i32
+/// regions_total, i32 regions_done, i32 ticks_remaining), ascending body; then a u32 count
+/// of glimpse stamps, each (u32 body, i32 day tick), ascending body. The first seat's views
+/// stay where they always were (`body_component::survey`, `world::body_last_glimpse_tick`),
+/// so a single-player v114 stream is byte-identical to v113 bar the version word.
+/// Untrusted: every body a body of the stream, strictly ascending, each count at most the
+/// stream's body count; a phase `hidden`, `scanning` or `surveyed` (never the retired
+/// probe's byte); 0 <= regions_done <= regions_total <= the body's survey region count;
+/// `ticks_remaining` `k_survey_ticks_orbit_mapped` while scanning, else 0; `surveyed`
+/// with every region done. Refused whole otherwise. v113 is read too
+/// (`k_world_save_version_pre_seat_views`), every seat past the first with no view of its
+/// own yet - an old save's views load into the FIRST seat's slots, which is where they were.
+inline constexpr uint32_t world_save_version = 114;
+
+/// BL-1882: the first version whose seat set section carries each seat's views.
+inline constexpr uint32_t k_world_save_version_seat_views = 114;
+
+/// BL-1882: v113, the seat set with no views.
+inline constexpr uint32_t k_world_save_version_pre_seat_views = k_world_save_version_seat_views - 1;
 
 /// BL-1874: the first version carrying the seat set section (see above).
 inline constexpr uint32_t k_world_save_version_seats = 113;
@@ -1495,6 +1516,8 @@ inline constexpr bool world_stream_has_migration_carry(uint32_t v) { return v >=
 inline constexpr bool world_stream_has_carve_pricing(uint32_t v) { return v >= k_world_save_version_carve_pricing && !world_stream_is_space_line(v); }
 /// BL-1874: the seat set section.
 inline constexpr bool world_stream_has_seats(uint32_t v) { return v >= k_world_save_version_seats && !world_stream_is_space_line(v); }
+/// BL-1882: the seat set section carries each seat's views.
+inline constexpr bool world_stream_has_seat_views(uint32_t v) { return v >= k_world_save_version_seat_views && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1897,8 +1920,12 @@ std::size_t world_save_carve_pricing_section_bytes(const world& w);
 /// BL-1874, VERIFICATION ONLY: the v112 stream shape - no seat set section.
 void write_world_snapshot_pre_seats(const world& w, std::ostream& out);
 
-/// BL-1874: the v113 section's bytes (4 + 4 per seat past the first).
+/// BL-1874: the v113 section's bytes (4 + 4 per seat past the first), BL-1882 (v114): plus,
+/// per seat past the first, 4 + 17 per fog mirror record + 4 + 8 per glimpse stamp.
 std::size_t world_save_seats_section_bytes(const world& w);
+
+/// BL-1882, VERIFICATION ONLY: the v113 stream shape - the seat set with no views.
+void write_world_snapshot_pre_seat_views(const world& w, std::ostream& out);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit

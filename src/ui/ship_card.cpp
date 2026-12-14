@@ -253,7 +253,8 @@ std::string ship_status_text(const world& w, const recipe_registry& reg, entity_
 
 bool ship_seen_by_player(const world& w, const ui_state& s, entity_id ship)
 {
-    return ship_is_players(w, ship) || s.spectating || w.ships_found_by_player.count(ship) != 0;
+    // BL-1882: the sightings of the seat THIS client looks from.
+    return ship_is_players(w, ship) || s.spectating || seat_ships_found(w, viewing_seat(w)).count(ship) != 0;
 }
 
 void prune_ship_intents(const world& w, ui_state& s)

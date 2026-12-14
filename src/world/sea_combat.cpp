@@ -1421,10 +1421,22 @@ sea_day_tick run_sea_day(world& w, const recipe_registry& reg, int day_tick)
 {
     sea_day_tick out;
     w.ships_found_by_player.clear(); // BL-1534: the map reads today's, written below
+    for (auto& kv : w.seat_views) // BL-1882: so does every other seat's map
+        kv.second.ships_found.clear();
     w.sea_sightings.clear();         // BL-1533: so do the sides' own sightings
-    // BL-1874: the FIRST seat's sightings (world state every client holds alike);
-    // one store per seat is owed to multiplayer.
+    // BL-1882: EACH SEAT'S OWN sightings (world state every client holds alike, read
+    // through `seat_ships_found`). The first seat's are the old store; a seat past the
+    // first keeps its own in `world::seat_views`.
     const entity_id map_viewer = player_nation(w);
+    const auto map_set_of = [&](entity_id viewer) -> std::set<entity_id>* {
+        if (viewer == null_entity)
+            return nullptr;
+        if (viewer == map_viewer)
+            return &w.ships_found_by_player;
+        if (is_extra_seat(w, viewer))
+            return &w.seat_views[viewer].ships_found;
+        return nullptr;
+    };
     if (w.ships.empty())
     {
         settle_surf(w, out); // a save dropped the ship: nothing stranded survives it
@@ -1484,11 +1496,12 @@ sea_day_tick run_sea_day(world& w, const recipe_registry& reg, int day_tick)
                 continue;
             // BL-1530: holding the water reveals every hostile surface ship on it.
             const bool holds = sides.count(viewer) != 0 && share_of(w, sides, viewer) >= sp.sea_hold_share_permille;
+            std::set<entity_id>* const map_set = map_set_of(viewer); // BL-1882
             for (const presence& pc : ships)
             {
                 const sea_ship& t = w.ships.at(pc.ship);
                 const bool hostile = hostile_either(w, viewer, t.owner);
-                const bool for_map = viewer == map_viewer && t.owner != viewer; // BL-1534
+                const bool for_map = map_set != nullptr && t.owner != viewer; // BL-1534; BL-1882 any seat
                 if (!hostile && !for_map)
                     continue;
                 const int64_t st = std::max(0, stats(t).stealth);
@@ -1496,7 +1509,7 @@ sea_day_tick run_sea_day(world& w, const recipe_registry& reg, int day_tick)
                 const bool rolled = detection_roll(seed, day_tick, province_id, viewer, pc.ship, d, st);
                 const bool seen   = rolled || (hostile && holds && ship_class_of(t) != ship_class::submarine);
                 if (seen && for_map)
-                    w.ships_found_by_player.insert(pc.ship);
+                    map_set->insert(pc.ship);
                 if (seen && hostile)
                 {
                     found[viewer].push_back(&pc);

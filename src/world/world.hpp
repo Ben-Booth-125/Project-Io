@@ -122,6 +122,32 @@ struct trade_flow_pass
     std::map<std::pair<entity_id, std::uint16_t>, trade_refusal> best;
 };
 
+/// BL-1882 (MP_PER_SEAT_VIEWS; MULTIPLAYER_PRINCIPLES.md § Preserve now 5 and 6): what ONE
+/// SEAT PAST THE FIRST has seen - the stores that were one per world and written by every
+/// seat. Keyed by the seat's nation in `world::seat_views`. THE FIRST SEAT'S SLOT IS WHERE IT
+/// ALWAYS WAS (`body_component::survey`, `world::body_last_glimpse_tick`,
+/// `world::ships_found_by_player`, `world::player_trade_flow`), so a one-seat world holds no
+/// entry here and hashes, saves and plays exactly as before the seat set. Read and written
+/// only through the accessors below (`seat_survey_of`, `seat_glimpse_ticks`,
+/// `seat_ships_found`, `seat_trade_flow`), which route the first seat to its old slot.
+struct seat_view
+{
+    /// The seat's geographic fog mirror, body -> state (the first seat's is
+    /// `body_component::survey`). An absent body reads as campaign start would seed it
+    /// (`seat_survey_default`). SAVED (v114) and HASHED.
+    std::map<entity_id, survey_state> survey;
+    /// The seat's proximity-glimpse stamps, body -> day tick (the first seat's is
+    /// `world::body_last_glimpse_tick`). SAVED (v114) and HASHED.
+    std::map<entity_id, int> glimpse_tick;
+    /// The other nations' ships the seat's side found on the last sea day (the first
+    /// seat's is `world::ships_found_by_player`). UI only, rewritten each sea day: neither
+    /// saved nor hashed, exactly as the first seat's.
+    std::set<entity_id> ships_found;
+    /// The seat's trade-flow window (the first seat's is `world::player_trade_flow`).
+    /// Write-only for the sim and transient: neither saved nor hashed, as the first seat's.
+    std::vector<trade_flow_pass> trade_flow;
+};
+
 /// Result of an intra-body pathfind (BL-077): the terrain-weighted path cost, whether the
 /// cheapest path crosses ocean (=> sea mode, else land), and whether the endpoints connect.
 /// DIRECTED (BL-1126): a river discounts an edge in one direction, so the cost is the
@@ -334,6 +360,13 @@ struct world
     /// writes a u32 zero, v113). Saved; folded into `state_hash`.
     std::vector<entity_id> extra_seats;
 
+    /// BL-1882 (MP_PER_SEAT_VIEWS): each seat past the first's own views (`seat_view`),
+    /// keyed by its nation; std::map for a deterministic walk. Empty in single player:
+    /// the first seat's views keep their old stores. Its survey and glimpse halves are
+    /// saved (v114, inside the seat set section) and folded into `state_hash` (only
+    /// when an entry holds either, so a one-seat world hashes as before).
+    std::map<entity_id, seat_view> seat_views;
+
     /// The system's central star (a body entity of type body_type::star). Drawn
     /// at the Solar canvas centre; its name titles the minimap when the Solar
     /// canvas is shown there.
@@ -498,7 +531,8 @@ struct world
     /// BL-1534: the other nations' ships the player's side found on the last sea day, as the
     /// pass rolled them: what the map draws. A READ FOR THE UI ONLY: nothing in the simulation
     /// reads it, so it is neither hashed nor saved, and a loaded world draws none until its
-    /// next day.
+    /// next day. BL-1882: the FIRST seat's; a seat past the first's are its `seat_view`'s
+    /// (read every seat's through `seat_ships_found`).
     std::set<entity_id> ships_found_by_player;
 
     /// BL-1533 (MILITARY.md § Sea, "A side's sightings"; Ben, 2026-11-08): (viewer nation,
@@ -855,7 +889,8 @@ struct world
     /// Newest pass at the back; at most `trade_flow_window` passes are kept, the
     /// trailing window the lens sizes its arrows over. Each pass carries the corp
     /// it was taken for; nothing clears the window on a seat change, so the lens
-    /// filters on `trade_flow_pass::corp == player_entity`.
+    /// filters on `trade_flow_pass::corp == player_entity`. BL-1882: the FIRST seat's
+    /// window; a seat past the first's is its `seat_view`'s (`seat_trade_flow`).
     std::vector<trade_flow_pass> player_trade_flow;
     static constexpr std::size_t trade_flow_window = 4;
 
@@ -978,6 +1013,8 @@ struct world
     /// past position is ever reconstructed — the fog reads the stamp, never recomputes
     /// geometry. Held off `body_component` (the `corp_market_pools` rationale) to keep the
     /// body's future flat-binary layout untouched. std::map for deterministic iteration.
+    /// BL-1882: the FIRST seat's stamps; a seat past the first's are its `seat_view`'s
+    /// (read every seat's through `seat_glimpse_ticks`).
     std::map<entity_id, int> body_last_glimpse_tick;
 
     /// Lazily-built per-body raster index (grid_y*grid_width + grid_x -> tile entity, or
@@ -1808,6 +1845,47 @@ bool is_seated(const world& w, entity_id id);
 /// seat. Empty with nobody seated.
 std::vector<entity_id> seated_nations(const world& w);
 
+// ---------------------------------------------------------------------------
+// BL-1882 — per-seat views (MULTIPLAYER_PRINCIPLES.md § Preserve now 5 and 6)
+// ---------------------------------------------------------------------------
+// The geographic fog mirror, the proximity glimpses, the sea map's sightings and
+// the trade-flow window are one per SEAT. The first seat's live where they always
+// did; a seat past the first's live in `world::seat_views`. A SIMULATION writer
+// passes the seat that owns the event (the convoy's nation, the mapping nation);
+// a SCREEN reader passes the nation its client looks from (`viewing_seat`,
+// src/core/viewer.hpp). Any id that is not a seat past the first - the first
+// seat, null, a rival - reads the first seat's slot, exactly the read every
+// caller made before the seat set (so --spectate's anchor reads as before).
+
+/// True iff @p id is a seat PAST THE FIRST (`world::extra_seats`), so its views
+/// live in `world::seat_views` rather than the first seat's slots.
+bool is_extra_seat(const world& w, entity_id id);
+
+/// What campaign start seeds a body's fog mirror to (`init_survey_states`): the
+/// home world and the star `surveyed` whole, every other body `hidden`.
+survey_state seat_survey_default(const world& w, entity_id body);
+
+/// The fog mirror @p seat sees for @p body: `body_component::survey` for the
+/// first seat (and any id that is not a seat past the first), the seat's own
+/// entry otherwise (`seat_survey_default` while it has none). A copy, so an
+/// absent entry needs no storage.
+survey_state seat_survey_of(const world& w, entity_id seat, entity_id body);
+
+/// The writable fog mirror of @p seat for @p body, created at its default on
+/// first write for a seat past the first; null for an unknown body.
+survey_state* seat_survey_slot(world& w, entity_id seat, entity_id body);
+
+/// The proximity-glimpse stamps @p seat reads (`world::body_last_glimpse_tick`
+/// for the first seat).
+const std::map<entity_id, int>& seat_glimpse_ticks(const world& w, entity_id seat);
+
+/// The other nations' ships @p seat's side found on the last sea day
+/// (`world::ships_found_by_player` for the first seat).
+const std::set<entity_id>& seat_ships_found(const world& w, entity_id seat);
+
+/// @p seat's trade-flow window (`world::player_trade_flow` for the first seat).
+const std::vector<trade_flow_pass>& seat_trade_flow(const world& w, entity_id seat);
+
 /// GENERATION ONLY (BL-1407): a nation's lowest-id SPECIALIST CHARTER
 /// (`world::gen_charters`), the record the charter walk and the reconciliation
 /// reason over; null for a minor and always null once the charters close.
@@ -1895,8 +1973,7 @@ activity_vis body_activity_visibility(const world& w, entity_id body, int now_ti
 /// from, `viewing_seat` in src/core/viewer.hpp) — its buildings, convoys, routes
 /// and comms satellites. `body_activity_visibility` is this with the first seat
 /// (`world::player_entity`), which the corp AI's blackboard and single player
-/// read. The glimpse store (`body_last_glimpse_tick`) is still one store for
-/// every seat.
+/// read. The glimpses read are the viewer's own (`seat_glimpse_ticks`, BL-1882).
 activity_vis body_activity_visibility_for(const world& w, entity_id viewer, entity_id body, int now_tick,
                                           int route_fresh_ticks   = route_fresh_ticks_default,
                                           int glimpse_fresh_ticks = glimpse_fresh_ticks_default);
@@ -1926,3 +2003,8 @@ float body_closest_approach_au(const world& w, entity_id body, entity_id lane_a,
 /// sampled positions ARE the completion-tick positions.
 void record_proximity_glimpses(world& w, entity_id lane_a, entity_id lane_b, int tick,
                                float radius_au = glimpse_radius_au_default);
+
+/// BL-1882: the same, stamped into @p seat's own glimpse store (`seat_glimpse_ticks`);
+/// the overload above is this with the first seat.
+void record_proximity_glimpses_for(world& w, entity_id seat, entity_id lane_a, entity_id lane_b, int tick,
+                                   float radius_au = glimpse_radius_au_default);

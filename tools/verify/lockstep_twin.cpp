@@ -147,6 +147,7 @@
 #include "world/digitisation_tree_data.hpp"
 #include "world/orbital_system.hpp"
 #include "world/spawn_seat.hpp"
+#include "world/survey_system.hpp" // BL-1882: the V rows map for one seat and read the other's
 #include "world/world.hpp"
 #include "world/world_save.hpp"
 #include "world/world_threads.hpp"
@@ -426,6 +427,187 @@ void step_world(world& w, const recipe_registry& reg, int t)
     (void)run_settle_tick(w, reg, k_app_validation_ticks + t, day, /*spectating=*/false, nullptr);
 }
 
+// ---------------------------------------------------------------------------
+// THE V ROWS (BL-1882, MP_PER_SEAT_VIEWS; MULTIPLAYER_PRINCIPLES.md § Preserve now 5
+// and 6): after the twin run, on the host's own world (which played every tick with
+// two seats), each seat's views must be its own.
+//   V1  seat B maps a body: seat A's fog mirror (every body's) does not move, B's does;
+//       then A maps one: B's mirror (every body's) does not move.
+//   V2  a glimpse stamped for B lands in B's store only.
+//   V3  every sea-map sighting is of another nation's ship, in each seat's own set.
+//   V4  every exchange row naming a seat is that seat's alone (parties 1), and B's
+//       nation has rows of its own.
+//   V5  each seat's trade-flow window holds only its own passes, and B's is not empty.
+//   V6  a save round trip keeps B's views and the hash; a v113 stream reads with none.
+// V1, V2 and V6 run on a snapshot copy; V3-V5 read the host as the twin left it.
+// ---------------------------------------------------------------------------
+int check_seat_views(const world& host, const std::vector<entity_id>& seats)
+{
+    int failed = 0;
+    const auto row = [&](bool ok, const char* name, const std::string& what) {
+        std::printf("  %-3s %s  %s\n", name, ok ? "PASS" : "FAIL", what.c_str());
+        if (!ok)
+            ++failed;
+    };
+    const entity_id A = seats.front();
+    const entity_id B = seats.back();
+    std::unique_ptr<world> cw = join_from_snapshot(host);
+    world& c = *cw;
+    const auto mirrors_of = [&](entity_id seat) {
+        std::vector<std::tuple<entity_id, int, int, int, int>> out;
+        for (const entity_id b : sorted_keys(c.bodies))
+        {
+            const survey_state s = seat_survey_of(c, seat, b);
+            out.emplace_back(b, static_cast<int>(s.phase), s.regions_total, s.regions_done, s.ticks_remaining);
+        }
+        return out;
+    };
+    // A body the seat can map one more region of.
+    const auto mappable = [&](entity_id seat, entity_id skip) {
+        for (const entity_id b : sorted_keys(c.bodies))
+        {
+            if (b == skip || !survey_knowledge_applies(c, b))
+                continue;
+            const body_survey_knowledge* k = survey_knowledge_of(c, seat, b);
+            const auto& bc = c.bodies.at(b);
+            if (k == nullptr || k->regions_mapped < survey_region_count(bc.grid_width, bc.grid_height))
+                return b;
+        }
+        return null_entity;
+    };
+    {
+        const entity_id body = mappable(B, null_entity);
+        const auto a0 = mirrors_of(A);
+        const survey_state b0 = seat_survey_of(c, B, body);
+        const int mapped = body == null_entity ? 0 : survey_map_regions(c, B, body, 1);
+        const survey_state b1 = seat_survey_of(c, B, body);
+        const bool a_still = mirrors_of(A) == a0;
+        const bool b_moved = mapped == 1 && (b1.regions_done != b0.regions_done || b1.phase != b0.phase);
+        row(body != null_entity && a_still && b_moved, "V1a",
+            "seat " + std::to_string(B) + " maps body " + std::to_string(body) + ": its mirror "
+                + std::to_string(b0.regions_done) + "->" + std::to_string(b1.regions_done) + "/"
+                + std::to_string(b1.regions_total) + ", seat " + std::to_string(A) + "'s mirrors "
+                + (a_still ? "unchanged" : "MOVED"));
+        const entity_id body2 = mappable(A, null_entity);
+        const auto bb0 = mirrors_of(B);
+        const auto aa0 = mirrors_of(A);
+        const int mapped2 = body2 == null_entity ? 0 : survey_map_regions(c, A, body2, 1);
+        const bool b_still = mirrors_of(B) == bb0;
+        const bool a_moved = mapped2 == 1 && mirrors_of(A) != aa0;
+        row(body2 != null_entity && b_still && a_moved, "V1b",
+            "seat " + std::to_string(A) + " maps body " + std::to_string(body2) + ": its mirror "
+                + (a_moved ? "moved" : "DID NOT MOVE") + ", seat " + std::to_string(B) + "'s mirrors "
+                + (b_still ? "unchanged" : "MOVED"));
+    }
+    {
+        const std::map<entity_id, int> a0 = seat_glimpse_ticks(c, A);
+        const std::size_t b0 = seat_glimpse_ticks(c, B).size();
+        entity_id other = null_entity;
+        for (const entity_id b : sorted_keys(c.bodies))
+            if (b != c.home_body && b != c.star_body)
+            {
+                other = b;
+                break;
+            }
+        // A corridor wide enough to take every body: the store, not the geometry, is under test.
+        record_proximity_glimpses_for(c, B, c.home_body, other, c.current_day_tick + 1, 1.0e6f);
+        const std::size_t b1 = seat_glimpse_ticks(c, B).size();
+        const bool a_still = seat_glimpse_ticks(c, A) == a0;
+        row(b1 > b0 && a_still, "V2",
+            "a glimpse for seat " + std::to_string(B) + ": its stamps " + std::to_string(b0) + "->"
+                + std::to_string(b1) + ", seat " + std::to_string(A) + "'s " + (a_still ? "unchanged" : "MOVED"));
+    }
+    {
+        bool ok = true;
+        std::size_t na = 0, nb = 0;
+        for (const entity_id s : {A, B})
+            for (const entity_id ship : seat_ships_found(host, s))
+            {
+                const auto it = host.ships.find(ship);
+                if (it == host.ships.end() || it->second.owner == s)
+                    ok = false;
+                (s == A ? na : nb) += 1;
+            }
+        row(ok, "V3",
+            "sea-map sightings: seat " + std::to_string(A) + " " + std::to_string(na) + ", seat "
+                + std::to_string(B) + " " + std::to_string(nb) + " (each of another nation's ship)"
+                + (na + nb == 0 ? " [no ship found on the last sea day: unexercised]" : ""));
+    }
+    {
+        bool ok = true;
+        std::size_t named_a = 0, named_b = 0, co_market = 0;
+        std::map<std::tuple<int, entity_id, int, int>, int> seen; // (tick, market, good, side) -> seat bits
+        for (const exchange_record& e : host.exchanges.entries)
+        {
+            const entity_id party = e.side == 0 ? e.seller : e.buyer;
+            if (party == A || party == B)
+            {
+                if (e.parties != 1)
+                    ok = false;
+                (party == A ? named_a : named_b) += 1;
+                int& bits = seen[{e.tick, e.market, static_cast<int>(e.resource), static_cast<int>(e.side)}];
+                bits |= party == A ? 1 : 2;
+                if (bits == 3)
+                    ++co_market;
+            }
+        }
+        row(ok && named_b > 0, "V4",
+            "exchange rows named seat " + std::to_string(A) + " " + std::to_string(named_a) + ", seat "
+                + std::to_string(B) + " " + std::to_string(named_b) + ", each a seat's own (parties 1); "
+                + std::to_string(co_market) + " (tick, market, good, side) keys carry both seats' rows apart");
+    }
+    {
+        bool ok = true;
+        std::size_t pa = 0, pb = 0;
+        for (const trade_flow_pass& p : seat_trade_flow(host, A))
+        {
+            ok = ok && p.corp == A;
+            ++pa;
+        }
+        for (const trade_flow_pass& p : seat_trade_flow(host, B))
+        {
+            ok = ok && p.corp == B;
+            ++pb;
+        }
+        row(ok && pb > 0, "V5",
+            "trade-flow windows: seat " + std::to_string(A) + " " + std::to_string(pa) + " passes, seat "
+                + std::to_string(B) + " " + std::to_string(pb) + ", each its own");
+    }
+    {
+        std::stringstream ss(std::ios::in | std::ios::out | std::ios::binary);
+        write_world_snapshot(c, ss);
+        ss.seekg(0);
+        world back;
+        const bool ok = read_world_snapshot(back, ss);
+        const auto bit = back.seat_views.find(B);
+        const auto cit = c.seat_views.find(B);
+        const bool kept = ok && bit != back.seat_views.end() && cit != c.seat_views.end()
+                       && bit->second.survey.size() == cit->second.survey.size()
+                       && bit->second.glimpse_tick == cit->second.glimpse_tick;
+        bool same_survey = kept;
+        if (kept)
+            for (const auto& [b, s] : cit->second.survey)
+            {
+                const auto o = bit->second.survey.find(b);
+                same_survey = same_survey && o != bit->second.survey.end() && o->second.phase == s.phase
+                           && o->second.regions_done == s.regions_done && o->second.regions_total == s.regions_total
+                           && o->second.ticks_remaining == s.ticks_remaining;
+            }
+        const bool hash_eq = ok && back.state_hash(7) == c.state_hash(7);
+        std::stringstream s113(std::ios::in | std::ios::out | std::ios::binary);
+        write_world_snapshot_pre_seat_views(c, s113);
+        s113.seekg(0);
+        world old;
+        const bool ok113 = read_world_snapshot(old, s113);
+        const bool none113 = ok113 && old.seat_views.empty() && old.extra_seats == c.extra_seats;
+        row(same_survey && hash_eq && none113, "V6",
+            std::string("save round trip keeps seat ") + std::to_string(B) + "'s views "
+                + (same_survey ? "whole" : "NOT WHOLE") + ", hash " + (hash_eq ? "equal" : "DIFFERS")
+                + "; a v113 stream reads " + (none113 ? "with no seat's own views" : "WRONGLY"));
+    }
+    return failed;
+}
+
 struct client
 {
     const char*            name = "";
@@ -485,6 +667,10 @@ struct seed_result
     long long           control_hits = 0;   ///< S1 control: scorer tries for the unseated copy
     bool                control_ran = false;
     bool s1() const { return seat_auto == 0 && seat_books_moved == 0 && (!control_ran || control_hits > 0); }
+    /// BL-1882 (V rows): each seat's views are its own. Run when the host holds two seats.
+    bool                views_ran = false;
+    int                 views_failed = 0;
+    bool v() const { return !views_ran || views_failed == 0; }
     bool s2() const { return rival_auto > 0; }
     int                 ticks = 0;
     int                 commands_total = 0;
@@ -507,7 +693,7 @@ struct seed_result
             return false;
         if (!r2_exercised())
             return false;
-        if (!s1() || !s2() || seats != seats_wanted)
+        if (!s1() || !s2() || !v() || seats != seats_wanted)
             return false;
         for (const client& c : clients)
             if (!c.pass())
@@ -783,6 +969,13 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
                 res.s1() ? "PASS" : "FAIL");
     std::printf("  S2 (rivals act): scorer commands applied for rivals %lld -> %s\n", res.rival_auto,
                 res.s2() ? "PASS" : "FAIL");
+    if (seats.size() >= 2)
+    {
+        std::printf("  V (BL-1882, per-seat views):\n");
+        res.views_ran    = true;
+        res.views_failed = check_seat_views(host, seats);
+        std::printf("  V -> %s\n", res.v() ? "PASS" : "FAIL");
+    }
     std::printf("  S3 (smoke: no world code reads the viewer, so this cannot fail - R3 rests on src/world never including core/viewer.hpp): host viewed %u, clients viewed %u\n",
                 static_cast<unsigned>(view_host), static_cast<unsigned>(view_client));
     std::printf("  commands: %d issued, %d applied on the host  -> %s  (%.1f s)\n",

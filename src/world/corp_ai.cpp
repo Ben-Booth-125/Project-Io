@@ -307,6 +307,14 @@ resource_type primary_output(const recipe& rc)
 }
 
 /// Whether `tile` is revealed under its body's survey state (geographic fog).
+///
+/// BL-1882 (per-seat views): this reads the FIRST seat's fog mirror
+/// (`body_component::survey`), exactly the store every rival read before the seat set,
+/// so a one-seat world picks the same sites. Since BL-1882 only the first seat's own
+/// mapping writes that store - a seat past the first keeps its own in
+/// `world::seat_views` - so another human's survey no longer moves what rivals build.
+/// Reading the PICKING nation's own knowledge instead would change one-seat play and
+/// is a design call, not this fix's.
 bool tile_surveyed(const world& w, const tile_component& tc)
 {
     const auto bit = w.bodies.find(tc.body);
