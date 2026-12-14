@@ -1617,6 +1617,32 @@
    ],
    "title": "Two economy harness rows fail on the sprint 79 base: base_harness R1b and nation_tech_harness T2p/T2r",
    "design": "Found 2026-12-12 by the sprint 79 gate; both fail identically at merge base 720784da8 (built and run there), so neither is multiplayer work. base_harness R1b: \"with no hub the same mine extracts 12.00: a base makes no points of its own, as no city does\" fails (30/31). nation_tech_harness T2p \"Route Planning I: the holder's corp prices an overland leg x0.98\" and T2r \"a ported leg discounts its haul, never its port handling\" fail. WORK: find the commit that moved each (bisect on main), fix the cause or bring Ben the re-pin with the cause. Never weaken a row to pass."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-14",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (BL-1880 lane report, 2026-12-14)",
+   "requires": [
+    "BL-1880"
+   ],
+   "id": "BL-1896",
+   "short_name": "MP_DROP_DETECT_TIMEOUT",
+   "category": "Economy",
+   "priority": "B",
+   "difficulty": 2,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/core/net_session.cpp",
+    "src/core/net_transport.cpp",
+    "src/core/net_play.cpp"
+   ],
+   "title": "Detect a dead seat in seconds, not minutes",
+   "design": "A dropped seat is noticed only when the transport gives up on the connection, 120 to 600 s by net_transport.cpp's own constants; until then the host stalls every step on the dead client (about 11 minutes in the BL-1880 loopback). The session should drop a seat that has acked nothing for a short wall-clock span (a few seconds, tuned live) and stamp its unseat then, so the rest play on. A slow but live client must not be dropped: the span is measured against acks, and a client mid-snapshot is exempt."
   }
  ]
 }

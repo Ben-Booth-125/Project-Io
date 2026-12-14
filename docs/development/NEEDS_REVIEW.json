@@ -3823,6 +3823,56 @@
    "what": "BL-1879 said the host's Start seats everyone on one stamped step and opens play paused. Built instead: Host Game builds a world as New Game does and hosts it as play opens; the session starts paused with the Lobby window over the world; each joiner is seated (drawn from the draw seed) the step the host admits them, exactly as a late joiner is; Start resumes the clock for everyone, and late join stays open. Two smaller calls: the snapshot an app sends is its SAVE (so the calendar, generation report and presentation caches arrive as a loaded save does), which a headless --join cannot read; and a press in a networked game returns applied when it is queued, since it lands two steps later on every instance (a refusal shows only as nothing happening).",
    "why_it_matters": "Seating at admission keeps one path for early and late joiners and needed no new stream entry. A lobby where everyone is seated at once would need a pre-play phase the session does not have.",
    "recommendation": "Keep it; look at the Lobby in the live click and say if Start should do more than start the clock."
+  },
+  {
+   "raised": "2026-12-14",
+   "status": "open",
+   "options": [],
+   "files": [
+    "src/world/corp_ai.cpp",
+    "src/world/survey_system.cpp"
+   ],
+   "resolution": null,
+   "id": "NR-1409",
+   "title": "Rivals read the first seat's survey; should each read its own nation's?",
+   "kind": "question",
+   "source": "Sprint 80, BL-1882 (per-seat views), 2026-12-14",
+   "what": "BL-1882 gave every seat its own survey. The rival layer's tile_surveyed still reads the first seat's survey, as before, so a one-seat world plays byte-identically. A side effect: only the first seat's surveying now moves rival builds; a second human's surveying no longer does.",
+   "why_it_matters": "Rivals reading the human's map was always an odd coupling. Fixing it (each rival reads its own nation's survey) changes one-seat play and moves the digests.",
+   "recommendation": "Have rivals read their own nation's survey, in its own item with a re-bless; until then the coupling is to the first seat only."
+  },
+  {
+   "raised": "2026-12-14",
+   "status": "open",
+   "options": [],
+   "files": [
+    "src/core/net_session.cpp",
+    "src/world/spawn_seat.cpp"
+   ],
+   "resolution": null,
+   "id": "NR-1410",
+   "title": "A dropped seat's identity on rejoin, and what a leave or a desync drop hands to the AI",
+   "kind": "question",
+   "source": "Sprint 80, BL-1880 (dropped-seat AI), 2026-12-14",
+   "what": "Three readings taken by BL-1880: (1) a joiner is offered a rival-held nation first, so a brand-new joiner can take a dropped human's nation; nothing proves the rejoiner is the same person. (2) A seat that sends BYE (leaves for good) or is dropped after repeated desync is NOT handed to the scored AI; that nation stays seated with nobody playing it. (3) While held, other rivals see the nation as any rival.",
+   "why_it_matters": "The grant (AI_OPPONENT.md § 11) admits the AI only for a DISCONNECTED human. A leave is not a disconnect, so (2) follows the grant's letter but leaves an unplayed nation.",
+   "recommendation": "(1) give each seat a rejoin token in the snapshot so the held nation goes back only to its holder; (2) widen the grant to cover a leave and a desync drop, which is your call."
+  },
+  {
+   "raised": "2026-12-14",
+   "status": "open",
+   "options": [],
+   "files": [
+    "tools/verify/world_digest.hpp"
+   ],
+   "resolution": null,
+   "id": "NR-1411",
+   "title": "Re-pin player_seed_sweep D_land / D_settle / D_seat for the multiplayer save bumps",
+   "kind": "question",
+   "source": "Sprint 80, BL-1882 + BL-1880, 2026-12-14",
+   "what": "Both lanes bumped the save format (per-seat views, held seats). The three snapshot-byte digests fail 16/16 as a result; D_search passes. Each lane rebuilt the digest's snapshot in the old shape and got 16/16 PASS against the current pins, so play is unchanged and only the bytes moved.",
+   "why_it_matters": "A digest that hashes the snapshot bytes moves on every format bump, as the sprint 79 re-pin did.",
+   "recommendation": "Re-pin once, after both merges, as a format-only re-pin."
   }
  ]
 }

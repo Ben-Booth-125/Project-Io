@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*227 entries — 100 open, 127 resolved.*
+*230 entries — 103 open, 127 resolved.*
 
 ---
 
@@ -1146,6 +1146,39 @@ BL-1879 said the host's Start seats everyone on one stamped step and opens play 
 > **Recommendation:** Keep it; look at the Lobby in the live click and say if Start should do more than start the clock.
 
 *Files: `src/core/app_net.cpp`, `src/core/net_play.cpp`, `src/ui/startup_screens.cpp`*
+
+### NR-1409 — Rivals read the first seat's survey; should each read its own nation's?
+*question · raised 2026-12-14 · from Sprint 80, BL-1882 (per-seat views), 2026-12-14*
+
+BL-1882 gave every seat its own survey. The rival layer's tile_surveyed still reads the first seat's survey, as before, so a one-seat world plays byte-identically. A side effect: only the first seat's surveying now moves rival builds; a second human's surveying no longer does.
+
+**Why it matters.** Rivals reading the human's map was always an odd coupling. Fixing it (each rival reads its own nation's survey) changes one-seat play and moves the digests.
+
+> **Recommendation:** Have rivals read their own nation's survey, in its own item with a re-bless; until then the coupling is to the first seat only.
+
+*Files: `src/world/corp_ai.cpp`, `src/world/survey_system.cpp`*
+
+### NR-1410 — A dropped seat's identity on rejoin, and what a leave or a desync drop hands to the AI
+*question · raised 2026-12-14 · from Sprint 80, BL-1880 (dropped-seat AI), 2026-12-14*
+
+Three readings taken by BL-1880: (1) a joiner is offered a rival-held nation first, so a brand-new joiner can take a dropped human's nation; nothing proves the rejoiner is the same person. (2) A seat that sends BYE (leaves for good) or is dropped after repeated desync is NOT handed to the scored AI; that nation stays seated with nobody playing it. (3) While held, other rivals see the nation as any rival.
+
+**Why it matters.** The grant (AI_OPPONENT.md § 11) admits the AI only for a DISCONNECTED human. A leave is not a disconnect, so (2) follows the grant's letter but leaves an unplayed nation.
+
+> **Recommendation:** (1) give each seat a rejoin token in the snapshot so the held nation goes back only to its holder; (2) widen the grant to cover a leave and a desync drop, which is your call.
+
+*Files: `src/core/net_session.cpp`, `src/world/spawn_seat.cpp`*
+
+### NR-1411 — Re-pin player_seed_sweep D_land / D_settle / D_seat for the multiplayer save bumps
+*question · raised 2026-12-14 · from Sprint 80, BL-1882 + BL-1880, 2026-12-14*
+
+Both lanes bumped the save format (per-seat views, held seats). The three snapshot-byte digests fail 16/16 as a result; D_search passes. Each lane rebuilt the digest's snapshot in the old shape and got 16/16 PASS against the current pins, so play is unchanged and only the bytes moved.
+
+**Why it matters.** A digest that hashes the snapshot bytes moves on every format bump, as the sprint 79 re-pin did.
+
+> **Recommendation:** Re-pin once, after both merges, as a format-only re-pin.
+
+*Files: `tools/verify/world_digest.hpp`*
 
 ---
 
