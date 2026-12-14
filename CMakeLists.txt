@@ -483,8 +483,11 @@ target_compile_options(io_ground_bake PRIVATE ${IO_WARNING_FLAGS})
 # it grew rather than on one change, and this is where it reports.
 if(MSVC)
     # world_save.cpp joined 2026-12-02: a cold build stopped on it with C1128.
+    # tools/verify/nation_tech_harness.cpp joined 2026-12-14: the multiplayer merge
+    # added its seat tail terms beside the era goods and a Debug build reached C1128.
     set_source_files_properties(src/core/verify_api.cpp src/ui/startup_screens.cpp
         src/world/world_save.cpp
+        tools/verify/nation_tech_harness.cpp
         PROPERTIES COMPILE_OPTIONS "/bigobj")
 endif()
 

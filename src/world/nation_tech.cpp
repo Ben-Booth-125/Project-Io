@@ -3,6 +3,7 @@
 #include "campaign_settle.hpp" // k_campaign_settle_ticks (BL-1324: the age quarter)
 #include "components.hpp"
 #include "nation_budget.hpp"
+#include "placement_rules.hpp" // goods_known_to: k_extractable, the goods the ground yields
 #include "recipe_registry.hpp"
 #include "resource_names.hpp"
 #include "space_assets.hpp"    // BL-1612: space_home_body_of (the gate's home body)
@@ -437,8 +438,9 @@ constexpr const auto& k_read_mechanics = space_keys::near_space;
 /// Mechanic keys with a reader that are not space keys. `offshore_drilling` (Offshore
 /// Drilling, BL-1522, Ben 2026-11-10): read by placement_rules::can_place_in_world - an
 /// Oil Platform may stand on shelf sea. tech_tree_store.js --check exempts exactly these
-/// from the space-key lists.
-constexpr std::string_view k_read_other_mechanics[] = { "offshore_drilling" };
+/// from the space-key lists. `internet` (Packet Networks, BL-1891, Ben 2026-12-12): read by
+/// inject_population_demand - a gated household row (computers) waits on it.
+constexpr std::string_view k_read_other_mechanics[] = { "offshore_drilling", "internet" };
 
 /// Named extraction sites a scope may name (`extraction_site_name`).
 constexpr std::string_view k_sites[] = { "farm", "fishing_wharf", "well" };
@@ -541,6 +543,7 @@ struct resolved_unlock
     std::size_t      node = 0;
     std::string_view recipe;                         // unlock_recipe
     building_type    building = building_type::none; // unlock_structure
+    bool             early_space = false;            // BL-1892: `node` is an io::es index
 };
 
 struct resolved_mechanic
@@ -646,8 +649,16 @@ const effect_tables& tables()
         }
         // BL-1613: the Early Space tree's modifier rows fold beside them. Its
         // mechanic keys are answered from the ES held set (nation_has_mechanic).
+        // BL-1892 (Ben, 2026-12-12: "Authored production methods, bulk unlocked with tech"):
+        // its unlock_recipe rows fold into the one recipe list, marked as ES nodes.
         for (const io::es::effect& ee : io::es::effects)
         {
+            if (ee.kind == io::es::effect_kind::unlock_recipe && ee.node >= 0 && ee.node < io::es::node_count
+                && classify_effect(as_dg_effect(ee)) == effect_reading::read)
+            {
+                out.recipe_unlocks.push_back({ static_cast<std::size_t>(ee.node), ee.target, building_type::none, true });
+                continue;
+            }
             if (ee.kind != io::es::effect_kind::modifier || ee.node < 0 || ee.node >= io::es::node_count)
                 continue;
             const io::dg::effect e = as_dg_effect(ee);
@@ -1182,6 +1193,46 @@ bool recipe_offered(const world& w, const recipe_registry& reg, entity_id viewer
     return recipe_unlocked(w, reg, viewer, recipe_id);
 }
 
+std::bitset<resource_count> goods_known_to(const world& w, const recipe_registry& reg, entity_id viewer)
+{
+    std::bitset<resource_count> known;
+    const std::size_t retired = static_cast<std::size_t>(resource_type::construction_capacity);
+    if (viewer == null_entity)
+    {
+        known.set();
+        known.reset(retired);
+        return known;
+    }
+    for (const resource_type r : placement_rules::k_extractable)
+        known.set(static_cast<std::size_t>(r));
+    for (const auto& [mid, m] : w.markets)
+    {
+        (void)mid;
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (m.inventory[r] > 0.0f)
+                known.set(r);
+    }
+    const entity_id home = owner_home_nation(w, viewer);
+    for (std::size_t i = 0; i < reg.recipe_count(); ++i)
+    {
+        const recipe* rc = reg.get_recipe(static_cast<std::uint16_t>(i));
+        if (rc == nullptr)
+            continue;
+        bool makes_unknown = false;
+        for (std::size_t r = 0; r < resource_count && !makes_unknown; ++r)
+            makes_unknown = rc->outputs[r] > 0.0f && !known.test(r);
+        if (!makes_unknown || !recipe_offered(w, reg, viewer, static_cast<std::uint16_t>(i)))
+            continue;
+        if (!rc->mechanic.empty() && !nation_has_mechanic(w, home, rc->mechanic))
+            continue;
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (rc->outputs[r] > 0.0f)
+                known.set(r);
+    }
+    known.reset(retired);
+    return known;
+}
+
 bool recipe_unlocked(const world& w, const recipe_registry& reg, entity_id corp,
                      std::uint16_t recipe_id)
 {
@@ -1199,7 +1250,10 @@ bool recipe_unlocked(const world& w, const recipe_registry& reg, entity_id corp,
         if (u.recipe != rc->name)
             continue;
         named = true;
-        if (corp_nation_holds(w, corp, static_cast<int>(u.node)))
+        const bool held = u.early_space // BL-1892: an Early Space node, read from its held set
+            ? nation_holds_early_space(w, owner_home_nation(w, corp), static_cast<int>(u.node))
+            : corp_nation_holds(w, corp, static_cast<int>(u.node));
+        if (held)
             return true;
     }
     return !named;

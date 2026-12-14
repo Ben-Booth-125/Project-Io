@@ -3106,9 +3106,11 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         w_id(out, cp.body);
         if (cp.body != null_entity)
         {
-            w_u32(out, static_cast<uint32_t>(resource_count));
-            for (const float p : cp.base_price)
-                w_f32(out, p);
+            // BL-1891: the stream's width, as every per-resource array (v113 widened it).
+            const std::size_t width = world_stream_resource_width(version);
+            w_u32(out, static_cast<uint32_t>(width));
+            for (std::size_t k = 0; k < width; ++k)
+                w_f32(out, cp.base_price[k]);
             w_u32(out, static_cast<uint32_t>(cp.endemics.size()));
             for (const uint8_t g : cp.endemics)
                 w_u8(out, g);
@@ -3118,13 +3120,13 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     }
     // ===== END BL-1841 =====
 
-    // ===== BEGIN BL-1874 (v113): THE SEAT SET past the first, the last section =====
+    // ===== BEGIN BL-1874 (v117): THE SEAT SET past the first, the last section =====
     if (world_stream_has_seats(version))
     {
         w_u32(out, static_cast<uint32_t>(w.extra_seats.size()));
         for (const entity_id s : w.extra_seats)
             w_id(out, s);
-        // BL-1882 (v114): each seat past the first's own views, in seat order.
+        // BL-1882 (v118): each seat past the first's own views, in seat order.
         if (world_stream_has_seat_views(version))
             for (const entity_id s : w.extra_seats)
             {
@@ -3151,7 +3153,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     }
     // ===== END BL-1874 =====
 
-    // ===== BEGIN BL-1880 (v115): THE SEATS HELD BY THE RIVAL LAYER, the last section =====
+    // ===== BEGIN BL-1880 (v119): THE SEATS HELD BY THE RIVAL LAYER, the last section =====
     if (world_stream_has_rival_held(version))
     {
         w_u32(out, static_cast<uint32_t>(w.rival_held_seats.size()));
@@ -3160,7 +3162,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     }
     // ===== END BL-1880 =====
 
-    // ===== BEGIN NR-1412 (v116): THE HELD SEATS' RESEARCH QUEUES, the last section =====
+    // ===== BEGIN NR-1412 (v120): THE HELD SEATS' RESEARCH QUEUES, the last section =====
     if (world_stream_has_held_research(version))
         for (const entity_id s : w.rival_held_seats)
         {
@@ -3256,7 +3258,7 @@ std::size_t world_save_space_line_gap_bytes(const world& w)
 {
     return world_save_ship_hulls_bytes(w) + world_save_ships_section_bytes(w)
          + world_save_growth_carry_section_bytes(w) + world_save_ended_section_bytes(w)
-         + world_save_missile_section_bytes(w);
+         + world_save_missile_section_bytes(w); // BL-1891: ship_hulls_bytes carries v113's columns
 }
 
 void write_world_snapshot_pre_space_merge(const world& w, std::ostream& out)
@@ -3315,6 +3317,8 @@ std::size_t world_save_ship_hulls_bytes(const world& w)
     return wide.str().size() - narrow.str().size() - world_save_ships_section_bytes(w)
          - world_save_missile_section_bytes(w)
          - world_save_space_tail_bytes_after(80, w); // the space merge: and every space section
+    // BL-1891: today's stream is wider than v83 by v113's two columns too (they are not a
+    // section), so this figure is every column since v83, as kit_goods_bytes is since v73.
     // BL-1706: v97's war sides (world_save_war_sides_bytes) are NOT subtracted - the figure
     // carries them, so a sum of later sections that omits the war section stays exact.
 }
@@ -3456,6 +3460,30 @@ void write_world_snapshot_pre_migration_carry(const world& w, std::ostream& out)
     write_world_snapshot_at(w, out, k_world_save_version_pre_migration_carry);
 }
 
+void write_world_snapshot_pre_intelligence(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1892): the v113 stream shape - arrays 58 wide, nothing else.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_intelligence);
+}
+
+void write_world_snapshot_pre_late_chain(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1893): the v114 stream shape - arrays 59 wide, nothing else.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_late_chain);
+}
+
+void write_world_snapshot_pre_antimatter(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1894): the v115 stream shape - arrays 65 wide, nothing else.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_antimatter);
+}
+
+void write_world_snapshot_pre_era_goods(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1891): the v112 stream shape - arrays 56 wide, nothing else.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_era_goods);
+}
+
 void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1841): the v111 stream shape - no carve pricing section.
@@ -3464,20 +3492,20 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out)
 
 void write_world_snapshot_pre_seats(const world& w, std::ostream& out)
 {
-    // VERIFICATION ONLY (BL-1874): the v112 stream shape - no seat set section.
+    // VERIFICATION ONLY (BL-1874): the v116 stream shape - no seat set section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_seats);
 }
 
 void write_world_snapshot_pre_seat_views(const world& w, std::ostream& out)
 {
-    // VERIFICATION ONLY (BL-1882): the v113 stream shape - the seat set with no views.
+    // VERIFICATION ONLY (BL-1882): the v117 stream shape - the seat set with no views.
     write_world_snapshot_at(w, out, k_world_save_version_pre_seat_views);
 }
 
 std::size_t world_save_seats_section_bytes(const world& w)
 {
     std::size_t n = 4 + 4 * w.extra_seats.size();
-    for (const entity_id s : w.extra_seats) // BL-1882 (v114): each seat's views
+    for (const entity_id s : w.extra_seats) // BL-1882 (v118): each seat's views
     {
         n += 8;
         if (const auto vit = w.seat_views.find(s); vit != w.seat_views.end())
@@ -3488,7 +3516,7 @@ std::size_t world_save_seats_section_bytes(const world& w)
 
 void write_world_snapshot_pre_rival_held(const world& w, std::ostream& out)
 {
-    // VERIFICATION ONLY (BL-1880): the v114 stream shape - no rival-held seats section.
+    // VERIFICATION ONLY (BL-1880): the v118 stream shape - no rival-held seats section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_rival_held);
 }
 
@@ -3499,7 +3527,7 @@ std::size_t world_save_rival_held_section_bytes(const world& w)
 
 void write_world_snapshot_pre_held_research(const world& w, std::ostream& out)
 {
-    // VERIFICATION ONLY (NR-1412): the v115 stream shape - no held seats' research queues.
+    // VERIFICATION ONLY (NR-1412): the v119 stream shape - no held seats' research queues.
     write_world_snapshot_at(w, out, k_world_save_version_pre_held_research);
 }
 
@@ -3513,6 +3541,21 @@ std::size_t world_save_held_research_section_bytes(const world& w)
             n += 2 * (it->second.queue.size() + it->second.es_queue.size());
     }
     return n;
+}
+
+std::size_t world_save_era_goods_bytes(const world& w)
+{
+    // BL-1891: v113 against v112, less the carve pricing's own two prices (counted by
+    // world_save_carve_pricing_section_bytes at today's width): the two new columns alone.
+    std::ostringstream wide(std::ios::binary), narrow(std::ios::binary);
+    write_world_snapshot(w, wide);
+    write_world_snapshot_pre_era_goods(w, narrow);
+    const std::size_t carve = w.carve_pricing.body == null_entity
+        ? 0 : 4 * (resource_count - k_resource_count_pre_era_goods);
+    // The v117..v120 seat sections are in the wide stream and not the narrow one;
+    // they are counted by their own helpers, so they are taken out here.
+    return wide.str().size() - narrow.str().size() - carve - world_save_seats_section_bytes(w)
+         - world_save_rival_held_section_bytes(w) - world_save_held_research_section_bytes(w);
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4353,6 +4396,7 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         // NR-1412: after the rival-held seats in writer order.
         { 2 * k_space_key + k_world_save_version_held_research, world_save_held_research_section_bytes }, // v116
     };
+    // BL-1891: v113 adds no section either (it widens the arrays: world_save_era_goods_bytes).
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
     // base carries its loss carry (16 bytes, was 12) - the v90 row above counts today's
@@ -4368,14 +4412,22 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1802: v107 appends the space books. BL-1798: v108 appends the prospected provinces.
     // BL-1819: v109 appends the space design labels. BL-1828: v110 the space raise queue.
     // BL-1840: v111 the migration carry. BL-1841: v112 the carve pricing.
-    // BL-1874: v113 the seat set. BL-1882: v114 adds no section (the seat set grows each
-    // seat's views, counted in world_save_seats_section_bytes). BL-1880: v115 the seats
-    // held by the rival layer. NR-1412: v116 the held seats' research queues.
+    // BL-1891: v113 widens the arrays and adds no section.
+    // BL-1892: v114 widens them again (the era goods, intelligence), no section.
+    // BL-1893: v115 widens them again (the late Early Space chain), no section.
+    // BL-1894: v116 widens them again (antimatter), no section.
+    // BL-1874: v117 the seat set. BL-1882: v118 adds no section (the seat set grows each
+    // seat's views, counted in world_save_seats_section_bytes). BL-1880: v119 the seats
+    // held by the rival layer. NR-1412: v120 the held seats' research queues.
     static_assert(world_save_version == k_world_save_version_held_research
                       && k_world_save_version_held_research == k_world_save_version_rival_held + 1
                       && k_world_save_version_rival_held == k_world_save_version_seat_views + 1
                       && k_world_save_version_seat_views == k_world_save_version_seats + 1
-                      && k_world_save_version_seats == k_world_save_version_carve_pricing + 1
+                      && k_world_save_version_seats == k_world_save_version_antimatter + 1
+                      && k_world_save_version_antimatter == k_world_save_version_late_chain + 1
+                      && k_world_save_version_late_chain == k_world_save_version_intelligence + 1
+                      && k_world_save_version_intelligence == k_world_save_version_era_goods + 1
+                      && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1
                       && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1
                       && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1
                       && k_world_save_version_space_raises == k_world_save_version_design_labels + 1
@@ -4456,6 +4508,15 @@ void reauthor_kit_goods_prices(world& w, const std::array<float, resource_count>
                     mc.price[r] = base_price[r];
             }
         }
+    // BL-1891: the era goods, appended past the kit goods, are repriced the same way.
+    for (auto& [mid, mc] : w.markets)
+        for (std::size_t r = k_resource_count_pre_era_goods; r < resource_count; ++r)
+            if (!(mc.base_price[r] > 0.0f) && base_price[r] > 0.0f)
+            {
+                mc.base_price[r] = base_price[r];
+                if (!(mc.price[r] > 0.0f))
+                    mc.price[r] = base_price[r];
+            }
 }
 
 bool read_world_snapshot(world& w, std::istream& in, const military_capability_params* mil,
@@ -4492,10 +4553,14 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_space_raises // BL-1828: v109, nothing under construction
             && version != k_world_save_version_pre_migration_carry // BL-1840: v110, every migration carry 0
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
-            && version != k_world_save_version_pre_seats // BL-1874: v112, one seat or none
-            && version != k_world_save_version_pre_seat_views // BL-1882: v113, no seat's own views
-            && version != k_world_save_version_pre_rival_held // BL-1880: v114, no seat held by the rival layer
-            && version != k_world_save_version_pre_held_research // NR-1412: v115, no held seat's research queue
+            && version != k_world_save_version_pre_era_goods // BL-1891: v112, arrays 56 wide
+            && version != k_world_save_version_pre_antimatter // BL-1894: v115, arrays 65 wide
+            && version != k_world_save_version_pre_late_chain // BL-1893: v114, arrays 59 wide
+            && version != k_world_save_version_pre_intelligence // BL-1892: v113, arrays 58 wide
+            && version != k_world_save_version_pre_seats // BL-1874: v116, one seat or none
+            && version != k_world_save_version_pre_seat_views // BL-1882: v117, no seat's own views
+            && version != k_world_save_version_pre_rival_held // BL-1880: v118, no seat held by the rival layer
+            && version != k_world_save_version_pre_held_research // NR-1412: v119, no held seat's research queue
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -8282,19 +8347,22 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             return false;
         if (cp.body != null_entity)
         {
+            // BL-1891: the count is the stream's width; a narrower stream's new goods read 0.
+            const std::size_t width = world_stream_resource_width(version);
             uint32_t rc = 0;
-            if (s.bodies.count(cp.body) == 0 || !r_u32(in, rc) || rc != resource_count)
+            if (s.bodies.count(cp.body) == 0 || !r_u32(in, rc) || rc != width)
                 return false;
-            for (float& p : cp.base_price)
-                if (!r_f32(in, p) || !std::isfinite(p) || p < 0.0f)
+            cp.base_price.fill(0.0f);
+            for (std::size_t k = 0; k < width; ++k)
+                if (!r_f32(in, cp.base_price[k]) || !std::isfinite(cp.base_price[k]) || cp.base_price[k] < 0.0f)
                     return false;
             uint32_t n = 0;
-            if (!r_u32(in, n) || n > resource_count)
+            if (!r_u32(in, n) || n > width)
                 return false;
             for (uint32_t k = 0; k < n; ++k)
             {
                 uint8_t g = 0;
-                if (!r_u8(in, g) || g >= resource_count || (k > 0 && g <= cp.endemics.back()))
+                if (!r_u8(in, g) || g >= width || (k > 0 && g <= cp.endemics.back()))
                     return false;
                 cp.endemics.push_back(g);
             }
@@ -8306,7 +8374,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         s.carve_pricing = std::move(cp);
     }
     // ===== END BL-1841 =====
-    // ===== BEGIN BL-1874 (v113): the seat set past the first. Untrusted, refused whole on
+    // ===== BEGIN BL-1874 (v117): the seat set past the first. Untrusted, refused whole on
     // any breach of world_save.hpp's v113 paragraph. A v112 (and older) stream ends before
     // it: one seat or none. =====
     if (world_stream_has_seats(version))
@@ -8327,7 +8395,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             seats.push_back(id);
         }
         s.extra_seats = std::move(seats);
-        // BL-1882 (v114): each seat past the first's own views, refused whole on any breach
+        // BL-1882 (v118): each seat past the first's own views, refused whole on any breach
         // of world_save.hpp's v114 paragraph. A v113 stream ends before them: no seat past the
         // first has a view of its own, and the first seat's live in the old stores.
         s.seat_views.clear();
@@ -8381,7 +8449,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             }
     }
     // ===== END BL-1874 =====
-    // ===== BEGIN BL-1880 (v115): the seats held by the rival layer. Untrusted, refused
+    // ===== BEGIN BL-1880 (v119): the seats held by the rival layer. Untrusted, refused
     // whole on any breach of world_save.hpp's v115 paragraph. A v114 (and older) stream
     // ends before it: no seat is held. =====
     if (world_stream_has_rival_held(version))
@@ -8405,7 +8473,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         s.rival_held_seats = std::move(held);
     }
     // ===== END BL-1880 =====
-    // ===== BEGIN NR-1412 (v116): the held seats' research queues, one per held seat in
+    // ===== BEGIN NR-1412 (v120): the held seats' research queues, one per held seat in
     // order. Untrusted, refused whole on any breach of world_save.hpp's v116 paragraph. A
     // v115 stream ends before it: each held seat keeps an empty queue. =====
     if (world_stream_has_held_research(version))

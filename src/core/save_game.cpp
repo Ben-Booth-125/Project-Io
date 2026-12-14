@@ -1204,10 +1204,15 @@ bool r_last_report(std::istream& i, save_envelope& e, std::uint64_t entity_cap)
 /// layout was written off v25), 56 at v26 (BL-1527) and from v29 (the naval merge).
 std::size_t envelope_resource_width(uint32_t version)
 {
+    // BL-1891: 58 from v31 (the era goods); v26 and v29..v30 are the 56 of before.
     return version < save_game_version_kit_goods    ? k_resource_count_pre_kit_goods
          : version < save_game_version_airframes    ? k_resource_count_pre_airframes
+         : version > save_game_version_pre_antimatter ? resource_count
+         : version > save_game_version_pre_late_chain ? k_resource_count_pre_antimatter // BL-1894: v33
+         : version > save_game_version_pre_intelligence ? k_resource_count_pre_late_chain // BL-1893: v32
+         : version > save_game_version_pre_era_goods ? k_resource_count_pre_intelligence // BL-1892: v31
          : version == save_game_version_ship_hulls || version >= save_game_version_stacked
-                                                    ? resource_count
+                                                    ? k_resource_count_pre_era_goods
                                                     : k_resource_count_pre_ship_hulls;
 }
 
@@ -1385,6 +1390,10 @@ bool write_save_game_at(const std::string& path, const world& w, const save_enve
     if (version != save_game_version && version != save_game_version_pre_seat_draw
         && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked
+        && version != save_game_version_pre_era_goods // BL-1891
+        && version != save_game_version_pre_antimatter // BL-1894
+        && version != save_game_version_pre_late_chain // BL-1893
+        && version != save_game_version_pre_intelligence // BL-1892
         && version != save_game_version_ship_hulls
         && version != save_game_version_pre_ship_hulls
         && version != save_game_version_pre_airframes
@@ -1410,6 +1419,16 @@ bool write_save_game_at(const std::string& path, const world& w, const save_enve
         write_world_snapshot_space_v92(w, out); // the space merge: v28 carries the branch's v92
     else if (version == save_game_version_stacked)
         write_world_snapshot_pre_space_merge(w, out); // the space merge: v29 carries a v89 world
+    else if (version == save_game_version_pre_intelligence)
+        write_world_snapshot_pre_intelligence(w, out); // BL-1892: v31 carries a v113 world
+    else if (version == save_game_version_pre_late_chain)
+        write_world_snapshot_pre_late_chain(w, out); // BL-1893: v32 carries a v114 world
+    else if (version == save_game_version_pre_antimatter)
+        write_world_snapshot_pre_antimatter(w, out); // BL-1894: v33 carries a v115 world
+    else if (version == save_game_version_pre_era_goods)
+        write_world_snapshot_pre_era_goods(w, out); // BL-1891: v30 carries a v112 world
+    else if (version == save_game_version_pre_seat_draw)
+        write_world_snapshot_pre_seats(w, out); // the multiplayer merge: v34 carries a v116 world
     else
         write_world_snapshot(w, out);
     w_envelope(out, env, version);
@@ -1494,6 +1513,10 @@ bool read_save_game(const std::string& path, world& w, save_envelope& env,
         || (version != save_game_version && version != save_game_version_pre_seat_draw
         && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked
+            && version != save_game_version_pre_era_goods // BL-1891: v30, 56 wide
+            && version != save_game_version_pre_antimatter // BL-1894: v33, 65 wide
+            && version != save_game_version_pre_late_chain // BL-1893: v32, 59 wide
+            && version != save_game_version_pre_intelligence // BL-1892: v31, 58 wide
             && version != save_game_version_ship_hulls
             && version != save_game_version_pre_ship_hulls
             && version != save_game_version_pre_airframes

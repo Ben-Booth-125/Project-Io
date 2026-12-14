@@ -220,18 +220,18 @@ recipes = {
         qualified_workforce = 0.25, -- BL-613: depth-3 fabrication
     },
 
-    -- id 12 — Electronics Lab: silicon + refined copper + REE alloy -> electronics.
+    -- id 12 — Computer Works: silicon + refined copper + REE alloy -> computers.
     {
-        name    = "electronics",
+        name    = "computers",
         era     = "industrial", -- BL-433
-        group   = "Electronics Lab", -- BL-1641: the product building
-        upgrade_of = "electronics_contact_grade", -- BL-1641: the deeper method, one way
+        group   = "Computer Works", -- BL-1641: the product building
+        upgrade_of = "computers_contact_grade", -- BL-1641: the deeper method, one way
         inputs  = { silicon = 1.0, refined_copper = 1.0, ree_alloy = 0.5 },
-        outputs = { electronics = 1.0 },
+        outputs = { computers = 1.0 },
         qualified_workforce = 0.35, -- BL-613: precision work above plain fabrication
     },
 
-    -- id 13 — Assembly Plant: alloys + electronics -> spacecraft components.
+    -- id 13 — Assembly Plant: alloys + computers -> spacecraft components.
     -- Terminal good; BL-365 gives it deliberately NO background demand so
     -- the militia's BL-350 contracts are its only buyer.
     {
@@ -241,7 +241,7 @@ recipes = {
         -- Alloys 4 -> 3 (Ben, 2026-12-09, NR-1342): at 4 the route sat at its own
         -- break-even and set the components price; at 3 both routes clear a margin
         -- at the price the building price rule cuts off the heavy route.
-        inputs  = { alloys = 3.0, electronics = 2.0 },
+        inputs  = { alloys = 3.0, computers = 2.0 },
         outputs = { spacecraft_components = 2.0 },
         qualified_workforce = 0.50, -- BL-613: the roster's deepest chain terminal
     },
@@ -431,8 +431,8 @@ recipes = {
     -- =====================================================================
 
     -- id 24 — Assembly Plant, HEAVY route: machinery + steel -> spacecraft
-    -- components. The crude counterpart to id 13's alloys + electronics: more
-    -- structural mass and worked machinery, none of the refined-electronics
+    -- components. The crude counterpart to id 13's alloys + computers: more
+    -- structural mass and worked machinery, none of the refined-computers
     -- chain. This is machinery's first consumer — before it, the Fabricator
     -- produced machinery and nothing in the roster wanted any.
     {
@@ -446,8 +446,8 @@ recipes = {
         qualified_workforce = 0.40, -- BL-613: below id 13's 0.50 — the crude route needs fewer specialists, a real trade
     },
 
-    -- id 25 — Electronics Lab, CONTACT-GRADE route: platinum group metals ->
-    -- electronics. PGM are catalytic and contact metals (RESOURCES.md), and at
+    -- id 25 — Computer Works, CONTACT-GRADE route: platinum group metals ->
+    -- computers. PGM are catalytic and contact metals (RESOURCES.md), and at
     -- base_price 40 this is a deliberately EXPENSIVE premium route rather than
     -- a cheap bypass of id 12's silicon + copper + REE chain.
     --
@@ -458,12 +458,12 @@ recipes = {
     -- market stays the obvious use, and this is the route for a corp that would
     -- rather refine its own than ship it out.
     {
-        name         = "electronics_contact_grade",
-        display_name = "Contact-Grade Electronics Lab",
+        name         = "computers_contact_grade",
+        display_name = "Contact-Grade Computer Works",
         era          = "industrial",
-        group        = "Electronics Lab", -- BL-1641: the product building
+        group        = "Computer Works", -- BL-1641: the product building
         inputs       = { platinum_group_metals = 0.5 },
-        outputs      = { electronics = 1.0 },
+        outputs      = { computers = 1.0 },
         qualified_workforce = 0.35, -- BL-613: same precision tier as id 12
     },
 
@@ -500,7 +500,7 @@ recipes = {
     -- terminated only in spacecraft_components, so the "trade coloured by
     -- military use" half of the 2026-08-10 refocus had no object to trade.
     --
-    -- Sits at the same depth as alloys (id 11) and electronics (id 12) — one
+    -- Sits at the same depth as alloys (id 11) and computers (id 12) — one
     -- step below the Assembly Plant — deliberately, so BL-428's chain-depth gate
     -- treats it as a real growth-track object rather than something a starting
     -- corp can make on tick one. It draws machinery, which gives that good a
@@ -508,7 +508,7 @@ recipes = {
     --
     -- PRICE IS DERIVED, NOT PICKED. The processing roster prices an output at a
     -- strikingly tight markup over its input basket: machinery 1.419, alloys
-    -- 1.417, electronics 1.415, spacecraft_components 1.443. Inputs here cost
+    -- 1.417, computers 1.415, spacecraft_components 1.443. Inputs here cost
     -- steel 8.0 + machinery 22.0 = 30.0, so base_price 43.0 (world_gen.lua) is
     -- a ratio of 1.433 — inside the observed band rather than beside it. Change
     -- either input quantity and re-derive rather than leaving the price to drift.
@@ -855,14 +855,14 @@ recipes = {
     -- BL-1422 (MILITARY.md § Land — equipment, refit and manpower; Ben,
     -- 2026-10-27): THE KIT GOODS, BY KIND. "Six goods, by kind, not by
     -- generation: small arms, armoured vehicles, artillery pieces, guided
-    -- weapons and drones, with the existing electronics." Electronics already
-    -- has its Electronics Lab; these five are the Arms Works, one recipe each,
+    -- weapons and drones, with the existing computers." Computers already
+    -- has its Computer Works; these five are the Arms Works, one recipe each,
     -- APPENDED (a recipe's id is its index and is stored in every building).
     --
     -- The inputs are docs/research/MILITARY_KIT.md § 3's proposal: small arms
     -- and artillery pieces from steel + machinery, armoured vehicles from steel
-    -- + machinery + alloys, guided weapons from electronics + ordnance, drones
-    -- from electronics + alloys. Same depth tier as ordnance (id 27) and the
+    -- + machinery + alloys, guided weapons from computers + ordnance, drones
+    -- from computers + alloys. Same depth tier as ordnance (id 27) and the
     -- same qualified share, so they are a growth-track object, not a tick-one
     -- build. Industrial band: the kit is 1960 and later.
     --
@@ -902,7 +902,7 @@ recipes = {
         display_name = "Guided Weapons Works",
         era          = "industrial",
         group        = "Guided Weapons Works", -- BL-1641: the product building
-        inputs       = { electronics = 2.0, ordnance = 1.0 },
+        inputs       = { computers = 2.0, ordnance = 1.0 },
         outputs      = { guided_weapons = 2.0 },
         qualified_workforce = 0.25,
     },
@@ -911,20 +911,20 @@ recipes = {
         display_name = "Drone Works",
         era          = "industrial",
         group        = "Drone Works", -- BL-1641: the product building
-        inputs       = { electronics = 2.0, alloys = 1.0 },
+        inputs       = { computers = 2.0, alloys = 1.0 },
         outputs      = { drones = 2.0 },
         qualified_workforce = 0.25,
     },
     -- BL-1436 (Ben, 2026-11-03, kit tree form ruling 6): THE SIXTH KIT GOOD,
     -- airframes - every manned aircraft's hull (a drone's airframe is drones').
-    -- From alloys, machinery and electronics (MILITARY_KIT.md § 8.5, Q6 A).
+    -- From alloys, machinery and computers (MILITARY_KIT.md § 8.5, Q6 A).
     -- APPENDED, as the five before it; same Arms Works group and tier.
     {
         name         = "airframes",
         display_name = "Airframe Works",
         era          = "industrial",
         group        = "Airframe Works", -- BL-1641: the product building
-        inputs       = { alloys = 2.0, machinery = 1.0, electronics = 1.0 },
+        inputs       = { alloys = 2.0, machinery = 1.0, computers = 1.0 },
         outputs      = { airframes = 2.0 },
         qualified_workforce = 0.25,
     },
@@ -962,6 +962,481 @@ recipes = {
         inputs       = { steel = 2.0, alloys = 1.0, machinery = 1.0 },
         outputs      = { ship_hulls = 2.0 },
         qualified_workforce = 0.25,
+    },
+    -- ===== ERA GOODS, the Digitisation age (Ben, 2026-12-12; BL-1891 INTERNET_BATTERIES_SOLAR) =====
+    -- RESOURCES.md § Era goods; PRODUCTION.md § Era goods' buildings and methods. Appended:
+    -- a recipe's id is its index and is stored in every processing building.
+    --
+    -- BATTERIES. Lead-acid cells are open in 1960 and feed one narrow use, the Appliance
+    -- Line. Lithium-ion (Energy Security) is the Battery Works' upgrade and opens the
+    -- battery-electric drone. Qualification tags (the ladder branch maps them):
+    -- the precision tier, qualified_workforce 0.35.
+    {
+        name         = "batteries",
+        display_name = "Lead-Acid Cells",
+        era          = "industrial",
+        group        = "Battery Works",
+        inputs       = { refined_copper = 0.5, steel = 0.5 },
+        outputs      = { batteries = 1.0 },
+        qualified_workforce = 0.25,
+    },
+    {
+        name         = "batteries_lithium",
+        display_name = "Lithium-Ion Cells",
+        era          = "industrial",
+        group        = "Battery Works",
+        variant_of   = "batteries", -- level with lead-acid: chain_depth R8b
+        inputs       = { ree_alloy = 0.5, refined_copper = 0.5, refined_fuel = 0.25 },
+        outputs      = { batteries = 2.5 },
+        qualified_workforce = 0.35,
+        research_opened = true, -- Energy Security (DG-PR-EN-M)
+    },
+    -- The Appliance Line: lead-acid's narrow use, open from the start. Radios, torches and
+    -- appliances in the household's consumer goods.
+    {
+        name         = "consumer_goods_appliances",
+        display_name = "Appliance Line",
+        era          = "industrial",
+        group        = "Consumer Goods Factory",
+        -- A VARIANT, level with the root route, its basket costing the root's to the digit at
+        -- chain_depth R2's reference prices (food 0.75 + steel 8 + batteries 0.25 = 9.00), so
+        -- neither dominates. 1.1, not more: open from the start, it must not undercut the
+        -- root route that prices consumer goods (building_price_rule.lua; k = 0.70 at base).
+        variant_of   = "consumer_goods",
+        inputs       = { food_rations = 0.75, steel = 1.0, batteries = 0.25 },
+        outputs      = { consumer_goods = 1.1 },
+    },
+    -- SOLAR (Wind Power, DG-PR-EN-W): the Solar Panel Works, and the Solar Array, power with
+    -- no fuel chain - panels as they wear and batteries as its night storage.
+    {
+        name         = "solar_panels",
+        display_name = "Solar Panel Works",
+        era          = "industrial",
+        group        = "Solar Panel Works",
+        inputs       = { silicon = 2.0, refined_copper = 0.5 },
+        outputs      = { solar_panels = 1.0 },
+        qualified_workforce = 0.35,
+        research_opened = true,
+    },
+    {
+        name         = "solar_array",
+        display_name = "Solar Array",
+        era          = "industrial",
+        group        = "Power Plant",
+        upgrade_of   = "wind_turbine",
+        inputs       = { solar_panels = 0.05, batteries = 0.1 },
+        outputs      = { power = 3.0 },
+        research_opened = true,
+    },
+    -- Battery-electric drones (Energy Security): a better battery use.
+    {
+        name         = "drones_battery_electric",
+        display_name = "Battery-Electric Drones",
+        era          = "industrial",
+        group        = "Drone Works",
+        variant_of   = "drones", -- level: batteries are no deeper than computers
+        inputs       = { computers = 2.0, alloys = 0.5, batteries = 1.0 },
+        outputs      = { drones = 3.0 },
+        qualified_workforce = 0.25,
+        research_opened = true,
+    },
+    -- THE INTERNET (Packet Networks, DG-NE-MK-B): six computer-using methods, each the
+    -- building's deepest method so far plus computers, for more output per batch.
+    {
+        name         = "steel_computerised",
+        display_name = "Computerised Mill",
+        era          = "industrial",
+        group        = "Steel Mill",
+        -- An upgrade of the open-hearth root, as Bessemer is: a variant may not name an upgrade,
+        -- and its required depth (2, machinery) is deeper than the root's raws.
+        upgrade_of   = "steel",
+        inputs       = { iron_ore = 1.5, coal = 0.5, machinery = 0.05, computers = 0.02 },
+        outputs      = { steel = 1.25 },
+        qualified_workforce = 0.2,
+        centre_proximity_radius = 6,
+        research_opened = true,
+    },
+    {
+        name         = "refined_fuel_process_control",
+        display_name = "Process-Controlled Refinery",
+        era          = "industrial",
+        group        = "Fuel Refinery",
+        upgrade_of   = "refined_fuel",
+        inputs       = { petroleum = 2.0, computers = 0.03 },
+        outputs      = { refined_fuel = 1.25 },
+        qualified_workforce = 0.1,
+        research_opened = true,
+    },
+    {
+        name         = "machinery_cnc",
+        display_name = "CNC Machine Shop",
+        era          = "industrial",
+        group        = "Machine Works",
+        variant_of   = "machinery", -- level: contact-grade computers sit at depth 1, as steel
+        inputs       = { steel = 1.0, refined_copper = 1.0, computers = 0.1 },
+        outputs      = { machinery = 1.3 },
+        qualified_workforce = 0.3,
+        research_opened = true,
+    },
+    {
+        name         = "alloys_computer_aided",
+        display_name = "Computer-Aided Alloying",
+        era          = "industrial",
+        group        = "Alloy Works",
+        variant_of   = "alloys", -- level, as the CNC Machine Shop
+        inputs       = { steel = 1.0, ree_alloy = 1.0, computers = 0.1 },
+        outputs      = { alloys = 1.3 },
+        qualified_workforce = 0.3,
+        research_opened = true,
+    },
+    {
+        name         = "consumer_goods_computers",
+        display_name = "Consumer Computers Line",
+        era          = "industrial",
+        group        = "Consumer Goods Factory",
+        variant_of   = "consumer_goods_appliances", -- level, as the Appliance Line
+        inputs       = { food_rations = 0.75, steel = 1.0, batteries = 0.25, computers = 0.15 },
+        outputs      = { consumer_goods = 1.5 },
+        qualified_workforce = 0.2,
+        research_opened = true,
+    },
+    {
+        name         = "medical_supplies_computational",
+        display_name = "Computational Pharmacy",
+        era          = "industrial",
+        group        = "Pharmaceutical Lab",
+        variant_of   = "medical_supplies", -- level, as the CNC Machine Shop
+        inputs       = { water = 1.0, agricultural_produce = 1.0, computers = 0.02 },
+        outputs      = { medical_supplies = 1.3 },
+        qualified_workforce = 0.35,
+        research_opened = true,
+    },
+    -- ===== ERA GOODS, the Early Space age (Ben, 2026-12-12; BL-1892 INTELLIGENCE_APPLIED_AI) =====
+    -- RESOURCES.md § Era goods; PRODUCTION.md § Era goods' buildings and methods. Appended.
+    --
+    -- THE DATA CENTRE (Data Centres, ES-PR-OA-A): intelligence from computers and grid power.
+    -- Intelligence is a grid good (economy.grid_goods): never cargo, network-gated, capped.
+    {
+        name         = "intelligence",
+        display_name = "Data Centre",
+        era          = "industrial",
+        group        = "Data Centre",
+        inputs       = { computers = 0.25 },
+        outputs      = { intelligence = 1.0 },
+        qualified_workforce = 0.4,
+        research_opened = true,
+    },
+    -- APPLIED AI (ES-PR-OA-B): fifteen methods, each its building's Internet or deepest open
+    -- method plus intelligence 0.1, for 1.3 times the output. A building whose market has no
+    -- intelligence on its shelf runs short, as on any input.
+    {
+        name         = "steel_ai",
+        display_name = "AI-Run Mill",
+        era          = "industrial",
+        group        = "Steel Mill",
+        upgrade_of   = "steel", -- a variant may not name an upgrade, and the AI-Run Mill is deeper than the plain one
+        inputs       = { iron_ore = 1.5, coal = 0.5, machinery = 0.05, computers = 0.02, intelligence = 0.1 },
+        outputs      = { steel = 1.625 },
+        qualified_workforce = 0.3,
+        research_opened = true,
+        centre_proximity_radius = 6,
+    },
+    {
+        name         = "refined_fuel_ai",
+        display_name = "AI-Run Refinery",
+        era          = "industrial",
+        group        = "Fuel Refinery",
+        upgrade_of   = "refined_fuel_process_control",
+        inputs       = { petroleum = 2.0, computers = 0.03, intelligence = 0.1 },
+        outputs      = { refined_fuel = 1.625 },
+        qualified_workforce = 0.2,
+        research_opened = true,
+    },
+    {
+        name         = "machinery_ai",
+        display_name = "AI-Run Machine Shop",
+        era          = "industrial",
+        group        = "Machine Works",
+        upgrade_of   = "machinery_cnc",
+        inputs       = { steel = 1.0, refined_copper = 1.0, computers = 0.1, intelligence = 0.1 },
+        outputs      = { machinery = 1.69 },
+        qualified_workforce = 0.4,
+        research_opened = true,
+    },
+    {
+        name         = "alloys_ai",
+        display_name = "AI-Designed Alloying",
+        era          = "industrial",
+        group        = "Alloy Works",
+        upgrade_of   = "alloys_computer_aided",
+        inputs       = { steel = 1.0, ree_alloy = 1.0, computers = 0.1, intelligence = 0.1 },
+        outputs      = { alloys = 1.69 },
+        qualified_workforce = 0.4,
+        research_opened = true,
+    },
+    {
+        name         = "consumer_goods_ai",
+        display_name = "AI-Run Consumer Line",
+        era          = "industrial",
+        group        = "Consumer Goods Factory",
+        variant_of   = "consumer_goods_computers", -- level: its base already draws a depth-2 input (chain_depth R8b)
+        inputs       = { food_rations = 0.75, steel = 1.0, batteries = 0.25, computers = 0.15, intelligence = 0.1 },
+        outputs      = { consumer_goods = 1.95 },
+        qualified_workforce = 0.3,
+        research_opened = true,
+    },
+    {
+        name         = "medical_supplies_ai",
+        display_name = "AI Drug Discovery",
+        era          = "industrial",
+        group        = "Pharmaceutical Lab",
+        variant_of   = "medical_supplies_computational", -- level, as above
+        inputs       = { water = 1.0, agricultural_produce = 1.0, computers = 0.02, intelligence = 0.1 },
+        outputs      = { medical_supplies = 1.69 },
+        qualified_workforce = 0.45,
+        research_opened = true,
+    },
+    {
+        name         = "silicon_ai",
+        display_name = "AI-Run Silicon Works",
+        era          = "industrial",
+        group        = "Silicon Works",
+        upgrade_of   = "silicon",
+        inputs       = { silica = 2.0, intelligence = 0.1 },
+        outputs      = { silicon = 1.3 },
+        qualified_workforce = 0.2,
+        research_opened = true,
+    },
+    {
+        name         = "refined_copper_ai",
+        display_name = "AI-Run Copper Refinery",
+        era          = "industrial",
+        group        = "Copper Refinery",
+        upgrade_of   = "refined_copper",
+        inputs       = { copper_ore = 2.0, intelligence = 0.1 },
+        outputs      = { refined_copper = 1.3 },
+        qualified_workforce = 0.2,
+        research_opened = true,
+    },
+    {
+        name         = "ree_alloy_ai",
+        display_name = "AI-Run Separation",
+        era          = "industrial",
+        group        = "Rare Earth Refinery",
+        upgrade_of   = "ree_alloy",
+        inputs       = { rare_earth_ore = 2.0, intelligence = 0.1 },
+        outputs      = { ree_alloy = 1.3 },
+        qualified_workforce = 0.2,
+        research_opened = true,
+    },
+    {
+        name         = "food_rations_ai",
+        display_name = "AI-Run Food Processing",
+        era          = "industrial",
+        group        = "Food Processor",
+        variant_of   = "food_rations", -- level, as above
+        inputs       = { agricultural_produce = 2.0, intelligence = 0.1 },
+        outputs      = { food_rations = 1.3 },
+        qualified_workforce = 0.2,
+        research_opened = true,
+    },
+    {
+        name         = "clean_water_ai",
+        display_name = "AI-Run Water Treatment",
+        era          = "industrial",
+        group        = "Water Treatment Plant",
+        upgrade_of   = "clean_water",
+        inputs       = { water = 2.0, intelligence = 0.1 },
+        outputs      = { clean_water = 1.3 },
+        qualified_workforce = 0.2,
+        research_opened = true,
+    },
+    {
+        name         = "ordnance_ai",
+        display_name = "AI-Run Ordnance Line",
+        era          = "industrial",
+        group        = "Ordnance Works",
+        variant_of   = "ordnance", -- level, as above
+        inputs       = { steel = 2.0, machinery = 2.0, intelligence = 0.1 },
+        outputs      = { ordnance = 2.6 },
+        qualified_workforce = 0.35,
+        research_opened = true,
+    },
+    {
+        name         = "computers_ai",
+        display_name = "AI-Designed Chips",
+        era          = "industrial",
+        group        = "Computer Works",
+        upgrade_of   = "computers",
+        inputs       = { silicon = 1.0, refined_copper = 1.0, ree_alloy = 0.5, intelligence = 0.1 },
+        outputs      = { computers = 1.3 },
+        qualified_workforce = 0.45,
+        research_opened = true,
+    },
+    {
+        name         = "spacecraft_components_ai",
+        display_name = "AI-Designed Assembly",
+        era          = "industrial",
+        group        = "Spacecraft Assembly Plant",
+        variant_of   = "spacecraft_components", -- level, as above
+        inputs       = { alloys = 3.0, computers = 2.0, intelligence = 0.1 },
+        outputs      = { spacecraft_components = 2.6 },
+        qualified_workforce = 0.6,
+        research_opened = true,
+    },
+    {
+        name         = "batteries_ai",
+        display_name = "AI-Designed Cells",
+        era          = "industrial",
+        group        = "Battery Works",
+        upgrade_of   = "batteries_lithium",
+        inputs       = { ree_alloy = 0.5, refined_copper = 0.5, refined_fuel = 0.25, intelligence = 0.1 },
+        outputs      = { batteries = 3.25 },
+        qualified_workforce = 0.45,
+        research_opened = true,
+    },
+    -- ===== ERA GOODS, the late Early Space chain (Ben, 2026-12-12; BL-1893 LATE_EARLY_SPACE_CHAIN) =====
+    -- RESOURCES.md § Era goods; PRODUCTION.md § Era goods' buildings and methods. Appended.
+    -- One chain off the homeworld: each link pulls a different off-world raw. Every method is
+    -- opened by research (an unlock_recipe row), so generation places none of them.
+    --
+    -- THE NEW PRODUCT BUILDINGS.
+    {
+        name         = "superconductors",
+        display_name = "Superconductor Works",
+        era          = "industrial",
+        group        = "Superconductor Works",
+        inputs       = { ree_alloy = 1.0, platinum_group_metals = 0.25 },
+        outputs      = { superconductors = 1.0 },
+        qualified_workforce = 0.4,
+        research_opened = true, -- Superconductors (ES-PR-AP-A)
+    },
+    {
+        name         = "helium_3",
+        display_name = "Helium-3 Plant",
+        era          = "industrial",
+        group        = "Helium-3 Plant",
+        -- Helium-3 is a by-product of regolith processing, not a deposit layer: the plant
+        -- sieves twenty of regolith for one of helium-3 and keeps the iron as steel.
+        inputs       = { regolith = 20.0 },
+        outputs      = { helium_3 = 1.0, steel = 0.5 },
+        qualified_workforce = 0.3,
+        research_opened = true, -- Regolith Volatiles (ES-PR-AP-B1)
+    },
+    {
+        name         = "nanomaterials",
+        display_name = "Nanotube Works",
+        era          = "industrial",
+        group        = "Nanotube Works",
+        -- Iron-nickel ore is the catalyst the tubes grow on.
+        inputs       = { refined_fuel = 1.0, iron_nickel_ore = 0.5 },
+        outputs      = { nanomaterials = 1.0 },
+        qualified_workforce = 0.4,
+        research_opened = true, -- Carbon Nanotubes (ES-PR-AP-C)
+    },
+    {
+        name         = "quantum_processors",
+        display_name = "Quantum Foundry",
+        era          = "industrial",
+        group        = "Quantum Foundry",
+        inputs       = { orbital_crystals = 1.0, superconductors = 0.5, computers = 0.5 },
+        outputs      = { quantum_processors = 1.0 },
+        qualified_workforce = 0.5,
+        research_opened = true, -- Quantum Computing (ES-PR-OA-C)
+    },
+    {
+        name         = "fusion_cells",
+        display_name = "Fusion Cell Works",
+        era          = "industrial",
+        group        = "Fusion Cell Works",
+        inputs       = { helium_3 = 0.5, superconductors = 0.5 },
+        outputs      = { fusion_cells = 1.0 },
+        qualified_workforce = 0.5,
+        research_opened = true, -- Helium-3 Fusion (ES-PR-AP-B)
+    },
+    -- THE METHODS OPENED ON EXISTING BUILDINGS.
+    {
+        name         = "computers_crystal_wafer",
+        display_name = "Crystal-Wafer Computers",
+        era          = "industrial",
+        group        = "Computer Works",
+        upgrade_of   = "computers_contact_grade", -- crystals read as raw to the depth test (station-made), so level with `computers`
+        inputs       = { orbital_crystals = 0.25, silicon = 0.5, refined_copper = 1.0, ree_alloy = 0.5 },
+        outputs      = { computers = 2.0 },
+        qualified_workforce = 0.5,
+        -- Industrial Robotics (DG-PR-PC-C), the node that fits the Microgravity factory that
+        -- grows the crystals: the method is open wherever the crystals can be.
+        research_opened = true,
+    },
+    {
+        name         = "batteries_solid_state",
+        display_name = "Solid-State Cells",
+        era          = "industrial",
+        group        = "Battery Works",
+        upgrade_of   = "batteries_lithium",
+        inputs       = { nanomaterials = 0.1, ree_alloy = 0.5, refined_copper = 0.5 },
+        outputs      = { batteries = 5.0 },
+        qualified_workforce = 0.4,
+        research_opened = true, -- Solid-State Electrolytes (ES-PR-AP-C2)
+    },
+    {
+        name         = "intelligence_quantum",
+        display_name = "Quantum Data Centre",
+        era          = "industrial",
+        group        = "Data Centre",
+        upgrade_of   = "intelligence",
+        inputs       = { quantum_processors = 0.05, computers = 0.1 },
+        outputs      = { intelligence = 3.0 },
+        qualified_workforce = 0.5,
+        research_opened = true, -- Quantum Computing (ES-PR-OA-C)
+    },
+    {
+        name         = "solar_array_storage",
+        display_name = "Storage Solar Array",
+        era          = "industrial",
+        group        = "Power Plant",
+        upgrade_of   = "wind_turbine", -- level with `solar_array` (required depth 2), so it upgrades the turbine
+        inputs       = { solar_panels = 0.05, batteries = 0.3 },
+        outputs      = { power = 6.0 },
+        research_opened = true, -- Solid-State Electrolytes (ES-PR-AP-C2)
+    },
+    {
+        name         = "fusion_reactor",
+        display_name = "Fusion Reactor",
+        era          = "industrial",
+        group        = "Power Plant",
+        upgrade_of   = "coal_power_plant",
+        inputs       = { fusion_cells = 0.05 },
+        outputs      = { power = 12.0 },
+        qualified_workforce = 0.5,
+        research_opened = true, -- Helium-3 Fusion (ES-PR-AP-B)
+    },
+    {
+        name         = "spacecraft_components_nano",
+        display_name = "Nanocomposite Assembly",
+        era          = "industrial",
+        group        = "Spacecraft Assembly Plant",
+        variant_of   = "spacecraft_components", -- nanomaterials sit at depth 2 like computers: level
+        inputs       = { nanomaterials = 0.5, alloys = 1.0, computers = 2.0 },
+        outputs      = { spacecraft_components = 3.0 },
+        qualified_workforce = 0.55,
+        research_opened = true, -- Carbon Nanotubes (ES-PR-AP-C)
+    },
+
+    -- BL-1894 (Ben, 2026-12-12; RESOURCES.md § Era goods): ANTIMATTER, the Era 3 placeholder.
+    -- The recipe names a mechanic key no tree carries (`nation_has_mechanic` reads an unnamed
+    -- key CLOSED), so no ground may place or run it until Era 3 has a node that does. It is
+    -- not research_opened: no node names it, and the key is the lock. chain_depth exempts its
+    -- good as a placeholder rather than an unwanted one.
+    {
+        name         = "antimatter",
+        display_name = "Antimatter Works",
+        era          = "industrial",
+        group        = "Antimatter Works",
+        inputs       = { fusion_cells = 4.0 },
+        outputs      = { antimatter = 0.05 },
+        qualified_workforce = 0.5,
+        mechanic     = "antimatter_containment",
     },
 }
 

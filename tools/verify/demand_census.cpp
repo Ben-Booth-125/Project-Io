@@ -173,7 +173,7 @@ const char* const k_resource_names[] = {
     "peat", "tobacco", "spices", "coffee", "furs",
     "steel", "refined_fuel", "food_rations", "charcoal", "iron_blooms",
     "trade_goods_misc", "propellant", "silicon", "refined_copper", "ree_alloy",
-    "machinery", "alloys", "electronics", "spacecraft_components",
+    "machinery", "alloys", "computers", "spacecraft_components",
     "clean_water", "consumer_goods", "medical_supplies", "ordnance",
     "ceramics", "dressed_stone", "planks", "tools",
     "hides", "fibre", "leather", "cloth", "rigging",

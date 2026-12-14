@@ -103,7 +103,7 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
                 // MARKETS.md § An empty shelf imports: an input its shelf holds
                 // none of was bought at the ceiling, 1.5x the quantity.
                 const float pin = (rec->inputs[ri] > 0.0f && mkt != nullptr && shelf_imports(*mkt, ri))
-                    ? import_price(*mkt, ri, band.reservation_mult, band.ceil_mult) * k_import_quantity_mult
+                    ? import_price(*mkt, ri, band.import_mult, band.ceil_mult) * k_import_quantity_mult
                     : p;
                 out.input_cost += rec->inputs[ri]  * runs * pin;
             }
@@ -375,7 +375,7 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
                 // An empty shelf's input is priced as its import (MARKETS.md).
                 const float pin = input_unit_cost ? (*input_unit_cost)[ri]
                     : (rcp->inputs[ri] > 0.0f && shelf_imports(*mkt, ri))
-                        ? import_price(*mkt, ri, reg.price_band().reservation_mult, reg.price_band().ceil_mult)
+                        ? import_price(*mkt, ri, reg.price_band().import_mult, reg.price_band().ceil_mult)
                               * k_import_quantity_mult
                         : p;
                 out.revenue    += rcp->outputs[ri] * batches * p;

@@ -649,7 +649,7 @@ void rows_determinism_and_save()
     const std::size_t sec = world_save_offworld_base_section_bytes(x.w);
     std::ostringstream o87(std::ios::binary);
     write_world_snapshot_pre_offworld_bases(x.w, o87);
-    check(o87.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, x.w) /* the space merge: a v89 stream carries no space section */ == b.size() && sec == 8 + 16 + 8, "S1b", // BL-1642: v95's base record is 16 bytes // BL-1606 (v91) follows
+    check(o87.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, x.w) /* the space merge: a v89 stream carries no space section */ + world_save_era_goods_bytes(x.w) /* BL-1891 (v113) */ == b.size() && sec == 8 + 16 + 8, "S1b", // BL-1642: v95's base record is 16 bytes // BL-1606 (v91) follows
           fmt("v89 (no space section) %zu, section %zu, today %zu", o87.str().size(), sec, b.size()));
     {
         fixture e; build(e);
@@ -662,7 +662,7 @@ void rows_determinism_and_save()
     }
 
     // Tampers. Section: u32 n, (centre, i32 founded, i32 unfed, i32 carry), u32 n, (unit, i32 count).
-    const std::size_t s0 = b.size() - sec - (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(x.w) + (world_save_migration_carry_section_bytes(x.w) + (world_save_carve_pricing_section_bytes(x.w) + (world_save_seats_section_bytes(x.w) + world_save_rival_held_section_bytes(x.w) /* BL-1880 (v115) */) /* BL-1874 (v113) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */); // BL-1606 (v91) follows
+    const std::size_t s0 = b.size() - sec - (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(x.w) + (world_save_migration_carry_section_bytes(x.w) + (world_save_carve_pricing_section_bytes(x.w) + (world_save_seats_section_bytes(x.w) + world_save_rival_held_section_bytes(x.w) /* BL-1880 (v119) */) /* BL-1874 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */); // BL-1606 (v91) follows
     const std::size_t base0 = s0 + 4;
     const std::size_t col0 = s0 + 4 + 16 + 4;
     const auto refused = [&](std::string bad) {

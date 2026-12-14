@@ -93,7 +93,7 @@ Each body, and each subdivision of land within it, has a procedurally generated 
 nations extract and process on it, running on **planetology's own scalars — instellation,
 surface temperature, arable share, biosphere stage — unfrozen**. It is **Era 2's defining
 pressure** (`docs/economy/ERAS.md` § The point of an Era) and is designed ahead in
-`docs/CLIMATE.md`; it is **outside prototype scope** and nothing in the prototype builds against it.
+`docs/CLIMATE.md`; it is **in prototype scope** (Ben, 2026-12-12).
 Note it does not run on the tile hazard figure, which is the local operating-difficulty number and
 whose design job is the off-world settlement calculus.
 

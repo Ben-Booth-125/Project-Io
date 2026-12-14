@@ -608,7 +608,7 @@ int main()
         std::ostringstream oe(std::ios::binary);
         write_world_snapshot_pre_space_bombard(e.w, oe);
         world we;
-        check(o87.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, w) /* the space merge: a v89 stream carries no space section */ == b.size() && sec == 4 + 9 * 2 && from_bytes(oe.str(), we)
+        check(o87.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, w) /* the space merge: a v89 stream carries no space section */ + world_save_era_goods_bytes(w) /* BL-1891 (v113) */ == b.size() && sec == 4 + 9 * 2 && from_bytes(oe.str(), we)
                   && we.space_bombard_orders.empty(), // the space merge: v89 drops every space section, so not the space world's hash
               "B6b", fmt("v89 (no space section) %zu, section %zu, today %zu; an order-free v89 stream reads with none",
                          o87.str().size(), sec, b.size()));

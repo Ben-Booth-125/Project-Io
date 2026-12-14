@@ -25,7 +25,7 @@ constexpr float k_inf = std::numeric_limits<float>::infinity();
 
 /// Haul weights by resource index (RESOURCES.md § Haul weight). calibrated, BL-1843.
 /// Bulk raws 1.0; grain and crude a little less; refined goods about half; products a
-/// quarter or less; the value-dense goods (electronics, PGM, spices) a tenth or less.
+/// quarter or less; the value-dense goods (computers, PGM, spices) a tenth or less.
 constexpr std::array<float, resource_count> k_haul_weight = [] {
     std::array<float, resource_count> h{};
     for (float& v : h)
@@ -75,7 +75,7 @@ constexpr std::array<float, resource_count> k_haul_weight = [] {
     // Tier 3 products
     set(resource_type::machinery, 0.25f);
     set(resource_type::alloys, 0.2f);
-    set(resource_type::electronics, 0.1f);
+    set(resource_type::computers, 0.1f);
     set(resource_type::spacecraft_components, 0.1f);
     set(resource_type::consumer_goods, 0.2f);
     set(resource_type::medical_supplies, 0.1f);
@@ -89,8 +89,18 @@ constexpr std::array<float, resource_count> k_haul_weight = [] {
     set(resource_type::drones, 0.1f);
     set(resource_type::airframes, 0.15f);
     set(resource_type::ship_hulls, 0.4f);
+    set(resource_type::batteries, 0.2f);    // BL-1891: as consumer goods
+    set(resource_type::solar_panels, 0.2f); // BL-1891
+    set(resource_type::orbital_crystals, 0.1f); // BL-1893
+    set(resource_type::superconductors, 0.2f); // BL-1893
+    set(resource_type::helium_3, 0.1f); // BL-1893
+    set(resource_type::nanomaterials, 0.1f); // BL-1893
+    set(resource_type::quantum_processors, 0.1f); // BL-1893
+    set(resource_type::fusion_cells, 0.1f); // BL-1893
+    set(resource_type::antimatter, 0.1f); // BL-1894
     // Never cargo
     set(resource_type::power, 0.0f);
+    set(resource_type::intelligence, 0.0f); // BL-1892: a grid good, like power
     set(resource_type::construction_capacity, 0.0f);
     return h;
 }();

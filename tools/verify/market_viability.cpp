@@ -181,6 +181,8 @@
 #include "harness_params.hpp"
 #include "export_refusal.hpp"
 #include "world/corp_ai.hpp"
+#include "world/corporation_generation.hpp" // PG: body_power_grid_gap
+#include "world/logistics.hpp"
 #include "world/campaign_settle.hpp"
 #include "world/components.hpp"
 #include "world/economy_system.hpp"
@@ -1508,6 +1510,8 @@ void run_seed(std::uint32_t seed, int ticks, seed_reading& r)
         const recipe* rc = reg.get_recipe(b.recipe);
         return rc != nullptr && rc->outputs[static_cast<std::size_t>(resource_type::power)] > 0.0f;
     };
+    proc_trace_armed() = true; // PG (measurement): the scorer's processor funnel
+    nation_build_tally_log().clear();
     for (int k = 1; k <= ticks; ++k)
     {
         const int day = k * k_econ_tick_days;
@@ -1841,6 +1845,84 @@ void run_seed(std::uint32_t seed, int ticks, seed_reading& r)
                             " b build-then-zero %d c other %d | b builds:%s | treasury<0 nation-ticks %lld (min %.1f)\n",
                             seed, when, na + nb + nc_, na, na_rec, nb, nc_,
                             ws.empty() ? " -" : ws.c_str(), br_neg_ticks, static_cast<double>(br_min_treasury));
+            }
+        }
+        // PG (power as an input, 2026-12-11; measurement): every processor the grid
+        // left short of power at tick 50 - its owner, whether that owner is broke or
+        // the player, and whether its grid reads short to the owner's own power gate
+        // (body_power_grid_gap as corp_ai reads it), with the grid's need and output.
+        if (k == k_g1_g2_play_tick)
+        {
+            std::map<entity_id, entity_id> owner_of;
+            for (const auto& [nid, nc] : w.nations)
+                for (const entity_id a : nc.state_assets) owner_of[a] = nid;
+            const float plant_out = one_power_plant_output(reg);
+            std::set<std::pair<entity_id, entity_id>> owner_bodies_shown;
+            for (const auto& [nid, tl] : nation_build_tally_log())
+            {
+                const auto pt = tl.by_product.find(static_cast<int>(resource_type::power));
+                std::printf("PG3 seed %u: nation %llu evals %d cands %d applied %d capped %d floor %d room %d refused %d",
+                            seed, static_cast<unsigned long long>(nid), tl.evals, tl.cands, tl.applied, tl.capped,
+                            tl.floor_gated, tl.room_gated, tl.refused);
+                if (pt != tl.by_product.end())
+                {
+                    const auto& x = pt->second;
+                    std::printf(" | power visit %d locked %d air %d stacked %d supply %d ceiling %d arrive %d nodata %d"
+                                " veto %d best %d placement %d net %d materials %d cand %d grid %d shorts",
+                                x.visit, x.locked, x.air, x.stacked, x.supply, x.ceiling, x.arrive, x.nodata,
+                                x.veto, x.best, x.placement, x.net, x.materials, x.cand, x.grid);
+                    for (const auto& [r, n] : x.shorts) std::printf(" %s=%d", resource_names::name_of(static_cast<resource_type>(r)).c_str(), n);
+                }
+                std::printf("\n");
+            }
+            for (const building_report& br : res.report.buildings)
+            {
+                if (!(br.power_need > 0.0f) || !(br.power_fill < 0.99f)) continue;
+                const auto bit = w.buildings.find(br.building);
+                if (bit == w.buildings.end() || bit->second.decommissioned) continue;
+                const auto oit = owner_of.find(br.building);
+                const entity_id owner = oit != owner_of.end() ? oit->second : null_entity;
+                const auto nit = owner != null_entity ? w.nations.find(owner) : w.nations.end();
+                const std::uint32_t g = tile_power_grid(w, bit->second.tile);
+                std::set<std::uint32_t> shorts;
+                std::map<std::uint32_t, std::pair<float, float>> no;
+                (void)body_power_grid_gap(w, reg, br.body, plant_out, shorts, nullptr, &no, owner);
+                const auto nog = no.find(g);
+                int feed_tiles = 0, feed_bld = 0;
+                if (nit != w.nations.end())
+                    for (const entity_id a : nit->second.state_assets)
+                        if (const auto ab = w.buildings.find(a); ab != w.buildings.end() && !ab->second.decommissioned
+                            && tile_feed_power_grid(w, ab->second.tile) == g) ++feed_bld;
+                if (nit != w.nations.end())
+                    for (const auto& [tid, tc] : w.tiles)
+                        if (const auto tn = w.tile_to_nation.find(tid); tc.body == br.body && tn != w.tile_to_nation.end() && tn->second == owner
+                            && tile_feed_power_grid(w, tid) == g) ++feed_tiles;
+                if (owner != null_entity && owner_bodies_shown.insert({owner, br.body}).second)
+                {
+                    std::map<std::uint32_t, int> nb;
+                    std::map<std::uint32_t, int> nplants;
+                    if (nit != w.nations.end())
+                        for (const entity_id a2 : nit->second.state_assets)
+                            if (const auto ab = w.buildings.find(a2); ab != w.buildings.end() && !ab->second.decommissioned)
+                            {
+                                const auto at = w.tiles.find(ab->second.tile);
+                                if (at == w.tiles.end() || at->second.body != br.body) continue;
+                                ++nb[tile_power_grid(w, ab->second.tile)];
+                                if (makes_power(ab->second)) ++nplants[tile_feed_power_grid(w, ab->second.tile)];
+                            }
+                    for (const auto& [gg, n] : nb)
+                    {
+                        const auto ng = no.find(gg);
+                        std::printf("PG2 seed %u: owner %llu grid %u own buildings %d own plants feeding %d need %.2f out %.2f\n",
+                                    seed, static_cast<unsigned long long>(owner), gg, n, nplants[gg],
+                                    ng != no.end() ? ng->second.first : 0.0f, ng != no.end() ? ng->second.second : 0.0f);
+                    }
+                    for (const auto& [gg, n] : nplants)
+                        if (nb.count(gg) == 0)
+                            std::printf("PG2 seed %u: owner %llu plant feeds grid %u (no own building on it) x%d\n",
+                                        seed, static_cast<unsigned long long>(owner), gg, n);
+                }
+                (void)feed_tiles; (void)feed_bld; (void)nog; // PG2/PG3 print the owner's grids and funnel
             }
         }
         if (k == k_g1_g2_play_tick)

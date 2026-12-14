@@ -125,7 +125,7 @@ void add_market(fixture& f, int x, int y, float shelf)
     market_component mc{};
     mc.body = f.body;
     mc.centre_tile = f.at(x, y);
-    for (const resource_type g : {resource_type::guided_weapons, resource_type::ordnance, resource_type::electronics,
+    for (const resource_type g : {resource_type::guided_weapons, resource_type::ordnance, resource_type::computers,
                                   resource_type::refined_fuel, resource_type::machinery, resource_type::alloys,
                                   resource_type::steel})
     {
@@ -628,7 +628,7 @@ int main()
         std::ostringstream o(std::ios::binary);
         write_world_snapshot_pre_missiles(f.w, o);
         world old;
-        check(o.str().size() + world_save_missile_section_bytes(f.w) + world_save_space_tail_bytes_after(80, f.w) /* the space merge */ == bytes.size()
+        check(o.str().size() + world_save_missile_section_bytes(f.w) + world_save_space_tail_bytes_after(80, f.w) /* the space merge */ + world_save_era_goods_bytes(f.w) /* BL-1891 (v113) */ == bytes.size()
                   && from_bytes(o.str(), old) && old.missile_magazines.empty() && old.interceptor_stocks.empty(),
               "M9b a v88 stream is the v89 stream less the section, and reads with nothing stocked");
         // An interceptor stock on a non-air-defence unit is refused whole. The writer filters

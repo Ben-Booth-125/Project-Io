@@ -94,6 +94,14 @@ struct building_report
     /// BL-1209: the top-up raises it; report-only.
     float run = 0.0f;
 
+    /// PRODUCTION.md § Power is an input (Ben, 2026-12-11): the power this building
+    /// wanted over a full run this tick (0: it draws none), the share of it the grid
+    /// could fill, and what it drew. Report-only, NOT saved with the last report: a
+    /// loaded game reads the next tick's.
+    float power_need  = 0.0f;
+    float power_fill  = 1.0f;
+    float power_drawn = 0.0f;
+
     /// Processing: what this draw filed with the market this tick, per good, split as
     /// `run_processing` split it: `wanted` bid on the price, `suppressed` was silenced
     /// by the fair-price ceiling. Report-only, read by `quote_site` alone; saved with the
@@ -953,7 +961,7 @@ struct building_upkeep_tick
 ///
 ///  2. THE GOODS DRAW. `building_upkeep_goods` resolves the per-type basket for
 ///     the registry's CAMPAIGN BAND — an ancient workshop runs on tools and
-///     planks, an industrial one on machinery and electronics — and each good is
+///     planks, an industrial one on machinery and computers — and each good is
 ///     drawn from the owner's pool ON THE BUILDING'S OWN BODY. The pool can be
 ///     empty, so the draw takes what is there and NEVER goes negative; a short
 ///     draw marks the building unmet.
@@ -1265,6 +1273,15 @@ recipe_switch_result try_switch_recipe(world& w, const recipe_registry& reg,
 float extraction_nominal(const world& w, const recipe_registry& reg,
                          const building_component& b, float contention,
                          entity_id corp = null_entity);
+
+/// PRODUCTION.md § Power is an input (Ben, 2026-12-11): the power building @p b
+/// wants over a full run this tick. Its type's authored monthly power (the band's
+/// `building_upkeep.goods` row) is the draw at the default staffing (0.5); it
+/// scales with staffing x @p contention x workforce target and the share of the
+/// month built. Zero for a type that draws none, outside a band that has power,
+/// for a processor whose recipe makes power, and where power is not a grid good.
+float building_power_need(const recipe_registry& reg, const building_component& b,
+                          float contention);
 
 /// BL-1322 (PRODUCTION.md § Workforce target and the auto-solver, Ben 2026-10-13,
 /// revised the same day: 100 % is the LABEL for full employment, not a cap):

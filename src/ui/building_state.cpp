@@ -214,10 +214,30 @@ building_recipe_read read_building_recipe(const world& w, const recipe_registry&
     if (row != nullptr)
         out.run = row->run;
 
+    // PRODUCTION.md § Power is an input (Ben, 2026-12-11): a powered building lists
+    // Power among its inputs. The figure is the month's reported want; before a tick
+    // reports, its want at full labour. Binding where the grid's fill held the run.
+    const auto power_row = [&]() -> bool {
+        const float need = (row != nullptr && row->power_need > 0.0f)
+                         ? row->power_need
+                         : building_power_need(reg, b, 1.0f);
+        if (!(need > 0.0f) || b.decommissioned || b.state_idle || b.ticks_remaining > 0)
+            return false;
+        building_recipe_row in;
+        in.good       = resource_type::power;
+        in.has_figure = true;
+        in.per_qtr    = need;
+        in.grid_good  = true;
+        in.binding    = row != nullptr && row->power_need > 0.0f && row->power_fill < reg.t_full();
+        out.rows.push_back(in);
+        return true;
+    };
+
     if (b.type == building_type::extraction_site)
     {
         // A SITE MINES ITS TARGET (economy_system.cpp, run_extraction; PRODUCTION.md
         // § A site mines its target): one row, the good it is named for.
+        power_row();
         building_recipe_row o;
         o.good       = b.target_resource;
         o.input      = false;
@@ -278,6 +298,8 @@ building_recipe_read read_building_recipe(const world& w, const recipe_registry&
             in.cause = input_cause_of(w, &reg, b, in.good);
         out.rows.push_back(in);
     }
+    if (draws)
+        power_row();
     // The report gives one total a tick: the recipe's split says whose share is whose.
     float out_units = 0.0f;
     for (std::size_t r = 0; r < resource_count; ++r)

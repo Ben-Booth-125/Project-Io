@@ -24,7 +24,7 @@ Resources fall into three **production tiers** and four **value tracks**. The ti
 |------|-------------|---------|
 | 1 — Raw materials | Extracted directly from tile deposits | Iron ore, petroleum, water |
 | 2 — Refined goods | Produced by processing one or more raw inputs | Steel, refined fuel, food rations |
-| 3 — Products | Manufactured from refined goods; highest value, widest price divergence | Electronics, propellant, spacecraft components |
+| 3 — Products | Manufactured from refined goods; highest value, widest price divergence | Computers, propellant, spacecraft components |
 
 Price volatility and trade margins increase with tier. Raw materials are abundant and cheap on their source body; products are scarce and expensive wherever supply chains have not yet reached.
 
@@ -60,7 +60,7 @@ the cost model, and reported; Ben rules on the reading.
 | 0.25 | machinery |
 | 0.2 | furs, trade goods, REE alloy, alloys, consumer goods, tools, rigging, leather, cloth |
 | 0.15 | small arms, airframes |
-| 0.1 | spices, electronics, spacecraft components, medical supplies, guided weapons, drones |
+| 0.1 | spices, computers, spacecraft components, medical supplies, guided weapons, drones |
 | 0.05 | platinum-group metals |
 | 0 | power (never cargo), construction capacity (retired) |
 
@@ -79,7 +79,7 @@ hides are the biosphere's residue and belong with life. Every resource therefore
 |---|---|---|
 | **Geological** | The lithosphere's. Seeded with the body itself, in the Body phase. | Iron ore, copper ore, silica, stone, sand, clay, water ice, regolith |
 | **Biological** | The biosphere's residue — **fossil and living alike**. Placed by the Life phase. | Coal, petroleum, peat; timber, agricultural produce, fibre, tobacco, spices, coffee, furs, hides |
-| **Manufactured** | Made by a recipe, never deposited. It has no origin in the ground at all, and asking for one is a category error rather than a missing entry. | Steel, refined fuel, machinery, electronics, ordnance |
+| **Manufactured** | Made by a recipe, never deposited. It has no origin in the ground at all, and asking for one is a category error rather than a missing entry. | Steel, refined fuel, machinery, computers, ordnance |
 
 **Fossil and living are ONE origin, deliberately.** Coal and timber differ in *when* their life
 existed, not in whether it did, and planetology already encodes that difference in which scalar
@@ -158,7 +158,7 @@ Available in Era 1 and all subsequent eras. Found predominantly on habitable or 
 | Petroleum | **Substrate**: barren (marine legacy — ore-field siting wants ground that sat low) | Liquid hydrocarbon; chemical feedstock and fuel precursor. |
 | Silica | **Substrate**: barren, rocky | Silicon dioxide; raw input for semiconductor-grade silicon and bulk construction. |
 | Copper ore | **Substrate**: rocky, volcanic | Primary conductive metal ore. |
-| Rare earth ore | **Substrate**: volcanic, rocky | Suite of critical minerals used in electronics and high-performance magnets. Low deposit concentration; high base price. |
+| Rare earth ore | **Substrate**: volcanic, rocky | Suite of critical minerals used in computers and high-performance magnets. Low deposit concentration; high base price. |
 | Agricultural produce | **Cover**: grass, forest or marsh — scaled by `cover_density` — on **substrate** sedimentary | Food crop output. Only viable on planets with substantial surface water and habitability above a settlement threshold. Three producers: the Farm (terrain deposit), the Hydroponics Bay (a processing_facility recipe, only where the Farm's deposit was NOT seeded), and the Fishing Wharf (an extraction_site gated on coastal adjacency instead of a deposit) — see `docs/economy/PRODUCTION.md` § Extraction / § Processing. |
 
 ### Space-sourced
@@ -174,7 +174,7 @@ Found predominantly on moons, asteroids, and outer bodies; reachable in Era 1 an
 |----------|-----------------|-------|
 | Water | **Substrate**: icy; **or** fresh-water adjacency | Deposits on icy ground, extracted as liquid water by the Ice Extractor; on a habitable world also drawn by the **Well** from any land tile on a river or beside a lake, with no deposit (Ben, 2026-10-05, NR-971; `PRODUCTION.md` § Extraction buildings). Also the baseline life-support input for off-world populations. Trades terrestrially from tick 0 — see note above. |
 | Iron-nickel ore | Rocky (metallic asteroid) | Found in metallic asteroids; feeds the same smelting chain as iron ore and eliminates dependence on Earth-side steel once accessible. |
-| Platinum group metals | Rocky, volcanic (asteroid) | Ultra-rare catalytic and industrial metals. Very low deposit concentration; extremely high base price (13.33). The primary high-value trade good of the asteroid belt — a good to be *sold*. It also has one consumer, `electronics_contact_grade`, a contact-grade/catalytic route to electronics at 0.5 PGM per unit: at base price 13.33 a premium alternative rather than a cheap bypass, so the belt export remains the obvious use. |
+| Platinum group metals | Rocky, volcanic (asteroid) | Ultra-rare catalytic and industrial metals. Very low deposit concentration; extremely high base price (13.33). The primary high-value trade good of the asteroid belt — a good to be *sold*. It also has one consumer, `computers_contact_grade`, a contact-grade/catalytic route to computers at 0.5 PGM per unit: at base price 13.33 a premium alternative rather than a cheap bypass, so the belt export remains the obvious use. |
 | Regolith | All terrain (airless bodies) | Loose surface dust and broken rock, present on every tile of every airless body at deposits of 20–50. Its purpose is **in-situ construction** — the route for building where you already are, not a trade good. |
 
 **Regolith pricing and its one consumer are one decision (Ben, 2026-08-16, NR-257).** Regolith
@@ -356,20 +356,20 @@ Products are the highest-value goods and the primary driver of market price dive
 | Resource | Primary inputs | Processing building | Base price |
 |----------|---------------|---------------------|-----------|
 | Machinery | Steel + refined copper | Fabricator | 17.7 |
-| Electronics | Silicon + refined copper + REE alloy | Electronics Lab | 13.9 |
+| Computers | Silicon + refined copper + REE alloy | Computer Works | 13.9 |
 | Propellant | Refined fuel + liquid oxygen | Chemical Plant | 18.2 |
 | Alloys | Steel + REE alloy | Fabricator | 21.7 |
-| Spacecraft components | Alloys + electronics | Assembly Plant | 52.9 |
+| Spacecraft components | Alloys + computers | Assembly Plant | 52.9 |
 | **Ordnance** | **Steel + machinery** | **Fabricator**; also the **Smithy** on the ancient roster | 29.8 |
 | Small arms | Steel + machinery | Arms Works | 20.9 |
 | Armoured vehicles | Steel + machinery + alloys | Arms Works | 56.9 |
 | Artillery pieces | Steel + machinery | Arms Works | 35.1 |
-| Guided weapons | Electronics + ordnance | Arms Works | 35.4 |
-| Drones | Electronics + alloys | Arms Works | 31.4 |
-| Airframes | Alloys + machinery + electronics | Arms Works | 44.2 |
+| Guided weapons | Computers + ordnance | Arms Works | 35.4 |
+| Drones | Computers + alloys | Arms Works | 31.4 |
+| Airframes | Alloys + machinery + computers | Arms Works | 44.2 |
 | Ship hulls | Steel + alloys + machinery | Arms Works | 31.8 |
 | **Engines** | **Steel + machinery + refined copper** | **Engine Works** | set by the margin anchor |
-| **Automobiles** | **Engines + steel + electronics** | **Automobile Works** | set by the margin anchor |
+| **Automobiles** | **Engines + steel + computers** | **Automobile Works** | set by the margin anchor |
 
 **Engines and automobiles (Ben, 2026-12-11).** An engine is the industrial band's machine good: the
 Mechanised extraction method draws it (`PRODUCTION.md` § Extraction methods) and the Automobile
@@ -419,9 +419,9 @@ consumer can also be made wherever it is drawn.
 A unit's equipment is goods on the shelf, **by kind, not by generation** (Ben, 2026-10-27;
 `docs/military/MILITARY.md` § Land — equipment, refit and manpower): **small arms, armoured
 vehicles, artillery pieces, guided weapons, drones, airframes and ship hulls**, with the existing
-electronics (airframes, Ben, 2026-11-03: every manned aircraft's hull; a drone's airframe is drones'.
+computers (airframes, Ben, 2026-11-03: every manned aircraft's hull; a drone's airframe is drones'.
 Ship hulls, Ben, 2026-11-05: every ship's hull, `docs/military/MILITARY.md` § Sea). A kit
-item names how many of each it takes; a later item takes more and adds electronics, so the
+item names how many of each it takes; a later item takes more and adds computers, so the
 economy feels each generation without a good for every rung. A hire, a refit and a wounded
 unit's refill buy them off the shelf. They are terminal: no recipe takes them in.
 
@@ -429,6 +429,83 @@ Each is made in an **Arms Works** (`scripts/recipes.lua`, industrial band, the o
 tier) and priced by `docs/economy/PRODUCTION.md` § The recipe margin anchor off its one route.
 Nothing asks for one until a nation holds a kit item that draws it, so generation charters no
 Arms Works on its own; like ordnance they are the arms sector of state industry.
+
+---
+
+## Era goods (Ben, 2026-12-12)
+
+**Each age unlocks goods that were not mass-produced before it.** Ben's pattern, from his two
+examples (computers in the Digitisation age, artificial intelligence in Early Space): a good first
+becomes buildable for a **narrow use**, and a later technology **spreads** it — its demand and its
+production methods across many buildings. The spreading is done by **authored production methods,
+bulk-unlocked by a technology** (Ben, 2026-12-12): one node opens a method on each of a range of
+buildings, each method an ordinary upgrade (`PRODUCTION.md` § Era goods' buildings and methods). A
+later method is the more profitable one, so researching the spread pays.
+
+Every era good is **Manufactured** (§ Origin) and held to the admission rule: a producer and a
+consumer in the same band. Every base price comes from the recipe margin anchor
+(`PRODUCTION.md` § The recipe margin anchor); none is picked. Each is an **append** to
+`resource_type`, never an insertion.
+
+**A good is listed only once the player knows it (Ben, 2026-12-13).** A goods list — the market's
+Goods table, the Add a trade form, the lens's good picker — names a good once the player's nation
+can run a recipe that makes it (holding the recipe's mechanic key, where it names one), once the
+ground yields it, or once some market holds it on its shelf, since a good a rival sells is one the
+player can see and buy. Until then an era good stays off every list. A retired slot (construction
+capacity) is never listed. A spectator's god view lists every live good. One function answers it,
+`goods_known_to` (`nation_tech.hpp`).
+
+| Good | Age | Opened by | Made by | Consumed by |
+|---|---|---|---|---|
+| **Computers** | Digitisation, open | — | Computer Works | spacecraft components, the kit goods, data centres; households once the Internet is held |
+| **Batteries** | Digitisation, open | — | Battery Works | the Appliance Line; the Solar Array; Battery-Electric Drones |
+| **Solar panels** | Digitisation | Wind Power | Solar Panel Works | the Solar Array (power with no fuel chain) |
+| **Intelligence** | Early Space | Data Centres | Data Centre | the Applied AI methods on most buildings |
+| **Orbital crystals** | from a station | the Microgravity factory module | a station's Microgravity factory | Crystal-Wafer computers; quantum processors |
+| **Superconductors** | late Early Space | Superconductors | Superconductor Works | quantum processors, fusion cells |
+| **Helium-3** | late Early Space | Regolith Volatiles | Helium-3 Plant, from regolith | fusion cells |
+| **Nanomaterials** | late Early Space | Carbon Nanotubes | Nanotube Works | Nanocomposite Assembly; Solid-State Cells |
+| **Quantum processors** | late Early Space | Quantum Computing | Quantum Foundry | the Quantum Data Centre |
+| **Fusion cells** | late Early Space | Helium-3 Fusion | Fusion Cell Works | the Fusion Reactor; the fusion drive (`../military/SPACE_FLEETS.md`) |
+| **Antimatter** | Era 3 | an Era 3 key no tree yet carries | Antimatter Works | none yet — exempted (below) |
+
+**Computers replace the name electronics (Ben, 2026-12-12).** The rename is total: enum, recipes, building,
+prose. Computers are an important spacecraft component from the start. Households buy none until
+their nation holds the Internet (`POPULATION.md` § The stratum ladder).
+
+**Batteries climb in three methods.** Lead-acid cells are open in 1960 and feed one narrow use, the
+Consumer Goods Factory's Appliance Line. Lithium-ion cells (Energy Security, Digitisation) and
+solid-state cells (Solid-State Electrolytes, Early Space) are upgrades of the Battery Works, each
+more output per input, and each opens a better battery use: the Solar Array's storage and
+Battery-Electric Drones. Ben: *"better use cases for advanced batteries and higher profit from
+these later tech unlocks."*
+
+**Intelligence is a grid good, like power (Ben, 2026-12-12).** It is never cargo, it reaches only
+a tile its network reaches, and its store has a ceiling (`economy.grid_goods`). A Data Centre runs
+on grid power and computers, and an Applied AI method buys its intelligence from its own market.
+Compute is made where the power is and used close by.
+
+**The late goods are one chain off the homeworld.** Each link pulls a different off-world raw:
+regolith (helium-3), platinum-group metals (superconductors), iron-nickel ore (nanomaterials,
+as the catalyst), rare earths (superconductors) and silicon grown in orbit (orbital crystals).
+They sit late in the Early Space tree, because early space builds unprofitable colonies and
+these come once mass production and trade off-world begin. They double as the preparation for far
+space. Helium-3 is a **by-product of regolith processing**, not a new deposit layer.
+
+**Orbital crystals are made only on a station (Ben, 2026-12-12).** A station's Microgravity factory
+module always grows orbital crystals from silicon bought off the home shelf, and sells them onto
+the home market (`SPACE_ASSETS.md` § Space stations). They need no other research.
+
+**Antimatter enters now, as a placeholder (Ben, 2026-12-12).** It has an enum value and one
+recipe, the Antimatter Works (fusion cells into a trace of antimatter). That recipe names a
+mechanic key that no tree carries until Era 3 has one (`ERAS.md` § Era 3 and beyond), so nobody
+can build it. With no consumer it would fail the admission rule; it is named in `chain_depth`'s
+exemption table as a placeholder instead.
+
+**Qualification.** Each era good's recipe carries a skill need (`qualified_workforce`, PRODUCTION.md
+§ Labour demand and the shortfall): computers, batteries and solar panels at the precision tier; data centres,
+superconductors and nanomaterials above it; orbital-crystal computers, quantum processors, fusion
+cells and antimatter at the top.
 
 ---
 
@@ -504,7 +581,7 @@ tradeable, and `resolve_price` / the clearing pass ignore everything else
   prices: `1.5 × (1 + 7.0 × normalised distance to the nearest source)` (§ Mercantile). Only
   the 2–3 goods the world's biosphere actually evolved get priced.
 - **The processing-chain goods**: silicon 9.6, refined copper 13.6, REE alloy 25.6, machinery
-  61.0, alloys 85.0, electronics 41.6, spacecraft components 310.0.
+  61.0, alloys 85.0, computers 41.6, spacecraft components 310.0.
 - **The habitability tranche**: clean water 7.7, consumer goods 61.0, medical supplies 14.0.
 - **Ordnance** 140.8 (ancient 113.0).
 - **Propellant** 64.0 — derived below.

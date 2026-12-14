@@ -1002,70 +1002,120 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// of them; both endemic figures finite and >= 0. Refused whole otherwise. v111 is a
 /// STRICT PREFIX of v112 and is read too (`k_world_save_version_pre_carve_pricing`), as
 /// a world with no carve pricing recorded: it founds no market (v110 and older as well).
-/// **113 (BL-1874 (N seats); MULTIPLAYER_PRINCIPLES.md § Seats) - THE SEAT SET.** Appended
-/// last, after v112's carve pricing: `world::extra_seats`, the seats past the first
+///
+/// **113 (BL-1891, Ben 2026-12-12, RESOURCES.md § Era goods) - THE ERA GOODS, batteries and solar
+/// panels.** `resource_type` gains `batteries` and `solar_panels` at the enum's tail, so
+/// `resource_count` moves 56 -> 58 and every per-resource array is two elements longer; the
+/// carve pricing's resource count is the stream's width. No section is added. v112 is read too
+/// (`k_world_save_version_pre_era_goods`), every per-resource array 56 wide
+/// (`k_resource_count_pre_era_goods`), the new goods zero and repriced from the authored table
+/// as the kit goods are.
+///
+/// **114 (BL-1892, Ben 2026-12-12, RESOURCES.md § Era goods) - THE ERA GOODS, intelligence.** `resource_type` gains
+/// one value at the enum's tail, so `resource_count` moves 58 -> 59 and every per-resource
+/// array grows; the carve pricing's resource count is the stream's width. No section is added.
+/// v113 is read too (`k_world_save_version_pre_intelligence`), every per-resource array 58 wide (`k_resource_count_pre_intelligence`), the new
+/// goods zero and repriced from the authored table as the kit goods are.
+///
+/// **115 (BL-1893, Ben 2026-12-12, RESOURCES.md § Era goods) - the late Early Space chain: orbital crystals, superconductors, helium-3, nanomaterials, quantum processors and fusion cells.** `resource_type` gains
+/// 6 values at the enum's tail, so `resource_count` moves 59 -> 65 and every per-resource
+/// array grows; the carve pricing's resource count is the stream's width. No section is added.
+/// v114 is read too (`k_world_save_version_pre_late_chain`), every per-resource array 59 wide (`k_resource_count_pre_late_chain`), the new
+/// goods zero and repriced from the authored table as the kit goods are.
+///
+/// **116 (BL-1894, Ben 2026-12-12, RESOURCES.md § Era goods) - antimatter.** `resource_type` gains
+/// one value at the enum's tail, so `resource_count` moves 65 -> 66 and every per-resource
+/// array grows; the carve pricing's resource count is the stream's width. No section is added.
+/// v115 is read too (`k_world_save_version_pre_antimatter`), every per-resource array 65 wide (`k_resource_count_pre_antimatter`), the new
+/// good zero and repriced from the authored table as the kit goods are.
+/// BL-1894: the first version whose per-resource arrays are 66 wide.
+inline constexpr uint32_t k_world_save_version_antimatter = 116;
+
+/// BL-1894: v115, every per-resource array 65 wide; otherwise the v116 layout.
+inline constexpr uint32_t k_world_save_version_pre_antimatter = k_world_save_version_antimatter - 1;
+
+/// BL-1893: the first version whose per-resource arrays are 65 wide.
+inline constexpr uint32_t k_world_save_version_late_chain = 115;
+
+/// BL-1893: v114, every per-resource array 59 wide; otherwise the v115 layout.
+inline constexpr uint32_t k_world_save_version_pre_late_chain = k_world_save_version_late_chain - 1;
+
+/// BL-1892: the first version whose per-resource arrays are 59 wide.
+inline constexpr uint32_t k_world_save_version_intelligence = 114;
+
+/// BL-1892: v113, every per-resource array 58 wide; otherwise the v114 layout.
+inline constexpr uint32_t k_world_save_version_pre_intelligence = k_world_save_version_intelligence - 1;
+
+/// BL-1891: the first version whose per-resource arrays are 58 wide.
+inline constexpr uint32_t k_world_save_version_era_goods = 113;
+
+/// BL-1891: v112, every per-resource array 56 wide; otherwise the v113 layout.
+inline constexpr uint32_t k_world_save_version_pre_era_goods = k_world_save_version_era_goods - 1;
+
+/// **117 (BL-1874 (N seats); MULTIPLAYER_PRINCIPLES.md § Seats) - THE SEAT SET.** Appended
+/// last, after v116's antimatter width: `world::extra_seats`, the seats past the first
 /// (`player_entity`, written at the head as ever), as a u32 count then that many ids in
 /// seat order. Zero in single player (4 bytes). Untrusted: the count at most
 /// `k_max_seats - 1`; each id a nation of the stream, not null, not `player_entity`, and
-/// no id twice. Refused whole otherwise. v112 is a STRICT PREFIX of v113 and is read too
+/// no id twice. Refused whole otherwise. v116 is a STRICT PREFIX of v117 and is read too
 /// (`k_world_save_version_pre_seats`), as a world with one seat or none (v111 and older
 /// as well).
-/// **114 (BL-1882 (per-seat views); MULTIPLAYER_PRINCIPLES.md § Preserve now 5 and 6) - EACH
-/// SEAT'S OWN VIEWS.** No section is added: v113's seat set section GROWS. After the seat
+/// **118 (BL-1882 (per-seat views); MULTIPLAYER_PRINCIPLES.md § Preserve now 5 and 6) - EACH
+/// SEAT'S OWN VIEWS.** No section is added: v117's seat set section GROWS. After the seat
 /// ids, for each seat past the first in seat order, that seat's `world::seat_views` entry:
 /// a u32 count of fog mirror records, each (u32 body, u8 `survey_phase`, i32
 /// regions_total, i32 regions_done, i32 ticks_remaining), ascending body; then a u32 count
 /// of glimpse stamps, each (u32 body, i32 day tick), ascending body. The first seat's views
 /// stay where they always were (`body_component::survey`, `world::body_last_glimpse_tick`),
-/// so a single-player v114 stream is byte-identical to v113 bar the version word.
+/// so a single-player v118 stream is byte-identical to v117 bar the version word.
 /// Untrusted: every body a body of the stream, strictly ascending, each count at most the
 /// stream's body count; a phase `hidden`, `scanning` or `surveyed` (never the retired
 /// probe's byte); 0 <= regions_done <= regions_total <= the body's survey region count;
 /// `ticks_remaining` `k_survey_ticks_orbit_mapped` while scanning, else 0; `surveyed`
-/// with every region done. Refused whole otherwise. v113 is read too
+/// with every region done. Refused whole otherwise. v117 is read too
 /// (`k_world_save_version_pre_seat_views`), every seat past the first with no view of its
 /// own yet - an old save's views load into the FIRST seat's slots, which is where they were.
 ///
 /// BL-1882: the first version whose seat set section carries each seat's views.
-inline constexpr uint32_t k_world_save_version_seat_views = 114;
+inline constexpr uint32_t k_world_save_version_seat_views = 118;
 
-/// BL-1882: v113, the seat set with no views.
+/// BL-1882: v117, the seat set with no views.
 inline constexpr uint32_t k_world_save_version_pre_seat_views = k_world_save_version_seat_views - 1;
 
-/// **115 (BL-1880 (dropped-seat AI); MULTIPLAYER_PRINCIPLES.md § A dropped seat) - THE SEATS
-/// HELD BY THE RIVAL LAYER.** Appended last, after the seat set (and v114's views): `world::rival_held_seats`,
+/// **119 (BL-1880 (dropped-seat AI); MULTIPLAYER_PRINCIPLES.md § A dropped seat) - THE SEATS
+/// HELD BY THE RIVAL LAYER.** Appended last, after the seat set (and v118's views): `world::rival_held_seats`,
 /// the seats whose human has dropped, as a u32 count then that many ids, ascending. Zero
 /// outside a drop (4 bytes). Untrusted: the count at most `k_max_seats - 1`; each id one of
 /// the stream's `extra_seats`, strictly ascending (so no id twice). Refused whole otherwise.
-/// v114 is a STRICT PREFIX of v115 and is read too (`k_world_save_version_pre_rival_held`),
-/// as a world where no seat is held (v113 and older as well).
+/// v118 is a STRICT PREFIX of v119 and is read too (`k_world_save_version_pre_rival_held`),
+/// as a world where no seat is held (v117 and older as well).
 ///
-/// **116 (NR-1412; MULTIPLAYER_PRINCIPLES.md § A dropped seat) - THE RESEARCH QUEUES KEPT FOR
-/// THE HELD SEATS.** Appended last, after v115's section: for each seat in `rival_held_seats`,
+/// **120 (NR-1412; MULTIPLAYER_PRINCIPLES.md § A dropped seat) - THE RESEARCH QUEUES KEPT FOR
+/// THE HELD SEATS.** Appended last, after v119's section: for each seat in `rival_held_seats`,
 /// in that order, the queue its human left at the handover (`world::rival_held_research`):
 /// a u32 count then that many u16 Digitisation node indices, then a u32 count then that many
 /// u16 Early Space node indices. Nothing outside a drop (zero bytes). Untrusted: each count at
-/// most its tree's `node_count`, each index below it. Refused whole otherwise. v115 is a
-/// STRICT PREFIX of v116 and is read too (`k_world_save_version_pre_held_research`): each
+/// most its tree's `node_count`, each index below it. Refused whole otherwise. v119 is a
+/// STRICT PREFIX of v120 and is read too (`k_world_save_version_pre_held_research`): each
 /// held seat then keeps an empty queue, so its rejoin drops everything the layer queued.
-inline constexpr uint32_t world_save_version = 116;
+inline constexpr uint32_t world_save_version = 120;
 
 /// NR-1412: the first version carrying the held seats' research queues (see above).
-inline constexpr uint32_t k_world_save_version_held_research = 116;
+inline constexpr uint32_t k_world_save_version_held_research = 120;
 
-/// NR-1412: v115, a strict prefix of v116.
+/// NR-1412: v119, a strict prefix of v120.
 inline constexpr uint32_t k_world_save_version_pre_held_research = k_world_save_version_held_research - 1;
 
 /// BL-1880: the first version carrying the rival-held seats section (see above).
-inline constexpr uint32_t k_world_save_version_rival_held = 115;
+inline constexpr uint32_t k_world_save_version_rival_held = 119;
 
-/// BL-1880: v114, a strict prefix of v115.
+/// BL-1880: v118, a strict prefix of v119.
 inline constexpr uint32_t k_world_save_version_pre_rival_held = k_world_save_version_rival_held - 1;
 
 /// BL-1874: the first version carrying the seat set section (see above).
-inline constexpr uint32_t k_world_save_version_seats = 113;
+inline constexpr uint32_t k_world_save_version_seats = 117;
 
-/// BL-1874: v112, a strict prefix of v113.
+/// BL-1874: v116, a strict prefix of v117.
 inline constexpr uint32_t k_world_save_version_pre_seats = k_world_save_version_seats - 1;
 
 /// BL-1841: the first version carrying the carve pricing section (see above).
@@ -1630,8 +1680,12 @@ inline constexpr std::size_t world_stream_resource_width(uint32_t version)
 {
     return version < 74 ? k_resource_count_pre_kit_goods
          : version < 76 ? k_resource_count_pre_airframes
-         : world_stream_has_naval(version) ? resource_count // v81, v88 on: 56 wide
-                        : k_resource_count_pre_ship_hulls; // v76..v80, v82, v83: 55
+         : !world_stream_has_naval(version) ? k_resource_count_pre_ship_hulls // v76..v80, v82, v83: 55
+         : version < k_world_save_version_era_goods ? k_resource_count_pre_era_goods // v81, v88..v112: 56
+         : version < k_world_save_version_intelligence ? k_resource_count_pre_intelligence // v113: 58
+         : version < k_world_save_version_late_chain ? k_resource_count_pre_late_chain // v114: 59
+         : version < k_world_save_version_antimatter ? k_resource_count_pre_antimatter // v115: 65
+                                                    : resource_count; // BL-1894: v116 on, 66
 }
 
 /// BL-1480: the first version carrying the peace-refusals section (see above).
@@ -1950,26 +2004,26 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out);
 /// endemic good + 8).
 std::size_t world_save_carve_pricing_section_bytes(const world& w);
 
-/// BL-1874, VERIFICATION ONLY: the v112 stream shape - no seat set section.
+/// BL-1874, VERIFICATION ONLY: the v116 stream shape - no seat set section.
 void write_world_snapshot_pre_seats(const world& w, std::ostream& out);
 
-/// BL-1874: the v113 section's bytes (4 + 4 per seat past the first), BL-1882 (v114): plus,
+/// BL-1874: the v117 section's bytes (4 + 4 per seat past the first), BL-1882 (v118): plus,
 /// per seat past the first, 4 + 17 per fog mirror record + 4 + 8 per glimpse stamp.
 std::size_t world_save_seats_section_bytes(const world& w);
 
-/// BL-1882, VERIFICATION ONLY: the v113 stream shape - the seat set with no views.
+/// BL-1882, VERIFICATION ONLY: the v117 stream shape - the seat set with no views.
 void write_world_snapshot_pre_seat_views(const world& w, std::ostream& out);
 
-/// BL-1880, VERIFICATION ONLY: the v114 stream shape - no rival-held seats section.
+/// BL-1880, VERIFICATION ONLY: the v118 stream shape - no rival-held seats section.
 void write_world_snapshot_pre_rival_held(const world& w, std::ostream& out);
 
-/// BL-1880: the v115 section's bytes (4 + 4 per seat held by the rival layer).
+/// BL-1880: the v119 section's bytes (4 + 4 per seat held by the rival layer).
 std::size_t world_save_rival_held_section_bytes(const world& w);
 
-/// NR-1412, VERIFICATION ONLY: the v115 stream shape - no held seats' research queues.
+/// NR-1412, VERIFICATION ONLY: the v119 stream shape - no held seats' research queues.
 void write_world_snapshot_pre_held_research(const world& w, std::ostream& out);
 
-/// NR-1412: the v116 section's bytes (per held seat, 8 + 2 per queued entry).
+/// NR-1412: the v120 section's bytes (per held seat, 8 + 2 per queued entry).
 std::size_t world_save_held_research_section_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
@@ -2200,6 +2254,24 @@ void write_world_snapshot_pre_stacked(const world& w, std::ostream& out);
 /// BL-1527: the bytes ship hulls' one extra element adds to every per-resource array of the
 /// stream `w` writes. A harness comparing a pre-v81 stream's length against today's adds it.
 std::size_t world_save_ship_hulls_bytes(const world& w);
+
+/// BL-1891, VERIFICATION ONLY: the v112 stream shape - every per-resource array 56 wide.
+void write_world_snapshot_pre_era_goods(const world& w, std::ostream& out);
+
+/// BL-1891: the bytes v113's two new columns add over v112 (the carve pricing's two new
+/// prices excluded: world_save_carve_pricing_section_bytes counts them at today's width).
+/// Not a trailing section, so not in world_save_tail_bytes_after: a sum sizing a v88..v112 stream
+/// against today's adds it (world_save_ship_hulls_bytes, sizing v83 and older, already does).
+std::size_t world_save_era_goods_bytes(const world& w);
+
+/// BL-1894, VERIFICATION ONLY: the v115 stream shape - every per-resource array 65 wide.
+void write_world_snapshot_pre_antimatter(const world& w, std::ostream& out);
+
+/// BL-1893, VERIFICATION ONLY: the v114 stream shape - every per-resource array 59 wide.
+void write_world_snapshot_pre_late_chain(const world& w, std::ostream& out);
+
+/// BL-1892, VERIFICATION ONLY: the v113 stream shape - every per-resource array 58 wide.
+void write_world_snapshot_pre_intelligence(const world& w, std::ostream& out);
 /// VERIFICATION ONLY (BL-1583): the v80 stream shape - no station section.
 void write_world_snapshot_pre_stations(const world& w, std::ostream& out);
 

@@ -1013,7 +1013,7 @@ void add_prospective_draws(world& w, const recipe_registry& reg, input_reach& ir
 /// construction staffing. Every other building — all of them when @p viewer is
 /// null, as at generation — is read nominally: its type's upkeep once complete,
 /// its recipe at the nominal run. A dark building neither draws nor feeds. A grid needing under half of @p plant_output is left to roads, not
-/// counted. @p short_grids receives every counted (short) grid;
+/// counted, unless no generator feeds it (a dark grid is always short, Ben 2026-12-11). @p short_grids receives every counted (short) grid;
 /// @p unpowered_short, when given, the short grids no generator feeds at all
 /// (PRODUCTION.md, "Unpowered grids first", Ben 2026-10-08). @p need_output,
 /// when given, receives every grid's (need, output) pair, counted or not

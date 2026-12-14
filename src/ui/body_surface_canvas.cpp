@@ -888,6 +888,8 @@ void draw_lens_resource_combo(ui_state& state, ImVec2 pos, float w)
         for (std::size_t i = 0; i < resource_count; ++i)
         {
             const resource_type r = static_cast<resource_type>(i);
+            if (!state.goods_known.test(i))
+                continue; // Ben, 2026-12-13: a good the player has not unlocked is not offered
             if (ImGui::Selectable(presentation_of(r).name, r == state.lens_resource))
                 state.lens_resource = r;
         }

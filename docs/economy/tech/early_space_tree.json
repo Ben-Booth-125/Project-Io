@@ -21,6 +21,18 @@
      "name": "In-Situ Propellant",
      "travel_theme": "+1% propellant output",
      "keyed_by": "DG-PR-EN-Q"
+    },
+    {
+     "key": "PR-OA",
+     "name": "Orbital Assembly",
+     "travel_theme": "+1% intelligence output",
+     "keyed_by": "DG-PR-PC-Q"
+    },
+    {
+     "key": "PR-AP",
+     "name": "Asteroid Prospecting",
+     "travel_theme": "+1% platinum-group metal extraction",
+     "keyed_by": "DG-PR-EX-Q"
     }
    ]
   },
@@ -52,8 +64,6 @@
   }
  ],
  "reserved_branches": [
-  "Asteroid Prospecting",
-  "Orbital Assembly",
   "Off-World Exchange",
   "Orbital Port & Depots",
   "Settlement Charters",
@@ -1354,6 +1364,903 @@
    "cost_units": 3,
    "deed": "an armed fleet of yours holds your home world’s low orbit for 12 months",
    "keys_next_branch": "Deep-Space Fleets",
+   "deed_effect": {
+    "kind": "unread",
+    "waits_on": "deed history"
+   }
+  },
+  {
+   "id": "ES-PR-OA-T1",
+   "name": "Server Farms I",
+   "tier": "travel",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [],
+   "advantage": "+1% intelligence output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:intelligence",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-OA-T2",
+   "name": "Server Farms II",
+   "tier": "travel",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-T1"
+    ]
+   ],
+   "advantage": "+1% intelligence output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:intelligence",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-OA-A1",
+   "name": "Machine Learning",
+   "tier": "minor",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-T2"
+    ]
+   ],
+   "advantage": "Computer Works +5% output per batch",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "group:Computer Works",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-OA-A2",
+   "name": "Hyperscale Cooling",
+   "tier": "minor",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-T2"
+    ]
+   ],
+   "advantage": "Data Centre power draw -10%",
+   "effects": [
+    {
+     "kind": "unread",
+     "what": "Data Centre power draw -10%",
+     "waits_on": "building fuel draw"
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-OA-A",
+   "name": "Data Centres",
+   "tier": "major",
+   "ring": 2,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-A1"
+    ],
+    [
+     "ES-PR-OA-A2"
+    ]
+   ],
+   "advantage": "the Data Centre may be built: intelligence from computers and grid power",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "intelligence"
+    }
+   ],
+   "cost_units": 6
+  },
+  {
+   "id": "ES-PR-OA-T3",
+   "name": "Server Farms III",
+   "tier": "travel",
+   "ring": 2,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-A"
+    ]
+   ],
+   "advantage": "+1% intelligence output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:intelligence",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-OA-T4",
+   "name": "Server Farms IV",
+   "tier": "travel",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-T3"
+    ]
+   ],
+   "advantage": "+1% intelligence output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:intelligence",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-OA-T5",
+   "name": "Server Farms V",
+   "tier": "travel",
+   "ring": 2,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-A"
+    ]
+   ],
+   "advantage": "+1% intelligence output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:intelligence",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-OA-T6",
+   "name": "Server Farms VI",
+   "tier": "travel",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-T5"
+    ]
+   ],
+   "advantage": "+1% intelligence output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:intelligence",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-OA-B1",
+   "name": "Neural Networks",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-T4"
+    ]
+   ],
+   "advantage": "+5% intelligence output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:intelligence",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-OA-B2",
+   "name": "Robotic Process Automation",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-T4"
+    ]
+   ],
+   "advantage": "+2% output per batch at every processing building",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.02
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-OA-B",
+   "name": "Applied AI",
+   "tier": "major",
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-B1"
+    ],
+    [
+     "ES-PR-OA-B2"
+    ]
+   ],
+   "advantage": "fifteen buildings may run a method that draws intelligence for more output",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "steel_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "refined_fuel_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "machinery_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "alloys_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "consumer_goods_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "medical_supplies_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "silicon_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "refined_copper_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "ree_alloy_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "food_rations_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "clean_water_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "ordnance_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "computers_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "spacecraft_components_ai"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "batteries_ai"
+    }
+   ],
+   "cost_units": 6
+  },
+  {
+   "id": "ES-PR-OA-C1",
+   "name": "Superconducting Qubits",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-T6"
+    ]
+   ],
+   "advantage": "+5% quantum processor output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:quantum_processors",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-OA-C2",
+   "name": "Error Correction",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-T6"
+    ]
+   ],
+   "advantage": "Data Centres +5% output per batch",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "group:Data Centre",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-OA-C",
+   "name": "Quantum Computing",
+   "tier": "major",
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-C1"
+    ],
+    [
+     "ES-PR-OA-C2"
+    ]
+   ],
+   "advantage": "the Quantum Foundry may be built, and Data Centres may run the Quantum Data Centre method",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "quantum_processors"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "intelligence_quantum"
+    }
+   ],
+   "cost_units": 6
+  },
+  {
+   "id": "ES-PR-OA-M",
+   "name": "Synthetic Cognition",
+   "tier": "travel",
+   "mastery": true,
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-B"
+    ],
+    [
+     "ES-PR-OA-C"
+    ]
+   ],
+   "advantage": "+3% intelligence output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:intelligence",
+     "op": "multiply",
+     "value": 1.03
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-OA-Q",
+   "name": "Thinking Machines",
+   "tier": "quest",
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-OA",
+   "requires": [
+    [
+     "ES-PR-OA-C"
+    ]
+   ],
+   "advantage": "+10% intelligence output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:intelligence",
+     "op": "multiply",
+     "value": 1.1
+    }
+   ],
+   "cost_units": 3,
+   "deed": "your intelligence output covers your own intelligence demand for 12 months",
+   "keys_next_branch": "Artificial Minds",
+   "deed_effect": {
+    "kind": "unread",
+    "waits_on": "deed history"
+   }
+  },
+  {
+   "id": "ES-PR-AP-T1",
+   "name": "Belt Survey I",
+   "tier": "travel",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-T2",
+   "name": "Belt Survey II",
+   "tier": "travel",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T1"
+    ]
+   ],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-A1",
+   "name": "Spectral Assay",
+   "tier": "minor",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T2"
+    ]
+   ],
+   "advantage": "+5% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-A2",
+   "name": "Rare Earth Separation",
+   "tier": "minor",
+   "ring": 1,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T2"
+    ]
+   ],
+   "advantage": "Rare Earth Refineries +5% output per batch",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "group:Rare Earth Refinery",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-A",
+   "name": "Superconductors",
+   "tier": "major",
+   "ring": 2,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-A1"
+    ],
+    [
+     "ES-PR-AP-A2"
+    ]
+   ],
+   "advantage": "the Superconductor Works may be built: superconductors from REE alloy and platinum-group metals",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "superconductors"
+    }
+   ],
+   "cost_units": 6
+  },
+  {
+   "id": "ES-PR-AP-T3",
+   "name": "Belt Survey III",
+   "tier": "travel",
+   "ring": 2,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-A"
+    ]
+   ],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-T4",
+   "name": "Belt Survey IV",
+   "tier": "travel",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T3"
+    ]
+   ],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-T5",
+   "name": "Belt Survey V",
+   "tier": "travel",
+   "ring": 2,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-A"
+    ]
+   ],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-T6",
+   "name": "Belt Survey VI",
+   "tier": "travel",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T5"
+    ]
+   ],
+   "advantage": "+1% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-B1",
+   "name": "Regolith Volatiles",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T4"
+    ]
+   ],
+   "advantage": "the Helium-3 Plant may be built: helium-3 from regolith, with steel as a by-product",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "helium_3"
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-B2",
+   "name": "Magnetic Confinement",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T4"
+    ]
+   ],
+   "advantage": "+5% superconductor output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:superconductors",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-B",
+   "name": "Helium-3 Fusion",
+   "tier": "major",
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-B1"
+    ],
+    [
+     "ES-PR-AP-B2"
+    ]
+   ],
+   "advantage": "the Fusion Cell Works and the Fusion Reactor may be built; the fusion drive for a space hull",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "fusion_cells"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "fusion_reactor"
+    },
+    {
+     "kind": "unread",
+     "what": "the fusion drive for a space hull",
+     "waits_on": "fusion drive"
+    }
+   ],
+   "cost_units": 6
+  },
+  {
+   "id": "ES-PR-AP-C1",
+   "name": "Catalytic Growth",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T6"
+    ]
+   ],
+   "advantage": "+5% nanomaterial output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:nanomaterials",
+     "op": "multiply",
+     "value": 1.05
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-C2",
+   "name": "Solid-State Electrolytes",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-T6"
+    ]
+   ],
+   "advantage": "Battery Works may make solid-state cells, and Power Plants may run the Storage Solar Array",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "batteries_solid_state"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "solar_array_storage"
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "ES-PR-AP-C",
+   "name": "Carbon Nanotubes",
+   "tier": "major",
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-C1"
+    ],
+    [
+     "ES-PR-AP-C2"
+    ]
+   ],
+   "advantage": "the Nanotube Works may be built, and Spacecraft Assembly Plants may run Nanocomposite Assembly",
+   "effects": [
+    {
+     "kind": "unlock_recipe",
+     "recipe": "nanomaterials"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "spacecraft_components_nano"
+    }
+   ],
+   "cost_units": 6
+  },
+  {
+   "id": "ES-PR-AP-M",
+   "name": "Belt Industry",
+   "tier": "travel",
+   "mastery": true,
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-B"
+    ],
+    [
+     "ES-PR-AP-C"
+    ]
+   ],
+   "advantage": "+3% platinum-group metal extraction",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": "resource:platinum_group_metals",
+     "op": "multiply",
+     "value": 1.03
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "ES-PR-AP-Q",
+   "name": "Fusion Economy",
+   "tier": "quest",
+   "ring": 4,
+   "tree": "PR",
+   "branch": "PR-AP",
+   "requires": [
+    [
+     "ES-PR-AP-B"
+    ]
+   ],
+   "advantage": "+10% fusion cell output",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_yield",
+     "scope": "resource:fusion_cells",
+     "op": "multiply",
+     "value": 1.1
+    }
+   ],
+   "cost_units": 3,
+   "deed": "a Fusion Reactor of yours fully staffed for 12 months",
+   "keys_next_branch": "Outer-System Industry",
    "deed_effect": {
     "kind": "unread",
     "waits_on": "deed history"

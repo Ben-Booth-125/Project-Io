@@ -54,6 +54,10 @@ struct opening_kit_major
     int mill_marketplace_held    = 0; ///< the market already held one of the kit's
     int mill_marketplace_no_slot = 0; ///< the steel slot stood no building
     int mill_marketplace_no_site = 0; ///< no free own tile in that market admitted one
+    /// A PLANT ON EVERY DARK GRID (Ben, 2026-12-11): grids the kit's buildings draw power on
+    /// that no generator fed once the slots were laid, and how many got a plant.
+    int dark_grids = 0, dark_grid_plants = 0;
+    std::string dark_grid_why; ///< each unlit dark grid's refusal, joined
 
     // THE LOGISTICS CAP (`cap_major_logistics`), after the Logistic Point seeding.
     int nodes_source  = 0; ///< nodes on the capital tile, kept as the capital's source

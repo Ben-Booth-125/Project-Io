@@ -464,7 +464,7 @@ save_envelope make_envelope()
     e.selected_entity   = 23;
     e.selected_province = 91;
     e.pins              = { 23, 17, 5 }; // BL-1603: pin order is the list's order, not ascending
-    e.seat_draw_seed    = 0xC0FFEE17u;   // BL-1876 (v31): the seat's draw seed, a distinct value
+    e.seat_draw_seed    = 0xC0FFEE17u;   // BL-1876 (v35): the seat's draw seed, a distinct value
     e.seat_draw_kind    = seat_draw_session;
 
     // Nine distinct non-dyadic-ish floats: a reader that swapped pan_x and pan_y,
@@ -831,7 +831,7 @@ int main()
               "S5 the ui_state slice's rung, lens and selection survive");
         check(le.pins == env.pins, "S5 the player's pins survive, in pin order (v28, BL-1603)");
         check(le.seat_draw_seed == env.seat_draw_seed && le.seat_draw_kind == env.seat_draw_kind,
-              "S5 the seat's draw seed and kind survive (v31, BL-1876)");
+              "S5 the seat's draw seed and kind survive (v35, BL-1876)");
         check(le.solar_zoom == env.solar_zoom && le.solar_pan_x == env.solar_pan_x
                   && le.solar_pan_y == env.solar_pan_y && le.circum_zoom == env.circum_zoom
                   && le.circum_pan_x == env.circum_pan_x && le.circum_pan_y == env.circum_pan_y
@@ -1140,9 +1140,9 @@ int main()
     // S12 -- a v25 stream (no tail) still reads whole and opens with an EMPTY
     // report, as every load did before v27.
     // -----------------------------------------------------------------------
-    static_assert(save_game_version == 31 && save_game_version_econ_report == 27
+    static_assert(save_game_version == 35 && save_game_version_econ_report == 27
                       && save_game_version_pre_econ_report == 25,
-                  "S11/S12 pin v27 as the first last-report layout over a v25 prefix (v31 today)");
+                  "S11/S12 pin v27 as the first last-report layout over a v25 prefix (v35 today)");
     {
         world w = make_world();
         save_envelope env = make_envelope();
@@ -1360,7 +1360,7 @@ int main()
         // S14 (BL-1603; the space merge): the pins ride at the tail of v28 (the space
         // branch's layout, 55 wide) and v30; v27 and v29 carry none and open with none.
         // Every one reads its report whole.
-        static_assert(save_game_version == 31 && save_game_version_space_pins == 28
+        static_assert(save_game_version == 35 && save_game_version_space_pins == 28
                           && envelope_has_pins(28) && envelope_has_pins(30) && !envelope_has_pins(29)
                           && !envelope_has_pins(27),
                       "S14 pins v28 and v30 as the pins layouts");
@@ -1374,6 +1374,59 @@ int main()
             const bool pok = read_save_game(k_path, pw, pe);
             check(!pok && pe.pins == std::vector<uint32_t>{ 99 },
                   "S14 a v27, v28 or v29 stream is REFUSED: its world predates the monthly tick (world v94, BL-1642)");
+        }
+        // BL-1891 (the era goods): v30, today's layout 56 wide carrying a v112 world, still
+        // reads whole - its report and pins too - and the two new goods open at zero.
+        static_assert(save_game_version_pre_era_goods == 30 && envelope_has_pins(30),
+                      "S14b pins v30 as the 56-wide layout before the era goods");
+        {
+            check(write_save_game_at(k_path, w, env, save_game_version_pre_era_goods),
+                  "S14b the verification writer wrote a v30 file");
+            world         ew;
+            save_envelope ee;
+            const bool eok = read_save_game(k_path, ew, ee);
+            check(eok && ee.pins == env.pins
+                      && ee.last_corp_standings.size() == env.last_corp_standings.size(),
+                  "S14b a v30 stream (56 wide, v112 world) reads whole, its report and pins too");
+        }
+        // BL-1892 (intelligence): v31, today's layout 58 wide carrying a v113 world, reads whole.
+        static_assert(save_game_version_pre_intelligence == 31 && envelope_has_pins(31),
+                      "S14c pins v31 as the 58-wide layout before intelligence");
+        {
+            check(write_save_game_at(k_path, w, env, save_game_version_pre_intelligence),
+                  "S14c the verification writer wrote a v31 file");
+            world         ew;
+            save_envelope ee;
+            const bool eok = read_save_game(k_path, ew, ee);
+            check(eok && ee.pins == env.pins
+                      && ee.last_corp_standings.size() == env.last_corp_standings.size(),
+                  "S14c a v31 stream (58 wide, v113 world) reads whole, its report and pins too");
+        }
+        // BL-1893 (the late chain): v32, today's layout 59 wide carrying a v114 world, reads whole.
+        static_assert(save_game_version_pre_late_chain == 32 && envelope_has_pins(32),
+                      "S14d pins v32 as the 59-wide layout before the late chain");
+        {
+            check(write_save_game_at(k_path, w, env, save_game_version_pre_late_chain),
+                  "S14d the verification writer wrote a v32 file");
+            world         ew;
+            save_envelope ee;
+            const bool eok = read_save_game(k_path, ew, ee);
+            check(eok && ee.pins == env.pins
+                      && ee.last_corp_standings.size() == env.last_corp_standings.size(),
+                  "S14d a v32 stream (59 wide, v114 world) reads whole, its report and pins too");
+        }
+        // BL-1894 (antimatter): v33, today's layout 65 wide carrying a v115 world, reads whole.
+        static_assert(save_game_version_pre_antimatter == 33 && envelope_has_pins(33),
+                      "S14e pins v33 as the 65-wide layout before antimatter");
+        {
+            check(write_save_game_at(k_path, w, env, save_game_version_pre_antimatter),
+                  "S14e the verification writer wrote a v33 file");
+            world         ew;
+            save_envelope ee;
+            const bool eok = read_save_game(k_path, ew, ee);
+            check(eok && ee.pins == env.pins
+                      && ee.last_corp_standings.size() == env.last_corp_standings.size(),
+                  "S14e a v33 stream (65 wide, v115 world) reads whole, its report and pins too");
         }
         // A version no build has written is refused.
         write_save_game(k_path, w, env);
@@ -1542,21 +1595,21 @@ int main()
     // and REFUSED with the destination untouched.
     // -----------------------------------------------------------------------
     {
-        static_assert(save_game_version == 31 && save_game_version_pre_seat_draw == 30
-                          && envelope_has_seat_draw(31) && !envelope_has_seat_draw(30),
-                      "S15 pins v31 as the seat-draw layout over a v30 prefix");
+        static_assert(save_game_version == 35 && save_game_version_pre_seat_draw == 34
+                          && envelope_has_seat_draw(35) && !envelope_has_seat_draw(34),
+                      "S15 pins v35 as the seat-draw layout over a v34 prefix");
         world w = make_world();
         w.set_next_entity_id(9000);
         save_envelope env = make_envelope();
         check(write_save_game_at(k_path, w, env, save_game_version_pre_seat_draw),
-              "S15 the verification writer wrote a v30 file");
+              "S15 the verification writer wrote a v34 file");
         world         vw;
         save_envelope ve;
         ve.seat_draw_seed = 7;
         ve.seat_draw_kind = seat_draw_pinned;
         const bool vok = read_save_game(k_path, vw, ve);
         check(vok && ve.pins == env.pins && ve.seat_draw_seed == 0 && ve.seat_draw_kind == seat_draw_none,
-              "S15 a v30 stream reads whole and opens with no seat draw recorded");
+              "S15 a v34 stream reads whole and opens with no seat draw recorded");
 
         write_save_game(k_path, w, env);
         {

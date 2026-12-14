@@ -1102,7 +1102,7 @@ void form_processing(builder& b, processing_family f, std::uint32_t /*seed*/)
             b.cyl(-0.28, -0.18, 0.40, 0.95, top::open, 0, C_soot, C_concrete * 1.05f, 0.0f, 0.29f);
             b.box(0.38, 0.28, 0.34, 0.22, 0.36, C_slate, C_concrete_d);
             break;
-        case processing_family::electronics:
+        case processing_family::computers:
             b.box(0.0, 0.0, 0.62, 0.40, 0.12, C_concrete, C_glass);
             b.box(0.0, 0.0, 0.62, 0.40, 0.20, C_white, C_white * 0.92f, 0.12f);
             b.box(-0.30, -0.15, 0.08, 0.06, 0.06, C_steel, C_steel * 0.8f, 0.32f);
@@ -1630,7 +1630,7 @@ processing_family family_of_group(const std::string& g)
 {
     // ONE BUILDING PER PRODUCT (Ben, 2026-11-11): `g` names a product building now,
     // and each takes the form of the family it always stood in - a Copper Refinery is
-    // a foundry, an Electronics Lab is electronics. The Arms Works goods keep the
+    // a foundry, a Computer Works is computers. The Arms Works goods keep the
     // general form they had as one Arms Works.
     struct row { const char* name; processing_family f; };
     static constexpr row rows[] = {
@@ -1651,9 +1651,9 @@ processing_family family_of_group(const std::string& g)
         { "Propellant Plant",          processing_family::chemical_works },
         { "Fuel Refinery",             processing_family::refinery },
         { "Power Plant",               processing_family::power_generation },
-        { "Silicon Works",             processing_family::electronics },
-        { "Rare Earth Refinery",       processing_family::electronics },
-        { "Electronics Lab",           processing_family::electronics },
+        { "Silicon Works",             processing_family::computers },
+        { "Rare Earth Refinery",       processing_family::computers },
+        { "Computer Works",           processing_family::computers },
         { "Machine Works",             processing_family::advanced_fabrication },
         { "Alloy Works",               processing_family::advanced_fabrication },
         { "Spacecraft Assembly Plant", processing_family::advanced_fabrication },

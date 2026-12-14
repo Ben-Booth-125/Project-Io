@@ -28,7 +28,7 @@ enum class resource_type : uint8_t
     petroleum             = 2,  ///< Liquid hydrocarbon; fuel precursor.
     silica                = 3,  ///< Silicon dioxide; semiconductor and bulk input.
     copper_ore            = 4,  ///< Primary conductive metal ore.
-    rare_earth_ore        = 5,  ///< Critical minerals for electronics and magnets.
+    rare_earth_ore        = 5,  ///< Critical minerals for computers and magnets.
     agricultural_produce  = 6,  ///< Food crop output; needs water and habitability.
     // --- Tier 1: raw materials (space-sourced) ---
     water                 = 7,  ///< Extracted from surface/subsurface ice.
@@ -107,8 +107,8 @@ enum class resource_type : uint8_t
     ree_alloy              = 29, ///< Refined from rare earth ore. Refinery.
     machinery              = 30, ///< Steel + refined copper. Fabricator. Alloys' alternative path.
     alloys                 = 31, ///< Steel + REE alloy. Fabricator.
-    electronics            = 32, ///< Silicon + refined copper + REE alloy. Electronics Lab.
-    spacecraft_components  = 33, ///< Alloys + electronics. Assembly Plant. Terminal — the militia's
+    computers            = 32, ///< Silicon + refined copper + REE alloy. Computer Works.
+    spacecraft_components  = 33, ///< Alloys + computers. Assembly Plant. Terminal — the militia's
                                  ///< procurement contract object (BL-350); no background demand.
     // --- Habitability tranche (BL-368, 2026-08-11) ---
     //
@@ -252,9 +252,9 @@ enum class resource_type : uint8_t
     //     manpower, Ben 2026-10-27) ---
     //
     // "Six goods, by kind, not by generation": small arms, armoured vehicles,
-    // artillery pieces, guided weapons and drones, with the existing electronics. A
+    // artillery pieces, guided weapons and drones, with the existing computers. A
     // later kit item names how many of each it takes (unit_designs.cpp); later items
-    // need more and add electronics, so the economy feels each generation without a
+    // need more and add computers, so the economy feels each generation without a
     // good for every rung. Ordnance stays every unit's per-tick draw.
     //
     // Admission rule (PRODUCTION.md / BL-340): PRODUCED by five authored Arms Works
@@ -269,18 +269,18 @@ enum class resource_type : uint8_t
     small_arms             = 49, ///< Arms Works, from steel + machinery. Rifles and section weapons.
     armoured_vehicles      = 50, ///< Arms Works, from steel + machinery + alloys. Fighting vehicles, tanks, scouts.
     artillery_pieces       = 51, ///< Arms Works, from steel + machinery. Guns and launchers.
-    guided_weapons         = 52, ///< Arms Works, from electronics + ordnance. Missiles, guided rockets, submunitions.
-    drones                 = 53, ///< Arms Works, from electronics + alloys. Every drone item.
+    guided_weapons         = 52, ///< Arms Works, from computers + ordnance. Missiles, guided rockets, submunitions.
+    drones                 = 53, ///< Arms Works, from computers + alloys. Every drone item.
 
     // --- The sixth kit good (BL-1436; Ben, 2026-11-03, kit tree form ruling 6) ---
     //
     // Airframes: every manned aircraft's hull (fighter, multirole, bomber, helicopter
     // and recon airframes; a drone's airframe is drones'). Made from alloys,
-    // machinery and electronics at the Arms Works; consumed by the air kit draw.
+    // machinery and computers at the Arms Works; consumed by the air kit draw.
     // world_save_version bumped 75 -> 76 for this append: every per-resource array
     // widens 54 -> 55, and a v74/v75 stream is read 54 wide
     // (`k_resource_count_pre_airframes`), an older one 49 wide, the new good zero.
-    airframes              = 54, ///< Arms Works, from alloys + machinery + electronics. Manned airframes.
+    airframes              = 54, ///< Arms Works, from alloys + machinery + computers. Manned airframes.
 
     // --- The seventh kit good (BL-1527; Ben, 2026-11-05, MILITARY.md § Sea) ---
     //
@@ -288,7 +288,39 @@ enum class resource_type : uint8_t
     // machinery at the Arms Works. world_save_version bumped 80 -> 81 for this append: a
     // v76..v80 stream is read 55 wide (`k_resource_count_pre_ship_hulls`), the new good zero.
     ship_hulls             = 55, ///< Arms Works, from steel + alloys + machinery. Later ship hulls.
-    count                  = 56
+
+    // --- The Digitisation age's era goods (BL-1891; Ben, 2026-12-12, RESOURCES.md § Era goods) ---
+    //
+    // world_save_version bumped 112 -> 113 for this append: a v81..v112 stream (56 wide) is
+    // read `k_resource_count_pre_era_goods` wide, the new goods zero.
+    batteries              = 56, ///< Battery Works: lead-acid, lithium-ion, solid-state cells.
+    solar_panels           = 57, ///< Solar Panel Works, from silicon + refined copper.
+
+    // --- The Early Space age's first era good (BL-1892; Ben, 2026-12-12) ---
+    //
+    // A GRID good like power (economy.grid_goods): never cargo, network-gated, its store
+    // capped. world_save_version bumped 113 -> 114: a v113 stream is read
+    // `k_resource_count_pre_intelligence` wide, the new good zero.
+    intelligence           = 58, ///< Data Centre, from computers and grid power.
+
+    // --- The late Early Space chain (BL-1893; Ben, 2026-12-12) ---
+    //
+    // One chain off the homeworld (RESOURCES.md § Era goods). world_save_version bumped
+    // 114 -> 115: a v114 stream is read `k_resource_count_pre_late_chain` wide, these zero.
+    orbital_crystals       = 59, ///< a station's Microgravity factory, from silicon.
+    superconductors        = 60, ///< Superconductor Works, from REE alloy + PGM.
+    helium_3               = 61, ///< Helium-3 Plant, a by-product of regolith processing.
+    nanomaterials          = 62, ///< Nanotube Works, from refined fuel on an iron-nickel catalyst.
+    quantum_processors     = 63, ///< Quantum Foundry, from orbital crystals + superconductors + computers.
+    fusion_cells           = 64, ///< Fusion Cell Works, from helium-3 + superconductors.
+
+    // --- Antimatter (BL-1894; Ben, 2026-12-12) ---
+    //
+    // A placeholder for Era 3 (RESOURCES.md § Era goods): its one recipe names a mechanic key
+    // no tree carries, so nothing makes it. world_save_version bumped 115 -> 116: a v115
+    // stream is read `k_resource_count_pre_antimatter` wide, this zero.
+    antimatter             = 65, ///< Antimatter Works, from fusion cells (placeholder, locked).
+    count                  = 66
 };
 
 static constexpr std::size_t resource_count = static_cast<std::size_t>(resource_type::count);
@@ -304,6 +336,19 @@ static constexpr std::size_t k_resource_count_pre_airframes = 54;
 /// BL-1527: the roster's width before ship hulls was appended (v76..v80 streams carry
 /// per-resource arrays this wide).
 static constexpr std::size_t k_resource_count_pre_ship_hulls = 55;
+
+/// BL-1891: the roster's width before the Digitisation age's era goods were appended
+/// (v81 and v88..v112 streams carry per-resource arrays this wide).
+static constexpr std::size_t k_resource_count_pre_era_goods = 56;
+
+/// BL-1892: the roster's width before intelligence was appended (v113 streams).
+static constexpr std::size_t k_resource_count_pre_intelligence = 58;
+
+/// BL-1893: the roster's width before the late Early Space chain was appended (v114 streams).
+static constexpr std::size_t k_resource_count_pre_late_chain = 59;
+
+/// BL-1894: the roster's width before antimatter was appended (v115 streams).
+static constexpr std::size_t k_resource_count_pre_antimatter = 65;
 
 // ===========================================================================
 // BL-762 — where a resource CAME FROM
@@ -398,7 +443,7 @@ constexpr resource_origin resource_origin_of(resource_type r)
         case resource_type::ree_alloy:
         case resource_type::machinery:
         case resource_type::alloys:
-        case resource_type::electronics:
+        case resource_type::computers:
         case resource_type::spacecraft_components:
         case resource_type::clean_water:
         case resource_type::consumer_goods:
@@ -420,6 +465,16 @@ constexpr resource_origin resource_origin_of(resource_type r)
         case resource_type::drones:
         case resource_type::airframes:
         case resource_type::ship_hulls:
+        case resource_type::batteries:
+        case resource_type::solar_panels:
+        case resource_type::intelligence:
+        case resource_type::orbital_crystals:
+        case resource_type::superconductors:
+        case resource_type::helium_3:
+        case resource_type::nanomaterials:
+        case resource_type::quantum_processors:
+        case resource_type::fusion_cells:
+        case resource_type::antimatter:
             return resource_origin::manufactured;
 
         case resource_type::count:
@@ -1843,12 +1898,12 @@ inline bool shelf_imports(const market_component& m, std::size_t r)
         && r != static_cast<std::size_t>(resource_type::platinum_group_metals)
         && r != static_cast<std::size_t>(resource_type::regolith);
 }
-/// The unit price of an import: the fair-price ceiling (`reservation_mult x
-/// base`), or the band's cap when the ceiling is authored off.
-inline float import_price(const market_component& m, std::size_t r, float reservation_mult,
+/// The unit price of an import: `import_mult x base` (the price band's), or the
+/// band's cap where it is authored 0.
+inline float import_price(const market_component& m, std::size_t r, float import_mult,
                           float ceil_mult)
 {
-    return m.base_price[r] * (reservation_mult > 0.0f ? reservation_mult : ceil_mult);
+    return m.base_price[r] * (import_mult > 0.0f ? import_mult : ceil_mult);
 }
 
 

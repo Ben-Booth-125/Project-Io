@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*231 entries — 96 open, 135 resolved.*
+*244 entries — 97 open, 147 resolved.*
 
 ---
 
@@ -1102,6 +1102,19 @@ ROADS (BL-1862 roads all six sides): read narrowly - a road crosses any of six s
 **Why it matters.** Each is visible in play or in a gate, and each was small enough to take as a default inside a ruling you gave on 2026-12-10.
 
 > **Recommendation:** Keep all; the one most worth a second look is the ROADS reading, since the wide reading would move every off-road path.
+
+### NR-1374 — Sprint 77 digest re-bless: the world's shape since the 2026-12-01 pin, with one unexplained mover
+*question · raised 2026-12-12 · from rebless_shape_probe, 16 library seeds at the seat, at the pin cb8b11a6e, three cut points and the tip 477c74140 (BL-1877 dark-grid plants asked for this re-bless)*
+
+The 16 shipped digests (player_seed_sweep --digest-check) fail on all four digests on all 16 seeds. 66 world commits since the pin. Pooled 16-seed sums, pin -> tip, staged by cause: (1) pin -> f69142b00 (space sprint, rival roads BL-1837): nothing material; track roads +6%. (2) f69142b00 -> 0518fee92 (sprint 75 economy: labour per province BL-1745, migration within a nation BL-1840, Logistic Point bill BL-1843, markets found and close BL-1841, recipes seated only where inputs reach BL-1846): cities 3287 -> 2506 (-24%), metropolises 27 -> 14, villages +16%; markets 384 -> 471 (every major capital holds one); logistics hubs 1481 -> 1001 (the LP bill replaces the pool); extraction 5772 -> 4833 (-16%); processing 1821 -> 1459 (-20%), food rations 950 -> 666, consumer goods 11 -> 0; decommissioned 374 -> 1242 (x3.3); rival units +10%, military buildings 215 -> 246; nation treasuries +6%. (3) 0518fee92 -> 720784da8 (sprint 77 lanes: six-sided roads BL-1862, centre building grant BL-1871, flat tech costs BL-1872, construction over ceiling BL-1863): small; firms +3%, rival units +4%, treasuries +3%. (4) 720784da8 -> e6c823036 (BL-1874 power as an input, BL-1875 no fair-price ceiling, BL-1876 rivals power dark grids; not split, the probe at 8526029e6 hung at launch): power plants oil 45 -> 90, coal 8 -> 37; processing +15% (1494 -> 1711), food rations 685 -> 813; treasuries -7%, rival units -3%; and STONE and TIMBER pits 249 -> 17 and 260 -> 15 (-94%), extraction -10%. That last move has no cause found in the diffs. (5) e6c823036 -> tip (BL-1877 dark-grid plants): oil plants 90 -> 113, processing +2.3%, decommissioned -11%, firms -5%, treasuries -2.4%. Net pin -> tip: extraction -25%, processing -5%, logistics hubs -33%, decommissioned x3.1, cities -25%, villages +17%, markets +21%, rival units +11%, treasuries -1.6%, player balance +7.7%. Population, centres, ports, roads and lanes move under 2%; every row seats exactly one player.
+
+**Why it matters.** The digests stay red until re-pinned, and DELIVERY.md asks Ben to authorise against shape, every cause named. One cause is not yet known: the stone and timber collapse in step (4).
+
+- A) Find the stone/timber cause first (a probe at 8526029e6 once the machine is rebooted, then trace whichever item drops the pits), then re-pin
+- B) Re-pin now on this description, with the stone/timber cause filed as a backlog investigation
+- C) Hold the re-pin to sprint close, after the era-goods and qualification-ladder branches land (they move the world again)
+
+> **Recommendation:** A, folded into C: the two branches in flight will move the digests again, so one re-pin at sprint close covers everything; find the stone/timber cause before then.
 
 ---
 
@@ -2711,7 +2724,7 @@ Both designs add a choice the player makes over their own buildings: an extracti
 
 > **RESOLVED.** Ben: "Grant both, option A." Written into AI_OPPONENT.md section 11.
 
-### NR-1374 — Where does multiplayer sit on the roadmap?
+### NR-1413 — Where does multiplayer sit on the roadmap?
 *question · raised 2026-12-11 · from Multiplayer rulings, 2026-12-11*
 
 Ben ruled "build it now" and eight items are filed (BL-1874..BL-1881) with no version goal. ROADMAP.md is the only place that says when.
@@ -2868,4 +2881,173 @@ While a human is dropped, the research AI fills the nation's empty research queu
 > **RESOLVED.** Ben, 2026-12-14: "Clear research too" (A). The handover keeps the human's research queue with the held seat (world::rival_held_research, save v116); the rejoin drops every entry the layer added and keeps the human's in order; the pool stays. Written into MULTIPLAYER_PRINCIPLES.md § A dropped seat and AI_OPPONENT.md § 11.
 
 *Files: `src/world/spawn_seat.cpp`, `src/world/nation_ai.cpp`*
+
+### NR-1395 — A method research opens on top of another does not set its good's base price
+*decision · raised 2026-12-12 · from BL-1891 INTERNET_BATTERIES_SOLAR build, 2026-12-12 (era goods side session)*
+
+The building price rule (tools/session/building_price_rule.lua) prices each good off its cheapest route. The Internet methods, Lithium-Ion Cells and Battery-Electric Drones are cheaper per unit by design, so as anchors they would cut machinery 17%, alloys 18%, consumer goods 29% and drones 27%. I made a research-opened method built on another route (upgrade or variant) that draws inputs an alternate in the rule, so the opening route keeps pricing the good. No existing anchor moves (the input-free Wind Turbine stays power's anchor). recipe_margin is unchanged: its k bar is a floor, and every new method clears it.
+
+**Why it matters.** Your note asked that later tech unlocks earn higher profit. Anchoring on the new method would hand the gain back as a lower price. PRODUCTION.md § The recipe margin anchor still says "the cheapest route"; if you keep this reading, that sentence gains the exception.
+
+- A) Keep it: a method research opens on top of another, drawing inputs, is an alternate; the exception is written into PRODUCTION.md
+- B) Anchor on the cheapest route as written, and let the new methods cut the base prices
+
+> **Recommendation:** A: it is what makes the tech unlocks worth taking.
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1396 — Batteries priced on lead-acid (10.4); the Appliance Line is a variant at 1.1
+*decision · raised 2026-12-12 · from BL-1891 INTERNET_BATTERIES_SOLAR build, 2026-12-12 (era goods side session)*
+
+Under NR-1395's reading batteries are priced at k = 1 on the open lead-acid route: 10.4. Lithium-ion then earns k = 2.2 on it. The Appliance Line is open from the start, so two checks bind it. The price rule: at the designed 1.3 it undercut the root consumer goods route (a 12% cut). chain_depth R2: an open method at the root's depth must not dominate it or be dominated by it on input cost. It is now a variant (food rations 0.75, steel 1, batteries 0.25), its basket costing the root's 9.00 to the digit at R2's reference prices, the precedent the steel frame and reinforced concrete set, and it yields 1.1 (k = 0.70). The Consumer Computers Line built on it yields 1.5, not 1.7. The Internet methods, Lithium-Ion and Battery-Electric Drones are variants, not upgrades: contact-grade computers add no chain depth (R8b).
+
+**Why it matters.** Both are in-band calibrations off the design tables (PRODUCTION.md now reads 1.25).
+
+- A) Keep all of it
+- B) Gate the Appliance Line behind research, so neither check binds it, and restore 1.3
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1397 — Solar panels are rule-priced at 16.5
+*decision · raised 2026-12-12 · from BL-1891 INTERNET_BATTERIES_SOLAR build, 2026-12-12 (era goods side session)*
+
+Solar panels have one route, at k = 1 17.83. The Solar Panel Works would then cost over the advanced band's top, so the building rule cuts the price to 16.5 and the good joins rule_priced (anchor at k_alt), as machinery and alloys do.
+
+**Why it matters.** In-band, by the rule as written.
+
+- A) Keep 16.5
+- B) Make the works heavy-family
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1398 — Household computers weigh 0.15 a scale point
+*decision · raised 2026-12-12 · from BL-1891 INTERNET_BATTERIES_SOLAR build, 2026-12-12 (era goods side session)*
+
+The gated household row (centres of scale 3 and up, nation holds the Internet) wants computers at 0.15, medical supplies' weight. POPULATION.md says rung volumes are measured against the recipe-margin anchor; no measurement exists yet for a rung that opens mid-campaign.
+
+**Why it matters.** A first cut, not a measurement. It moves nothing at the 1960 start: no nation holds Packet Networks then.
+
+- A) Keep 0.15 until a rung census measures it
+- B) Set another first cut
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1399 — chain_depth R1 reads the play list: a good research alone makes counts as obtainable
+*decision · raised 2026-12-12 · from BL-1891 INTERNET_BATTERIES_SOLAR build, 2026-12-12 (era goods side session)*
+
+chain_depth R1 (no orphan resources) walked only the opening roster, so solar panels, which only the Wind Power method makes and only the Solar Array draws, read as unobtainable and unwanted. Every later era good (intelligence, helium-3, the quantum chain) stands on research-gated recipes alone, so the rule would refuse the design itself. I made R1 read the play list (opening plus research-opened recipes). A good still needs a real producer and a real consumer; the goods that stand on gated recipes alone are printed on two census lines, so the widening is never silent. Depth (R8, R1b bands) still reads the opening roster.
+
+**Why it matters.** Every later era-goods wave depends on it; B means one exemption row per gated good.
+
+- A) Keep it: R1 reads the play list, with the census lines
+- B) Keep R1 on the opening roster and add a tracked exemption per research-only good
+
+> **Recommendation:** A
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1400 — The Early Space tree opens recipes by unlock_recipe, not by mechanic keys
+*decision · raised 2026-12-12 · from BL-1892 INTELLIGENCE_APPLIED_AI build, 2026-12-12 (era goods side session)*
+
+The design I wrote this morning opened the goods branches' methods through mechanic keys, as Electrolysis Plants opens its recipe. Built that way, every Applied AI method sits on the OPENING list: offered at every Build door, placeable by generation, and judged by chain_depth R2 as dominated by its cheaper base. I instead taught nation_tech to fold the Early Space tree's unlock_recipe rows into the one recipe list (recipe_unlocked reads an ES node from the ES held set). The sixteen recipes are research_opened, as every Digitisation method is. EARLY_SPACE_TREE.md and PRODUCTION.md now say so; the goods keys left the key table, but the fusion drive's stays.
+
+**Why it matters.** It is a small code widening (one bool on the unlock row, one branch in recipe_unlocked), but it is the path all of wave 4's goods will use too.
+
+- A) Keep unlock_recipe for both trees
+- B) Return to mechanic keys and exempt keyed methods from R2
+
+> **Recommendation:** A: one way to open a method, and generation never places a research method.
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1401 — Chain depth places a good only research makes (it was a raw at depth 0)
+*decision · raised 2026-12-12 · from BL-1892 INTELLIGENCE_APPLIED_AI build, 2026-12-12 (era goods side session)*
+
+recipe_registry::rebuild_depth settled over the opening list only, so a good no opening method makes (solar panels, now intelligence) seeded as a RAW at depth 0. R8b then judged every Applied AI method level with its base. A second pass now settles, over the play list, only the goods the opening list left unreached; a good the opening list settled keeps its depth. Solar panels move from depth 0 to their real depth; no other good moves.
+
+**Why it matters.** depth_of feeds market_saturation and the BL-428 build gate, so solar panels' new depth is a (small) world mover. Generation's own chain is untouched by construction.
+
+- A) Keep the second pass
+- B) Leave depth on the opening list, and have R8b read a play-list depth of its own
+
+> **Recommendation:** A: a raw is a good nothing makes, and these are made.
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1402 — Intelligence priced 11.3 by the building rule; six AI methods are variants
+*decision · raised 2026-12-12 · from BL-1892 INTELLIGENCE_APPLIED_AI build, 2026-12-12 (era goods side session)*
+
+Intelligence is rule-priced as an advanced-family good: the Data Centre earns twice the band's top at 11.3 (k = 1 would ask 20). Each Applied AI method is an alternate, so no base price moves. Six methods cannot be deeper than their base, since the base already draws a depth-2 input: the Steel Mill's builds on the plain mill (an upgrade), and the Consumer, Pharmaceutical, Food, Ordnance and Spacecraft methods are variants (level, chain_depth R8b). PRODUCTION.md's Applied AI rows name which are which. recipe_margin M2 (the fixed-cost floor, W=0.5) gains two reds in the industrial band, 8 to 10: silicon_ai (-0.12) and clean_water_ai (-0.44). Their base methods already sit at the floor (silicon -0.00, clean_water -0.20); the +0.1 worker draw and the intelligence input push the AI method under. Not tuned: the call is whether the Applied AI uplift (x1.3 output) should be larger for thin-margin goods, or whether these two stay red like their bases.
+
+**Why it matters.** In-band calibration and tagging; the margins all clear the anchor.
+
+- A) Keep
+- B) Price intelligence at k = 1 (20) as a basic-family good
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1403 — Three late-chain methods re-tagged by the depth test
+*decision · raised 2026-12-12 · from BL-1893 LATE_EARLY_SPACE_CHAIN build, 2026-12-12 (era goods side session)*
+
+PRODUCTION.md says each spreading method is an upgrade of the building's deepest method. Three cannot be: chain_depth R8b requires an upgrade to be deeper than its base. Crystal-Wafer computers: orbital crystals have no recipe, so the registry reads them as raw and the method sits level with `computers` (depth 1); it now upgrades the root `computers_contact_grade`, so a mill already on silicon computers cannot step to it. Storage Solar Array: batteries are no deeper than solar panels (depth 2); it now upgrades `wind_turbine`, so a Solar Array cannot step to it. Nanocomposite Assembly: nanomaterials sit at depth 2 like computers; it is a variant of `spacecraft_components`, switching both ways. PRODUCTION.md now states the rule (the depth test decides the tag) and names each base.
+
+**Why it matters.** Which plants can step to the late methods. A Solar Array or silicon Computer Works stays on its method.
+
+- A) Keep the re-tags
+- B) Teach the depth registry station-made goods (crystals one step past silicon), restoring Crystal-Wafer as an upgrade of `computers`
+- C) Allow an upgrade level with its base (weakens R8b; not recommended)
+
+> **Recommendation:** A, with B as a follow-up if Crystal-Wafer should reach silicon mills.
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built. The B follow-up (depth registry learns station-made goods) is not taken.
+
+### NR-1404 — Crystal-Wafer opened by Industrial Robotics; fusion drive key unwired
+*decision · raised 2026-12-12 · from BL-1893 LATE_EARLY_SPACE_CHAIN build, 2026-12-12 (era goods side session)*
+
+Two tree calls in wave 4. (1) The design left Crystal-Wafer computers 'open' once crystals exist. An open research_opened method fails nation_tech T2y (every such method needs a naming node), so Digitisation's Industrial Robotics (DG-PR-PC-C) now opens it, and its advantage text says so. Crystals still need a station, so the gate is the station, not the node. (2) EARLY_SPACE_TREE.md's key table names `space_drive_fusion` on Helium-3 Fusion; the store carries it as an unread 'fusion drive' row. No code reads a drive key, so fusion drives do nothing yet.
+
+**Why it matters.** Where Crystal-Wafer sits in the research order; whether fusion drives need a backlog item.
+
+- A) Keep both; file fusion drives as work when space fleets want Δv tiers
+- B) Move Crystal-Wafer to an Early Space node (Microgravity Crystals)
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built. Fusion drives wait for work when space fleets want delta-v tiers.
+
+### NR-1405 — Late-chain prices: orbital crystals 12.9, helium-3 12.25 over the basic band
+*decision · raised 2026-12-12 · from BL-1893 LATE_EARLY_SPACE_CHAIN build, 2026-12-12 (era goods side session)*
+
+Prices set by building_price_rule.lua, every cut at 0%. Superconductors 19.70, nanomaterials 13.53, quantum processors 37.52 and fusion cells 23.81 are rule-priced (advanced family). Helium-3 is basic-family at k = 1: 20 regolith per unit makes the plant dear (cost 1269, credits 1134.83), above the basic band's usual cost. Orbital crystals have no ground recipe; 12.9 is a third of the 38.7 the Microgravity factory's sale was tuned on (space_effects F1 now prices the lot at 38.7), so a station's crystal sale earns what its computers sale did. recipe_margin M2 industrial reds go 10 to 11 (solar_array_storage, like solar_array).
+
+**Why it matters.** In-band calibration; the anchor margins all clear.
+
+- A) Keep
+- B) Price crystals at the factory's own 38.7
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1406 — Antimatter placeholder: locked by its key, priced 2061, two chain_depth reads
+*decision · raised 2026-12-13 · from BL-1894 ANTIMATTER_PLACEHOLDER build, 2026-12-13 (era goods side session)*
+
+The Antimatter Works names `antimatter_containment`; no node of either tree carries it, and `nation_has_mechanic` reads an unnamed key closed, so no ground may place, run or switch to it. It is NOT research_opened: no node names it (nation_tech T2y), and the key is the lock. Price 2061.33 is the building rule run on the locked works: the band-top price at which an Antimatter Works costs 1200. chain_depth gains a placeholder table that checks its own claim (every recipe making the good names a key no node carries), and R1b now skips a recipe so locked, since it can never run; without that, the locked works made fusion cells read as wanted in the opening list.
+
+**Why it matters.** Whether the R1b skip is the right reading, and whether antimatter should carry a price before Era 3 exists.
+
+- A) Keep
+- B) Leave antimatter unpriced until Era 3 (fails recipe_margin R5: every in-band input and output must be priced)
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
 

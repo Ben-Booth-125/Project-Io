@@ -689,7 +689,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
             if (rec->inputs[r] <= 0.0f)
                 continue;
             const bool imp = mit != w.markets.end() && shelf_imports(mit->second, r);
-            const float unit = imp ? import_price(mit->second, r, band.reservation_mult, band.ceil_mult) * k_import_quantity_mult
+            const float unit = imp ? import_price(mit->second, r, band.import_mult, band.ceil_mult) * k_import_quantity_mult
                                    : price_of(r);
             goods.push_back({static_cast<resource_type>(r), rec->inputs[r] * runs, unit, true, imp});
         }
@@ -1770,44 +1770,6 @@ static std::string draw_building_status_line(const world& w, const recipe_regist
     }
     ImGui::PopTextWrapPos();
     return line;
-}
-
-// BL-1866 (Ben, 2026-12-10; PRODUCTION.md § Power): "Unpowered: output N%" under the
-// status line when the building's power draw went short this month, the hover giving the
-// decay and the floor from the authored upkeep rates. Returns whether it drew.
-//
-// HOW "SHORT OF POWER" IS READ. The economy report keeps one per-building fact, that the
-// UPKEEP draw went unmet (`economy_report::upkeep_unmet`), not which good was short. Power
-// is the grid good of the basket, and an unwired building draws no power at all (no wire,
-// no draw), so the card reads it as: upkeep unmet, the basket names power, and the tile's
-// province is on a grid. The basket's other goods (timber, stone) are bought with import
-// allowed and go short only over the fair-price ceiling, so the reading can name power for
-// a month a repair good was the short one; the per-good fact is not reported.
-static bool draw_unpowered_line(const world& w, const recipe_registry& reg,
-                                const economy_report& report, entity_id bid, const building_component& b)
-{
-    if (b.ticks_remaining > 0 || b.decommissioned || report.upkeep_unmet.count(bid) == 0)
-        return false;
-    const std::size_t power = static_cast<std::size_t>(resource_type::power);
-    const building_upkeep_params& up = reg.building_upkeep();
-    const std::array<float, resource_count> basket = building_upkeep_goods(up, b.type, reg.era());
-    if (!(basket[power] > 0.0f) || !reg.grid_goods().grid(power))
-        return false;
-    if (tile_power_grid(const_cast<world&>(w), b.tile) == 0) // the economy's own warm cache
-        return false;
-    const int pct = std::clamp(b.supply_factor_permille, 0, 1000) / 10;
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative), "Unpowered: output %d%%", pct);
-    if (ImGui::IsItemHovered())
-    {
-        ImGui::BeginTooltip();
-        ImGui::TextUnformatted("Its upkeep draw of power went short this month.");
-        ImGui::Text("Each month short, output falls %.1f%%, to a floor of %d%%.",
-                    static_cast<double>(up.supply_decay_permille) / 10.0, up.supply_floor_permille / 10);
-        ImGui::Text("Each month met, it recovers %.1f%%.",
-                    static_cast<double>(up.supply_recovery_permille) / 10.0);
-        ImGui::EndTooltip();
-    }
-    return true;
 }
 
 // BL-1852 (SELECTION.md § The building element's layout, Ben 2026-12-08: "formula and route
@@ -4389,8 +4351,6 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
         ui.tile_card.method = method;
     }
     ui.tile_card.status = draw_building_status_line(w, reg, report, bid, open);
-    if (mine)
-        draw_unpowered_line(w, reg, report, bid, b); // BL-1866
     if (!mine)
         draw_rival_building_summary(w, reg, bid, god); // god view: the rival's rows
     // The recipe rows, then the workforce row: the player's own building only

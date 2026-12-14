@@ -434,6 +434,21 @@ so does the small-arms Arms Works the opening Rifle Infantry refit from. The Ord
 armoured-vehicle and artillery Arms Works left the kit: none of them ran in its first year. The same
 holds for every major, the player's included, so the opening stays equal.
 
+**The kit carries its power plant (Ben, 2026-12-11).** Ben: *"opening kits should include power
+plants."* Every powered building takes power as an input (`../economy/PRODUCTION.md` § Power is an
+input), so a kit without generation opens dark. The power slot is its own want, as the arms slots
+are: the want test does not swap it for another processor. Its fuel is still the kit's to feed, so a
+plant with no coal or petroleum in reach takes the substitution ladder like any slot.
+
+**A plant on every dark grid (Ben, 2026-12-11).** The kit lays its processors at the capital and
+at every market centre, and power moves only within a grid (`../economy/LOGISTICS.md` § 3a), so
+one power slot can leave a second grid of kit buildings that no generator feeds. Once the slots
+are laid, each grid on which the kit's buildings draw power and no generator feeds gets a power
+plant of its own. It is laid from the places that feed that grid, or beside the kit's own buildings
+on it where no place does, by the power slot's rule: its own want, its feed gate binding. A grid
+with no fuel in reach stays dark, and the kit's report names why. The player's kit is laid by the
+same rule: this is generation, not the scorer acting for the player.
+
 **Why these processors.** Each one runs on day one, which the hard rules of § Pass 3 require. The
 steel, copper and machinery slots are one chain: iron ore and coal make steel, copper ore makes
 refined copper, and the two make machinery. Ordnance, which every unit draws, is machinery and steel,

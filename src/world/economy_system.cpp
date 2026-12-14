@@ -177,6 +177,30 @@ float extraction_nominal(const world& w, const recipe_registry& reg,
     return ground == 1.0f ? modified : modified * ground;
 }
 
+// PRODUCTION.md § Power is an input (Ben, 2026-12-11). Contract in economy_system.hpp.
+float building_power_need(const recipe_registry& reg, const building_component& b,
+                          float contention)
+{
+    if (b.type != building_type::extraction_site && b.type != building_type::processing_facility)
+        return 0.0f;
+    constexpr std::size_t pw = static_cast<std::size_t>(resource_type::power);
+    if (!reg.grid_goods().grid(pw))
+        return 0.0f;
+    const float rate = building_upkeep_goods(reg.building_upkeep(), b.type, reg.era())[pw];
+    if (!(rate > 0.0f))
+        return 0.0f;
+    if (b.type == building_type::processing_facility)
+    {
+        const recipe* rc = reg.get_recipe(b.recipe);
+        if (rc == nullptr || rc->retired || rc->outputs[pw] > 0.0f)
+            return 0.0f; // no recipe, a retired one, or a power plant: draws none
+    }
+    constexpr float default_staffing = 0.5f; // construction_initial_workforce
+    const float wt_scalar = std::clamp(b.workforce_target / 100.0f, 0.0f, 2.0f);
+    return rate * (b.workforce_assigned * contention * wt_scalar / default_staffing)
+         * building_output_share(b);
+}
+
 // BL-1209 (MARKETS.md § Price resolution, "A short shelf is shared pro-rata",
 // Ben 2026-10-07). Contract in economy_system.hpp. The rule this replaces is
 // first-come by id: a dip under the ceiling let the lowest-numbered plants
@@ -310,7 +334,7 @@ namespace {
 building_report run_extraction(world& w, const recipe_registry& reg,
                                entity_id corp, entity_id building_id,
                                const building_component& b, float contention,
-                               const stack_draw* stack)
+                               const stack_draw* stack, float power_run = 1.0f)
 {
     building_report rep;
     rep.building        = building_id;
@@ -367,12 +391,22 @@ building_report run_extraction(world& w, const recipe_registry& reg,
     // there is no taper and no exhaustion. Output is its
     // nominal, all target, onto the shelf of its own tile market — exactly where
     // a deposit site's output lands.
+    // PRODUCTION.md § Power is an input: a site short of power mines that share
+    // (@p power_run, already put through the two thresholds by the caller); none
+    // below t_idle. The taper below still reads the unpowered nominal, so a dark
+    // month does not stretch the reserve's curve.
+    if (!(power_run > 0.0f))
+    {
+        rep.idle = true;
+        return rep;
+    }
     if (placement_rules::is_depositless_site(w, b.tile, b.target_resource))
     {
-        w.land_goods(corp, land_market, ri, nominal);
+        const float made = nominal * power_run;
+        w.land_goods(corp, land_market, ri, made);
         mark_produced(w, corp, b.target_resource);
         rep.active          = true;
-        rep.output_quantity = nominal;
+        rep.output_quantity = made;
         return rep;
     }
 
@@ -411,7 +445,7 @@ building_report run_extraction(world& w, const recipe_registry& reg,
     float produced_total = 0.0f;
     if (nominal * taper > 0.0f)
     {
-        const float got = std::min(nominal * taper, remaining);
+        const float got = std::min(nominal * taper * power_run, remaining);
         if (got > 0.0f)
         {
             remaining -= got;
@@ -637,7 +671,8 @@ building_report run_processing(world& w, const recipe_registry& reg,
                                entity_id market_id,
                                float contention,
                                economy_report& out,
-                               proc_shelf_turn* turn = nullptr)
+                               proc_shelf_turn* turn = nullptr,
+                               float power_fill = 1.0f)
 {
     // What the shelf offers this draw of good r. With nothing reserved it is
     // max(0, inventory) exactly.
@@ -751,6 +786,16 @@ building_report run_processing(world& w, const recipe_registry& reg,
     if (!has_input)
         coverage = 1.0f; // degenerate no-input recipe runs full
 
+    // PRODUCTION.md § Power is an input (Ben, 2026-12-11): power is one more input,
+    // and what the grid could fill (@p power_fill, 1 where the building draws none)
+    // is its coverage. Its want is posted by the power pass, not here.
+    if (power_fill < coverage)
+    {
+        coverage           = power_fill;
+        rep.limiting_input = resource_type::power;
+        rep.has_limiting   = true;
+    }
+
     // Run fraction — the two-threshold model.
     float run = 0.0f;
     if (coverage >= reg.t_full())
@@ -817,7 +862,8 @@ building_report run_processing(world& w, const recipe_registry& reg,
 /// its outputs take (`store_run_limit`). Returns true iff it ran more.
 bool top_up_processing(world& w, const recipe_registry& reg, entity_id corp,
                        const building_component& b, entity_id market_id, float contention,
-                       economy_report& out, building_report& rep, proc_shelf_turn* turn)
+                       economy_report& out, building_report& rep, proc_shelf_turn* turn,
+                       float power_fill = 1.0f)
 {
     if (rep.run >= 1.0f || market_id == null_entity)
         return false;
@@ -847,7 +893,8 @@ bool top_up_processing(world& w, const recipe_registry& reg, entity_id corp,
         return false;
     if (any_capped_output(reg, *rcp))
         extra = std::min(extra, store_run_limit(w, corp, reg, *rcp, shelf_stock_with_landings(w, market_id), batches_full, b.tile));
-    const float new_run = std::min(1.0f, rep.run + extra);
+    // PRODUCTION.md § Power is an input: never past what the grid filled.
+    const float new_run = std::min(std::min(1.0f, rep.run + extra), power_fill);
     // A meaningful increment only: float dust left by the first turn is not a run.
     if (!(new_run >= reg.t_idle()) || !(new_run - rep.run > 1e-5f))
         return false;
@@ -1490,7 +1537,7 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
                     {
                         const float got = owed[r] * f * k_import_quantity_mult;
                         report.imports[std::make_pair(s.corp, s.mid)][r] += got;
-                        b.construction_paid += got * import_price(*s.m, r, band.reservation_mult, band.ceil_mult);
+                        b.construction_paid += got * import_price(*s.m, r, band.import_mult, band.ceil_mult);
                         continue;
                     }
                     if (!(owed[r] > 0.0f) || !admitted_at(s, r))
@@ -3302,6 +3349,100 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
         }
     }
 
+    // ── Pass 4c: POWER IS AN INPUT (PRODUCTION.md § Power is an input, Ben
+    // 2026-12-11). Every powered building's full-run want is bid on its own market,
+    // as input demand, and its grid fills it: in full where the grid's shelves cover
+    // every bid on it, pro rata where they do not, so no building's id decides who
+    // goes short (LOGISTICS.md § 3a). The fill is the building's power coverage in
+    // production below; what it then ran on is drawn off the shelves in Pass 5c.
+    // Production lands its output only at the clear, so the shelves this reads are
+    // the ones Pass 5c draws. std::map / ascending ids: no hash order reaches a sum.
+    struct power_draw
+    {
+        entity_id     owner  = null_entity;
+        entity_id     market = null_entity;
+        std::uint32_t grid   = 0;     // 0: no wire, or priced out: nothing to fill
+        float         need   = 0.0f;  // the full-run want
+        float         fill   = 0.0f;  // the share of it the grid covers
+        std::size_t   row    = static_cast<std::size_t>(-1); // its report row
+    };
+    constexpr std::size_t power_r = static_cast<std::size_t>(resource_type::power);
+    std::map<entity_id, power_draw>                  power_draws;
+    std::map<std::uint32_t, std::vector<entity_id>>  power_shelves; // grid -> markets, ascending
+    std::map<std::uint32_t, float>                   power_held;    // grid -> shelf stock
+    {
+        const float pres_mult = reg.price_band().reservation_mult;
+        std::map<std::uint32_t, float> asked;
+        for (const entity_id corp : corp_ids)
+            for (const entity_id building_id : *assets_of(w, corp))
+            {
+                const auto bit = w.buildings.find(building_id);
+                if (bit == w.buildings.end())
+                    continue;
+                const building_component& b = bit->second;
+                if (b.decommissioned || b.state_idle || b.ticks_remaining > 0)
+                    continue;
+                const entity_id body = building_body(w, b);
+                if (body == null_entity)
+                    continue;
+                const float need = building_power_need(reg, b, labour_for(building_id, corp, body));
+                if (!(need > 0.0f))
+                    continue;
+                power_draw d;
+                d.owner  = corp;
+                d.market = market_for_tile(w, b.tile);
+                d.need   = need;
+                // The bid, as any input's: only where the fair-price ceiling admits it.
+                if (d.market != null_entity
+                    && shelf_admits(w.markets.at(d.market), power_r, pres_mult, /*off_buys=*/true))
+                {
+                    report.wants[std::make_pair(corp, d.market)][power_r] += need;
+                    if (b.type == building_type::processing_facility)
+                        report.processor_wants[std::make_pair(corp, d.market)][power_r] += need;
+                    d.grid = tile_power_grid(w, b.tile);
+                    if (d.grid != 0)
+                        asked[d.grid] += need;
+                }
+                power_draws.emplace(building_id, d);
+            }
+        if (!asked.empty())
+        {
+            std::vector<entity_id> mids;
+            mids.reserve(w.markets.size());
+            for (const auto& [mid, mc] : w.markets)
+            {
+                (void)mc;
+                mids.push_back(mid);
+            }
+            std::sort(mids.begin(), mids.end());
+            for (const entity_id mid : mids)
+            {
+                const market_component& mc = w.markets.at(mid);
+                if (mc.centre_tile == null_entity)
+                    continue;
+                const std::uint32_t g = tile_power_grid(w, mc.centre_tile);
+                if (g == 0 || asked.count(g) == 0)
+                    continue;
+                power_shelves[g].push_back(mid);
+                power_held[g] += std::max(0.0f, mc.inventory[power_r]);
+            }
+        }
+        for (auto& [bid, d] : power_draws)
+        {
+            if (d.grid == 0)
+                continue;
+            const float a = asked[d.grid];
+            const auto  hit = power_held.find(d.grid);
+            const float h = (hit != power_held.end()) ? hit->second : 0.0f;
+            d.fill = (h >= a) ? 1.0f : ((a > 0.0f) ? h / a : 0.0f);
+        }
+    }
+    // A building's power coverage: 1 where it draws none.
+    const auto power_fill_of = [&](entity_id bid) -> float {
+        const auto it = power_draws.find(bid);
+        return (it != power_draws.end()) ? it->second.fill : 1.0f;
+    };
+
     // ── Pass 5: production.
     for (const entity_id corp : corp_ids)
     {
@@ -3335,9 +3476,21 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                     const auto sit = stack_by_building.find(building_id);
                     const stack_draw* stack =
                         (sit != stack_by_building.end()) ? &sit->second : nullptr;
+                    // PRODUCTION.md § Power is an input: a site's only input is power,
+                    // so its fill is its coverage under the same two thresholds.
+                    const float fill = power_fill_of(building_id);
+                    const float power_run = (fill >= reg.t_full()) ? 1.0f
+                                          : ((fill >= reg.t_idle()) ? fill : 0.0f);
+                    if (const auto pd = power_draws.find(building_id); pd != power_draws.end())
+                        pd->second.row = report.buildings.size();
                     report.buildings.push_back(
                         run_extraction(w, reg, corp, building_id, b,
-                                       labour_for(building_id, corp, body), stack));
+                                       labour_for(building_id, corp, body), stack, power_run));
+                    if (power_run < 1.0f && !report.buildings.back().active)
+                    {
+                        report.buildings.back().has_limiting   = true;
+                        report.buildings.back().limiting_input = resource_type::power;
+                    }
                     break;
                 }
                 case building_type::processing_facility:
@@ -3357,10 +3510,12 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                         turn = &proc_turns[pc->second];
                         proc_report_row[pc->second] = report.buildings.size();
                     }
+                    if (const auto pd = power_draws.find(building_id); pd != power_draws.end())
+                        pd->second.row = report.buildings.size();
                     report.buildings.push_back(
                         run_processing(w, reg, corp, building_id, b, market_id,
                                        labour_for(building_id, corp, body),
-                                       report, turn));
+                                       report, turn, power_fill_of(building_id)));
                     break;
                 }
                 default:
@@ -3388,7 +3543,8 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 const entity_id body = building_body(w, b);
                 if (top_up_processing(w, reg, rep.corp, b, claimants[i].market,
                                       labour_for(claimants[i].building, rep.corp, body),
-                                      report, rep, &proc_turns[i]))
+                                      report, rep, &proc_turns[i],
+                                      power_fill_of(claimants[i].building)))
                     ++n;
             }
             return n;
@@ -3413,6 +3569,50 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                                                     proc_plan.hopeless[i] != 0, claimants[i].claim[r],
                                                     proc_plan.floor[i][r], proc_turns[i].access[r],
                                                     proc_turns[i].drawn[r], run});
+        }
+    }
+
+    // ── Pass 5c (PRODUCTION.md § Power is an input): the power each building ran on —
+    // its want at the run it reached, never past its fill (a fill over t_full runs
+    // full; that rounding is not drawn twice) — taken off its grid's shelves in
+    // proportion to what each held, and billed to the buyer's own market at its
+    // posted price, where the bid was placed.
+    if (!power_draws.empty())
+    {
+        std::map<std::uint32_t, float> used_on;
+        for (auto& [bid, d] : power_draws)
+        {
+            float used = 0.0f;
+            if (d.row < report.buildings.size())
+            {
+                building_report& rr = report.buildings[d.row];
+                const float ran = (rr.type == building_type::processing_facility)
+                                ? rr.run
+                                : (rr.active ? ((d.fill >= reg.t_full()) ? 1.0f : d.fill) : 0.0f);
+                if (d.grid != 0)
+                    used = d.need * std::min(ran, d.fill);
+                rr.power_need  = d.need;
+                rr.power_fill  = d.fill;
+                rr.power_drawn = used;
+            }
+            if (used > 0.0f)
+            {
+                used_on[d.grid] += used;
+                report.purchases[std::make_pair(d.owner, d.market)][power_r] += used;
+            }
+        }
+        for (const auto& [g, u] : used_on)
+        {
+            const float h = power_held[g];
+            if (!(u > 0.0f) || !(h > 0.0f))
+                continue;
+            const float take = std::min(1.0f, u / h);
+            for (const entity_id mid : power_shelves[g])
+            {
+                float& inv = w.markets.at(mid).inventory[power_r];
+                if (inv > 0.0f)
+                    inv = std::max(0.0f, inv - inv * take);
+            }
         }
     }
 
@@ -4762,6 +4962,11 @@ building_upkeep_tick run_building_upkeep(world& w, const recipe_registry& reg,
     for (std::size_t t = 0; t < building_type_count; ++t)
     {
         basket[t] = building_upkeep_goods(up, static_cast<building_type>(t), band);
+        // PRODUCTION.md § Power is an input (Ben, 2026-12-11): power is drawn by
+        // production as an input (Pass 4c / 5c), never here. The grid clear below
+        // stays the general path for any other good that crosses markets.
+        if (reg.grid_goods().grid(static_cast<std::size_t>(resource_type::power)))
+            basket[t][static_cast<std::size_t>(resource_type::power)] = 0.0f;
         for (std::size_t r = 0; r < resource_count; ++r)
             if (basket[t][r] > 0.0f)
             {

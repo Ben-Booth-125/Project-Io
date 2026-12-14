@@ -327,7 +327,7 @@ agree. Two do not, because their building shape fails at a row's size. The rest:
 | REE Alloy | A horseshoe magnet with dark pole bands |
 | Machinery | A gear: eight teeth around a dark bore |
 | Alloys | Three ingots stacked two under one, against steel's single bar |
-| Electronics | A chip: a square body, pins on all four sides, a dark die |
+| Computers | A chip: a square body, pins on all four sides, a dark die |
 | Spacecraft Components | A satellite: a small bus between two solar wings, an antenna on top |
 | Clean Water | A tap with a drop falling from it, against water's bare teardrop |
 | Consumer Goods | A carrier bag: a flaring body under a looped handle |
@@ -344,6 +344,16 @@ agree. Two do not, because their building shape fails at a row's size. The rest:
 | Guided Weapons | A missile on the diagonal with swept fins. Ordnance's shell stands upright and has none |
 | Drones | A quadcopter from above: four rotor rings on a crossed frame |
 | Airframes | The `aircraft` (§ 1, Airbase), the airbase's own shape |
+| Batteries | A cell standing upright: a tall body, a terminal nub on top, one charge line across |
+| Solar Panels | A panel tilted toward the sky, on one short stand, a cross of cell lines |
+| Intelligence | Four nodes about a filled centre, each joined to it, the top and bottom pairs joined across |
+| Orbital Crystals | Two long hexagonal prisms leaning together |
+| Superconductors | A bar floating above a ring: a magnet levitating over a cold conductor |
+| Helium-3 | A nucleus of three, two above one, inside one orbit |
+| Nanomaterials | A tube of hexagon rings seen side on |
+| Quantum Processors | A square die with pins above and below, a ring and a dot at its heart |
+| Fusion Cells | A squat capped canister with an eight-point star on its face |
+| Antimatter | A ring holding a dot at its centre, two short bars outside it: a particle in a trap |
 | Construction Capacity | The `under_construction` crane. A retired slot no market prices; drawn only so no id is left blank |
 
 A good's building (§ 1c) keeps its generic ore chunk or processing square where it has no bespoke

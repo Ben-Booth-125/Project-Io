@@ -85,13 +85,13 @@ itself. This is diplomacy doing the load-bearing work rather than decorating it,
 § 7's medium matters: a coalition that forms in a channel the player can read is a coalition the
 player can join, split, or provoke.
 
-**A second brake exists in the design and is NOT available here.** Climate is a commons that the
-largest operator strains most, and it would brake a runaway without naming anyone. But climate is
-**Era 2's pressure** (`docs/economy/ERAS.md` § The point of an Era; designed ahead in
-`docs/CLIMATE.md`) and sits **outside prototype scope** — so nothing here may lean on it. Stated
-plainly because it changes what this design is claiming: in the prototype, if coalitions do not brake
-a runaway, **nothing else does**, and that is a finding about coalitions rather than an argument for
-reaching for the opt-in dial.
+**A second brake exists in the design, and this design does not lean on it.** Climate is a commons
+that the largest operator strains most, and it would brake a runaway without naming anyone. Climate
+is **Era 2's pressure** (`docs/economy/ERAS.md` § The point of an Era; `docs/CLIMATE.md`) and is in
+prototype scope (Ben, 2026-12-12), but no rival rule here reads it. Stated plainly because it changes
+what this design is claiming: while no rule reads climate, if coalitions do not brake a runaway,
+**nothing else does**, and that is a finding about coalitions rather than an argument for reaching
+for the opt-in dial.
 
 **Alarm** is a genuine second pressure and a different one — it is felt per pair, toward whoever
 is visibly threatening rather than toward the leader as such (`../politics/RELATIONS.md` § 6). It
@@ -619,6 +619,17 @@ taken. It is the same measure generation sizes power on (`../economy/PRODUCTION.
 nominally, the measure called grids short whose power supply ran 3–4× their demand, priced at
 0.55–0.73 of base. The candidate stands on its own nation's ground and asks only of the grid its own
 listings would feed.
+**A dark grid is short, and a generator's forecast is its grid (Ben, 2026-12-11; power is an input,
+`../economy/PRODUCTION.md` § Power is an input).** Power is a hard input, so a grid that draws
+and that no generator feeds runs every building on it at nothing. The candidate counts such a grid
+short however small its need: the measure's "under half a plant waits for a road" rule spares only
+a grid some generator already feeds. And a generator on a short grid is not asked the glut
+forecast. That forecast sums listed supply and a run over a horizon against posted demand, a test
+for a good that piles up on a shelf. Power stores only to a cap, so a plant whose grid draws less
+than it makes runs down to the draw and burns fuel for that alone; the grid measure, plants under
+construction included, is the whole forecast. Its profit, placement, materials and the solvency
+gate are asked as for any processor. Measured on seed 28: the opening left each nation a second,
+small grid with no plant, and the forecast vetoed every generator offered for it. Like the shortfall pricing above, this corrects an estimate inside the existing scorer grant (§ 11); it is not a new behaviour.
 
 **The processing-facility candidate** (BL-439, AI builds processors) runs on the same score curve
 and the same solvency, glut and reserve-floor gates as the extraction candidate, and differs only
@@ -663,7 +674,7 @@ where a processor genuinely differs from a mine:
   clause: it runs the recipe the plant already drew for. Measured before the ruling: 121 of the
   314 plants starved at the handoff had been switched in the settle (116 by the strategic chase,
   70 of them onto consumer goods off a shelf households were already emptying; 5 by the rescue).
-  **A new plant buys at its own market's price (BL-1442, post-capacity starvation).** Spare in
+  **A new plant buys at its own market's price (BL-1442, post-capacity starvation).** The fair-price ceiling is retired (Ben, 2026-12-11; `MARKETS.md` § Settled: every draw BUYS), so every price passes the check this names. Spare in
   reach feeds a plant only through its own market's shelf, and a plant buys there only at or under
   the fair-price ceiling (`../economy/MARKETS.md`; `../economy/PRODUCTION.md` § Output and the
   shelf). So for a NEW processor an input is supplied only when, besides the supply clause, the
@@ -702,7 +713,7 @@ not be able to pay.**
 
 An input *r* is **obtainable** at market *C* when any of three holds:
 
-1. **Stock.** *C*'s shelf — only where the fair-price ceiling admits it — covers the run at the
+1. **Stock.** *C*'s shelf covers the run at the
    idle threshold. This is the production tick's own coverage question; a nation holds no
    stock of its own (`../economy/MARKETS.md` § The shelf economy).
 2. **Supply.** The **spare output** of *r* over the producers **within reach** of *C* covers the
@@ -715,9 +726,8 @@ An input *r* is **obtainable** at market *C* when any of three holds:
    (the price band's `ceil_mult` when the ceiling is off): a trade ships because the
    destination is short, and a short market prices up to the ceiling. Equal bases and a cheap haul
    are in reach. This is the one reach rule; chain-feasible placement (BL-1185) calls it too once it
-   merges onto the helper. The fair-price ceiling is not part of reach — it is a separate check, so
-   reach does not collapse to the same market when the ceiling is off: a producer counts only if
-   its unit lands at *C* at a price the ceiling admits. A producer market's spare is its output less the draw of
+   merges onto the helper. The fair-price ceiling is retired (Ben, 2026-12-11); reach bounds a
+   landed unit at the price band's cap instead. A producer market's spare is its output less the draw of
    every standing consumer it can reach, so one producer does not admit every consumer near it.
    In play the output is what the producer **actually made** on the tick being scored — a starved
    mill or an idle mine supplies nothing; without a report (generation) it is the nominal rate. A
@@ -894,7 +904,7 @@ the floor; stage B layers priority buckets and predictive spending over it (§ 2
   nothing listed is a **dead market**, and the build is vetoed too. Only before a market has ever
   cleared is "no bid, nothing listed" no signal, and that yields no penalty (the AI cannot
   forecast against a fact it cannot see). **What counts as a bid (Ben, 2026-10-07, scoping the
-  veto):** the market's demand **plus** the want the fair-price ceiling silenced (the hauler-only
+  veto):** the market's demand **plus** the want the retired fair-price ceiling once silenced (the hauler-only
   register — an aggregate market fact, like demand; without it a mine is vetoed exactly when its
   processors are priced out and need it most), **plus** the off-book **want** on that market — what
   the space programme, network upkeep and procurement **wanted** there, filled or not (Ben,

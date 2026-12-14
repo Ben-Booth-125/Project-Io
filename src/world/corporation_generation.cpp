@@ -1796,7 +1796,7 @@ std::array<bool, resource_count> body_producible(const world& w, const recipe_re
 /// turned on. With power it is decisive, because the corp AI's build scorer
 /// cannot cover for it — that scorer maximises NET MARGIN per site, and power is
 /// the cheapest good in the industrial roster, so it loses every comparison to a
-/// price-ceiled electronics or alloys and a plant is never built. The seeder
+/// price-ceiled computers or alloys and a plant is never built. The seeder
 /// chooses on ABSOLUTE SHORTFALL instead (`biggest_gap_resource` /
 /// `best_recipe_for_gaps`), which is the selection rule a cheap, universally
 /// needed good can actually win under. Generation provisions the utility; the
@@ -1900,7 +1900,8 @@ std::array<float, resource_count> body_upkeep_demand(const world& w, const recip
 /// A grid whose need is under HALF of one plant's output (@p plant_output: the
 /// most power any in-band recipe makes, at the nominal rate) is left to a road
 /// that joins it to a bigger grid, not given a plant of its own: its gap is
-/// not counted and it is not short. @p short_grids receives every grid whose
+/// not counted and it is not short - unless no generator feeds it at all (a
+/// DARK grid, Ben 2026-12-11: power is a hard input), which is always short. @p short_grids receives every grid whose
 /// gap is counted — the grids a power firm may stand on.
 ///
 /// Sums walk ascending building id (BL-1050: float addition does not
@@ -1994,7 +1995,11 @@ float body_power_grid_gap(world& w, const recipe_registry& reg, entity_id body_i
     float gap = 0.0f;
     for (const auto& [g, no] : grids)
     {
-        if (!(no.first > no.second) || no.first < 0.5f * plant_output)
+        // A DARK GRID IS SHORT however small (Ben, 2026-12-11; PRODUCTION.md § Power is an
+        // input): power is a hard input, so a grid that draws and that no generator feeds
+        // runs every building on it at nothing. The sub-half rule spares only a FED grid.
+        const bool dark = no.first > 0.0f && !(no.second > 0.0f);
+        if (!(no.first > no.second) || (!dark && no.first < 0.5f * plant_output))
             continue;
         gap += no.first - no.second;
         short_grids.insert(g);

@@ -1176,6 +1176,13 @@ void inject_population_demand(world& w, const recipe_registry& reg)
     }
     std::sort(centre_ids.begin(), centre_ids.end());
 
+    // BL-1891 (POPULATION.md § Computers join the rungs): the gated rows reach a centre
+    // whose scale meets the floor and whose nation holds the key. A nation's answer is
+    // asked once per row per pass (std::map: ordered, so no layout decides anything).
+    const std::vector<era_basket>& gated = reg.population_gated_baskets();
+    std::map<std::pair<entity_id, std::size_t>, bool> holds;
+    std::array<float, resource_count> centre_basket{};
+
     for (const entity_id centre_id : centre_ids)
     {
         const population_centre_component& pcc = w.population_centres.at(centre_id);
@@ -1191,6 +1198,32 @@ void inject_population_demand(world& w, const recipe_registry& reg)
         market_component& mc = w.markets.at(mid);
         const float scale = static_cast<float>(pcc.scale) * pd.demand_scale;
 
+        centre_basket = basket;
+        if (!gated.empty())
+        {
+            const auto nit = w.tile_to_nation.find(tile_it->second);
+            const entity_id nation = nit == w.tile_to_nation.end() ? null_entity : nit->second;
+            for (std::size_t g = 0; g < gated.size(); ++g)
+            {
+                const era_basket& row = gated[g];
+                if (pcc.scale < row.min_scale)
+                    continue;
+                if (!row.mechanic.empty())
+                {
+                    if (nation == null_entity)
+                        continue;
+                    const auto key = std::make_pair(nation, g);
+                    auto hit = holds.find(key);
+                    if (hit == holds.end())
+                        hit = holds.emplace(key, nation_has_mechanic(w, nation, row.mechanic)).first;
+                    if (!hit->second)
+                        continue;
+                }
+                for (std::size_t r = 0; r < resource_count; ++r)
+                    centre_basket[r] += row.demand_basket[r];
+            }
+        }
+
         for (std::size_t r = 0; r < resource_count; ++r)
         {
             const float base = mc.base_price[r];
@@ -1200,7 +1233,7 @@ void inject_population_demand(world& w, const recipe_registry& reg)
                           // must not be the only record of it — `unpriced_basket_entries`
                           // is the named diagnostic, reported at startup and failed
                           // on by demand_census.
-            const float weighted = scale * basket[r];
+            const float weighted = scale * centre_basket[r];
             if (weighted <= 0.0f)
                 continue;
 
@@ -2257,7 +2290,7 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
             for (std::size_t r = 0; r < resource_count; ++r)
                 if (got[r] > 0.0f)
                     flows[key.first].expenditure +=
-                        got[r] * import_price(mkit->second, r, band.reservation_mult, band.ceil_mult);
+                        got[r] * import_price(mkit->second, r, band.import_mult, band.ceil_mult);
         }
     }
 

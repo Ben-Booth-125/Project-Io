@@ -72,7 +72,7 @@ era_band read_era(const sol::table& entry, const std::string& context)
 /// A row with no `demand_basket` is rejected for the same reason: it asserts a
 /// band and consumes nothing, which is never what was meant.
 void read_era_baskets(const sol::table& tbl, std::vector<era_basket>& dst,
-                      const std::string& context)
+                      const std::string& context, bool may_gate = false)
 {
     sol::optional<sol::table> rows = tbl["baskets"];
     if (!rows)
@@ -93,6 +93,27 @@ void read_era_baskets(const sol::table& tbl, std::vector<era_basket>& dst,
         if (!basket)
             throw std::runtime_error("recipe_registry: " + rc + " has no demand_basket");
         read_resource_map(*basket, b.demand_basket, rc + ".demand_basket");
+        // BL-1891: the gate, validated as the value that lands - refused, never defaulted.
+        const sol::object mech = (*row)["mechanic"];
+        const sol::object ms   = (*row)["min_scale"];
+        const bool has_mech = mech.valid() && mech.get_type() != sol::type::lua_nil;
+        const bool has_ms   = ms.valid() && ms.get_type() != sol::type::lua_nil;
+        if ((has_mech || has_ms) && !may_gate)
+            throw std::runtime_error("recipe_registry: " + rc + " is gated (mechanic/min_scale), "
+                                     "and only economy.population_demand may gate a row");
+        if (has_mech)
+        {
+            if (mech.get_type() != sol::type::string || mech.as<std::string>().empty())
+                throw std::runtime_error("recipe_registry: " + rc + ".mechanic is not a non-empty string");
+            b.mechanic = mech.as<std::string>();
+        }
+        if (has_ms)
+        {
+            const double v = ms.get_type() == sol::type::number ? ms.as<double>() : -1.0;
+            if (!(v >= 1.0 && v <= 5.0) || v != static_cast<double>(static_cast<int>(v)))
+                throw std::runtime_error("recipe_registry: " + rc + ".min_scale is not a centre scale 1..5");
+            b.min_scale = static_cast<int>(v);
+        }
         dst.push_back(std::move(b));
     }
 }
@@ -448,7 +469,7 @@ void recipe_registry::load_from_lua(lua_state& lua)
         pd.elasticity_max    = pop_demand->get_or("elasticity_max",    pd.elasticity_max);
         pd.demand_scale      = pop_demand->get_or("demand_scale",      pd.demand_scale);
         // BL-640: the era-banded tranches beside the shared basket above.
-        read_era_baskets(*pop_demand, pd.baskets, "economy.population_demand");
+        read_era_baskets(*pop_demand, pd.baskets, "economy.population_demand", true); // BL-1891: may gate
         set_population_demand(pd); // folds the tranches under the current band
     }
 
@@ -521,6 +542,7 @@ void recipe_registry::load_from_lua(lua_state& lua)
         // BL-654: the buyer's reservation ceiling, in the same authored family.
         // Absent -> 0.0 -> no goods draw ever buys, the pre-BL-654 behaviour.
         pb.reservation_mult = price_band->get_or("reservation_mult", pb.reservation_mult);
+        pb.import_mult      = price_band->get_or("import_mult", pb.import_mult);
         // BL-1172: the shelf's share of supply, in ticks of demand. Absent ->
         // 0 -> listings only, the price law before the ruling.
         pb.shelf_supply_ticks = price_band->get_or("shelf_supply_ticks", pb.shelf_supply_ticks);

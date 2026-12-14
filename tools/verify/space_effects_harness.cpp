@@ -20,7 +20,7 @@
 //   L1  Life support buys rations x crew off the home shelf at the posted price;
 //       an empty shelf (or treasury) starves the station: its crewed modules stop
 //       for the step (no RP), its crewless relay still covers.
-//   F1  a Microgravity factory buys a silicon lot and sells an electronics lot;
+//   F1  a Microgravity factory buys a silicon lot and sells an computers lot;
 //       an empty silicon shelf idles it with nothing moved.
 //   S1  a Survey satellite maps its body, covered or not: hidden -> scanning,
 //       four regions a quarter until mapped whole (not surveyed: that
@@ -117,7 +117,8 @@ entity_id add_body(world& w, const char* name, body_type t, entity_id parent, fl
 
 constexpr std::size_t k_rations = static_cast<std::size_t>(resource_type::food_rations);
 constexpr std::size_t k_silicon = static_cast<std::size_t>(resource_type::silicon);
-constexpr std::size_t k_elec    = static_cast<std::size_t>(resource_type::electronics);
+constexpr std::size_t k_elec    = static_cast<std::size_t>(resource_type::computers);
+constexpr std::size_t k_crystal = static_cast<std::size_t>(resource_type::orbital_crystals); // BL-1893
 
 void build(fixture& f)
 {
@@ -145,6 +146,7 @@ void build(fixture& f)
     mc.base_price[k_rations] = 13.6f;
     mc.base_price[k_silicon] = 9.6f;
     mc.base_price[k_elec]    = 41.6f;
+    mc.base_price[k_crystal] = 38.7f; // BL-1893: the fixture's 3x scale of 12.9
     mc.inventory[k_rations]  = 100.0f;
     mc.inventory[k_silicon]  = 100.0f;
     w.markets.emplace(f.market, mc);
@@ -410,18 +412,18 @@ void rows_factory()
     const auto r = step(f.w);
     const market_component& m = f.w.markets.at(f.market);
     const float in_lot = k_p.factory_input_lot, out_lot = k_p.factory_output_lot;
-    const float want = -3.0f * k_p.rations_per_crew * 13.6f - in_lot * 9.6f + out_lot * 41.6f;
+    const float want = -3.0f * k_p.rations_per_crew * 13.6f - in_lot * 9.6f + out_lot * 38.7f;
     check(r.factory_runs == 1 && std::fabs(m.inventory[k_silicon] - (100.0f - in_lot)) < 1e-4f
-              && std::fabs(m.inventory[k_elec] - out_lot) < 1e-4f, "F1",
-          fmt("a lot of %.2f silicon bought, %.2f electronics sold (shelf %.2f / %.2f)",
-              in_lot, out_lot, m.inventory[k_silicon], m.inventory[k_elec]));
+              && std::fabs(m.inventory[k_crystal] - out_lot) < 1e-4f, "F1",
+          fmt("a lot of %.2f silicon bought, %.2f orbital crystals sold (shelf %.2f / %.2f)",
+              in_lot, out_lot, m.inventory[k_silicon], m.inventory[k_crystal]));
     check(std::fabs((f.w.nations.at(f.a).treasury - t0) - want) < 0.01f, "F1b",
           fmt("treasury moves by rations + input - output at posted prices: %.2f", f.w.nations.at(f.a).treasury - t0));
 
     f.w.markets.at(f.market).inventory[k_silicon] = 0.0f;
-    const float elec_before = f.w.markets.at(f.market).inventory[k_elec];
+    const float elec_before = f.w.markets.at(f.market).inventory[k_crystal];
     const auto r2 = step(f.w, 2);
-    check(r2.factory_runs == 0 && elec_before > 0.0f && f.w.markets.at(f.market).inventory[k_elec] == elec_before, "F1c",
+    check(r2.factory_runs == 0 && elec_before > 0.0f && f.w.markets.at(f.market).inventory[k_crystal] == elec_before, "F1c",
           "no silicon on the shelf: the factory idles, nothing sold");
 }
 

@@ -345,11 +345,11 @@ and sells the landings. In order:
      The bid is also kept on the market's own household register (`household_bid`), because
      the households draw it in step 9. Tunables in `scripts/economy.lua` § `population_demand`.
    - `inject_background_demand` — **a labelled STOPGAP**: the offstage economy's own pull on the
-     mid-chain processing goods (silicon, refined copper, REE alloy, machinery, alloys, electronics
+     mid-chain processing goods (silicon, refined copper, REE alloy, machinery, alloys, computers
      — **not** `spacecraft_components`, which stays procurement-only so the militia's contracts
      remain its only buyer), because real buildings alone would under-consume these before
      enough of them exist. **It retires good by good as a real channel claims each one (Ben,
-     2026-09-15):** electronics leaves it when the metropolis rung of the household ladder takes it
+     2026-09-15):** computers leaves it when the metropolis rung of the household ladder takes it
      (`POPULATION.md` § The stratum ladder), and not before — until then this pull is its only
      final buyer; the intermediates stay until the Industry channel's building upkeep buys them.
      **A body's pull is SPLIT across its markets in proportion to their catchment population**
@@ -588,41 +588,32 @@ Power is also the first good whose **movement and market are separate questions*
 no trade, and a buyer can only match a seller its road network reaches, which keeps the price
 regional. `docs/economy/PRODUCTION.md` § Power and `docs/economy/LOGISTICS.md` § 3a own it.
 
-### Settled: every draw BUYS, up to a reservation ceiling
+### Settled: every draw BUYS, at the posted price
 
-Ben's ruling, 2026-08-26 (BL-654): *"Buy on the market, but at a threshold, buying is not allowed.
-This goes hand in hand with maximum and minimum prices for goods."* And **one rule for every goods
-draw** — unit upkeep takes the same shape, not a second one.
+Ben's ruling, 2026-08-26 (BL-654): **one rule for every goods draw** — unit upkeep takes the same
+shape, not a second one.
+
+**There is no fair-price ceiling (Ben, 2026-12-11).** *"We already have maximum and minimum prices,
+if a building is not profitable, then it will hire fewer workers. I don't think we need a fair price
+ceiling."* Every draw buys what the shelf holds at the posted price, however dear, and every want
+bids. The price band's floor and cap (`floor_mult`, `ceil_mult`, § Price resolution) bound what a
+good can cost, and a building a dear input makes unprofitable answers through its staffing. The
+ceiling this replaces stood from 2026-08-26 (BL-654) to 2026-12-11; where a passage below still
+names it, it is retired.
 
 - **A draw buys on the market**, spending credits. The draw is a real participant, so the want
   lands in `demand`, the price moves, and a rival scoring the building that supplies it finally
   has a reason to. That is the half BL-641 was missing. With no owner's stock (§ The shelf
   economy), the whole need is bought, never only a shortfall.
-- **Above a reservation ceiling, it does not buy.** The draw goes unmet and the shortfall rule
-  applies — the building weakens, exactly as an unsupplied unit does. Going without is an outcome
-  the design already knows how to express.
-- **It pays the posted price, and so does every other goods draw (Ben, 2026-10-03).** The ceiling
-  is read against the price standing on the shelf, and that price is what the draw is billed.
-  Processor inputs and a trade's purchase obey the same ceiling: a processor idles and a trade
-  ships less, rather than buy above it.
-  [FINANCE.md](FINANCE.md) § Standing-force upkeep owns the rule.
-- **Construction is exempt (Ben, 2026-12-10).** A construction site buys a stocked good at its
-  posted price however far over the ceiling, and the build goes on paying more. A site therefore
-  never pauses on price, only on a shelf too thin to feed it. Its want bids like any buyer's.
-  The reason: a market with dear construction goods must never deadlock a build. Every other
-  draw keeps the ceiling.
-
-**The ceiling is the buyer's reservation** — **"go without rather than buy above this"**, never a
-price the market is made to accept. It is what stops a starving building bidding a good to its cap
-or spending itself to death chasing a shortfall it cannot fix. **The seller has no mirror of it:**
-a landing is sold at the clearing price, bid or no bid (§ The shelf economy), and the glut that
-floors that price is the signal a maker answers, not a price it may refuse.
-
-The ceiling belongs to the **price band's** authored family (`floor_mult` / `ceil_mult`,
-§ Price resolution) rather than to upkeep, because it is a statement about what a good is worth
-paying, not about who is buying. Its value (2.0) is a first cut, set by ruling rather than
-derived; `firm_attrition_trace` and `demand_census` are the instruments that move it
-(`scripts/economy.lua` carries the reasoning).
+- **It goes short only when the shelf is short.** What the shelf cannot give goes unmet, and the
+  shortfall rule applies.
+- **It pays the posted price, and so does every other goods draw (Ben, 2026-10-03).** The price
+  standing on the shelf is what the draw is billed, never the price its own want goes on to
+  resolve. [FINANCE.md](FINANCE.md) § Standing-force upkeep owns the rule.
+- **Dearness is answered by profit, not refusal (Ben, 2026-12-11).** A processor whose input
+  is dear earns less, and its workforce target falls; a nation whose upkeep is dear pays it from
+  its treasury. **The seller has no reservation either:** a landing is sold at the clearing price,
+  bid or no bid (§ The shelf economy).
 
 Every remaining channel inherits this question and is checked against it **before** it is built:
 BL-643 (infrastructure), BL-644 (state), BL-645 (research), BL-646 (conflict).
@@ -643,15 +634,15 @@ and nor does a unit's upkeep.
 
 - **It appears from nowhere.** Nothing is bought from a neighbouring market. The good arrives from
   outside the world, so no shelf is drawn and no exchange row is written.
-- **It is dear twice.** Each unit is priced at the fair-price ceiling (`reservation_mult` ×
-  base), whatever the posted price. Each unit has two-thirds of a unit's effect, so a draw needs
+- **It is dear twice.** Each unit is priced at twice its base (`price_band.import_mult`),
+  whatever the posted price. Each unit has two-thirds of a unit's effect, so a draw needs
   **1.5×** what it would have drawn. An import therefore costs about three times base for the
   effect of one unit.
 - **Only when empty.** A shelf holding any stock is drawn as it stands, and the rest of the need
   goes short. Imports begin when that shelf runs dry.
-- **A site is never stuck between the two (Ben, 2026-12-10).** Construction buys over the
-  ceiling (§ Settled), so a site's material is always obtainable: from the shelf at its posted
-  price while it holds any, imported once it holds none. A build never deadlocks on dear goods.
+- **A site is never stuck between the two (Ben, 2026-12-10).** A site's material is always
+  obtainable: from the shelf at its posted price while it holds any, imported once it holds
+  none. A build never deadlocks on dear goods.
 - **The money leaves the world.** The buyer pays the import price, and no one is paid.
 - **The want is still posted.** An importing draw still bids for the good, so an empty market's
   price still rises. The rising price is the signal a maker answers, and the import only bridges
@@ -671,14 +662,14 @@ deadlock the goods that need it.
 
 - **Household** (BL-640, era-banded household basket). The basket gains an era band and the
   stratum ladder (`POPULATION.md` § The stratum ladder, Ben 2026-09-15): volume by headcount,
-  cumulative rungs up to electronics at a metropolis, upper rungs scaled by qualification. It is
+  cumulative rungs up to computers at a metropolis, upper rungs scaled by qualification. It is
   the sink for terminal artisan goods — the ancient roster's ceramics, cloth, leather, dressed
-  stone — and, in the industrial band, the first genuine buyer for electronics.
+  stone — and, in the industrial band, the first genuine buyer for computers.
 - **Industry** (BL-641, building upkeep in goods). Today a building pays maintenance and wages in
   **credits only**, while a unit pays credits **and a goods vector** (`run_unit_upkeep`). Giving
   buildings the same shape turns every building in the world into a consumer, and it is the single
   largest structural sink available: tools and planks keep an ancient workshop running, machinery
-  and electronics an industrial one. The precedent, the shortfall rule and the shelf-draw ordering
+  and computers an industrial one. The precedent, the shortfall rule and the shelf-draw ordering
   all already exist — this is the unit-upkeep vector applied to the other kind of asset.
 - **Construction** (BL-642, construction actually draws). Materials are authored per building
   (`resource_costs`) and charged at the build press — but generation *places* buildings rather than

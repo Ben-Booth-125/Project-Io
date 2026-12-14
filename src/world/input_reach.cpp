@@ -798,7 +798,7 @@ float import_unit_cost(const world& w, const recipe_registry& reg, entity_id mar
     if (mit == w.markets.end() || r >= resource_count)
         return 0.0f;
     const price_band_params& band = reg.price_band();
-    return import_price(mit->second, r, band.reservation_mult, band.ceil_mult) * k_import_quantity_mult;
+    return import_price(mit->second, r, band.import_mult, band.ceil_mult) * k_import_quantity_mult;
 }
 
 input_access input_obtainable(world& w, const recipe_registry& reg, input_reach& ir,

@@ -16,9 +16,9 @@
 // GOODS. Kit is goods (Ben, 2026-10-27): the six kit goods BY KIND (BL-1422;
 // MILITARY.md § Land — equipment, refit and manpower) - small arms (SA), armoured
 // vehicles (AV), artillery pieces (AP), guided weapons (GW) and drones (DR), with the
-// existing electronics (E). Each later item names the kinds it is made of; a later
+// existing computers (E). Each later item names the kinds it is made of; a later
 // item in its slot needs MORE of them, and the generation-two and later items ADD
-// electronics, so the economy feels each generation without a good for every rung.
+// computers, so the economy feels each generation without a good for every rung.
 // Body armour is small arms' kind (personal kit); every vehicle, hull and plate is
 // armoured vehicles'; every gun, launcher and tow is artillery pieces'; every
 // missile, guided shell and submunition is guided weapons'; every drone is drones'.
@@ -44,7 +44,7 @@ constexpr kit_good AV(float q) { return {rt::armoured_vehicles, q}; }
 constexpr kit_good AP(float q) { return {rt::artillery_pieces, q}; }
 constexpr kit_good GW(float q) { return {rt::guided_weapons, q}; }
 constexpr kit_good DR(float q) { return {rt::drones, q}; }
-constexpr kit_good E(float q) { return {rt::electronics, q}; }
+constexpr kit_good E(float q) { return {rt::computers, q}; }
 
 /// A base item: no delta, no goods, no node.
 constexpr kit_item base(const char* id, const char* name, lc c, uint8_t slot)
@@ -598,9 +598,9 @@ using ac = air_class;
 // GOODS (Ben, 2026-11-03: air kit moves onto the kit goods; BL-1436 ruling 6): a manned
 // airframe draws AIRFRAMES (AF), the sixth kit good; armament draws guided weapons (GW);
 // a drone's airframe and its loitering munitions draw drones (DR); avionics draw
-// electronics (EL). As on land, a later item needs more and generation two adds EL.
+// computers (EL). As on land, a later item needs more and generation two adds EL.
 constexpr kit_good AF(float q) { return {resource_type::airframes, q}; }
-constexpr kit_good EL(float q) { return {resource_type::electronics, q}; }
+constexpr kit_good EL(float q) { return {resource_type::computers, q}; }
 // GW and DR are the land catalogue's (the same anonymous namespace).
 
 constexpr air_kit_item abase(const char* id, const char* name, ac c, uint8_t slot)
@@ -918,7 +918,7 @@ namespace {
 using sc = ship_class;
 
 // GOODS: a later hull draws SHIP HULLS (SH), the seventh kit good; armament draws
-// artillery pieces (AP) or guided weapons (GW); sensors draw electronics (EL).
+// artillery pieces (AP) or guided weapons (GW); sensors draw computers (EL).
 constexpr kit_good SH(float q) { return {resource_type::ship_hulls, q}; }
 
 constexpr uint8_t k_hits_submarine = static_cast<uint8_t>(1u << static_cast<unsigned>(ship_class::submarine));

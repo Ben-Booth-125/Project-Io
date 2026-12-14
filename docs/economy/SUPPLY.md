@@ -170,7 +170,7 @@ without reaching a shelf.
 **A shipment, step by step** (`commit_trade_shipment`, `src/world/supply_system.cpp`):
 
 1. **It buys at the source.** The cargo is bought off the source market's shelf at the posted
-   price, under the fair-price ceiling ([MARKETS.md](MARKETS.md) § Settled: every draw BUYS),
+   price ([MARKETS.md](MARKETS.md) § Settled: every draw BUYS),
    and the purchase is posted as want at the source like any bid. A shelf priced over the
    ceiling sells the trade nothing.
 2. **On a space leg, it spends the launch.** The trader must hold a staffed Launchpad on the source
@@ -202,7 +202,8 @@ guaranteed by sending: the landing moves the destination's price it is sold at.
 can take at the landed cost plus the dispatch margin: the supply at which the destination's price
 target falls to that figure, less what it already lists and what is already on its way there
 (`trade_room`). A destination nobody wants the good at takes nothing.
-**A priced-out want sizes room (Ben, 2026-11-07).** A buyer the fair-price ceiling silenced — a
+**A priced-out want sizes room (Ben, 2026-11-07).** With the fair-price ceiling retired (Ben,
+2026-12-11) no buyer is priced out, so this register stays empty; the rule stands for the record. A buyer the fair-price ceiling silenced — a
 processor priced out of its input this tick, or a site priced out of its materials — still came for
 it, and its want, held off the price in the hauler-only register (`MARKETS.md`, the shelf's share
 reads the want the ceiling silenced), counts toward the room whenever the
