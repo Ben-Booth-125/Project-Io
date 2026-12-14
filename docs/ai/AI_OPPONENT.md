@@ -2730,7 +2730,10 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   the nation again from the next stamped tick, and nothing the layer queued is carried as a plan.
   The research the layer queued is dropped on rejoin; the queue the human left at the drop stays,
   in order (Ben, 2026-12-14: "Clear research too").
+  **Widened (Ben, 2026-12-14, NR-1410):** a human who leaves for good, and a human dropped by the
+  host after repeated desyncs, hand their nation to the layer on the same terms as a lost
+  connection: a stamped tick, the same scorers, the same verbs. A leaver who comes back rejoins as
+  a dropped human does.
   **Not admitted:** acting on a nation whose human is connected; a single-player session, where
-  there is no drop; a human who leaves for good is a separate question, not this grant; a
-  sequence of actions planned ahead. Pure, seeded, deterministic, replayable, legal verbs only,
+  there is no drop; a sequence of actions planned ahead. Pure, seeded, deterministic, replayable, legal verbs only,
   never a planner.

@@ -3757,106 +3757,112 @@
   },
   {
    "raised": "2026-12-11",
-   "status": "open",
+   "status": "resolved",
    "options": [],
    "files": [
     "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md"
    ],
-   "resolution": null,
+   "resolution": "Ben, 2026-12-14: keep all three.",
    "id": "NR-1377",
    "title": "Three calls taken while writing the multiplayer design",
    "kind": "decision",
    "source": "MULTIPLAYER_PRINCIPLES.md and STARTUP.md, 2026-12-11",
    "what": "The draw seed is rolled by the session at Begin and recorded in the save, so the world seed alone does not reveal the seat and a run stays reproducible. The session does not pause when a human drops; the rival layer holds the nation from the stamped tick. Same-build play only: the handshake refuses a different build, so Windows and Linux players in one session are not promised (floating-point results can differ across compilers).",
    "why_it_matters": "Either reverses cheaply now, not once the netcode is built.",
-   "recommendation": "Keep both; reverse either here if wrong."
+   "recommendation": "Keep both; reverse either here if wrong.",
+   "resolved": "2026-12-14"
   },
   {
    "raised": "2026-12-12",
-   "status": "open",
+   "status": "resolved",
    "options": [],
    "files": [
     "CMakeLists.txt",
     "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md"
    ],
-   "resolution": null,
+   "resolution": "Ben, 2026-12-14: keep ENet; revisit at BL-1881 (public lobbies).",
    "id": "NR-1378",
    "title": "Transport library for the netcode: ENet, not GameNetworkingSockets",
    "kind": "decision",
    "source": "Sprint 79 open, BL-1877 (MP_NETCODE_CORE), 2026-12-12",
    "what": "BL-1877 left the transport to be picked and recorded. ENet is taken: one small C library, fetched by CMake like SDL3 and Lua, with reliable ordered channels, which is all host-ordered lockstep needs. GameNetworkingSockets brings protobuf and OpenSSL into the Windows build, and its advantages (encryption, Steam relay) only pay once public lobbies need NAT traversal - a later call (BL-1881, public lobbies).",
    "why_it_matters": "A transport swap later touches only the session layer if it stays behind one small interface, which the brief requires.",
-   "recommendation": "Keep ENet for private lobbies; revisit at BL-1881 (public lobbies)."
+   "recommendation": "Keep ENet for private lobbies; revisit at BL-1881 (public lobbies).",
+   "resolved": "2026-12-14"
   },
   {
    "raised": "2026-12-13",
-   "status": "open",
+   "status": "resolved",
    "options": [],
    "files": [
     "src/core/net_headless.cpp",
     "src/core/net_session.cpp",
     "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md"
    ],
-   "resolution": null,
+   "resolution": "Ben, 2026-12-14: keep the current-boundary resync.",
    "id": "NR-1407",
    "title": "A resync reloads the host's CURRENT boundary, not the boundary of the diverged step",
    "kind": "decision",
    "source": "Sprint 79, BL-1878 (MP_JOIN_AND_RESYNC), 2026-12-13",
    "what": "MULTIPLAYER_PRINCIPLES.md § Desync said the diverged client reloads the host's snapshot of that tick boundary. Built: the host serves its CURRENT boundary (at or after the diverged step, at most the input delay later) plus every set already closed past it, exactly the late-join path. Holding a snapshot per step to serve the diverged one would cost a full world serialisation every step. The outcome is the same world: the client stands where the host stands and replays the same sets. The desync folder therefore holds the host's boundary and the client's world as it stood when the resync arrived, which can be a few steps apart; report.txt names both steps and both hashes. The doc now says this.",
    "why_it_matters": "A diagnosis that wants both worlds at the SAME step would need the host to keep the diverged step's snapshot, or the client to keep its previous boundary - a per-step cost.",
-   "recommendation": "Keep it; revisit if desync diagnosis needs same-step pairs."
+   "recommendation": "Keep it; revisit if desync diagnosis needs same-step pairs.",
+   "resolved": "2026-12-14"
   },
   {
    "raised": "2026-12-14",
-   "status": "open",
+   "status": "resolved",
    "options": [],
    "files": [
     "src/core/app_net.cpp",
     "src/core/net_play.cpp",
     "src/ui/startup_screens.cpp"
    ],
-   "resolution": null,
+   "resolution": "Ben, 2026-12-14: keep the lobby as the paused game, seated on admission, Start resumes.",
    "id": "NR-1408",
    "title": "The private lobby is the paused game; Start is the first resume; each player is seated when admitted",
    "kind": "decision",
    "source": "Sprint 80, BL-1879 (MP_PRIVATE_LOBBY), 2026-12-14",
    "what": "BL-1879 said the host's Start seats everyone on one stamped step and opens play paused. Built instead: Host Game builds a world as New Game does and hosts it as play opens; the session starts paused with the Lobby window over the world; each joiner is seated (drawn from the draw seed) the step the host admits them, exactly as a late joiner is; Start resumes the clock for everyone, and late join stays open. Two smaller calls: the snapshot an app sends is its SAVE (so the calendar, generation report and presentation caches arrive as a loaded save does), which a headless --join cannot read; and a press in a networked game returns applied when it is queued, since it lands two steps later on every instance (a refusal shows only as nothing happening).",
    "why_it_matters": "Seating at admission keeps one path for early and late joiners and needed no new stream entry. A lobby where everyone is seated at once would need a pre-play phase the session does not have.",
-   "recommendation": "Keep it; look at the Lobby in the live click and say if Start should do more than start the clock."
+   "recommendation": "Keep it; look at the Lobby in the live click and say if Start should do more than start the clock.",
+   "resolved": "2026-12-14"
   },
   {
    "raised": "2026-12-14",
-   "status": "open",
+   "status": "resolved",
    "options": [],
    "files": [
     "src/world/corp_ai.cpp",
     "src/world/survey_system.cpp"
    ],
-   "resolution": null,
+   "resolution": "Ben, 2026-12-14: fix now on this branch. Each rival reads its own nation's survey; one-seat play moves, so the digests are re-pinned with it.",
    "id": "NR-1409",
    "title": "Rivals read the first seat's survey; should each read its own nation's?",
    "kind": "question",
    "source": "Sprint 80, BL-1882 (per-seat views), 2026-12-14",
    "what": "BL-1882 gave every seat its own survey. The rival layer's tile_surveyed still reads the first seat's survey, as before, so a one-seat world plays byte-identically. A side effect: only the first seat's surveying now moves rival builds; a second human's surveying no longer does.",
    "why_it_matters": "Rivals reading the human's map was always an odd coupling. Fixing it (each rival reads its own nation's survey) changes one-seat play and moves the digests.",
-   "recommendation": "Have rivals read their own nation's survey, in its own item with a re-bless; until then the coupling is to the first seat only."
+   "recommendation": "Have rivals read their own nation's survey, in its own item with a re-bless; until then the coupling is to the first seat only.",
+   "resolved": "2026-12-14"
   },
   {
    "raised": "2026-12-14",
-   "status": "open",
+   "status": "resolved",
    "options": [],
    "files": [
     "src/core/net_session.cpp",
     "src/world/spawn_seat.cpp"
    ],
-   "resolution": null,
+   "resolution": "Ben, 2026-12-14: (1) a rejoin token per seat, so a held nation goes back only to its holder; (2) widen the grant: a leave and a desync drop hand the nation to the rival layer. Written into AI_OPPONENT.md § 11 and MULTIPLAYER_PRINCIPLES.md § A dropped seat.",
    "id": "NR-1410",
    "title": "A dropped seat's identity on rejoin, and what a leave or a desync drop hands to the AI",
    "kind": "question",
    "source": "Sprint 80, BL-1880 (dropped-seat AI), 2026-12-14",
    "what": "Three readings taken by BL-1880: (1) a joiner is offered a rival-held nation first, so a brand-new joiner can take a dropped human's nation; nothing proves the rejoiner is the same person. (2) A seat that sends BYE (leaves for good) or is dropped after repeated desync is NOT handed to the scored AI; that nation stays seated with nobody playing it. (3) While held, other rivals see the nation as any rival.",
    "why_it_matters": "The grant (AI_OPPONENT.md § 11) admits the AI only for a DISCONNECTED human. A leave is not a disconnect, so (2) follows the grant's letter but leaves an unplayed nation.",
-   "recommendation": "(1) give each seat a rejoin token in the snapshot so the held nation goes back only to its holder; (2) widen the grant to cover a leave and a desync drop, which is your call."
+   "recommendation": "(1) give each seat a rejoin token in the snapshot so the held nation goes back only to its holder; (2) widen the grant to cover a leave and a desync drop, which is your call.",
+   "resolved": "2026-12-14"
   },
   {
    "raised": "2026-12-14",

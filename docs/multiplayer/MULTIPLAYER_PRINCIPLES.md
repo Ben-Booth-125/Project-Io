@@ -139,6 +139,14 @@ drop and the rejoin into the command stream as ticks, so every client hands the 
 back on the same tick. The session does not pause for a drop. A rejoining client takes the
 snapshot, as a late joiner does.
 
+**A leave and a desync drop count as a drop (Ben, 2026-12-14).** A human who leaves the session
+for good, and a human the host drops after repeated desyncs, hand their nation to the rival layer
+exactly as a lost connection does. Nothing distinguishes the three once the nation is held.
+
+**Only the holder takes a held nation back (Ben, 2026-12-14).** Each seat carries a rejoin token,
+issued to its human when they are seated. A joiner is offered a held nation only if it presents
+that nation's token; any other joiner is seated afresh by the draw.
+
 **On rejoin, the research the layer queued is cleared (Ben, 2026-12-14).** The research queue the
 human left at the drop is kept with the held seat. When the human returns, every entry the layer
 added is dropped and the human's own stay in their order. Progress on the head stays, as on any
@@ -254,7 +262,6 @@ restructured:
 ## What is open
 
 - **The public directory:** Steam, Epic Online Services, or a small lobby server of Io's own.
-- **A human who leaves for good,** rather than drops: whether the rival layer keeps the nation.
 - **Full-world knowledge:** under lockstep every client holds the whole world, so a modified
   client could read past the fogs. Acceptable among friends; a public lobby may want more.
 

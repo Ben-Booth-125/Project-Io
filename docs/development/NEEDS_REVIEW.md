@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*231 entries — 102 open, 129 resolved.*
+*231 entries — 96 open, 135 resolved.*
 
 ---
 
@@ -1102,72 +1102,6 @@ ROADS (BL-1862 roads all six sides): read narrowly - a road crosses any of six s
 **Why it matters.** Each is visible in play or in a gate, and each was small enough to take as a default inside a ruling you gave on 2026-12-10.
 
 > **Recommendation:** Keep all; the one most worth a second look is the ROADS reading, since the wide reading would move every off-road path.
-
-### NR-1377 — Three calls taken while writing the multiplayer design
-*decision · raised 2026-12-11 · from MULTIPLAYER_PRINCIPLES.md and STARTUP.md, 2026-12-11*
-
-The draw seed is rolled by the session at Begin and recorded in the save, so the world seed alone does not reveal the seat and a run stays reproducible. The session does not pause when a human drops; the rival layer holds the nation from the stamped tick. Same-build play only: the handshake refuses a different build, so Windows and Linux players in one session are not promised (floating-point results can differ across compilers).
-
-**Why it matters.** Either reverses cheaply now, not once the netcode is built.
-
-> **Recommendation:** Keep both; reverse either here if wrong.
-
-*Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
-
-### NR-1378 — Transport library for the netcode: ENet, not GameNetworkingSockets
-*decision · raised 2026-12-12 · from Sprint 79 open, BL-1877 (MP_NETCODE_CORE), 2026-12-12*
-
-BL-1877 left the transport to be picked and recorded. ENet is taken: one small C library, fetched by CMake like SDL3 and Lua, with reliable ordered channels, which is all host-ordered lockstep needs. GameNetworkingSockets brings protobuf and OpenSSL into the Windows build, and its advantages (encryption, Steam relay) only pay once public lobbies need NAT traversal - a later call (BL-1881, public lobbies).
-
-**Why it matters.** A transport swap later touches only the session layer if it stays behind one small interface, which the brief requires.
-
-> **Recommendation:** Keep ENet for private lobbies; revisit at BL-1881 (public lobbies).
-
-*Files: `CMakeLists.txt`, `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
-
-### NR-1407 — A resync reloads the host's CURRENT boundary, not the boundary of the diverged step
-*decision · raised 2026-12-13 · from Sprint 79, BL-1878 (MP_JOIN_AND_RESYNC), 2026-12-13*
-
-MULTIPLAYER_PRINCIPLES.md § Desync said the diverged client reloads the host's snapshot of that tick boundary. Built: the host serves its CURRENT boundary (at or after the diverged step, at most the input delay later) plus every set already closed past it, exactly the late-join path. Holding a snapshot per step to serve the diverged one would cost a full world serialisation every step. The outcome is the same world: the client stands where the host stands and replays the same sets. The desync folder therefore holds the host's boundary and the client's world as it stood when the resync arrived, which can be a few steps apart; report.txt names both steps and both hashes. The doc now says this.
-
-**Why it matters.** A diagnosis that wants both worlds at the SAME step would need the host to keep the diverged step's snapshot, or the client to keep its previous boundary - a per-step cost.
-
-> **Recommendation:** Keep it; revisit if desync diagnosis needs same-step pairs.
-
-*Files: `src/core/net_headless.cpp`, `src/core/net_session.cpp`, `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
-
-### NR-1408 — The private lobby is the paused game; Start is the first resume; each player is seated when admitted
-*decision · raised 2026-12-14 · from Sprint 80, BL-1879 (MP_PRIVATE_LOBBY), 2026-12-14*
-
-BL-1879 said the host's Start seats everyone on one stamped step and opens play paused. Built instead: Host Game builds a world as New Game does and hosts it as play opens; the session starts paused with the Lobby window over the world; each joiner is seated (drawn from the draw seed) the step the host admits them, exactly as a late joiner is; Start resumes the clock for everyone, and late join stays open. Two smaller calls: the snapshot an app sends is its SAVE (so the calendar, generation report and presentation caches arrive as a loaded save does), which a headless --join cannot read; and a press in a networked game returns applied when it is queued, since it lands two steps later on every instance (a refusal shows only as nothing happening).
-
-**Why it matters.** Seating at admission keeps one path for early and late joiners and needed no new stream entry. A lobby where everyone is seated at once would need a pre-play phase the session does not have.
-
-> **Recommendation:** Keep it; look at the Lobby in the live click and say if Start should do more than start the clock.
-
-*Files: `src/core/app_net.cpp`, `src/core/net_play.cpp`, `src/ui/startup_screens.cpp`*
-
-### NR-1409 — Rivals read the first seat's survey; should each read its own nation's?
-*question · raised 2026-12-14 · from Sprint 80, BL-1882 (per-seat views), 2026-12-14*
-
-BL-1882 gave every seat its own survey. The rival layer's tile_surveyed still reads the first seat's survey, as before, so a one-seat world plays byte-identically. A side effect: only the first seat's surveying now moves rival builds; a second human's surveying no longer does.
-
-**Why it matters.** Rivals reading the human's map was always an odd coupling. Fixing it (each rival reads its own nation's survey) changes one-seat play and moves the digests.
-
-> **Recommendation:** Have rivals read their own nation's survey, in its own item with a re-bless; until then the coupling is to the first seat only.
-
-*Files: `src/world/corp_ai.cpp`, `src/world/survey_system.cpp`*
-
-### NR-1410 — A dropped seat's identity on rejoin, and what a leave or a desync drop hands to the AI
-*question · raised 2026-12-14 · from Sprint 80, BL-1880 (dropped-seat AI), 2026-12-14*
-
-Three readings taken by BL-1880: (1) a joiner is offered a rival-held nation first, so a brand-new joiner can take a dropped human's nation; nothing proves the rejoiner is the same person. (2) A seat that sends BYE (leaves for good) or is dropped after repeated desync is NOT handed to the scored AI; that nation stays seated with nobody playing it. (3) While held, other rivals see the nation as any rival.
-
-**Why it matters.** The grant (AI_OPPONENT.md § 11) admits the AI only for a DISCONNECTED human. A leave is not a disconnect, so (2) follows the grant's letter but leaves an unplayed nation.
-
-> **Recommendation:** (1) give each seat a rejoin token in the snapshot so the held nation goes back only to its holder; (2) widen the grant to cover a leave and a desync drop, which is your call.
-
-*Files: `src/core/net_session.cpp`, `src/world/spawn_seat.cpp`*
 
 ---
 
@@ -2827,6 +2761,84 @@ Speed tiers I-V and pause become session commands so every client changes on the
 > **RESOLVED.** Ben: "all players can control time and send pauses." Written into MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep: any player may set speed, pause or resume; same-tick time commands apply in host order.
 
 *Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1377 — Three calls taken while writing the multiplayer design
+*decision · raised 2026-12-11 · from MULTIPLAYER_PRINCIPLES.md and STARTUP.md, 2026-12-11*
+
+The draw seed is rolled by the session at Begin and recorded in the save, so the world seed alone does not reveal the seat and a run stays reproducible. The session does not pause when a human drops; the rival layer holds the nation from the stamped tick. Same-build play only: the handshake refuses a different build, so Windows and Linux players in one session are not promised (floating-point results can differ across compilers).
+
+**Why it matters.** Either reverses cheaply now, not once the netcode is built.
+
+> **Recommendation:** Keep both; reverse either here if wrong.
+
+> **RESOLVED.** Ben, 2026-12-14: keep all three.
+
+*Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1378 — Transport library for the netcode: ENet, not GameNetworkingSockets
+*decision · raised 2026-12-12 · from Sprint 79 open, BL-1877 (MP_NETCODE_CORE), 2026-12-12*
+
+BL-1877 left the transport to be picked and recorded. ENet is taken: one small C library, fetched by CMake like SDL3 and Lua, with reliable ordered channels, which is all host-ordered lockstep needs. GameNetworkingSockets brings protobuf and OpenSSL into the Windows build, and its advantages (encryption, Steam relay) only pay once public lobbies need NAT traversal - a later call (BL-1881, public lobbies).
+
+**Why it matters.** A transport swap later touches only the session layer if it stays behind one small interface, which the brief requires.
+
+> **Recommendation:** Keep ENet for private lobbies; revisit at BL-1881 (public lobbies).
+
+> **RESOLVED.** Ben, 2026-12-14: keep ENet; revisit at BL-1881 (public lobbies).
+
+*Files: `CMakeLists.txt`, `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1407 — A resync reloads the host's CURRENT boundary, not the boundary of the diverged step
+*decision · raised 2026-12-13 · from Sprint 79, BL-1878 (MP_JOIN_AND_RESYNC), 2026-12-13*
+
+MULTIPLAYER_PRINCIPLES.md § Desync said the diverged client reloads the host's snapshot of that tick boundary. Built: the host serves its CURRENT boundary (at or after the diverged step, at most the input delay later) plus every set already closed past it, exactly the late-join path. Holding a snapshot per step to serve the diverged one would cost a full world serialisation every step. The outcome is the same world: the client stands where the host stands and replays the same sets. The desync folder therefore holds the host's boundary and the client's world as it stood when the resync arrived, which can be a few steps apart; report.txt names both steps and both hashes. The doc now says this.
+
+**Why it matters.** A diagnosis that wants both worlds at the SAME step would need the host to keep the diverged step's snapshot, or the client to keep its previous boundary - a per-step cost.
+
+> **Recommendation:** Keep it; revisit if desync diagnosis needs same-step pairs.
+
+> **RESOLVED.** Ben, 2026-12-14: keep the current-boundary resync.
+
+*Files: `src/core/net_headless.cpp`, `src/core/net_session.cpp`, `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1408 — The private lobby is the paused game; Start is the first resume; each player is seated when admitted
+*decision · raised 2026-12-14 · from Sprint 80, BL-1879 (MP_PRIVATE_LOBBY), 2026-12-14*
+
+BL-1879 said the host's Start seats everyone on one stamped step and opens play paused. Built instead: Host Game builds a world as New Game does and hosts it as play opens; the session starts paused with the Lobby window over the world; each joiner is seated (drawn from the draw seed) the step the host admits them, exactly as a late joiner is; Start resumes the clock for everyone, and late join stays open. Two smaller calls: the snapshot an app sends is its SAVE (so the calendar, generation report and presentation caches arrive as a loaded save does), which a headless --join cannot read; and a press in a networked game returns applied when it is queued, since it lands two steps later on every instance (a refusal shows only as nothing happening).
+
+**Why it matters.** Seating at admission keeps one path for early and late joiners and needed no new stream entry. A lobby where everyone is seated at once would need a pre-play phase the session does not have.
+
+> **Recommendation:** Keep it; look at the Lobby in the live click and say if Start should do more than start the clock.
+
+> **RESOLVED.** Ben, 2026-12-14: keep the lobby as the paused game, seated on admission, Start resumes.
+
+*Files: `src/core/app_net.cpp`, `src/core/net_play.cpp`, `src/ui/startup_screens.cpp`*
+
+### NR-1409 — Rivals read the first seat's survey; should each read its own nation's?
+*question · raised 2026-12-14 · from Sprint 80, BL-1882 (per-seat views), 2026-12-14*
+
+BL-1882 gave every seat its own survey. The rival layer's tile_surveyed still reads the first seat's survey, as before, so a one-seat world plays byte-identically. A side effect: only the first seat's surveying now moves rival builds; a second human's surveying no longer does.
+
+**Why it matters.** Rivals reading the human's map was always an odd coupling. Fixing it (each rival reads its own nation's survey) changes one-seat play and moves the digests.
+
+> **Recommendation:** Have rivals read their own nation's survey, in its own item with a re-bless; until then the coupling is to the first seat only.
+
+> **RESOLVED.** Ben, 2026-12-14: fix now on this branch. Each rival reads its own nation's survey; one-seat play moves, so the digests are re-pinned with it.
+
+*Files: `src/world/corp_ai.cpp`, `src/world/survey_system.cpp`*
+
+### NR-1410 — A dropped seat's identity on rejoin, and what a leave or a desync drop hands to the AI
+*question · raised 2026-12-14 · from Sprint 80, BL-1880 (dropped-seat AI), 2026-12-14*
+
+Three readings taken by BL-1880: (1) a joiner is offered a rival-held nation first, so a brand-new joiner can take a dropped human's nation; nothing proves the rejoiner is the same person. (2) A seat that sends BYE (leaves for good) or is dropped after repeated desync is NOT handed to the scored AI; that nation stays seated with nobody playing it. (3) While held, other rivals see the nation as any rival.
+
+**Why it matters.** The grant (AI_OPPONENT.md § 11) admits the AI only for a DISCONNECTED human. A leave is not a disconnect, so (2) follows the grant's letter but leaves an unplayed nation.
+
+> **Recommendation:** (1) give each seat a rejoin token in the snapshot so the held nation goes back only to its holder; (2) widen the grant to cover a leave and a desync drop, which is your call.
+
+> **RESOLVED.** Ben, 2026-12-14: (1) a rejoin token per seat, so a held nation goes back only to its holder; (2) widen the grant: a leave and a desync drop hand the nation to the rival layer. Written into AI_OPPONENT.md § 11 and MULTIPLAYER_PRINCIPLES.md § A dropped seat.
+
+*Files: `src/core/net_session.cpp`, `src/world/spawn_seat.cpp`*
 
 ### NR-1411 — Re-pin player_seed_sweep D_land / D_settle / D_seat for the multiplayer save bumps
 *question · raised 2026-12-14 · from Sprint 80, BL-1882 + BL-1880, 2026-12-14*
