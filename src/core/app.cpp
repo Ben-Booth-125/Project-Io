@@ -720,15 +720,7 @@ int app::run(autostart_mode autostart)
         // THE BUILD QUEUE (Ben, 2026-11-25): a site that completed today frees its tile,
         // and the tile's next order starts now - the press the player already gave, made
         // the day it can be. The economy step starts any order this frame did not.
-        if (!m_world.build_queue.empty())
-            if (const queued_start_report qr = start_queued_builds(m_world, m_registry);
-                qr.started > 0 || qr.dropped > 0)
-            {
-                m_ground.touch();
-                if (qr.dropped > 0)
-                    m_ui.construction.last_message =
-                        "A queued building could no longer be built there; its cost was returned.";
-            }
+        start_queue_now();
 
         // Continuous sim time for the intra-body vision beam (BL-152/154). The actual
         // vision refresh (update_body_vision) runs in render(), so both the live loop
@@ -1989,6 +1981,20 @@ std::vector<app::seat_major> app::seat_majors() const
         out.push_back({nation, nation, static_cast<int>(i)});
     }
     return out;
+}
+
+void app::start_queue_now()
+{
+    if (m_world.build_queue.empty())
+        return;
+    if (const queued_start_report qr = start_queued_builds(m_world, m_registry);
+        qr.started > 0 || qr.dropped > 0)
+    {
+        m_ground.touch();
+        if (qr.dropped > 0)
+            m_ui.construction.last_message =
+                "A queued building could no longer be built there; its cost was returned.";
+    }
 }
 
 corp_command_result app::player_command(const corp_command& in, entity_id* out_building)
@@ -3968,6 +3974,29 @@ void app::render()
         }
     }
 
+    // The method grid's / card's Switch (BL-1879 review 2: deferred from the draw,
+    // and a session command in a networked game, so every instance retools alike).
+    {
+        entity_id     sw_building = null_entity;
+        std::uint16_t sw_recipe   = no_recipe;
+        if (ui::take_method_switch(sw_building, sw_recipe))
+        {
+            if (m_net)
+            {
+                corp_command cmd;
+                cmd.tick    = static_cast<int>(m_sim_loop.day_tick());
+                cmd.corp    = viewing_seat(m_world);
+                cmd.verb    = corp_verb::set_recipe;
+                cmd.subject = sw_building;
+                cmd.recipe  = sw_recipe;
+                (void)player_command(cmd);
+                m_ui.construction.last_message = "Switch ordered.";
+            }
+            else
+                (void)ui::method_grid_press(m_world, m_registry, sw_building, sw_recipe);
+        }
+    }
+
     // A Construction ledger queue row's cancel (Ben, 2026-11-25).
     if (m_net && m_ui.construction.pending_cancel_queued >= 0)
     {
@@ -4512,6 +4541,7 @@ void app::render()
         {
             // BL-1879: the whole loop is one press, so the group the first unit makes
             // is the one the rest join on every instance.
+            const std::size_t asked = units.size();
             if (units.size() > net::k_max_press_units)
                 units.resize(net::k_max_press_units);
             net::net_press p;
@@ -4521,6 +4551,9 @@ void app::render()
             p.units      = units;
             m_net->submit_press(p);
             m_ui.construction.last_message = op.kind == 2 ? "Merge ordered." : "Army group ordered.";
+            if (asked > units.size()) // review 2: say so, never drop them silently
+                m_ui.construction.last_message += " Only the first " + std::to_string(units.size()) + " of "
+                                                + std::to_string(asked) + " units: select the rest again.";
         }
         else
         {

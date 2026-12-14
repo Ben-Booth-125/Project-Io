@@ -1543,6 +1543,10 @@ private:
     /// In game, before the clock ticks: apply each set the session releases while
     /// the clock stands at a boundary.
     void net_boundary();
+    /// The build queue's starts (Ben, 2026-11-25), run each frame after the day
+    /// passes and, in a networked game, inside every step that moves no time
+    /// (BL-1879 review 2), so a step's hash never depends on frame timing.
+    void start_queue_now();
     /// After the frame's day passes and economy step: a running step ends at its day boundary.
     void net_after_econ_step();
     /// After the frame's UI: a speed press becomes a time command.

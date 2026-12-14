@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <random>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -220,6 +221,11 @@ std::unique_ptr<net_play> net_play::host(std::uint16_t port, const std::string& 
     cfg.id          = local_identity();
     cfg.host_nation = host_nation;
     cfg.seat_pool   = std::move(seat_pool);
+    {
+        // NR-1410: the rejoin tokens' seed, from the OS. Host-side only, never world state.
+        std::random_device rd;
+        cfg.token_seed = (static_cast<std::uint64_t>(rd()) << 32) ^ rd();
+    }
     std::unique_ptr<net_play> p(new net_play());
     p->m_role        = role::host;
     p->m_t           = std::move(t);
@@ -242,11 +248,74 @@ std::unique_ptr<net_play> net_play::join(const std::string& host_name, std::uint
     std::unique_ptr<net_play> p(new net_play());
     p->m_role = role::client;
     p->m_t    = std::move(t);
-    p->m_cs   = std::make_unique<client_session>(local_identity());
+    p->m_join_key = host_name + ":" + std::to_string(port);
+    const auto known = rejoin_tokens().find(p->m_join_key);
+    p->m_cs   = std::make_unique<client_session>(local_identity(),
+                                                 known == rejoin_tokens().end() ? 0 : known->second);
     p->m_port = port;
+    p->m_heard = clock_t::now();
     p->m_t->send(1, p->m_cs->hello());
     p->m_t->flush();
     return p;
+}
+
+std::map<std::string, std::uint64_t>& net_play::rejoin_tokens()
+{
+    // NR-1410: the tokens this process was given, by host:port, so a player who
+    // drops and presses Join again takes their own nation back. Held in memory:
+    // a restarted game is a new player to the host.
+    static std::map<std::string, std::uint64_t> tokens;
+    return tokens;
+}
+
+void net_play::remember_token()
+{
+    if (m_role == role::client && m_cs && m_cs->token() != 0 && !m_join_key.empty())
+        rejoin_tokens()[m_join_key] = m_cs->token();
+}
+
+void net_play::drop_silent_seats()
+{
+    // BL-1896 (MULTIPLAYER_PRINCIPLES.md § A dropped seat): a seat the session is
+    // waiting on that has acked nothing for k_drop_silence_ms is dropped, and its
+    // nation goes to the rival layer at the next set, as a lost connection's does.
+    // A client loading a snapshot it was just sent is exempt for the grace span.
+    const auto now = clock_t::now();
+    const std::int64_t need = static_cast<std::int64_t>(m_step) - m_delay;
+    std::vector<conn_id> silent;
+    for (const auto& [c, s] : m_hs->seats())
+    {
+        if (!s.welcomed || s.left)
+            continue;
+        progress& pr = m_progress[c];
+        if (pr.acked != s.acked)
+        {
+            pr.acked = s.acked;
+            pr.since = now;
+            continue;
+        }
+        if (s.acked >= need)
+        {
+            pr.since = now; // not holding anyone up
+            continue;
+        }
+        if (const auto sn = m_snap_sent.find(c);
+            sn != m_snap_sent.end() && now - sn->second < std::chrono::milliseconds(k_snapshot_grace_ms))
+            continue;
+        if (now - pr.since > std::chrono::milliseconds(k_drop_silence_ms))
+            silent.push_back(c);
+    }
+    for (const conn_id c : silent)
+    {
+        m_hs->on_disconnect(c);
+        m_t->disconnect(c);
+        m_progress.erase(c);
+        m_snap_sent.erase(c);
+        m_ev.notes.push_back("a player stopped answering and was dropped; the AI holds their nation");
+    }
+    // Rows for connections gone for good.
+    for (auto it = m_progress.begin(); it != m_progress.end();)
+        it = m_hs->seats().count(it->first) ? std::next(it) : m_progress.erase(it);
 }
 
 void net_play::fail(const std::string& why)

@@ -1129,6 +1129,26 @@ recipe_switch_result method_grid_press(world& w, const recipe_registry& reg, ent
     return r;
 }
 
+static entity_id     s_pending_switch_building = null_entity;
+static std::uint16_t s_pending_switch_recipe   = no_recipe;
+
+void queue_method_switch(entity_id id, std::uint16_t recipe)
+{
+    s_pending_switch_building = id;
+    s_pending_switch_recipe   = recipe;
+}
+
+bool take_method_switch(entity_id& id, std::uint16_t& recipe)
+{
+    if (s_pending_switch_building == null_entity)
+        return false;
+    id     = s_pending_switch_building;
+    recipe = s_pending_switch_recipe;
+    s_pending_switch_building = null_entity;
+    s_pending_switch_recipe   = no_recipe;
+    return true;
+}
+
 // Which building's grid DREW its status line on the last frame it drew (null when
 // it drew none) — the surface reporting what it drew, for the air_gate check.
 static entity_id s_status_drawn_for = null_entity;
@@ -1386,7 +1406,7 @@ void draw_production_method_section(world& w, const recipe_registry& reg,
             if (tile_icon_button("##switch", {glyph_w, row_h}, !on_cooldown,
                                  tip, glyph_swap, switch_glyph_col))
             {
-                method_grid_press(w, reg, id, row_id);
+                queue_method_switch(id, row_id); // BL-1879: applied by app::render
             }
         }
 
@@ -4091,7 +4111,7 @@ void draw_card_method_steps(world& w, const recipe_registry& reg, ui_state& ui, 
         {
             ImGui::PushID(static_cast<int>(st.to));
             if (ImGui::Selectable(st.offer.label.c_str(), false))
-                method_grid_press(w, reg, bid, st.to);
+                queue_method_switch(bid, st.to); // BL-1879: applied by app::render
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("%s", st.offer.kind == method_step::upgrade
                     ? "The deeper method: paid in place, kept on this tile and stack, and it does not go back."

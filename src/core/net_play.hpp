@@ -42,6 +42,19 @@ inline constexpr std::uint16_t k_default_port   = 47877;
 /// A step in the app is one TURN of this much wall time, paused or running: a
 /// press lands input-delay turns later (about 100 ms), at any game speed.
 inline constexpr std::uint32_t k_turn_ms        = 50;
+/// BL-1896: a welcomed client the session is waiting on that has acked nothing
+/// for this long is dropped (its nation goes to the rival layer), so the rest play
+/// on in seconds instead of the transport's two to ten minutes.
+inline constexpr std::uint32_t k_drop_silence_ms   = 10000;
+/// BL-1896: a client just sent a snapshot is loading it and acks nothing until it
+/// has; it is not dropped for silence until this long after the snapshot went.
+inline constexpr std::uint32_t k_snapshot_grace_ms = 120000;
+/// BL-1896: a client that has heard nothing from the host for this long ends. Twice
+/// the host's own drop span, since the host sends nothing while it waits on another.
+inline constexpr std::uint32_t k_host_silence_ms   = 2 * k_drop_silence_ms + 5000;
+/// BL-1896: a pump this long after the last one is a hitch on this machine, not
+/// silence from the others; every silence clock restarts.
+inline constexpr std::uint32_t k_hitch_ms          = 2000;
 
 /// A private lobby's join code: an IPv4 address and port as ten characters of
 /// Crockford base32 (no I, L, O, U), so it can be read aloud. Empty when
@@ -147,6 +160,19 @@ private:
     /// mid-turn named one step and the snapshot, served at the boundary, the next).
     std::vector<std::pair<conn_id, bytes>> m_held_hellos;
     void host_receive(conn_id c, const bytes& data);
+
+    // BL-1896: wall-clock silence, the app's own (never world state).
+    using clock_t = std::chrono::steady_clock;
+    struct progress { std::int64_t acked = -2; clock_t::time_point since{}; };
+    std::map<conn_id, progress>             m_progress;  ///< host: each seat's last ack and when it moved
+    std::map<conn_id, clock_t::time_point>  m_snap_sent; ///< host: when each seat was last sent a snapshot
+    clock_t::time_point                     m_last_pump{};
+    clock_t::time_point                     m_heard{};    ///< client: the host's last message
+    void drop_silent_seats();
+    /// NR-1410: the client's key into the process's rejoin tokens ("host:port").
+    std::string m_join_key;
+    void remember_token();
+    static std::map<std::string, std::uint64_t>& rejoin_tokens();
 };
 
 // --- the pump, inline: it calls back into the app ------------------------------
@@ -167,6 +193,18 @@ net_play::events net_play::pump(bool at_boundary, SaveFn&& save_now, FillFn&& fi
         held.swap(m_held_hellos);
         for (const auto& [c, data] : held)
             host_receive(c, data);
+    }
+    {
+        // BL-1896: a long gap since the last pump is this machine's hitch; restart
+        // every silence clock rather than read it as the others going quiet.
+        const auto now = clock_t::now();
+        if (m_last_pump != clock_t::time_point{} && now - m_last_pump > std::chrono::milliseconds(k_hitch_ms))
+        {
+            for (auto& [c, pr] : m_progress)
+                pr.since = now;
+            m_heard = now;
+        }
+        m_last_pump = now;
     }
     transport_event ev;
     while (m_t->poll(ev, 0))
@@ -202,6 +240,8 @@ net_play::events net_play::pump(bool at_boundary, SaveFn&& save_now, FillFn&& fi
                 fail("the host closed the session");
                 break;
             }
+            if (ev.what == transport_event::kind::received)
+                m_heard = clock_t::now();
             if (ev.what == transport_event::kind::received && !m_cs->on_message(ev.data.data(), ev.data.size()))
             {
                 if (m_cs->state() == client_session::phase::refused)
@@ -216,9 +256,13 @@ net_play::events net_play::pump(bool at_boundary, SaveFn&& save_now, FillFn&& fi
     {
         for (const conn_id c : m_hs->take_dropped())
         {
-            m_ev.notes.push_back("a player kept diverging and was dropped");
+            // NR-1410: the rival layer takes the nation now, not when the
+            // transport's disconnect completes.
+            m_hs->on_disconnect(c);
+            m_ev.notes.push_back("a player kept diverging and was dropped; the AI holds their nation");
             m_t->disconnect(c);
         }
+        drop_silent_seats();
         if (at_boundary)
             for (const conn_id c : m_hs->snapshot_requests())
             {
@@ -238,6 +282,7 @@ net_play::events net_play::pump(bool at_boundary, SaveFn&& save_now, FillFn&& fi
                 }
                 for (const bytes& m : framed)
                     m_t->send(c, m);
+                m_snap_sent[c] = clock_t::now(); // BL-1896: its load is not silence
                 for (auto it = m_sent.lower_bound(h.first_step); it != m_sent.end(); ++it)
                     m_t->send(c, it->second);
                 m_ev.notes.push_back(h.reason == snap_reason::resync ? "a player diverged and was resynced"
@@ -245,8 +290,25 @@ net_play::events net_play::pump(bool at_boundary, SaveFn&& save_now, FillFn&& fi
             }
         m_t->flush();
     }
-    else if (m_cs->snapshot_ready())
-        m_ev.snapshot_arrived = true;
+    else
+    {
+        remember_token();
+        if (m_cs->snapshot_ready())
+            m_ev.snapshot_arrived = true;
+        // BL-1896: a host that has sent nothing for this long is gone. Only while
+        // this client is the one waiting: before the WELCOME the host may still be
+        // generating its world; while a snapshot is arriving or loading, or sets
+        // sit here unapplied (the ground still painting), the host is waiting on
+        // US and rightly sends nothing new.
+        const bool waiting_on_host = m_cs->state() == client_session::phase::playing
+                                  && !m_cs->snapshot_pending() && m_cs->buffered() == 0
+                                  && m_step >= m_cs->first_step();
+        if (!waiting_on_host)
+            m_heard = clock_t::now();
+        if (!m_lost && waiting_on_host
+            && clock_t::now() - m_heard > std::chrono::milliseconds(k_host_silence_ms))
+            fail("the host stopped answering");
+    }
     events out = std::move(m_ev);
     m_ev = {};
     out.lost = m_lost;

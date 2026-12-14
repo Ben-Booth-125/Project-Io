@@ -116,12 +116,17 @@ using conn_id = std::uint32_t; // net_transport.hpp's handle, repeated so this h
 using bytes   = std::vector<std::uint8_t>;
 
 inline constexpr std::uint32_t k_magic            = 0x504D4F49u; // "IOMP" little-endian
-inline constexpr std::uint16_t k_protocol_version = 3;       ///< 2: the snapshot join (BL-1878); 3: unseat / reseat (BL-1880), the clock and press entries (BL-1879)
+inline constexpr std::uint16_t k_protocol_version = 4;       ///< 2: the snapshot join (BL-1878); 3: unseat / reseat (BL-1880), the clock and press entries (BL-1879); 4: the rejoin token in HELLO and WELCOME (NR-1410)
 inline constexpr std::uint16_t k_default_input_delay = 2;    ///< steps between submission and application
 inline constexpr std::uint16_t k_max_input_delay  = 64;
 inline constexpr std::size_t   k_max_set_entries  = 512;     ///< per step; more is refused, never truncated
 inline constexpr std::uint64_t k_max_clock_until  = 1ull << 48; ///< a clock entry's sim tick, at most
 inline constexpr std::size_t   k_max_sender_entries = 64;    ///< per step, per sender (commands + time), within the 512
+/// BL-1879 review 2: per step, per sender, the bytes its entries take in the set.
+/// A space press can carry about 1.1 KB, so the count cap alone let one client put
+/// about 72 KB into every 50 ms set, fanned out to every peer. Eight KiB holds a
+/// few full space presses or 64 commands; more is refused (set_full), never truncated.
+inline constexpr std::size_t   k_max_sender_bytes = 8u * 1024u;
 inline constexpr std::size_t   k_max_connections  = 64;      ///< rows the session table holds at once
 inline constexpr std::size_t   k_command_record_bytes = 81;
 inline constexpr std::size_t   k_snap_piece_bytes = 256u * 1024u;  ///< one SNAP_PIECE's payload (under the transport's 1 MiB)
@@ -310,8 +315,9 @@ std::size_t count_entries(const tick_set& s, set_entry::kind k);
 // --- codec: pure, total, and refusing ------------------------------------------
 // Every decoder leaves its output untouched unless it returns true.
 
-bytes encode_hello(const build_identity& id);
-bytes encode_welcome(entity_id nation, std::uint16_t input_delay, std::uint32_t first_step);
+bytes encode_hello(const build_identity& id, std::uint64_t token = 0);
+bytes encode_welcome(entity_id nation, std::uint16_t input_delay, std::uint32_t first_step,
+                     std::uint64_t token = 1);
 bytes encode_refuse(refusal r);
 bytes encode_command(const corp_command& c);
 bytes encode_time(const time_command& t);
@@ -332,6 +338,9 @@ struct hello_msg
     std::uint32_t  magic    = 0;
     std::uint16_t  protocol = 0;
     build_identity id{};
+    /// NR-1410: the rejoin token a WELCOME gave this human for a seat, or 0. A
+    /// held nation is offered only to the HELLO that carries its token.
+    std::uint64_t  token    = 0;
 };
 struct welcome_msg
 {
@@ -339,6 +348,7 @@ struct welcome_msg
     entity_id     nation      = null_entity;
     std::uint16_t input_delay = 0;
     std::uint32_t first_step  = 0;
+    std::uint64_t token       = 0; ///< NR-1410: this seat's rejoin token, never 0
 };
 
 bool decode_hello(const std::uint8_t* p, std::size_t n, hello_msg& out);
@@ -368,6 +378,9 @@ struct host_config
     std::uint16_t          input_delay = k_default_input_delay;
     entity_id              host_nation = null_entity;
     std::vector<entity_id> seat_pool;  ///< nations a joining connection may be given, in order
+    /// NR-1410: seeds the rejoin tokens. The app draws it from the OS; a harness
+    /// fixes it. Tokens are the host's, never world state.
+    std::uint64_t          token_seed = 0;
 };
 
 struct outgoing
@@ -496,7 +509,19 @@ private:
     std::vector<set_entry>    m_owed_front;   ///< BL-1880: reseats, closed ahead of m_pending
     std::vector<set_entry>    m_owed_back;    ///< BL-1880: unseats, closed after m_pending
     std::set<entity_id>       m_rival_held;   ///< BL-1880: see rival_held()
+    std::map<entity_id, std::uint64_t> m_tokens; ///< NR-1410: each seated nation's rejoin token
+    std::uint64_t             m_token_state = 0;
+    std::uint64_t             next_token();
+public:
+    /// NR-1410: a nation's rejoin token, or 0 (verification and the roster only).
+    std::uint64_t token_of(entity_id n) const
+    {
+        const auto it = m_tokens.find(n);
+        return it == m_tokens.end() ? 0 : it->second;
+    }
+private:
     std::map<entity_id, int>  m_pending_by; ///< this step's entries per sender
+    std::map<entity_id, std::size_t> m_pending_bytes_by; ///< this step's entry bytes per sender
     std::uint32_t             m_next_close = 0;
     std::int64_t              m_last_applied = -1;
     std::map<std::uint32_t, std::uint64_t> m_hashes; ///< the host's own, the last k_hash_window steps
@@ -510,7 +535,7 @@ private:
 class client_session
 {
 public:
-    explicit client_session(build_identity id) : m_id(id) {}
+    explicit client_session(build_identity id, std::uint64_t token = 0) : m_id(id), m_token(token) {}
 
     /// awaiting_welcome -> (WELCOME) awaiting_snapshot -> (the last SNAP_PIECE)
     /// playing. A resync's SNAP_BEGIN may arrive while playing: the client then
@@ -518,7 +543,9 @@ public:
     /// of the new snapshot has arrived.
     enum class phase : std::uint8_t { awaiting_welcome, awaiting_snapshot, playing, refused, failed };
 
-    bytes hello() const { return encode_hello(m_id); }
+    bytes hello() const { return encode_hello(m_id, m_token); }
+    /// NR-1410: the rejoin token this seat holds (the HELLO's until a WELCOME gives one).
+    std::uint64_t token() const { return m_token; }
 
     /// Feed one message from the host. A malformed or out-of-order message is
     /// refused whole and changes nothing but the malformed counter; the caller,
@@ -550,6 +577,7 @@ public:
 
 private:
     build_identity                    m_id;
+    std::uint64_t                     m_token  = 0;
     phase                             m_phase  = phase::awaiting_welcome;
     std::uint16_t                     m_epoch  = 0;
     bool                              m_receiving = false; ///< a snapshot's pieces are still arriving

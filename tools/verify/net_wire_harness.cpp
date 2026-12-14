@@ -132,7 +132,7 @@ int main()
     // ===== 1. the handshake =====
     std::printf("-- handshake\n");
     const bytes good_hello = encode_hello(cfg.id);
-    check(good_hello.size() == 23, "HELLO is 23 bytes (protocol 2: no world identity; the world arrives as the snapshot)");
+    check(good_hello.size() == 31, "HELLO is 31 bytes (protocol 4: no world identity, the rejoin token last)");
     struct hrow { const char* name; bytes msg; refusal want; };
     std::vector<hrow> hrows;
     {
@@ -425,6 +425,7 @@ int main()
         { net_press p = pb; p.target = 0xFF;                   prows.push_back({"a build for no resource", p}); }
         { net_press p; p.what = net_press::op::demolish;       prows.push_back({"a demolition of nothing", p}); }
         { net_press p = pg; p.group_kind = 0;                  prows.push_back({"an army-group press of kind 0", p}); }
+        { net_press p = pg; p.group_kind = 4; p.subject = null_entity; prows.push_back({"an army-group press of kind 4 with no target", p}); }
         { net_press p = pg; p.subject = null_entity;           prows.push_back({"a merge into no group", p}); }
         { net_press p = pg; p.group_kind = 1;                  prows.push_back({"a form press naming a target", p}); }
         { net_press p = pg; p.units = {12, 11};                prows.push_back({"units out of order", p}); }
@@ -442,6 +443,18 @@ int main()
             b[1 + 4 + 2 + 1 + 4] = 7; // the op byte, past army_group
             tick_set t;
             check(!decode_tick_set(b.data(), b.size(), t), "a press of an unknown op (7) is refused");
+        }
+        {
+            // Review 2: the op byte alone, nothing after it - refused by the op range
+            // check itself, not by trailing bytes a deleted check would leave behind.
+            net_press m;
+            m.what = net_press::op::mothball;
+            m.subject = 5;
+            bytes b = press_set(m);
+            b.resize(b.size() - 4); // drop the subject: the record is the op byte alone
+            b[1 + 4 + 2 + 1 + 4] = 7;
+            tick_set t;
+            check(!decode_tick_set(b.data(), b.size(), t), "a press of op 7 with no fields after it is refused");
         }
         // BL-1879: the host's clock entry - kind + nation + a 64-bit sim tick.
         tick_set only_clock;
@@ -516,6 +529,61 @@ int main()
         (void)apply_tick_set(w, reg, only_clock, ct);
         check(ct.clock_stamped && ct.clock_until == 4321 && w.state_hash(0) == h0,
               "a clock entry stamps the session clock and touches no world state (BL-1879)");
+    }
+    {
+        // BL-1879 review 2: a press through the host's own intake. The nation is the
+        // connection's seat, never the wire's; the host's own press is the host's.
+        // Its own host, so the main one's steps stay where later rows expect them.
+        host_session hp(cfg);
+        hp.on_connect(100);
+        hp.on_connect(101);
+        const bytes hh = encode_hello(cfg.id);
+        welcome_msg wa, wb;
+        const auto oa = hp.on_message(100, hh.data(), hh.size());
+        const auto ob = hp.on_message(101, hh.data(), hh.size());
+        check(oa.size() == 1 && decode_welcome(oa[0].data.data(), oa[0].data.size(), wa)
+                  && ob.size() == 1 && decode_welcome(ob[0].data.data(), ob[0].data.size(), wb) && wa.nation != wb.nation,
+              "control: a fresh host seats connections 100 and 101");
+        (void)hp.close_step(hp.next_step_to_close()); // the seat entries
+        host_session& hs2 = hp;
+        net_press mp;
+        mp.what = net_press::op::mothball;
+        mp.subject = 9;
+        const bytes wire = encode_press(mp);
+        (void)hs2.on_message(100, wire.data(), wire.size());
+        check(hs2.submit_local_press(mp), "control: the host's own press is queued");
+        const bytes ps = hs2.close_step(hs2.next_step_to_close());
+        tick_set pt;
+        check(decode_tick_set(ps.data(), ps.size(), pt) && pt.entries.size() == 2
+                  && pt.entries[0].what == set_entry::kind::press && pt.entries[0].from == wa.nation
+                  && pt.entries[1].what == set_entry::kind::press && pt.entries[1].from == cfg.host_nation
+                  && pt.entries[0].press.subject == 9,
+              "a press from connection 100 is stamped as its seat's nation, the host's own as the host's");
+        // The byte budget: full space presses from one sender fill k_max_sender_bytes
+        // long before the 64-entry count cap.
+        net_press big;
+        big.what = net_press::op::space;
+        big.space.verb = 2;
+        big.space.name.assign(k_max_press_name_bytes, 'n');
+        big.space.layout.kinds.assign(k_max_press_layout_bytes, 1);
+        const bytes bw = encode_press(big);
+        int queued_big = 0;
+        for (int i = 0; i < 20; ++i)
+        {
+            const std::size_t before = hs2.pending();
+            (void)hs2.on_message(100, bw.data(), bw.size());
+            if (hs2.pending() != before) ++queued_big;
+        }
+        const std::size_t per = bw.size() + 16;
+        check(queued_big == static_cast<int>(k_max_sender_bytes / per) && queued_big < 20,
+              "20 full space presses from one sender: " + std::to_string(queued_big)
+                  + " queued (" + std::to_string(per) + " B each, " + std::to_string(k_max_sender_bytes)
+                  + " B a step), the rest refused");
+        const bytes small = encode_press(mp);
+        const std::size_t before_c = hs2.pending();
+        (void)hs2.on_message(101, small.data(), small.size());
+        check(hs2.pending() == before_c + 1, "another sender's press still queues on the same step");
+        (void)hs2.close_step(hs2.next_step_to_close());
     }
 
     // ===== 5. the client side: the host's stream is untrusted too =====
@@ -951,25 +1019,41 @@ int main()
         tick_set t2;
         check(decode_tick_set(s2.data(), s2.size(), t2) && t2.entries.empty(), "the unseat is stamped once");
 
-        // C leaves for good (BYE): not this grant, nothing stamped.
+        // C leaves for good (BYE): widened (NR-1410), the rival layer holds C too.
         const bytes bye = encode_bye();
         (void)h.on_message(1, bye.data(), bye.size());
         h.on_disconnect(1);
-        check(h.rival_held().count(C) == 0 && h.owed() == 0, "a BYE then disconnect stamps no unseat");
+        check(h.rival_held().count(C) == 1 && h.owed() == 1, "a BYE then disconnect hands C to the rival layer (NR-1410)");
+        (void)h.close_step(h.next_step_to_close()); // C's unseat closes
 
-        // A rejoin: offered the held B before the free C (C is first in the pool).
+        // NR-1410: a HELLO with no token, or another seat's, is offered no held nation.
+        h.on_connect(6);
+        const auto o6 = h.on_message(6, hello.data(), hello.size());
+        refusal r6 = refusal::none;
+        check(o6.size() == 1 && decode_refuse(o6[0].data.data(), o6[0].data.size(), r6) && r6 == refusal::session_full
+                  && h.rival_held().size() == 2,
+              "a HELLO with no token is offered neither held nation (the pool is spent): refused");
+        h.on_connect(7);
+        const bytes wrong = encode_hello(dc.id, w1.token ^ 0x5Au);
+        const auto o7 = h.on_message(7, wrong.data(), wrong.size());
+        check(o7.size() == 1 && decode_refuse(o7[0].data.data(), o7[0].data.size(), r6) && h.rival_held().size() == 2,
+              "a HELLO with a wrong token is refused too");
+        check(w1.token != 0 && w3.token != 0 && w1.token != w3.token, "each seat was given its own nonzero token");
+        const bytes hello_b = encode_hello(dc.id, w3.token);
+
+        // A rejoin with B's token: B, not C.
         h.on_connect(2);
         welcome_msg w2;
-        auto o2 = h.on_message(2, hello.data(), hello.size());
+        auto o2 = h.on_message(2, hello_b.data(), hello_b.size());
         check(o2.size() == 1 && decode_welcome(o2[0].data.data(), o2[0].data.size(), w2) && w2.nation == B
-                  && h.rival_held().empty() && h.owed() == 1 && h.pending() == 0,
-              "a HELLO is offered the held nation first: B, a reseat owed and no seat entry queued");
+                  && w2.token == w3.token && h.rival_held().count(B) == 0 && h.owed() == 1 && h.pending() == 0,
+              "a HELLO carrying B's token takes B back with the same token: a reseat owed, no seat entry queued");
         const std::vector<conn_id> req = h.snapshot_requests();
         check(req.size() == 1 && req[0] == 2, "the rejoin is owed the snapshot, as a late joiner is");
         corp_command am = good;
         am.corp = am.as_nation = A;
         check(h.submit_local(am), "control: the host queues a command in the same step");
-        const bytes s3 = h.close_step(3);
+        const bytes s3 = h.close_step(h.next_step_to_close());
         tick_set t3;
         check(decode_tick_set(s3.data(), s3.size(), t3) && t3.entries.size() == 2
                   && t3.entries[0].what == set_entry::kind::reseat && t3.entries[0].from == B
@@ -982,21 +1066,35 @@ int main()
         check(h.owed() == 1 && h.rival_held().count(B) == 1, "B drops again: an unseat owed");
         h.on_connect(4);
         welcome_msg w4;
-        auto o4 = h.on_message(4, hello.data(), hello.size());
+        auto o4 = h.on_message(4, hello_b.data(), hello_b.size());
         check(o4.size() == 1 && decode_welcome(o4[0].data.data(), o4[0].data.size(), w4) && w4.nation == B
-                  && h.owed() == 0 && h.rival_held().empty() && h.pending() == 0,
+                  && h.owed() == 0 && h.rival_held().count(B) == 0 && h.pending() == 0,
               "a rejoin before the unseat closed cancels it: nothing owed, nothing queued");
         tick_set t4;
-        const bytes s4 = h.close_step(4);
+        const bytes s4 = h.close_step(h.next_step_to_close());
         check(decode_tick_set(s4.data(), s4.size(), t4) && t4.entries.empty(),
               "the cancelled pair never reaches the stream");
         h.on_disconnect(4);
-        (void)h.close_step(5); // the unseat closes
+        (void)h.close_step(h.next_step_to_close()); // the unseat closes
         h.on_connect(5);
-        (void)h.on_message(5, hello.data(), hello.size()); // a reseat owed
+        (void)h.on_message(5, hello_b.data(), hello_b.size()); // a reseat owed
         h.on_disconnect(5);                                // dropped before it closed
         check(h.owed() == 0 && h.rival_held().count(B) == 1,
               "a drop before a queued reseat closed cancels the reseat: still held, nothing owed");
+        // NR-1410: B's human comes back on a new connection while the old one still
+        // looks live (a ghost the host has not seen go). The ghost is dropped first.
+        h.on_connect(10);
+        (void)h.on_message(10, hello_b.data(), hello_b.size());
+        h.on_connect(11);
+        const auto o11 = h.on_message(11, hello_b.data(), hello_b.size());
+        welcome_msg w11;
+        refusal r10 = refusal::none;
+        const bool ghost_refused = o11.size() == 2 && o11[0].conn == 10 && o11[0].then_disconnect
+                                && decode_refuse(o11[0].data.data(), o11[0].data.size(), r10);
+        const bool b_back = o11.size() == 2 && o11[1].conn == 11
+                       && decode_welcome(o11[1].data.data(), o11[1].data.size(), w11) && w11.nation == B;
+        check(ghost_refused && b_back && h.seats().count(10) == 0 && h.owed() == 1 && h.rival_held().count(B) == 0,
+              "a HELLO with B's token while B's old connection lives drops the ghost and takes B back");
 
         // A refused connection disconnecting stamps nothing.
         host_session hr(dc);
@@ -1071,6 +1169,27 @@ int main()
         dm.subject = bb;
         check(!apply_net_press(wd, reg, dA, dm) && wd.buildings.count(bb) == 1 && wd.state_hash(0) == hd3,
               "a demolition press from another nation touches nothing");
+        {
+            // Review 2: a cancel of a queued order applies only to the sender's own.
+            world::queued_build q;
+            q.nation = dB;
+            q.tile   = wd.buildings[bb].tile;
+            q.type   = building_type::extraction_site;
+            q.target = resource_type::iron_ore;
+            wd.build_queue.push_back(q);
+            net_press cq;
+            cq.what   = net_press::op::cancel_queued;
+            cq.index  = static_cast<std::uint32_t>(wd.build_queue.size() - 1);
+            cq.tile   = q.tile;
+            cq.type   = static_cast<std::uint8_t>(q.type);
+            cq.target = static_cast<std::uint8_t>(q.target);
+            cq.recipe = q.recipe;
+            const std::size_t n0 = wd.build_queue.size();
+            check(!apply_net_press(wd, reg, dA, cq) && wd.build_queue.size() == n0,
+                  "a cancel press from another nation leaves B's queued order");
+            check(apply_net_press(wd, reg, dB, cq) && wd.build_queue.size() == n0 - 1,
+                  "the owner's cancel press removes it");
+        }
     }
 
     std::printf("\nnet_wire_harness: %d passed, %d failed -> %s\n", g_pass, g_fail, g_fail == 0 ? "PASS" : "FAIL");

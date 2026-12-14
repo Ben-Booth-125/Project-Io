@@ -139,6 +139,13 @@ drop and the rejoin into the command stream as ticks, so every client hands the 
 back on the same tick. The session does not pause for a drop. A rejoining client takes the
 snapshot, as a late joiner does.
 
+**A dead seat is noticed in seconds (BL-1896, drop detection).** The host drops a client the
+session is waiting on that has acknowledged no step for ten seconds of wall time, and stamps its
+unseat at the next set, so the others play on. A client loading a snapshot it was just sent is
+exempt for two minutes. A client that has heard nothing from the host for twenty-five seconds
+ends. A long pause on the measuring machine itself restarts every clock rather than counting
+as the others going quiet.
+
 **A leave and a desync drop count as a drop (Ben, 2026-12-14).** A human who leaves the session
 for good, and a human the host drops after repeated desyncs, hand their nation to the rival layer
 exactly as a lost connection does. Nothing distinguishes the three once the nation is held.

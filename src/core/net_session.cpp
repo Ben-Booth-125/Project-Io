@@ -383,8 +383,9 @@ bool type_is(const std::uint8_t* p, std::size_t n, msg_type t)
     return n >= 1 && p[0] == static_cast<std::uint8_t>(t);
 }
 
-constexpr std::size_t k_hello_bytes      = 23;
-constexpr std::size_t k_welcome_bytes    = 13;
+constexpr std::size_t k_hello_bytes      = 31; // NR-1410: + the u64 rejoin token
+constexpr std::size_t k_hello_bytes_v3   = 23; // read so an older build is told protocol_version
+constexpr std::size_t k_welcome_bytes    = 21; // NR-1410: + the u64 rejoin token
 constexpr std::size_t k_ack_bytes        = 15;
 constexpr std::size_t k_snap_begin_bytes = 68;
 constexpr std::size_t k_snap_piece_head  = 5; ///< type, epoch, index
@@ -459,7 +460,7 @@ std::uint64_t this_build_id()
 
 // --- encoders ---------------------------------------------------------------------
 
-bytes encode_hello(const build_identity& id)
+bytes encode_hello(const build_identity& id, std::uint64_t token)
 {
     writer w;
     w.u8(static_cast<std::uint8_t>(msg_type::hello));
@@ -468,10 +469,11 @@ bytes encode_hello(const build_identity& id)
     w.u64(id.build_id);
     w.u32(id.world_save_version);
     w.u32(id.save_game_version);
+    w.u64(token);
     return std::move(w.b);
 }
 
-bytes encode_welcome(entity_id nation, std::uint16_t input_delay, std::uint32_t first_step)
+bytes encode_welcome(entity_id nation, std::uint16_t input_delay, std::uint32_t first_step, std::uint64_t token)
 {
     writer w;
     w.u8(static_cast<std::uint8_t>(msg_type::welcome));
@@ -479,6 +481,7 @@ bytes encode_welcome(entity_id nation, std::uint16_t input_delay, std::uint32_t 
     w.u32(nation);
     w.u16(input_delay);
     w.u32(first_step);
+    w.u64(token);
     return std::move(w.b);
 }
 
@@ -632,7 +635,7 @@ bytes encode_bye()
 
 bool decode_hello(const std::uint8_t* p, std::size_t n, hello_msg& out)
 {
-    if (!type_is(p, n, msg_type::hello) || n != k_hello_bytes)
+    if (!type_is(p, n, msg_type::hello) || (n != k_hello_bytes && n != k_hello_bytes_v3))
         return false;
     reader r{p, n, 1};
     hello_msg h;
@@ -641,6 +644,10 @@ bool decode_hello(const std::uint8_t* p, std::size_t n, hello_msg& out)
     h.id.build_id           = r.u64();
     h.id.world_save_version = r.u32();
     h.id.save_game_version  = r.u32();
+    if (n == k_hello_bytes)
+        h.token = r.u64();
+    else if (h.protocol >= 4)
+        return false; // a v4 HELLO carries its token
     if (!r.done())
         return false;
     out = h;
@@ -657,9 +664,10 @@ bool decode_welcome(const std::uint8_t* p, std::size_t n, welcome_msg& out)
     m.nation      = r.u32();
     m.input_delay = r.u16();
     m.first_step  = r.u32();
+    m.token       = r.u64();
     if (!r.done())
         return false;
-    if (m.nation == null_entity || m.input_delay < 1u || m.input_delay > k_max_input_delay
+    if (m.token == 0 || m.nation == null_entity || m.input_delay < 1u || m.input_delay > k_max_input_delay
         || m.first_step > static_cast<std::uint32_t>(std::numeric_limits<int>::max()))
         return false;
     out = m;
@@ -870,6 +878,17 @@ refusal gate_command(const corp_command& c, entity_id nation)
 
 host_session::host_session(host_config cfg) : m_cfg(std::move(cfg)) {}
 
+std::uint64_t host_session::next_token()
+{
+    // splitmix64 over the host's seed: unguessable when the seed is (the app draws
+    // it from the OS), never 0, never world state.
+    std::uint64_t z = (m_token_state += 0x9E3779B97F4A7C15ull) ^ m_cfg.token_seed;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+    z ^= z >> 31;
+    return z == 0 ? 1 : z;
+}
+
 void host_session::on_connect(conn_id c)
 {
     // Review fix (2026-12-12): the table is bounded. A connection past the cap is
@@ -880,14 +899,15 @@ void host_session::on_connect(conn_id c)
 
 void host_session::on_disconnect(conn_id c)
 {
-    // BL-1880 (§ A dropped seat): a welcomed seat that did not say BYE has lost
-    // its connection, and the rival layer holds its nation from the next set
-    // closed. A BYE (left) is a human leaving for good: not this grant. A refused
-    // or never-welcomed connection seated nothing. The host's nation never drops.
+    // BL-1880 (§ A dropped seat): a welcomed seat whose connection has gone hands
+    // its nation to the rival layer from the next set closed. Widened (Ben,
+    // 2026-12-14, NR-1410): a BYE (a human leaving for good) and a seat dropped
+    // after repeated desyncs count alike. A refused or never-welcomed connection
+    // seated nothing. The host's nation never drops.
     if (const auto it = m_seats.find(c); it != m_seats.end())
     {
         const seat& s = it->second;
-        if (s.welcomed && !s.left && s.nation != null_entity && s.nation != m_cfg.host_nation
+        if (s.welcomed && s.nation != null_entity && s.nation != m_cfg.host_nation
             && m_rival_held.count(s.nation) == 0)
         {
             const entity_id n = s.nation;
@@ -929,20 +949,20 @@ refusal host_session::handshake(const hello_msg& h, entity_id& nation_out) const
     if (h.id.save_game_version != m_cfg.id.save_game_version) return refusal::save_game_version;
     // No world identity is compared: the client holds no world until the host's
     // snapshot arrives (BL-1878), so a join is admitted at any step.
-    // BL-1880: a nation the rival layer holds for a dropped human is offered
-    // first, in pool order, so a rejoin takes its nation back. TODO (lobby
-    // identity): nothing yet proves this HELLO is that human.
-    for (const entity_id n : m_cfg.seat_pool)
-        if (n != null_entity && n != m_cfg.host_nation && m_rival_held.count(n) != 0)
-        {
-            nation_out = n;
-            return refusal::none;
-        }
+    // BL-1880 + NR-1410: a nation the rival layer holds for a dropped human goes
+    // back only to the HELLO carrying that nation's rejoin token.
+    if (h.token != 0)
+        for (const entity_id n : m_cfg.seat_pool)
+            if (n != null_entity && n != m_cfg.host_nation && m_rival_held.count(n) != 0 && token_of(n) == h.token)
+            {
+                nation_out = n;
+                return refusal::none;
+            }
     // The session table: the first pooled nation no live connection holds. A seat
     // that left gives its nation back.
     for (const entity_id n : m_cfg.seat_pool)
     {
-        if (n == null_entity || n == m_cfg.host_nation)
+        if (n == null_entity || n == m_cfg.host_nation || m_rival_held.count(n) != 0) // held for its human
             continue;
         bool held = false;
         for (const auto& [id, s] : m_seats)
@@ -963,12 +983,22 @@ bool host_session::enqueue(const set_entry& e)
     // (or the host's own seat) cannot fill the set and starve the others. TIME
     // counts toward it like a command.
     int& mine = m_pending_by[e.from];
-    if (m_pending.size() >= k_max_set_entries || mine >= static_cast<int>(k_max_sender_entries))
+    // BL-1879 review 2: and its share of the step's BYTES, so a few large press
+    // records cannot fill the set the count cap would still admit.
+    std::size_t cost = 16; // a time entry, and the entry header of any kind
+    if (e.what == set_entry::kind::command)
+        cost += k_command_record_bytes;
+    else if (e.what == set_entry::kind::press)
+        cost += encode_press(e.press).size();
+    std::size_t& my_bytes = m_pending_bytes_by[e.from];
+    if (m_pending.size() >= k_max_set_entries || mine >= static_cast<int>(k_max_sender_entries)
+        || my_bytes + cost > k_max_sender_bytes)
     {
         count(refusal::set_full);
         return false;
     }
     ++mine;
+    my_bytes += cost;
     m_pending.push_back(e);
     return true;
 }
@@ -1009,7 +1039,25 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
         else if (!decode_hello(p, n, h))
             why = refusal::malformed;
         else
+        {
+            // NR-1410: a HELLO carrying the token of a nation a live connection still
+            // holds is that human back before the old connection was seen to go (a
+            // ghost). The ghost is dropped first, so the nation is held and returns.
+            if (h.token != 0 && h.protocol == k_protocol_version)
+            {
+                conn_id ghost = 0;
+                for (const auto& [gc, gs] : m_seats)
+                    if (gc != c && gs.welcomed && !gs.left && gs.nation != null_entity
+                        && token_of(gs.nation) == h.token)
+                        ghost = gc;
+                if (ghost != 0)
+                {
+                    on_disconnect(ghost);
+                    out.push_back({ghost, encode_refuse(refusal::session_full), true});
+                }
+            }
             why = handshake(h, nation);
+        }
         if (why != refusal::none)
         {
             count(why);
@@ -1060,8 +1108,12 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
         s.needs_snapshot = true;
         s.reason         = snap_reason::join;
         s.acked          = m_last_applied;
+        // NR-1410: a rejoin keeps its token; a fresh seat is given a new one.
+        std::uint64_t& tok = m_tokens[nation];
+        if (tok == 0 || tok != h.token)
+            tok = next_token();
         out.push_back({c, encode_welcome(nation, m_cfg.input_delay,
-                                         static_cast<std::uint32_t>(m_last_applied + 1)), false});
+                                         static_cast<std::uint32_t>(m_last_applied + 1), tok), false});
         return out;
     }
 
@@ -1357,6 +1409,7 @@ bytes host_session::close_step_with(std::uint32_t step, const set_entry* clock)
         s.entries.push_back(*clock); // last, past the cap on purpose: the host's one clock entry
     m_pending.clear();
     m_pending_by.clear();
+    m_pending_bytes_by.clear();
     if (step == m_next_close)
         ++m_next_close;
     return encode_tick_set(s);
@@ -1400,6 +1453,7 @@ bool client_session::on_message(const std::uint8_t* p, std::size_t n)
         if (decode_welcome(p, n, wm) && wm.protocol == k_protocol_version)
         {
             m_nation     = wm.nation;
+            m_token      = wm.token; // NR-1410
             m_delay      = wm.input_delay;
             m_first_step = wm.first_step;
             m_phase      = phase::awaiting_snapshot;

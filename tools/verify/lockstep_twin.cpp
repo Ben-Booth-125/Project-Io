@@ -161,6 +161,7 @@
 #include "world/corp_command.hpp"
 #include "world/digitisation_tree_data.hpp"
 #include "world/orbital_system.hpp"
+#include "world/sea_combat.hpp" // BL-1882: V3s runs staged sea days
 #include "world/spawn_seat.hpp"
 #include "world/survey_system.hpp" // BL-1882: the V rows map for one seat and read the other's
 #include "world/world.hpp"
@@ -471,13 +472,16 @@ void step_world(world& w, const recipe_registry& reg, int t)
 //       then A maps one: B's mirror (every body's) does not move.
 //   V2  a glimpse stamped for B lands in B's store only.
 //   V3  every sea-map sighting is of another nation's ship, in each seat's own set.
+//   V3s STAGED, on a snapshot copy: one ship each of A, B and a third major on one sea
+//       tile, sea days run: A's map finds B's ship, B's finds A's, neither its own, and
+//       the two sets differ (so neither is the other's store read twice).
 //   V4  every exchange row naming a seat is that seat's alone (parties 1), and B's
 //       nation has rows of its own.
 //   V5  each seat's trade-flow window holds only its own passes, and B's is not empty.
 //   V6  a save round trip keeps B's views and the hash; a v113 stream reads with none.
 // V1, V2 and V6 run on a snapshot copy; V3-V5 read the host as the twin left it.
 // ---------------------------------------------------------------------------
-int check_seat_views(const world& host, const std::vector<entity_id>& seats)
+int check_seat_views(const world& host, const recipe_registry& reg, const std::vector<entity_id>& seats)
 {
     int failed = 0;
     const auto row = [&](bool ok, const char* name, const std::string& what) {
@@ -568,6 +572,63 @@ int check_seat_views(const world& host, const std::vector<entity_id>& seats)
             "sea-map sightings: seat " + std::to_string(A) + " " + std::to_string(na) + ", seat "
                 + std::to_string(B) + " " + std::to_string(nb) + " (each of another nation's ship)"
                 + (na + nb == 0 ? " [no ship found on the last sea day: unexercised]" : ""));
+    }
+    {
+        // V3s: the sea map exercised, not hoped for.
+        std::unique_ptr<world> sw = join_from_snapshot(host);
+        world& s = *sw;
+        entity_id third = null_entity;
+        for (const entity_id n : sorted_keys(s.nations))
+            if (n != A && n != B && !s.nations.at(n).ended)
+            {
+                third = n;
+                break;
+            }
+        entity_id water = null_entity;
+        for (const entity_id t : sorted_keys(s.tiles))
+        {
+            const tile_component& tc = s.tiles.at(t);
+            if (tc.body == s.home_body && is_water(tc.substrate) && s.provinces.province_of(t) != 0)
+            {
+                water = t;
+                break;
+            }
+        }
+        std::map<entity_id, entity_id> ship_of; // owner -> ship
+        if (water != null_entity && third != null_entity)
+            for (const entity_id owner : {A, B, third})
+            {
+                const entity_id id = s.create_entity();
+                sea_ship sh;
+                sh.owner = owner;
+                sh.tile = water;
+                s.ships.emplace(id, std::move(sh));
+                ship_of[owner] = id;
+            }
+        bool a_finds_b = false, b_finds_a = false, own = false, differ = false;
+        int days_run = 0;
+        int a_days = 0, b_days = 0;
+        for (int d = 0; d < 365 && !ship_of.empty() && !(a_finds_b && b_finds_a && differ); ++d)
+        {
+            (void)run_sea_day(s, reg, s.current_day_tick + d);
+            ++days_run;
+            const std::set<entity_id>& fa = seat_ships_found(s, A);
+            const std::set<entity_id>& fb = seat_ships_found(s, B);
+            a_days += fa.empty() ? 0 : 1;
+            b_days += fb.empty() ? 0 : 1;
+            a_finds_b = a_finds_b || fa.count(ship_of[B]) != 0;
+            b_finds_a = b_finds_a || fb.count(ship_of[A]) != 0;
+            own = own || fa.count(ship_of[A]) != 0 || fb.count(ship_of[B]) != 0;
+            differ = differ || fa != fb;
+        }
+        row(!ship_of.empty() && a_finds_b && b_finds_a && !own && differ, "V3s",
+            "staged sea tile " + std::to_string(water) + " (third nation " + std::to_string(third) + "), "
+                + std::to_string(days_run) + " sea days: A finds B's ship " + (a_finds_b ? "yes" : "NO")
+                + ", B finds A's " + (b_finds_a ? "yes" : "NO") + ", own ship on own map "
+                + (own ? "YES" : "never") + ", the two sets " + (differ ? "differ" : "NEVER DIFFER")
+                + " [days with sightings A " + std::to_string(a_days) + ", B " + std::to_string(b_days)
+                + "; B an extra seat " + (is_extra_seat(s, B) ? "yes" : "NO") + "; ships left "
+                + std::to_string(s.ships.size()) + "]");
     }
     {
         bool ok = true;
@@ -1094,7 +1155,7 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
     {
         std::printf("  V (BL-1882, per-seat views):\n");
         res.views_ran    = true;
-        res.views_failed = check_seat_views(host, seats);
+        res.views_failed = check_seat_views(host, reg, seats);
         std::printf("  V -> %s\n", res.v() ? "PASS" : "FAIL");
     }
     std::printf("  S3 (smoke: no world code reads the viewer, so this cannot fail - R3 rests on src/world never including core/viewer.hpp): host viewed %u, clients viewed %u\n",

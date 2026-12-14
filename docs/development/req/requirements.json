@@ -9950,15 +9950,16 @@
      "id": "R12",
      "text": "BL-1882 (MP_SEAT_VIEWS): each seat sees its own survey, sea map, trade flows and standings; two instances viewing different seats hash identically.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": "lockstep_twin V1-V6 pass (seed 28). Pending: V3 passes with no ship found (sea half unexercised), no harness switches the viewer and reads a screen, no live click, and the three snapshot digests await the format-only re-pin (NR-1411). Cold review: no correctness bug; reader now refuses home/star views and negative glimpse days; a joiner re-stamps standings."
+     "status": "complete",
+     "evidence": "lockstep_twin seed 28: V1-V6 pass; V3s stages ships of A, B and a third nation on one sea tile and runs 125 sea days: A finds B's ship, B finds A's, neither its own, the two sets differ. Live 2026-12-14 (build_rel, two windows): host and joiner each looked from their own seat (Kararas Meta / Haham, then Ruatira). The format-only re-pin landed (NR-1411). Cold review: no correctness bug.",
+     "verified": "2026-12-14"
     },
     {
      "id": "R13",
      "text": "BL-1880 (MP_DROPPED_SEAT_AI): a dropped human's nation is held by the rival layer from a host-stamped step and returned on rejoin, on every instance alike.",
      "kind": "headless",
      "status": "complete",
-     "evidence": "lockstep_twin seed 28 D1-D3 pass (scorer tries 0/35/0); net_wire unseat/reseat rows. Cold review high finding fixed: a world leaving or starting a session releases every extra and held seat (release_extra_seats), so the layer never holds a nation in single player or for a connected human. Open: NR-1410 (rejoin identity), NR-1412 (AI-queued research on rejoin).",
+     "evidence": "lockstep_twin seed 28 D1-D3 pass (scorer tries 0/35/0); net_wire unseat/reseat rows. Cold review high finding fixed: a world leaving or starting a session releases every extra and held seat (release_extra_seats), so the layer never holds a nation in single player or for a connected human. Open: NR-1410 (rejoin identity), NR-1412 (AI-queued research on rejoin). NR-1410 and NR-1412 since resolved: a rejoin token gates the return, and the layer's queued research is cleared on rejoin.",
      "verified": "2026-12-14"
     },
     {
@@ -9990,8 +9991,32 @@
      "text": "BL-1879: every UI press that changes the world reaches the session (verbs, or a press entry run by the same function as the sender's nation); none changes only the presser's world.",
      "kind": "visual",
      "status": "complete",
-     "evidence": "net_press entry (build, demolish, reduce, cancel queued, mothball, space, army group), road through place_road, five diplomacy/market verbs added to the wire list. net_wire 302/302 (round trips, 12 refusals, ownership apply rows). Live: the joiner reopened its mothballed quarry; the flag is hashed and no desync followed over many steps.",
+     "evidence": "net_press entry (build, demolish, reduce, cancel queued, mothball, space, army group), road through place_road, recipe switch through set_recipe (cold review 2: it had changed only the presser's world), five diplomacy/market verbs. Queued builds start inside the step (start_queue_now), not per frame. Per-sender byte budget (8 KiB a set). net_wire 315/315, incl. host intake stamping, the byte budget and cancel_queued ownership. Live 2026-12-14: the joiner switched its power plant Oil -> Coal (\"Retooling - 3 ticks left\") and the session ran eight days with no resync.",
      "verified": "2026-12-14"
+    },
+    {
+     "id": "R18",
+     "text": "BL-1896 (drop detection): the host drops a client it is waiting on after 10 s of silence (a snapshot load exempt for 2 min), the AI holds its nation; a client waiting on a silent host ends after 25 s; a pause on the measuring machine restarts the clocks.",
+     "kind": "visual",
+     "status": "complete",
+     "verified": "2026-12-14",
+     "evidence": "Live 2026-12-14 (build_rel): the joiner killed with no BYE; within 20 s the host's lobby log read \"a player stopped answering and was dropped; the AI holds their nation\". A joiner painting its ground for 51 s after the snapshot was NOT dropped and did not end (a first build counted its own load as host silence; fixed: the client counts silence only while it is the one waiting)."
+    },
+    {
+     "id": "R19",
+     "text": "NR-1410 (Ben, 2026-12-14): a held nation goes back only to the HELLO carrying its rejoin token (protocol 4); a leave (BYE) and a desync drop hand the nation to the AI like a lost connection; a live ghost connection holding the token's nation is dropped first.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-12-14",
+     "evidence": "net_wire 315/315: no-token and wrong-token HELLOs refused with both nations held; B's token takes B back with the same token; a BYE holds C; the ghost row drops connection 10 and seats 11 as B; a v3 HELLO still decodes so the protocol refusal fires. Live: a fresh joiner process (no token) was given Ruatira, not the held Haham. Tokens live in process memory: a restarted game is a new player to the host."
+    },
+    {
+     "id": "R20",
+     "text": "NR-1409 (Ben, 2026-12-14: fix now): a rival picks build sites, rig sites and blackboard deposits from its own nation's survey, never a human seat's fog mirror.",
+     "kind": "headless",
+     "status": "complete",
+     "verified": "2026-12-14",
+     "evidence": "tile_surveyed(w, nation, tc) via survey_tile_mapped; the home world is mapped for every nation, so the opening does not move: player_seed_sweep --digest-check 16/16 PASS against the current pins - no re-pin was needed. world_determinism ALL PASS; lockstep_twin seed 28 PASS."
     }
    ]
   }

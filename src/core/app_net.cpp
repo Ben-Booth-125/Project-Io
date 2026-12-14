@@ -273,7 +273,19 @@ void app::net_boundary()
         if (!m_net->next_set(m_net_time, set))
             return;
         const net::session_time before = m_net_time;
+        const bool sel_was_building = m_ui.selected_entity != null_entity
+                                   && m_world.buildings.count(m_ui.selected_entity) != 0;
         (void)net::apply_tick_set(m_world, m_registry, set, m_net_time);
+        // BL-1879 review 2: what the single-player executors do after a press,
+        // done here for every instance's presses alike. Presentation only.
+        for (const net::set_entry& e : set.entries)
+            if (e.what == net::set_entry::kind::press || e.what == net::set_entry::kind::command)
+            {
+                m_ground.touch(); // a placed or removed building re-bakes inside the 1 s target
+                if (sel_was_building && m_world.buildings.count(m_ui.selected_entity) == 0)
+                    m_ui.selected_entity = null_entity; // demolished under the selection
+                break;
+            }
         if (before.speed != m_net_time.speed || before.paused != m_net_time.paused)
             std::fprintf(stderr, "[net] step %u: session speed %d%s\n", set.step, m_net_time.speed,
                          m_net_time.paused ? " paused" : "");
@@ -297,7 +309,14 @@ void app::net_boundary()
             m_net_between = false;
         }
         else
-            m_net->finish_step(m_world.state_hash(m_world.current_day_tick)); // a turn that moves no time
+        {
+            // A turn that moves no time. Its presses may free a queued order's tile or
+            // funds; the queue starts now, inside the step, as the frame would after a
+            // turn that moves time. Otherwise a client draining two such turns in one
+            // frame hashes the second before the start the host made between them.
+            start_queue_now();
+            m_net->finish_step(m_world.state_hash(m_world.current_day_tick));
+        }
     }
 }
 
