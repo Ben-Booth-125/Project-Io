@@ -3150,6 +3150,15 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
             }
     }
     // ===== END BL-1874 =====
+
+    // ===== BEGIN BL-1880 (v115): THE SEATS HELD BY THE RIVAL LAYER, the last section =====
+    if (world_stream_has_rival_held(version))
+    {
+        w_u32(out, static_cast<uint32_t>(w.rival_held_seats.size()));
+        for (const entity_id s : w.rival_held_seats)
+            w_id(out, s);
+    }
+    // ===== END BL-1880 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3459,6 +3468,17 @@ std::size_t world_save_seats_section_bytes(const world& w)
             n += 17 * vit->second.survey.size() + 8 * vit->second.glimpse_tick.size();
     }
     return n;
+}
+
+void write_world_snapshot_pre_rival_held(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1880): the v114 stream shape - no rival-held seats section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_rival_held);
+}
+
+std::size_t world_save_rival_held_section_bytes(const world& w)
+{
+    return 4 + 4 * w.rival_held_seats.size();
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4294,6 +4314,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_carve_pricing, world_save_carve_pricing_section_bytes }, // v112
         // BL-1874: after the carve pricing in writer order.
         { 2 * k_space_key + k_world_save_version_seats, world_save_seats_section_bytes }, // v113
+        // BL-1880: after the seat set in writer order.
+        { 2 * k_space_key + k_world_save_version_rival_held, world_save_rival_held_section_bytes }, // v115
     };
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
     // monthly tick), so the table ends at v92's. v95 does GROW one record: each off-world
@@ -4311,8 +4333,10 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1819: v109 appends the space design labels. BL-1828: v110 the space raise queue.
     // BL-1840: v111 the migration carry. BL-1841: v112 the carve pricing.
     // BL-1874: v113 the seat set. BL-1882: v114 adds no section (the seat set grows each
-    // seat's views, counted in world_save_seats_section_bytes).
-    static_assert(world_save_version == k_world_save_version_seat_views
+    // seat's views, counted in world_save_seats_section_bytes). BL-1880: v115 the seats
+    // held by the rival layer.
+    static_assert(world_save_version == k_world_save_version_rival_held
+                      && k_world_save_version_rival_held == k_world_save_version_seat_views + 1
                       && k_world_save_version_seat_views == k_world_save_version_seats + 1
                       && k_world_save_version_seats == k_world_save_version_carve_pricing + 1
                       && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1
@@ -4433,6 +4457,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
             && version != k_world_save_version_pre_seats // BL-1874: v112, one seat or none
             && version != k_world_save_version_pre_seat_views // BL-1882: v113, no seat's own views
+            && version != k_world_save_version_pre_rival_held // BL-1880: v114, no seat held by the rival layer
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -8314,6 +8339,30 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             }
     }
     // ===== END BL-1874 =====
+    // ===== BEGIN BL-1880 (v115): the seats held by the rival layer. Untrusted, refused
+    // whole on any breach of world_save.hpp's v114 paragraph. A v113 (and older) stream
+    // ends before it: no seat is held. =====
+    if (world_stream_has_rival_held(version))
+    {
+        uint32_t n = 0;
+        // Only the states hand_seat_to_rival can produce: each held seat an extra
+        // seat of this stream, ascending.
+        if (!r_u32(in, n) || n > k_max_seats - 1 || n > s.extra_seats.size())
+            return false;
+        std::vector<entity_id> held;
+        held.reserve(n);
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id id = null_entity;
+            if (!r_id(in, id) || id == null_entity
+                || std::find(s.extra_seats.begin(), s.extra_seats.end(), id) == s.extra_seats.end()
+                || (!held.empty() && id <= held.back()))
+                return false;
+            held.push_back(id);
+        }
+        s.rival_held_seats = std::move(held);
+    }
+    // ===== END BL-1880 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

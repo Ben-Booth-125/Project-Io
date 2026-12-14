@@ -1025,13 +1025,27 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// with every region done. Refused whole otherwise. v113 is read too
 /// (`k_world_save_version_pre_seat_views`), every seat past the first with no view of its
 /// own yet - an old save's views load into the FIRST seat's slots, which is where they were.
-inline constexpr uint32_t world_save_version = 114;
-
+///
 /// BL-1882: the first version whose seat set section carries each seat's views.
 inline constexpr uint32_t k_world_save_version_seat_views = 114;
 
 /// BL-1882: v113, the seat set with no views.
 inline constexpr uint32_t k_world_save_version_pre_seat_views = k_world_save_version_seat_views - 1;
+
+/// **115 (BL-1880 (dropped-seat AI); MULTIPLAYER_PRINCIPLES.md § A dropped seat) - THE SEATS
+/// HELD BY THE RIVAL LAYER.** Appended last, after the seat set (and v114's views): `world::rival_held_seats`,
+/// the seats whose human has dropped, as a u32 count then that many ids, ascending. Zero
+/// outside a drop (4 bytes). Untrusted: the count at most `k_max_seats - 1`; each id one of
+/// the stream's `extra_seats`, strictly ascending (so no id twice). Refused whole otherwise.
+/// v114 is a STRICT PREFIX of v115 and is read too (`k_world_save_version_pre_rival_held`),
+/// as a world where no seat is held (v113 and older as well).
+inline constexpr uint32_t world_save_version = 115;
+
+/// BL-1880: the first version carrying the rival-held seats section (see above).
+inline constexpr uint32_t k_world_save_version_rival_held = 115;
+
+/// BL-1880: v114, a strict prefix of v115.
+inline constexpr uint32_t k_world_save_version_pre_rival_held = k_world_save_version_rival_held - 1;
 
 /// BL-1874: the first version carrying the seat set section (see above).
 inline constexpr uint32_t k_world_save_version_seats = 113;
@@ -1518,6 +1532,8 @@ inline constexpr bool world_stream_has_carve_pricing(uint32_t v) { return v >= k
 inline constexpr bool world_stream_has_seats(uint32_t v) { return v >= k_world_save_version_seats && !world_stream_is_space_line(v); }
 /// BL-1882: the seat set section carries each seat's views.
 inline constexpr bool world_stream_has_seat_views(uint32_t v) { return v >= k_world_save_version_seat_views && !world_stream_is_space_line(v); }
+/// BL-1880: the rival-held seats section.
+inline constexpr bool world_stream_has_rival_held(uint32_t v) { return v >= k_world_save_version_rival_held && !world_stream_is_space_line(v); }
 
 /// BL-1539: the first version carrying the research-books section (see above).
 inline constexpr uint32_t k_world_save_version_research_books = 80;
@@ -1926,6 +1942,12 @@ std::size_t world_save_seats_section_bytes(const world& w);
 
 /// BL-1882, VERIFICATION ONLY: the v113 stream shape - the seat set with no views.
 void write_world_snapshot_pre_seat_views(const world& w, std::ostream& out);
+
+/// BL-1880, VERIFICATION ONLY: the v114 stream shape - no rival-held seats section.
+void write_world_snapshot_pre_rival_held(const world& w, std::ostream& out);
+
+/// BL-1880: the v115 section's bytes (4 + 4 per seat held by the rival layer).
+std::size_t world_save_rival_held_section_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit

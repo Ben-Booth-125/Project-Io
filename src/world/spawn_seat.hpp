@@ -259,3 +259,19 @@ bool repoint_player(world& w, entity_id nation);
 /// @p nation is not a major nation of @p w, already holds a seat, or the world
 /// already seats `k_max_seats`. Deterministic; no draw.
 bool add_seat(world& w, entity_id nation);
+
+/// BL-1880 (MULTIPLAYER_PRINCIPLES.md § A dropped seat; AI_OPPONENT.md § 11): the
+/// human holding EXTRA seat @p nation has dropped; the rival layer holds the
+/// nation from this step (`world::rival_held_seats`), and `is_seated` answers
+/// false for it until `return_seat_to_human`. Called only by the session
+/// stream's unseat entry, on a step the host stamps. Returns false and mutates
+/// NOTHING when @p nation is not one of `extra_seats` (the first seat never
+/// drops) or is already held. Deterministic; no draw.
+bool hand_seat_to_rival(world& w, entity_id nation);
+
+/// BL-1880: the dropped human has rejoined and holds @p nation again from this
+/// step. Clears the layer's per-building memory (cooldown, loss streak) so no
+/// plan carries, and releases the dial-idled plants to the seat's own dial, as
+/// every seat opens. Returns false and mutates NOTHING when @p nation is not
+/// held by the rival layer. Called only by the stream's reseat entry.
+bool return_seat_to_human(world& w, entity_id nation);

@@ -300,8 +300,9 @@ bool repoint_player(world& w, entity_id nation)
 bool add_seat(world& w, entity_id nation)
 {
     // BL-1874: validated whole before anything moves (world.hpp's seat set).
-    if (nation == null_entity || !is_major_nation(w, nation) || is_seated(w, nation)
-        || seated_nations(w).size() >= k_max_seats)
+    // BL-1880: raw membership - a seat held by the rival layer is still a seat.
+    if (nation == null_entity || !is_major_nation(w, nation) || holds_seat(w, nation)
+        || (w.player_entity != null_entity ? 1u : 0u) + w.extra_seats.size() >= k_max_seats)
         return false;
     if (w.player_entity == null_entity)
         w.player_entity = nation;
@@ -313,6 +314,51 @@ bool add_seat(world& w, entity_id nation)
     }
     seat_clean_slate(w, nation);
     move_seat_force(w, null_entity, nation);
+    seat_release_dial_idled(w, nation);
+    return true;
+}
+
+bool hand_seat_to_rival(world& w, entity_id nation)
+{
+    // BL-1880 (AI_OPPONENT.md § 11, "A dropped human's nation is run by the rival
+    // layer"). Only an EXTRA seat: the first seat is the host's or single
+    // player's, and the grant admits neither. Validated whole before anything
+    // moves; a refusal mutates nothing, identically on every instance.
+    if (nation == null_entity
+        || std::find(w.extra_seats.begin(), w.extra_seats.end(), nation) == w.extra_seats.end()
+        || is_rival_held(w, nation))
+        return false;
+    // Nothing else moves at the handover: from this step `is_seated` answers false
+    // for the nation, and the scorer, the budget scorer and the reflexes take it
+    // up on their own cadence, exactly as they take up any rival major.
+    w.rival_held_seats.insert(
+        std::upper_bound(w.rival_held_seats.begin(), w.rival_held_seats.end(), nation), nation);
+    return true;
+}
+
+bool return_seat_to_human(world& w, entity_id nation)
+{
+    // BL-1880: the human holds the nation again from this step.
+    const auto it = std::lower_bound(w.rival_held_seats.begin(), w.rival_held_seats.end(), nation);
+    if (nation == null_entity || it == w.rival_held_seats.end() || *it != nation)
+        return false;
+    w.rival_held_seats.erase(it);
+    // NOTHING THE LAYER QUEUED CARRIES AS A PLAN (the grant's terms). The layer
+    // is never a planner, so it keeps no queue of intended acts; what it does
+    // keep is its per-building memory, which a human's buildings never carry:
+    // the anti-thrash cooldown (BL-202) and the loss streak the reflexes read
+    // (BL-079). Both are cleared, so a later drop starts the layer cold. What the
+    // layer already DID - a build begun, a rate set, a node researched - is
+    // done, and stays, as any act on the stream does.
+    if (const std::vector<entity_id>* assets = assets_of(w, nation))
+        for (const entity_id bid : *assets) // per-building write: order-free
+            if (const auto b = w.buildings.find(bid); b != w.buildings.end())
+            {
+                b->second.ai_cooldown = 0;
+                b->second.loss_streak = 0;
+            }
+    // The seat opens as every seat opens (NR-986): the plants the layer's dial
+    // idled return to auto, the seat's own dial.
     seat_release_dial_idled(w, nation);
     return true;
 }

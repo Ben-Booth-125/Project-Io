@@ -47,6 +47,26 @@
 // disagreement names the step and sends that client a fresh snapshot (a resync)
 // under a new EPOCH, so ACKs still in flight from before it are told apart.
 //
+// A DROPPED SEAT (BL-1880, MP_DROPPED_SEAT_AI; § A dropped seat; AI_OPPONENT.md
+// § 11, "A dropped human's nation is run by the rival layer"). A welcomed
+// client whose connection is LOST - a disconnect with no BYE first - has its
+// nation handed to the rival layer: the host stamps an UNSEAT entry into the
+// next set it closes (never into one already closed), and every instance calls
+// hand_seat_to_rival on that step. A BYE is a human leaving for good, which the
+// grant does not admit: no unseat. When a connection is next welcomed onto that
+// nation, the host stamps a RESEAT entry (return_seat_to_human) instead of a
+// seat entry, and the client takes the snapshot exactly as a late joiner does.
+// The host writes both and orders them so the handover is clean: a dropped
+// human's last commands (already queued) apply BEFORE its unseat, and a
+// rejoined human's first commands AFTER its reseat - unseats close at the back
+// of a set, reseats at the front. An unseat and a reseat for one nation that
+// never left the host's queue cancel, and the stream never names either. The
+// host's own nation never drops.
+// TODO (lobby identity, BL-1880): nothing yet proves the rejoining connection
+// is the dropped human - the session table seats a HELLO on the first pooled
+// nation the rival layer holds, before any never-seated nation. A rejoin that
+// must match the human waits on lobby identity.
+//
 // WIRE FORMAT (little-endian, one message per transport packet; byte 0 the type):
 //   HELLO    c->h  type u8=1 | magic u32 'IOMP' | protocol u16 | build_id u64
 //                  | world_save_version u32 | save_game_version u32        (23 B)
@@ -56,8 +76,9 @@
 //   COMMAND  c->h  type=4 | <command record>                             (82 B)
 //   TIME     c->h  type=5 | kind u8 | speed u8                            (3 B)
 //   TICK_SET h->c  type=6 | step u32 | count u16 | count x <entry>
-//            entry: kind u8 (0 command, 1 time, 2 seat) | from_nation u32
-//                   | <command record> or (kind u8 | speed u8) or nothing (seat)
+//            entry: kind u8 (0 command, 1 time, 2 seat, 3 unseat, 4 reseat)
+//                   | from_nation u32 | <command record> or (kind u8 | speed u8)
+//                   or nothing (seat, unseat, reseat: the nation is from_nation)
 //   ACK      c->h  type=7 | epoch u16 | step u32 | state_hash u64        (15 B)
 //   BYE      both  type=8                                                 (1 B)
 //   SNAP_BEGIN h->c type=9 | epoch u16 | reason u8 (0 join, 1 resync)
@@ -80,6 +101,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -93,7 +115,7 @@ using conn_id = std::uint32_t; // net_transport.hpp's handle, repeated so this h
 using bytes   = std::vector<std::uint8_t>;
 
 inline constexpr std::uint32_t k_magic            = 0x504D4F49u; // "IOMP" little-endian
-inline constexpr std::uint16_t k_protocol_version = 2;       ///< 2: the snapshot join (BL-1878)
+inline constexpr std::uint16_t k_protocol_version = 3;       ///< 2: the snapshot join (BL-1878); 3: unseat / reseat entries (BL-1880)
 inline constexpr std::uint16_t k_default_input_delay = 2;    ///< steps between submission and application
 inline constexpr std::uint16_t k_max_input_delay  = 64;
 inline constexpr std::size_t   k_max_set_entries  = 512;     ///< per step; more is refused, never truncated
@@ -220,14 +242,18 @@ struct set_entry
     /// at this step, so every instance seats the same human at the same step
     /// and the scored AI stops playing that nation. Only the host writes one,
     /// when it welcomes a connection; a client never sends it.
+    /// unseat (BL-1880): `from`'s human has dropped; the rival layer holds the
+    /// nation from this step (hand_seat_to_rival). reseat: the human holds it
+    /// again from this step (return_seat_to_human). Host-written only, like seat;
+    /// a client never sends either. Both carry nothing past the nation.
     ///
     /// clock (BL-1879): the host's turn clock. A step in the app is a short
     /// wall-clock turn, not a day; each set carries how far every instance's
     /// sim clock may run (`until`, a sim tick), so presses land at the same
     /// clock point everywhere within a turn or two, at any game speed. Only the
-    /// host writes one, last in its set; values 3 and 4 are left for the
-    /// dropped-seat entries (BL-1880).
-    enum class kind : std::uint8_t { command = 0, time = 1, seat = 2, clock = 5 };
+    /// host writes one, last in its set; (3 and 4 are
+    /// the dropped-seat entries above.)
+    enum class kind : std::uint8_t { command = 0, time = 1, seat = 2, unseat = 3, reseat = 4, clock = 5 };
     kind          what = kind::command;
     entity_id     from = null_entity; ///< the nation that sent it (seat: the nation seated)
     corp_command  cmd{};
@@ -240,6 +266,9 @@ struct tick_set
     std::uint32_t          step = 0;
     std::vector<set_entry> entries;
 };
+
+/// BL-1880: how many of @p s's entries are of kind @p k. For a runner's log; pure.
+std::size_t count_entries(const tick_set& s, set_entry::kind k);
 
 // --- codec: pure, total, and refusing ------------------------------------------
 // Every decoder leaves its output untouched unless it returns true.
@@ -331,7 +360,16 @@ public:
     };
 
     void on_connect(conn_id c);
+    /// BL-1880: a welcomed connection that did not say BYE has DROPPED: its
+    /// nation's unseat is owed to the next set closed, and the nation is held by
+    /// the rival layer (rival_held) until a connection is welcomed onto it again.
     void on_disconnect(conn_id c);
+
+    /// BL-1880: nations the host has handed to the rival layer and not yet back,
+    /// as the stream will stand once every owed entry is closed. Ascending.
+    const std::set<entity_id>& rival_held() const { return m_rival_held; }
+    /// BL-1880: unseat / reseat entries written but not yet closed into a set.
+    std::size_t owed() const { return m_owed_front.size() + m_owed_back.size(); }
 
     /// Feed one received message. Never touches a world. Returns the replies.
     /// A refused message changes nothing but the refusal counters - except a
@@ -378,12 +416,17 @@ public:
     bool submit_local_time(const time_command& tc);
 
     /// Close step @p step: every entry queued so far, in arrival order, becomes
-    /// its set. Returns the encoded TICK_SET to broadcast; the host applies the
+    /// its set - BL-1880: after the owed reseats and before the owed unseats,
+    /// as many of those as the set's k_max_set_entries leaves room for (the rest
+    /// close into the next step; an owed entry is never dropped). Returns the encoded TICK_SET to broadcast; the host applies the
     /// DECODED bytes too, so it plays exactly what its clients play.
     bytes close_step(std::uint32_t step);
     /// The same, with the host's clock entry last: every instance's clock may run
     /// to sim tick @p clock_until once this step's set is applied (BL-1879).
     bytes close_step(std::uint32_t step, std::uint64_t clock_until);
+private:
+    bytes close_step_with(std::uint32_t step, const set_entry* clock);
+public:
 
     /// The next step close_step expects (steps are closed in order, once).
     std::uint32_t next_step_to_close() const { return m_next_close; }
@@ -409,6 +452,9 @@ private:
     host_config               m_cfg;
     std::map<conn_id, seat>   m_seats;
     std::vector<set_entry>    m_pending;
+    std::vector<set_entry>    m_owed_front;   ///< BL-1880: reseats, closed ahead of m_pending
+    std::vector<set_entry>    m_owed_back;    ///< BL-1880: unseats, closed after m_pending
+    std::set<entity_id>       m_rival_held;   ///< BL-1880: see rival_held()
     std::map<entity_id, int>  m_pending_by; ///< this step's entries per sender
     std::uint32_t             m_next_close = 0;
     std::int64_t              m_last_applied = -1;
@@ -480,7 +526,8 @@ private:
 
 /// Apply one step's set at the step boundary, in the host's order: commands
 /// through apply_corp_command (stamped `tick = set.step`), time commands onto
-/// @p clock. Returns how many commands applied. Deterministic: a pure function
+/// @p clock, seat entries through add_seat, and (BL-1880) unseat / reseat
+/// entries through hand_seat_to_rival / return_seat_to_human. Returns how many commands applied. Deterministic: a pure function
 /// of (world, set, clock).
 int apply_tick_set(world& w, const recipe_registry& reg, const tick_set& set, session_time& clock,
                    std::vector<corp_command_result>* results = nullptr);

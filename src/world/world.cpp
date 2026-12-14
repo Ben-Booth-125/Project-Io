@@ -88,6 +88,15 @@ uint64_t world::state_hash(int tick) const
             fnv1a_i32(h, t);
         }
     }
+    // BL-1880: the seats held by the rival layer, sparse - a session with no
+    // drop folds nothing here and hashes exactly as before.
+    if (!rival_held_seats.empty())
+    {
+        fnv1a_u32(h, 0x41E1Du);
+        fnv1a_u32(h, static_cast<uint32_t>(rival_held_seats.size()));
+        for (const entity_id s : rival_held_seats)
+            fnv1a_u32(h, s);
+    }
     // Construction days (Ben, 2026-10-24): the one cursor, sparse (0 at every
     // quarter's close, which is where every step-driven hash is taken).
     if (construction_quarter_day != 0)
@@ -1859,7 +1868,7 @@ entity_id player_actor(const world& w)
     return w.player_entity;
 }
 
-bool is_seated(const world& w, entity_id id)
+bool holds_seat(const world& w, entity_id id)
 {
     // BL-1874: raw membership of the seat set (world.hpp).
     if (id == null_entity)
@@ -1869,14 +1878,29 @@ bool is_seated(const world& w, entity_id id)
     return std::find(w.extra_seats.begin(), w.extra_seats.end(), id) != w.extra_seats.end();
 }
 
+bool is_rival_held(const world& w, entity_id id)
+{
+    // BL-1880: empty outside a drop, so this is one empty-range test in every
+    // session that never drops.
+    return id != null_entity
+        && std::binary_search(w.rival_held_seats.begin(), w.rival_held_seats.end(), id);
+}
+
+bool is_seated(const world& w, entity_id id)
+{
+    // BL-1880: a seat held by the rival layer is a rival's to the simulation.
+    return holds_seat(w, id) && !is_rival_held(w, id);
+}
+
 std::vector<entity_id> seated_nations(const world& w)
 {
     std::vector<entity_id> out;
     out.reserve(1 + w.extra_seats.size());
-    if (w.player_entity != null_entity)
+    if (w.player_entity != null_entity && !is_rival_held(w, w.player_entity))
         out.push_back(w.player_entity);
     for (const entity_id s : w.extra_seats)
-        out.push_back(s);
+        if (!is_rival_held(w, s)) // BL-1880
+            out.push_back(s);
     return out;
 }
 

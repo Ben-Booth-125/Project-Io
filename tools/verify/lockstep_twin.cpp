@@ -131,6 +131,20 @@
 //       buildings' recipes (the reflexes write them outside the seam) and every
 //       scorer ATTEMPT for a seat, refused or not.
 // --seats 1 is the one-seat run, S1..S3 still checked.
+//
+// THE DROPPED SEAT (BL-1880, MP_DROPPED_SEAT_AI; § A dropped seat). With two or
+// more seats, after the main run two more instances D1 (cap 1) and D2 (the
+// clients' cap) are made from the host's final boundary snapshot and play
+// k_drop_steps more steps of ONE session stream through the netcode's own codec
+// and step boundary (encode_tick_set -> decode_tick_set -> apply_tick_set): an
+// UNSEAT of the last seat at step k_drop_at and a RESEAT at step k_rejoin_at.
+//   D1  the two hash alike after every step, and the last seat is held by the
+//       rival layer exactly on steps [k_drop_at, k_rejoin_at);
+//   D2  while held, the scorer tries to act for that nation (> 0 tries);
+//   D3  before the drop and from the rejoin on, it tries nothing for it, and
+//       nation_ai moves neither its tax tier nor its research queue after the
+//       rejoin (the S1 audit, scoped to the rejoined seat).
+// --seats 1 runs no drop row (the first seat never drops).
 // ---------------------------------------------------------------------------
 //
 // USAGE (repo root):
@@ -140,6 +154,7 @@
 // Exit 0 when every seed passes, 1 when any fails, 2 on a usage error.
 
 #include "scripting/lua_state.hpp"
+#include "core/net_session.hpp" // BL-1880: the stream's codec and step boundary
 #include "core/viewer.hpp" // BL-1874: the app-side viewing nation (S3)
 #include "harness_params.hpp"
 #include "world_digest.hpp"
@@ -352,6 +367,27 @@ void on_command(void* ctx, const corp_command& cmd, corp_command_result r)
     else
         ++sw.rival_applied;
 }
+
+/// BL-1880: the drop row's watch - every scorer try for the dropped nation, by
+/// phase (0 before the drop, 1 held, 2 after the rejoin), any result.
+struct drop_watch
+{
+    entity_id target = null_entity;
+    int       phase  = 0;
+    bool      watching = false;
+    long long hits[3] = {};
+};
+
+void on_drop_command(void* ctx, const corp_command& cmd, corp_command_result)
+{
+    drop_watch& dw = *static_cast<drop_watch*>(ctx);
+    if (dw.watching && (cmd.corp == dw.target || cmd.as_nation == dw.target))
+        ++dw.hits[dw.phase];
+}
+
+constexpr int k_drop_steps = 16; ///< BL-1880: the drop row's steps after the main run
+constexpr int k_drop_at    = 2;  ///< the unseat's step (of the drop row)
+constexpr int k_rejoin_at  = 10; ///< the reseat's step: eight steps held
 
 /// What nation_ai writes directly for a nation: its tax tier and its queues.
 struct seat_books
@@ -666,6 +702,19 @@ struct seed_result
     std::string         first_seat_cmd;
     long long           control_hits = 0;   ///< S1 control: scorer tries for the unseated copy
     bool                control_ran = false;
+    // BL-1880: the drop-and-rejoin row (D1..D3).
+    bool                drop_ran = false;
+    entity_id           drop_nation = null_entity;
+    int                 drop_first_diff = -1;   ///< D1: first step D1 and D2 disagreed, -1 none
+    int                 drop_held_wrong = 0;    ///< D1: steps the held flag stood wrong
+    long long           drop_hits[3] = {};      ///< scorer tries for it: before, held, after
+    int                 drop_books_moved = 0;   ///< D3: ticks after the rejoin its tax/queue moved
+    bool d_ok() const
+    {
+        return !drop_ran
+            || (drop_first_diff < 0 && drop_held_wrong == 0 && drop_hits[1] > 0 && drop_hits[0] == 0
+                && drop_hits[2] == 0 && drop_books_moved == 0);
+    }
     bool s1() const { return seat_auto == 0 && seat_books_moved == 0 && (!control_ran || control_hits > 0); }
     /// BL-1882 (V rows): each seat's views are its own. Run when the host holds two seats.
     bool                views_ran = false;
@@ -693,7 +742,7 @@ struct seed_result
             return false;
         if (!r2_exercised())
             return false;
-        if (!s1() || !s2() || !v() || seats != seats_wanted)
+        if (!s1() || !s2() || !v() || seats != seats_wanted || !d_ok())
             return false;
         for (const client& c : clients)
             if (!c.pass())
@@ -937,6 +986,78 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
     res.rival_auto     = sw.rival_applied;
     res.first_seat_cmd = sw.first_seat_cmd;
 
+    // --- BL-1880: the drop-and-rejoin row, from the host's final boundary ---
+    if (seats.size() >= 2)
+    {
+        res.drop_ran    = true;
+        res.drop_nation = seats.back();
+        const entity_id held = seats.back();
+        std::unique_ptr<world> d1 = join_from_snapshot(host);
+        std::unique_ptr<world> d2 = join_from_snapshot(host);
+        net::session_time c1, c2;
+        drop_watch dw;
+        dw.target = held;
+        corp_command_watch_sink() = corp_command_watch{&on_drop_command, &dw};
+        for (int i = 0; i < k_drop_steps; ++i)
+        {
+            net::tick_set set;
+            set.step = static_cast<std::uint32_t>(ticks + i);
+            if (i == k_drop_at || i == k_rejoin_at)
+            {
+                net::set_entry e;
+                e.what = i == k_drop_at ? net::set_entry::kind::unseat : net::set_entry::kind::reseat;
+                e.from = held;
+                set.entries.push_back(e);
+            }
+            // Through the wire codec, as a client receives it.
+            const net::bytes wire = net::encode_tick_set(set);
+            net::tick_set got;
+            if (!net::decode_tick_set(wire.data(), wire.size(), got))
+            {
+                std::printf("FATAL: the drop row's own set %d failed to decode\n", i);
+                std::exit(1);
+            }
+            dw.phase = i < k_drop_at ? 0 : (i < k_rejoin_at ? 1 : 2);
+            const std::vector<seat_books> b0 = read_seat_books(*d1);
+            meter.to(0, 1);
+            (void)net::apply_tick_set(*d1, reg, got, c1);
+            dw.watching = true;
+            step_world(*d1, reg, ticks + i);
+            dw.watching = false;
+            meter.to(1, threads_b);
+            (void)net::apply_tick_set(*d2, reg, got, c2);
+            step_world(*d2, reg, ticks + i);
+            meter.to(2, 0);
+            const std::vector<seat_books> b1 = read_seat_books(*d1);
+            const bool want_held = i >= k_drop_at && i < k_rejoin_at;
+            if (is_rival_held(*d1, held) != want_held || is_rival_held(*d2, held) != want_held)
+                ++res.drop_held_wrong;
+            if (i > k_rejoin_at) // the rejoin's own tick is where it is first measured from
+                for (const seat_books& x0 : b0)
+                    for (const seat_books& x1 : b1)
+                        if (x0.nation == held && x1.nation == held
+                            && (x0.tax_tier != x1.tax_tier || !is_suffix(x1.queue, x0.queue)
+                                || !is_suffix(x1.es_queue, x0.es_queue)))
+                            ++res.drop_books_moved;
+            const std::uint64_t h1 = world_state_digest(*d1);
+            const std::uint64_t h2 = world_state_digest(*d2);
+            if (h1 != h2 && res.drop_first_diff < 0)
+                res.drop_first_diff = i;
+            std::printf("  drop step %2d%s  held %d  D1 %016" PRIX64 "  D2 %s\n", i,
+                        i == k_drop_at ? " UNSEAT" : (i == k_rejoin_at ? " RESEAT" : "       "),
+                        is_rival_held(*d1, held) ? 1 : 0, h1, h1 == h2 ? "=" : "DIFFER");
+        }
+        corp_command_watch_sink() = corp_command_watch{};
+        for (int k = 0; k < 3; ++k)
+            res.drop_hits[k] = dw.hits[k];
+        std::printf("  D1..D3 (nation %u dropped at %d, rejoined at %d): first disagreement %s%d, held-flag wrong on %d "
+                    "step(s); scorer tries before %lld / held %lld / after %lld; its tax/queue moved after the rejoin %d "
+                    "-> %s\n",
+                    static_cast<unsigned>(held), k_drop_at, k_rejoin_at, res.drop_first_diff < 0 ? "none " : "step ",
+                    res.drop_first_diff < 0 ? 0 : res.drop_first_diff, res.drop_held_wrong, res.drop_hits[0],
+                    res.drop_hits[1], res.drop_hits[2], res.drop_books_moved, res.d_ok() ? "PASS" : "FAIL");
+    }
+
     res.final_host = tick_digest_host.empty() ? 0 : tick_digest_host.back();
     res.seconds    = secs(t0, clk::now());
     for (const client& c : res.clients)
@@ -1010,6 +1131,12 @@ std::vector<std::uint32_t> parse_seeds(const std::string& csv)
 }
 
 } // namespace
+
+// BL-1880: the netcode's two TUs, which the Lua builder's world superset leaves
+// out (the precedent: railway_harness and state_industry_harness include
+// agent_protocol.cpp the same way).
+#include "../../src/core/agent_protocol.cpp"
+#include "../../src/core/net_session.cpp"
 
 int main(int argc, char** argv)
 {

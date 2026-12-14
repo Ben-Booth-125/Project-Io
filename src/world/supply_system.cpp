@@ -559,7 +559,8 @@ void credit_arrived_convoys(world& w, int tick, std::vector<interception_record>
             // commercial reach expanding their sight); sampled here at the discrete
             // completion tick from live orbital positions, then stored (never reconstructed).
             // BL-1882: into the convoy's OWN seat's store (the first seat's is the old one).
-            if (is_seated(w, convoy.corp))
+            // BL-1880: a held seat's convoy still fills its view.
+            if (holds_seat(w, convoy.corp))
                 record_proximity_glimpses_for(w, convoy.corp, src_body, dest_body, tick);
         }
     }
