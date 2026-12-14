@@ -10,6 +10,8 @@
 #include "ui/header_panel.hpp"
 #include "ui/nav_pane.hpp"
 #include "world/spawn_seat.hpp"
+
+#include <algorithm>
 #include "ui/ui_scale.hpp"
 
 #include <imgui.h>
@@ -429,12 +431,25 @@ void app::draw_lobby()
         for (const entity_id n : m_world.extra_seats)
             rows.push_back({n, 0, false});
     }
+    // A nation the AI holds for a dropped human (BL-1880) is listed and marked,
+    // on every instance alike: the held set is world state. The host's own rows
+    // are its connections, so a held nation is added there.
+    for (const entity_id n : m_world.rival_held_seats)
+        if (std::none_of(rows.begin(), rows.end(), [n](const net::net_play::seat_row& r) { return r.nation == n; }))
+            rows.push_back({n, 0, false});
     if (m_net)
         for (const net::net_play::seat_row& r : rows)
         {
             const auto it = m_world.nations.find(r.nation);
             const char* name = it != m_world.nations.end() ? it->second.name.c_str() : "(drawn on join)";
-            ImGui::Text("%s%s", name, r.host ? "  (host)" : (r.nation == m_net->nation() ? "  (you)" : ""));
+            const bool  held = !r.host && is_rival_held(m_world, r.nation);
+            const char* mark = r.host                      ? "  (host)"
+                             : held                        ? "  (AI)"
+                             : r.nation == m_net->nation() ? "  (you)"
+                                                           : "";
+            ImGui::Text("%s%s", name, mark);
+            if (held && ImGui::IsItemHovered())
+                ImGui::SetTooltip("Its player dropped. The AI holds this nation until they rejoin.");
         }
     if (!m_lobby_log.empty())
     {

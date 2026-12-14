@@ -165,7 +165,11 @@ private:
     using clock_t = std::chrono::steady_clock;
     struct progress { std::int64_t acked = -2; clock_t::time_point since{}; };
     std::map<conn_id, progress>             m_progress;  ///< host: each seat's last ack and when it moved
-    std::map<conn_id, clock_t::time_point>  m_snap_sent; ///< host: when each seat was last sent a snapshot
+    /// host: when each seat was last sent a snapshot, and the step it opens on.
+    /// The grace ends at the first ACK of that step (the load is done), not at
+    /// the end of its span, so a client lost just after joining drops in seconds.
+    struct snap_grace { clock_t::time_point sent{}; std::uint32_t first_step = 0; };
+    std::map<conn_id, snap_grace>           m_snap_sent;
     clock_t::time_point                     m_last_pump{};
     clock_t::time_point                     m_heard{};    ///< client: the host's last message
     void drop_silent_seats();
@@ -282,7 +286,7 @@ net_play::events net_play::pump(bool at_boundary, SaveFn&& save_now, FillFn&& fi
                 }
                 for (const bytes& m : framed)
                     m_t->send(c, m);
-                m_snap_sent[c] = clock_t::now(); // BL-1896: its load is not silence
+                m_snap_sent[c] = {clock_t::now(), h.first_step}; // BL-1896: its load is not silence
                 for (auto it = m_sent.lower_bound(h.first_step); it != m_sent.end(); ++it)
                     m_t->send(c, it->second);
                 m_ev.notes.push_back(h.reason == snap_reason::resync ? "a player diverged and was resynced"

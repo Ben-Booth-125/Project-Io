@@ -279,7 +279,8 @@ void net_play::drop_silent_seats()
     // BL-1896 (MULTIPLAYER_PRINCIPLES.md § A dropped seat): a seat the session is
     // waiting on that has acked nothing for k_drop_silence_ms is dropped, and its
     // nation goes to the rival layer at the next set, as a lost connection's does.
-    // A client loading a snapshot it was just sent is exempt for the grace span.
+    // A client loading a snapshot it was just sent is exempt until it acks the
+    // snapshot's first step, at most the grace span.
     const auto now = clock_t::now();
     const std::int64_t need = static_cast<std::int64_t>(m_step) - m_delay;
     std::vector<conn_id> silent;
@@ -299,9 +300,13 @@ void net_play::drop_silent_seats()
             pr.since = now; // not holding anyone up
             continue;
         }
-        if (const auto sn = m_snap_sent.find(c);
-            sn != m_snap_sent.end() && now - sn->second < std::chrono::milliseconds(k_snapshot_grace_ms))
-            continue;
+        if (const auto sn = m_snap_sent.find(c); sn != m_snap_sent.end())
+        {
+            if (s.acked >= static_cast<std::int64_t>(sn->second.first_step))
+                m_snap_sent.erase(sn); // loaded and playing: the grace is spent
+            else if (now - sn->second.sent < std::chrono::milliseconds(k_snapshot_grace_ms))
+                continue;
+        }
         if (now - pr.since > std::chrono::milliseconds(k_drop_silence_ms))
             silent.push_back(c);
     }
