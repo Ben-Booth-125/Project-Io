@@ -1466,7 +1466,7 @@
    "design": "Ben, 2026-12-11: \"In engine, amend rule.\" docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep; TECH_FOUNDATIONS.md § Agent interface (Io instances only). WORK: pick and fetch a transport library (GameNetworkingSockets or ENet; record the call); a session layer where clients send corp_commands to the host and the host stamps each a fixed input delay ahead and broadcasts the per-tick set; sim_loop stalls on a tick until its set has arrived; the join handshake refuses a different build or save-stream version; speed and pause travel as session commands. Every message is untrusted wire input (standing rule): validate as the landed value, reject whole, mutate nothing on rejection; the host gates which nation a connection may command. Two instances on one machine over loopback is the first proof. Time (Ben, 2026-12-11, NR-1376): every player may set speed, pause and resume; two time commands on one tick apply in host order."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "○",
    "sprint": 79,
    "version_goal": "v0.6.0",

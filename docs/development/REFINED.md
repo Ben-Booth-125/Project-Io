@@ -2064,4 +2064,22 @@ on the merged branch, since it needs both.
   - [x] T3 the handshake and the wire validation, with a malformed-message harness (R7).
   - [x] T4 the loopback proof: two headless instances, same world seed and draw seed, >=100 econ ticks, identical hash logs (R8). Before seats exist the session table, not the world, says which nation a connection commands.
 - [x] **Main session.** Merge L1 then L2; wire the session's connection table to the seat set; build; gate harnesses; cold review per item.
-- [ ] **L3 — BL-1878 (join and resync)**, on the merged branch: snapshot join in framed pieces (R9), per-tick hash exchange (R10), reload and replay with a desync folder (R11).
+- [x] **L3 — BL-1878 (join and resync)**, on the merged branch: snapshot join in framed pieces (R9), per-tick hash exchange (R10), reload and replay with a desync folder (R11).
+
+## Sprint 80 — multiplayer you can play (opened 2026-12-13, v0.6.0)
+
+Ben, 2026-12-13: "Begin on these" (BL-1879, BL-1880, BL-1882; BL-1881 public lobbies stays
+blocked on the directory call). Design: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md` § Lobbies,
+§ Seats, § A dropped seat, § Preserve now 5-6; the dropped-seat grant in `docs/ai/AI_OPPONENT.md`
+§ 11. Base: `claude/multiplayer-lobbies-nations-92c630` at 2900648b2. Requirement group
+`sprint-80-multiplayer-play`. Two lanes in their own worktrees; BL-1879 in the main session, since
+it is the integration (the app's frame loop on the session).
+
+- [ ] **L1 — BL-1882 (per-seat views).** Files: `src/world/{survey_system,supply_system,sea_combat,market_clearing,trade}.cpp`, `world.hpp`, `world_save.cpp` (bump), `tools/verify/lockstep_twin.cpp`. A one-seat world hashes as today (the 16 digests unmoved, R12); seat B's survey, sightings and exchanges are B's (R13).
+- [ ] **L2 — BL-1880 (dropped-seat AI).** Files: `src/core/net_session.*` (unseat and reseat entries), `src/core/net_headless.cpp`, `src/world/corp_ai.cpp`, `src/world/nation_ai.cpp`, a held flag in world state (bump), `net_wire_harness`, `lockstep_twin`. Drop and rejoin stamped on one step; between them the scorer acts for the nation, after it does not (R14); no drop hashes as today (R12).
+- [ ] **Main — BL-1879 (private lobby).** Files: `src/core/app.{hpp,cpp}`, a new `src/core/net_play.{hpp,cpp}`, `src/ui/startup_screens.cpp` (Host, Join, the lobby), `src/main.cpp`, `docs/ai/ACTIONS.json`, `docs/ui/ui_elements.json`, `docs/ui/question_log.json`.
+  - [ ] T1 the app on the session: at each economy boundary the frame loop waits for the step's set and applies it before `step_economy`; presses and the time controls route to the session in a networked game (R15).
+  - [ ] T2 each joiner's major drawn from the draw seed, never two the same (R16).
+  - [ ] T3 menu Host and Join; the lobby screen lists the humans and their drawn seats; a join code; Start opens play paused (R17).
+  - [ ] T4 dictionary, surface inventory, question log; a live click with two instances (R17).
+- [ ] **Main session.** Merge L1 then L2; build; gate harnesses (net_wire, lockstep_twin, save_roundtrip, world_determinism, the digest check, the loopbacks); cold review per item; one commit per item.

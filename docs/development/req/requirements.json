@@ -9863,7 +9863,7 @@
    "difficulty": 4,
    "importance": "A",
    "evaluated_difficulty": 4,
-   "status": "open",
+   "status": "complete",
    "written": "2026-12-12",
    "requirements": [
     {
@@ -9926,22 +9926,25 @@
      "id": "R9",
      "text": "BL-1878 (MP_JOIN_AND_RESYNC): a joining client receives the host's tick-boundary snapshot in framed pieces and plays on in agreement from the join tick.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": null
+     "status": "complete",
+     "evidence": "Protocol 2: the joiner builds no world; the host sends its boundary snapshot as SNAP_BEGIN + 256 KiB SNAP_PIECEs, then the sets closed past it; the client checks the loaded world's state_hash against the header before its first step. net_loopback (build_rel, 2026-12-14): plain run, join at boundary 0, 100 econ ticks, step lines identical outright (afa46f365d5c12b0, 112 steps); late run SOLO=10, snapshot of boundary 10 (27.9 MB, 107 pieces), first step 10, agreement over steps 10..42. net_wire_harness 253/253 (SNAP_BEGIN field refusals, piece refusals, late HELLO welcomed at the host boundary).",
+     "verified": "2026-12-14"
     },
     {
      "id": "R10",
      "text": "BL-1878: clients exchange state_hash every economy tick; an injected divergence (verify-only) is caught within one tick.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": null
+     "status": "complete",
+     "evidence": "Every ACK carries (epoch, step, state_hash); the host compares on arrival or when its own hash for that step lands, whichever is later. net_loopback DESYNC_AT=25: the joiner perturbed one treasury after step 25; the host named step 25 (host 2F563A8A170B9E16, client 51E00F15183F49AF) at its next boundary. net_wire rows: client ahead and host ahead both caught; stale-epoch ACKs dropped.",
+     "verified": "2026-12-14"
     },
     {
      "id": "R11",
      "text": "BL-1878: a caught desync reloads the host snapshot and replays the commands since; both snapshots are written to a desync folder for diagnosis.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": null
+     "status": "complete",
+     "evidence": "The diverged client reloads the host's CURRENT boundary (27, at most D past the diverged step; NR-1407) and replays the closed sets from there, the late-join path. DESYNC_AT=25 run: resync epoch 2, replay from step 27, every step from 27 agrees with the host; desync folder step25_epoch2 holds client.iosv and host.iosv (27,978,278 B each) and report.txt. A seat diverging again after 8 resyncs is dropped (net_wire row). Cold review (code-reviewer, 2026-12-13): 4 blockers + 4 smaller findings fixed; finding 6 (the two saved worlds may be a few steps apart) recorded as NR-1407.",
+     "verified": "2026-12-14"
     }
    ]
   }
