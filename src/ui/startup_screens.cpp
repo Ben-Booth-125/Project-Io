@@ -1807,7 +1807,10 @@ void app::draw_main_menu()
         const ImVec2 btn = {280.0f, 40.0f};
         const ImVec2 quick_at = ImGui::GetCursorScreenPos();
         if (ImGui::Button("New Game", btn))
+        {
+            cancel_host_request(); // BL-1879: only Host Game hosts
             open_quick_start();
+        }
         m_ui.escape_drawn[ui_state::esc_main_quick_start].x = quick_at.x + btn.x * 0.5f;
         m_ui.escape_drawn[ui_state::esc_main_quick_start].y = quick_at.y + btn.y * 0.5f;
         if (ImGui::IsItemHovered())
@@ -1817,11 +1820,13 @@ void app::draw_main_menu()
         // MULTIPLAYER (BL-1879; MULTIPLAYER_PRINCIPLES.md § Lobbies): a private lobby.
         // Host Game builds a world exactly as New Game does, then hosts it; Join Game
         // takes the host's join code or address.
+        ImGui::BeginDisabled(networked() || m_net_joining);
         if (ImGui::Button("Host Game", btn))
         {
             request_host(net::k_default_port);
             open_quick_start();
         }
+        ImGui::EndDisabled();
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Build a world, then host it: friends join with the code the lobby shows.\n"
                               "Every player is drawn a major nation at random.");
@@ -1889,6 +1894,7 @@ void app::draw_main_menu()
                                       {ImGui::GetContentRegionAvail().x, btn.y}))
                     {
                         std::string why; // BL-1641: a refusal with a reason says it here
+                        cancel_host_request(); // BL-1879: a load is never hosted
                         if (load_game_from(shown[static_cast<std::size_t>(i)].path, &why))
                             m_load_list_open = false;
                         else if (!why.empty())

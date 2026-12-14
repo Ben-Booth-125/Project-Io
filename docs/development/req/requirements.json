@@ -9945,6 +9945,53 @@
      "status": "complete",
      "evidence": "The diverged client reloads the host's CURRENT boundary (27, at most D past the diverged step; NR-1407) and replays the closed sets from there, the late-join path. DESYNC_AT=25 run: resync epoch 2, replay from step 27, every step from 27 agrees with the host; desync folder step25_epoch2 holds client.iosv and host.iosv (27,978,278 B each) and report.txt. A seat diverging again after 8 resyncs is dropped (net_wire row). Cold review (code-reviewer, 2026-12-13): 4 blockers + 4 smaller findings fixed; finding 6 (the two saved worlds may be a few steps apart) recorded as NR-1407.",
      "verified": "2026-12-14"
+    },
+    {
+     "id": "R12",
+     "text": "BL-1882 (MP_SEAT_VIEWS): each seat sees its own survey, sea map, trade flows and standings; two instances viewing different seats hash identically.",
+     "kind": "headless",
+     "status": "pending",
+     "evidence": "lockstep_twin V1-V6 pass (seed 28). Pending: V3 passes with no ship found (sea half unexercised), no harness switches the viewer and reads a screen, no live click, and the three snapshot digests await the format-only re-pin (NR-1411). Cold review: no correctness bug; reader now refuses home/star views and negative glimpse days; a joiner re-stamps standings."
+    },
+    {
+     "id": "R13",
+     "text": "BL-1880 (MP_DROPPED_SEAT_AI): a dropped human's nation is held by the rival layer from a host-stamped step and returned on rejoin, on every instance alike.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "lockstep_twin seed 28 D1-D3 pass (scorer tries 0/35/0); net_wire unseat/reseat rows. Cold review high finding fixed: a world leaving or starting a session releases every extra and held seat (release_extra_seats), so the layer never holds a nation in single player or for a connected human. Open: NR-1410 (rejoin identity), NR-1412 (AI-queued research on rejoin).",
+     "verified": "2026-12-14"
+    },
+    {
+     "id": "R14",
+     "text": "BL-1880: the held seats save and load (v115), refused whole on any bad entry.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "save_roundtrip 0 FAIL, PY rows (v115/v114).",
+     "verified": "2026-12-14"
+    },
+    {
+     "id": "R15",
+     "text": "BL-1879 (MP_PRIVATE_LOBBY): Host Game / Join Game with a join code; a joiner is drawn a major at random and may join a game already running.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Live click 2026-12-14 (build_rel): host ran at speed III, a second instance joined late with --play-join and opened as Naikeve at the host's date, running. The HELLO is now held to a step boundary so the welcome and snapshot name one step. Loopbacks: plain 40 ticks IDENTICAL; SOLO=10 DESYNC_AT=25 PASS.",
+     "verified": "2026-12-14"
+    },
+    {
+     "id": "R16",
+     "text": "BL-1879: a step is a wall-clock turn (50 ms) and a press lands on every instance about 100 ms later.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Live: speed V, pause and resume each landed 2 steps after the press on both instances; no desync.",
+     "verified": "2026-12-14"
+    },
+    {
+     "id": "R17",
+     "text": "BL-1879: every UI press that changes the world reaches the session (verbs, or a press entry run by the same function as the sender's nation); none changes only the presser's world.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "net_press entry (build, demolish, reduce, cancel queued, mothball, space, army group), road through place_road, five diplomacy/market verbs added to the wire list. net_wire 302/302 (round trips, 12 refusals, ownership apply rows). Live: the joiner reopened its mothballed quarry; the flag is hashed and no desync followed over many steps.",
+     "verified": "2026-12-14"
     }
    ]
   }

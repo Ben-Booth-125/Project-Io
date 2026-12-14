@@ -275,3 +275,12 @@ bool hand_seat_to_rival(world& w, entity_id nation);
 /// every seat opens. Returns false and mutates NOTHING when @p nation is not
 /// held by the rival layer. Called only by the stream's reseat entry.
 bool return_seat_to_human(world& w, entity_id nation);
+
+/// BL-1879 x BL-1880: the world is single player again - every seat past the first
+/// and every seat the rival layer held are let go (`extra_seats`, `rival_held_seats`
+/// and the extra seats' own views emptied), so each of those nations is an ordinary
+/// rival major. The grant lets the layer act for a DISCONNECTED human's nation, and
+/// never in a single-player session: a world that leaves a session (a host's session
+/// ending, a save opened alone, a world about to be hosted afresh) has no human to
+/// hold any of those seats for. Deterministic.
+void release_extra_seats(world& w);

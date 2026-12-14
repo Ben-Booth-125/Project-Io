@@ -4,6 +4,9 @@
 #include "sim_loop.hpp"       // sim_loop::max_speed (constants only; no SDL here)
 #include "world/components.hpp"
 #include "world/spawn_seat.hpp"   // add_seat: a seat entry seats its nation
+#include "world/construction.hpp" // BL-1879: the press entry runs the app's own executors
+#include "world/logistics.hpp"    // invalidate_logistics_caches (a mothball flips the anchor set)
+#include "world/recipe_registry.hpp"
 #include "world/world.hpp"
 
 #include <algorithm>
@@ -196,6 +199,168 @@ bool get_command_record(reader& r, corp_command& out)
     return true;
 }
 
+// --- BL-1879: the press record ---------------------------------------------------
+
+void put_press_record(writer& w, const net_press& p)
+{
+    w.u8(static_cast<std::uint8_t>(p.what));
+    switch (p.what)
+    {
+        case net_press::op::build:
+        case net_press::op::reduce:
+            w.u32(p.tile);
+            w.u8(p.type);
+            w.u8(p.target);
+            w.u16(p.recipe);
+            break;
+        case net_press::op::demolish:
+        case net_press::op::mothball:
+            w.u32(p.subject);
+            break;
+        case net_press::op::cancel_queued:
+            w.u32(p.index);
+            w.u32(p.tile);
+            w.u8(p.type);
+            w.u8(p.target);
+            w.u16(p.recipe);
+            break;
+        case net_press::op::army_group:
+            w.u8(p.group_kind);
+            w.u32(p.subject);
+            w.u8(static_cast<std::uint8_t>(std::min(p.units.size(), k_max_press_units + 1)));
+            for (std::size_t i = 0; i < p.units.size() && i <= k_max_press_units; ++i)
+                w.u32(p.units[i]);
+            break;
+        case net_press::op::space:
+        {
+            const space_command& c = p.space;
+            w.u8(c.verb);
+            w.u8(c.cls);
+            w.u8(c.role);
+            w.u32(c.node_body);
+            w.u8(c.node_kind);
+            w.u32(c.subject);
+            w.u32(static_cast<std::uint32_t>(c.slot));
+            w.u32(static_cast<std::uint32_t>(c.slot_to));
+            w.u8(c.module);
+            const std::size_t nn = std::min(c.name.size(), k_max_press_name_bytes + 1);
+            w.u8(static_cast<std::uint8_t>(nn));
+            for (std::size_t i = 0; i < nn; ++i)
+                w.u8(static_cast<std::uint8_t>(c.name[i]));
+            w.u8(c.layout.level);
+            const std::size_t kn = std::min(c.layout.kinds.size(), k_max_press_layout_bytes + 1);
+            w.u16(static_cast<std::uint16_t>(kn));
+            for (std::size_t i = 0; i < kn; ++i)
+                w.u8(c.layout.kinds[i]);
+            for (const std::uint8_t d : c.design)
+                w.u8(d);
+            w.u32(c.target);
+            w.u8(c.target_kind);
+            w.u8(c.clear ? 1 : 0);
+            w.u32(c.from_body);
+            break;
+        }
+    }
+}
+
+/// Read one press record, every field checked as the value that lands, the
+/// space command's nation left null (the sender's, set at apply). `out` is
+/// written only when every field passed.
+bool get_press_record(reader& r, net_press& out)
+{
+    net_press p;
+    const std::uint8_t op = r.u8();
+    if (!r.ok || op > static_cast<std::uint8_t>(net_press::op::army_group))
+        return false;
+    p.what = static_cast<net_press::op>(op);
+    switch (p.what)
+    {
+        case net_press::op::build:
+        case net_press::op::reduce:
+            p.tile   = r.u32();
+            p.type   = r.u8();
+            p.target = r.u8();
+            p.recipe = r.u16();
+            if (!r.ok || p.tile == null_entity || p.type >= building_type_count
+                || p.target >= static_cast<std::uint8_t>(resource_count))
+                return false;
+            break;
+        case net_press::op::demolish:
+        case net_press::op::mothball:
+            p.subject = r.u32();
+            if (!r.ok || p.subject == null_entity)
+                return false;
+            break;
+        case net_press::op::cancel_queued:
+            p.index  = r.u32();
+            p.tile   = r.u32();
+            p.type   = r.u8();
+            p.target = r.u8();
+            p.recipe = r.u16();
+            if (!r.ok || p.tile == null_entity || p.type >= building_type_count
+                || p.target >= static_cast<std::uint8_t>(resource_count))
+                return false;
+            break;
+        case net_press::op::army_group:
+        {
+            p.group_kind = r.u8();
+            p.subject    = r.u32();
+            const std::uint8_t n = r.u8();
+            if (!r.ok || p.group_kind < 1 || p.group_kind > 3 || n == 0 || n > k_max_press_units
+                || (p.group_kind == 2) != (p.subject != null_entity))
+                return false;
+            p.units.reserve(n);
+            for (std::uint8_t i = 0; i < n; ++i)
+            {
+                const entity_id u = r.u32();
+                if (!r.ok || u == null_entity || (!p.units.empty() && u <= p.units.back()))
+                    return false; // ascending, so no unit twice
+                p.units.push_back(u);
+            }
+            break;
+        }
+        case net_press::op::space:
+        {
+            space_command& c = p.space;
+            c.verb      = r.u8();
+            c.cls       = r.u8();
+            c.role      = r.u8();
+            c.node_body = r.u32();
+            c.node_kind = r.u8();
+            c.subject   = r.u32();
+            c.slot      = static_cast<int32_t>(r.u32());
+            c.slot_to   = static_cast<int32_t>(r.u32());
+            c.module    = r.u8();
+            const std::uint8_t nn = r.u8();
+            if (!r.ok || nn > k_max_press_name_bytes)
+                return false;
+            c.name.reserve(nn);
+            for (std::uint8_t i = 0; i < nn; ++i)
+                c.name.push_back(static_cast<char>(r.u8()));
+            c.layout.level = r.u8();
+            const std::uint16_t kn = r.u16();
+            if (!r.ok || kn > k_max_press_layout_bytes)
+                return false;
+            c.layout.kinds.reserve(kn);
+            for (std::uint16_t i = 0; i < kn; ++i)
+                c.layout.kinds.push_back(r.u8());
+            for (std::uint8_t& d : c.design)
+                d = r.u8();
+            c.target      = r.u32();
+            c.target_kind = r.u8();
+            const std::uint8_t clear = r.u8();
+            c.from_body   = r.u32();
+            if (!r.ok || clear > 1)
+                return false;
+            c.clear  = clear == 1;
+            c.nation = null_entity; // the sender's, at apply - never the wire's
+            break;
+        }
+    }
+    out = std::move(p);
+    return true;
+}
+
 bool valid_time(std::uint8_t kind, std::uint8_t speed, time_command& out)
 {
     if (kind > static_cast<std::uint8_t>(time_kind::resume))
@@ -342,6 +507,26 @@ bytes encode_time(const time_command& t)
     return std::move(w.b);
 }
 
+bytes encode_press(const net_press& p)
+{
+    writer w;
+    w.u8(static_cast<std::uint8_t>(msg_type::press));
+    put_press_record(w, p);
+    return std::move(w.b);
+}
+
+bool decode_press(const std::uint8_t* p, std::size_t n, net_press& out)
+{
+    if (!type_is(p, n, msg_type::press))
+        return false;
+    reader r{p, n, 1};
+    net_press got;
+    if (!get_press_record(r, got) || !r.done())
+        return false;
+    out = std::move(got);
+    return true;
+}
+
 bytes encode_tick_set(const tick_set& s)
 {
     writer w;
@@ -359,6 +544,8 @@ bytes encode_tick_set(const tick_set& s)
         {
             // no payload: the nation is `from`
         }
+        else if (e.what == set_entry::kind::press)
+            put_press_record(w, e.press);
         else if (e.what == set_entry::kind::clock)
         {
             w.u32(static_cast<std::uint32_t>(e.until >> 32));
@@ -555,6 +742,12 @@ bool decode_tick_set(const std::uint8_t* p, std::size_t n, tick_set& out)
             e.what = set_entry::kind::unseat; // BL-1880: from already read and non-null
         else if (kind == static_cast<std::uint8_t>(set_entry::kind::reseat))
             e.what = set_entry::kind::reseat; // BL-1880
+        else if (kind == static_cast<std::uint8_t>(set_entry::kind::press))
+        {
+            e.what = set_entry::kind::press;
+            if (!get_press_record(r, e.press))
+                return false;
+        }
         else if (kind == static_cast<std::uint8_t>(set_entry::kind::clock))
         {
             e.what = set_entry::kind::clock;
@@ -900,6 +1093,21 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
             (void)enqueue(e);
             return out;
         }
+        case msg_type::press:
+        {
+            net_press pr;
+            if (!decode_press(p, n, pr))
+            {
+                count(refusal::malformed);
+                return out;
+            }
+            set_entry e;
+            e.what  = set_entry::kind::press;
+            e.from  = s.nation; // a press acts only as its sender's nation
+            e.press = std::move(pr);
+            (void)enqueue(e);
+            return out;
+        }
         case msg_type::time:
         {
             time_command tc;
@@ -1074,6 +1282,22 @@ bool host_session::submit_local(const corp_command& cmd)
     e.what = set_entry::kind::command;
     e.from = m_cfg.host_nation;
     e.cmd  = checked;
+    return enqueue(e);
+}
+
+bool host_session::submit_local_press(const net_press& p)
+{
+    const bytes wire = encode_press(p);
+    net_press checked;
+    if (!decode_press(wire.data(), wire.size(), checked))
+    {
+        count(refusal::malformed);
+        return false;
+    }
+    set_entry e;
+    e.what  = set_entry::kind::press;
+    e.from  = m_cfg.host_nation;
+    e.press = std::move(checked);
     return enqueue(e);
 }
 
@@ -1298,6 +1522,93 @@ std::size_t count_entries(const tick_set& s, set_entry::kind k)
     return n;
 }
 
+bool apply_net_press(world& w, const recipe_registry& reg, entity_id nation, const net_press& p)
+{
+    if (w.nations.find(nation) == w.nations.end())
+        return false;
+    const auto owns = [&](entity_id building) {
+        const auto& a = w.nations.at(nation).state_assets;
+        return w.buildings.count(building) != 0 && std::find(a.begin(), a.end(), building) != a.end();
+    };
+    switch (p.what)
+    {
+        case net_press::op::build:
+        case net_press::op::reduce:
+        {
+            const auto type   = static_cast<building_type>(p.type);
+            const auto target = static_cast<resource_type>(p.target);
+            if (w.tiles.find(p.tile) == w.tiles.end())
+                return false;
+            // As the build verb: a stated recipe names a processor the registry holds.
+            if (p.recipe != no_recipe
+                && (type != building_type::processing_facility || reg.get_recipe(p.recipe) == nullptr))
+                return false;
+            if (p.what == net_press::op::reduce)
+                return reduce_on_tile(w, reg, nation, p.tile, type, target, p.recipe) != tile_reduce_result::none;
+            entity_id built = null_entity;
+            const construction_result r = construct_or_queue_nation(w, reg, nation, p.tile, type, target, p.recipe, built);
+            return r == construction_result::placed || r == construction_result::queued;
+        }
+        case net_press::op::demolish:
+            return owns(p.subject) && demolish_building(w, nation, p.subject);
+        case net_press::op::mothball:
+            if (!owns(p.subject))
+                return false;
+            w.buildings.at(p.subject).decommissioned = !w.buildings.at(p.subject).decommissioned;
+            invalidate_logistics_caches(w);
+            return true;
+        case net_press::op::cancel_queued:
+        {
+            // The order the presser saw: at its index if it is still there, else the
+            // first of the sender's own orders of that kind on that tile (the queue
+            // may have moved between the press and its step).
+            const auto is_it = [&](std::size_t i) {
+                const world::queued_build& q = w.build_queue[i];
+                return q.nation == nation && q.tile == p.tile && static_cast<std::uint8_t>(q.type) == p.type
+                    && static_cast<std::uint8_t>(q.target) == p.target && q.recipe == p.recipe;
+            };
+            if (p.index < w.build_queue.size() && is_it(p.index))
+                return cancel_queued_build(w, p.index);
+            for (std::size_t i = 0; i < w.build_queue.size(); ++i)
+                if (is_it(i))
+                    return cancel_queued_build(w, i);
+            return false;
+        }
+        case net_press::op::space:
+        {
+            space_command c = p.space;
+            c.nation = nation;
+            return apply_space_command(w, reg, c).result == space_command_result::applied;
+        }
+        case net_press::op::army_group:
+        {
+            // The app's Form group / Merge / Split off loop: the first unit into a new
+            // group (or the merge target), the rest into the group it made.
+            entity_id into = p.group_kind == 2 ? p.subject : null_entity;
+            bool any = false;
+            for (const entity_id unit : p.units)
+            {
+                corp_command cmd;
+                cmd.corp         = nation;
+                cmd.as_nation    = nation;
+                cmd.verb         = corp_verb::set_army_group;
+                cmd.subject      = unit;
+                cmd.counterparty = into;
+                cmd.order        = into == null_entity ? 1u : 0u;
+                entity_id made = null_entity;
+                if (apply_corp_command(w, reg, cmd, &made) == corp_command_result::applied)
+                {
+                    any = true;
+                    if (into == null_entity)
+                        into = made;
+                }
+            }
+            return any;
+        }
+    }
+    return false;
+}
+
 int apply_tick_set(world& w, const recipe_registry& reg, const tick_set& set, session_time& clock,
                    std::vector<corp_command_result>* results)
 {
@@ -1320,6 +1631,8 @@ int apply_tick_set(world& w, const recipe_registry& reg, const tick_set& set, se
             // seated nation or a full set - identically on every instance.
             (void)add_seat(w, e.from);
         }
+        else if (e.what == set_entry::kind::press)
+            (void)apply_net_press(w, reg, e.from, e.press);
         else if (e.what == set_entry::kind::clock)
         {
             clock.clock_until   = e.until;

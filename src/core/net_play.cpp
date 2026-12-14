@@ -328,8 +328,11 @@ void net_play::finish_step(std::uint64_t hash)
         m_sent.erase(m_step);
         m_hs->record_hash(m_step, hash);
     }
-    else if (m_t)
+    else if (m_t && !m_cs->snapshot_pending())
     {
+        // Review fix: while a resync's snapshot arrives, the epoch is already the new
+        // one and this world the diverged one - an ack would be judged against the
+        // host's fresh boundary and flag a second, spurious desync.
         m_t->send(1, encode_ack({m_cs->epoch(), m_step, hash}));
         m_t->flush();
     }
@@ -345,6 +348,29 @@ void net_play::submit(const corp_command& cmd)
     else
     {
         m_t->send(1, encode_command(cmd));
+        m_t->flush();
+    }
+}
+
+void net_play::host_receive(conn_id c, const bytes& data)
+{
+    for (const outgoing& o : m_hs->on_message(c, data.data(), data.size()))
+    {
+        m_t->send(o.conn, o.data);
+        if (o.then_disconnect)
+            m_t->disconnect(o.conn);
+    }
+}
+
+void net_play::submit_press(const net_press& p)
+{
+    if (m_lost)
+        return;
+    if (m_role == role::host)
+        (void)m_hs->submit_local_press(p);
+    else
+    {
+        m_t->send(1, encode_press(p));
         m_t->flush();
     }
 }

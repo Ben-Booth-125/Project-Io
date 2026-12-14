@@ -1512,6 +1512,9 @@ private:
 public:
     /// Host Game (the menu): host once play opens, on @p port.
     void request_host(std::uint16_t port) { m_net_host_pending = true; m_net_port = port; }
+    /// A New Game or a load that is not Host Game: an earlier Host press is withdrawn.
+    void cancel_host_request() { m_net_host_pending = false; }
+    bool m_net_abandon_load = false; ///< BL-1879: a client lost its host while the joined world painted
     /// Join Game: @p target is a join code or "host[:port]". False with a reason
     /// in m_net_message when it cannot connect.
     bool join_session(const std::string& target);

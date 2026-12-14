@@ -2817,8 +2817,8 @@ void draw_building_actions(world& w, const recipe_registry& reg, ui_state& ui, e
         if (tile_icon_button("##bld_mothball", bsz, owned, tip,
                              mothballed ? glyph_reopen : glyph_mothball) && owned)
         {
-            building.decommissioned = !building.decommissioned;
-            invalidate_logistics_caches(w); // a (un)decommissioned port/hub (un)anchors supply
+            // BL-1879: applied by app::render (a press in a networked game), not mid-draw.
+            ui.construction.pending_mothball = sel;
         }
     }
 

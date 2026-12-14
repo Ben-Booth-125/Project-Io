@@ -388,6 +388,11 @@ struct construction_state
     /// queue only): the index into `world::build_queue`, or -1 for none.
     int           pending_cancel_queued = -1;
 
+    /// The building card's Mothball / Reopen toggle (BL-1879: deferred to `app::render`
+    /// like a demolition, so a networked game can send it as a press). The building to
+    /// toggle, or `null_entity` for none.
+    entity_id     pending_mothball = null_entity;
+
 
     // (BL-343's pending_law_toggle lived here until BL-480: enactment is the
     // author nation's act now, so no player surface enqueues a law flip.)

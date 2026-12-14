@@ -27,6 +27,7 @@
 #include "net_session.hpp"
 #include "net_transport.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <map>
@@ -98,6 +99,8 @@ public:
     /// A local press: the host's own seat submits; a client sends it.
     void submit(const corp_command& cmd);
     void submit_time(const time_command& tc);
+    /// BL-1879: a press the corp verbs do not carry (net_press).
+    void submit_press(const net_press& p);
 
     /// Client: the arrived snapshot (after `events::snapshot_arrived`).
     bool take_snapshot(snapshot_header& h, bytes& snap);
@@ -139,6 +142,11 @@ private:
     std::string                        m_why;
     int                                m_resyncs = 0;
     events                             m_ev;
+    /// Host: HELLOs that arrived between boundaries, answered at the next one, so
+    /// the welcome's first step and the snapshot's are the same step (a welcome
+    /// mid-turn named one step and the snapshot, served at the boundary, the next).
+    std::vector<std::pair<conn_id, bytes>> m_held_hellos;
+    void host_receive(conn_id c, const bytes& data);
 };
 
 // --- the pump, inline: it calls back into the app ------------------------------
@@ -153,6 +161,13 @@ net_play::events net_play::pump(bool at_boundary, SaveFn&& save_now, FillFn&& fi
         out.lost = m_lost;
         return out;
     }
+    if (m_role == role::host && at_boundary && !m_held_hellos.empty())
+    {
+        std::vector<std::pair<conn_id, bytes>> held;
+        held.swap(m_held_hellos);
+        for (const auto& [c, data] : held)
+            host_receive(c, data);
+    }
     transport_event ev;
     while (m_t->poll(ev, 0))
     {
@@ -165,14 +180,15 @@ net_play::events net_play::pump(bool at_boundary, SaveFn&& save_now, FillFn&& fi
                     m_ev.notes.push_back("a player is connecting");
                     break;
                 case transport_event::kind::received:
-                    for (const outgoing& o : m_hs->on_message(ev.conn, ev.data.data(), ev.data.size()))
-                    {
-                        m_t->send(o.conn, o.data);
-                        if (o.then_disconnect)
-                            m_t->disconnect(o.conn);
-                    }
+                    if (!at_boundary && !ev.data.empty() && ev.data[0] == static_cast<std::uint8_t>(msg_type::hello))
+                        m_held_hellos.emplace_back(ev.conn, std::move(ev.data));
+                    else
+                        host_receive(ev.conn, ev.data);
                     break;
                 case transport_event::kind::disconnected:
+                    m_held_hellos.erase(std::remove_if(m_held_hellos.begin(), m_held_hellos.end(),
+                                                       [&](const auto& h) { return h.first == ev.conn; }),
+                                        m_held_hellos.end());
                     m_hs->on_disconnect(ev.conn);
                     m_ev.notes.push_back("a player left");
                     break;

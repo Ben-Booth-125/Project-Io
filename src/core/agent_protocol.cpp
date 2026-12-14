@@ -210,6 +210,13 @@ bool wire_nation_verb(corp_verb v)
         case corp_verb::disband_unit:
         case corp_verb::withdraw_from_battle:
         case corp_verb::raze_centre:
+        // BL-1879: the nation's own diplomacy and market presses, which the app sends as
+        // the seat in single player; a networked game's wire must carry them too.
+        case corp_verb::offer_friendship:
+        case corp_verb::accept_friendship:
+        case corp_verb::return_to_neutral:
+        case corp_verb::found_market:
+        case corp_verb::close_market:
             return true;
         default:
             return false;

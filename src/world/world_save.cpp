@@ -8309,7 +8309,9 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                         || !r_int(in, st.regions_done) || !r_int(in, st.ticks_remaining))
                         return false;
                     const auto bit = s.bodies.find(body);
-                    if (bit == s.bodies.end() || (k > 0 && body <= prev) || static_cast<uint8_t>(st.phase) == 1)
+                    // Review fix: never the home world or the star - the mirror never writes them.
+                    if (bit == s.bodies.end() || (k > 0 && body <= prev) || static_cast<uint8_t>(st.phase) == 1
+                        || body == s.home_body || body == s.star_body)
                         return false;
                     const int regions = survey_region_count(bit->second.grid_width, bit->second.grid_height);
                     if (st.regions_done < 0 || st.regions_done > st.regions_total || st.regions_total > regions)
@@ -8329,7 +8331,9 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 {
                     entity_id body = null_entity;
                     int t = 0;
-                    if (!r_id(in, body) || !r_int(in, t) || s.bodies.count(body) == 0 || (k > 0 && body <= prev))
+                    // Review fix: a day tick is never negative (a reader subtracts it from today).
+                    if (!r_id(in, body) || !r_int(in, t) || s.bodies.count(body) == 0 || (k > 0 && body <= prev)
+                        || t < 0)
                         return false;
                     v.glimpse_tick.emplace_hint(v.glimpse_tick.end(), body, t);
                     prev = body;
@@ -8340,7 +8344,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     }
     // ===== END BL-1874 =====
     // ===== BEGIN BL-1880 (v115): the seats held by the rival layer. Untrusted, refused
-    // whole on any breach of world_save.hpp's v114 paragraph. A v113 (and older) stream
+    // whole on any breach of world_save.hpp's v115 paragraph. A v114 (and older) stream
     // ends before it: no seat is held. =====
     if (world_stream_has_rival_held(version))
     {

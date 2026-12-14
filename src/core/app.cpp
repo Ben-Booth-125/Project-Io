@@ -90,6 +90,7 @@
 #include <chrono> // poll_wizard_surface's zero-wait future probe
 #include <thread> // join_workers' wait (BL-1108)
 #include "world/logistics.hpp"
+#include "world/spawn_seat.hpp" // BL-1879: release_extra_seats
 #include "world/market_clearing.hpp"
 #include "world/orbital_system.hpp"
 #include "world/resource_names.hpp" // BL-652: name the good in the unpriced-basket warning
@@ -1620,8 +1621,16 @@ void app::draw_painting_screen()
             sim_loop resumed;
             resumed.restore(m_sim_loop.sim_tick(), m_sim_loop.day_tick(), m_sim_loop.econ_tick(),
                             m_sim_loop.elapsed_days(), m_sim_loop.speed());
+            if (m_net)
+                resumed.set_step_limit(m_sim_loop.step_limit()); // BL-1879: the session's hold survives the wait
             m_sim_loop = resumed;
             m_screen   = app_screen::in_game;
+            if (m_net_abandon_load)
+            {
+                // BL-1879: the host was lost while the joined world painted.
+                m_net_abandon_load = false;
+                exit_to_menu();
+            }
         }
         else
         {
@@ -2784,6 +2793,8 @@ void app::dispatch_action(ui::canvas_command cmd)
             save_game_to(quick_save_path());
             return;
         case ui::canvas_command::quick_load:
+            if (m_net)
+                return; // BL-1879: a networked game's world is the session's, not a file's
             load_game_from(quick_save_path());
             return;
 
@@ -2933,6 +2944,8 @@ bool app::load_game_from(const std::string& path, std::string* why_out)
     m_ground_prebake_wizard = false;
     m_ground_world_live    = true;
     m_world               = std::move(w);
+    if (!m_net)
+        release_extra_seats(m_world); // BL-1879: a save opened alone is a single-player game
     ui::reset_site_finder(); // the last world's grid and quotes name its tiles, not these
     m_generation_report   = std::move(env.report);
     m_active_world_params = env.params;
@@ -3586,6 +3599,23 @@ void app::render()
     // (tile Selection element) or a placement-mode canvas click. Centralised here
     // so the const-world UI surfaces only enqueue; the world mutation happens once,
     // against app's mutable world. See construction.hpp / SELECTION.md.
+    // BL-1879: in a networked game each of these presses is a session press (net_press),
+    // applied on every instance by the same function, as this seat's nation. It lands a
+    // turn or two later; the line says it was ordered, and the map shows the rest.
+    if (m_net && m_ui.construction.pending_tile != null_entity)
+    {
+        net::net_press p;
+        p.what   = net::net_press::op::build;
+        p.tile   = m_ui.construction.pending_tile;
+        p.type   = static_cast<std::uint8_t>(m_ui.construction.pending_type);
+        p.target = static_cast<std::uint8_t>(m_ui.construction.pending_target);
+        p.recipe = m_ui.construction.pending_recipe;
+        m_net->submit_press(p);
+        m_ui.construction.last_message       = "Building ordered.";
+        m_ui.construction.pending_tile       = null_entity;
+        m_ui.construction.pending_keeps_tile = false;
+        m_ui.construction.pending_recipe     = no_recipe;
+    }
     if (m_ui.construction.pending_tile != null_entity)
     {
         entity_id built = null_entity;
@@ -3689,6 +3719,19 @@ void app::render()
     // and the second press resolves which neighbour. No player surface passes
     // `k_road_side_auto` any more; the guess it stood for is what made a tile the player was
     // building OUT of answer "this tile already has an equal or better road".
+    if (m_net && m_ui.construction.pending_road_tile != null_entity)
+    {
+        corp_command cmd; // BL-1879: the verb runs the same place_road, as the nation
+        cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
+        cmd.corp      = viewing_seat(m_world);
+        cmd.verb      = corp_verb::place_road;
+        cmd.tile      = m_ui.construction.pending_road_tile;
+        cmd.road_tier = m_ui.construction.pending_road_tier;
+        cmd.road_side = m_ui.construction.pending_road_side;
+        (void)player_command(cmd);
+        m_ui.construction.last_message      = "Road ordered.";
+        m_ui.construction.pending_road_tile = null_entity;
+    }
     if (m_ui.construction.pending_road_tile != null_entity)
     {
         const construction_result r = place_road(
@@ -3833,6 +3876,15 @@ void app::render()
     // Execute a demolition queued this frame by the building Selection element. The
     // selection is cleared on success: the entity it pointed at no longer exists, and
     // leaving it dangling would leave the panel resolving a dead id.
+    if (m_net && m_ui.construction.pending_demolish != null_entity)
+    {
+        net::net_press p; // BL-1879
+        p.what    = net::net_press::op::demolish;
+        p.subject = m_ui.construction.pending_demolish;
+        m_net->submit_press(p);
+        m_ui.construction.last_message     = "Demolition ordered.";
+        m_ui.construction.pending_demolish = null_entity;
+    }
     if (m_ui.construction.pending_demolish != null_entity)
     {
         const entity_id doomed = m_ui.construction.pending_demolish;
@@ -3855,6 +3907,18 @@ void app::render()
 
     // THE BUILD HERE "-" (Ben, 2026-11-25): one fewer of a kind on a tile - an order
     // cancelled before a site, a site before a standing building.
+    if (m_net && m_ui.construction.pending_reduce_tile != null_entity)
+    {
+        net::net_press p; // BL-1879
+        p.what   = net::net_press::op::reduce;
+        p.tile   = m_ui.construction.pending_reduce_tile;
+        p.type   = static_cast<std::uint8_t>(m_ui.construction.pending_reduce_type);
+        p.target = static_cast<std::uint8_t>(m_ui.construction.pending_reduce_target);
+        p.recipe = m_ui.construction.pending_reduce_recipe;
+        m_net->submit_press(p);
+        m_ui.construction.last_message        = "Removal ordered.";
+        m_ui.construction.pending_reduce_tile = null_entity;
+    }
     if (m_ui.construction.pending_reduce_tile != null_entity)
     {
         const tile_reduce_result rr =
@@ -3885,7 +3949,44 @@ void app::render()
         m_ui.construction.pending_reduce_tile = null_entity; // consume the request
     }
 
+    // The building card's Mothball / Reopen (BL-1879: deferred from the draw).
+    if (m_ui.construction.pending_mothball != null_entity)
+    {
+        const entity_id b = m_ui.construction.pending_mothball;
+        m_ui.construction.pending_mothball = null_entity;
+        if (m_net)
+        {
+            net::net_press p;
+            p.what    = net::net_press::op::mothball;
+            p.subject = b;
+            m_net->submit_press(p);
+        }
+        else if (const auto it = m_world.buildings.find(b); it != m_world.buildings.end())
+        {
+            it->second.decommissioned = !it->second.decommissioned;
+            invalidate_logistics_caches(m_world); // a (un)decommissioned port/hub (un)anchors supply
+        }
+    }
+
     // A Construction ledger queue row's cancel (Ben, 2026-11-25).
+    if (m_net && m_ui.construction.pending_cancel_queued >= 0)
+    {
+        const auto i = static_cast<std::size_t>(m_ui.construction.pending_cancel_queued);
+        if (i < m_world.build_queue.size())
+        {
+            const world::queued_build& q = m_world.build_queue[i];
+            net::net_press p; // BL-1879: the order as the presser saw it
+            p.what   = net::net_press::op::cancel_queued;
+            p.index  = static_cast<std::uint32_t>(i);
+            p.tile   = q.tile;
+            p.type   = static_cast<std::uint8_t>(q.type);
+            p.target = static_cast<std::uint8_t>(q.target);
+            p.recipe = q.recipe;
+            m_net->submit_press(p);
+            m_ui.construction.last_message = "Cancel ordered.";
+        }
+        m_ui.construction.pending_cancel_queued = -1;
+    }
     if (m_ui.construction.pending_cancel_queued >= 0)
     {
         const bool ok = cancel_queued_build(m_world, static_cast<std::size_t>(m_ui.construction.pending_cancel_queued));
@@ -4406,42 +4507,60 @@ void app::render()
         m_ui.pending_army_group = {};
         std::vector<entity_id> units = op.units;
         std::sort(units.begin(), units.end());
-        entity_id into = op.kind == 2 ? op.target : null_entity;
-        int applied = 0, refused = 0;
-        for (const entity_id unit : units)
+        units.erase(std::unique(units.begin(), units.end()), units.end());
+        if (m_net && !units.empty())
         {
-            corp_command cmd;
-            cmd.tick         = static_cast<int>(m_sim_loop.day_tick());
-            cmd.corp         = viewing_seat(m_world);
-            cmd.verb         = corp_verb::set_army_group;
-            cmd.subject      = unit;
-            cmd.counterparty = into;
-            cmd.order        = into == null_entity ? 1u : 0u;
-            entity_id made = null_entity;
-            const corp_command_result r = player_command(cmd, &made);
-            if (r == corp_command_result::applied)
-            {
-                ++applied;
-                if (into == null_entity)
-                    into = made;
-            }
-            else
-                ++refused;
+            // BL-1879: the whole loop is one press, so the group the first unit makes
+            // is the one the rest join on every instance.
+            if (units.size() > net::k_max_press_units)
+                units.resize(net::k_max_press_units);
+            net::net_press p;
+            p.what       = net::net_press::op::army_group;
+            p.group_kind = static_cast<std::uint8_t>(op.kind);
+            p.subject    = op.kind == 2 ? op.target : null_entity;
+            p.units      = units;
+            m_net->submit_press(p);
+            m_ui.construction.last_message = op.kind == 2 ? "Merge ordered." : "Army group ordered.";
         }
-        const std::string name = army_group_name(m_world, into);
-        if (applied == 0)
-            m_ui.construction.last_message = op.kind == 2 ? "Couldn't merge those groups."
-                                                          : "Couldn't form an army group.";
-        else if (op.kind == 1)
-            m_ui.construction.last_message = name + " formed.";
-        else if (op.kind == 2)
-            m_ui.construction.last_message = "Merged into the " + name + ".";
         else
-            m_ui.construction.last_message = "Split off as the " + name + ".";
-        if (refused > 0 && applied > 0)
-            m_ui.construction.last_message += " " + std::to_string(refused) + " refused.";
-        if (into != null_entity)
-            ui::select_army_group(m_world, m_ui, into);
+        {
+            entity_id into = op.kind == 2 ? op.target : null_entity;
+            int applied = 0, refused = 0;
+            for (const entity_id unit : units)
+            {
+                corp_command cmd;
+                cmd.tick         = static_cast<int>(m_sim_loop.day_tick());
+                cmd.corp         = viewing_seat(m_world);
+                cmd.verb         = corp_verb::set_army_group;
+                cmd.subject      = unit;
+                cmd.counterparty = into;
+                cmd.order        = into == null_entity ? 1u : 0u;
+                entity_id made = null_entity;
+                const corp_command_result r = player_command(cmd, &made);
+                if (r == corp_command_result::applied)
+                {
+                    ++applied;
+                    if (into == null_entity)
+                        into = made;
+                }
+                else
+                    ++refused;
+            }
+            const std::string name = army_group_name(m_world, into);
+            if (applied == 0)
+                m_ui.construction.last_message = op.kind == 2 ? "Couldn't merge those groups."
+                                                              : "Couldn't form an army group.";
+            else if (op.kind == 1)
+                m_ui.construction.last_message = name + " formed.";
+            else if (op.kind == 2)
+                m_ui.construction.last_message = "Merged into the " + name + ".";
+            else
+                m_ui.construction.last_message = "Split off as the " + name + ".";
+            if (refused > 0 && applied > 0)
+                m_ui.construction.last_message += " " + std::to_string(refused) + " refused.";
+            if (into != null_entity)
+                ui::select_army_group(m_world, m_ui, into);
+        }
     }
 
     // Assign to front (BL-1427): the unit card's and the unit group's menu — one
@@ -4540,6 +4659,15 @@ void app::render()
     {
         if (m_ui.spectating || cmd.nation == null_entity)
             break;
+        if (m_net)
+        {
+            net::net_press p; // BL-1879: applied as this seat's nation on every instance
+            p.what  = net::net_press::op::space;
+            p.space = cmd;
+            m_net->submit_press(p);
+            m_ui.space.message = "Ordered.";
+            continue;
+        }
         const space_command_outcome o = apply_space_command(m_world, m_registry, cmd);
         m_ui.space.message = ui::space_outcome_text(cmd, o);
         if (static_cast<space_verb>(cmd.verb) == space_verb::refuel_unit)

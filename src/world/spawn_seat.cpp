@@ -363,6 +363,13 @@ bool return_seat_to_human(world& w, entity_id nation)
     return true;
 }
 
+void release_extra_seats(world& w)
+{
+    w.extra_seats.clear();
+    w.rival_held_seats.clear();
+    w.seat_views.clear();
+}
+
 spawn_seat_result seat_player_corporation(world& w, std::uint32_t seed,
                                           const landscape_score& landscape,
                                           spawn_seat_params params)

@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*230 entries — 103 open, 127 resolved.*
+*231 entries — 104 open, 127 resolved.*
 
 ---
 
@@ -1179,6 +1179,20 @@ Both lanes bumped the save format (per-seat views, held seats). The three snapsh
 > **Recommendation:** Re-pin once, after both merges, as a format-only re-pin.
 
 *Files: `tools/verify/world_digest.hpp`*
+
+### NR-1412 — Does the research the AI queued for a dropped seat carry to the human on rejoin?
+*question · raised 2026-12-14 · from Sprint 80, BL-1880 cold review, 2026-12-14*
+
+While a human is dropped, the research AI fills the nation's empty research queue, and enqueue_node can add a node plus its prerequisites. On rejoin those nodes stay at the head of the human's queue. The grant says nothing the layer queued carries as a plan.
+
+**Why it matters.** A multi-node research chain the human did not choose spends their research after they return.
+
+- A) On rejoin, clear the research the layer queued while it held the nation (needs one per-nation marker of where its queue began).
+- B) Keep it: a queued node is an act the layer already took, like a raise order.
+
+> **Recommendation:** A: clear it. The layer only queues into an empty queue, so everything after its first pick is its own.
+
+*Files: `src/world/spawn_seat.cpp`, `src/world/nation_ai.cpp`*
 
 ---
 

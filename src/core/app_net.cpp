@@ -8,6 +8,8 @@
 #include "core/app.hpp"
 #include "core/viewer.hpp"
 #include "ui/header_panel.hpp"
+#include "ui/nav_pane.hpp"
+#include "world/spawn_seat.hpp"
 #include "ui/ui_scale.hpp"
 
 #include <imgui.h>
@@ -59,6 +61,9 @@ std::uint64_t mix(std::uint64_t& s)
 void app::net_start_host()
 {
     m_net_host_pending = false;
+    // The session starts from a world with one seat: a seat left in it (a loaded
+    // multiplayer save) has no human until one joins, and is drawn afresh.
+    release_extra_seats(m_world);
     const entity_id me = viewing_seat(m_world);
     // § Seats: every joining human is a major DRAWN at random; reproducible from
     // the draw seed, and never two the same (the pool holds each major once).
@@ -120,7 +125,10 @@ bool app::join_session(const std::string& target)
 void app::net_end(const std::string& why)
 {
     const bool was_client = m_net && !m_net->is_host();
+    const bool was_host   = m_net && m_net->is_host();
     m_net.reset();
+    if (was_host)
+        release_extra_seats(m_world); // the host plays on alone: no seat is held for anyone
     m_sim_loop.clear_step_limit();
     m_net_between  = true;
     m_net_joining  = false;
@@ -132,6 +140,8 @@ void app::net_end(const std::string& why)
         m_menu_message = why.empty() ? std::string() : why + ".";
         if (m_screen == app_screen::in_game)
             m_exit_to_menu_requested = true;
+        else if (m_screen == app_screen::painting_ground)
+            m_net_abandon_load = true; // the joined world must not open as a single-player game
     }
 }
 
@@ -191,6 +201,10 @@ bool app::net_open_snapshot(const net::snapshot_header& h, const net::bytes& sna
     // entry for it arrives in a set, like every other instance's.
     set_viewing_nation(m_net->nation());
     m_ui.spectating   = false;
+    // The snapshot is the host's save: its standings were stamped for the host's seat
+    // and its selection is the host's. Both are re-read as this seat (review fix).
+    stamp_standings_for_viewer(m_last_corp_standings, viewing_seat(m_world));
+    ui::clear_selection_to_resting(m_ui);
     m_net_time = {};
     m_net_time.speed  = h.speed;
     m_net_time.paused = h.paused != 0;

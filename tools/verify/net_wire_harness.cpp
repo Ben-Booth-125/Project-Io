@@ -372,12 +372,77 @@ int main()
                   && back.entries.size() == 1 && back.entries[0].what == set_entry::kind::seat
                   && back.entries[0].from == C,
               "a seat entry is kind + nation (5 bytes) and round-trips");
-        // BL-1880: kinds 3 (unseat) and 4 (reseat) are named now; 5 is the clock (BL-1879), so 6 is the first unknown.
+        // BL-1880: kinds 3 (unseat) and 4 (reseat); 5 the clock, 6 a press (BL-1879), so 7 is the first unknown.
         bytes kind6 = enc;
-        kind6[1 + 4 + 2] = 6;
+        kind6[1 + 4 + 2] = 7;
         tick_set b6;
         check(!decode_tick_set(kind6.data(), kind6.size(), b6),
-              "an unknown entry kind (6) is refused");
+              "an unknown entry kind (7) is refused");
+
+        // BL-1879: a press entry - a UI act the corp verbs do not carry.
+        const auto press_set = [&](const net_press& p) {
+            tick_set t;
+            t.step = 9;
+            set_entry e;
+            e.what  = set_entry::kind::press;
+            e.from  = B;
+            e.press = p;
+            t.entries.push_back(e);
+            return encode_tick_set(t);
+        };
+        const auto press_back = [&](const net_press& p, net_press& out) {
+            const bytes b = press_set(p);
+            tick_set t;
+            if (!decode_tick_set(b.data(), b.size(), t) || t.entries.size() != 1
+                || t.entries[0].what != set_entry::kind::press || t.entries[0].from != B)
+                return false;
+            out = t.entries[0].press;
+            return true;
+        };
+        net_press pb;
+        pb.what = net_press::op::build; pb.tile = 77; pb.type = 1; pb.target = 2; pb.recipe = 3;
+        net_press got;
+        check(press_back(pb, got) && got.what == pb.what && got.tile == 77 && got.type == 1 && got.target == 2
+                  && got.recipe == 3,
+              "a build press round-trips (tile, type, target, recipe)");
+        net_press pc;
+        pc.what = net_press::op::cancel_queued; pc.index = 5; pc.tile = 77; pc.type = 1; pc.target = 2;
+        check(press_back(pc, got) && got.index == 5 && got.tile == 77, "a cancel press round-trips its order");
+        net_press pg;
+        pg.what = net_press::op::army_group; pg.group_kind = 2; pg.subject = 40; pg.units = {11, 12, 19};
+        check(press_back(pg, got) && got.group_kind == 2 && got.subject == 40 && got.units == pg.units,
+              "an army-group merge press round-trips its target and units");
+        net_press ps;
+        ps.what = net_press::op::space; ps.space.verb = 2; ps.space.subject = 31; ps.space.name = "Kestrel";
+        ps.space.layout.kinds = {1, 2, 3};
+        check(press_back(ps, got) && got.space.verb == 2 && got.space.subject == 31 && got.space.name == "Kestrel"
+                  && got.space.layout.kinds == ps.space.layout.kinds,
+              "a space press round-trips its command, name and layout");
+        struct prow { const char* name; net_press p; };
+        std::vector<prow> prows;
+        { net_press p = pb; p.tile = null_entity;              prows.push_back({"a build on no tile", p}); }
+        { net_press p = pb; p.type = 0xFF;                     prows.push_back({"a build of no building type", p}); }
+        { net_press p = pb; p.target = 0xFF;                   prows.push_back({"a build for no resource", p}); }
+        { net_press p; p.what = net_press::op::demolish;       prows.push_back({"a demolition of nothing", p}); }
+        { net_press p = pg; p.group_kind = 0;                  prows.push_back({"an army-group press of kind 0", p}); }
+        { net_press p = pg; p.subject = null_entity;           prows.push_back({"a merge into no group", p}); }
+        { net_press p = pg; p.group_kind = 1;                  prows.push_back({"a form press naming a target", p}); }
+        { net_press p = pg; p.units = {12, 11};                prows.push_back({"units out of order", p}); }
+        { net_press p = pg; p.units = {11, 11};                prows.push_back({"a unit twice", p}); }
+        { net_press p = pg; p.units.clear();                   prows.push_back({"an army-group press with no units", p}); }
+        { net_press p = ps; p.space.name.assign(k_max_press_name_bytes + 1, 'x'); prows.push_back({"a space name past the cap", p}); }
+        for (const prow& r : prows)
+        {
+            const bytes b = press_set(r.p);
+            tick_set t;
+            check(!decode_tick_set(b.data(), b.size(), t), std::string("a press is refused whole: ") + r.name);
+        }
+        {
+            bytes b = press_set(pb);
+            b[1 + 4 + 2 + 1 + 4] = 7; // the op byte, past army_group
+            tick_set t;
+            check(!decode_tick_set(b.data(), b.size(), t), "a press of an unknown op (7) is refused");
+        }
         // BL-1879: the host's clock entry - kind + nation + a 64-bit sim tick.
         tick_set only_clock;
         only_clock.step = 9;
@@ -612,7 +677,7 @@ int main()
         tick_set firm = ts; firm.entries[2].cmd.verb = corp_verb::buy_corporation;
         crows.push_back({"tick set carrying a firm's verb", encode_tick_set(firm)});
         tick_set late; late.step = 0x80000000u; crows.push_back({"tick set step past INT_MAX", encode_tick_set(late)});
-        m = set0; m[7] = 6;                    crows.push_back({"tick set entry kind 6 (3, 4: unseat, reseat - BL-1880; 5: clock - BL-1879)", m});
+        m = set0; m[7] = 7;                    crows.push_back({"tick set entry kind 7 (3, 4: unseat, reseat - BL-1880; 5: clock, 6: press - BL-1879)", m});
         crows.push_back({"a COMMAND sent to a client", good_cmd});
         crows.push_back({"empty message", bytes{}});
         for (const crow& r : crows)
@@ -990,6 +1055,22 @@ int main()
         (void)apply_tick_set(wd, reg, one(4, set_entry::kind::reseat, dC), clock);
         check(wd.state_hash(0) == hd3 && wd.rival_held_seats.empty(),
               "a reseat of a nation not held changes nothing");
+
+        // BL-1879: a press applies as its sender's nation, and only to what that nation owns.
+        net_press mb;
+        mb.what    = net_press::op::mothball;
+        mb.subject = bb;
+        check(!apply_net_press(wd, reg, dA, mb) && !wd.buildings[bb].decommissioned && wd.state_hash(0) == hd3,
+              "a mothball press from another nation touches nothing (B's building, A's press)");
+        check(apply_net_press(wd, reg, dB, mb) && wd.buildings[bb].decommissioned,
+              "a mothball press from the owner mothballs its building");
+        check(apply_net_press(wd, reg, dB, mb) && !wd.buildings[bb].decommissioned && wd.state_hash(0) == hd3,
+              "a second mothball press reopens it, back to the same hash");
+        net_press dm;
+        dm.what    = net_press::op::demolish;
+        dm.subject = bb;
+        check(!apply_net_press(wd, reg, dA, dm) && wd.buildings.count(bb) == 1 && wd.state_hash(0) == hd3,
+              "a demolition press from another nation touches nothing");
     }
 
     std::printf("\nnet_wire_harness: %d passed, %d failed -> %s\n", g_pass, g_fail, g_fail == 0 ? "PASS" : "FAIL");

@@ -97,6 +97,7 @@
 
 #include "world/corp_command.hpp"
 #include "world/entity.hpp"
+#include "world/space_command.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -115,7 +116,7 @@ using conn_id = std::uint32_t; // net_transport.hpp's handle, repeated so this h
 using bytes   = std::vector<std::uint8_t>;
 
 inline constexpr std::uint32_t k_magic            = 0x504D4F49u; // "IOMP" little-endian
-inline constexpr std::uint16_t k_protocol_version = 3;       ///< 2: the snapshot join (BL-1878); 3: unseat / reseat entries (BL-1880)
+inline constexpr std::uint16_t k_protocol_version = 3;       ///< 2: the snapshot join (BL-1878); 3: unseat / reseat (BL-1880), the clock and press entries (BL-1879)
 inline constexpr std::uint16_t k_default_input_delay = 2;    ///< steps between submission and application
 inline constexpr std::uint16_t k_max_input_delay  = 64;
 inline constexpr std::size_t   k_max_set_entries  = 512;     ///< per step; more is refused, never truncated
@@ -140,6 +141,7 @@ enum class msg_type : std::uint8_t
     bye      = 8,
     snap_begin = 9,
     snap_piece = 10,
+    press      = 11, ///< BL-1879: a player press the corp verbs do not carry (net_press)
 };
 
 /// Why a join was refused (REFUSE's reason byte) - or, for the counters, why a
@@ -236,6 +238,39 @@ struct session_time
     bool          clock_stamped = false;
 };
 
+/// BL-1879: a player's press that is not a corp verb - the app's own executors
+/// (the queueing build, the Build here "-", a queued order's cancel, mothball, a
+/// space press, an army group made of several units). Applied by the very
+/// functions the single-player app calls, as the sender's nation, so a press
+/// lands the same in a networked game as alone. Untrusted: every field is
+/// checked as the value that lands, and the nation is always the sender's.
+struct net_press
+{
+    enum class op : std::uint8_t
+    {
+        build = 0,         ///< construct_or_queue_nation(tile, type, target, recipe)
+        demolish = 1,      ///< demolish_building(subject)
+        reduce = 2,        ///< reduce_on_tile(tile, type, target, recipe)
+        cancel_queued = 3, ///< cancel_queued_build: the sender's own order of (tile, type, target, recipe), at index if still there
+        mothball = 4,      ///< toggle subject's decommissioned flag, the sender's own building
+        space = 5,         ///< apply_space_command(space), as the sender's nation
+        army_group = 6,    ///< form (1) / merge (2) / split off (3) units into one group
+    };
+    op            what    = op::build;
+    entity_id     tile    = null_entity;
+    entity_id     subject = null_entity;  ///< demolish / mothball: a building; army_group: the merge target
+    std::uint8_t  type    = 0;            ///< a building_type
+    std::uint8_t  target  = 0;            ///< a resource_type
+    std::uint16_t recipe  = 0xFFFF;
+    std::uint32_t index   = 0;            ///< cancel_queued: the order's index
+    std::uint8_t  group_kind = 0;         ///< army_group: 1 form, 2 merge, 3 split off
+    std::vector<entity_id> units;         ///< army_group: at most k_max_press_units, ascending
+    space_command space{};                ///< space: its nation is set to the sender at apply
+};
+inline constexpr std::size_t k_max_press_units       = 64;
+inline constexpr std::size_t k_max_press_name_bytes  = 64;
+inline constexpr std::size_t k_max_press_layout_bytes = 1024;
+
 struct set_entry
 {
     /// seat (BL-1874 x BL-1877): the host seats `from` in the world's seat set
@@ -253,12 +288,14 @@ struct set_entry
     /// clock point everywhere within a turn or two, at any game speed. Only the
     /// host writes one, last in its set; (3 and 4 are
     /// the dropped-seat entries above.)
-    enum class kind : std::uint8_t { command = 0, time = 1, seat = 2, unseat = 3, reseat = 4, clock = 5 };
+    /// press (BL-1879): a player press the corp verbs do not carry (net_press).
+    enum class kind : std::uint8_t { command = 0, time = 1, seat = 2, unseat = 3, reseat = 4, clock = 5, press = 6 };
     kind          what = kind::command;
     entity_id     from = null_entity; ///< the nation that sent it (seat: the nation seated)
     corp_command  cmd{};
     time_command  tc{};
     std::uint64_t until = 0;          ///< clock: the sim tick the clock may run to
+    net_press     press{};            ///< press: what was pressed
 };
 
 struct tick_set
@@ -278,6 +315,7 @@ bytes encode_welcome(entity_id nation, std::uint16_t input_delay, std::uint32_t 
 bytes encode_refuse(refusal r);
 bytes encode_command(const corp_command& c);
 bytes encode_time(const time_command& t);
+bytes encode_press(const net_press& p);
 bytes encode_tick_set(const tick_set& s);
 bytes encode_ack(const ack_msg& a);
 bytes encode_bye();
@@ -308,6 +346,7 @@ bool decode_welcome(const std::uint8_t* p, std::size_t n, welcome_msg& out);
 bool decode_refuse(const std::uint8_t* p, std::size_t n, refusal& out);
 bool decode_command(const std::uint8_t* p, std::size_t n, corp_command& out);
 bool decode_time(const std::uint8_t* p, std::size_t n, time_command& out);
+bool decode_press(const std::uint8_t* p, std::size_t n, net_press& out);
 bool decode_tick_set(const std::uint8_t* p, std::size_t n, tick_set& out);
 bool decode_ack(const std::uint8_t* p, std::size_t n, ack_msg& out);
 bool decode_snap_begin(const std::uint8_t* p, std::size_t n, snapshot_header& out);
@@ -414,6 +453,8 @@ public:
     /// queued) when refused.
     bool submit_local(const corp_command& cmd);
     bool submit_local_time(const time_command& tc);
+    /// BL-1879: the host's own press, through the wire's checks like a command.
+    bool submit_local_press(const net_press& p);
 
     /// Close step @p step: every entry queued so far, in arrival order, becomes
     /// its set - BL-1880: after the owed reseats and before the owed unseats,
@@ -490,6 +531,9 @@ public:
 
     /// A whole snapshot has arrived and not yet been taken.
     bool snapshot_ready() const { return m_snap_ready; }
+    /// BL-1879: a snapshot is arriving or arrived and not yet taken - the world
+    /// being played is about to be replaced, so its steps are not acked.
+    bool snapshot_pending() const { return m_receiving || m_snap_ready; }
     /// Move the arrived snapshot out (false when none is ready). The caller
     /// loads it, checks the loaded world against `state_hash`, and plays from
     /// `first_step`; sets for first_step on may already be buffered.
@@ -531,5 +575,10 @@ private:
 /// of (world, set, clock).
 int apply_tick_set(world& w, const recipe_registry& reg, const tick_set& set, session_time& clock,
                    std::vector<corp_command_result>* results = nullptr);
+
+/// BL-1879: apply one press as @p nation, through the functions the app's own
+/// executors call. Refuses (mutating nothing) a press the nation could not make
+/// alone. Returns whether it acted. Deterministic.
+bool apply_net_press(world& w, const recipe_registry& reg, entity_id nation, const net_press& p);
 
 } // namespace net
