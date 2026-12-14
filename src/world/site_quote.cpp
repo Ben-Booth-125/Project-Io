@@ -74,11 +74,15 @@ float price_share_after_supply(const recipe_registry& reg, const site_quote_cont
 
 /// Does the plant's own want leave the good under the buyer's reservation? The real
 /// law: its want also lets more of the shelf count as supply (`pricing_supply`).
+/// With the fair-price ceiling off (`reservation_mult` 0, BL-1875) there is no
+/// reservation to stay under, so every bid is admitted, as `shelf_admits` reads it.
 bool own_bid_admitted(const recipe_registry& reg, const market_component& m, std::size_t r, float want)
 {
+    const price_band_params& band = reg.price_band();
+    if (band.reservation_mult <= 0.0f)
+        return true;
     if (!(m.base_price[r] > 0.0f) || grid_good_crosses_markets(r))
         return true;
-    const price_band_params& band = reg.price_band();
     const float demand = std::max(0.0f, m.demand[r]) + want;
     const float sells  = band.shelf_supply_ticks * (demand + std::max(0.0f, m.hauler_want[r]));
     const float supply = std::max(0.0f, m.supply[r]) + std::min(std::max(0.0f, m.inventory[r]), sells);

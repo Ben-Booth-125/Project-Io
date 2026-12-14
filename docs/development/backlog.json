@@ -1482,6 +1482,54 @@
    ],
    "title": "The early space tree is drawn on a circle like the Digitisation tree",
    "design": "Ben, 2026-12-10 (sprint 77 playtest form) (playtest item 20): the Early Space tree is laid out on rings like the Digitisation tree - its three branches as wedges, depth outward - reusing the polar layout machinery instead of three columns. UI only; question_log and goldens move."
+  },
+  {
+   "status": "in_progress",
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-14",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (playtest, 2026-12-14); filed by Claude",
+   "requires": [],
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 1,
+   "id": "BL-1895",
+   "short_name": "FORECAST_FALSE_SHORTAGE",
+   "authority_doc": "docs/economy/MARKETS.md",
+   "files": [
+    "src/world/site_quote.cpp"
+   ],
+   "title": "The forecast no longer calls every processor short of its first input",
+   "design": "Ben, 2026-12-14 (playtest): a Food Processor's card read 'Short of agricultural produce' with a full shelf of it and the plant making money, and its money column read Qty 0. Cause: site_quote.cpp own_bid_admitted tested the price against reservation_mult x base, and BL-1875 (no fair-price ceiling) set reservation_mult to 0, so the test failed for every priced input and quote_site called every processor starved. With the ceiling off every bid is admitted, as shelf_admits already reads it. quote_site is read by the Build door, the site finder and the building card only, never by the economy or a rival, so no digest moves."
+  },
+  {
+   "status": "in_progress",
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-14",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (playtest, 2026-12-14); filed by Claude",
+   "requires": [],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 2,
+   "id": "BL-1896",
+   "short_name": "POWER_COSTED",
+   "authority_doc": "docs/economy/PRODUCTION.md",
+   "files": [
+    "src/world/building_profit.hpp",
+    "src/world/building_profit.cpp",
+    "src/world/site_quote.cpp",
+    "src/ui/selection_panel.cpp",
+    "docs/economy/PRODUCTION.md"
+   ],
+   "title": "Every profit reckoning charges power as an input, and the card shows its row",
+   "design": "Ben, 2026-12-14 (playtest; 'Full build for the power change'): BL-1874 (power as an input) bills power apart from the recipe's inputs, so the card's money column had no Power row and neither profit estimate charged it: estimate_building_profit (last month: the card and the rivals' loss-streak idle) and estimate_prospective_profit (the forecast, the Build door and the rival scorer). Both now charge power inside input_cost at the building's own market's posted power price: realised from the tick's power_drawn, prospective from building_power_need at the run priced. building_profit carries power_qty / power_cost (a part of input_cost) so the card draws a Power input row. Written into PRODUCTION.md § Power is an input, 'What it costs'. A world mover: rival build choices and idles read these estimates; measured before/after, digests left red per DELIVERY.md. corp_ai's inline extraction scorer keeps its BL-162 divergence and does not price power."
   }
  ]
 }

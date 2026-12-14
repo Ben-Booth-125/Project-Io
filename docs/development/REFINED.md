@@ -1,5 +1,18 @@
 # REFINED — active worklist
 
+## BL-1895 (forecast false shortage) + BL-1896 (power costed) — opened 2026-12-14
+
+Ben, 2026-12-14 (playtest): no Power row in the building card's money column; Qty 0 and
+"Short of agricultural produce" on a stocked, profitable Food Processor. "Full build for the
+power change." No requirement group: verification is the measured gates and a live click.
+
+- [ ] BL-1895 T1: own_bid_admitted admits every bid with the ceiling off; the card's forecast reads the run, not 0.
+- [ ] BL-1896 T1: estimate_building_profit charges the tick's power_drawn at the posted power price.
+- [ ] BL-1896 T2: estimate_prospective_profit charges building_power_need at the run priced; quote_site zeroes it when idle.
+- [ ] BL-1896 T3: the card's money column draws a Power input row, forecast and last month.
+- [ ] BL-1896 T4: measured before/after on main acd4708bb - market_viability full, shape probe, world_determinism.
+- [ ] Both: live click on a powered processor's card in the release build.
+
 ## Sprint 76 (the distributed economy, v0.5.0) — opened 2026-12-06
 
 Ben, 2026-12-06: close sprint 75, build the distributed economy in the same session, on
