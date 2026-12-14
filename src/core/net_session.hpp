@@ -97,6 +97,7 @@ inline constexpr std::uint16_t k_protocol_version = 2;       ///< 2: the snapsho
 inline constexpr std::uint16_t k_default_input_delay = 2;    ///< steps between submission and application
 inline constexpr std::uint16_t k_max_input_delay  = 64;
 inline constexpr std::size_t   k_max_set_entries  = 512;     ///< per step; more is refused, never truncated
+inline constexpr std::uint64_t k_max_clock_until  = 1ull << 48; ///< a clock entry's sim tick, at most
 inline constexpr std::size_t   k_max_sender_entries = 64;    ///< per step, per sender (commands + time), within the 512
 inline constexpr std::size_t   k_max_connections  = 64;      ///< rows the session table holds at once
 inline constexpr std::size_t   k_command_record_bytes = 81;
@@ -207,6 +208,10 @@ struct session_time
     int  speed  = 1;
     bool paused = false;
     int  effective() const { return paused ? 0 : speed; }
+    /// The last clock entry applied (BL-1879): the sim tick every instance's clock
+    /// may run to. Set only by a clock entry; the headless runner never sends one.
+    std::uint64_t clock_until   = 0;
+    bool          clock_stamped = false;
 };
 
 struct set_entry
@@ -215,11 +220,19 @@ struct set_entry
     /// at this step, so every instance seats the same human at the same step
     /// and the scored AI stops playing that nation. Only the host writes one,
     /// when it welcomes a connection; a client never sends it.
-    enum class kind : std::uint8_t { command = 0, time = 1, seat = 2 };
-    kind         what = kind::command;
-    entity_id    from = null_entity; ///< the nation that sent it (seat: the nation seated)
-    corp_command cmd{};
-    time_command tc{};
+    ///
+    /// clock (BL-1879): the host's turn clock. A step in the app is a short
+    /// wall-clock turn, not a day; each set carries how far every instance's
+    /// sim clock may run (`until`, a sim tick), so presses land at the same
+    /// clock point everywhere within a turn or two, at any game speed. Only the
+    /// host writes one, last in its set; values 3 and 4 are left for the
+    /// dropped-seat entries (BL-1880).
+    enum class kind : std::uint8_t { command = 0, time = 1, seat = 2, clock = 5 };
+    kind          what = kind::command;
+    entity_id     from = null_entity; ///< the nation that sent it (seat: the nation seated)
+    corp_command  cmd{};
+    time_command  tc{};
+    std::uint64_t until = 0;          ///< clock: the sim tick the clock may run to
 };
 
 struct tick_set
@@ -368,6 +381,9 @@ public:
     /// its set. Returns the encoded TICK_SET to broadcast; the host applies the
     /// DECODED bytes too, so it plays exactly what its clients play.
     bytes close_step(std::uint32_t step);
+    /// The same, with the host's clock entry last: every instance's clock may run
+    /// to sim tick @p clock_until once this step's set is applied (BL-1879).
+    bytes close_step(std::uint32_t step, std::uint64_t clock_until);
 
     /// The next step close_step expects (steps are closed in order, once).
     std::uint32_t next_step_to_close() const { return m_next_close; }

@@ -1351,7 +1351,7 @@
    "source": [
     "docs/ui/STARTUP.md § Main menu — draw_main_menu"
    ],
-   "summary": "The app's opening screen (app_screen::menu): a disabled bodies-count slider fixed at 5, New Game, Quick Start and Quit. It carries no world input: the seed and the abundance moved to the wizard's setup round (BL-1279).",
+   "summary": "The app's opening screen (app_screen::menu): a disabled bodies-count slider fixed at 5, New Game, Quick Start and Quit. It carries no world input: the seed and the abundance moved to the wizard's setup round (BL-1279). Host Game and Join Game (BL-1879) open a private multiplayer game: Host Game builds a world as New Game does and hosts it; Join Game takes the host's join code or address.",
    "interesting_question": "The bodies-count slider is present but disabled, fixed at 5 — why ship a visible-but-inert control rather than simply omitting it until the feature lands?",
    "resolution": "Named as a deliberate phasing choice: STARTUP.md states 'the count knob is phased to a later update,' presenting the slider now as a promise of future scope rather than an omission — though the doc does not explain why visibility-before-function was chosen over waiting to add the control.",
    "checks": [
@@ -1361,6 +1361,19 @@
     "setup_round",
     "shell_pass"
    ]
+  },
+  {
+   "id": "UI-157",
+   "name": "Lobby",
+   "kind": "panel",
+   "parent": null,
+   "source": [
+    "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Lobbies — app::draw_lobby (src/core/app_net.cpp)"
+   ],
+   "summary": "The private lobby (BL-1879): a centred window over the paused game in a networked game, and over the main menu while a joining client receives the host's world. The host sees the join code (with Copy) and the port; everyone sees the players and their drawn nations and a short log of joins, leaves and resyncs. Start (host only) resumes the session for everyone; Close hides it locally; Leave leaves the session.",
+   "interesting_question": "Start un-pauses the session rather than seating everyone on one step: each player is seated the step the host admits them, so a late joiner and an early one take the same path. Is a lobby that is just the paused game, with late join always open, enough of a lobby?",
+   "resolution": "Drafted with BL-1879; Ben's to confirm at the live look.",
+   "checks": []
   },
   {
    "id": "UI-092",

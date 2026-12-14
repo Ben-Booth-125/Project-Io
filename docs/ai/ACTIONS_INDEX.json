@@ -502,6 +502,30 @@
    "Main menu, primary button column, between New Game and Quit"
   ],
   [
+   "chrome.menu_host_game",
+   "Main menu, primary button column, under New Game"
+  ],
+  [
+   "chrome.menu_join_game",
+   "Main menu, primary button column, under Host Game"
+  ],
+  [
+   "chrome.lobby_start",
+   "Lobby window over the paused game, host only"
+  ],
+  [
+   "chrome.lobby_close",
+   "Lobby window"
+  ],
+  [
+   "chrome.lobby_leave",
+   "Lobby window"
+  ],
+  [
+   "chrome.speed_networked",
+   "Time controls and the pause keys, in a networked game"
+  ],
+  [
    "chrome.menu_options",
    "Main menu, primary button column, between Load and Quit"
   ],

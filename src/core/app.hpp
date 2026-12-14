@@ -7,6 +7,7 @@
 #include "audio/mixer.hpp"     // SOUND.md: the mixer
 #include "ground_layer.hpp" // BL-732: baked-ground chunk cache
 #include "play_log.hpp"     // the seated session's write-only play log
+#include "net_play.hpp"     // BL-1879: a networked game inside the app
 #include "sim_loop.hpp"
 #include "scripting/lua_state.hpp"
 #include "ui/ui_state.hpp"
@@ -1501,6 +1502,56 @@ private:
     /// apply_corp_command for a HUMAN press, recorded in the play log. Every
     /// player press in app.cpp goes through here, so the log sees every control.
     corp_command_result player_command(const corp_command& cmd, entity_id* out_building = nullptr);
+
+    // --- A networked game (BL-1879, MP_PRIVATE_LOBBY; app_net.cpp) -----------------
+    // MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep, § Lobbies. Null in single
+    // player, and then nothing below runs. In a networked game the clock is the
+    // SESSION's: it stands at each month boundary until that step's set is applied,
+    // presses go to the session rather than the world, and a speed press becomes a
+    // time command every instance applies on the same step.
+public:
+    /// Host Game (the menu): host once play opens, on @p port.
+    void request_host(std::uint16_t port) { m_net_host_pending = true; m_net_port = port; }
+    /// Join Game: @p target is a join code or "host[:port]". False with a reason
+    /// in m_net_message when it cannot connect.
+    bool join_session(const std::string& target);
+    bool networked() const { return m_net != nullptr; }
+    /// --play-join: join @p target from the menu, retrying every two seconds.
+    void set_pending_join(const std::string& target) { m_pending_join = target; }
+private:
+    std::unique_ptr<net::net_play> m_net;
+    net::session_time m_net_time;             ///< the session's clock, changed only by applied sets
+    bool          m_net_between     = true;   ///< the clock stands at a step boundary
+    int           m_net_speed_shown = 0;      ///< the speed the session put on m_sim_loop
+    bool          m_net_host_pending = false; ///< Host Game pressed: host as play opens
+    std::uint16_t m_net_port        = net::k_default_port;
+    bool          m_net_joining     = false;  ///< a client waiting for the host's world
+    bool          m_lobby_open      = false;  ///< the lobby panel stands over the paused game
+    bool          m_join_open       = false;  ///< the menu's Join box
+    char          m_join_text[64]   = {};
+    std::string   m_net_message;              ///< the last net line for the player
+    std::string   m_join_code;                ///< the host's code, for the lobby
+    std::vector<std::string> m_lobby_log;
+    std::string   m_pending_join;             ///< --play-join's target, until it connects
+    std::chrono::steady_clock::time_point m_pending_join_tried{};
+    /// Every frame, before the in-game branch: read the session; a client opens
+    /// the host's world when it arrives.
+    void net_frame();
+    /// In game, before the clock ticks: apply each set the session releases while
+    /// the clock stands at a boundary.
+    void net_boundary();
+    /// After the frame's day passes and economy step: a running step ends at its day boundary.
+    void net_after_econ_step();
+    /// After the frame's UI: a speed press becomes a time command.
+    void net_catch_speed_presses();
+    void net_start_host();
+    void net_end(const std::string& why);
+    /// Write the boundary's save and return its bytes (host).
+    net::bytes net_save_bytes();
+    /// Open @p snap as this client's world (join or resync).
+    bool net_open_snapshot(const net::snapshot_header& h, const net::bytes& snap);
+    void draw_lobby();
+    void draw_join_box();
 };
 
 namespace ui { class frame_stats; }

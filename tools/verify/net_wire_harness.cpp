@@ -369,6 +369,28 @@ int main()
         tick_set b3;
         check(!decode_tick_set(kind3.data(), kind3.size(), b3),
               "an unknown entry kind (3) is refused");
+        // BL-1879: the host's clock entry - kind + nation + a 64-bit sim tick.
+        tick_set only_clock;
+        only_clock.step = 9;
+        set_entry ce;
+        ce.what  = set_entry::kind::clock;
+        ce.from  = C;
+        ce.until = (std::uint64_t{1} << 40) + 7;
+        only_clock.entries.push_back(ce);
+        const bytes cenc = encode_tick_set(only_clock);
+        tick_set cback;
+        check(cenc.size() == 1 + 4 + 2 + 1 + 4 + 8 && decode_tick_set(cenc.data(), cenc.size(), cback)
+                  && cback.entries.size() == 1 && cback.entries[0].what == set_entry::kind::clock
+                  && cback.entries[0].until == ce.until,
+              "a clock entry is kind + nation + tick (13 bytes) and round-trips");
+        tick_set full_clock;
+        full_clock.step = 9;
+        full_clock.entries.resize(k_max_set_entries, se);
+        full_clock.entries.push_back(ce);
+        const bytes fenc = encode_tick_set(full_clock);
+        tick_set fback;
+        check(decode_tick_set(fenc.data(), fenc.size(), fback) && fback.entries.size() == k_max_set_entries + 1,
+              "a full set plus the host's one clock entry is taken");
     }
     check(!hs.clients_caught_up(2) && hs.clients_caught_up(1), "pacing: step 2 waits for the clients' ack of 0");
     // BL-1878 (R10): an ACK carries the client's state_hash after the step. Here
@@ -409,6 +431,17 @@ int main()
         check(clock.speed == 5 && !clock.paused,
               "set_speed 3 then 5, pause then resume, on one step: speed 5, running (NR-1376)");
         check(w.state_hash(0) == h0, "time commands touch no world state");
+        tick_set only_clock;
+        only_clock.step = 1;
+        set_entry ce;
+        ce.what  = set_entry::kind::clock;
+        ce.from  = B;
+        ce.until = 4321;
+        only_clock.entries.push_back(ce);
+        session_time ct;
+        (void)apply_tick_set(w, reg, only_clock, ct);
+        check(ct.clock_stamped && ct.clock_until == 4321 && w.state_hash(0) == h0,
+              "a clock entry stamps the session clock and touches no world state (BL-1879)");
     }
 
     // ===== 5. the client side: the host's stream is untrusted too =====
@@ -554,6 +587,13 @@ int main()
         m = set0; m[5] = 0xFF; m[6] = 0xFF;    crows.push_back({"tick set count 65535", m});
         tick_set big; big.step = 0; big.entries.resize(k_max_set_entries + 1, ts.entries[3]);
         crows.push_back({"tick set over k_max_set_entries", encode_tick_set(big)});
+        set_entry clk; clk.what = set_entry::kind::clock; clk.from = ts.entries[3].from; clk.until = 24;
+        tick_set two_clocks = ts; two_clocks.entries.push_back(clk); two_clocks.entries.push_back(clk);
+        crows.push_back({"tick set with two clock entries", encode_tick_set(two_clocks)});
+        tick_set far_clock = ts; far_clock.entries.push_back(clk); far_clock.entries.back().until = k_max_clock_until + 1;
+        crows.push_back({"tick set with a clock past k_max_clock_until", encode_tick_set(far_clock)});
+        tick_set big_clock = big; big_clock.entries.push_back(clk);
+        crows.push_back({"tick set over k_max_set_entries plus a clock", encode_tick_set(big_clock)});
         tick_set forged = ts; forged.entries[2].cmd.corp = C; forged.entries[2].cmd.as_nation = C;
         crows.push_back({"tick set carrying a command its sender could not send", encode_tick_set(forged)});
         tick_set nofrom = ts; nofrom.entries[3].from = null_entity;

@@ -338,6 +338,10 @@ app::app()
 }
 
 namespace {
+
+/// BL-1879: the most sim ticks a networked frame steps (a turn at speed V is ~2;
+/// a late joiner catching up spreads its span over frames).
+constexpr int k_net_max_steps_per_frame = 96;
 /// BL-1495 (LAYOUT.md § UI scale; Ben, 2026-11-11): the UI fits the window. The font
 /// is 16 px at 1080 lines and moves with the window height, held to 12..24 px;
 /// chrome scales with it (ui::ui_scale() = px / 16). Whole px, so text stays crisp.
@@ -567,6 +571,7 @@ int app::run(autostart_mode autostart)
     while (running && !m_quit_requested)
     {
         process_events(running);
+        net_frame(); // BL-1879: a networked game reads its session every frame, on every screen
 
         // Nothing simulates on the menu or the staged generation screen — just pump
         // events and draw. The sim clock is rebased when the generation screen hands
@@ -639,12 +644,36 @@ int app::run(autostart_mode autostart)
             }
         }
 
-        m_sim_loop.tick();
+        // BL-1879: in a networked game the session paces the clock. Each turn's set
+        // carries the tick every clock may run to; the clock steps straight there
+        // and stands until the next turn (no-op in single player).
+        if (m_net)
+        {
+            // A speed key pressed this frame is caught before a released step can
+            // overwrite the local dial (the after-render catch is for panel presses).
+            net_catch_speed_presses();
+            net_boundary();
+            m_sim_loop.step_to_limit(k_net_max_steps_per_frame);
+        }
+        else
+            m_sim_loop.tick();
 
         // Advance orbital motion by the in-game days elapsed this frame. Freezes
         // automatically while paused, since elapsed_days() stops advancing.
         const double now_days = m_sim_loop.elapsed_days();
-        advance_orbits(m_world, now_days - m_last_orbit_days);
+        if (m_net)
+        {
+            // BL-1879: a frame's elapsed days differ between machines, and the
+            // frame-advanced angle is read by world code (body_pos, the orbital
+            // graph). In a networked game every body stands at its tick-pure angle
+            // for the integer day, the same on every instance.
+            const int day = static_cast<int>(m_sim_loop.day_tick());
+            for (auto& [id, body] : m_world.bodies)
+                if (body.orbital_angular_velocity_rad_per_day != 0.0f)
+                    body.orbital_angle_rad = orbital_angle_at_tick(body, day);
+        }
+        else
+            advance_orbits(m_world, now_days - m_last_orbit_days);
         m_last_orbit_days = now_days;
 
         // Construction is measured in DAYS (Ben, 2026-10-24; PRODUCTION.md
@@ -733,6 +762,8 @@ int app::run(autostart_mode autostart)
             advance_construction_today(); // the new quarter's days already elapsed this frame
             m_agent_seam.on_tick_stepped(static_cast<int>(m_last_econ_tick));
         }
+        if (m_net)
+            net_after_econ_step(); // BL-1879: a running step ends at its day boundary
 
         // Windowed autostart: the impatient-player click. During the seconds
         // start_new_game stalls the UI a real player clicks the frozen window;
@@ -764,6 +795,8 @@ int app::run(autostart_mode autostart)
 
         render();
         bench_ground_frame(); // BL-1247: no-op unless --bench-ground
+        if (m_net)
+            net_catch_speed_presses(); // BL-1879: a speed press is a session command
 
         // SOUND.md: the cue watcher reads what this frame produced and writes nothing back.
         {
@@ -1959,6 +1992,15 @@ corp_command_result app::player_command(const corp_command& in, entity_id* out_b
     corp_command cmd = in;
     if (cmd.corp == viewing_seat(m_world) && viewing_nation(m_world) != null_entity)
         cmd.as_nation = cmd.corp;
+    // BL-1879: in a networked game a press is a session command. It lands on every
+    // instance at a step boundary, through the same seam; here it is only queued.
+    if (m_net)
+    {
+        if (out_building != nullptr)
+            *out_building = null_entity;
+        m_net->submit(cmd);
+        return corp_command_result::applied;
+    }
     const corp_command_result r = apply_corp_command(m_world, m_registry, cmd, out_building);
     m_play_log.command(m_world, cmd, r, m_sim_loop.day_tick(), "player");
     if (r != corp_command_result::applied) audio::note_ui("ui_refused"); // SOUND.md § 3
@@ -1967,6 +2009,8 @@ corp_command_result app::player_command(const corp_command& in, entity_id* out_b
 
 void app::open_play_log(const std::string& loaded_from)
 {
+    if (m_net)
+        return; // BL-1879: a networked game's presses are the session's record, not this log's
     // A seated session only: --verify never allows it, and a spectated session
     // has nobody whose play there is to compare (AI_OPPONENT.md § 10i).
     if (!m_play_log_allowed || m_ui.spectating || viewing_nation(m_world) == null_entity)
@@ -3010,7 +3054,8 @@ void app::sync_escape_menu_pause()
         m_show_options = false;
         // Already paused (by Space, or by an attached agent's clock gate): nothing
         // to restore, so a close leaves it paused.
-        m_menu_paused_it = !m_sim_loop.paused();
+        // BL-1879: a networked game's clock is everyone's: the menu does not stop it.
+        m_menu_paused_it = !m_sim_loop.paused() && !m_net;
         if (m_menu_paused_it)
             dispatch_action(ui::canvas_command::pause_toggle);
     }
@@ -3027,6 +3072,9 @@ void app::sync_escape_menu_pause()
 
 void app::exit_to_menu()
 {
+    if (m_net)
+        net_end(std::string()); // BL-1879: leaving the game leaves its session
+    m_exit_to_menu_requested = false; // net_end may ask for the exit this call already is
     // Off-screen join: on_screen ends the process, and this session goes on.
     join_workers(/*on_screen=*/false);
 
@@ -3134,6 +3182,7 @@ void app::render()
         {
             draw_main_menu();
             draw_options_window(ImGui::GetIO().DisplaySize); // the main menu's Options press
+            draw_lobby(); // BL-1879: a joining client waits for the host's world here
         }
 
         // The pre-play screens are frames like any other, so the instrument follows
@@ -4656,6 +4705,8 @@ void app::render()
     // BL-1780: the chrome frame specimens, verify-only (verify.chrome_frame_specimen).
     if (m_chrome_specimen)
         draw_chrome_specimen();
+
+    draw_lobby(); // BL-1879: the lobby stands over the paused game until Start
 
     s_frame_stats.mark_build_end();
     ImGui::Render();

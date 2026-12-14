@@ -1814,6 +1814,39 @@ void app::draw_main_menu()
             ImGui::SetTooltip("Set the seed, nations and resources, then build the world\n"
                               "straight through and choose your nation.");
         ImGui::Dummy(ui::px(0.0f, 6.0f));
+        // MULTIPLAYER (BL-1879; MULTIPLAYER_PRINCIPLES.md § Lobbies): a private lobby.
+        // Host Game builds a world exactly as New Game does, then hosts it; Join Game
+        // takes the host's join code or address.
+        if (ImGui::Button("Host Game", btn))
+        {
+            request_host(net::k_default_port);
+            open_quick_start();
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Build a world, then host it: friends join with the code the lobby shows.\n"
+                              "Every player is drawn a major nation at random.");
+        ImGui::Dummy(ui::px(0.0f, 6.0f));
+        if (!m_join_open)
+        {
+            ImGui::BeginDisabled(m_net != nullptr);
+            if (ImGui::Button("Join Game", btn))
+            {
+                m_join_open = true;
+                m_net_message.clear();
+            }
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Join a friend's game by its join code or address.");
+        }
+        else
+            draw_join_box();
+        if (!m_net_message.empty() && !m_net_joining)
+        {
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + btn.x);
+            ImGui::TextDisabled("%s", m_net_message.c_str());
+            ImGui::PopTextWrapPos();
+        }
+        ImGui::Dummy(ui::px(0.0f, 6.0f));
         {
             // Load (STARTUP.md § Main menu; Ben, 2026-11-09): every save, by name. The
             // list is re-read twice a second while the menu stands, as a press of F5 in

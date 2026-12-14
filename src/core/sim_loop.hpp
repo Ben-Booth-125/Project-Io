@@ -52,6 +52,12 @@ public:
     /// seam gates the clock, and a TICK request releases one econ tick
     /// (`advance_days(econ_tick_days)`) without touching the speed dial.
     void advance_days(int days);
+    /// BL-1879: in a networked game the session paces the clock, not the frame.
+    /// Steps the clock towards its step limit, at most @p max_steps this call,
+    /// moving the continuous day counter by the steps taken. No limit set: nothing
+    /// moves. The speed dial is not consulted: the session stamped the limit, and a
+    /// pause in the same turn as a stamp still owes that stamp's ticks.
+    void step_to_limit(int max_steps);
 
     /// Restore the clock from a save (BL-536).
     ///

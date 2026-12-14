@@ -80,6 +80,16 @@ that carries its own end. "The tick a command is stamped with" means that step t
 doc. The host stalls a step until every connected client has applied the step one input delay
 behind it.
 
+**In the app, a step is a turn of wall time, and a press is near instant (Ben, 2026-12-14).**
+A press must land in a fraction of a second at any game speed, paused included. So the app's
+step is not a day or a month: the host closes one every 50 ms of wall time. Each set ends with
+the host's **clock entry**, the sim tick every clock may run to, grown by that turn's wall time
+at the session's speed and not at all while paused. Every instance applies the set's presses,
+then runs its clock straight to that tick and stands there. A press therefore lands one input
+delay of turns after it is made, about 100 ms plus the network's own delay, at the same clock
+point on every instance. The headless runner keeps the coarser step above; the two never share a
+session.
+
 **The netcode lives in the engine (Ben, 2026-12-11).** Ben weighed it against a sidecar process
 speaking stdio and chose the engine: *"In engine, amend rule."* It connects Io instances to each
 other and nothing else (`../tech/TECH_FOUNDATIONS.md` § Agent interface). Every message is wire

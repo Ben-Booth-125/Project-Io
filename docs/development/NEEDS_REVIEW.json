@@ -3805,6 +3805,24 @@
    "what": "MULTIPLAYER_PRINCIPLES.md § Desync said the diverged client reloads the host's snapshot of that tick boundary. Built: the host serves its CURRENT boundary (at or after the diverged step, at most the input delay later) plus every set already closed past it, exactly the late-join path. Holding a snapshot per step to serve the diverged one would cost a full world serialisation every step. The outcome is the same world: the client stands where the host stands and replays the same sets. The desync folder therefore holds the host's boundary and the client's world as it stood when the resync arrived, which can be a few steps apart; report.txt names both steps and both hashes. The doc now says this.",
    "why_it_matters": "A diagnosis that wants both worlds at the SAME step would need the host to keep the diverged step's snapshot, or the client to keep its previous boundary - a per-step cost.",
    "recommendation": "Keep it; revisit if desync diagnosis needs same-step pairs."
+  },
+  {
+   "raised": "2026-12-14",
+   "status": "open",
+   "options": [],
+   "files": [
+    "src/core/app_net.cpp",
+    "src/core/net_play.cpp",
+    "src/ui/startup_screens.cpp"
+   ],
+   "resolution": null,
+   "id": "NR-1408",
+   "title": "The private lobby is the paused game; Start is the first resume; each player is seated when admitted",
+   "kind": "decision",
+   "source": "Sprint 80, BL-1879 (MP_PRIVATE_LOBBY), 2026-12-14",
+   "what": "BL-1879 said the host's Start seats everyone on one stamped step and opens play paused. Built instead: Host Game builds a world as New Game does and hosts it as play opens; the session starts paused with the Lobby window over the world; each joiner is seated (drawn from the draw seed) the step the host admits them, exactly as a late joiner is; Start resumes the clock for everyone, and late join stays open. Two smaller calls: the snapshot an app sends is its SAVE (so the calendar, generation report and presentation caches arrive as a loaded save does), which a headless --join cannot read; and a press in a networked game returns applied when it is queued, since it lands two steps later on every instance (a refusal shows only as nothing happening).",
+   "why_it_matters": "Seating at admission keeps one path for early and late joiners and needed no new stream entry. A lobby where everyone is seated at once would need a pre-play phase the session does not have.",
+   "recommendation": "Keep it; look at the Lobby in the live click and say if Start should do more than start the clock."
   }
  ]
 }

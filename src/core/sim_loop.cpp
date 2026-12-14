@@ -97,6 +97,18 @@ void sim_loop::advance_days(int days)
     m_elapsed_days += static_cast<double>(taken) / static_cast<double>(sim_ticks_per_day);
 }
 
+void sim_loop::step_to_limit(int max_steps)
+{
+    m_last_ms  = SDL_GetTicks(); // a later tick() must not see the networked span as a backlog
+    m_accum_ms = 0.0;
+    if (m_step_limit == no_step_limit)
+        return;
+    int taken = 0;
+    for (; taken < max_steps && !held(); ++taken)
+        on_sim_step();
+    m_elapsed_days += static_cast<double>(taken) / static_cast<double>(sim_ticks_per_day);
+}
+
 void sim_loop::restore(uint64_t sim_tick_v, uint64_t day_tick_v, uint64_t econ_tick_v,
                        double elapsed_days_v, int speed_v)
 {

@@ -1610,11 +1610,44 @@ int main(int argc, char* argv[])
         // side of the screen it is indistinguishable from a crash ~2 s in. The
         // standing practice is to open the live app whenever he is asked to weigh
         // in on a visual, so that path needs a flag that does not self-terminate.
+        // BL-1879: a networked game in the app. --play-host [port] hosts the world
+        // play opens on (with --autostart-play, the wizard's world); --play-join
+        // <code|host[:port]> joins from the menu, retrying until the host answers.
+        int         play_host_port = -1;
+        std::string play_join;
+        for (int i = 1; i < argc; ++i)
+        {
+            const std::string a = argv[i];
+            if (a == "--play-host")
+            {
+                play_host_port = static_cast<int>(net::k_default_port);
+                if (i + 1 < argc && argv[i + 1][0] != '-')
+                {
+                    const long p = std::strtol(argv[i + 1], nullptr, 10);
+                    if (p < 1 || p > 65535)
+                    {
+                        std::fprintf(stderr, "ProjectIo: --play-host wants a port in 1..65535\n");
+                        return 2;
+                    }
+                    play_host_port = static_cast<int>(p);
+                }
+            }
+            if (a == "--play-join" && i + 1 < argc)
+                play_join = argv[i + 1];
+        }
+        const auto apply_play_net = [&](app& a) {
+            if (play_host_port > 0)
+                a.request_host(static_cast<std::uint16_t>(play_host_port));
+            if (!play_join.empty())
+                a.set_pending_join(play_join);
+        };
+
         for (int i = 1; i < argc; ++i)
             if (std::string(argv[i]) == "--autostart-play")
             {
                 auto a_owner = std::make_unique<app>(); // heap: seven ~180 KB app locals overflowed the 1 MB Debug stack (2026-10-14)
                 app& a = *a_owner;
+                apply_play_net(a);
                 a.host_agent(agent_port);
                 if (spectate)
                     a.spectate_session();
@@ -1674,6 +1707,7 @@ int main(int argc, char* argv[])
             if (draw_seed_set) a.set_draw_seed(draw_seed);
             if (!load_path.empty())
                 a.open_save(load_path);
+            apply_play_net(a);
             return a.run();
         }
     }

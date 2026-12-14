@@ -358,6 +358,11 @@ bytes encode_tick_set(const tick_set& s)
         {
             // no payload: the nation seated is `from`
         }
+        else if (e.what == set_entry::kind::clock)
+        {
+            w.u32(static_cast<std::uint32_t>(e.until >> 32));
+            w.u32(static_cast<std::uint32_t>(e.until & 0xFFFFFFFFu));
+        }
         else
         {
             w.u8(static_cast<std::uint8_t>(e.tc.kind));
@@ -514,7 +519,7 @@ bool decode_tick_set(const std::uint8_t* p, std::size_t n, tick_set& out)
     tick_set s;
     s.step = r.u32();
     const std::uint16_t count = r.u16();
-    if (!r.ok || count > k_max_set_entries
+    if (!r.ok || count > k_max_set_entries + 1 // + the host's one clock entry, checked below
         || s.step > static_cast<std::uint32_t>(std::numeric_limits<int>::max()))
         return false; // the step lands in corp_command::tick, an int
     s.entries.reserve(count);
@@ -545,11 +550,27 @@ bool decode_tick_set(const std::uint8_t* p, std::size_t n, tick_set& out)
         }
         else if (kind == static_cast<std::uint8_t>(set_entry::kind::seat))
             e.what = set_entry::kind::seat; // from already read and non-null
+        else if (kind == static_cast<std::uint8_t>(set_entry::kind::clock))
+        {
+            e.what = set_entry::kind::clock;
+            const std::uint64_t hi = r.u32();
+            const std::uint64_t lo = r.u32();
+            e.until = (hi << 32) | lo;
+            if (!r.ok || e.until > k_max_clock_until)
+                return false;
+        }
         else
             return false;
         s.entries.push_back(e);
     }
     if (!r.done())
+        return false;
+    // At most one clock entry, and only it may take the slot past the cap.
+    std::size_t clocks = 0;
+    for (const set_entry& e : s.entries)
+        if (e.what == set_entry::kind::clock)
+            ++clocks;
+    if (clocks > 1 || s.entries.size() - clocks > k_max_set_entries)
         return false;
     out = std::move(s);
     return true;
@@ -1008,6 +1029,18 @@ bool host_session::submit_local_time(const time_command& tc)
     return enqueue(e);
 }
 
+bytes host_session::close_step(std::uint32_t step, std::uint64_t clock_until)
+{
+    if (clock_until > k_max_clock_until)
+        clock_until = k_max_clock_until; // the host's own value: never past what a client accepts
+    set_entry e;
+    e.what  = set_entry::kind::clock;
+    e.from  = m_cfg.host_nation;
+    e.until = clock_until;
+    m_pending.push_back(e); // past the caps on purpose: the host's own entry, one per set
+    return close_step(step);
+}
+
 bytes host_session::close_step(std::uint32_t step)
 {
     tick_set s;
@@ -1193,6 +1226,11 @@ int apply_tick_set(world& w, const recipe_registry& reg, const tick_set& set, se
             // add_seat refuses (and mutates nothing) on a non-major, an already
             // seated nation or a full set - identically on every instance.
             (void)add_seat(w, e.from);
+        }
+        else if (e.what == set_entry::kind::clock)
+        {
+            clock.clock_until   = e.until;
+            clock.clock_stamped = true;
         }
         else
         {

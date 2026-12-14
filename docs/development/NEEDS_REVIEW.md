@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*226 entries — 99 open, 127 resolved.*
+*227 entries — 100 open, 127 resolved.*
 
 ---
 
@@ -1135,6 +1135,17 @@ MULTIPLAYER_PRINCIPLES.md § Desync said the diverged client reloads the host's 
 > **Recommendation:** Keep it; revisit if desync diagnosis needs same-step pairs.
 
 *Files: `src/core/net_headless.cpp`, `src/core/net_session.cpp`, `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1408 — The private lobby is the paused game; Start is the first resume; each player is seated when admitted
+*decision · raised 2026-12-14 · from Sprint 80, BL-1879 (MP_PRIVATE_LOBBY), 2026-12-14*
+
+BL-1879 said the host's Start seats everyone on one stamped step and opens play paused. Built instead: Host Game builds a world as New Game does and hosts it as play opens; the session starts paused with the Lobby window over the world; each joiner is seated (drawn from the draw seed) the step the host admits them, exactly as a late joiner is; Start resumes the clock for everyone, and late join stays open. Two smaller calls: the snapshot an app sends is its SAVE (so the calendar, generation report and presentation caches arrive as a loaded save does), which a headless --join cannot read; and a press in a networked game returns applied when it is queued, since it lands two steps later on every instance (a refusal shows only as nothing happening).
+
+**Why it matters.** Seating at admission keeps one path for early and late joiners and needed no new stream entry. A lobby where everyone is seated at once would need a pre-play phase the session does not have.
+
+> **Recommendation:** Keep it; look at the Lobby in the live click and say if Start should do more than start the clock.
+
+*Files: `src/core/app_net.cpp`, `src/core/net_play.cpp`, `src/ui/startup_screens.cpp`*
 
 ---
 

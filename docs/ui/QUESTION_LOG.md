@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**112 surfaces** — 6 settled, 106 awaiting Ben's wording.
+**113 surfaces** — 6 settled, 107 awaiting Ben's wording.
 
 ---
 
@@ -291,6 +291,14 @@ alphabetical order.
 **Because:** A lens is a visual prelude to a ledger (Ben, 2026-08-28: "the lens is a visual prelude to whatever we design on ledgers using various charts and tables"), and until now two lenses drew a region that led nowhere. The Market lens had pivoted to its whole catchment since BL-603, but the Resource lens's deposit and the Continent lens's plate were explicitly excluded — lens_structure_of_tile recorded the reason, that a selection must be an entity and neither region is one, and that half-supporting them would "promise a pivot that does not arrive". This surface is that promise finally kept: hovering lights the whole region, and the click opens the ledger that can say something about it — Market (Prices, aimed at the resource) for a deposit, History for a plate. It costs no new screen space at all, which is the strongest form of earning it: the highlight reuses the catchment wash and the destinations are ledgers that already exist.
 
 *Demanded by BL-659 · `src/ui/ui_state.hpp`, `src/ui/body_surface_canvas.cpp`, `scripts/verify/lens_selection_paths.lua` · id `lens_region_selection`*
+
+### Lobby: the window over the paused game in a networked game (join code, players and their drawn nations, a log, Start / Close / Leave), and the main menu's Host Game and Join Game presses
+
+**Answers:** Who is in this game, which nation did each of us get, and how do my friends get in?
+
+**Because:** A private lobby has no directory (MULTIPLAYER_PRINCIPLES.md § Lobbies): a friend learns of it from the host, so the host needs a code to read out, and the seat draw is random (§ Seats), so every player needs to see which nation they were dealt before the clock starts. It stands over the paused world rather than on a screen of its own because the world already exists when anyone joins: the joiner receives it, and can look at it while waiting.
+
+*Demanded by BL-1879 · `src/core/app_net.cpp`, `src/ui/startup_screens.cpp` · id `lobby`*
 
 ### Market Ledger - Goods table
 

@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*316 entries — 91 gameplay · 46 canvas · 15 lens · 118 ledger · 46 chrome.*
+*322 entries — 91 gameplay · 46 canvas · 15 lens · 118 ledger · 52 chrome.*
 
 ---
 
@@ -4494,6 +4494,76 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Expected output.** Replaces the button with the list of saves by name, newest first, and a Back press; pressing a row opens that save. Opening one shows the loading screen (Loading the save) while the home world's ground bakes, then enters play. A save that cannot be read leaves the list up with the reason beneath it.
 
 **Reason to select.** To go back to a saved campaign from the entry screen, after Exit to Menu or a fresh launch.
+
+### `chrome.menu_host_game` — Main menu, primary button column, under New Game
+
+**Press.** Click Host Game.
+
+**Valid when:**
+- App is on the main menu screen.
+
+**Expected output.** Opens New Game's setup exactly as New Game does and builds the world; when play opens the game hosts it on port 47877 and the Lobby stands over the paused game, showing the join code, the players and their drawn nations. A port already in use says so in the Lobby log and play goes on unhosted.
+
+**Reason to select.** To start a private multiplayer game that friends join by code or address (MULTIPLAYER_PRINCIPLES.md § Lobbies).
+
+### `chrome.menu_join_game` — Main menu, primary button column, under Host Game
+
+**Press.** Click Join Game, type the host's join code or address into the box, then click Connect (or press Enter).
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `target` | `string` | The host's ten-letter join code, or an address as host or host:port (port 47877 when none is given). |
+
+**Valid when:**
+- App is on the main menu screen and not already in a networked game.
+
+**Expected output.** Connects to the host (up to 5 s), shows "Receiving the host's world" in the Lobby, then opens the host's world as a loaded save does and seats this player as a major drawn at random; the Lobby stands over the paused game until the host presses Start. A code or address that cannot be read, a host that does not answer, or a host on another build says so beneath the box. Cancel closes the box.
+
+**Reason to select.** To join a friend's private multiplayer game.
+
+### `chrome.lobby_start` — Lobby window over the paused game, host only
+
+**Press.** Click Start.
+
+**Valid when:**
+- This instance hosts a networked game and the session is paused.
+
+**Expected output.** Resumes the session's clock for every player on the same step and closes the Lobby on every instance as play begins. Players may still join afterwards.
+
+**Reason to select.** Every expected player is in the Lobby and the game should begin.
+
+### `chrome.lobby_close` — Lobby window
+
+**Press.** Click Close.
+
+**Valid when:**
+- The Lobby is open in a networked game.
+
+**Expected output.** Closes the Lobby on this instance only; the session goes on as it was (paused or running).
+
+**Reason to select.** To look at the world while waiting for players.
+
+### `chrome.lobby_leave` — Lobby window
+
+**Press.** Click Leave.
+
+**Valid when:**
+- The Lobby is open, joining or in a networked game.
+
+**Expected output.** A client leaves the session and returns to the main menu. The host stops hosting and plays on alone, unnetworked.
+
+**Reason to select.** To leave a multiplayer game.
+
+### `chrome.speed_networked` — Time controls and the pause keys, in a networked game
+
+**Press.** Press a speed or pause control, as in single player.
+
+**Valid when:**
+- The app is in a networked game.
+
+**Expected output.** Nothing changes on the press itself: it is sent to the session as a time command and every player's clock changes on the same step, about two steps later. Every player may set speed, pause and resume (NR-1376); the Esc menu does not pause a networked game.
+
+**Reason to select.** Same reasons as in single player; in a networked game the choice is everyone's.
 
 ### `chrome.menu_options` — Main menu, primary button column, between Load and Quit
 
