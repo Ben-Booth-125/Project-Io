@@ -306,22 +306,18 @@ resource_type primary_output(const recipe& rc)
     return static_cast<resource_type>(best);
 }
 
-/// Whether `tile` is revealed under its body's survey state (geographic fog).
+/// Whether `tile` is mapped for @p nation (geographic fog).
 ///
-/// BL-1882 (per-seat views): this reads the FIRST seat's fog mirror
-/// (`body_component::survey`), exactly the store every rival read before the seat set,
-/// so a one-seat world picks the same sites. Since BL-1882 only the first seat's own
-/// mapping writes that store - a seat past the first keeps its own in
-/// `world::seat_views` - so another human's survey no longer moves what rivals build.
-/// Reading the PICKING nation's own knowledge instead would change one-seat play and
-/// is a design call, not this fix's.
-bool tile_surveyed(const world& w, const tile_component& tc)
+/// NR-1409 (Ben, 2026-12-14: fix now): a rival reads ITS OWN NATION's survey
+/// knowledge (`survey_tile_mapped`), never a human seat's fog mirror. Before, every
+/// rival read the first seat's mirror (`body_component::survey`), so a human's
+/// mapping moved what rivals built and a second human's did not. The home world is
+/// mapped for every nation, as the mirror opened it, so only off-world picks move.
+bool tile_surveyed(const world& w, entity_id nation, const tile_component& tc)
 {
-    const auto bit = w.bodies.find(tc.body);
-    if (bit == w.bodies.end())
-        return false;
-    const body_component& b = bit->second;
-    return survey_tile_visible(b.survey, b.grid_width, b.grid_height, tc.grid_x, tc.grid_y);
+    if (tc.body == w.home_body)
+        return true; // the fast path: every nation's home world is mapped
+    return survey_tile_mapped(w, nation, tc.body, tc.grid_x, tc.grid_y);
 }
 
 /// One scored candidate action awaiting selection.
@@ -1310,13 +1306,9 @@ ranked_site_map rank_extraction_sites(const world& w, const recipe_registry& reg
         return v;
     };
 
-    // BL-253 follow-on (2026-08-12, the 3x map): tile_surveyed re-looked-up the
-    // body in w.bodies for EVERY tile — 45,240 hash lookups per tick on the new
-    // grid, to fetch the same handful of bodies over and over. Tiles arrive
-    // grouped by body in practice, so a one-entry memo removes almost all of
-    // them. Behaviour-identical: the same body yields the same answer.
-    entity_id             memo_body = null_entity;
-    const body_component* memo_bc   = nullptr;
+    // NR-1409: tile_surveyed takes the home-world fast path with no lookup, so the
+    // one-entry body memo (BL-253 follow-on) it replaced is gone; off-world tiles a
+    // nation holds are few.
 
     // BL-1522: the port sets the rig candidates read, once per nation for this ranking.
     lp_reach_memo rig_memo;
@@ -1346,10 +1338,7 @@ ranked_site_map rank_extraction_sites(const world& w, const recipe_registry& reg
                 hit->second = nation_mechanic(w, tile_nation, placement_rules::k_offshore_mechanic);
             if (!hit->second)
                 continue;
-            const auto bit = w.bodies.find(tc.body);
-            if (bit == w.bodies.end()
-                || !survey_tile_visible(bit->second.survey, bit->second.grid_width,
-                                        bit->second.grid_height, tc.grid_x, tc.grid_y))
+            if (!tile_surveyed(w, tile_nation, tc)) // NR-1409: the picking nation's own survey
                 continue;
             // const_cast: the walk only builds the body's derived raster index.
             if (rig_supply_port_tile(const_cast<world&>(w), tile_nation, tid, nullptr, &rig_memo)
@@ -1360,16 +1349,8 @@ ranked_site_map rank_extraction_sites(const world& w, const recipe_registry& reg
                              resource_type::petroleum, tile_nation});
             continue;
         }
-        if (tc.body != memo_body)
-        {
-            const auto bit = w.bodies.find(tc.body);
-            memo_body = tc.body;
-            memo_bc   = (bit == w.bodies.end()) ? nullptr : &bit->second;
-        }
-        if (memo_bc == nullptr ||
-            !survey_tile_visible(memo_bc->survey, memo_bc->grid_width, memo_bc->grid_height,
-                                 tc.grid_x, tc.grid_y))
-            continue; // geographic fog: unsurveyed tiles are not candidates
+        if (!tile_surveyed(w, tile_nation, tc))
+            continue; // geographic fog (NR-1409: the picking nation's own): unmapped tiles are not candidates
         // Terrain affinity: mountains/canyons expose minerals (TILES.md), read
         // here as a mild suitability bonus. Tile-wide, so it is hoisted out of
         // the per-target loop below.
@@ -6391,10 +6372,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     if (const auto hn = w.nations.find(actor.home_nation); hn != w.nations.end())
                     {
                         const auto visible = [&](const tile_component& t) {
-                            const auto bit = w.bodies.find(t.body);
-                            return bit != w.bodies.end()
-                                && survey_tile_visible(bit->second.survey, bit->second.grid_width,
-                                                       bit->second.grid_height, t.grid_x, t.grid_y);
+                            return tile_surveyed(w, actor.home_nation, t); // NR-1409
                         };
                         const auto has_deposit = [](const tile_component& t) {
                             for (const resource_type r : placement_rules::k_extractable)
@@ -8485,7 +8463,7 @@ corp_blackboard export_corp_blackboard(const world& w, entity_id corp, int tick)
         {
             if (placement_rules::is_water_tile(tc.substrate))
                 continue;
-            if (!tile_surveyed(w, tc))
+            if (!tile_surveyed(w, corp, tc)) // NR-1409: the blackboard's own nation
                 continue;
             if (placement_rules::extractable_deposit(tc) <= 0.0f)
                 continue;
