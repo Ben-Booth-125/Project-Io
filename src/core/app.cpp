@@ -547,7 +547,20 @@ int app::run(autostart_mode autostart)
     // in flight, generation on the worker — but with the REAL frame loop below
     // drawing the loading screen and making the mid-frame in_game transition. The
     // headless --autostart passes; this covers what it cannot: the ImGui frames.
-    if (windowed_autostart)
+    // --autostart-play goes through QUICK START, as the menu's New Game and Host
+    // Game do (Ben, 2026-12-14: "Yes, switch it"): the round-by-round wizard was
+    // withdrawn from the menu on 2026-11-18, so a live check that walked it was
+    // slower than, and different from, what a player opens. The setup round's
+    // seed roll is the same; begin_new_game takes its cold build.
+    if (windowed_autostart && autostart == autostart_mode::play)
+    {
+        m_pending_world_params = fresh_world_params();
+        open_quick_start();
+        std::printf("[autostart-play] Quick Start, as New Game and Host Game\n");
+        std::fflush(stdout);
+        quick_start();
+    }
+    else if (windowed_autostart)
     {
         m_pending_world_params = fresh_world_params();
         open_new_world_wizard();

@@ -1604,7 +1604,7 @@ int main(int argc, char* argv[])
                 return a.run(app::autostart_mode::bench_ground);
             }
 
-        // --autostart-play: walk the wizard like the smoke test, then STAY OPEN.
+        // --autostart-play: build through Quick Start (as New Game does; 2026-12-14), then STAY OPEN.
         // Added 2026-08-16 after --autostart-windowed was used to open the game
         // for Ben to look at: it renders 120 frames and exits, so from the far
         // side of the screen it is indistinguishable from a crash ~2 s in. The
