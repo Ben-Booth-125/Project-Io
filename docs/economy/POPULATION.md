@@ -509,31 +509,35 @@ Habitability is reduced by:
 **advanced** and **expert**. Nation-grain deliberately: it reads as a national development level,
 feeds road generation, and avoids per-centre bookkeeping the prototype does not need.
 
-**One national score** (Ben, 2026-12-12). Each nation holds a **qualification score**: a month's
-budget of trained skill, counted in technical worker-months. Every qualified head a building employs draws
-on it, weighted by tier, and the draw is spent:
+**One national score** (Ben, 2026-12-12). Each nation holds a **qualification score**: its stock
+of trained people, counted in technical-worker equivalents. Every qualified head a building employs
+occupies part of it, weighted by tier:
 
-- **Tier weights.** A technical head draws 1 a month, an advanced head 2, an expert head 3.
-- **A flow, not a stock.** Each month the score is refilled, the month's qualified heads draw on
-  it, and what is left expires. A nation keeps its deep methods running only while its people and
-  schooling train what they spend, month after month; idle skill is not banked.
-- **The ceiling is the top tier times the workforce.** A month's score never exceeds 3 × the
-  nation's workforce (its centres' labour, § The labour pool): every worker trained to expert.
+- **Tier weights.** A technical head occupies 1, an advanced head 2, an expert head 3.
+- **A stock that a job holds, not spends** (Ben, 2026-12-13). Employing a qualified worker does not
+  use the qualification up: the job occupies that part of the score while it runs, and the part
+  frees again when the job stops. The score never drains by work.
+- **A qualification lasts a working life** (Ben, 2026-12-13). Each month 1/480 of the score
+  expires — a 40-year working life — as the trained retire. Expiry is the
+  only thing that lowers the score.
+- **The ceiling is the top tier times the workforce.** The score never exceeds 3 × the nation's
+  workforce (its centres' labour, § The labour pool): every worker trained to expert.
 - **A higher tier fills a lower job.** The score is one pool, so it does not know which tier a
-  point was trained for; a tier is only the weight a job draws at. A nation that schools hard can
+  point was trained for; a tier is only the weight a job occupies at. A nation that schools hard can
   staff any depth its score covers.
 
-**Raised by the people, then by schooling buildings and universities** (Ben, 2026-12-12). Each
-month a nation's people train its **qualification rate** of its workforce: the score gains rate ×
-workforce. The rate is the history-seeded fraction (below), fixed when the score seeds, so a
-nation that opens 5% qualified keeps about 5% of its workforce in qualified work with no building
-at all. On top of that, each completed schooling building adds a fixed score each month, and each
+**Held by the people, raised by schooling buildings and universities** (Ben, 2026-12-12; the
+people's share settled 2026-12-13). Each month a nation's people train **replacements** for what
+expires: the score gains 1/480 of its **opening score** (below), the level it seeded at. With no
+building the score therefore holds its opening level for good; a nation that loses score above
+that level drifts back down to it over a working life. On top of that, each completed schooling building adds a fixed score each month, and each
 **university** (City+ only, § Strata gate buildings) adds more *and* produces research points (RP —
-`docs/economy/RESEARCH.md`). Buildings are how a nation climbs above its history; the people are
-what keeps a nation without them from running dry. The building rates are tuning dials
+`docs/economy/RESEARCH.md`). Buildings are how a nation climbs above its history, and each one's
+score persists, expiring like any other. The people are what keeps a nation without them where
+history left it. The building rates are tuning dials
 (`k_score_per_school_month`, `k_score_per_university_month` in `economy_system.cpp`).
 
-**Consumed by complicated methods.** A recipe names, per tier, the fraction of its labour that
+**Occupied by complicated methods.** A recipe names, per tier, the fraction of its labour that
 must be qualified at that tier (`qualified_workforce` for technical, `advanced_workforce`,
 `expert_workforce`; together at most 1). A building's claim on the score is its labour request
 times the tier-weighted sum of those fractions. Claims clear by the wage rule (§ Contention),
@@ -550,23 +554,25 @@ timing read is the polity's own industrial crossing year (Ben, 2026-10-03)**, th
 records: the earliest crossing among the polities holding the nation's regions sets the base, and
 the share of its regions held by a polity that crossed adds breadth; a polity that never crossed
 reads as never industrialised. The regional furnace flags are never lit on a generated world, so
-reading them would tie every nation at the floor and no Highway would ever qualify. The opening
-**score** is that fraction times the workforce: the opening's qualified workers, all technical. The
-same fraction becomes the nation's qualification rate.
+reading them would tie every nation at the floor and no Highway would ever qualify. **The opening
+score scales with history** (Ben, 2026-12-13; floor lowered 2026-12-14): a twentieth of the
+ceiling, plus 0.6 of the ceiling times the history fraction — 0.05 + 0.6 × fraction of 3 × the
+workforce. A nation that never industrialised opens low, at a twentieth of the ceiling, so it grows near
+the raw birth rate (§ Growth, decline and razing); one that crossed early opens at up to 0.65. The two constants are tuning dials (`k_qualification_open_floor`,
+`k_qualification_open_history` in `economy_system.hpp`).
 **The retired corporation focus read a different scalar** (Ben, 2026-10-23, retiring the
 corporation; `docs/generation/CORPORATION_GENERATION.md` § Pass 2): a region's own furnace year
 against the world median of those years — on a generated world that median is 0, so focus takes
 its never-industrialised rung while qualification reads the polity crossing.
 
 **The qualification fraction is the share of the workforce that is qualified** (Ben, 2026-12-12:
-"technical-and-above share"). It is the heads the month's score employed at any tier, plus the
-month's unspent score counted as technical heads, over the nation's workforce, at most 1. With no
-schooling it is the nation's rate; schools and universities lift it. It is what population growth's base reads (§ Growth, decline and
+"technical-and-above share"). It is the heads the score employs at any tier, plus the unoccupied
+score counted as technical heads, over the nation's workforce, at most 1. It is what population growth's base reads (§ Growth, decline and
 razing), what scales the upper rungs (§ The stratum ladder), and what road generation ranks
 (`docs/economy/LOGISTICS.md` § Roads).
 
 **The ladder is public** (Ben, 2026-12-12). Each nation's qualified heads by tier — the heads the
-month's score employed at technical, advanced and expert, as counts and as fractions of the
+score employs at technical, advanced and expert, as counts and as fractions of the
 workforce — and its spare score are public, as GDP is (`docs/politics/NATIONS.md` § GDP). GDP says
 how much a nation makes; the ladder says how complex what it makes is.
 

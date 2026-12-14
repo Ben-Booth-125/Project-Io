@@ -212,8 +212,8 @@ void standing_body(const world& w, const recipe_registry& reg, const economy_rep
     row("Total force", "%.0f", "Units in the field. A rival's are the ones on ground you have surveyed.", force);
 
     // BL-1885 (qualification ladder; POPULATION.md § Qualification, "The ladder is
-    // public"): the workers this month's qualification score employed at each tier,
-    // as heads and as shares of the workforce, and the score left over. GDP says how
+    // public"): the workers the qualification score employs at each tier, as heads
+    // and as shares of the workforce, and the score left unoccupied. GDP says how
     // much the nation makes; this says how complex what it makes is.
     ImGui::Spacing();
     ImGui::PushFont(font_section());
@@ -229,9 +229,9 @@ void standing_body(const world& w, const recipe_registry& reg, const economy_rep
     const diplomacy_ledger_state::ladder_read& lr = lit->second;
     const char* const names[3] = {"Technical", "Advanced", "Expert"};
     const char* const tips[3]  = {
-        "Workers employed at the technical tier. Each draws 1 a month from the qualification score.",
-        "Workers employed at the advanced tier. Each draws 2 a month from the qualification score.",
-        "Workers employed at the expert tier. Each draws 3 a month from the qualification score.",
+        "Workers employed at the technical tier. Each occupies 1 of the qualification score.",
+        "Workers employed at the advanced tier. Each occupies 2 of the qualification score.",
+        "Workers employed at the expert tier. Each occupies 3 of the qualification score.",
     };
     for (int t = 0; t < 3; ++t)
     {
@@ -251,9 +251,9 @@ void standing_body(const world& w, const recipe_registry& reg, const economy_rep
     ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - sw));
     ImGui::TextUnformatted(sv.c_str());
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Qualification score this month's qualified workers left unused: room for\n"
-                          "that many more technical workers. It does not carry over; the people,\n"
-                          "schooling and universities refill it each month.");
+        ImGui::SetTooltip("Qualification score no job occupies: room for that many more technical\n"
+                          "workers. Qualifications last a working life; the people replace those\n"
+                          "who retire, and schooling and universities raise the score.");
 }
 
 } // namespace

@@ -358,7 +358,7 @@ uint64_t world::state_hash(int tick) const
             fnv1a_u32(h, 0x9A11u);
             fnv1a_u32(h, nid);
             fnv1a_f32(h, nations.at(nid).qualification_score);
-            fnv1a_f32(h, nations.at(nid).qualification_rate);
+            fnv1a_f32(h, nations.at(nid).qualification_base);
         }
     }
 

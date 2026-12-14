@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*221 entries — 97 open, 124 resolved.*
+*222 entries — 97 open, 125 resolved.*
 
 ---
 
@@ -2723,4 +2723,20 @@ Both designs add a choice the player makes over their own buildings: an extracti
 > **Recommendation:** A: both are legal verbs priced like the ones the scorer already weighs, and a rival that cannot use them falls behind for a reason the player cannot see.
 
 > **RESOLVED.** Ben: "Grant both, option A." Written into AI_OPPONENT.md section 11.
+
+### NR-1391 — Qualification opening score: a fifth of the ceiling plus half the ceiling times the history fraction
+*decision · raised 2026-12-13 · from BL-1885 (qualification ladder), Ben 2026-12-13: start relatively high, scaled by history*
+
+Ben asked that the opening score start relatively high and scale with history, without a number. I set the opening to (0.2 + 0.5 x history fraction) x 3 x workforce: a never-industrialised nation opens at 20% of the ceiling, an early industrialiser at up to 70%. The range brackets the 20/35/50% levels offered in the form. Constants k_qualification_open_floor and k_qualification_open_history in economy_system.hpp.
+
+**Why it matters.** The qualification fraction (heads plus unoccupied score, over the workforce) follows the score, and growth, the upper rungs and road ranking read the fraction. A floor of 0.2 x 3 = 0.6 workforce puts a raw nation at a fraction near 0.6; most nations seed at history fraction 0.05, so most open near 0.67.
+
+- A) Keep 0.2 / 0.5 and accept slower growth: every nation reads as part-industrialised
+- B) Lower floor so raw nations open clearly below industrialised ones (e.g. 0.05 / 0.6)
+- C) Keep the high score but have growth read the history-seeded fraction or employed heads only, not the unoccupied score
+- D) Something else
+
+> **Recommendation:** C or B: the demographic transition was anchored on a 1960 fraction near 0.05 for most nations; a high opening score should not quietly halve every nation's birth rate.
+
+> **RESOLVED.** Ben: "Lower the floor" (option B, 0.05 / 0.6). Written into POPULATION.md section Qualification. Measured after, 16 seeds x 36 months: fraction p10 0.22, p50 0.24, p90 1.0 (21% at 1.0); 0 nations short; market gates pass pooled (G1 81.9, G1t50 83.0, G1b 2.9, G2 164.8, G3 99.8). Shape probe vs base still moves all 16 seeds, about half as far as 0.2 / 0.5: cities seed 3 17 to 10, seed 13 229 to 198; centre population down 1-3%. The median nation grows near 2.3%/yr instead of 2.9%.
 

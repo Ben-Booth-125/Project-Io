@@ -343,22 +343,30 @@ struct shelf_phase_audit
 /// expenditure downstream (market_clearing.hpp / budget_system.hpp).
 /// BL-1885 (qualification ladder; POPULATION.md § Qualification): what one
 /// completed schooling building adds to its nation's score each month, in labour
-/// units (1 = a thousand technical worker-months). A tuning dial, set so a
-/// major's opening schooling refills what its opening chains spend.
+/// units (1 = a thousand technical workers). A tuning dial; the score persists, so
+/// one school's share settles at 480 × this over a working life.
 inline constexpr float k_score_per_school_month = 0.25f;
 /// BL-1885: the same for a university (City+ only; it also makes research points).
 inline constexpr float k_score_per_university_month = 0.5f;
+/// BL-1885 (Ben, 2026-12-13): a qualification lasts a 40-year working life; each
+/// month 1/480 of the score expires and the people replace 1/480 of the opening score.
+inline constexpr float k_qualification_life_months = 480.0f;
+/// BL-1885 (Ben, 2026-12-13, "start relatively high, scaled by history"; floor lowered 2026-12-14): the opening
+/// score is (floor + history × fraction) × the 3 × workforce ceiling. Tuning dials.
+inline constexpr float k_qualification_open_floor   = 0.05f;
+inline constexpr float k_qualification_open_history = 0.6f;
 
 /// BL-1885 (qualification ladder): one nation's month of the qualification
 /// score (economy_report::qualification_ladder). Labour units throughout.
 struct qualification_ladder_row
 {
     float workforce = 0.0f; ///< the nation's centres' labour, every body
-    float produced  = 0.0f; ///< what its schooling and universities added
-    float available = 0.0f; ///< the score this month: stock + produced, capped at 3 x workforce
+    float expired   = 0.0f; ///< the score that expired this month (1/480 of the stock)
+    float produced  = 0.0f; ///< what the people's replacement, schooling and universities added
+    float available = 0.0f; ///< the score this month: stock - expired + produced, capped at 3 x workforce
     float claimed   = 0.0f; ///< tier-weighted claims its buildings made
-    float drain     = 0.0f; ///< what the granted claims drew (<= available)
-    float spare     = 0.0f; ///< available - drain: the stock carried to next month
+    float occupied  = 0.0f; ///< what the granted claims occupy (<= available; not spent)
+    float spare     = 0.0f; ///< available - occupied: the unoccupied score
     float heads[k_qualification_tier_count] = {}; ///< heads employed per tier (technical, advanced, expert)
 };
 

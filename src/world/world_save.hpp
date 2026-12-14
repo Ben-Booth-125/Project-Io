@@ -1005,9 +1005,9 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// **113 (Ben, 2026-12-12; BL-1885 (qualification ladder); POPULATION.md § Qualification) -
 /// THE QUALIFICATION SCORE.** Appended last, after v112's carve pricing: a u32 count, then
 /// per nation in ascending id, (id, f32 `nation_component::qualification_score`, f32
-/// `qualification_rate`). Untrusted: ids strictly ascending, each a nation of the stream,
+/// `qualification_base`). Untrusted: ids strictly ascending, each a nation of the stream,
 /// the count at most the stream's nations; each score either the unseeded sentinel (-1) or
-/// finite and >= 0; each rate finite and in [0, 1].
+/// finite and >= 0; each base finite and >= 0.
 /// Refused whole otherwise. v112 is a STRICT PREFIX of v113 and is read too
 /// (`k_world_save_version_pre_qualification_score`), as a world whose every score is
 /// unseeded: the next economy step seeds it from the nation's qualification fraction

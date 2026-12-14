@@ -2706,28 +2706,29 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // ── Pass 1b (BL-613 / BL-1885): THE QUALIFICATION SCORE, per nation.
     //
     // POPULATION.md § Qualification, "One national score" (Ben, 2026-12-12). Each
-    // nation holds one stock of trained skill (`nation_component::
-    // qualification_score`, technical worker-months in labour units). A recipe
-    // names, per tier, the fraction of its labour qualified at that tier; one
-    // unit of its labour draws `recipe::qualification_draw()` a month — 1 per
+    // nation holds one stock of trained people (`nation_component::
+    // qualification_score`, technical-worker equivalents in labour units). A
+    // recipe names, per tier, the fraction of its labour qualified at that tier;
+    // one unit of its labour occupies `recipe::qualification_draw()` — 1 per
     // technical head, 2 per advanced, 3 per expert. This month, per nation:
     //
-    //   1. SEED an unseeded score (the sentinel) to qualification x workforce:
-    //      the opening's qualified workers, all technical; fix the nation's
-    //      qualification_rate to that same fraction. A nation with no
-    //      workforce yet stays unseeded.
-    //   2. REFILL: the people add qualification_rate x workforce (the seeded
-    //      fraction, fixed at the seed; Ben, 2026-12-12, option A), then each
-    //      completed schooling building and university adds its rate; the
-    //      result is capped at 3 x workforce (every worker an expert).
+    //   1. SEED an unseeded score (the sentinel) to the opening score, (0.05 + 0.6
+    //      x the history fraction) x 3 x workforce (Ben, 2026-12-13: "start
+    //      relatively high", scaled by history), and keep it as
+    //      qualification_base. A nation with no workforce yet stays unseeded.
+    //   2. EXPIRE 1/480 of the score (a 40-year working life) and REFILL: the
+    //      people replace 1/480 of the opening score, then each completed
+    //      schooling building and university adds its rate; the result is capped
+    //      at 3 x workforce (every worker an expert). With no schooling the score
+    //      holds the opening level.
     //   3. CLEAR the claims by the wage rule — offered wage descending, building
     //      id ascending — against the score, BEFORE the ordinary pool (§
     //      Contention). A claim the score cannot cover runs partial; its grant
     //      folds into the building's labour as a product, as the BL-613 pool did.
-    //   4. DRAIN what the granted claims drew; what is left EXPIRES. The score is a
-    //      month's budget, not a stock (Ben, 2026-12-12, option A).
+    //   4. The granted claims OCCUPY the score; they do not spend it (Ben,
+    //      2026-12-13: a job holds its qualified workers, only expiry removes them).
     //   5. DERIVE the qualification fraction: heads employed at any tier plus
-    //      the spare score as technical heads, over the workforce, at most 1.
+    //      the unoccupied score as technical heads, over the workforce, at most 1.
     //
     // One pool, so a higher tier fills a lower job by construction (Ben,
     // 2026-12-12). A building outside every nation (unclaimed tile) is ungated —
@@ -2799,26 +2800,30 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                     report.qualification_ladder[nid] = row; // nothing to seed from yet
                     continue;
                 }
-                // The score is a month's budget (below): seeding fixes the rate, and
-                // the people's first refill IS the opening score, fraction x workforce.
-                nc.qualification_rate  = std::clamp(nc.qualification, 0.0f, 1.0f);
-                nc.qualification_score = 0.0f;
+                const float open_ceiling =
+                    qualification_tier_weight(k_qualification_tier_count - 1) * row.workforce;
+                nc.qualification_base = open_ceiling
+                    * (k_qualification_open_floor
+                       + k_qualification_open_history * std::clamp(nc.qualification, 0.0f, 1.0f));
+                nc.qualification_score = nc.qualification_base;
             }
 
-            // 2. Refill, capped at the top tier times the workforce.
+            // 2. Expire and refill, capped at the top tier times the workforce.
             const auto count_of = [nid](const std::map<entity_id, int>& m) {
                 const auto it = m.find(nid);
                 return it != m.end() ? static_cast<float>(it->second) : 0.0f;
             };
-            // Option A (Ben, 2026-12-12): the people train their own rate of the
-            // workforce each month; buildings add on top.
-            row.produced  = nc.qualification_rate * row.workforce
+            // Ben, 2026-12-13: the trained retire over a working life and the people
+            // replace them up to the opening level; buildings add on top.
+            row.expired   = nc.qualification_score / k_qualification_life_months;
+            row.produced  = nc.qualification_base / k_qualification_life_months
                           + k_score_per_school_month * count_of(schools_by_nation)
                           + k_score_per_university_month * count_of(universities_by_nation);
             const float ceiling = qualification_tier_weight(k_qualification_tier_count - 1) * row.workforce;
-            row.available = std::min(ceiling, nc.qualification_score + row.produced);
+            row.available = std::clamp(nc.qualification_score - row.expired + row.produced, 0.0f, ceiling);
+            nc.qualification_score = row.available;
 
-            // 3. Clear the claims; 4. drain.
+            // 3. Clear the claims; 4. they occupy, not spend.
             if (const auto lit = qual_claims.find(nid); lit != qual_claims.end())
             {
                 std::vector<qual_claim>& list = lit->second;
@@ -2840,7 +2845,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                                       : (remaining > 0.0f) ? std::min(c.claim, remaining) : 0.0f;
                     const float grant = (c.claim > 0.0f) ? alloc / c.claim : 1.0f;
                     remaining -= alloc;
-                    row.drain += alloc;
+                    row.occupied += alloc;
                     for (int t = 0; t < k_qualification_tier_count; ++t)
                         row.heads[t] += grant * c.base * c.rcp->tier_workforce(t);
                     if (grant >= 1.0f)
@@ -2855,13 +2860,9 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                         report.building_labour[c.id] = grant;
                 }
             }
-            // Unspent score EXPIRES (Ben, 2026-12-12, option A: a month's budget, not a
-            // stock). The people refill rate x workforce every month, so a carried
-            // remainder would climb every nation to the 3 x workforce ceiling within a
-            // few years of light use, and the fraction with it. `spare` is reported as
-            // this month's idle skill and does not carry.
-            row.spare = std::max(0.0f, row.available - row.drain);
-            nc.qualification_score = 0.0f;
+            // The score persists: a job holds its share and frees it when it stops
+            // (Ben, 2026-12-13). `spare` is the unoccupied share this month.
+            row.spare = std::max(0.0f, row.available - row.occupied);
 
             // 5. The qualification fraction: the share of the workforce qualified.
             float qualified_heads = row.spare;

@@ -3131,7 +3131,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         {
             w_id(out, nid);
             w_f32(out, w.nations.at(nid).qualification_score);
-            w_f32(out, w.nations.at(nid).qualification_rate);
+            w_f32(out, w.nations.at(nid).qualification_base);
         }
     }
     // ===== END BL-1885 =====
@@ -8209,18 +8209,18 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         {
             entity_id nid = null_entity;
             float     score = 0.0f;
-            float     rate  = 0.0f;
-            if (!r_id(in, nid) || !r_f32(in, score) || !r_f32(in, rate))
+            float     base  = 0.0f;
+            if (!r_id(in, nid) || !r_f32(in, score) || !r_f32(in, base))
                 return false;
             if ((k > 0 && nid <= prev) || !std::isfinite(score)
                 || !(score >= 0.0f || score == k_qualification_score_unseeded)
-                || !std::isfinite(rate) || rate < 0.0f || rate > 1.0f)
+                || !std::isfinite(base) || base < 0.0f)
                 return false;
             const auto nit = s.nations.find(nid);
             if (nit == s.nations.end())
                 return false;
             nit->second.qualification_score = score;
-            nit->second.qualification_rate  = rate;
+            nit->second.qualification_base  = base;
             prev = nid;
         }
     }

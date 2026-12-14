@@ -44,10 +44,10 @@ void print_nation(const world& w, const economy_report& r, entity_id nid, const 
     const auto cit = r.qualified_contention.find(nid);
     const qualification_ladder_row row = (lit != r.qualification_ladder.end()) ? lit->second
                                                                                 : qualification_ladder_row{};
-    std::printf("    %-5s n%-4u %-18.18s wf %7.2f avail %8.2f +%6.3f -%6.3f spare %8.2f heads %6.3f/%6.3f/%6.3f grant %.3f\n",
+    std::printf("    %-5s n%-4u %-18.18s wf %7.2f avail %8.2f +%6.3f -%6.3f spare %8.2f heads %6.3f/%6.3f/%6.3f grant %.3f frac %.3f\n",
                 when, static_cast<unsigned>(nid), nc.name.c_str(), row.workforce, row.available,
-                row.produced, row.drain, row.spare, row.heads[0], row.heads[1], row.heads[2],
-                cit != r.qualified_contention.end() ? cit->second : 1.0f);
+                row.produced, row.occupied, row.spare, row.heads[0], row.heads[1], row.heads[2],
+                cit != r.qualified_contention.end() ? cit->second : 1.0f, nc.qualification);
 }
 
 } // namespace
@@ -86,7 +86,7 @@ int main(int argc, char** argv)
 
         std::printf("seed %u\n", seed);
         economy_report first, last;
-        double produced = 0.0, drained = 0.0, claimed = 0.0;
+        double produced = 0.0, occupied = 0.0, claimed = 0.0;
         long long throttled_nation_months = 0, claiming_nation_months = 0;
         for (int i = 0; i < ticks; ++i)
         {
@@ -95,12 +95,12 @@ int main(int argc, char** argv)
             for (const auto& [nid, row] : res.report.qualification_ladder)
             {
                 produced += row.produced;
-                drained  += row.drain;
+                occupied += row.occupied;
                 claimed  += row.claimed;
                 if (row.claimed > 0.0f)
                 {
                     ++claiming_nation_months;
-                    if (row.drain < row.claimed - 1e-6f)
+                    if (row.occupied < row.claimed - 1e-6f)
                         ++throttled_nation_months;
                 }
             }
@@ -119,10 +119,10 @@ int main(int argc, char** argv)
             wf += row.workforce;
             spare += row.spare;
         }
-        std::printf("ROW seed=%u months=%d nations=%zu produced=%.3f drained=%.3f claimed=%.3f"
+        std::printf("ROW seed=%u months=%d nations=%zu produced=%.3f occupied=%.3f claimed=%.3f"
                     " claiming_nm=%lld throttled_nm=%lld wf_end=%.3f spare_end=%.3f"
                     " tech_end=%.3f adv_end=%.3f exp_end=%.3f\n",
-                    seed, ticks, nids.size(), produced, drained, claimed, claiming_nation_months,
+                    seed, ticks, nids.size(), produced, occupied, claimed, claiming_nation_months,
                     throttled_nation_months, wf, spare, heads[0], heads[1], heads[2]);
         std::fflush(stdout);
     }
