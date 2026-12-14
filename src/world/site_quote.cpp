@@ -239,6 +239,8 @@ site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& 
             // It would stand idle: upkeep and nothing else.
             q.profit.revenue    = 0.0f;
             q.profit.input_cost = 0.0f;
+            q.profit.power_qty  = 0.0f; // idle draws no power
+            q.profit.power_cost = 0.0f;
             q.price_share       = 0.0f;
             return q;
         }

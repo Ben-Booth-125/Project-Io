@@ -110,6 +110,15 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
         }
     }
 
+    // PRODUCTION.md § Power is an input: the power the tick drew (Pass 5c), billed at
+    // this market's posted power price, where the bid was placed.
+    if (br->power_drawn > 0.0f)
+    {
+        out.power_qty   = br->power_drawn;
+        out.power_cost  = br->power_drawn * price(resource_type::power);
+        out.input_cost += out.power_cost;
+    }
+
     return out;
 }
 
@@ -385,6 +394,22 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
     }
     // Port / Launchpad / Inland Logistics Hub produce nothing directly: revenue and
     // input cost stay zero, so net() is exactly their upkeep, negative by construction.
+
+    // PRODUCTION.md § Power is an input: a running building draws its power need at the
+    // staffing priced (the Logistic Point cover scales it, as `labour_for` scales the
+    // draw the tick bills), at this market's posted power price. An exhausted site runs
+    // nothing and draws none.
+    if (type == building_type::processing_facility
+        || (type == building_type::extraction_site && out.revenue > 0.0f))
+    {
+        const float need = building_power_need(reg, bc, cover);
+        if (need > 0.0f)
+        {
+            out.power_qty   = need;
+            out.power_cost  = need * price(resource_type::power);
+            out.input_cost += out.power_cost;
+        }
+    }
 
     return out;
 }
