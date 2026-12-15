@@ -20,6 +20,7 @@
 #include "stance.hpp"          // is_hostile (BL-1451)
 #include "war.hpp"             // BL-1461: declaration_price, war_score, the war verbs' reads
 #include "sentiment_emitters.hpp" // BL-1461: sentiment_conduct_live (no war in the settle)
+#include "import_rule.hpp"     // BL-1921: a body imports only what it makes
 #include "input_reach.hpp"     // BL-1187: obtainable inputs (the BL-1185 reach)
 #include "logistics.hpp"       // body_reach_field (BL-379: warm before the reach-checked muster scan)
 #include "market_clearing.hpp" // market_for_tile
@@ -5141,6 +5142,10 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
     // the same fields, bit for bit; only the wait moves).
     rewarm_flood_fields(w);
 
+    // BL-1921: what each body makes, once for the whole pass, so every quote below
+    // assumes an import only where the tick would grant one.
+    const import_makers_scope import_scope(w, reg);
+
     // Sorted actor ids: the deterministic visit order AND the stable per-actor
     // index the cadence stagger keys on. BL-1401: every corporation and every
     // nation (sorted_actor_ids), so the stagger moved with the actor set.
@@ -6058,7 +6063,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         float landed = -1.0f;
                         // MARKETS.md § An empty shelf imports: an input its own shelf
                         // holds none of arrives from outside, priced at the ceiling.
-                        if (input_imports(w, mid, r))
+                        if (input_imports(w, reg, mid, r))
                         {
                             input_cost[r] = import_unit_cost(w, reg, mid, r);
                             continue;
@@ -6176,7 +6181,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                             const float in = abs->inputs[r];
                             if (!(in > 0.0f))
                                 continue;
-                            if (!input_imports(w, mid, r)
+                            if (!input_imports(w, reg, mid, r)
                                 && !input_supply_covers(w, reg, reach(), mid, r, in * batches, null_entity))
                                 refused_draw[std::make_pair(mid, r)] += in * batches;
                         }
@@ -7907,7 +7912,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                             if (const auto omit = w.markets.find(mid); omit != w.markets.end())
                                 own_mkt = &omit->second;
                         for (std::size_t r = 0; r < resource_count && still; ++r)
-                            if (rc->inputs[r] > 0.0f && !input_imports(w, mid, r))
+                            if (rc->inputs[r] > 0.0f && !input_imports(w, reg, mid, r))
                                 still = input_supply_covers(w, reg, reach(), mid, r,
                                                             rc->inputs[r] * c.batches, null_entity)
                                      // and the supply that arrives, as the pick asked it

@@ -734,7 +734,7 @@ An input *r* is **obtainable** at market *C* when any of three holds:
    building that is idled, under construction or unstaffed never counts, and a mine whose primary
    deposit is spent yields nothing at all. The asking building's own output and draw are taken
    out first.
-3. **Import (Ben, 2026-11-27).** *C*'s shelf holds none of *r*, so the draw imports it
+3. **Import (Ben, 2026-11-27).** *C*'s shelf holds none of *r* and *C*'s body makes it, so the draw imports it
    (`../economy/MARKETS.md` § An empty shelf imports). This holds for a new processor's inputs
    too, ahead of its supply, ceiling and arriving-supply tests, and for a build's materials.
 

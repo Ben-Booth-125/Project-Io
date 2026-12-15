@@ -1,5 +1,7 @@
 #include "building_profit.hpp"
 
+#include "import_rule.hpp" // shelf_imports: a body imports only what it makes (BL-1921)
+
 #include "budget_system.hpp"    // compute_building_opex, body_mean_habitability
 #include "components.hpp"
 #include "construction.hpp"     // construction_initial_workforce (BL-1307)
@@ -103,7 +105,7 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
                 out.revenue    += rec->outputs[ri] * runs * p;
                 // MARKETS.md § An empty shelf imports: an input its shelf holds
                 // none of was bought at the ceiling, 1.5x the quantity.
-                const float pin = (rec->inputs[ri] > 0.0f && mkt != nullptr && shelf_imports(*mkt, ri))
+                const float pin = (rec->inputs[ri] > 0.0f && mkt != nullptr && shelf_imports(w, reg, *mkt, ri))
                     ? import_price(*mkt, ri, band.import_mult, band.ceil_mult) * k_import_quantity_mult
                     : p;
                 out.input_cost += rec->inputs[ri]  * runs * pin;
@@ -142,7 +144,7 @@ void charge_upkeep_goods(building_profit& out, const world& w, const recipe_regi
         const float qty = basket[r] * share;
         if (!(qty > 0.0f))
             continue;
-        const float unit = shelf_imports(m, r)
+        const float unit = shelf_imports(w, reg, m, r)
             ? import_price(m, r, band.import_mult, band.ceil_mult) * k_import_quantity_mult
             : (m.price[r] > 0.0f ? m.price[r] : m.base_price[r]);
         out.upkeep_qty[r] += qty;
@@ -423,7 +425,7 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
                 // it (the caller's obtainable cost) when one is handed in.
                 // An empty shelf's input is priced as its import (MARKETS.md).
                 const float pin = input_unit_cost ? (*input_unit_cost)[ri]
-                    : (rcp->inputs[ri] > 0.0f && shelf_imports(*mkt, ri))
+                    : (rcp->inputs[ri] > 0.0f && shelf_imports(w, reg, *mkt, ri))
                         ? import_price(*mkt, ri, reg.price_band().import_mult, reg.price_band().ceil_mult)
                               * k_import_quantity_mult
                         : p;

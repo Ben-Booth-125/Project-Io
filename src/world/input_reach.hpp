@@ -274,9 +274,9 @@ reachable_spare reachable_supply(world& w, const recipe_registry& reg, input_rea
                                  entity_id consumer_market, std::size_t r, entity_id self);
 
 /// AN EMPTY SHELF IMPORTS (MARKETS.md § An empty shelf imports): true when
-/// @p market's shelf holds none of @p r, so a processor input or a construction
+/// @p market's shelf holds none of @p r and its body makes it, so a processor input or a construction
 /// material drawn there arrives from outside the world (`shelf_imports`).
-bool input_imports(const world& w, entity_id market, std::size_t r);
+bool input_imports(const world& w, const recipe_registry& reg, entity_id market, std::size_t r);
 /// What one unit of effect costs on import: the ceiling price times the 1.5x
 /// quantity the draw needs.
 float import_unit_cost(const world& w, const recipe_registry& reg, entity_id market, std::size_t r);

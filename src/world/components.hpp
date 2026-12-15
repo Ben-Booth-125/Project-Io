@@ -1888,8 +1888,10 @@ inline bool construction_admits(const market_component& m, std::size_t r, float 
 /// are space's to supply (RESOURCES.md, the era split). Water imports: the ground
 /// mines it too. Not bought
 /// from any market: the money leaves the world and no exchange is recorded.
+/// THE SHELF'S HALF OF THE RULE ONLY. A body also imports only what some building on it
+/// makes (BL-1921), so a draw asks `shelf_imports` (import_rule.hpp), never this.
 inline constexpr float k_import_quantity_mult = 1.5f;
-inline bool shelf_imports(const market_component& m, std::size_t r)
+inline bool shelf_may_import(const market_component& m, std::size_t r)
 {
     return !(m.inventory[r] > 0.0f) && m.base_price[r] > 0.0f
         && r != static_cast<std::size_t>(resource_type::power)

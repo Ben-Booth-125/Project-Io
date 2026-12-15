@@ -1034,7 +1034,7 @@ int main()
         steel.outputs[ri(resource_type::steel)]   = 1.0f;
         reg.add_recipe(steel);
     }
-    // Vacuity guard (the standing lesson from interbody_pull_harness): a registry
+    // Vacuity guard (the standing lesson of BL-404): a registry
     // with a zero build_cost would make R4 pass on nothing at all.
     if (reg.economics(building_type::extraction_site).build_cost <= 0.0f)
     {

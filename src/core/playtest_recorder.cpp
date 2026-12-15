@@ -4,6 +4,7 @@
 
 #include "ui/presentation.hpp" // building_type_name
 #include "world/building_profit.hpp"
+#include "world/import_rule.hpp"
 #include "world/campaign_settle.hpp"
 #include "world/components.hpp"
 #include "world/economy_system.hpp"
@@ -135,6 +136,7 @@ void playtest_recorder::sample(const world& w, const recipe_registry& reg, const
     for (const auto& kv : w.buildings) ids.push_back(kv.first);
     std::sort(ids.begin(), ids.end());
 
+    const import_makers_scope import_scope(w, reg); // one walk for every reading below
     for (const entity_id bid : ids)
     {
         const building_component& b = w.buildings.at(bid);

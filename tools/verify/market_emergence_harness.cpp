@@ -1,9 +1,8 @@
 // Headless harness for BL-263 (spontaneous market emergence): a market appears
 // the tick a body's first building completes (any corporation), never before,
 // never a second one on the same body; opening prices are seeded from the home
-// body's own prices marked up by distance; and an outpost market's demand is
-// pulled from the home body's own unmet demand rather than collapsing to the
-// price floor. Kept outside src/ so the CMake glob does not pull it into the
+// body's own prices marked up by distance; and none of the home body's want is
+// carried out to the outpost's market (BL-1921). Kept outside src/ so the CMake glob does not pull it into the
 // real build.
 
 #include "world/budget_system.hpp"
@@ -87,8 +86,6 @@ int main()
     {
         market_emergence_params mp;
         mp.price_distance_gain = 0.08f;
-        mp.pull_fraction       = 0.50f;
-        mp.distance_falloff    = 0.15f;
         reg.set_market_emergence(mp);
     }
     entity_id built = null_entity;
@@ -124,35 +121,30 @@ int main()
     for (const auto& [mid, mc] : w.markets) if (mc.body == outpost_body) ++outpost_market_count;
     check(outpost_market_count == 1, "R4 a second building on the same body spawns no second market");
 
-    // R5: inject_interbody_demand pulls a discounted slice of home's shortfall
-    // onto the outpost market for iron_ore, and leaves an untradeable resource
-    // (steel) alone despite home having no steel price either (already implied
-    // by base_price gate, checked explicitly for completeness).
+    // R5 (BL-1921): the clear copies nothing of home's want outward. Home is short of
+    // iron ore; nobody on the outpost has bid for anything; its market asks for nothing.
+    // The market is opened directly where the placement above did not.
+    if (new_market == null_entity)
+        new_market = maybe_spawn_market(w, reg, outpost_body, outpost_tile);
+    check(new_market != null_entity, "R5 setup: the outpost body has a market");
     if (new_market != null_entity)
     {
-        market_component& om = w.markets.at(new_market);
-        om.demand.fill(0.0f); // isolate this call's effect
-        inject_interbody_demand(w, reg, snapshot_market_supply(w));
-        // home shortfall = 100 - 20 = 80; falloff = 1 + 0.15*4 = 1.6
-        // pulled = 80 * 0.50 / 1.6 = 25.0
-        check(near(om.demand[ri(resource_type::iron_ore)], 25.0f),
-              "R5 outpost iron_ore demand pulled = home_shortfall x pull_fraction / (1 + distance_falloff x AU)");
-        check(om.demand[ri(resource_type::steel)] == 0.0f,
-              "R5 an untradeable outpost resource is never pulled regardless of any home shortfall");
-    }
-
-    // R6: the home market itself is never a target of its own pull (no self-injection).
-    {
-        market_component& hm = w.markets.at(home_market);
-        const float before = hm.demand[ri(resource_type::iron_ore)];
-        inject_interbody_demand(w, reg, snapshot_market_supply(w));
-        check(near(hm.demand[ri(resource_type::iron_ore)], before),
-              "R6 the home market's own demand is untouched by inject_interbody_demand");
+        w.markets.at(new_market).demand.fill(7.0f); // stale, so a clear that skipped it would show
+        economy_report rep;
+        rep.wants[{corp, home_market}][ri(resource_type::iron_ore)] = 100.0f;
+        clear_markets(w, reg, rep);
+        bool none = true;
+        for (const float d : w.markets.at(new_market).demand) none = none && d == 0.0f;
+        check(w.markets.at(home_market).demand[ri(resource_type::iron_ore)] >= 100.0f && none,
+              "R5 home is short of iron ore and the outpost market is asked for nothing");
+        rep.wants[{corp, new_market}][ri(resource_type::iron_ore)] = 3.0f;
+        clear_markets(w, reg, rep);
+        check(near(w.markets.at(new_market).demand[ri(resource_type::iron_ore)], 3.0f),
+              "R6 a bid placed on the outpost is all its market holds");
     }
 
     // R7: no home market at all -> maybe_spawn_market degrades to an all-zero
-    // (untradeable, harmless) market rather than crashing; inject_interbody_demand
-    // is a clean no-op.
+    // (untradeable, harmless) market rather than crashing.
     {
         world w2;
         const entity_id body2 = w2.create_entity();
@@ -165,8 +157,6 @@ int main()
         bool all_zero = true;
         for (float p : w2.markets.at(mid2).base_price) if (p != 0.0f) all_zero = false;
         check(all_zero, "R7 with no home market, opening prices are all-zero (untradeable, not a crash)");
-        inject_interbody_demand(w2, reg, snapshot_market_supply(w2)); // must not throw/crash with home_body == null_entity
-        check(true, "R7 inject_interbody_demand is a clean no-op with no home body");
     }
 
     if (g_failures == 0) std::printf("\nALL PASS\n");

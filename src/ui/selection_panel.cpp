@@ -41,6 +41,7 @@
 #include "view_nav.hpp"
 
 #include "world/budget_system.hpp"    // compute_building_opex / body_mean_habitability (BL-162 estimate)
+#include "world/import_rule.hpp"      // import_makers_scope: what each body makes (BL-1921)
 #include "world/building_profit.hpp" // per-building profitability estimate (BL-074)
 #include "world/condition_set.hpp"   // condition_text — the contract card's predicate (BL-577)
 #include "world/corp_ai.hpp"         // corp_reserve_floor / corp_should_have_buffer — god-view corp readout (BL-408)
@@ -457,6 +458,7 @@ money_forecast quote_stack_forecast(world& w, const recipe_registry& reg, site_q
                                     const economy_report& report, const std::vector<entity_id>& members)
 {
     money_forecast f;
+    const import_makers_scope import_scope(w, reg); // one walk for every quote below
     for (const entity_id m : members)
     {
         const auto mit = w.buildings.find(m);
@@ -620,6 +622,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     // (`estimate_building_reading`), summed. A processing building's stack is its PRODUCT's
     // (one building per product): every processor on a tile shares one building_type, so the
     // type-keyed stack would sum a Food Processor with the tile's other products.
+    const import_makers_scope import_scope(w, reg); // one walk for every reading below
     std::vector<entity_id> members;
     const auto sb = w.buildings.find(id);
     if (sb != w.buildings.end())
@@ -712,7 +715,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         {
             if (rec->inputs[r] <= 0.0f)
                 continue;
-            const bool imp = mit != w.markets.end() && shelf_imports(mit->second, r);
+            const bool imp = mit != w.markets.end() && shelf_imports(w, reg, mit->second, r);
             const float unit = imp ? import_price(mit->second, r, band.import_mult, band.ceil_mult) * k_import_quantity_mult
                                    : price_of(r);
             goods.push_back({static_cast<resource_type>(r), rec->inputs[r] * runs, unit, true, imp});
@@ -748,7 +751,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     std::vector<good_row> upkeep_goods;
     for (std::size_t r = 0; r < resource_count; ++r)
     {
-        const bool imp = mit != w.markets.end() && shelf_imports(mit->second, r);
+        const bool imp = mit != w.markets.end() && shelf_imports(w, reg, mit->second, r);
         if (p.upkeep_qty[r] > 0.0f)
             last_goods.push_back({static_cast<resource_type>(r), p.upkeep_qty[r],
                                   p.upkeep_val[r] / p.upkeep_qty[r], true, imp, true});

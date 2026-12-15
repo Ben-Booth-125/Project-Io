@@ -22,6 +22,7 @@
 #include "ui_state.hpp"
 
 #include "world/budget_system.hpp"     // building_opex / compute_building_opex, body_mean_habitability (BL-143)
+#include "world/import_rule.hpp"      // import_makers_scope: what each body makes (BL-1921)
 #include "world/building_profit.hpp"   // estimate_building_profit — the per-building figure the roster sums
 #include "world/economy_system.hpp"    // economy_report (BL-143 status column)
 #include "world/construction.hpp"      // construction_capex / construction_build_ticks (the progress denominator, BL-1343)
@@ -110,7 +111,7 @@ construction_read read_construction(const world& w, const recipe_registry& reg,
         return m != nullptr && construction_admits(*m, r, res_mult);
     };
     const auto avail_of = [&](std::size_t r) {
-        if (m != nullptr && shelf_imports(*m, r))
+        if (m != nullptr && shelf_imports(w, reg, *m, r))
             return std::numeric_limits<float>::max();
         return admitted(r) ? std::max(0.0f, m->inventory[r]) : 0.0f;
     };
@@ -1354,6 +1355,7 @@ std::vector<building_group> player_building_groups(const world& w,
     // unordered, so an ordered accumulator is what makes the roster the same roster
     // on every platform and every run.
     std::map<std::string, building_group> by_name;
+    const import_makers_scope import_scope(w, reg); // one walk for every reading below
     for (const auto& [id, b] : w.buildings)
     {
         if (!is_viewer_owned(w, id))

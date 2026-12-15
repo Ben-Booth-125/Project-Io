@@ -571,31 +571,17 @@ in `tools/verify/README.md`.
   `CMakeLists.txt` (adds back `recipe_registry.cpp` + `scripting/lua_state.cpp`, the sol2 include
   dir, links `lua54`) and listed in `IO_TEST_SCRIPT_ROOTED_HARNESSES`, since it resolves script
   paths relative to the repo root.
-- **`interbody_pull_harness`** — The inter-body demand pull (BL-263) and whether its netting
-  means anything (BL-404/BL-406). **One of the three harnesses that needs a live Lua state**
-  (with `pregame_balance_harness` and `persona_counsel_harness`): the question it asks is what
-  the *authored* economy numbers do, so it loads the real `scripts/economy.lua` + `recipes.lua`
-  instead of hand-building a registry — a hand-built fixture is precisely how the defect it
-  measures survived a green `market_emergence_harness`. Reports **R1** the shortfall
-  subtraction (`home.demand − home.supply`) is a no-op at the injector's read point, because
-  `clear_markets` zeroes supply before it and writes supply after it; **R2** what a corrected
-  netting would silence, per resource; **R2a** the anti-vacuity guard, plus the finding it
-  turned up — the home body carries many carved markets (BL-096) and the pull reads exactly
-  one of them, holding ~12% of the body's demand. Deliberately asserts only the *structural*
-  half and **prints** the varying half: which market the lowest-id pick lands on is not stable
-  across standard libraries, so the same seed gives different supply figures under MSVC and
-  g++, and no assertion should pretend either is correct. Declared explicitly in
-  `CMakeLists.txt` (adds back `recipe_registry.cpp` + `scripting/lua_state.cpp`, the sol2
-  include dir, links `lua54`).
+- **`import_rule_harness`** — Real buyers only off-world, and a body imports only what it makes
+  (BL-1921; `MARKETS.md` § An empty shelf imports), on the app's settled campaign start: the one
+  definition of producing, a spent mine, one set per pass, every draw with every home shelf emptied,
+  a real plant that stops importing an input when its last maker closes (its forecasts too), a
+  site's owed material the same, and an outpost market whose demand is exactly the bids placed on
+  it. Live Lua: `bash tools/verify/build_lua_harness.sh import_rule_harness`.
 
-  **Two guards worth copying to any harness that loads a script.** It resolves script paths
-  relative to the repo root, so `IO_TEST_SCRIPT_ROOTED_HARNESSES` in `CMakeLists.txt` sets
-  `WORKING_DIRECTORY` for it, and it **hard-exits if it cannot open the scripts**. Both exist
-  because its own first run measured a default registry with no demand baskets and passed
-  every assertion *vacuously* — a clean green result about an economy that was not there. A
-  harness that loads data by relative path and does not check the load can only ever report
-  that it found nothing wrong.
-
+  **Two guards worth copying to any harness that loads a script.** Run it from the repo root
+  (`IO_TEST_SCRIPT_ROOTED_HARNESSES` in `CMakeLists.txt` sets `WORKING_DIRECTORY` under ctest), and
+  **exit hard on an empty load**. Without them a harness measures a default registry and passes
+  every assertion *vacuously*.
 
 - **`substrate_census`** — How civilised is the generated world? (NEW-10, Sprint B1, 2026-08-18.)
   Reports over N seeds (default 3), measured **after** `generate_background_firms` and at the
@@ -1177,7 +1163,7 @@ only when building outside the CMake tree.
 - Keep `recipe_registry.hpp` **pure data** (sol2 only in its `.cpp`) so economy
   logic stays harness-buildable. **Most** harnesses hand-build a `recipe_registry`
   rather than loading Lua; five do not — `pregame_balance_harness`,
-  `persona_counsel_harness`, `interbody_pull_harness`, `era_roster` and `chain_depth`
+  `persona_counsel_harness`, `import_rule_harness`, `era_roster` and `chain_depth`
   link `lua54` and load the real scripts, and are declared explicitly in
   `CMakeLists.txt` above the glob.
   The Lua-loading + **GUI** path is covered by `verifier-visual`.
@@ -1193,7 +1179,7 @@ only when building outside the CMake tree.
   paths are relative to the repo root; a harness run from the build dir loads
   nothing, measures a default registry, and passes *vacuously* — reporting a clean
   result about a world that was not there. Two guards, both in
-  `interbody_pull_harness` and worth copying: `WORKING_DIRECTORY` via
+  `import_rule_harness` and worth copying: `WORKING_DIRECTORY` via
   `IO_TEST_SCRIPT_ROOTED_HARNESSES` in `CMakeLists.txt`, and an explicit
   cannot-open-the-file hard exit. Vacuity is the failure mode this tier is least
   able to see on its own, so it has to be designed against rather than noticed.

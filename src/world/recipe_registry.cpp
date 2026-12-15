@@ -637,8 +637,6 @@ void recipe_registry::load_from_lua(lua_state& lua)
     {
         market_emergence_params me;
         me.price_distance_gain = market_emergence->get_or("price_distance_gain", me.price_distance_gain);
-        me.pull_fraction       = market_emergence->get_or("pull_fraction",       me.pull_fraction);
-        me.distance_falloff    = market_emergence->get_or("distance_falloff",    me.distance_falloff);
         m_market_emergence = me;
     }
 
