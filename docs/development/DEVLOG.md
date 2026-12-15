@@ -10,6 +10,19 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-13 — The era goods: computers to antimatter, in five waves
+
+**Runtime:** long, two days; Full (a side session in its own worktree, one commit per wave).
+
+- BL-1890 (computers rename), BL-1891 (Internet, batteries, solar panels), BL-1892 (intelligence and Applied AI), BL-1893 (the late Early Space chain) and BL-1894 (antimatter placeholder) landed. Thirteen goods appended (enum 56-65). The world save is now v116 and the envelope v34; every wave reads the one before it.
+- The Early Space tree opens methods by `unlock_recipe`, as Digitisation does, and gains the Orbital Assembly and Asteroid Prospecting branches (88 nodes). The Microgravity factory grows orbital crystals. The Antimatter Works is locked behind a key no tree carries.
+- chain_depth: R1 reads the play list, a station-made producer table, and a self-checking placeholder table; R1b skips a locked recipe. The depth registry settles goods only research makes.
+- Calls NR-1395..NR-1406 were all ruled option A by Ben (2026-12-13).
+- Gates at the tip: save round trips, determinism and the envelope pass. chain_depth, nation_tech and recipe_margin match the baseline's known fails, except that recipe_margin's industrial fixed-cost reds went 7 to 11. Full market_viability: G1 82.0, G1t50 80.2 to 82.0, G1b 2.9, G2 167.0 to 166.4, G3 99.8. The shape probe's 32 ROW/MIX lines are identical to the baseline. Digests not re-pinned (sprint 77's re-bless is still owed).
+- Open: fusion drives have no effect until space fleets want range tiers.
+
+---
+
 ## 2026-11-12 — Four lanes merged: site finder, one building per product, the monthly tick, missile silos
 
 **Runtime:** long; Full (four worktree lanes, cold review on each, merge and gate on main).

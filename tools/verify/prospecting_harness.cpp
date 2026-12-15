@@ -617,7 +617,7 @@ void rows_determinism_and_save()
         if (subset)
             for (const uint32_t p : ka->provinces)
                 subset = subset && std::binary_search(xa->provinces.begin(), xa->provinces.end(), p);
-        check(ok5 && subset && o105.str().size() + world_save_province_prospects_section_bytes(x.w) + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(x.w) + (world_save_migration_carry_section_bytes(x.w) + (world_save_carve_pricing_section_bytes(x.w) + world_save_qualification_score_section_bytes(x.w) /* BL-1885 (v113) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */ == b.size(), "S4",
+        check(ok5 && subset && o105.str().size() + world_save_province_prospects_section_bytes(x.w) + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(x.w) + (world_save_migration_carry_section_bytes(x.w) + world_save_carve_pricing_section_bytes(x.w) + world_save_qualification_score_section_bytes(x.w) /* BL-1885 (v117) */ /* BL-1841 (v112) */ + world_save_era_goods_bytes(x.w) /* BL-1891 (v113) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */ == b.size(), "S4",
               fmt("the v107 prefix reads; its region bytes convert to %zu of Alpha's %zu provinces, none new",
                   ka ? ka->provinces.size() : std::size_t{0}, xa ? xa->provinces.size() : std::size_t{0}));
     }

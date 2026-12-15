@@ -45,7 +45,7 @@ const std::unordered_map<std::string, resource_type>& name_table()
         { "ree_alloy",             resource_type::ree_alloy },
         { "machinery",             resource_type::machinery },
         { "alloys",                resource_type::alloys },
-        { "electronics",           resource_type::electronics },
+        { "computers",           resource_type::computers },
         { "spacecraft_components", resource_type::spacecraft_components },
         { "clean_water",           resource_type::clean_water },
         { "consumer_goods",        resource_type::consumer_goods },
@@ -88,6 +88,20 @@ const std::unordered_map<std::string, resource_type>& name_table()
         { "airframes",             resource_type::airframes },
         // BL-1527 — the seventh kit good (Ben, 2026-11-05). Same rule.
         { "ship_hulls",            resource_type::ship_hulls },
+        // BL-1891 — the Digitisation age's era goods (Ben, 2026-12-12).
+        { "batteries",             resource_type::batteries },
+        { "solar_panels",          resource_type::solar_panels },
+        // BL-1892 — the Early Space age's grid good (Ben, 2026-12-12).
+        { "intelligence",          resource_type::intelligence },
+        // BL-1893 — the late Early Space chain (Ben, 2026-12-12).
+        { "orbital_crystals",    resource_type::orbital_crystals },
+        { "superconductors",     resource_type::superconductors },
+        { "helium_3",            resource_type::helium_3 },
+        { "nanomaterials",       resource_type::nanomaterials },
+        { "quantum_processors",  resource_type::quantum_processors },
+        { "fusion_cells",        resource_type::fusion_cells },
+        // BL-1894 — antimatter, the Era 3 placeholder (Ben, 2026-12-12).
+        { "antimatter",          resource_type::antimatter },
     };
     return table;
 }

@@ -146,7 +146,7 @@ cl /nologo /std:c++20 /EHsc /I src tools\verify\building_upkeep.cpp ^
 .\build_gen\verify\building_upkeep.exe
 
 :: Resource-chain roster (BL-340) — every one of the seven new goods (silicon,
-:: refined_copper, ree_alloy, machinery, alloys, electronics,
+:: refined_copper, ree_alloy, machinery, alloys, computers,
 :: spacecraft_components) is produced (a building's output_quantity > 0 at
 :: least once) and priced off the 4x band ceiling, over an 80-tick rollout on
 :: a hand-built three-extractor + seven-processor chain.

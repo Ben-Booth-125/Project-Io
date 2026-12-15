@@ -478,6 +478,15 @@ std::vector<std::string> research_opened_recipes();
 /// What a door may LIST for @p viewer. `recipe_unlocked` reads a null actor as open, for
 /// a caller with no nation to ask after. A viewer with none (a spectator: nobody is
 /// seated) holds no node, so what research opens is not offered to it.
+/// The goods a goods list names for @p viewer (Ben, 2026-12-13: "hide goods that haven't been
+/// unlocked yet"). A good is known once any of these holds: a recipe offered to the viewer makes
+/// it, and the viewer's home nation holds that recipe's mechanic key, if it names one; it is a
+/// good the ground yields (`placement_rules::k_extractable`); or some market holds it on its
+/// shelf - a good a rival makes and sells is one the viewer can see and buy. A retired slot
+/// (`construction_capacity`) never is. A null viewer (a spectator) knows every live good.
+/// Pure: one pass over the recipes and the markets.
+std::bitset<resource_count> goods_known_to(const world& w, const recipe_registry& reg, entity_id viewer);
+
 bool recipe_offered(const world& w, const recipe_registry& reg, entity_id viewer,
                     std::uint16_t recipe_id);
 

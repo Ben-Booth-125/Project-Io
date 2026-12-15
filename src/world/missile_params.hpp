@@ -93,16 +93,16 @@ inline missile_params default_missile_params()
     missile_kind_stats& l = p.kind[static_cast<std::size_t>(missile_kind::long_range)];
     l.range = 45; l.unit_men_permille = 80; l.unit_readiness_permille = 120;
     l.building_condition_permille = 300; l.intercept_permille = 250;
-    g(l.goods, rt::guided_weapons, 3.0f); g(l.goods, rt::electronics, 2.0f);
+    g(l.goods, rt::guided_weapons, 3.0f); g(l.goods, rt::computers, 2.0f);
     g(l.goods, rt::refined_fuel, 4.0f);
 
     missile_kind_stats& n = p.kind[static_cast<std::size_t>(missile_kind::tactical_nuclear)];
     n.range = 12; n.unit_men_permille = 600; n.unit_readiness_permille = 1000;
     n.building_condition_permille = 700; n.intercept_permille = 500; n.area = true;
-    g(n.goods, rt::guided_weapons, 4.0f); g(n.goods, rt::electronics, 6.0f);
+    g(n.goods, rt::guided_weapons, 4.0f); g(n.goods, rt::computers, 6.0f);
     g(n.goods, rt::machinery, 6.0f); g(n.goods, rt::alloys, 4.0f);
 
     g(p.interceptor_goods, rt::guided_weapons, 2.0f);
-    g(p.interceptor_goods, rt::electronics, 3.0f);
+    g(p.interceptor_goods, rt::computers, 3.0f);
     return p;
 }

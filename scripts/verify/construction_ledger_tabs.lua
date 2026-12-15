@@ -321,7 +321,7 @@ verify.capture("construction_tabs_01_construction_no_tile")
 --
 -- THE AIM (2026-10-25). This used to be the tile under `map_pick`, on the premise
 -- that a tile under one of the player's own buildings "is certainly reached". On
--- the current world that premise is false: map_pick is an Electronics plant whose
+-- the current world that premise is false: map_pick is a Computers plant whose
 -- tile carries no road edge, so every row of its door is refused `needs_road` and
 -- the Construct button is (correctly) disabled - C9 failed on the aim, and C8's tab
 -- probe, which reads the ledger C9's press opens, failed with it. So the aim asks

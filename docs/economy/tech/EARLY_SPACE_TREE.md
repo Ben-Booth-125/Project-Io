@@ -37,20 +37,22 @@ construction; the check holds them equal.
 (`../ERAS.md` § Era 1 → Era 2 gate — space access): Rocketry held, a staffed Launchpad on the home
 body, propellant on the home shelf. A nation that has not met the gate researches none of this tree, whatever quests it holds.
 
-## The shape: three trees, one branch each
+## The shape: three trees, five branches
 
 The tree keeps the age's three trees — *Production*, *Network*, *State* — and authors one branch in
-each, the branch that carries far space's load-bearing technology. Each is the next-age branch of a
+each that carries far space's load-bearing technology, plus two more in Production that carry the
+age's goods (Ben, 2026-12-12; `../RESOURCES.md` § Era goods). Each is the next-age branch of a
 Digitisation branch, keyed by that branch's quest:
 
 | Tree | Branch | Keyed by | Carries |
 |---|---|---|---|
 | **Production** | In-Situ Propellant | *Propellant at Scale* (Energy) | prospecting, base founding, the Ice Extractor, the Electrolysis Plant |
+| **Production** | Orbital Assembly | *Domestic Chips* (Processing) | intelligence: Data Centres, Applied AI; Quantum Computing |
+| **Production** | Asteroid Prospecting | *Strategic Reserve* (Extraction) | Superconductors; Helium-3 and fusion; Carbon Nanotubes and solid-state cells |
 | **Network** | Interplanetary Convoys | *First Cargo to Orbit* (Signal & Orbit) | the Hauler, Lander and Tug hulls; drives, tanks, the debris arm |
 | **State** | Space Force | *Proven Readiness* (Force) | the Frigate and Cruiser hulls; armament, armour, bombardment, the orbital defence battery, the Shipyard module, the 9 × 7 grid |
 
-**The other seven keyed branches are reserved**: *Asteroid Prospecting*, *Orbital Assembly*,
-*Off-World Exchange*, *Orbital Port & Depots*, *Settlement Charters*, *Planetary Accords* and
+**The other five keyed branches are reserved**: *Off-World Exchange*, *Orbital Port & Depots*, *Settlement Charters*, *Planetary Accords* and
 *Orbital Fleet* (keyed by the naval quest *Blue Water*). Each
 names a branch of this age that a Digitisation quest keys; it holds no node, so holding its quest
 opens nothing. The store lists them (`reserved_branches`), and the check holds the authored and
@@ -83,6 +85,8 @@ the wedge at the rim.
 | In-Situ Propellant | +1% propellant output |
 | Interplanetary Convoys | −1% launch propellant |
 | Space Force | +1% strength for every space unit |
+| Orbital Assembly | +1% intelligence output |
+| Asteroid Prospecting | +1% platinum-group metal extraction |
 
 ## The trap
 
@@ -101,6 +105,8 @@ Each branch carries one quest, which keys the same branch of the age after this 
 | In-Situ Propellant | Refuelled Off-World | Outer-System Propellant |
 | Interplanetary Convoys | Interplanetary Trade | Deep-Space Convoys |
 | Space Force | Orbit Held | Deep-Space Fleets |
+| Orbital Assembly | Thinking Machines | Artificial Minds |
+| Asteroid Prospecting | Fusion Economy | Outer-System Industry |
 
 ## Effects
 
@@ -132,12 +138,31 @@ the system that builds, launches or designs the thing reads the key through the 
 | `space_module_shipyard` | Orbital Shipyards |
 | `space_grid_9x7` | Heavy Truss |
 | `space_hull_cruiser` | Cruisers |
+| `space_drive_fusion` | Helium-3 Fusion |
+
+The goods branches carry no keys but the fusion drive's: they open their buildings and methods by
+`unlock_recipe`, one node naming as many recipes as it opens (`../PRODUCTION.md` § Era goods'
+buildings and methods).
+
+## The goods branches (Ben, 2026-12-12)
+
+**Orbital Assembly carries intelligence.** Its first major, *Data Centres*, opens the Data Centre.
+Its left arm ends in *Applied AI*, which opens an intelligence-drawing method on most production
+buildings at once. Its right arm ends in *Quantum Computing*: the Quantum Foundry and the Quantum
+Data Centre. Orbital crystals need no node: a station's Microgravity factory grows them.
+
+**Asteroid Prospecting carries the late chain off the homeworld.** Its first major,
+*Superconductors*, opens the Superconductor Works. Its left arm runs *Regolith Volatiles* (the
+Helium-3 Plant) to *Helium-3 Fusion*: the Fusion Cell Works, the Fusion Reactor and the fusion
+drive. Its right arm runs *Solid-State Electrolytes* (solid-state cells and the Storage Solar
+Array) to *Carbon Nanotubes*: the Nanotube Works and Nanocomposite Assembly. These nodes sit at
+rings 3 and 4, late in the age, after colonies exist to feed them.
 
 ## Every node
 
 <!-- BEGIN GENERATED NODES (tools/session/tech_tree_store.js) -->
 
-**54 nodes** — 21 travel (0 joints, 3 masteries), 20 minor, 10 major, 3 quest; 0 placeholder nodes. Whole age: 130 cost units.
+**88 nodes** — 35 travel (0 joints, 5 masteries), 32 minor, 16 major, 5 quest; 0 placeholder nodes. Whole age: 210 cost units.
 
 ### Production — what the nation can extract and make off-world
 
@@ -162,6 +187,50 @@ the system that builds, launches or designs the thing reads the key through the 
 | `ES-PR-IP-C` | Electrolysis Plants | major | 4 | unlocks the Electrolysis Plant: water and power into propellant on its body’s market | Cryogenic Transfer + Solar Electrolysis |
 | `ES-PR-IP-M` | Closed Propellant Loop | mastery | 4 | +3% propellant output | Ice Extraction + Electrolysis Plants |
 | `ES-PR-IP-Q` | Refuelled Off-World | quest | 4 | propellant output +10%; off-world base limit +1. **Deed:** a space unit of yours refuels on propellant made off your home world. **Keys next age:** Outer-System Propellant | Electrolysis Plants |
+
+#### Orbital Assembly (`PR-OA`) — keyed by *Domestic Chips* (`DG-PR-PC-Q`)
+
+| Id | Node | Tier | Ring | Advantage | Requires |
+|---|---|---|---|---|---|
+| `ES-PR-OA-T1` | Server Farms I | travel | 1 | +1% intelligence output | — (open) |
+| `ES-PR-OA-T2` | Server Farms II | travel | 1 | +1% intelligence output | Server Farms I |
+| `ES-PR-OA-A1` | Machine Learning | minor | 1 | Computer Works +5% output per batch | Server Farms II |
+| `ES-PR-OA-A2` | Hyperscale Cooling | minor | 1 | Data Centre power draw -10% | Server Farms II |
+| `ES-PR-OA-A` | Data Centres | major | 2 | the Data Centre may be built: intelligence from computers and grid power | Machine Learning + Hyperscale Cooling |
+| `ES-PR-OA-T3` | Server Farms III | travel | 2 | +1% intelligence output | Data Centres |
+| `ES-PR-OA-T4` | Server Farms IV | travel | 3 | +1% intelligence output | Server Farms III |
+| `ES-PR-OA-T5` | Server Farms V | travel | 2 | +1% intelligence output | Data Centres |
+| `ES-PR-OA-T6` | Server Farms VI | travel | 3 | +1% intelligence output | Server Farms V |
+| `ES-PR-OA-B1` | Neural Networks | minor | 3 | +5% intelligence output | Server Farms IV |
+| `ES-PR-OA-B2` | Robotic Process Automation | minor | 3 | +2% output per batch at every processing building | Server Farms IV |
+| `ES-PR-OA-B` | Applied AI | major | 4 | fifteen buildings may run a method that draws intelligence for more output | Neural Networks + Robotic Process Automation |
+| `ES-PR-OA-C1` | Superconducting Qubits | minor | 3 | +5% quantum processor output | Server Farms VI |
+| `ES-PR-OA-C2` | Error Correction | minor | 3 | Data Centres +5% output per batch | Server Farms VI |
+| `ES-PR-OA-C` | Quantum Computing | major | 4 | the Quantum Foundry may be built, and Data Centres may run the Quantum Data Centre method | Superconducting Qubits + Error Correction |
+| `ES-PR-OA-M` | Synthetic Cognition | mastery | 4 | +3% intelligence output | Applied AI + Quantum Computing |
+| `ES-PR-OA-Q` | Thinking Machines | quest | 4 | +10% intelligence output. **Deed:** your intelligence output covers your own intelligence demand for 12 months. **Keys next age:** Artificial Minds | Quantum Computing |
+
+#### Asteroid Prospecting (`PR-AP`) — keyed by *Strategic Reserve* (`DG-PR-EX-Q`)
+
+| Id | Node | Tier | Ring | Advantage | Requires |
+|---|---|---|---|---|---|
+| `ES-PR-AP-T1` | Belt Survey I | travel | 1 | +1% platinum-group metal extraction | — (open) |
+| `ES-PR-AP-T2` | Belt Survey II | travel | 1 | +1% platinum-group metal extraction | Belt Survey I |
+| `ES-PR-AP-A1` | Spectral Assay | minor | 1 | +5% platinum-group metal extraction | Belt Survey II |
+| `ES-PR-AP-A2` | Rare Earth Separation | minor | 1 | Rare Earth Refineries +5% output per batch | Belt Survey II |
+| `ES-PR-AP-A` | Superconductors | major | 2 | the Superconductor Works may be built: superconductors from REE alloy and platinum-group metals | Spectral Assay + Rare Earth Separation |
+| `ES-PR-AP-T3` | Belt Survey III | travel | 2 | +1% platinum-group metal extraction | Superconductors |
+| `ES-PR-AP-T4` | Belt Survey IV | travel | 3 | +1% platinum-group metal extraction | Belt Survey III |
+| `ES-PR-AP-T5` | Belt Survey V | travel | 2 | +1% platinum-group metal extraction | Superconductors |
+| `ES-PR-AP-T6` | Belt Survey VI | travel | 3 | +1% platinum-group metal extraction | Belt Survey V |
+| `ES-PR-AP-B1` | Regolith Volatiles | minor | 3 | the Helium-3 Plant may be built: helium-3 from regolith, with steel as a by-product | Belt Survey IV |
+| `ES-PR-AP-B2` | Magnetic Confinement | minor | 3 | +5% superconductor output | Belt Survey IV |
+| `ES-PR-AP-B` | Helium-3 Fusion | major | 4 | the Fusion Cell Works and the Fusion Reactor may be built; the fusion drive for a space hull | Regolith Volatiles + Magnetic Confinement |
+| `ES-PR-AP-C1` | Catalytic Growth | minor | 3 | +5% nanomaterial output | Belt Survey VI |
+| `ES-PR-AP-C2` | Solid-State Electrolytes | minor | 3 | Battery Works may make solid-state cells, and Power Plants may run the Storage Solar Array | Belt Survey VI |
+| `ES-PR-AP-C` | Carbon Nanotubes | major | 4 | the Nanotube Works may be built, and Spacecraft Assembly Plants may run Nanocomposite Assembly | Catalytic Growth + Solid-State Electrolytes |
+| `ES-PR-AP-M` | Belt Industry | mastery | 4 | +3% platinum-group metal extraction | Helium-3 Fusion + Carbon Nanotubes |
+| `ES-PR-AP-Q` | Fusion Economy | quest | 4 | +10% fusion cell output. **Deed:** a Fusion Reactor of yours fully staffed for 12 months. **Keys next age:** Outer-System Industry | Helium-3 Fusion |
 
 ### Network — how far and fast the nation moves goods between bodies
 

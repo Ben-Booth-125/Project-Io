@@ -799,7 +799,7 @@ void draw_add_trade_form(const world& w, const recipe_registry& reg, ui_state& s
     }
     const market_component& from_mc = w.markets.at(g_form_from);
     const auto offered = [&](std::size_t r) {
-        return from_mc.base_price[r] > 0.0f && trade_capacity(reg, r) > 0.0f;
+        return from_mc.base_price[r] > 0.0f && trade_capacity(reg, r) > 0.0f && state.goods_known.test(r);
     };
     if (g_form_good < 0 || !offered(static_cast<std::size_t>(g_form_good)))
     {
@@ -1435,7 +1435,7 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
 //   RIGHT 2/5 — "How much moves through it?" Three stacked metrics, each a
 //   LABEL AND ITS FIGURE ON ONE LINE (Ben, 2026-10-13: label-over-figure overran
 //   the section at 1280x720), VALUES per quarter (a ton of ore and a ton of
-//   electronics do not add). Each figure is read from a record or shown as "—"
+//   computers do not add). Each figure is read from a record or shown as "—"
 //   with the reason:
 //
 //   * Sold here — the exchange record (MARKETS.md § The exchange record): the
@@ -2092,6 +2092,8 @@ void draw_goods_tab(const world& w, ui_state& s, entity_id body,
         {
             if (mc.base_price[r] <= 0.0f)
                 continue; // good not traded at this market
+            if (!s.goods_known.test(r))
+                continue; // Ben, 2026-12-13: a good the player has not unlocked is not listed
             goods_row row;
             row.r        = r;
             row.shelf    = mc.inventory[r];

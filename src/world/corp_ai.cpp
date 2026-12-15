@@ -5934,7 +5934,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 // over net margin is a category exclusion rather than a ranking
                 // (AI_OPPONENT.md § Selection must be scale-free): margins span
                 // three orders, so `power` at net 3.98 could never out-rank
-                // price-ceiled `electronics` at net 290 and NO rival ever built a
+                // price-ceiled `computers` at net 290 and NO rival ever built a
                 // plant, in any world, at any time. `recipe::group` is the
                 // category the design already authors (BL-434) — "Power
                 // Generation" is its own — so the

@@ -50,7 +50,7 @@ const std::array<space_hull_spec, space_hull_count> k_hulls{{
     {"Frigate", 14.0f,  40.0f, 3,  900.0f / 3.0f, true,  space_keys::hull_frigate,
      {g(rt::spacecraft_components, 14.0f), g(rt::alloys, 8.0f), none()}, 180},
     {"Cruiser", 40.0f, 120.0f, 8, 1000.0f, false, space_keys::hull_cruiser,
-     {g(rt::spacecraft_components, 40.0f), g(rt::alloys, 30.0f), g(rt::electronics, 10.0f)}, 360},
+     {g(rt::spacecraft_components, 40.0f), g(rt::alloys, 30.0f), g(rt::computers, 10.0f)}, 360},
 }};
 
 /// THE ITEM CATALOGUE (first cut). An empty key means the item opens with the hull
@@ -60,15 +60,15 @@ const std::vector<space_item> k_items{
     {"drive.chemical",        "Restartable chemical drive", space_unit_slot::drive,      k_all_hulls, space_keys::drive_chemical,        4.0f, 18.0f, 0.0f,  0.0f, 0, 0.0f,  0.0f,  0.0f,
      {g(rt::spacecraft_components, 4.0f), g(rt::machinery, 2.0f), none()}},
     {"drive.nuclear_thermal", "Nuclear thermal drive",      space_unit_slot::drive,      k_all_hulls, space_keys::drive_nuclear_thermal, 8.0f, 20.0f, 0.0f,  0.0f, 0, 0.0f,  0.0f,  0.0f,
-     {g(rt::spacecraft_components, 8.0f), g(rt::electronics, 3.0f), g(rt::machinery, 2.0f)}},
+     {g(rt::spacecraft_components, 8.0f), g(rt::computers, 3.0f), g(rt::machinery, 2.0f)}},
     {"tanks.standard",        "Storable-propellant tanks",  space_unit_slot::tanks,      k_all_hulls, space_keys::tanks_standard,        2.0f,  0.0f, 20.0f, 0.0f, 0, 0.0f,  0.0f,  0.0f,
      {g(rt::alloys, 3.0f), none(), none()}},
     {"tanks.extended",        "Extended tankage",           space_unit_slot::tanks,      k_all_hulls, space_keys::tanks_extended,        4.0f,  0.0f, 45.0f, 0.0f, 0, 0.0f,  0.0f,  0.0f,
      {g(rt::alloys, 6.0f), none(), none()}},
     {"armament.kinetic",      "Kinetic interceptors",       space_unit_slot::armament,   k_warships,  space_keys::armament_kinetic,      3.0f,  0.0f, 0.0f,  0.0f, 0, 10.0f, 0.0f,  0.0f,
-     {g(rt::ordnance, 6.0f), g(rt::electronics, 2.0f), none()}},
+     {g(rt::ordnance, 6.0f), g(rt::computers, 2.0f), none()}},
     {"armament.missile",      "Orbital missiles",           space_unit_slot::armament,   k_warships,  space_keys::armament_missile,      4.0f,  0.0f, 0.0f,  0.0f, 0, 18.0f, 0.0f,  0.0f,
-     {g(rt::ordnance, 8.0f), g(rt::electronics, 4.0f), none()}},
+     {g(rt::ordnance, 8.0f), g(rt::computers, 4.0f), none()}},
     {"armour.whipple",        "Whipple shielding",          space_unit_slot::armour,     k_warships,  space_keys::armour_whipple,        3.0f,  0.0f, 0.0f,  0.0f, 0, 0.0f,  8.0f,  10.0f,
      {g(rt::alloys, 4.0f), none(), none()}},
     {"armour.composite",      "Composite hull armour",      space_unit_slot::armour,     k_warships,  space_keys::armour_composite,      5.0f,  0.0f, 0.0f,  0.0f, 0, 0.0f,  15.0f, 20.0f,
@@ -76,9 +76,9 @@ const std::vector<space_item> k_items{
     {"bay.cargo",             "Cargo bay",                  space_unit_slot::bay,        k_carriers,  std::string_view{},                2.0f,  0.0f, 0.0f,  40.0f, 0, 0.0f, 0.0f,  0.0f,
      {g(rt::steel, 6.0f), none(), none()}},
     {"bay.passenger",         "Passenger bay",              space_unit_slot::bay,        k_carriers,  std::string_view{},                3.0f,  0.0f, 0.0f,  0.0f, 6, 0.0f,  0.0f,  0.0f,
-     {g(rt::steel, 4.0f), g(rt::electronics, 1.0f), none()}},
+     {g(rt::steel, 4.0f), g(rt::computers, 1.0f), none()}},
     {"arm.capture",           "Capture arm",                space_unit_slot::debris_arm, k_tug_only,  space_keys::debris_arm,            3.0f,  0.0f, 0.0f,  0.0f, 0, 0.0f,  0.0f,  0.0f,
-     {g(rt::machinery, 4.0f), g(rt::electronics, 1.0f), none()}},
+     {g(rt::machinery, 4.0f), g(rt::computers, 1.0f), none()}},
 };
 
 bool hull_ok(space_hull h) { return static_cast<std::size_t>(h) < space_hull_count; }

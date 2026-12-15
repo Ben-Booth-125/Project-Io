@@ -135,7 +135,7 @@ entity_id add_market(fixture& f, int c, int r, float shelf)
     mc.body = f.body;
     mc.centre_tile = tile(f, c, r);
     for (const resource_type g : {resource_type::steel, resource_type::machinery, resource_type::alloys,
-                                  resource_type::electronics, resource_type::refined_fuel,
+                                  resource_type::computers, resource_type::refined_fuel,
                                   resource_type::iron_ore, resource_type::petroleum,
                                   resource_type::ship_hulls, resource_type::guided_weapons,
                                   resource_type::artillery_pieces})

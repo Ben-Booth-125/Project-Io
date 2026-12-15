@@ -842,7 +842,7 @@ by depots and consumed by production (2026-10-14); every chain anchored at the c
   owner's: every building is its nation's, so the nation's treasury pays.
 - **Basis: cargo quantity, weighted by the good.** Every good carries a **haul weight**: bulk
   goods are heavy to move and value-dense goods light, so a ton of ore pays more per tile than a
-  crate of electronics.
+  crate of computers.
 - **What pays:** a building's **outputs** moving from its tile to its market centre, and its
   **inputs** moving from the centre to it.
 - **The shape:** an upfront **loading/unloading** cost, plus a **transport** cost **linear in

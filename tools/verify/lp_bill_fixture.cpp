@@ -173,9 +173,9 @@ void b1_arithmetic()
     const float hw  = lp_haul_weight(resource_type::iron_ore);
     check(approx(lp_bill_for(q, qty * hw), qty * hw * want), "B1",
           fmt("40 iron ore (weight %.2f) pay %.4f cr = 40 x %.2f x %.5f", hw, lp_bill_for(q, qty * hw), hw, want));
-    check(lp_haul_weight(resource_type::electronics) < lp_haul_weight(resource_type::steel)
+    check(lp_haul_weight(resource_type::computers) < lp_haul_weight(resource_type::steel)
               && lp_haul_weight(resource_type::steel) < lp_haul_weight(resource_type::coal),
-          "B1", "haul weights: electronics < steel < coal (value-dense light, bulk heavy)");
+          "B1", "haul weights: computers < steel < coal (value-dense light, bulk heavy)");
     const lp_haul_quote at = quote(w, m, tile_at(w, body, 100));
     check(at.reachable && approx(at.per_weight, lp_bill_loading), "B1",
           fmt("a tile on its centre pays loading alone: %.5f", at.per_weight));

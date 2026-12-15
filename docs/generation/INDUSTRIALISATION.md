@@ -310,9 +310,9 @@ preference of the culture shares across its catchment — region shares and cent
 
 **Computing is not a technology the history reaches** — the history runs no tree (`trees/TREES.md`),
 and computing is the Digitisation tree's (`../economy/tech/DIGITISATION_TREE.md`). The campaign roster already carries
-electronics, machinery and alloys, and an Electronics Lab that makes the first.
+computers, machinery and alloys, and a Computer Works that makes the first.
 
-**PROPOSED: 1960's "computers and parts" are the existing tier-3 goods, not a new one.** Electronics
+**PROPOSED: 1960's "computers and parts" are the existing tier-3 goods, not a new one.** Computers
 is what a 1960 world calls computing; adding a good is `../economy/RESOURCES.md`'s decision and is
 not needed to satisfy the property.
 
@@ -324,7 +324,7 @@ has more to pay with, not because a term favours it — the standing rule agains
 reproduces the failure that killed the industrial field once already — processors paying the
 ceiling and idling. **Property 2 therefore depends on the stratum demand ladder**
 (`../economy/POPULATION.md` § The stratum ladder, Ben 2026-09-15): appetite by headcount, a
-metropolis rung that buys electronics, upper rungs scaled by the nation's qualification — which is
+metropolis rung that buys computers, upper rungs scaled by the nation's qualification — which is
 the campaign's own reading of *wealthier nations leverage their wealth*. The intermediates
 (silicon, alloys, machinery) still lean on a labelled stopgap until building upkeep buys them.
 
@@ -1047,6 +1047,6 @@ Owed from Ben when they bite, not before:
 
 - **Whether a standing war condition ever becomes a live nation war** — that is a new widening of
   `../ai/AI_OPPONENT.md` § 11, raised when the campaign wants it.
-- **The PROPOSED readings above that the form did not ask about** — computing as electronics,
+- **The PROPOSED readings above that the form did not ask about** — computing as computers,
   located industry points, the migration streams, colony loss by rising cost,
   proxy war as a patron link, the three war-death mechanisms, and the stub sources.

@@ -649,7 +649,7 @@ void rows_determinism_and_save()
     const std::size_t sec = world_save_offworld_base_section_bytes(x.w);
     std::ostringstream o87(std::ios::binary);
     write_world_snapshot_pre_offworld_bases(x.w, o87);
-    check(o87.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, x.w) /* the space merge: a v89 stream carries no space section */ == b.size() && sec == 8 + 16 + 8, "S1b", // BL-1642: v95's base record is 16 bytes // BL-1606 (v91) follows
+    check(o87.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, x.w) /* the space merge: a v89 stream carries no space section */ + world_save_era_goods_bytes(x.w) /* BL-1891 (v113) */ == b.size() && sec == 8 + 16 + 8, "S1b", // BL-1642: v95's base record is 16 bytes // BL-1606 (v91) follows
           fmt("v89 (no space section) %zu, section %zu, today %zu", o87.str().size(), sec, b.size()));
     {
         fixture e; build(e);

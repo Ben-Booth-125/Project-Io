@@ -149,7 +149,7 @@ if #led.air_raises == 6 then ok("six air rows, each with a Raise press") else fa
 local LOAN = 5000.0
 verify.set_balance(verify.player_balance() + LOAN)
 verify.grant_stock("alloys", 10)
-verify.grant_stock("electronics", 10)
+verify.grant_stock("computers", 10)
 verify.grant_stock("machinery", 10)
 verify.grant_stock("refined_fuel", 10)
 verify.scroll_panel("military", 1.0) -- the foot of the Air theatre

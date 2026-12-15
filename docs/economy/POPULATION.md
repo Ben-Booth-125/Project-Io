@@ -367,7 +367,7 @@ tick). Clean water, consumer goods and medical supplies are tradeable `resource_
 
 **Demand ladders with scale** (Ben, 2026-08-25). The basket's *composition*, not only its size,
 follows the stratum: higher strata consume up the value chain — a city pulls consumer goods, a
-metropolis electronics — so big centres are demand **endpoints** that give goods value from day
+metropolis computers — so big centres are demand **endpoints** that give goods value from day
 one, and the markets worth reaching.
 
 ### The stratum ladder — size, rungs, wealth, promotion (Ben, 2026-09-15)
@@ -393,7 +393,14 @@ substituted away. Industrial band:
 | 2 | Clean water, medical supplies |
 | 3 | Consumer goods |
 | 4 | Refined fuel, automobiles (Ben, 2026-12-11) |
-| 5 | Electronics |
+| 5 | — (computers join at rung 3 once the Internet is held: below) |
+
+**Computers join the rungs with the Internet (Ben, 2026-12-12).** No household buys computers until
+its nation holds the Internet (Packet Networks, `tech/DIGITISATION_TREE.md`). From then they join
+**rung 3**, so every centre of stratum 3 and up buys them, and the cumulative rungs carry them to 4
+and 5. Ben: *"Internet consumer demand should affect cities below stratum 5 also."* The basket row
+names the key it waits on (`mechanic`) and the least centre scale it reaches (`min_scale`); a
+centre of a nation without the key bids nothing for that row.
 
 Rung volumes are measured against the recipe-margin anchor, not authored to taste. The ancient
 band composes the same way over its own terminal goods (PROPOSED: charcoal and timber at 2, cloth
@@ -403,7 +410,7 @@ decides how far up it a centre reaches.
 **3. Qualification scales the UPPER rungs.** A nation's qualification fraction (§ Qualification) —
 already seeded from how early it industrialised — multiplies the volume of rungs 4 and 5,
 normalised to the world mean at generation. A qualified nation's cities buy more fuel and
-electronics than an equally large city in a nation that industrialised late. Staples and welfare
+computers than an equally large city in a nation that industrialised late. Staples and welfare
 goods do not scale with it: a head eats whatever the nation's history. This is the campaign's half
 of *wealthier nations leverage their wealth into production* (`../generation/INDUSTRIALISATION.md` § 2),
 read from a slow, seeded quantity rather than from balances that swing every tick.
@@ -545,7 +552,7 @@ before the ordinary pool: a claim the score cannot cover runs partial, and the b
 grant is the product of the two. A recipe may mix tiers: precision work takes advanced workers
 beside technical ones. The ladder follows chain depth (Ben, 2026-12-12): the opening's mid-chain
 processors (steel, copper, silicon, the refineries, power plants) want a technical share; the
-deep-chain fabricators want more; electronics and spacecraft assembly add an advanced share; the
+deep-chain fabricators want more; computers and spacecraft assembly add an advanced share; the
 expert tier is for the later ages' goods.
 
 **Seeded from history.** Era −1 industrialisation timing sets the nation's opening **qualification

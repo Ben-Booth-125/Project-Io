@@ -286,6 +286,12 @@ The ritual of finalising a version: merge the working branch into `main`, snapsh
 **Era**
 A named phase in the game's industrial arc, defined by the accessible territory, available buildings, dominant strategic challenge, and **the achievement that opens it** — never a catastrophe avoided (Ben, 2026-10-26). The ladder is 1-based (renumbered 2026-08-31): a nation passes from **Era 1** (Terrestrial — its pressure Alarm) to **Era 2** (Early Space — its pressure climate) by meeting an explicit gate condition. Note this is the *document's* Era axis; `era_band` and `condition_subject::era` are separate axes that did not renumber with it. See `docs/economy/ERAS.md` § The ladder and `docs/CONCEPT.md` § Eras.
 
+**Era good**
+A good one age unlocks that was not mass-produced before it — computers and batteries in the Digitisation age, intelligence and the late chain off the homeworld in Early Space, antimatter in Era 3 (Ben, 2026-12-12). It is first buildable for a narrow use; a later technology spreads it across many buildings through authored methods it opens at once. See `docs/economy/RESOURCES.md` § Era goods.
+
+**Intelligence**
+The Early Space era good a Data Centre makes from computers and grid power, and that the Applied AI methods draw. A **grid good**, like power: never cargo, network-gated, its store capped (Ben, 2026-12-12). See `docs/economy/RESOURCES.md` § Era goods.
+
 **ISRU**
 In-situ resource utilisation. The practice of producing resources — particularly propellant — from materials extracted at the operating location rather than shipped from the home planet. The primary logistical lever in Era 1. See `docs/economy/ERAS.md`.
 
@@ -299,7 +305,7 @@ The single progressive-disclosure idiom intended to be shared by every dense sur
 The configured input/output specification of a processing building — in play, a **method**. Every recipe is a method of one **product building**, and a building's methods all make its one product; the active method is set per stack. Recipe conversion rates are authored in Lua.
 
 **Product building**
-A processing building named by the one product it makes — Steel Mill, Copper Refinery, Electronics Lab, Small Arms Works (Ben, 2026-11-11). Every processing building is the generic `processing_facility`; its product building is its recipe's `group`. A building never switches to another product: that is dismantle and rebuild. Replaces the retired *sub-facility group* ("Metal Foundry", "Advanced Fabrication"), which let one building switch between products. See `docs/economy/PRODUCTION.md` § One building per product.
+A processing building named by the one product it makes — Steel Mill, Copper Refinery, Computer Works, Small Arms Works (Ben, 2026-11-11). Every processing building is the generic `processing_facility`; its product building is its recipe's `group`. A building never switches to another product: that is dismantle and rebuild. Replaces the retired *sub-facility group* ("Metal Foundry", "Advanced Fabrication"), which let one building switch between products. See `docs/economy/PRODUCTION.md` § One building per product.
 
 **Method (upgrade, variant)**
 A way a product building makes its product. An **upgrade** is the deeper method needing a good its base does not: paid in place, one way, keeping the tile and the stack. A **variant** draws different raws at the same depth: switchable both ways at the switch cost. A stack — the buildings of one product on one tile — runs one method, and a step moves the whole stack. Changed on the building's own card. See `docs/economy/PRODUCTION.md` § Upgrades and variants.

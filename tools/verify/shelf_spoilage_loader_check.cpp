@@ -97,7 +97,7 @@ int main()
                   && rate(r, resource_type::agricultural_produce) == per,
               "S2 the perishables named by the ruling share the perishable rate");
         check(rate(r, resource_type::iron_ore) == dur && rate(r, resource_type::alloys) == dur
-                  && rate(r, resource_type::electronics) == dur,
+                  && rate(r, resource_type::computers) == dur,
               "S2 ores, alloys and components sit at the durable rate");
         check(rate(r, resource_type::water) == dur,
               "S2 raw water is durable (NR-972: stored water does not rot like food)");

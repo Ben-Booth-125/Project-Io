@@ -74,6 +74,7 @@
 #include "ui/view_nav.hpp"
 #include "world/budget_system.hpp"
 #include "world/nation_step.hpp"
+#include "world/nation_tech.hpp" // goods_known_to (Ben, 2026-12-13)
 #include "world/construction.hpp"
 #include "world/corp_ai.hpp"
 #include "world/stance.hpp" // BL-1459: is_hostile, for the declare-and-attack
@@ -3263,6 +3264,10 @@ void app::render()
     ui::set_quote_report(&m_last_econ_report);
     ui::set_quote_history(&m_market_history);
     ui::set_selection_market_history(&m_market_history); // BL-1694: the market card's trend mark
+    // Ben, 2026-12-13: goods lists name only the goods the seated player knows (nation_tech's
+    // goods_known_to); a spectator's god view knows every live good.
+    m_ui.goods_known = goods_known_to(m_world, m_registry,
+                                      (m_ui.spectating && m_ui.god_view) ? null_entity : player_actor(m_world));
     ui::draw_construction_panel(m_world, m_registry, m_last_econ_report, m_ui, &m_ui.show_construction_panel);
     // Market ledger — Goods and Trades. It takes a NON-CONST world and the recipe
     // registry because the Trades tab's potential-trade read prices real trade

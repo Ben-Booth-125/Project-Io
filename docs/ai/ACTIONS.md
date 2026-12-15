@@ -1715,7 +1715,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - The stock has room: 24 a unit (rejected_state).
 - The actor's shelves hold the goods and its purse room covers them (rejected_funds). A refusal mutates nothing.
 
-**Expected output.** Interceptors (2 guided weapons and 3 electronics each) are bought off the shelves into the unit's stock. A missile strike on its province draws two for each incoming missile.
+**Expected output.** Interceptors (2 guided weapons and 3 computers each) are bought off the shelves into the unit's stock. A missile strike on its province draws two for each incoming missile.
 
 **Reason to select.** Thin a short-range strike on a province you hold; it costs more than what it stops.
 

@@ -223,7 +223,7 @@ seed_result run_seed(std::uint32_t seed, int last_year, bool quiet, bool stage_s
             // nation (corp_ai.cpp's armed trace; cumulative).
             {
                 const resource_type chain[] = {resource_type::spacecraft_components, resource_type::alloys,
-                                               resource_type::machinery, resource_type::electronics,
+                                               resource_type::machinery, resource_type::computers,
                                                resource_type::steel, resource_type::ree_alloy,
                                                resource_type::refined_copper};
                 for (const resource_type g : chain)

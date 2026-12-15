@@ -434,11 +434,11 @@ the ground of a nation holding Electrolysis Plants. A recipe names that key as d
 `scripts/recipes.lua`), and every door that asks whether a recipe may run at a tile asks it with the
 body's air: the build door and the retool door refuse it as locked technology without.
 
-#### Electronics Lab
+#### Computer Works
 
 | Inputs | Output | Era |
 |--------|--------|-----|
-| Silicon + refined copper + REE alloy ×0.5 | Electronics | 0 |
+| Silicon + refined copper + REE alloy ×0.5 | Computers | 0 |
 
 #### Machine Works, Alloy Works, Ordnance Works
 
@@ -470,7 +470,7 @@ army needs.
 
 | Inputs | Output | Era |
 |--------|--------|-----|
-| Alloys ×3 + electronics ×2 | Spacecraft components ×2 | 1 |
+| Alloys ×3 + computers ×2 | Spacecraft components ×2 | 1 |
 | Machinery ×4 + steel ×4 | Spacecraft components ×2 | 1 |
 
 **Both routes clear a margin** (Ben, 2026-12-09, NR-1342). The components price is the
@@ -479,7 +479,7 @@ alloys route is authored to earn at that price rather than to set it. At four al
 sat at its own break-even, the rule floored the price there, and the route never ran.
 
 The second route is the **heavy** one (NR-257): more structural mass and worked machinery, none
-of the refined-electronics chain. It is a **variant** of the alloys and electronics route
+of the refined-computers chain. It is a **variant** of the alloys and computers route
 (§ Upgrades and variants): the two draw different goods at the same required depth (2), so neither
 is the deeper route, and they switch both ways. Their inputs are disjoint, so the no-dominance
 guard reads them as a supply route rather than compares their prices. It is also `machinery`'s
@@ -499,7 +499,7 @@ see the note on the recipe in `scripts/recipes.lua`.
 | Inputs | Output | Era | Why it exists |
 |--------|--------|-----|---------------|
 | Regolith ×8.5 | Steel | 1 | The Steel Mill's In-Situ Smelter, a variant. In-situ reduction on an airless body. Eight and a half regolith per steel against the Smelter's two iron ore: regolith is on every tile of every airless body, so the point is that you can build **from where you are**. |
-| Platinum group metals ×0.5 | Electronics | 1 | The Electronics Lab's Contact-Grade root, which the silicon chain upgrades. Contact-grade/catalytic route. At base price 40 this is a premium alternative to the silicon + copper + REE chain, not a cheap bypass of it. |
+| Platinum group metals ×0.5 | Computers | 1 | The Computer Works's Contact-Grade root, which the silicon chain upgrades. Contact-grade/catalytic route. At base price 40 this is a premium alternative to the silicon + copper + REE chain, not a cheap bypass of it. |
 
 #### Food Processor
 
@@ -569,7 +569,11 @@ the floor half regardless. A recipe whose primary output is an extractable raw i
 alternate: extraction is that good's cheapest route. The anchor is chosen among the routes a
 **home body can run**, since the base-price table prices home-body markets: a route that runs only
 on an airless body (§ Propellant Plant, "And it runs only there") is always an alternate (Ben,
-2026-10-09) — so propellant anchors on `propellant_atmospheric`.
+2026-10-09) — so propellant anchors on `propellant_atmospheric`. A method research opens on top of
+another, drawing inputs, does not price its good either: the opening route does, so the later method earns the
+better margin on the same price (Ben, 2026-12-12: *"higher profit from these later tech unlocks"*).
+Batteries are priced on lead-acid, not lithium-ion. The check (`recipe_margin`) still holds such a
+method to the anchor's bar where it is the cheapest route, which the opening route's price clears.
 
 **One price table for both bands.** A good's price is the larger of the two bands' anchor-route
 needs, and the bands are kept compatible by keeping their routes to a shared good at comparable
@@ -958,6 +962,14 @@ prices. A nation opens it by researching Wind Power, in the Energy branch (`tech
 Generation founds none: no nation holds a node before play, and a recipe research opens is out of what
 the campaign build walks.
 
+### Solar and fusion (Ben, 2026-12-12)
+
+**Two more power methods burn no fuel chain.** The Solar Array, opened beside the Wind Turbine by
+Wind Power, draws solar panels as they wear and batteries as its night storage; Solid-State
+Electrolytes opens a Storage Solar Array that draws more batteries for twice the output. The
+Fusion Reactor, late in the Early Space tree, draws fusion cells. Each is a Power Plant method
+(§ Era goods' buildings and methods).
+
 ### Why this closes the fuel chain at BOTH ends
 
 `coal` and `petroleum` are on the census's *extractable, no market sink* list — petroleum produced
@@ -1107,7 +1119,7 @@ prices. Every family has a band:
 | Camps: stone, timber, sand, clay, peat, hides, fibre | 120-150 | 3-4 years, varying by good |
 | Extraction: ores, coal, petroleum, water, farms, crops | 200 | 2.5-4 years, varying by good |
 | Basic processing: steel, fuel, copper, food, silicon, water, power | 400-600 | 5 years |
-| Advanced processing: machinery, alloys, electronics, consumer goods, medical, rare earth alloy, propellant | 800-1,200 | 5 years |
+| Advanced processing: machinery, alloys, computers, consumer goods, medical, rare earth alloy, propellant | 800-1,200 | 5 years |
 | Heavy works: arms, vehicles, artillery, drones, airframes, hulls, ordnance, spacecraft | 1,500-2,500 | 6 years |
 
 **A band is a ceiling for the top tiers and a guide below (Ben, 2026-11-25).** An advanced or heavy
@@ -1580,13 +1592,14 @@ the one fact that distinguishes one processor from another.
 | Propellant Plant | propellant | `propellant_atmospheric` (atmosphere) and `propellant_electrolysis` (airless; the Electrolysis Plant) — a precondition pair, never a choice: each body's air allows exactly one (§ Propellant Plant). |
 | Silicon Works | silicon | `silicon` |
 | Rare Earth Refinery | REE alloy | `ree_alloy` |
-| Electronics Lab | electronics | Contact-Grade `electronics_contact_grade` (root); `electronics` (upgrade: the silicon, copper and REE chain is the deeper route). |
+| Computer Works | computers | Contact-Grade `computers_contact_grade` (root); `computers` (upgrade: the silicon, copper and REE chain is the deeper route); Crystal-Wafer and the Applied AI method (upgrades, § Era goods' buildings and methods). |
+| Battery Works, Solar Panel Works, Data Centre, Superconductor Works, Helium-3 Plant, Nanotube Works, Quantum Foundry, Fusion Cell Works, Antimatter Works | the era goods | § Era goods' buildings and methods |
 | Machine Works | machinery | `machinery` |
 | Engine Works | engines | `engines` |
 | Automobile Works | automobiles | `automobiles` |
 | Alloy Works | alloys | `alloys` |
 | Ordnance Works | ordnance | `ordnance` (industrial); Smithy `ordnance_from_blooms` (ancient). The two never share a band. |
-| Spacecraft Assembly Plant | spacecraft components | `spacecraft_components` (root); Heavy Assembly `spacecraft_components_heavy` (variant: machinery and steel against alloys and electronics, both at required depth 2). |
+| Spacecraft Assembly Plant | spacecraft components | `spacecraft_components` (root); Heavy Assembly `spacecraft_components_heavy` (variant: machinery and steel against alloys and computers, both at required depth 2); Nanocomposite Assembly `spacecraft_components_nano` (variant opened by research, § Era goods' buildings and methods). |
 | Water Treatment Plant | clean water | `clean_water` |
 | Consumer Goods Factory | consumer goods | `consumer_goods` |
 | Pharmaceutical Lab | medical supplies | `medical_supplies` |
@@ -1595,7 +1608,7 @@ the one fact that distinguishes one processor from another.
 | Charcoal Works | charcoal | Charcoal Burner `charcoal` (root); Peat Kiln `peat_charcoal` (variant); Coking Kiln `charcoal_from_kiln` (upgrade of the Burner). |
 | Trade Goods Workshop | trade goods | Potter & Weaver `trade_goods` (root); Glassworks `glass` (variant). |
 | Potter's Kiln, Stonemason, Sawmill, Tannery, Weaver, Shipwright | ceramics, dressed stone, planks, leather, cloth, rigging | one ancient method each |
-| Power Plant | power | Oil-Fired `oil_power_plant` (root); Coal-Fired `coal_power_plant` and Wind Turbine `wind_turbine` (variants; the turbine is opened by research). |
+| Power Plant | power | Oil-Fired `oil_power_plant` (root); Coal-Fired `coal_power_plant` and Wind Turbine `wind_turbine` (variants; the turbine is opened by research); Solar Array, Storage Solar Array and Fusion Reactor (upgrades opened by research, § Era goods' buildings and methods). |
 | Small Arms Works, Armoured Vehicle Works, Artillery Works, Guided Weapons Works, Drone Works, Airframe Works, Hull Works | the seven kit goods | one method each |
 | Construction | — | five retired slots (§ Construction as a rate); nothing browses them |
 
@@ -1616,6 +1629,76 @@ a required depth (`tools/verify/chain_depth.cpp`).
 
 `recipe_registry::method_step_between` answers which a step is; every door asks it — the retool
 seam, the card's control, the ledger's grid and the scorer.
+
+### Era goods' buildings and methods (Ben, 2026-12-12)
+
+The goods each age unlocks (`RESOURCES.md` § Era goods) are made in new product buildings, and a
+later technology **spreads** them by opening authored methods on many existing buildings at once
+(Ben, 2026-12-12: *"authored production methods, bulk unlocked with tech"*). Each such method is an
+**upgrade** of the building's deepest method so far: it adds the era good as an input and makes
+more of the product per batch, so it earns more at base prices. Like every upgrade it is paid in
+place and one way. The depth test still decides the tag: where the era good sits no deeper than the
+base's own inputs, the method upgrades the building's shallower root instead, or stands as a variant
+level with its base. A good made off-recipe — orbital crystals grow in a station — reads as a raw to
+that test.
+
+**How a method is opened.** A node of either tree opens a method by `unlock_recipe`, as Wind Power
+opens the Wind Turbine. One node may name many recipes, which is how one node spreads a good across
+many buildings.
+Every research-opened method is `research_opened`, so generation never places one. Quantities
+below are first cuts, set so each later method clears the margin anchor; the anchor check decides.
+
+**New product buildings.**
+
+| Building | Method (recipe) | Inputs → output | Opened by |
+|---|---|---|---|
+| Computer Works | Contact-Grade `computers_contact_grade` (root) | PGM ×0.5 → computers | open |
+| | `computers` (upgrade) | silicon + refined copper + REE alloy ×0.5 → computers | open |
+| | Crystal-Wafer `computers_crystal_wafer` (upgrade of `computers_contact_grade`) | orbital crystals ×0.25 + silicon ×0.5 + refined copper + REE alloy ×0.5 → computers ×2 | Industrial Robotics, the node that fits the Microgravity factory growing the crystals |
+| Battery Works | Lead-Acid `batteries` (root) | refined copper ×0.5 + steel ×0.5 → batteries | open |
+| | Lithium-Ion `batteries_lithium` (variant) | REE alloy ×0.5 + refined copper ×0.5 + refined fuel ×0.25 → batteries ×2.5 | Energy Security |
+| | Solid-State `batteries_solid_state` (upgrade of Lithium-Ion) | nanomaterials ×0.1 + REE alloy ×0.5 + refined copper ×0.5 → batteries ×5 | Solid-State Electrolytes |
+| Solar Panel Works | `solar_panels` | silicon ×2 + refined copper ×0.5 → solar panels | Wind Power |
+| Data Centre | `intelligence` (root) | computers ×0.25 → intelligence; draws grid power as every processor does | Data Centres |
+| | Quantum Data Centre `intelligence_quantum` (upgrade) | quantum processors ×0.05 + computers ×0.1 → intelligence ×3 | Quantum Computing |
+| Superconductor Works | `superconductors` | REE alloy + PGM ×0.25 → superconductors | Superconductors |
+| Helium-3 Plant | `helium_3` | regolith ×20 → helium-3, steel ×0.5 as a by-product | Regolith Volatiles |
+| Nanotube Works | `nanomaterials` | refined fuel + iron-nickel ore ×0.5 (catalyst) → nanomaterials | Carbon Nanotubes |
+| Quantum Foundry | `quantum_processors` | orbital crystals + superconductors ×0.5 + computers ×0.5 → quantum processors | Quantum Computing |
+| Fusion Cell Works | `fusion_cells` | helium-3 ×0.5 + superconductors ×0.5 → fusion cells | Helium-3 Fusion |
+| Antimatter Works | `antimatter` (placeholder) | fusion cells ×4 → antimatter ×0.05 | `antimatter_containment`, an Era 3 key no tree carries |
+
+**Methods opened on existing buildings.** Each is an upgrade where it draws a deeper input than its base and a variant where it does not (`chain_depth` R8): computers add no depth, since contact-grade computers sit one step above a raw.
+
+| Building | Method (recipe, the method it is built on) | Adds | Output | Opened by |
+|---|---|---|---|---|
+| Consumer Goods Factory | Appliance Line `consumer_goods_appliances` (`consumer_goods`) | batteries ×0.25, food rations to ×0.75 | ×1.1 | open — lead-acid's narrow use; no more, so it never undercuts the root route that prices consumer goods |
+| Power Plant | Solar Array `solar_array` (`wind_turbine`) | solar panels ×0.05 + batteries ×0.1, no fuel | power ×3 | Wind Power |
+| Power Plant | Storage Solar Array `solar_array_storage` (`wind_turbine`) | solar panels ×0.05 + batteries ×0.3 | power ×6 | Solid-State Electrolytes |
+| Power Plant | Fusion Reactor `fusion_reactor` (`coal_power_plant`) | fusion cells ×0.05, no fuel chain | power ×12 | Helium-3 Fusion |
+| Drone Works | Battery-Electric Drones `drones_battery_electric` (`drones`) | batteries ×1, alloys ×0.5 | drones ×3 | Energy Security |
+| Spacecraft Assembly Plant | Nanocomposite Assembly `spacecraft_components_nano` (variant of `spacecraft_components`) | nanomaterials ×0.5, alloys ×1, computers ×2 | components ×3 | Carbon Nanotubes |
+| **The Internet** (Packet Networks) | | **computers** | | |
+| Steel Mill | Computerised Mill `steel_computerised` (`steel`) | computers ×0.02 | ×1.25 | Packet Networks |
+| Fuel Refinery | Process-Controlled Refinery `refined_fuel_process_control` (`refined_fuel`) | computers ×0.03 | ×1.25 | Packet Networks |
+| Machine Works | CNC Machine Shop `machinery_cnc` (`machinery`) | computers ×0.1 | ×1.3 | Packet Networks |
+| Alloy Works | Computer-Aided Alloying `alloys_computer_aided` (`alloys`) | computers ×0.1 | ×1.3 | Packet Networks |
+| Consumer Goods Factory | Consumer Computers Line `consumer_goods_computers` (`consumer_goods_appliances`) | computers ×0.15 | ×1.5 | Packet Networks |
+| Pharmaceutical Lab | Computational Pharmacy `medical_supplies_computational` (`medical_supplies`) | computers ×0.02 | ×1.3 | Packet Networks |
+| **Applied AI** | | **intelligence** | | |
+| Fuel Refinery, Machine Works, Alloy Works | `<product>_ai` (the building's Internet method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
+| Steel Mill | `steel_ai` (an upgrade of `steel`: it draws no deeper than the Computerised Mill, itself an upgrade) | intelligence ×0.1 | ×1.3 over the Computerised Mill | Applied AI |
+| Consumer Goods Factory, Pharmaceutical Lab | `<product>_ai` (the Internet method; a variant, level with it) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
+| Silicon Works, Copper Refinery, Rare Earth Refinery, Water Treatment Plant, Computer Works | `<product>_ai` (the building's deepest open method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
+| Food Processor, Ordnance Works, Spacecraft Assembly Plant | `<product>_ai` (the building's deepest open method; a variant, level with it) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
+| Battery Works | `batteries_ai` (Lithium-Ion) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
+
+**An Applied AI method needs a Data Centre on its own market.** Intelligence is a grid good: never
+cargo, network-gated, its store capped (`RESOURCES.md` § Era goods). A building whose market has no
+intelligence on its shelf runs that method short, as on any input.
+
+**The Microgravity factory is a station module, not a recipe.** It grows orbital crystals from
+silicon (`SPACE_ASSETS.md` § Space stations). `chain_depth` names it as the crystals' producer.
 
 ### One method per stack
 

@@ -29,7 +29,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48698,"Huhaidar",15124,"Huhaidar",REE Alloy,0,0,16,16
 48698,"Huhaidar",15124,"Huhaidar",Machinery,0,0,22,22
 48698,"Huhaidar",15124,"Huhaidar",Alloys,0,0,34,34
-48698,"Huhaidar",15124,"Huhaidar",Electronics,0,0,29,29
+48698,"Huhaidar",15124,"Huhaidar",Computers,0,0,29,29
 48698,"Huhaidar",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48698,"Huhaidar",15124,"Huhaidar",Clean Water,0,0,3,3
 48698,"Huhaidar",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -74,7 +74,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48699,"Huhaidar",15124,"Huhaidar",REE Alloy,0,0,16,16
 48699,"Huhaidar",15124,"Huhaidar",Machinery,0,0,22,22
 48699,"Huhaidar",15124,"Huhaidar",Alloys,0,0,34,34
-48699,"Huhaidar",15124,"Huhaidar",Electronics,0,0,29,29
+48699,"Huhaidar",15124,"Huhaidar",Computers,0,0,29,29
 48699,"Huhaidar",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48699,"Huhaidar",15124,"Huhaidar",Clean Water,0,0,3,3
 48699,"Huhaidar",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -119,7 +119,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48700,"Reime",15124,"Huhaidar",REE Alloy,0,0,16,16
 48700,"Reime",15124,"Huhaidar",Machinery,0,0,22,22
 48700,"Reime",15124,"Huhaidar",Alloys,0,0,34,34
-48700,"Reime",15124,"Huhaidar",Electronics,0,0,29,29
+48700,"Reime",15124,"Huhaidar",Computers,0,0,29,29
 48700,"Reime",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48700,"Reime",15124,"Huhaidar",Clean Water,0,0,3,3
 48700,"Reime",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -164,7 +164,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48701,"Sus Khaisnu",15124,"Huhaidar",REE Alloy,0,0,16,16
 48701,"Sus Khaisnu",15124,"Huhaidar",Machinery,0,0,22,22
 48701,"Sus Khaisnu",15124,"Huhaidar",Alloys,0,0,34,34
-48701,"Sus Khaisnu",15124,"Huhaidar",Electronics,0,0,29,29
+48701,"Sus Khaisnu",15124,"Huhaidar",Computers,0,0,29,29
 48701,"Sus Khaisnu",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48701,"Sus Khaisnu",15124,"Huhaidar",Clean Water,0,0,3,3
 48701,"Sus Khaisnu",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -209,7 +209,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48702,"Kua Suakhe",15124,"Huhaidar",REE Alloy,0,0,16,16
 48702,"Kua Suakhe",15124,"Huhaidar",Machinery,0,0,22,22
 48702,"Kua Suakhe",15124,"Huhaidar",Alloys,0,0,34,34
-48702,"Kua Suakhe",15124,"Huhaidar",Electronics,0,0,29,29
+48702,"Kua Suakhe",15124,"Huhaidar",Computers,0,0,29,29
 48702,"Kua Suakhe",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48702,"Kua Suakhe",15124,"Huhaidar",Clean Water,0,0,3,3
 48702,"Kua Suakhe",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -254,7 +254,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48703,"Huhaidar",15124,"Huhaidar",REE Alloy,0,0,16,16
 48703,"Huhaidar",15124,"Huhaidar",Machinery,0,0,22,22
 48703,"Huhaidar",15124,"Huhaidar",Alloys,0,0,34,34
-48703,"Huhaidar",15124,"Huhaidar",Electronics,0,0,29,29
+48703,"Huhaidar",15124,"Huhaidar",Computers,0,0,29,29
 48703,"Huhaidar",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48703,"Huhaidar",15124,"Huhaidar",Clean Water,0,0,3,3
 48703,"Huhaidar",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -299,7 +299,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48704,"Sheshomkhe",15124,"Huhaidar",REE Alloy,0,0,16,16
 48704,"Sheshomkhe",15124,"Huhaidar",Machinery,0,0,22,22
 48704,"Sheshomkhe",15124,"Huhaidar",Alloys,0,0,34,34
-48704,"Sheshomkhe",15124,"Huhaidar",Electronics,0,0,29,29
+48704,"Sheshomkhe",15124,"Huhaidar",Computers,0,0,29,29
 48704,"Sheshomkhe",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48704,"Sheshomkhe",15124,"Huhaidar",Clean Water,0,0,3,3
 48704,"Sheshomkhe",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -344,7 +344,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48705,"Mekath",15124,"Huhaidar",REE Alloy,0,0,16,16
 48705,"Mekath",15124,"Huhaidar",Machinery,0,0,22,22
 48705,"Mekath",15124,"Huhaidar",Alloys,0,0,34,34
-48705,"Mekath",15124,"Huhaidar",Electronics,0,0,29,29
+48705,"Mekath",15124,"Huhaidar",Computers,0,0,29,29
 48705,"Mekath",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48705,"Mekath",15124,"Huhaidar",Clean Water,0,0,3,3
 48705,"Mekath",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -389,7 +389,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48706,"Rire",15124,"Huhaidar",REE Alloy,0,0,16,16
 48706,"Rire",15124,"Huhaidar",Machinery,0,0,22,22
 48706,"Rire",15124,"Huhaidar",Alloys,0,0,34,34
-48706,"Rire",15124,"Huhaidar",Electronics,0,0,29,29
+48706,"Rire",15124,"Huhaidar",Computers,0,0,29,29
 48706,"Rire",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48706,"Rire",15124,"Huhaidar",Clean Water,0,0,3,3
 48706,"Rire",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -434,7 +434,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48707,"Kaima",15124,"Huhaidar",REE Alloy,0,0,16,16
 48707,"Kaima",15124,"Huhaidar",Machinery,0,0,22,22
 48707,"Kaima",15124,"Huhaidar",Alloys,0,0,34,34
-48707,"Kaima",15124,"Huhaidar",Electronics,0,0,29,29
+48707,"Kaima",15124,"Huhaidar",Computers,0,0,29,29
 48707,"Kaima",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48707,"Kaima",15124,"Huhaidar",Clean Water,0,0,3,3
 48707,"Kaima",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -479,7 +479,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48708,"Rilbes",15124,"Huhaidar",REE Alloy,0,0,16,16
 48708,"Rilbes",15124,"Huhaidar",Machinery,0,0,22,22
 48708,"Rilbes",15124,"Huhaidar",Alloys,0,0,34,34
-48708,"Rilbes",15124,"Huhaidar",Electronics,0,0,29,29
+48708,"Rilbes",15124,"Huhaidar",Computers,0,0,29,29
 48708,"Rilbes",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48708,"Rilbes",15124,"Huhaidar",Clean Water,0,0,3,3
 48708,"Rilbes",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -524,7 +524,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48709,"Nusdanu",15124,"Huhaidar",REE Alloy,0,0,16,16
 48709,"Nusdanu",15124,"Huhaidar",Machinery,0,0,22,22
 48709,"Nusdanu",15124,"Huhaidar",Alloys,0,0,34,34
-48709,"Nusdanu",15124,"Huhaidar",Electronics,0,0,29,29
+48709,"Nusdanu",15124,"Huhaidar",Computers,0,0,29,29
 48709,"Nusdanu",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48709,"Nusdanu",15124,"Huhaidar",Clean Water,0,0,3,3
 48709,"Nusdanu",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -569,7 +569,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48710,"Huhaidar",15124,"Huhaidar",REE Alloy,0,0,16,16
 48710,"Huhaidar",15124,"Huhaidar",Machinery,0,0,22,22
 48710,"Huhaidar",15124,"Huhaidar",Alloys,0,0,34,34
-48710,"Huhaidar",15124,"Huhaidar",Electronics,0,0,29,29
+48710,"Huhaidar",15124,"Huhaidar",Computers,0,0,29,29
 48710,"Huhaidar",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48710,"Huhaidar",15124,"Huhaidar",Clean Water,0,0,3,3
 48710,"Huhaidar",15124,"Huhaidar",Consumer Goods,0,0,12,12
@@ -614,7 +614,7 @@ market_id,market_label,body_id,body_name,resource,supply,demand,price,base_price
 48711,"Huhaidar",15124,"Huhaidar",REE Alloy,0,0,16,16
 48711,"Huhaidar",15124,"Huhaidar",Machinery,0,0,22,22
 48711,"Huhaidar",15124,"Huhaidar",Alloys,0,0,34,34
-48711,"Huhaidar",15124,"Huhaidar",Electronics,0,0,29,29
+48711,"Huhaidar",15124,"Huhaidar",Computers,0,0,29,29
 48711,"Huhaidar",15124,"Huhaidar",Spacecraft Components,0,0,140,140
 48711,"Huhaidar",15124,"Huhaidar",Clean Water,0,0,3,3
 48711,"Huhaidar",15124,"Huhaidar",Consumer Goods,0,0,12,12

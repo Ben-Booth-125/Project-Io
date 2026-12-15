@@ -239,7 +239,7 @@ constexpr const char* k_resource_slugs[] = {
     "ree_alloy",               // 29
     "machinery",               // 30
     "alloys",                  // 31
-    "electronics",             // 32
+    "computers",             // 32
     "spacecraft_components",   // 33
     "clean_water",             // 34
     "consumer_goods",          // 35
@@ -263,6 +263,16 @@ constexpr const char* k_resource_slugs[] = {
     "drones",                  // 53
     "airframes",               // 54 (BL-1436)
     "ship_hulls",              // 55 (BL-1527)
+    "batteries",               // 56 (BL-1891)
+    "solar_panels",            // 57 (BL-1891)
+    "intelligence",            // 58 (BL-1892)
+    "orbital_crystals",        // 59 (BL-1893)
+    "superconductors",         // 60 (BL-1893)
+    "helium_3",                // 61 (BL-1893)
+    "nanomaterials",           // 62 (BL-1893)
+    "quantum_processors",      // 63 (BL-1893)
+    "fusion_cells",            // 64 (BL-1893)
+    "antimatter",              // 65 (BL-1894)
 };
 static_assert(std::size(k_resource_slugs) == static_cast<std::size_t>(resource_type::count),
               "resource_type grew - append its slug to k_resource_slugs (and keep the order)");
@@ -10154,7 +10164,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // best researched drive and tanks (payload slots keep their item), and every
     // standing unit refitted the same way - Frigates at half tank so Refuel has work;
     // the space industry stood on admitted ground nearest the capital (propellant,
-    // spacecraft assembly, refining, alloys, electronics, steel); the home shelf of
+    // spacecraft assembly, refining, alloys, computers, steel); the home shelf of
     // their inputs and outputs stocked deep; the treasury floored at 20M. Returns
     // counts only.
     v.set_function("space_economy_fixture", [this, stage_one](sol::this_state ts) -> sol::table {
@@ -10282,7 +10292,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             std::sort(ground.begin(), ground.end());
             const std::pair<const char*, int> works[] = {
                 {"Propellant Plant", 3}, {"Spacecraft Assembly Plant", 2}, {"Fuel Refinery", 2},
-                {"Alloy Works", 1}, {"Electronics Lab", 1}, {"Steel Mill", 1}};
+                {"Alloy Works", 1}, {"Computer Works", 1}, {"Steel Mill", 1}};
             for (const auto& [group, count] : works)
             {
                 uint16_t rid = no_recipe;
@@ -10322,7 +10332,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             const std::pair<resource_type, float> stock[] = {
                 {resource_type::propellant, 3000.0f}, {resource_type::spacecraft_components, 2000.0f}, // thin: the plants make them
                 {resource_type::refined_fuel, 60000.0f}, {resource_type::petroleum, 60000.0f},
-                {resource_type::alloys, 40000.0f}, {resource_type::electronics, 40000.0f},
+                {resource_type::alloys, 40000.0f}, {resource_type::computers, 40000.0f},
                 {resource_type::steel, 40000.0f}, {resource_type::ree_alloy, 20000.0f},
                 {resource_type::silicon, 20000.0f}, {resource_type::refined_copper, 20000.0f},
                 {resource_type::machinery, 20000.0f}, {resource_type::water, 40000.0f},
@@ -10755,7 +10765,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             { "processing", "Sawmill", false, false }, { "processing", "Construction", false, false },
             { "processing", "Trade Goods Workshop", false, false },          { "processing", "Food Processor", false, false },
             { "processing", "Propellant Plant", false, false },         { "processing", "Fuel Refinery", false, false },
-            { "processing", "Power Plant", false, false },       { "processing", "Electronics Lab", false, false },
+            { "processing", "Power Plant", false, false },       { "processing", "Computer Works", false, false },
             { "processing", "Machine Works", false, false },   { "processing", "Water Treatment Plant", false, false },
             { "launchpad", "", false, false },          { "logistics_hub", "", false, false },
             { "military_base", "", false, false },      { "research_institute", "", false, false },

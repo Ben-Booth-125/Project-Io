@@ -114,7 +114,7 @@ constexpr resource_presentation resource_table[resource_count] = {
     { "REE Alloy",          "REE+",IM_COL32(210, 180, 245, 255) }, // brighter violet
     { "Machinery",          "Mch", IM_COL32(170, 175, 190, 255) }, // cool machined steel
     { "Alloys",             "Aly", IM_COL32(190, 160, 200, 255) }, // steel-violet blend
-    { "Electronics",        "Elc", IM_COL32(130, 200, 210, 255) }, // circuit teal
+    { "Computers",          "Cmp", IM_COL32(130, 200, 210, 255) }, // circuit teal
     { "Spacecraft Components","S/C",IM_COL32(235, 210, 100, 255) }, // high-value gold
     // --- Habitability tranche (BL-368, 2026-08-11) — authored 2026-08-17 by
     // BL-457. These three shipped in August with no presentation row: the array
@@ -167,10 +167,21 @@ constexpr resource_presentation resource_table[resource_count] = {
     { "Small Arms",         "SmA", IM_COL32(150,  96,  70, 255) }, // gunmetal brown
     { "Armoured Vehicles",  "AFV", IM_COL32(112, 120,  88, 255) }, // olive drab
     { "Artillery Pieces",   "Art", IM_COL32(160,  82,  60, 255) }, // rust
-    { "Guided Weapons",     "GW",  IM_COL32(196, 104, 120, 255) }, // rose: electronics meets ordnance
+    { "Guided Weapons",     "GW",  IM_COL32(196, 104, 120, 255) }, // rose: computers meets ordnance
     { "Drones",             "Drn", IM_COL32(128, 140, 170, 255) }, // slate blue
     { "Airframes",          "Afr", IM_COL32(150, 160, 176, 255) }, // BL-1436: aluminium grey, a hull's skin
     { "Ship hulls",         "Shl", IM_COL32(112, 128, 144, 255) }, // BL-1527: naval grey
+    // BL-1891: the Digitisation age's era goods, beside Computers' circuit teal.
+    { "Batteries",          "Bat", IM_COL32(120, 200, 120, 255) }, // charge green
+    { "Solar Panels",       "Sol", IM_COL32( 70, 110, 190, 255) }, // cell blue
+    { "Intelligence",       "Int", IM_COL32(200, 140, 230, 255) }, // BL-1892: synapse violet, a grid good like power
+    { "Orbital Crystals",   "Cry", IM_COL32(150, 210, 230, 255) }, // BL-1893
+    { "Superconductors",    "Spc", IM_COL32(110, 170, 210, 255) }, // BL-1893
+    { "Helium-3",           "He3", IM_COL32(220, 200, 120, 255) }, // BL-1893
+    { "Nanomaterials",      "Nan", IM_COL32( 60,  60,  70, 255) }, // BL-1893
+    { "Quantum Processors", "Qpu", IM_COL32(120, 220, 200, 255) }, // BL-1893
+    { "Fusion Cells",       "Fus", IM_COL32(240, 150,  60, 255) }, // BL-1893
+    { "Antimatter",         "Atm", IM_COL32(250, 110, 230, 255) }, // BL-1894
 };
 
 // Reserved corporation identity colours. Slot 0 is the player's corporation; the

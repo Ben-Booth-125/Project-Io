@@ -577,7 +577,7 @@ int main()
                                + world_save_ships_section_bytes(w) + world_save_growth_carry_section_bytes(w) // the space merge: main's v81..v83
                                + world_save_ended_section_bytes(w) + world_save_missile_section_bytes(w)     // and v89, before the space sections
                                + world_save_station_section_bytes(w) + world_save_early_space_section_bytes(w) // BL-1583 (v81), BL-1612 (v82)
-                               + (world_save_space_node_section_bytes(w) + (world_save_space_unit_section_bytes(w) + (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w) + world_save_space_books_section_bytes(w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w) + (world_save_migration_carry_section_bytes(w) + (world_save_carve_pricing_section_bytes(w) + world_save_qualification_score_section_bytes(w) /* BL-1885 (v113) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))))); // BL-1581 (v83); BL-1637 (v96) last
+                               + (world_save_space_node_section_bytes(w) + (world_save_space_unit_section_bytes(w) + (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w) + world_save_space_books_section_bytes(w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w) + (world_save_migration_carry_section_bytes(w) + (world_save_carve_pricing_section_bytes(w) + world_save_qualification_score_section_bytes(w) /* BL-1885 (v117) */ /* BL-1841 (v112) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))))); // BL-1581 (v83); BL-1637 (v96) last
         // BL-1582: the launch-gate staging (a gridless tile, its pad, the shelf) predates
         // v53 tiles; the v50 rows read the world without it.
         const auto unstaged = [](world x) {
@@ -901,14 +901,24 @@ int main()
                     u32(o, 0);                                                   // layout kinds (none)
                     return o;
                 };
+                // BL-1891 (v113): a v105 stream is 56 wide, so it is spliced from the v112
+                // writer's stream, not today's; the same words sit as far from its end, less
+                // the carve pricing's two narrower columns when a body is set.
+                std::ostringstream o112(std::ios::binary);
+                write_world_snapshot_pre_era_goods(kw, o112);
+                const std::string b112 = o112.str();
+                const std::size_t carve_diff = b.size() - b112.size() - world_save_era_goods_bytes(kw);
+                const std::size_t words112 = b112.size() - (b.size() - words - carve_diff);
+                world w112;
+                const bool ok112 = from_bytes(b112, w112);
                 const auto legacy = [&](std::uint32_t version, std::uint8_t verb, std::uint32_t id, std::int32_t due) {
-                    std::string t = b.substr(0, words);
+                    std::string t = b112.substr(0, words112);
                     std::memcpy(&t[4], &version, 4); // magic, then the version
                     u32(t, 2);                       // next_space_order_id
                     u32(t, 1);                       // one order
                     t += order(verb, id, due);
                     // A v105/v106 stream ends before the v107 space books (BL-1802) and the v108 provinces (BL-1798).
-                    t += b.substr(words + 8, b.size() - (words + 8) - world_save_space_books_section_bytes(kw) - world_save_province_prospects_section_bytes(kw) - world_save_design_labels_section_bytes(kw) /* BL-1819 (v109) */ - (world_save_space_raises_section_bytes(kw) + (world_save_migration_carry_section_bytes(kw) + (world_save_carve_pricing_section_bytes(kw) + world_save_qualification_score_section_bytes(kw) /* BL-1885 (v113) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */);
+                    t += b112.substr(words112 + 8, b112.size() - (words112 + 8) + carve_diff - world_save_space_books_section_bytes(kw) - world_save_province_prospects_section_bytes(kw) - world_save_design_labels_section_bytes(kw) /* BL-1819 (v109) */ - (world_save_space_raises_section_bytes(kw) + (world_save_migration_carry_section_bytes(kw) + world_save_carve_pricing_section_bytes(kw) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */);
                     return t;
                 };
                 const std::uint8_t retask_verb = static_cast<std::uint8_t>(space_verb::retask_satellite);
@@ -916,7 +926,7 @@ int main()
                 const std::string t105 = legacy(k_world_save_version_pre_signal_retired, retask_verb, 1, 8);
                 const bool ok105 = from_bytes(t105, old105);
                 check(ok105 && old105.space_assets.at(lm.asset).role == space_satellite_role::survey
-                          && old105.state_hash(0) == kw.state_hash(0) && to_bytes(old105) == b,
+                          && ok112 && old105.state_hash(0) == w112.state_hash(0) && to_bytes(old105) == to_bytes(w112),
                       "A14", "a v105 stream's pending order is read and dropped: nothing applied, re-saved with zero words");
                 check(refused_bytes(legacy(k_world_save_version_pre_signal_retired, launch_verb, 1, 8)), "A14",
                       "a v105 pending order with a verb the retired rule never delayed refuses the stream whole");
@@ -938,7 +948,7 @@ int main()
             write_world_snapshot_pre_space_nodes(kw, o81);
             world old;
             const bool ok81 = from_bytes(o81.str(), old);
-            check(ok81 && o81.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, kw) /* the space merge: a v89 stream carries no space section */ == b.size()
+            check(ok81 && o81.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, kw) /* the space merge: a v89 stream carries no space section */ + world_save_era_goods_bytes(kw) /* BL-1891 (v113) */ == b.size()
                       && old.space_assets.at(lm.asset).node == LO(k.moon)
                       && old.space_assets.at(lm.asset).role == space_satellite_role::none,
                   "A14", "a v89 stream (no space section) reads: nodes derived (moon low orbit), roles none");
@@ -1101,7 +1111,7 @@ int main()
         const std::size_t lb  = world_save_launch_boost_section_bytes(x.w); // BL-1637 (v96), after it
         const std::size_t pn  = world_save_province_names_section_bytes(x.w); // BL-1708 (v98), after that
         const std::size_t us  = world_save_unit_stocks_section_bytes(x.w) + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */)
-                              + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(x.w) + (world_save_migration_carry_section_bytes(x.w) + (world_save_carve_pricing_section_bytes(x.w) + world_save_qualification_score_section_bytes(x.w) /* BL-1885 (v113) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */); // BL-1678 (v100), BL-1737 (v101), BL-1748/1749 (v102, v103), then the build queue (v105) last
+                              + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(x.w) + (world_save_migration_carry_section_bytes(x.w) + (world_save_carve_pricing_section_bytes(x.w) + world_save_qualification_score_section_bytes(x.w) /* BL-1885 (v117) */ /* BL-1841 (v112) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */); // BL-1678 (v100), BL-1737 (v101), BL-1748/1749 (v102, v103), then the build queue (v105) last
         std::ostringstream o89(std::ios::binary);
         write_world_snapshot_pre_transit_origin(x.w, o89);
         world old;
@@ -1175,7 +1185,7 @@ int main()
                 for (const auto& [bid, bb] : w95.buildings)
                     empty95 = empty95 && bb.boost == 0.0f;
             check(!padded.empty() && lb == 4 + 8 * padded.size() && ok95 && empty95
-                      && o95.str().size() + lb + pn + us == b.size() && w95.state_hash(0) == drained.state_hash(0)
+                      && o95.str().size() + lb + pn + us + world_save_era_goods_bytes(x.w) /* BL-1891 (v113) */ == b.size() && w95.state_hash(0) == drained.state_hash(0)
                       && drained.state_hash(0) != x.w.state_hash(0),
                   "A16a", fmt("v96: %zu pads hold boost (section %zu bytes, the tail); a v95 stream reads with every "
                               "pad empty, hashing as the drained world", padded.size(), lb));

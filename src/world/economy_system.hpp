@@ -990,7 +990,7 @@ struct building_upkeep_tick
 ///
 ///  2. THE GOODS DRAW. `building_upkeep_goods` resolves the per-type basket for
 ///     the registry's CAMPAIGN BAND — an ancient workshop runs on tools and
-///     planks, an industrial one on machinery and electronics — and each good is
+///     planks, an industrial one on machinery and computers — and each good is
 ///     drawn from the owner's pool ON THE BUILDING'S OWN BODY. The pool can be
 ///     empty, so the draw takes what is there and NEVER goes negative; a short
 ///     draw marks the building unmet.

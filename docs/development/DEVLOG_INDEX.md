@@ -3,13 +3,19 @@
 > **Generated file.** Produced by `node tools/session/devlog_index.js`.
 > Edit the log entries themselves, then re-run; hand edits here are overwritten.
 
-One line per session, newest first — 248 entries across 2 volume(s).
+One line per session, newest first — 254 entries across 2 volume(s).
 Read this to find the session you want, then open only that entry. The full prose of
 the live sessions is in [`DEVLOG.md`](DEVLOG.md); older volumes are under
 [`archive/`](archive/).
 
 | Date | Session | Items | Volume |
 |---|---|---|---|
+| 2026-12-13 | [The era goods: computers to antimatter, in five waves](DEVLOG.md) | BL-1890 BL-1891 BL-1892 BL-1893 BL-1894 | DEVLOG.md |
+| 2026-11-12 | [Four lanes merged: site finder, one building per product, the monthly tick, missile silos](DEVLOG.md) | BL-1640 BL-1641 BL-1642 BL-1643 | DEVLOG.md |
+| 2026-11-10 | [v0.3.0 marked reached; six stale items cancelled](DEVLOG.md) | BL-1414 BL-1477 BL-1491 BL-1492 BL-1493 BL-1494 | DEVLOG.md |
+| 2026-11-10 | [Cut v0.2.5 (version 0.2.5): diplomacy, equal starts, the opening and the war at sea](DEVLOG.md) | — | DEVLOG.md |
+| 2026-11-10 | [Sprint 64 closed: the war at sea; the merge's calls kept as built](DEVLOG.md) | BL-1535 BL-1618 | DEVLOG.md |
+| 2026-11-10 | [Sprint 63 closed: the opening, war's end, a save that keeps its economy](DEVLOG.md) | BL-1490 BL-1495 BL-1537 BL-1542 BL-1561 BL-1562 BL-1567 | DEVLOG.md |
 | 2026-11-08 | [BL-1532 (opening fleets): a major opens with the fleet of its kit](DEVLOG.md) | BL-1532 BL-1535 | DEVLOG.md |
 | 2026-11-07 | [BL-1534 (sea UI): ships on the map, and a card to order them](DEVLOG.md) | BL-1531 BL-1534 | DEVLOG.md |
 | 2026-11-06 | [BL-1531 (troop landings): armies cross the water](DEVLOG.md) | BL-1531 BL-1534 BL-1535 | DEVLOG.md |

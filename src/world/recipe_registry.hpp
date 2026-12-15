@@ -60,6 +60,14 @@ struct era_basket
 {
     era_band                          era           = era_band::any;
     std::array<float, resource_count> demand_basket = {};
+    /// BL-1891 (Ben, 2026-12-12; POPULATION.md § Computers join the rungs): a GATED
+    /// household row. `mechanic` names the technology key the centre's nation must hold
+    /// (empty: none), `min_scale` the least centre scale the row reaches (0: every
+    /// centre). A gated row is kept OUT of the registry's fold - it varies by centre - and
+    /// inject_population_demand adds it per centre. Only the population basket may gate.
+    std::string                       mechanic;
+    int                               min_scale     = 0;
+    bool gated() const { return !mechanic.empty() || min_scale > 0; }
 };
 
 /// Which bodies a recipe may run on, by their air (Ben, 2026-10-09). `any` for
@@ -355,7 +363,7 @@ inline float richness_rate_scalar(const building_economics& e, float richness)
 // WHY THE RATES LIVE HERE AND NOT IN `building_economics`. The credit half
 // (maintenance, base_wage) is per-type and nothing else; the goods half is per
 // type AND per era band, because an ancient workshop runs on tools and planks
-// while an industrial one runs on machinery and electronics. One table keyed by
+// while an industrial one runs on machinery and computers. One table keyed by
 // both, plus the one decay curve that governs every type, reads as one feature
 // rather than as a field scattered across nine building entries.
 
@@ -413,7 +421,7 @@ struct building_upkeep_params
 /// unset default every hand-built harness registry carries) draws the `any`
 /// basket alone, never the union of both arcs: a registry that was never told
 /// which era it is in must not be handed an ancient workshop's tools AND an
-/// industrial one's electronics.
+/// industrial one's computers.
 inline std::array<float, resource_count>
 building_upkeep_goods(const building_upkeep_params& p, building_type bt, era_band campaign)
 {
@@ -730,7 +738,7 @@ struct population_demand_params
 /// scripts/economy.lua under `economy.background_demand`. A world-scale pull
 /// (not per-centre, unlike population_demand_params above) representing the
 /// aggregate offstage economy's appetite for mid-chain processing goods —
-/// silicon, refined_copper, ree_alloy, machinery, alloys, electronics.
+/// silicon, refined_copper, ree_alloy, machinery, alloys, computers.
 /// Deliberately excludes spacecraft_components: BL-340's design keeps the
 /// militia's procurement contracts as that good's only buyer. Applied at tick
 /// time by inject_background_demand (market_clearing.cpp), called from
@@ -1344,6 +1352,11 @@ public:
         return m_population_basket;
     }
 
+    /// BL-1891: the GATED household rows the current band admits, in authored order -
+    /// kept out of population_demand_basket() above because each one reaches only the
+    /// centres its key and scale floor admit. inject_population_demand adds them per centre.
+    const std::vector<era_basket>& population_gated_baskets() const { return m_population_gated; }
+
     /// BL-340/BL-365 background-industrial-demand tunables (economy.background_demand in Lua).
     const background_demand_params& background_demand() const { return m_background_demand; }
 
@@ -1852,13 +1865,17 @@ private:
             dst = shared;
             for (const era_basket& b : rows)
             {
-                if (!era_permits(m_era, b.era))
+                if (!era_permits(m_era, b.era) || b.gated()) // BL-1891: gated rows add per centre
                     continue;
                 for (std::size_t r = 0; r < resource_count; ++r)
                     dst[r] += b.demand_basket[r];
             }
         };
         fold(m_population_demand.demand_basket, m_population_demand.baskets, m_population_basket);
+        m_population_gated.clear();
+        for (const era_basket& b : m_population_demand.baskets)
+            if (b.gated() && era_permits(m_era, b.era))
+                m_population_gated.push_back(b);
         fold(m_background_demand.demand_basket, m_background_demand.baskets, m_background_basket);
         fold(m_endemic_demand.demand_basket,    m_endemic_demand.baskets,    m_endemic_basket); // BL-647
     }
@@ -1883,7 +1900,9 @@ private:
         // everything else starts unreachable and must earn a depth.
         for (std::size_t r = 0; r < resource_count; ++r)
             m_depth[r] = 0;
-        for (const std::size_t i : m_allowed)
+        // BL-1892: a good only a research-opened method makes (solar panels, intelligence) is
+        // no raw either: it is settled by the second pass below, after the opening list.
+        for (const std::size_t i : m_play_allowed)
             for (std::size_t r = 0; r < resource_count; ++r)
                 if (m_recipes[i].outputs[r] > 0.0f)
                     m_depth[r] = unreachable;
@@ -1928,6 +1947,47 @@ private:
             }
             if (!changed)
                 break; // settled
+        }
+
+        // BL-1892: the second pass. Every good the opening list left unreached may now be
+        // reached through the play list (its research-opened methods too), min across routes
+        // as above. A good the opening list settled keeps its depth: research never shortens
+        // generation's chain, it only places the goods research alone makes.
+        {
+            std::array<bool, resource_count> open = {};
+            for (std::size_t r = 0; r < resource_count; ++r)
+                open[r] = m_depth[r] == unreachable;
+            for (std::size_t pass = 0; pass < resource_count; ++pass)
+            {
+                bool changed = false;
+                for (const std::size_t i : m_play_allowed) // authored order
+                {
+                    const recipe& rc = m_recipes[i];
+                    int deepest_input = 0;
+                    bool inputs_ready = true;
+                    for (std::size_t r = 0; r < resource_count && inputs_ready; ++r)
+                    {
+                        if (rc.inputs[r] <= 0.0f)
+                            continue;
+                        const int d = m_depth[r];
+                        if (d == unreachable)
+                            inputs_ready = false;
+                        else if (d > deepest_input)
+                            deepest_input = d;
+                    }
+                    if (!inputs_ready)
+                        continue;
+                    const int cand = deepest_input + 1;
+                    for (std::size_t r = 0; r < resource_count; ++r)
+                        if (open[r] && rc.outputs[r] > 0.0f && (m_depth[r] == unreachable || cand < m_depth[r]))
+                        {
+                            m_depth[r] = cand;
+                            changed    = true;
+                        }
+                }
+                if (!changed)
+                    break;
+            }
         }
 
         // Required depth per recipe, from the settled table. Walked over ALL
@@ -2015,6 +2075,7 @@ private:
     growth_params m_growth = {};
     migration_params m_migration = {};
     population_demand_params m_population_demand = {};
+    std::vector<era_basket>  m_population_gated; ///< BL-1891: see population_gated_baskets()
     background_demand_params m_background_demand = {};
     endemic_demand_params    m_endemic_demand    = {}; // BL-647
     /// BL-640: the era-resolved folds of the three above, rebuilt by

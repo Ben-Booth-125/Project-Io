@@ -87,7 +87,8 @@ struct fixture
 entity_id add_body(world& w, const char* name, body_type t, entity_id parent, float au)
 {
     const entity_id id = w.create_entity();
-    body_component bc;
+    body_component bc{}; // value-initialised: orbital_angle_rad and the grid have no default, and
+                         // stack garbage there made D1's twin fixtures differ by layout luck
     bc.name = name;
     bc.type = t;
     bc.parent = parent;

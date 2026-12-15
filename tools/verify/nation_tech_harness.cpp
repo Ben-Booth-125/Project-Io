@@ -874,6 +874,18 @@ void rows_r3()
 // ES — BL-1612 the Early Space tree is researchable (ERAS.md § Far-space technology)
 // ---------------------------------------------------------------------------
 
+/// The index of Early Space branch @p key in io::es::branches, or -1 (FAIL). Looked up by
+/// key, so a branch the store adds (BL-1892: Orbital Assembly) shifts no assertion.
+int es_branch(const char* key)
+{
+    for (int b = 0; b < io::es::branch_count; ++b)
+        if (std::string_view(io::es::branches[static_cast<std::size_t>(b)].key) == key)
+            return b;
+    std::printf("  FAIL  unknown Early Space branch %s (store changed?)\n", key);
+    ++g_failures;
+    return -1;
+}
+
 int es_node(const char* id)
 {
     const int n = io::es::find_node(id);
@@ -970,7 +982,7 @@ void rows_es()
         stage_ground(g, true, 5.0f);
         const bool gate = nation_meets_space_gate(g.w, g.nation, rp);
         const std::uint64_t h = g.w.state_hash(0);
-        const bool unkeyed = !early_space_branch_keyed(g.w, g.nation, 0)
+        const bool unkeyed = !early_space_branch_keyed(g.w, g.nation, es_branch("PR-IP"))
                           && enqueue_early_space_node(g.w, g.nation, root, rp) == enqueue_result::refused_locked
                           && g.w.state_hash(0) == h && !early_space_node_available(g.w, g.nation, root, rp);
         check(gate && unkeyed, "ES3 gate met, branch not keyed: refused, nothing mutated");
@@ -979,8 +991,9 @@ void rows_es()
         // Convoys (NE-IC); Space Force (ST-SF), keyed through Proven Readiness's
         // major, stays locked.
         g.w.nation_tech[g.nation].held.set(static_cast<std::size_t>(major));
-        check(early_space_branch_keyed(g.w, g.nation, 0) && early_space_branch_keyed(g.w, g.nation, 1)
-                  && !early_space_branch_keyed(g.w, g.nation, 2)
+        check(early_space_branch_keyed(g.w, g.nation, es_branch("PR-IP"))
+                  && early_space_branch_keyed(g.w, g.nation, es_branch("NE-IC"))
+                  && !early_space_branch_keyed(g.w, g.nation, es_branch("ST-SF"))
                   && enqueue_early_space_node(g.w, g.nation, es_node("ES-ST-SF-T1"), rp) == enqueue_result::refused_locked,
               "ES3b the stand-in keys a branch by its own quest's major only (Rocketry is NE-IC's); ST-SF stays locked");
     }
@@ -1078,7 +1091,7 @@ void rows_es()
         std::stringstream in81(s81, std::ios::in | std::ios::binary);
         const bool ok81 = read_world_snapshot(old, in81);
         check(world_save_version >= k_world_save_version_space_nodes
-                  && s81.size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, f.w) /* the space merge: a v89 stream carries no space section */ == bytes.size()
+                  && s81.size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, f.w) /* the space merge: a v89 stream carries no space section */ + world_save_era_goods_bytes(f.w) /* BL-1891 (v113) */ == bytes.size()
                   && ok81 && old.nation_tech.at(f.nation).es_empty(),
               "ES8b the pre-Early-Space writer (v89 since the space merge) is today less every space section, and reads as no Early Space progress");
 
@@ -1498,9 +1511,39 @@ void rows_t2(const recipe_registry& reg)
             if (rc.research_opened)
                 flagged.push_back(rc.name);
         }
+        // As SETS (BL-1891): the tree names its unlocks in node order and recipes.lua in
+        // authored order, and the claim is which recipes, not in what order.
+        std::vector<std::string> named = research_opened_recipes();
+        std::sort(named.begin(), named.end());
+        std::sort(flagged.begin(), flagged.end());
         check(!on_generation_list && play_n == generation_n + static_cast<int>(flagged.size())
-                  && flagged == research_opened_recipes(),
+                  && flagged == named,
               "T2y the play list is generation's plus exactly the recipes the tree opens");
+    }
+
+    // (e3) GK - the goods a list names (Ben, 2026-12-13: hide goods not yet unlocked).
+    {
+        fixture f = make_fixture();
+        const auto idx = [](resource_type r) { return static_cast<std::size_t>(r); };
+        const std::bitset<resource_count> all = goods_known_to(f.w, reg, null_entity);
+        check(!all.test(idx(resource_type::construction_capacity)) && all.count() == resource_count - 1,
+              "GK1 a spectator knows every good but the retired construction-capacity slot");
+        const std::bitset<resource_count> start = goods_known_to(f.w, reg, f.corp);
+        check(start.test(idx(resource_type::iron_ore)) && start.test(idx(resource_type::batteries))
+                  && !start.test(idx(resource_type::intelligence)) && !start.test(idx(resource_type::solar_panels))
+                  && !start.test(idx(resource_type::antimatter))
+                  && !start.test(idx(resource_type::construction_capacity)),
+              "GK2 at the start a nation knows ground goods and lead-acid batteries, not intelligence, solar panels or antimatter");
+        f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-PR-EN-W")));
+        check(goods_known_to(f.w, reg, f.corp).test(idx(resource_type::solar_panels))
+                  && !goods_known_to(f.w, reg, f.corp2).test(idx(resource_type::solar_panels)),
+              "GK3 Wind Power makes solar panels known to its holder, and to no other");
+        const entity_id mid = f.w.create_entity();
+        market_component mk{};
+        mk.inventory[idx(resource_type::intelligence)] = 5.0f;
+        f.w.markets[mid] = mk;
+        check(goods_known_to(f.w, reg, f.corp2).test(idx(resource_type::intelligence)),
+              "GK4 a good some market holds is known to a nation that cannot make it");
     }
 
     // (f) Rocketry gates launch: the space_dispatch mechanic.
@@ -1557,7 +1600,7 @@ void rows_t2(const recipe_registry& reg)
         check(!nation_has_mechanic(f.w, f.nation, "no_such_mechanic"),
               "SK3 nation_has_mechanic: a key no node carries is closed (unlike nation_mechanic)");
         // Each Early Space branch is keyed by the Digitisation quest naming it.
-        bool keyed = io::es::branch_count == 3;
+        bool keyed = io::es::branch_count == 5; // BL-1892 adds Orbital Assembly, BL-1893 Asteroid Prospecting
         for (int b = 0; b < io::es::branch_count; ++b)
         {
             const int q = early_space_branch_key_node(b);
