@@ -496,7 +496,7 @@ height, the table scrolls within its own column, under its fixed column heads an
 rows; the production column, the province card and the action rail stand still.
 
 **A Rocket Works carries one row more: Rocket top-up**, what its nation pays to cover the works' loss
-(`../economy/TRADE.md` § The rocket is a good). It stands last, at nothing in a month that pays, its
+while one of its running Launchpads has room for a rocket (`../economy/TRADE.md` § The rocket is a good). It stands last, at nothing in a month that pays, its
 hover saying it stops at break-even; Net counts it, and Net's hover names it.
 
 There is no Route column (Ben, 2026-12-08): the route to the market centre rides on the Haul

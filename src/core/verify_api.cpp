@@ -5840,6 +5840,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         // by a third route.
         else if (name == "market_trades")        target = "##trades_scroll";
         else if (name == "market_rockets")       target = "##rockets_scroll"; // BL-1925
+        else if (name == "building_money")       target = "##building_money";  // BL-1925: a building card's money table
         else if (name == "convoys")              target = "Convoys";
         // BL-904: the pre-game wizard's left column has NO named ledger window
         // to aim at -- it is a plain `BeginChild("##wiz_left", ...)` -- so a

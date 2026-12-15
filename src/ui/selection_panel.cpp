@@ -772,6 +772,8 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     // The scroll region is a child window: no second coat of the card's own ground.
     ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
     const bool table_open = ImGui::BeginTable("##building_money", 4, tf, {0.0f, table_h});
+    if (table_open)
+        foldout_scroll_child("##building_money");
     ImGui::PopStyleColor();
     if (!table_open)
         return;
@@ -960,7 +962,8 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         if (label_row("Rocket top-up", cost(shown.topup), plain))
         {
             ImGui::BeginTooltip();
-            ImGui::TextUnformatted("Your nation covers this works' loss. It stops at break-even.");
+            ImGui::TextUnformatted("While a running Launchpad of yours has room for a rocket,\n"
+                                   "your nation covers this works' loss. It stops at break-even.");
             last_line(p.topup);
             ImGui::EndTooltip();
         }

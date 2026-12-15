@@ -1150,8 +1150,7 @@ each rung draws; this section holds the mechanism both share.
   when very close"*; BL-1825 (ship 3D models)). Past a rung's close zoom a fleet mark gives way to
   its ships' models: the first three of its group, ascending id, in a small formation (the lead at
   the head, two behind), the count as the mark's badge. Each hull has its own low-poly model -
-  a **Hauler** a spine of owner-coloured containers behind a cab, a **Lander** a squat octagonal
-  body on four splayed feet, a **Tug** a stubby body on a big drive with a claw forward, a
+  a **Tug** a stubby body on a big drive with a claw forward, a
   **Frigate** a slim dart with owner-coloured fins and one turret, a **Cruiser** a broad hull with
   a prow, a superstructure and two turrets - each drive's nozzle lit. They are seen from the rung
   camera's elevation (90° less its tilt), a travelling group heading along its run, one at a node

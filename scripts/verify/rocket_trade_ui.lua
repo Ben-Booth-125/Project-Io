@@ -215,8 +215,14 @@ verify.goto_surface("home")
 verify.frames(2)
 for _, b in ipairs(verify.buildings()) do
     if b.player and b.type == "Launchpad" then
+        -- The settle's 36 months come first: no top-up is paid until the campaign opens.
+        verify.econ_step(36)
         local id = verify.stage_building(b.x, b.y + 1, "processing", "Rocket Works")
         verify.expect(id ~= 0, "a Rocket Works stands")
+        -- A glut on the shelf it sells to, so its month is a loss; the far pad runs again with
+        -- no rocket on its own shelf, so a pad still has room and the nation covers the loss.
+        verify.rocket_far_staffed(true)
+        verify.stock_market(verify.market_at(b.x, b.y + 1), "rockets", 5000)
         verify.econ_step(2)
         verify.center_tile(b.x, b.y + 1, 14)
         verify.select_building(b.x, b.y + 1)
@@ -235,11 +241,18 @@ for _, b in ipairs(verify.buildings()) do
 end
 local c = verify.tile_card()
 print("works: " .. c.title .. " | net " .. c.net .. " | top-up " .. c.topup)
-verify.expect(c.topup ~= "", "the works' card carries its Rocket top-up row")
+verify.expect(c.topup ~= "" and c.topup ~= "Cr 0.00", "a works that loses is topped up, and its card says by how much")
+verify.expect(c.net:sub(1, 2) == "+0" or c.net:sub(1, 1) ~= "-", "the top-up stops the loss at break-even")
 verify.capture("rocket_works_card")
-verify.show_panel("balance", true)
+verify.scroll_panel("building_money", 1)
 verify.frames(3)
+verify.capture("rocket_works_card_foot")
+verify.show_panel("balance", true)
+verify.scroll_panel("balance", 1)
+verify.frames(3)
+verify.expect_scrolled("the Budget, down to its Assets")
 verify.capture("rocket_budget")
+verify.scroll_panel("", 0)
 verify.show_panel("balance", false)
 
 -- The Space ledger's Launch view reads the pad's rockets beside its boost.
