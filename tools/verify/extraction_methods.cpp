@@ -501,6 +501,7 @@ void census(const recipe_registry& reg, world& w, int years, int step_years)
     for (int k = 1; k <= years * k_econ_ticks_per_year; ++k)
     {
         const bool audit = k % k_econ_ticks_per_year == 6;
+        proc_trace_armed() = true;
         std::map<entity_id, building_profit> said;
         std::map<entity_id, std::pair<double, int>> then; // the price it was said at, and the staffing dial
         if (audit)
@@ -628,6 +629,32 @@ void census(const recipe_registry& reg, world& w, int years, int step_years)
             }
             std::printf("\n");
         }
+        // Which gate refused a works, over every nation's build walk since the last reading.
+        for (const std::size_t g : {EN, AU})
+        {
+            nation_build_tally::proc_trace s;
+            for (const auto& [n, tl] : nation_build_tally_log())
+                if (const auto p = tl.by_product.find(static_cast<int>(g)); p != tl.by_product.end())
+                {
+                    const auto& q = p->second;
+                    s.visit += q.visit; s.locked += q.locked; s.air += q.air; s.stacked += q.stacked; s.supply += q.supply;
+                    s.ceiling += q.ceiling; s.arrive += q.arrive; s.nodata += q.nodata; s.veto += q.veto; s.best += q.best;
+                    s.placement += q.placement; s.net += q.net; s.materials += q.materials; s.cand += q.cand;
+                    for (const auto& [r, c] : q.shorts) s.shorts[r] += c;
+                }
+            std::printf("         %s walk: visits %d, locked %d, stacked %d, input supply %d, ceiling %d, not arriving %d, no data %d, glut veto %d, "
+                        "lost to a sibling %d, placement %d, net %d, materials %d, candidates %d; short of",
+                        resource_names::name_of(static_cast<resource_type>(g)).c_str(), s.visit, s.locked, s.stacked, s.supply, s.ceiling,
+                        s.arrive, s.nodata, s.veto, s.best, s.placement, s.net, s.materials, s.cand);
+            for (const auto& [r, c] : s.shorts) std::printf(" %s %d", resource_names::name_of(static_cast<resource_type>(r)).c_str(), c);
+            std::printf("; bids");
+            std::vector<double> bids;
+            for (const auto& [id, m] : w.markets) if ((void)id, m.demand[g] > 0) bids.push_back(m.demand[g]);
+            std::sort(bids.rbegin(), bids.rend());
+            for (const double b : bids) std::printf(" %.3f", b);
+            std::printf("\n");
+        }
+        nation_build_tally_log().clear();
         yr_en = yr_au = yr_drawn = full_want = 0;
         (void)gain; (void)months_h; (void)months_m; (void)nh; (void)nm;
         std::fflush(stdout);

@@ -19,6 +19,7 @@ sessions can be scoped and paced with less waste.
 - Over 20 years on two seeds 17 to 129 sites mechanise, in 4 to 10 nations. Nobody builds an Engine Works; every engine is imported.
 - Cold review found eight defects. Two mattered most: the build door took a method on any building, and rivals stepped without pricing the haul. A recheck then showed the shared-shelf test never ran the fix; it was rebuilt and proven by switching the fix off.
 - A harness that reads scripts/*.lua afresh for each world reported two unequal runs because the recipes were edited under it. Do not edit scripts while one runs.
+- A smaller Engine Works batch was tried at three sizes and not shipped: a quarter and a tenth still drew no builder, a twentieth halved the mines that mechanise. The glut forecast sets seven months of output against one month of demand.
 - Calls NR-1416 to NR-1420. Open: Ben's live click on the card, and the merge.
 
 ---

@@ -1132,16 +1132,15 @@ Ben ruled an early extraction technology. Offshore Drilling (DG-PR-EX-A) is the 
 ### NR-1417 — Nobody builds an Engine Works
 *decision taken on your behalf · raised 2026-12-15 · from BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
 
-Over 20 years on seeds 0 and 28 no nation built one. The mechanised mines of seed 0 want 3.8 engines a month and those of seed 28 want 0.6, split over nine markets and two. One works makes 2.7 a month, so it would flood any single market; the rival glut forecast is the likely refusal, not traced. Every engine is imported. The posted price shows a works netting about 980 a month at nine markets; that price is the cap a tiny bid pushes to, and the first works would break it.
+Over 20 years on seeds 0 and 28 no nation built one; every engine is imported. Traced (extraction_methods --census prints the walk): two gates refuse it. The glut forecast compares the works' output over its six-month build and one month more with ONE month of demand, and the largest market bids 0.5 to 1.2 engines a month. About half the remaining sites cannot spare the steel or copper. The smaller batch was told to go ahead (2026-12-15), tested, and NOT shipped, because it misses its aim. Seed 0, year 20: a quarter batch, 0 works; a tenth, 0 works; a twentieth (engines at 59.3, not 35.5), 21 works making 0.4 a month, but mechanised sites fall from 129 to 65 and run half fed. Seed 28, a tenth: 0 works and 6 mechanised sites, from 17.
 
 **Why it matters.** The chain's first link is bought abroad, so mines become customers of imports and not of industry. The stated purpose is half met.
 
-- A) Leave it; a player with several mechanised markets can still supply them
-- B) A smaller Engine Works batch, so one works suits one market
-- C) More engines per unit of ore, at a lower engine price
-- D) Let a works count the bids of markets its trade can reach (a wider AI read: a new grant)
+- A) Leave it: engines stay an import until markets grow, or the player builds the works
+- B) A building may carry its own build time; a small works that stands in two months is forecast over three months, not seven (new data key, untested)
+- C) The glut forecast compares a month of output with a month of demand, for every building (moves every world; an AI-reading change, untested)
 
-> **Recommendation:** B: it changes one recipe and the price rule re-anchors it.
+> **Recommendation:** A for this merge, then test C on its own: the seven-to-one comparison shuts out every good with a thin market, not only engines. The earlier advice to shrink the batch was wrong.
 
 ### NR-1418 — Cars have almost no buyers
 *decision taken on your behalf · raised 2026-12-15 · from BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
@@ -1159,14 +1158,14 @@ Only centres of scale 4 and up want cars: 2 to 8 of them in 20 years on seed 0, 
 ### NR-1419 — A method's input imports from an empty shelf
 *decision taken on your behalf · raised 2026-12-15 · from BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
 
-Method inputs follow the import rule a works' inputs follow. Without it no mine could step before the first engine and no works would start before the first bid: 41 nations held the technology for years and none mechanised. A shelf that opened the month with some, but too little, still scales the mine back; a works tops up by import there.
+Method inputs follow the import rule a works' inputs follow. Without it no mine could step before the first engine and no works would start before the first bid: 41 nations held the technology for years and none mechanised. A shelf that opened the month with some, but too little, still scales the mine back; a works tops up by import there. Evidence since: in the test where 21 small Engine Works stood, the 65 mechanised mines ran at half fill, because a little local supply on the shelf shuts the import off.
 
 **Why it matters.** It is what lets the first mine step, and it is why engines can stay imported.
 
 - A) Keep
 - B) Let a short shelf top up by import too, as a works does
 
-> **Recommendation:** A.
+> **Recommendation:** A while every engine is imported; B in the same change that first gets an Engine Works built, or local supply starves the mines it feeds.
 
 ### NR-1420 — How much engine and fuel a mine burns
 *decision taken on your behalf · raised 2026-12-15 · from BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
