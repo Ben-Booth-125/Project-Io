@@ -67,6 +67,8 @@ const char* alert_why(alert_kind k)
     case alert_kind::units_low_supply:
         return "These units hold less food, or fuel, than their refill can keep up with, so the stock\n"
                "is draining: a unit whose food runs out starves. Opens Military.";
+    case alert_kind::rocket_lost:
+        return "Destroyed on its way by a hostile armed unit.\nOpens Convoys, which says where.";
     }
     return "";
 }
@@ -105,6 +107,9 @@ void open_answer(alert_kind k, ui_state& ui)
     case alert_kind::units_low_supply:
         ui.show_military_ledger = true;
         break;
+    case alert_kind::rocket_lost:
+        ui.show_convoys_ledger = true;
+        break;
     }
 }
 
@@ -119,7 +124,8 @@ std::string counted(int n, const char* one, const char* many)
 
 std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
                                      const std::vector<float>& balance_history,
-                                     const economy_report& report)
+                                     const economy_report& report,
+                                     int rockets_lost, int landers_lost)
 {
     std::vector<alert_drawn> out;
     const entity_id nation = viewing_nation(w);
@@ -132,6 +138,13 @@ std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
         a.text = std::move(text);
         out.push_back(std::move(a));
     };
+
+    if (rockets_lost > 0)
+        add(alert_kind::rocket_lost, rockets_lost == 1 ? std::string("Rocket lost")
+                                                       : std::to_string(rockets_lost) + " rockets lost");
+    if (landers_lost > 0)
+        add(alert_kind::rocket_lost, landers_lost == 1 ? std::string("Lander lost")
+                                                       : std::to_string(landers_lost) + " Landers lost");
 
     if (research_queue_idle(w, nation))
         add(alert_kind::research_not_set, "Research not set");
@@ -226,7 +239,11 @@ void draw_alert_strip(const world& w, const recipe_registry& reg,
     const int frame = ImGui::GetFrameCount();
     if (cached_day != w.current_day_tick || frame - cached_frame >= 15 || frame < cached_frame)
     {
-        cached       = read_alerts(w, reg, balance_history, report);
+        int rockets = 0, landers = 0;
+        for (const ui_state::rocket_loss_note& n : ui.rocket.losses)
+            if (n.unread)
+                ++(n.lander ? landers : rockets);
+        cached       = read_alerts(w, reg, balance_history, report, rockets, landers);
         cached_day   = w.current_day_tick;
         cached_frame = frame;
     }
@@ -289,7 +306,7 @@ void draw_alert_strip(const world& w, const recipe_registry& reg,
         }
         else
             row_w = bw;
-        ImGui::PushID(static_cast<int>(a.kind));
+        ImGui::PushID(static_cast<int>(i)); // two alerts may share a kind
         if (ImGui::Button(a.text.c_str()))
             open_answer(a.kind, ui);
         ImGui::PopID();

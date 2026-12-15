@@ -104,6 +104,8 @@ void draw_lane(ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 c, float thick)
                           { m.x - ux * s + uy * s, m.y - uy * s - ux * s }, c);
 }
 
+std::vector<space_rocket_mark> g_rocket_marks; ///< BL-1925: last drawn.
+
 int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
                 const std::vector<space_lens_body>& bodies, const std::vector<circum_node_mark>& nodes,
                 ImVec2 origin, ImVec2 size)
@@ -157,6 +159,7 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
             placed = circum_node_endpoint(nodes, f.node, {0.0f, 0.0f}, &at);
         if (!placed)
             continue;
+        g_rocket_marks.push_back({ id, at });
         dl->AddCircleFilled(at, 9.0f, k_supply_soft);
         dl->AddCircleFilled(at, 4.0f, k_supply);
         dl->AddCircle(at, 4.5f, IM_COL32(10, 12, 22, 255), 0, 1.0f);
@@ -368,6 +371,7 @@ int draw_space_lens(ImDrawList* dl, const world& w, const ui_state& state, canva
                     ImVec2 origin, ImVec2 size)
 {
     g_caption.clear();
+    g_rocket_marks.clear();
     if (!space_lens_on_rung(state.overlay, rung))
         return 0;
     switch (state.overlay)
@@ -381,6 +385,31 @@ int draw_space_lens(ImDrawList* dl, const world& w, const ui_state& state, canva
 const std::string& space_lens_caption()
 {
     return g_caption;
+}
+
+const std::vector<space_rocket_mark>& space_rocket_marks() { return g_rocket_marks; }
+
+uint32_t hit_space_rocket(ImVec2 mouse, int* others)
+{
+    constexpr float k_reach = 10.0f; // the mark's own soft disc
+    uint32_t best = 0;
+    float    near_d = k_reach * k_reach;
+    int      n = 0;
+    for (const space_rocket_mark& m : g_rocket_marks)
+    {
+        const float dx = m.at.x - mouse.x, dy = m.at.y - mouse.y, d = dx * dx + dy * dy;
+        if (d > k_reach * k_reach)
+            continue;
+        ++n;
+        if (best == 0 || d < near_d)
+        {
+            best   = m.id;
+            near_d = d;
+        }
+    }
+    if (others != nullptr)
+        *others = n > 0 ? n - 1 : 0;
+    return best;
 }
 
 } // namespace ui

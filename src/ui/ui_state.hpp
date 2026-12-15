@@ -1864,6 +1864,64 @@ struct ui_state
     military_ledger_state military;
     diplomacy_ledger_state diplomacy; ///< The Diplomacy ledger (rail slot 8; ledgers/diplomacy.md).
     space_ledger_state     space;     ///< The Space ledger (rail slot 9; ledgers/space.md).
+
+    // ── Rockets (BL-1925; ui/rocket_panel.hpp). VIEW state, never serialised. ──
+    /// A control as drawn: where it landed, whether it is live, why it is not.
+    struct rocket_press
+    {
+        std::string label;
+        float       x = -1.0f, y = -1.0f;
+        bool        enabled = true;
+        bool        active  = false;
+        std::string reason;
+    };
+    struct rocket_order_drawn
+    {
+        uint32_t     id = 0;
+        std::string  good;
+        float        qty = 0.0f;
+        rocket_press edit, clear;
+    };
+    /// One ordered pad pair as the Rockets tab drew it; the detail fields are "" while folded.
+    struct rocket_pair_drawn
+    {
+        entity_id    from = null_entity, to = null_entity;
+        std::string  head, verdict, trip, weight, boost, profit, reason;
+        bool         flies = false, open = false;
+        std::vector<std::string>        load;
+        std::vector<rocket_order_drawn> orders;
+        rocket_press fold, full, form_good, form_qty, add;
+    };
+    /// One of the player's rockets or Landers destroyed on its way, kept a while.
+    struct rocket_loss_note
+    {
+        std::string line;
+        int         day    = 0;
+        bool        lander = false;
+        bool        unread = true; ///< Until the Convoys ledger has shown it; the alert reads it.
+    };
+    struct rocket_ui_state
+    {
+        std::vector<rocket_loss_note> losses;
+        int   form_good = -1;    ///< The order form's good (a resource_type).
+        float form_qty  = 10.0f; ///< And its units a month.
+        struct
+        {
+            entity_id    pad = null_entity; ///< null: no Launchpad card of the player's drew.
+            std::string  rockets, boost;
+            rocket_press door, method;
+            rocket_press arrivals[2];       ///< Round trip only, One way trip.
+            std::vector<rocket_press> methods; ///< The open picker's rows.
+        } pad;
+        struct
+        {
+            bool         drawn = false;
+            rocket_press tab;
+            std::string  empty, message;
+            std::vector<rocket_pair_drawn> pairs;
+        } trade;
+        std::string hover; ///< The flight card's text while one is open, "" otherwise.
+    } rocket;
     unit_designer_state   designer; ///< The full-canvas unit designer (military.md § The designer).
     wing_ui_state         wing;         ///< BL-1450: the wing card and the canvas right-click assignment.
     ship_ui_state         ship;         ///< BL-1534: the ship card and the canvas right-click order.
@@ -1877,6 +1935,7 @@ struct ui_state
         std::string what, from, to, overlay;
         float       share     = 0.0f;
         int         days_left = 0;
+        std::string cargo, wait, lands; ///< BL-1925: a rocket's cargo, why it waits, the day it lands.
     };
     std::vector<convoy_journey_drawn> convoy_journeys;
 
@@ -2479,6 +2538,7 @@ struct ui_state
         int         population = 0;         ///< The province card's header figure, thousands.
         float       province_scroll_max = 0.0f; ///< The province card's OWN window scroll range (must be 0).
         std::string status;                 ///< The expanded card's status line, "" when none.
+        std::string topup;                  ///< BL-1925: a Rocket Works' top-up as drawn, "" when no row drew.
         std::string haul;                   ///< BL-1843: the expanded card's haul-bill line and route, "" when none.
         bool        recipe_drawn    = false; ///< The recipe rows drew (the player's own, with a recipe or a target).
         bool        recipe_reported = false; ///< They read a quarter's report.

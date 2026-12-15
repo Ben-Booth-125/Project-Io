@@ -5,6 +5,7 @@
 #include "highlight.hpp"
 #include "icons.hpp"
 #include "presentation.hpp"
+#include "rocket_panel.hpp" // BL-1925: the flight card
 #include "space_lenses.hpp" // BL-1796: the space rungs' lens answers
 #include "space_camera.hpp" // BL-1809: the one camera
 #include "space_globe.hpp"  // BL-1809: bodies drawn rendered
@@ -459,8 +460,16 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
     if (hovered_fleet_id != null_entity)
         draw_circum_fleet_card(w, hovered_fleet_id, mouse); // BL-1609
 
+    // BL-1925: a rocket's mark under the Supply lens answers next, over its body.
+    int            rockets_under  = 0;
+    const uint32_t hovered_rocket = apply_view && hovered_fleet_id == null_entity
+                                        ? hit_space_rocket(mouse, &rockets_under) : 0u;
+    if (apply_view)
+        state.rocket.hover = hovered_rocket != 0
+            ? draw_rocket_flight_card(w, hovered_rocket, rockets_under, mouse) : std::string();
+
     // Hover tooltip for the resolved body.
-    if (hovered_body != null_entity)
+    if (hovered_body != null_entity && hovered_rocket == 0)
     {
         const body_component& body = w.bodies.at(hovered_body);
 

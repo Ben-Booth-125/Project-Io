@@ -1,4 +1,6 @@
 #include "market_ledger.hpp"
+#include "detail_level.hpp"
+#include "rocket_panel.hpp" // BL-1925: the Rockets tab
 #include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px
 
@@ -2469,6 +2471,12 @@ entity_id                                  trades_market()      { return g_trade
 void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
                         const market_plot_history& history, bool& open)
 {
+    // BL-1925: the Rockets tab publishes only what this frame draws, and its canvas
+    // takeover does not outlive the tab.
+    s.rocket.trade = {};
+    if ((!open || s.market_ledger_view != 2) && s.expanded.surface == detail_surface::rocket_trip)
+        ui::fold(s);
+
     // Every path that does not draw the Trades tab drops its records, so a
     // closed, collapsed or empty ledger never reads as this frame's Trades tab.
     if (!open)
@@ -2670,9 +2678,18 @@ void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
     ui::nav_button("Goods",  0, s.market_ledger_view, &open);
     ImGui::SameLine();
     ui::nav_button("Trades", 1, s.market_ledger_view, &open);
-    // The old strip had a third button; `market_ledger_view` can still hold 2
-    // from a save or a verify hook, so clamp rather than drawing nothing.
-    if (s.market_ledger_view > 1)
+    // BL-1925 (market.md § Rockets): trade between the player's own Launchpads. It reads
+    // the whole nation, not the market picked above.
+    ImGui::SameLine();
+    ui::nav_button("Rockets", 2, s.market_ledger_view, &open);
+    {
+        const ImVec2 mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
+        s.rocket.trade.tab.label  = "Rockets";
+        s.rocket.trade.tab.x      = (mn.x + mx.x) * 0.5f;
+        s.rocket.trade.tab.y      = (mn.y + mx.y) * 0.5f;
+        s.rocket.trade.tab.active = s.market_ledger_view == 2;
+    }
+    if (s.market_ledger_view < 0 || s.market_ledger_view > 2) // from a verify hook
         s.market_ledger_view = 0;
     ImGui::Separator();
     ImGui::Spacing();
@@ -2695,6 +2712,13 @@ void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
     }
     // The Trades tab was not on screen; its records must not read as this frame's.
     clear_trade_records();
+
+    if (s.market_ledger_view == 2)
+    {
+        draw_rocket_trade_tab(w, reg, s);
+        ui::foldout_end();
+        return;
+    }
 
     draw_goods_tab(w, s, selected_body, selected_market, mc, history, legacy_extra_h);
 

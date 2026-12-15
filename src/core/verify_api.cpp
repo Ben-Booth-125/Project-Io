@@ -40,6 +40,9 @@
 #include "ui/construction_sites.hpp" // the site finder (Ben, 2026-10-25): construction_sites.lua
 #include "ui/selection_panel.hpp"
 #include "ui/space_lenses.hpp"   // BL-1808: verify.space_lens caption
+#include "ui/rocket_panel.hpp"   // BL-1925: the rocket surfaces' reads
+#include "world/rocket_flights.hpp"
+#include "world/space_command.hpp"
 #include "ui/prospect_view.hpp"  // BL-1610: verify.prospect_mask, the two-step survey mask as drawn
 #include "world/offworld_base.hpp"   // BL-1610: the base fixture's dials
 #include "world/space_tech_keys.hpp" // BL-1610: space_keys::base_founding
@@ -1931,10 +1934,12 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             // A day passes, as the live loop's day tick does (BL-1453 cold review).
             ++m_world.current_day_tick;
             std::vector<battle_dispatch> day_dispatches; // BL-1750: as the day loop hands them on
+            std::vector<rocket_loss>     day_losses;
             advanced += advance_quarter_to(m_world, m_registry, m_world.construction_quarter_day + 1,
                                            military_quarter_day_base(static_cast<int>(m_econ_steps)),
-                                           &day_dispatches);
+                                           &day_dispatches, &day_losses);
             ui::battle_viewer_note_dispatches(m_ui, day_dispatches);
+            ui::note_rocket_losses(m_world, day_losses, m_ui); // BL-1925
             SDL_PumpEvents(); // heartbeat, as econ_step's
         }
         // The clock walks with the days (BL-1791): the save's envelope and the time
@@ -3391,6 +3396,179 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         std::snprintf(buf.data(), buf.size(), "%s", name.c_str());
         m_ui.space_designer.name_drafted[static_cast<std::size_t>(h)] = true;
         return true;
+    });
+
+    // BL-1925 (rocket trade UI). READS of what the rocket surfaces drew this frame - the
+    // words, and where each control landed, so a check presses the real one. No tile
+    // position, no figure the screen does not show. Verify-only, behind --verify.
+    const auto rocket_press = [](sol::state& st, const ui_state::rocket_press& p) {
+        sol::table t = st.create_table();
+        t["label"] = p.label; t["x"] = p.x; t["y"] = p.y;
+        t["enabled"] = p.enabled; t["active"] = p.active; t["reason"] = p.reason;
+        return t;
+    };
+    // The Launchpad's section of the building card.
+    v.set_function("rocket_pad", [this, rocket_press]() {
+        sol::state& st  = m_lua.state();
+        sol::table  out = st.create_table();
+        const auto& p   = m_ui.rocket.pad;
+        out["drawn"]      = p.pad != null_entity;
+        out["rockets"]    = p.rockets;
+        out["boost"]      = p.boost;
+        out["door"]       = rocket_press(st, p.door);
+        out["round_trip"] = rocket_press(st, p.arrivals[0]);
+        out["one_way"]    = rocket_press(st, p.arrivals[1]);
+        out["method"]     = rocket_press(st, p.method);
+        sol::table ms = st.create_table();
+        int n = 0;
+        for (const auto& m : p.methods)
+            ms[++n] = rocket_press(st, m);
+        out["methods"] = ms;
+        return out;
+    });
+    // The Market ledger's Rockets tab.
+    v.set_function("rocket_trade", [this, rocket_press]() {
+        sol::state& st  = m_lua.state();
+        sol::table  out = st.create_table();
+        const auto& t   = m_ui.rocket.trade;
+        out["drawn"]   = t.drawn;
+        out["tab"]     = rocket_press(st, t.tab);
+        out["empty"]   = t.empty;
+        out["message"] = t.message;
+        sol::table ps = st.create_table();
+        int n = 0;
+        for (const auto& p : t.pairs)
+        {
+            sol::table r = st.create_table();
+            r["head"] = p.head; r["verdict"] = p.verdict; r["flies"] = p.flies; r["open"] = p.open;
+            r["trip"] = p.trip; r["weight"] = p.weight; r["boost"] = p.boost;
+            r["profit"] = p.profit; r["reason"] = p.reason;
+            r["fold"] = rocket_press(st, p.fold); r["full"] = rocket_press(st, p.full);
+            r["form_good"] = rocket_press(st, p.form_good); r["form_qty"] = rocket_press(st, p.form_qty);
+            r["add"] = rocket_press(st, p.add);
+            sol::table load = st.create_table();
+            int k = 0;
+            for (const std::string& g : p.load)
+                load[++k] = g;
+            r["load"] = load;
+            sol::table os = st.create_table();
+            k = 0;
+            for (const auto& o : p.orders)
+            {
+                sol::table row = st.create_table();
+                row["good"] = o.good; row["qty"] = o.qty;
+                row["edit"] = rocket_press(st, o.edit); row["clear"] = rocket_press(st, o.clear);
+                os[++k] = row;
+            }
+            r["orders"] = os;
+            ps[++n] = r;
+        }
+        out["pairs"] = ps;
+        return out;
+    });
+    // The rocket marks the Supply lens drew on the space rung, and the open card's text.
+    v.set_function("rocket_marks", [this]() {
+        sol::state& st  = m_lua.state();
+        sol::table  out = st.create_table();
+        out["hover"] = m_ui.rocket.hover;
+        int n = 0;
+        for (const ui::space_rocket_mark& m : ui::space_rocket_marks())
+        {
+            sol::table row = st.create_table();
+            row["x"] = m.at.x; row["y"] = m.at.y;
+            out[++n] = row;
+        }
+        return out;
+    });
+    // STAGING. Two of the player's Launchpads at work on two bodies: after
+    // `space_ledger_fixture` (the home pad, the technology), a second pad and its body's
+    // market on the nearest other body with ground, both pads with whole rockets and full
+    // boost, the home shelf stocked with two goods and the far market short of them.
+    // `far_staffed(false)` then stops the far pad. Returns whether it staged, nothing else.
+    v.set_function("rocket_trade_fixture", [this]() {
+        const entity_id nation = viewing_nation(m_world);
+        const auto nit = m_world.nations.find(nation);
+        if (nit == m_world.nations.end())
+            return false;
+        const entity_id home = space_home_body_of(m_world, nation);
+        const std::vector<entity_id> before = rocket_trade_pads(m_world, nation);
+        if (before.empty())
+            return false;
+        // The nearest body, by days, that holds ground.
+        std::map<entity_id, entity_id> ground; // body -> its lowest tile
+        for (const auto& [tid, tc] : m_world.tiles)
+            if (tc.body != home)
+            {
+                auto [it, fresh] = ground.emplace(tc.body, tid);
+                if (!fresh && tid < it->second)
+                    it->second = tid;
+            }
+        entity_id tile = null_entity;
+        int32_t   best = 0;
+        for (const auto& [body, tid] : ground)
+            if (const int32_t d = rocket_trip_days(m_world, home, body); d > 0 && (tile == null_entity || d < best))
+            {
+                tile = tid;
+                best = d;
+            }
+        if (tile == null_entity)
+            return false;
+        building_component bc{};
+        bc.tile = tile;
+        bc.type = building_type::launchpad;
+        bc.workforce_assigned = 1.0f;
+        const entity_id id = m_world.create_entity();
+        m_world.buildings[id]  = bc;
+        m_world.stockpiles[id] = stockpile_component{};
+        nit->second.state_assets.push_back(id);
+        maybe_spawn_market(m_world, m_registry, m_world.tiles.at(tile).body, tile);
+        for (const entity_id p : rocket_trade_pads(m_world, nation))
+        {
+            building_component& b = m_world.buildings.at(p);
+            b.boost   = m_registry.space_assets().boost_cap;
+            b.rockets = m_registry.rockets().pad_storage;
+            const entity_id mid = space_market_on_body(m_world, b.tile, m_world.tiles.at(b.tile).body);
+            const auto mit = m_world.markets.find(mid);
+            if (mit == m_world.markets.end())
+                return false;
+            for (const resource_type r : {resource_type::steel, resource_type::food_rations})
+            {
+                const std::size_t i = static_cast<std::size_t>(r);
+                const bool far_side = p == id;
+                const float base = mit->second.base_price[i] > 0.0f ? mit->second.base_price[i] : 50.0f;
+                mit->second.base_price[i] = base;
+                mit->second.price[i]      = far_side ? base * 20.0f : base * 0.5f;
+                mit->second.inventory[i]  = far_side ? 0.0f : 5000.0f;
+                mit->second.demand[i]     = far_side ? 500.0f : 0.0f;
+            }
+        }
+        return true;
+    });
+    // STAGING. Stop or staff every one of the player's pads off its home body, so a rocket
+    // reaching one waits over it and the surfaces say why.
+    v.set_function("rocket_far_staffed", [this](bool on) {
+        const entity_id nation = viewing_nation(m_world);
+        for (const entity_id p : rocket_trade_pads(m_world, nation))
+            if (rocket_pad_body(m_world, nation, p) != space_home_body_of(m_world, nation))
+                m_world.buildings.at(p).workforce_assigned = on ? 1.0f : 0.0f;
+    });
+    // STAGING. Destroy the player's first flight where it stands and hand its loss on by the
+    // day report's own path. Returns whether there was one.
+    v.set_function("stage_rocket_loss", [this]() {
+        const entity_id nation = viewing_nation(m_world);
+        for (auto it = m_world.rocket_flights.begin(); it != m_world.rocket_flights.end(); ++it)
+        {
+            const rocket_flight& f = it->second;
+            if (f.nation != nation)
+                continue;
+            rocket_loss l{f.nation, f.kind, f.phase, f.from_body, f.to_body, f.node, 0.0f, f.colonists};
+            for (const rocket_cargo& g : f.cargo)
+                l.cargo += g.qty;
+            m_world.rocket_flights.erase(it);
+            ui::note_rocket_losses(m_world, {l}, m_ui);
+            return true;
+        }
+        return false;
     });
 
     // THE SPACE LEDGER'S STAGING FIXTURE. Gives the player nation what a launch
@@ -5661,6 +5839,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         // "market" at the Goods child while Trades was up would have been NR-719
         // by a third route.
         else if (name == "market_trades")        target = "##trades_scroll";
+        else if (name == "market_rockets")       target = "##rockets_scroll"; // BL-1925
         else if (name == "convoys")              target = "Convoys";
         // BL-904: the pre-game wizard's left column has NO named ledger window
         // to aim at -- it is a plain `BeginChild("##wiz_left", ...)` -- so a
@@ -5723,6 +5902,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         else if (n == "air_designer")     s = detail_surface::air_designer;  // BL-1450: key = air class
         else if (n == "ship_designer")    s = detail_surface::ship_designer; // BL-1534: key = ship class
         else if (n == "space_designer")   s = detail_surface::space_designer; // BL-1799: key = space hull
+        else if (n == "rocket_trip")      s = detail_surface::rocket_trip; // BL-1925: key = the pair
         if (s == detail_surface::none) ui::fold(m_ui);
         else                           ui::expand(m_ui, s, key.value_or(0));
     });
@@ -8571,6 +8751,9 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             row["share"]     = d.share;
             row["days_left"] = d.days_left;
             row["overlay"]   = d.overlay;
+            row["cargo"]     = d.cargo; // BL-1925: a rocket's, "" on a rover's row
+            row["wait"]      = d.wait;
+            row["lands"]     = d.lands;
             out[++n] = row;
         }
         return out;
@@ -8719,6 +8902,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["row_h"]             = c.row_h;  // BL-1365: the stack list's grid metric
         out["line_h"]            = c.line_h;
         out["net"]               = c.net;
+        out["topup"]             = c.topup; // BL-1925: a Rocket Works' top-up row, "" when none drew
         out["expenses"]          = c.expenses;
         out["population"]        = c.population;
         out["population_x"]      = c.population_x;

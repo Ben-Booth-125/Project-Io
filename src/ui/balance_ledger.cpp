@@ -406,6 +406,14 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
     }
     ImGui::Text("Income: Cr %.0f", static_cast<double>(income));
     ImGui::Text("Cargo Value: Cr %.0f", static_cast<double>(player_cargo_value(w)));
+    // BL-1925 (balance.md § Contents): what the nation paid its own Rocket Works to cover a
+    // loss. The works receive it, so it moves no net.
+    if (const auto tit = report.budgets.find(actor); tit != report.budgets.end() && tit->second.rocket_topup > 0.0f)
+    {
+        ImGui::Text("Rocket top-up: Cr %.0f", static_cast<double>(tit->second.rocket_topup));
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Paid to your own Rocket Works. It stops at break-even.");
+    }
     ImGui::Spacing();
 
     // --- Top-8 buildings by profit, with rank change vs a year ago (BL-171). Profit

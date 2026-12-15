@@ -305,6 +305,7 @@ void add(rocket_day_report& t, const rocket_day_report& d)
 {
     t.landed += d.landed; t.home += d.home; t.landers += d.landers; t.lost += d.lost; t.stopped += d.stopped;
     t.battles += d.battles; t.waiting += d.waiting; t.cargo_lost += d.cargo_lost;
+    t.losses.insert(t.losses.end(), d.losses.begin(), d.losses.end());
 }
 
 /// Fly until @p done says so, at most @p most days; the days' tally.
@@ -726,6 +727,10 @@ void hazard_rows(const recipe_registry& reg)
         check(q.size() == 1 && r.lost == 1 && near_to(r.cargo_lost, aboard(q[0].load, ORE), 1e-3) && w.rocket_flights.empty()
                   && w.convoys.empty() && w.buildings.at(f.home_pad).rockets == 0.0f && w.space_units.count(raider) == 1,
               "H1a", fmt("alone, it is lost to a warring armed unit at a node, with %.1f cargo; nothing lands", r.cargo_lost));
+        check(r.losses.size() == 1 && r.losses[0].nation == f.a && r.losses[0].from_body == f.home
+                  && r.losses[0].to_body == f.moon && r.losses[0].node == mid_node(f)
+                  && near_to(r.losses[0].cargo, r.cargo_lost, 1e-3),
+              "H1c", "the day reports the loss: whose, from where, to where, at which node, with what aboard");
         fixture g;
         ready(g, 1.0f, 1000.0f);
         stage_frigate(g.w, g.b, mid_node(g));
