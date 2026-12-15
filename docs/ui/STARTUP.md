@@ -74,7 +74,7 @@ settings hub. **It offers Load (Ben, 2026-11-05)**, because Exit to Menu must no
 - **System size** — **not on the menu (Ben, 2026-12-03; BL-1827, system size in wizard)**: it is
   set on the setup round New Game opens, beside a drawing of the system it builds (§ Rounds). The
   menu sets no world input.
-- **New Game**; **Load**; **Options** (the Options window, `MENU.md`, so the volume is set before play); **Quit**. **Quick Start is the only way into a new world, and its press
+- **New Game**; **Host** and **Join**, side by side on one row (Ben, 2026-12-15); **Load**; **Options** (the Options window, `MENU.md`, so the volume is set before play); **Quit**. Host builds a world as New Game does and hosts it; Join opens a box beneath the row for the host's join code or address, stays lit while the box stands, and closes it on a second press (`../multiplayer/MULTIPLAYER_PRINCIPLES.md` § Lobbies). **Quick Start is the only way into a new world, and its press
   is labelled New Game (Ben, 2026-11-18)**: the menu carries no press into the round-by-round
   wizard, so no player walks the wizard's rounds.
 - **Load lists the saves by name (Ben, 2026-11-09)**, newest first, in place of its button, with a

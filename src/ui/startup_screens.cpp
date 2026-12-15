@@ -1808,7 +1808,7 @@ void app::draw_main_menu()
         const ImVec2 quick_at = ImGui::GetCursorScreenPos();
         if (ImGui::Button("New Game", btn))
         {
-            cancel_host_request(); // BL-1879: only Host Game hosts
+            cancel_host_request(); // BL-1879: only Host hosts
             open_quick_start();
         }
         m_ui.escape_drawn[ui_state::esc_main_quick_start].x = quick_at.x + btn.x * 0.5f;
@@ -1818,10 +1818,12 @@ void app::draw_main_menu()
                               "straight through and choose your nation.");
         ImGui::Dummy(ui::px(0.0f, 6.0f));
         // MULTIPLAYER (BL-1879; MULTIPLAYER_PRINCIPLES.md § Lobbies): a private lobby.
-        // Host Game builds a world exactly as New Game does, then hosts it; Join Game
-        // takes the host's join code or address.
+        // Host builds a world exactly as New Game does, then hosts it; Join takes the
+        // host's join code or address. The two share one row (Ben, 2026-12-15).
+        const float  pair_gap = ImGui::GetStyle().ItemSpacing.x;
+        const ImVec2 half     = {(btn.x - pair_gap) * 0.5f, btn.y};
         ImGui::BeginDisabled(networked() || m_net_joining);
-        if (ImGui::Button("Host Game", btn))
+        if (ImGui::Button("Host", half))
         {
             request_host(net::k_default_port);
             open_quick_start();
@@ -1830,21 +1832,28 @@ void app::draw_main_menu()
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Build a world, then host it: friends join with the code the lobby shows.\n"
                               "Every player is drawn a major nation at random.");
-        ImGui::Dummy(ui::px(0.0f, 6.0f));
-        if (!m_join_open)
+        ImGui::SameLine(0.0f, pair_gap);
+        // Join stays on the row, lit, while its box stands beneath; a second press closes
+        // the box (the toggle rule). The box draws from the frame it was open at the start of.
+        const bool join_lit = m_join_open;
+        ImGui::BeginDisabled(m_net != nullptr);
+        if (join_lit)
+            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+        if (ImGui::Button("Join", half))
         {
-            ImGui::BeginDisabled(m_net != nullptr);
-            if (ImGui::Button("Join Game", btn))
-            {
-                m_join_open = true;
-                m_net_message.clear();
-            }
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Join a friend's game by its join code or address.");
+            m_join_open = !m_join_open;
+            m_net_message.clear();
         }
-        else
+        if (join_lit)
+            ImGui::PopStyleColor();
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Join a friend's game by its join code or address.");
+        if (join_lit && m_join_open)
+        {
+            ImGui::Dummy(ui::px(0.0f, 6.0f));
             draw_join_box();
+        }
         if (!m_net_message.empty() && !m_net_joining)
         {
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + btn.x);

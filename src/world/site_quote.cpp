@@ -7,6 +7,7 @@
 #include "market_clearing.hpp"
 #include "placement_rules.hpp" // is_offshore_rig: a rig bills through its own port
 #include "recipe_registry.hpp"
+#include "state_industry.hpp"  // capital_free_source
 #include "world.hpp"
 
 #include <algorithm>
@@ -15,13 +16,60 @@
 #include <cstddef>
 #include <optional>
 
+namespace
+{
+constexpr std::size_t power_r = static_cast<std::size_t>(resource_type::power);
+}
+
 site_quote_context make_site_quote_context(world& w, const recipe_registry& reg, const economy_report* report)
 {
-    site_quote_context cx{make_input_reach(w, reg), pending_plant_output(w, reg), lp_route_cache{}};
+    site_quote_context cx;
+    cx.reach   = make_input_reach(w, reg);
+    cx.pending = pending_plant_output(w, reg);
     // This quarter's production: a plant that made nothing supplies nothing. Without
     // a quarter to read (the first frame of a campaign) producers count at nominal.
     if (report != nullptr && !report->buildings.empty())
         cx.reach.report = report;
+
+    // POWER, as the tick's Pass 4c reads it (economy_system.cpp): per grid, the stock on its
+    // markets' shelves against the ask of every running building on it. A building's ask is
+    // the last month's reported need, else its need at the labour it last won.
+    if (reg.grid_goods().grid(power_r) && !w.tiles.empty())
+    {
+        (void)tile_power_grid(w, w.tiles.begin()->first); // warms the memo copied next
+        cx.grid_of_province = w.power_grid_of_province;
+        const auto grid_of = [&](entity_id tile) -> std::uint32_t {
+            const auto it = cx.grid_of_province.find(w.provinces.province_of(tile));
+            return it != cx.grid_of_province.end() ? it->second : 0;
+        };
+        std::map<entity_id, float> reported;
+        if (report != nullptr)
+            for (const building_report& br : report->buildings)
+                if (br.power_need > 0.0f)
+                    reported.emplace(br.building, br.power_need);
+        for (const auto& [id, b] : w.buildings) // per-building rows; summed below in id order
+        {
+            if (b.decommissioned || b.state_idle || b.ticks_remaining > 0)
+                continue;
+            float labour = 1.0f;
+            if (report != nullptr)
+                if (const auto lit = report->building_labour.find(id); lit != report->building_labour.end())
+                    labour = lit->second;
+            const auto  rit  = reported.find(id);
+            const float need = rit != reported.end() ? rit->second : building_power_need(reg, b, labour);
+            if (need > 0.0f && grid_of(b.tile) != 0)
+                cx.power_ask_of.emplace(id, need);
+        }
+        for (const auto& [id, need] : cx.power_ask_of)
+            cx.power_asked[grid_of(w.buildings.at(id).tile)] += need;
+        std::map<entity_id, float> shelves;
+        for (const auto& [mid, m] : w.markets)
+            if (m.centre_tile != null_entity && m.inventory[power_r] > 0.0f)
+                shelves.emplace(mid, m.inventory[power_r]);
+        for (const auto& [mid, stock] : shelves)
+            if (const std::uint32_t g = grid_of(w.markets.at(mid).centre_tile); g != 0)
+                cx.power_held[g] += stock;
+    }
     return cx;
 }
 
@@ -154,10 +202,49 @@ void warm_site_bill(world& w, const recipe_registry& reg, site_quote_context& cx
     (void)bill_per_weight(w, reg, cx, tile, type, target);
 }
 
-site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& cx,
-                      entity_id tile, building_type type, resource_type target,
-                      std::uint16_t recipe_id, float lp_cover, entity_id self,
-                      const building_component* running)
+/// The share of its run the grid under @p tile would power next month, under the tick's two
+/// thresholds: 1 for a building that draws none. Its own ask joins the grid's; a plant
+/// already running has its standing ask taken out first, so it is not counted twice.
+static float power_run_here(const world& w, const recipe_registry& reg, const site_quote_context& cx,
+                            entity_id tile, building_type type, std::uint16_t recipe_id, float lp_cover,
+                            entity_id self, const building_component* running)
+{
+    building_component b{};
+    if (running != nullptr)
+        b = *running;
+    else
+    {
+        b.workforce_assigned = construction_initial_workforce(type);
+        b.workforce_target   = default_workforce_target(type);
+    }
+    b.tile                  = tile;
+    b.type                  = type;
+    b.recipe                = recipe_id;
+    b.output_share_permille = 1000; // the quote is a whole month's
+    const float need = building_power_need(reg, b, std::clamp(lp_cover, 0.0f, 1.0f));
+    if (!(need > 0.0f))
+        return 1.0f;
+    const auto git = cx.grid_of_province.find(w.provinces.province_of(tile));
+    if (git == cx.grid_of_province.end() || git->second == 0)
+        return 0.0f; // a dark province: no wire, no power
+    const auto mit = w.markets.find(market_for_tile(w, tile));
+    if (mit == w.markets.end()
+        || !shelf_admits(mit->second, power_r, reg.price_band().reservation_mult, /*off_buys=*/true))
+        return 0.0f;
+    const auto at = [](const auto& map, auto key) {
+        const auto it = map.find(key);
+        return it != map.end() ? it->second : 0.0f;
+    };
+    const float held  = at(cx.power_held, git->second);
+    const float asked = std::max(0.0f, at(cx.power_asked, git->second) - at(cx.power_ask_of, self)) + need;
+    const float fill  = held >= asked ? 1.0f : held / asked;
+    return fill >= reg.t_full() ? 1.0f : (fill >= reg.t_idle() ? fill : 0.0f);
+}
+
+static site_quote quote_site_run(world& w, const recipe_registry& reg, site_quote_context& cx,
+                                 entity_id tile, building_type type, resource_type target,
+                                 std::uint16_t recipe_id, float lp_cover, entity_id self,
+                                 const building_component* running)
 {
     site_quote q;
     const entity_id mid = market_for_tile(w, tile);
@@ -279,5 +366,34 @@ site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& 
         if (const float pw = bill_per_weight(w, reg, cx, tile, type, target); pw >= 0.0f)
             q.profit.haul = rate * lp_haul_weight(target) * pw;
     }
+    return q;
+}
+
+site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& cx,
+                      entity_id tile, building_type type, resource_type target,
+                      std::uint16_t recipe_id, float lp_cover, entity_id self,
+                      const building_component* running)
+{
+    // Can its grid power it (PRODUCTION.md § Power is an input; Ben, 2026-12-15)? The tick's
+    // rule: 1 at `t_full`, the fill itself down to `t_idle`, nothing under that. The run scales
+    // exactly as the Logistic Point cover scales it: output, inputs and power, not the opex.
+    const float power_run = power_run_here(w, reg, cx, tile, type, recipe_id, lp_cover, self, running);
+    site_quote q = quote_site_run(w, reg, cx, tile, type, target, recipe_id,
+                                  power_run > 0.0f ? lp_cover * power_run : lp_cover, self, running);
+    if (!(power_run > 0.0f) && !q.starved && q.profit.has_data)
+    {
+        q.starved           = true;
+        q.short_of          = resource_type::power;
+        q.profit.revenue    = 0.0f; // it would stand idle: upkeep and nothing else
+        q.profit.input_cost = 0.0f;
+        q.profit.power_qty  = 0.0f;
+        q.profit.power_cost = 0.0f;
+        q.profit.haul       = 0.0f;
+        q.price_share       = 0.0f;
+    }
+    // The maintenance goods (FINANCE.md § Upkeep is credits AND goods): drawn whether or not
+    // the plant runs, so a starved quote carries them too. The capital's free source draws none.
+    if (q.profit.has_data && !(running != nullptr && capital_free_source(w, self)))
+        charge_upkeep_goods(q.profit, w, reg, tile, type);
     return q;
 }

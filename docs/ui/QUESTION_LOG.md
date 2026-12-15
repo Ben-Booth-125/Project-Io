@@ -292,7 +292,7 @@ alphabetical order.
 
 *Demanded by BL-659 · `src/ui/ui_state.hpp`, `src/ui/body_surface_canvas.cpp`, `scripts/verify/lens_selection_paths.lua` · id `lens_region_selection`*
 
-### Lobby: the window over the paused game in a networked game (join code, players and their drawn nations, a log, Start / Close / Leave), and the main menu's Host Game and Join Game presses
+### Lobby: the window over the paused game in a networked game (join code, players and their drawn nations, a log, Start / Close / Leave), and the main menu's Host and Join presses
 
 **Answers:** Who is in this game, which nation did each of us get, and how do my friends get in?
 

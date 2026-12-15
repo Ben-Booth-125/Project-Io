@@ -8,6 +8,7 @@
 #include "market_clearing.hpp"  // market_for_tile
 #include "placement_rules.hpp"  // stack_members, stack_output_scalar (BL-193)
 #include "recipe_registry.hpp"
+#include "state_industry.hpp"   // capital_free_source
 #include "world.hpp"
 
 #include <algorithm> // std::clamp
@@ -122,14 +123,52 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
     return out;
 }
 
+void charge_upkeep_goods(building_profit& out, const world& w, const recipe_registry& reg,
+                         entity_id tile, building_type type, float share)
+{
+    const entity_id mid = market_for_tile(w, tile);
+    const auto      mit = (mid != null_entity) ? w.markets.find(mid) : w.markets.end();
+    if (mit == w.markets.end())
+        return; // no shelf, nothing bought
+    const market_component&  m    = mit->second;
+    const price_band_params& band = reg.price_band();
+    const std::array<float, resource_count> basket =
+        building_upkeep_goods(reg.building_upkeep(), type, reg.era());
+    for (std::size_t r = 0; r < resource_count; ++r)
+    {
+        // Power is an input, drawn by production (PRODUCTION.md § Power is an input).
+        if (r == static_cast<std::size_t>(resource_type::power) && reg.grid_goods().grid(r))
+            continue;
+        const float qty = basket[r] * share;
+        if (!(qty > 0.0f))
+            continue;
+        const float unit = shelf_imports(m, r)
+            ? import_price(m, r, band.import_mult, band.ceil_mult) * k_import_quantity_mult
+            : (m.price[r] > 0.0f ? m.price[r] : m.base_price[r]);
+        out.upkeep_qty[r] += qty;
+        out.upkeep_val[r] += qty * unit;
+        out.upkeep_cost   += qty * unit;
+    }
+}
+
 building_profit estimate_building_reading(const world& w, const recipe_registry& reg,
                                           const economy_report& report, entity_id building_id)
 {
     building_profit out = estimate_building_profit(w, reg, report, building_id);
-    if (out.has_data)
-        return out;
-
     const auto bit = w.buildings.find(building_id);
+    // The maintenance goods, for exactly the buildings `run_building_upkeep` bills.
+    const auto charge_goods = [&](const building_component& b) {
+        if (b.ticks_remaining <= 0 && !b.decommissioned && !b.state_idle
+            && !capital_free_source(w, building_id))
+            charge_upkeep_goods(out, w, reg, b.tile, b.type, building_output_share(b));
+    };
+    if (out.has_data)
+    {
+        if (bit != w.buildings.end())
+            charge_goods(bit->second);
+        return out;
+    }
+
     if (bit == w.buildings.end())
         return out;
     const building_component& b = bit->second;
@@ -169,6 +208,7 @@ building_profit estimate_building_reading(const world& w, const recipe_registry&
     out.has_data    = true;
     out.maintenance = opex.maintenance;
     out.wages       = opex.wages;
+    charge_goods(b);
     return out; // revenue and input cost stay zero: it produced nothing to sell
 }
 

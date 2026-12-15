@@ -1763,7 +1763,7 @@
    "design": "A dropped seat is noticed only when the transport gives up on the connection, 120 to 600 s by net_transport.cpp's own constants; until then the host stalls every step on the dead client (about 11 minutes in the BL-1880 loopback). The session should drop a seat that has acked nothing for a short wall-clock span (a few seconds, tuned live) and stamp its unseat then, so the rest play on. A slow but live client must not be dropped: the span is measured against acks, and a client mid-snapshot is exempt."
   },
   {
-   "status": "in_progress",
+   "status": "complete",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1782,10 +1782,10 @@
     "src/world/site_quote.cpp"
    ],
    "title": "The forecast no longer calls every processor short of its first input",
-   "design": "Ben, 2026-12-14 (playtest): a Food Processor's card read 'Short of agricultural produce' with a full shelf of it and the plant making money, and its money column read Qty 0. Cause: site_quote.cpp own_bid_admitted tested the price against reservation_mult x base, and BL-1875 (no fair-price ceiling) set reservation_mult to 0, so the test failed for every priced input and quote_site called every processor starved. With the ceiling off every bid is admitted, as shelf_admits already reads it. quote_site is read by the Build door, the site finder and the building card only, never by the economy or a rival, so no digest moves."
+   "design": "Ben, 2026-12-14 (playtest): a Food Processor's card read 'Short of agricultural produce' with a full shelf of it and the plant making money, and its money column read Qty 0. Cause: site_quote.cpp own_bid_admitted tested the price against reservation_mult x base, and BL-1875 (no fair-price ceiling) set reservation_mult to 0, so the test failed for every priced input and quote_site called every processor starved. With the ceiling off every bid is admitted, as shelf_admits already reads it. quote_site is read by the Build door, the site finder and the building card only, never by the economy or a rival, so no digest moves. CLOSED 2026-12-15: Ben confirmed the card live."
   },
   {
-   "status": "in_progress",
+   "status": "complete",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1808,7 +1808,86 @@
     "docs/economy/PRODUCTION.md"
    ],
    "title": "Every profit reckoning charges power as an input, and the card shows its row",
-   "design": "Ben, 2026-12-14 (playtest; 'Full build for the power change'): BL-1874 (power as an input) bills power apart from the recipe's inputs, so the card's money column had no Power row and neither profit estimate charged it: estimate_building_profit (last month: the card and the rivals' loss-streak idle) and estimate_prospective_profit (the forecast, the Build door and the rival scorer). Both now charge power inside input_cost at the building's own market's posted power price: realised from the tick's power_drawn, prospective from building_power_need at the run priced. building_profit carries power_qty / power_cost (a part of input_cost) so the card draws a Power input row. Written into PRODUCTION.md § Power is an input, 'What it costs'. A world mover: rival build choices and idles read these estimates; measured before/after, digests left red per DELIVERY.md. corp_ai's inline extraction scorer keeps its BL-162 divergence and does not price power."
+   "design": "Ben, 2026-12-14 (playtest; 'Full build for the power change'): BL-1874 (power as an input) bills power apart from the recipe's inputs, so the card's money column had no Power row and neither profit estimate charged it: estimate_building_profit (last month: the card and the rivals' loss-streak idle) and estimate_prospective_profit (the forecast, the Build door and the rival scorer). Both now charge power inside input_cost at the building's own market's posted power price: realised from the tick's power_drawn, prospective from building_power_need at the run priced. building_profit carries power_qty / power_cost (a part of input_cost) so the card draws a Power input row. Written into PRODUCTION.md § Power is an input, 'What it costs'. A world mover: rival build choices and idles read these estimates; measured before/after, digests left red per DELIVERY.md. corp_ai's inline extraction scorer keeps its BL-162 divergence and does not price power. CLOSED 2026-12-15: Ben confirmed the card live and dropped the measured after side (\"Don't bother with the harness checks\"); world_determinism passed; market_viability and the shape probe have a before side only (main acd4708bb)."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [],
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 1,
+   "id": "BL-1903",
+   "short_name": "MAINTENANCE_GOODS_ROWS",
+   "authority_doc": "docs/ui/SELECTION.md",
+   "files": [
+    "src/world/building_profit.hpp",
+    "src/world/building_profit.cpp",
+    "src/world/site_quote.cpp",
+    "src/ui/selection_panel.cpp",
+    "docs/ui/SELECTION.md",
+    "docs/economy/FINANCE.md"
+   ],
+   "title": "The building card's money table draws maintenance goods as goods rows, and net counts them",
+   "design": "Ben, 2026-12-15: 'let's add maintenance goods to the table as goods rather than just a flat cost.' The Maintenance row is the credit half alone; the goods half (building_upkeep.goods) was bought each month and charged in no profit figure. charge_upkeep_goods prices the month's basket at the building's own market into building_profit.upkeep_*, filled by estimate_building_reading and quote_site only (surfaces), so the rival scorer's estimates are untouched and no world moves. The card draws a row per good under Maintenance; a quantity under one shows two decimals. Ben, the same day, on the overflow the extra rows caused: 'bound the scroll to the table only, rather than the whole panel' - the table scrolls in the height the card leaves it, its heads and Net rows frozen. Written into SELECTION.md and FINANCE.md § Upkeep is credits AND goods. CLOSED 2026-12-15: Ben checked it live."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [],
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 1,
+   "id": "BL-1904",
+   "short_name": "HOST_JOIN_ROW",
+   "authority_doc": "docs/ui/STARTUP.md",
+   "files": [
+    "src/ui/startup_screens.cpp",
+    "docs/ui/STARTUP.md",
+    "docs/ai/ACTIONS.json"
+   ],
+   "title": "The main menu puts Host and Join side by side on one row",
+   "design": "Ben, 2026-12-15: 'move the Host Game and Join Game rows on the main menu to \"Host\" and \"Join\" side by side on the same row.' Each takes half the column; the row stays put when Join opens its box, which draws beneath with Join lit, and a second press closes it (the toggle rule). Written into STARTUP.md § Main menu. CLOSED 2026-12-15: Ben checked it live."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [],
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 2,
+   "id": "BL-1905",
+   "short_name": "POWER_SHORT_FORECAST",
+   "authority_doc": "docs/ui/ledgers/construction.md",
+   "files": [
+    "src/world/site_quote.hpp",
+    "src/world/site_quote.cpp",
+    "src/ui/construction_sites.hpp",
+    "src/ui/construction_sites.cpp",
+    "src/ui/selection_panel.cpp",
+    "tools/verify/power_quote_harness.cpp",
+    "docs/economy/PRODUCTION.md"
+   ],
+   "title": "The forecast treats missing power as a shortage",
+   "design": "Ben, 2026-12-15: 'Yes, treat missing power as a shortage'. quote_site tested recipe inputs and never power, so a building on a dark grid was forecast at a full run. make_site_quote_context now pools each grid's shelf stock and ask as the tick's Pass 4c does, and quote_site applies t_full / t_idle: starved short of power below t_idle, the run scaled between. Quote readers are UI only, so no world moves; the rival scorer is untouched. Measured by tools/verify/power_quote_harness.cpp (seeds 0, 28, 46, three months each): 3,010 forecasts, every one agreeing with the next month on who is short of power, 47 of them short. CLOSED 2026-12-15: Ben checked it live."
   },
   {
    "status": "complete",

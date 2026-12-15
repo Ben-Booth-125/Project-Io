@@ -1806,7 +1806,7 @@
    "status": "drafted"
   },
   "lobby": {
-   "surface": "Lobby: the window over the paused game in a networked game (join code, players and their drawn nations, a log, Start / Close / Leave), and the main menu's Host Game and Join Game presses",
+   "surface": "Lobby: the window over the paused game in a networked game (join code, players and their drawn nations, a log, Start / Close / Leave), and the main menu's Host and Join presses",
    "answers": "Who is in this game, which nation did each of us get, and how do my friends get in?",
    "because": "A private lobby has no directory (MULTIPLAYER_PRINCIPLES.md § Lobbies): a friend learns of it from the host, so the host needs a code to read out, and the seat draw is random (§ Seats), so every player needs to see which nation they were dealt before the clock starts. It stands over the paused world rather than on a screen of its own because the world already exists when anyone joins: the joiner receives it, and can look at it while waiting.",
    "backlog_item": "BL-1879",
