@@ -514,6 +514,16 @@ void rows_mission()
         check(q.result == R::rejected_range && q.dv > q.range && q.range > 0.0f, "M1b",
               fmt("a body at 400 AU: refused (%d), delta-v %.1f against a range of %.1f", static_cast<int>(q.result),
                   static_cast<double>(q.dv), static_cast<double>(q.range)));
+        // No way there: a giant has no surface node (BL-1822), so no path ends on it.
+        fixture h; build(h); ready(h);
+        const entity_id giant = add_body(h.w, "Giant", body_type::gas_giant, null_entity, 2.0f, GW, GH, atmosphere_class::none);
+        const entity_id gt = add_tile(h.w, giant, 1, 1, terrain_substrate::regolith, 0.0f);
+        h.w.body_tile_index.clear();
+        survey_map_regions(h.w, h.a, giant, 99);
+        survey_prospect_provinces(h.w, h.a, giant, 1 << 20);
+        const lander_quote n = quote_lander(h.w, reg, h.a, h.pad, gt);
+        check(n.result == R::rejected_no_route, "M1c",
+              fmt("a body with no surface to land on: no route (%d)", static_cast<int>(n.result)));
     }
 
     // M2: the launch, to the unit.
@@ -603,6 +613,13 @@ void rows_mission()
                   && inv[ri(resource_type::food_rations)] == 20.0f && inv[ri(resource_type::machinery)] == 10.0f
                   && inv[ri(resource_type::propellant)] == 10.0f && inv[ri(resource_type::steel)] == 0.0f,
               "M3c", "the starter goods are on the base's shelf; the Launchpad's parts are not (they are the pad)");
+    }
+    {
+        // The new pad launches no Lander to its own body: a second base is the home pad's.
+        const std::vector<offworld_base_site> open = offworld_base_candidates(f.w, f.a, f.moon);
+        const lander_quote s = open.empty() ? lander_quote{} : quote_lander(f.w, reg, f.a, moon_pad, open.front().tile);
+        check(s.result == R::rejected_same_body, "M3d",
+              fmt("the base's own pad is refused for a site on its own body (%d)", static_cast<int>(s.result)));
     }
     {
         // Four months of the economy: the pad runs on, and the base is fed off its starter goods.
