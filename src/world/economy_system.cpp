@@ -25,6 +25,7 @@
 #include "stance.hpp"          // is_hostile (BL-470's NR-344 march queue; BL-617 migration gate)
 #include "nation_tech.hpp"     // recipe_unlocked, nation_scalar (BL-1273; BL-588 before it)
 #include "space_assets.hpp"    // BL-1637: space_asset_params, the pad's boost dials
+#include "rocket_flights.hpp"  // BL-1925: rocket_day_report, the losses a day reports
 #include "space_tech_keys.hpp" // BL-1637: space_keys::dispatch, the intake's gate
 #include "state_industry.hpp"  // BL-1296: plan_state_funding, the state ledger
 #include "unit_roster.hpp"     // resolve_unit_upkeep (BL-454 unit pass), unit_roster_table (BL-470)
@@ -1964,7 +1965,8 @@ namespace {
 /// for the quarter ahead. Every building whose share is not pending reads 1000.
 /// Order-free: each building is written against itself only.
 void close_construction_quarter(world& w, const recipe_registry& reg,
-                                std::vector<battle_dispatch>* dispatches)
+                                std::vector<battle_dispatch>* dispatches,
+                                std::vector<rocket_loss>* rocket_losses)
 {
     const int q = k_construction_quarter_days;
     // BL-1445: the quarter's days are construction's AND the military's, walked one
@@ -1973,7 +1975,7 @@ void close_construction_quarter(world& w, const recipe_registry& reg,
     // battle streams it opens) `military_quarter_day_base(T) + d`, T the counter THIS
     // step runs under - the one base the app's day loop stamps with too (it hands in
     // the counter its next step will run under), so the two paths seed alike.
-    advance_quarter_to(w, reg, q, military_quarter_day_base(w.current_econ_tick), dispatches);
+    advance_quarter_to(w, reg, q, military_quarter_day_base(w.current_econ_tick), dispatches, rocket_losses);
     for (auto& [bid, b] : w.buildings)
     {
         if (b.completion_day > 0)
@@ -2426,7 +2428,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // are advanced now, sites completing on their own days, and each completion
     // becomes the output share this tick reads. Before the funding plan, so a
     // state site that completed last quarter is funded as a running building.
-    close_construction_quarter(w, reg, &report.battle_dispatches);
+    close_construction_quarter(w, reg, &report.battle_dispatches, &report.rocket_losses);
     // THE BUILD QUEUE (Ben, 2026-11-25; PRODUCTION.md § The build queue): a tile whose
     // site completed in the quarter just closed takes its next queued order now, on the
     // fresh quarter - before the funding plan, as any placement made today would be.
@@ -6126,12 +6128,16 @@ military_day_result run_military_day(world& w, const recipe_registry& reg, int d
 namespace {
 /// One space day: the units (transit, docks), the rockets in flight, the battles, then the debris
 /// (BL-1595 / BL-1597 / BL-1598). Every step on empty stores does nothing.
-void run_space_day(world& w, const recipe_registry& reg)
+/// @p losses: the rockets the day destroyed are appended when given (BL-1925).
+void run_space_day(world& w, const recipe_registry& reg, std::vector<rocket_loss>* losses)
 {
     space_unit_day_report   ud;
     space_battle_day_report bd;
     run_space_unit_day(w, reg.space_units(), reg.stations(), &ud);
-    run_rocket_day(w, reg); // BL-1920: the rockets in flight
+    rocket_day_report rd;
+    run_rocket_day(w, reg, &rd); // BL-1920: the rockets in flight
+    if (losses != nullptr)
+        losses->insert(losses->end(), rd.losses.begin(), rd.losses.end());
     run_space_battle_day(w, reg.space_units(), reg.stations(), reg.space_battles(), &bd);
     run_space_strike_day(w, reg.space_battles()); // BL-1599: standing bombard orders and battery fire
     run_space_debris_day(w, reg.space_debris(), ud, bd);
@@ -6167,7 +6173,8 @@ void advance_raising(world& w, int days, int last_day_stamp)
 } // namespace
 
 int advance_quarter_to(world& w, const recipe_registry& reg, int day_in_quarter,
-                       int quarter_first_day_tick, std::vector<battle_dispatch>* dispatches)
+                       int quarter_first_day_tick, std::vector<battle_dispatch>* dispatches,
+                       std::vector<rocket_loss>* rocket_losses)
 {
     const int q    = k_construction_quarter_days;
     const int to   = std::clamp(day_in_quarter, 0, q);
@@ -6185,7 +6192,7 @@ int advance_quarter_to(world& w, const recipe_registry& reg, int day_in_quarter,
         // after the day's arrivals, so a fleet that arrives joins the day's fire.
         // BL-1598 (SPACE_ASSETS.md § Debris): then the debris - the battles' wrecks
         // deposited, the units at (and passing through) a fouled node damaged.
-        run_space_day(w, reg);
+        run_space_day(w, reg, rocket_losses);
         if (!military_active(w, reg, quarter_first_day_tick + d))
         {
             // BL-1704: the skip stops on the day a muster or refit completes, since a
@@ -6196,7 +6203,7 @@ int advance_quarter_to(world& w, const recipe_registry& reg, int day_in_quarter,
             // BL-1923: so does a rocket in flight.
             for (int k = d + 1; k <= last && (!w.space_units.empty() || !w.stations.empty() || !w.rocket_flights.empty()); ++k)
             {
-                run_space_day(w, reg);
+                run_space_day(w, reg, rocket_losses);
             }
             // Nothing military left to walk: construction takes the rest in one call,
             // which walks the identical days (advance_construction_to is days-outer).

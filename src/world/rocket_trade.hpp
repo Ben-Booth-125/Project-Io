@@ -75,6 +75,20 @@ struct rocket_flight
     entity_id           tile      = null_entity;
 };
 
+/// BL-1925: one rocket destroyed on its way, as the flight day reports it. A report row,
+/// NEVER SAVED and read by no simulation step: a surface says what was lost and where.
+struct rocket_loss
+{
+    entity_id           nation    = null_entity;
+    rocket_flight_kind  kind      = rocket_flight_kind::trade;
+    rocket_flight_phase phase     = rocket_flight_phase::outbound;
+    entity_id           from_body = null_entity;
+    entity_id           to_body   = null_entity;
+    orbital_node        node{};           ///< Where it was met.
+    float               cargo = 0.0f;     ///< Units aboard, all goods.
+    int32_t             colonists = 0;    ///< Thousands aboard (a Lander).
+};
+
 /// A player's standing order: good, pad to pad, units a month. SERIALISED (v121).
 struct rocket_order
 {

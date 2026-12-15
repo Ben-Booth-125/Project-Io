@@ -413,6 +413,10 @@ struct economy_report
     /// describes something already erased.
     std::vector<battle_dispatch> battle_dispatches;
 
+    /// BL-1925: rockets destroyed on the days this step walked, every nation's, for the
+    /// presentation layer. A report row: not saved, and no simulation step reads it.
+    std::vector<rocket_loss> rocket_losses;
+
     /// BL-1529: convoys cut, raided or lost this tick, on land and sea, for the
     /// presentation layer to voice (LOGISTICS.md § 7: an interception is announced).
     std::vector<interception_record> interceptions;
@@ -1199,7 +1203,8 @@ inline int military_quarter_day_base(int closing_econ_tick)
 /// given. Returns the days advanced.
 int advance_quarter_to(world& w, const recipe_registry& reg, int day_in_quarter,
                        int quarter_first_day_tick,
-                       std::vector<battle_dispatch>* dispatches = nullptr);
+                       std::vector<battle_dispatch>* dispatches = nullptr,
+                       std::vector<rocket_loss>* rocket_losses = nullptr); ///< BL-1925: appended to, as dispatches are.
 
 /// BL-1352: the march's visit order — ascending unit id, then NR-344's mobilised-first
 /// partition. Exposed for the harnesses that assert the order.

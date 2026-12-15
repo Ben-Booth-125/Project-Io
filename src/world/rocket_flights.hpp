@@ -158,6 +158,39 @@ entity_id rocket_flight_market(const world& w, const rocket_flight& f);
 /// Units of good @p r flying to market @p dest, every nation's. `trade_pending` counts it.
 float rocket_cargo_bound_for(const world& w, entity_id dest, std::size_t r);
 
+// ---- BL-1925: what a surface reads of the pads and the flights. All pure. ----
+
+/// @p nation's pads as its rockets use them, one per body: the pad the month launches from
+/// where one is running, else the lowest-id pad standing or building there. Ascending id.
+std::vector<entity_id> rocket_trade_pads(const world& w, entity_id nation);
+
+/// What one unit of boost costs at @p pad by method @p method (`boost_method_at`), at the
+/// posted prices of the pad's market. 0 for a pad in no market.
+float rocket_boost_method_price(const world& w, const recipe_registry& reg, entity_id pad, uint8_t method);
+
+/// The days a rocket takes between the surfaces of @p from and @p to, counted hop by hop as
+/// a flight's are; -1 where no path runs.
+int32_t rocket_trip_days(const world& w, entity_id from, entity_id to);
+
+/// The days until @p f lands if nothing stops it; -1 where no path runs.
+int32_t rocket_flight_days_left(const world& w, const rocket_flight& f);
+
+/// Why a flight stands where it is instead of flying on.
+enum class rocket_flight_wait : uint8_t
+{
+    none = 0,       ///< It is flying.
+    battle,         ///< A hostile force is at its node, and its escort is fighting.
+    blockade,       ///< The body it flies to, or its market, is blockaded.
+    pad_gone,       ///< Its pad is gone, mothballed or another nation's.
+    pad_unstaffed,  ///< Its pad is not running.
+    pad_no_market,  ///< Its pad stands in no market.
+    no_path,
+};
+rocket_flight_wait rocket_flight_waiting(const world& w, const rocket_flight& f);
+
+/// One wait in a few words, for a surface. "" for `none`.
+const char* rocket_flight_wait_text(rocket_flight_wait r);
+
 /// What one flight day did. Reported, never stored.
 struct rocket_day_report
 {
@@ -169,4 +202,5 @@ struct rocket_day_report
     int   battles    = 0; ///< Battles an escorted meeting opened.
     int   waiting    = 0; ///< In low orbit over a body that will not take it today.
     float cargo_lost = 0.0f;
+    std::vector<rocket_loss> losses; ///< BL-1925: one row per `lost`, in flight order.
 };

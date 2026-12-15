@@ -293,12 +293,104 @@ const char* rocket_trip_block_text(rocket_trip_block b)
     return "";
 }
 
+std::vector<entity_id> rocket_trade_pads(const world& w, entity_id nation)
+{
+    std::map<entity_id, entity_id> by_body;
+    if (w.nations.count(nation) == 0)
+        return {};
+    for (const entity_id pad : launch_pads_of(w, nation))
+        by_body.emplace(rocket_pad_body(w, nation, pad), pad);
+    std::vector<entity_id> assets = w.nations.at(nation).state_assets;
+    std::sort(assets.begin(), assets.end());
+    for (const entity_id id : assets)
+        if (const entity_id body = rocket_pad_body(w, nation, id); body != null_entity)
+            by_body.emplace(body, id); // a running pad, or a lower id, already stands
+    std::vector<entity_id> out;
+    for (const auto& [body, pad] : by_body)
+        out.push_back(pad);
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+namespace
+{
+/// Days along the cheapest path from @p a to @p b, hop by hop; -1 where none runs.
+int32_t path_days(const world& w, orbital_node a, orbital_node b)
+{
+    if (a == b)
+        return 0;
+    const orbital_path_result p = orbital_path(w, orbital_graph_params{}, a, b);
+    if (!p.ok || p.nodes.size() < 2)
+        return -1;
+    int32_t days = 0;
+    for (std::size_t i = 0; i + 1 < p.nodes.size(); ++i)
+        days = std::min(k_rocket_hop_days_max, days + hop_days(w, p.nodes[i], p.nodes[i + 1]));
+    return days;
+}
+} // namespace
+
+int32_t rocket_trip_days(const world& w, entity_id from, entity_id to)
+{
+    return path_days(w, surface_of(from), surface_of(to));
+}
+
+int32_t rocket_flight_days_left(const world& w, const rocket_flight& f)
+{
+    const bool    flying = f.hop_days > 0;
+    const int32_t rest   = path_days(w, flying ? f.next : f.node, surface_of(target_body(f)));
+    return rest < 0 ? -1 : rest + std::max(0, f.hop_days);
+}
+
+rocket_flight_wait rocket_flight_waiting(const world& w, const rocket_flight& f)
+{
+    if (f.hop_days > 0)
+        return rocket_flight_wait::none;
+    if (space_node_hostile(w, f.nation, f.node))
+        return rocket_flight_wait::battle;
+    const entity_id body = target_body(f);
+    if (!may_land(w, f))
+    {
+        if (f.kind == rocket_flight_kind::trade)
+        {
+            const entity_id pad = target_pad(f);
+            if (rocket_pad_body(w, f.nation, pad) != body)
+                return rocket_flight_wait::pad_gone;
+            if (!rocket_pad_running(w.buildings.at(pad)))
+                return rocket_flight_wait::pad_unstaffed;
+            if (pad_market(w, pad) == null_entity)
+                return rocket_flight_wait::pad_no_market;
+        }
+        return rocket_flight_wait::blockade;
+    }
+    return path_days(w, f.node, surface_of(body)) < 0 ? rocket_flight_wait::no_path : rocket_flight_wait::none;
+}
+
+const char* rocket_flight_wait_text(rocket_flight_wait r)
+{
+    switch (r)
+    {
+    case rocket_flight_wait::none:          return "";
+    case rocket_flight_wait::battle:        return "Its escort is fighting";
+    case rocket_flight_wait::blockade:      return "A blockade keeps it from landing";
+    case rocket_flight_wait::pad_gone:      return "Its Launchpad is gone or mothballed";
+    case rocket_flight_wait::pad_unstaffed: return "Its Launchpad is not running";
+    case rocket_flight_wait::pad_no_market: return "Its Launchpad stands in no market";
+    case rocket_flight_wait::no_path:       return "No way on from here";
+    }
+    return "";
+}
+
 float rocket_boost_price(const world& w, const recipe_registry& reg, entity_id pad)
+{
+    return rocket_boost_method_price(w, reg, pad, 0);
+}
+
+float rocket_boost_method_price(const world& w, const recipe_registry& reg, entity_id pad, uint8_t method)
 {
     const auto mit = w.markets.find(pad_market(w, pad));
     if (mit == w.markets.end())
         return 0.0f;
-    const std::array<float, resource_count> basket = pad_intake_basket(reg.space_assets());
+    const std::array<float, resource_count> basket = pad_intake_basket(reg.space_assets(), method);
     double price = 0.0;
     for (std::size_t r = 0; r < resource_count; ++r)
         if (basket[r] > 0.0f)
@@ -547,8 +639,11 @@ void run_rocket_day(world& w, const recipe_registry& reg, rocket_day_report* out
             if (space_armed_units_at(w, f.nation, f.node).empty())
             {
                 ++r.lost; // the rocket and its cargo
+                rocket_loss gone{f.nation, f.kind, f.phase, f.from_body, f.to_body, f.node, 0.0f, f.colonists};
                 for (const rocket_cargo& g : f.cargo)
-                    r.cargo_lost += g.qty;
+                    gone.cargo += g.qty;
+                r.cargo_lost += gone.cargo;
+                r.losses.push_back(gone); // BL-1925: reported, never stored
                 w.rocket_flights.erase(it);
                 continue;
             }
@@ -625,5 +720,5 @@ void run_rocket_day(world& w, const recipe_registry& reg, rocket_day_report* out
         depart(w, f, path.nodes[1]);
     }
     if (out != nullptr)
-        *out = r;
+        *out = std::move(r);
 }
