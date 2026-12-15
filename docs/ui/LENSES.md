@@ -807,7 +807,7 @@ survives. The standing lanes themselves (`w.trade_routes`) stay: Supply routes d
 **Intent.** *What do I know of each body's ground?* Off the home world ground is first **mapped**,
 region by region, and only then **prospected**, province by province ([DISCOVERY.md](DISCOVERY.md)
 § Mapping, then prospecting). The lens shows both shares on every body at once, so the player reads
-where a survey satellite has work left and where a Lander or rover has ground to prospect, without
+where a survey satellite has work left and where a rover has ground to prospect, without
 descending to each body. Owned by BL-1808 (space lens roster); ruled by Ben, 2026-12-03.
 
 **Data.** The player nation's record in `world::survey_knowledge` (`survey_system.hpp`): the mapped

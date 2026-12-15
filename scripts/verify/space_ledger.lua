@@ -317,8 +317,8 @@ if #l.pad_rows == 2 then
     check(l.prospect_map_drawn, "the chosen body's map is drawn")
     local mrow = nil
     for _, r in ipairs(l.prospect_rows) do
-        print(string.format("space_ledger: prospecting %s - regions %d/%d, provinces %d/%d, rovers %d, landers %d, rate %d | %s | %s | %s",
-            r.body, r.mapped, r.regions, r.prospected, r.provinces, r.rovers, r.landers, r.rate,
+        print(string.format("space_ledger: prospecting %s - regions %d/%d, provinces %d/%d, rovers %d, rate %d | %s | %s | %s",
+            r.body, r.mapped, r.regions, r.prospected, r.provinces, r.rovers, r.rate,
             r.state_text, r.action_text, r.wait_text))
         if r.body == moon_row.name then mrow = r end
     end
@@ -329,10 +329,9 @@ if #l.pad_rows == 2 then
                 l.prospect_map_prospected, l.prospect_map_provinces, mrow.prospected, mrow.provinces))
     end
     if mrow then
-        check(mrow.rovers == 0 and mrow.landers == 0 and mrow.state_text == "Nothing prospects here.",
+        check(mrow.rovers == 0 and mrow.state_text == "Nothing prospects here.",
             "no prospector on the moon: " .. mrow.state_text)
-        check(mrow.action_text:find("rover") ~= nil and mrow.action_text:find("Lander") ~= nil
-              and mrow.action_text:find("Launch") ~= nil and mrow.action_text:find("Launchpad") ~= nil,
+        check(mrow.action_text:find("rover") ~= nil and mrow.action_text:find("Launch view") ~= nil,
             "the row says what to send and where it comes from: " .. mrow.action_text)
     end
     verify.capture("space_ledger_prospecting_none")

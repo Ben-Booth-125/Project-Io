@@ -46,7 +46,7 @@ Authority for the mechanic: `src/world/survey_system.{hpp,cpp}`; the badge rende
 
 **Mapping then prospecting is the one route to a body's ground** (Ben, 2026-11-10, NR-1179;
 BL-1639 (retire survey probe)). Nothing is bought: no probe is dispatched, and there is no survey fee and
-no survey verb. A body is revealed by the nation's own satellites, stations, Landers and rovers
+no survey verb. A body is revealed by the nation's own satellites, stations and rovers
 (§ Mapping, then prospecting, below).
 
 The player's view of a body, `body_component::survey`, reads one of three phases:
@@ -66,7 +66,7 @@ revealed at prospecting as a **band** (rich / moderate / sparse); exact amounts 
 extraction site is placed.
 
 The exploration loop: spot a promising body by orbital position and type → put a Survey satellite
-over it, or bring it into an Observatory's coverage, to map it → land a Lander or a rover to
+over it, or bring it into an Observatory's coverage, to map it → land a rover to
 prospect it → decide whether the deposit profile justifies founding a base and building.
 
 ### Mapping, then prospecting (Ben, 2026-11-10)
@@ -78,8 +78,8 @@ readable.
 - **Mapping is done from orbit**: by a Survey satellite at one of the body's nodes, or by a station
   Observatory with the body in its owner's comms coverage (`../economy/SPACE_ASSETS.md` § Satellites,
   § Comms coverage). It runs region by region, in raster order.
-- **Prospecting is done on the ground**: by a **rover** or a **Lander** at the body's surface
-  (`../military/SPACE_FLEETS.md`). It prospects mapped ground only, one province at a time, drawn at random.
+- **Prospecting is done on the ground**: by a **rover** at the body's surface
+  (`../economy/SPACE_ASSETS.md`). It prospects mapped ground only, one province at a time, drawn at random.
 
 **The unit of prospecting is the province** (Ben, 2026-12-02; BL-1798 (prospecting rework)).
 Provinces are revealed one at a time, each with its resources. Mapping keeps the region as its unit.
@@ -96,13 +96,13 @@ surveyed, as before.
 **The rules of the two steps:**
 
 - **Knowledge is the nation's own.** Mapping and prospecting are recorded per nation and per body:
-  what one nation's satellite maps, or its Lander prospects, reveals nothing to another. The home
+  what one nation's satellite maps, or its rover prospects, reveals nothing to another. The home
   world is surveyed for every nation; the star is never surveyed.
 - **Rates.** A Survey satellite maps **four regions every three months**; a working Observatory maps **two
-  regions a month** on each body in its owner's coverage. **A rover or a landed Lander prospects one
+  regions a month** on each body in its owner's coverage. **A rover prospects one
   province a month**, and **each Survey satellite a nation holds at the body adds one province a
   month** to that nation's rate there (Ben, 2026-12-03; BL-1820 (prospecting pace)). The satellites
-  quicken prospecting; they do not replace it: with no rover or Lander on the ground the rate is
+  quicken prospecting; they do not replace it: with no rover on the ground the rate is
   nothing. Mapping comes first in the month, so ground
   mapped this month can be prospected in it.
 - **Prospecting never runs ahead of mapping.** A province is prospectable once every tile in it is

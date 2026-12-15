@@ -2335,17 +2335,17 @@
   },
   {
    "id": "UI-154",
-   "name": "Base orders on the space-unit card (Selection)",
+   "name": "Landing-site pick (Planetary)",
    "kind": "sub-element",
    "parent": "UI-151",
    "source": [
-    "docs/ui/SELECTION.md § The space-unit element",
+    "docs/ui/PLANETARY.md",
     "docs/politics/NATIONS.md § Off-world bases",
-    "src/ui/circum_units.cpp"
+    "src/ui/body_surface_canvas.cpp"
    ],
-   "summary": "A Lander's Embark colonists toggle (count, Confirm embark) and, landed on another body, its Found base toggle: colonists and kit landed there against the founding's needs, a site list of one row per province with mapped, unclaimed land, and Confirm found base greyed with the shortfall.",
-   "interesting_question": "A Lander lands at a body's surface node, not on a tile; who picks the site?",
-   "resolution": "The player, from a list: one row per province (the founding claims the province), at its most habitable eligible tile. A canvas pick can join it later.",
+   "summary": "While Launch Lander is lit for the body: every province a base could be founded in washed, its site tile outlined, the chosen one brighter; a press picks or un-picks.",
+   "interesting_question": "Who picks the site a Lander comes down on?",
+   "resolution": "The player, on the ground: the province is the grain of the choice, since the base claims it whole.",
    "checks": [
     "base_prospect_ui"
    ]

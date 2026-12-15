@@ -20,10 +20,9 @@
 verify.goto_surface("home")
 verify.frames(2)
 
--- A space convoy (the base kit held aboard a landed cargo Lander), the moon mapped
--- whole and nothing prospected, and a convoy in flight between two bodies.
+-- The moon mapped whole and nothing prospected, and a convoy in flight between two bodies.
 local bp = verify.base_prospect_fixture()
-verify.expect(bp.staged, "the base fixture staged the moon and its Landers")
+verify.expect(bp.staged, "the base fixture staged the moon and its rovers")
 verify.seed_convoy("home", "asteroid", "iron_ore", 50.0)
 
 verify.command("ascend")
@@ -65,7 +64,8 @@ retired_draw_nothing("Circumplanetary")
 local supply = arm("supply")
 verify.expect(supply.lens == "supply", "Supply routes arms on the Circumplanetary rung")
 verify.expect(has(supply.caption, "Supply routes |"), "Supply routes captions itself")
-verify.expect(has(supply.caption, "1 space convoy"), "the staged space convoy is counted")
+-- No space convoy is staged: a Hauler carried one, and no nation raises a Hauler (BL-1924).
+verify.expect(has(supply.caption, "No space convoys in flight"), "the caption says no space convoy flies")
 verify.capture("space_lenses_circum_supply")
 
 local survey = arm("survey")

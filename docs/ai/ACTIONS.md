@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*322 entries — 91 gameplay · 46 canvas · 15 lens · 118 ledger · 52 chrome.*
+*321 entries — 90 gameplay · 46 canvas · 15 lens · 118 ledger · 52 chrome.*
 
 ---
 
@@ -1444,52 +1444,37 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Undo part of an Early Space plan without touching the Digitisation queue ahead of it.
 
-### `gameplay.space_embark_colonists` — The Selection band's space-unit card for the player's own Lander with passenger berths (SELECTION.md § The space-unit element): the Embark colonists press, the count slider and Confirm embark. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam; the verb is offworld_base.hpp's. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
+### `gameplay.space_launch_lander` — The near-space command seam, in-process: apply_space_command (src/world/space_command.hpp); the verb is offworld_base.hpp's launch_lander, and its pure twin quote_lander prices it.
 
-**Press.** Press Embark colonists: a TOGGLE - lit, it shows the count (thousands, a berth each; every free berth by default) and Confirm embark <n> thousand; pressing it again while lit disarms it. Greyed with its reason where boarding cannot happen: not at the home body (idle in its low orbit, or landed), no staffed Launchpad there, or every berth taken. The summary reads 'Colonists: n thousand of b berths'. On the fleet card it takes the Landers among the ticked ships, or among the whole fleet when none is ticked: the count runs to their free berths together, and Confirm fills them in ascending id, one command per Lander. In-process: apply_space_command({nation, verb=12 embark_colonists, subject=lander, slot=colonists}). A refusal answers on the card's message line with the verb's reason.
-
-| Arg | Type | Meaning |
-|---|---|---|
-| `subject` | `entity_id (space unit)` | The nation's own Lander with a passenger bay. |
-| `slot` | `int32` | Colonists to board, in thousands of heads (one passenger berth each); 1 .. 65536 at the seam, and no more than the free berths. |
-
-**Valid when:**
-- The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands - each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own - and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing. A refusal by the verb itself is rejected_refused, with `base` naming the reason; it too mutates nothing.
-- The unit is a Lander with passenger berths (rejected_not_lander), idle in its nation's home body's low orbit or landed on its surface (rejected_wrong_node), and the nation holds a completed, staffed Launchpad on that body (rejected_no_pad).
-- The colonists fit the berths left free (rejected_no_berths), and one of the nation's centres on its home body can spare them and keep a thousand (rejected_no_people); the most populous is drawn from, ties to the lower id.
-
-**Expected output.** applied: the heads leave that home population centre and ride aboard the Lander (world::space_colonists, saved at world_save_version 88). A unit lost with colonists aboard loses them.
-
-**Reason to select.** Carry the people a base is founded with (NATIONS.md § Off-world bases).
-
-### `gameplay.space_found_base` — The Selection band's space-unit card for the player's own Lander landed on another body's surface (SELECTION.md § The space-unit element): the Found base press, the colonists and base-kit lines, the site list and Confirm found base. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam; the verb is offworld_base.hpp's. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed).
-
-**Press.** Press Found base (open once Off-World Bases is held and the nation holds fewer bases than its limit; at the limit it greys with 'base limit reached: n of m bases; later space technology raises it', and its hover names the count and the limit): a TOGGLE - lit, it reads 'Colonists landed here: n of 2 thousand' and 'Base kit landed here: k of 20 Machinery' (green when enough, red when short; every Lander of the nation landed on that body counts), opens the body's Planetary canvas with every candidate province washed and its site tile outlined (PLANETARY.md, the Base candidate sites row), and lists the candidates on the card: one row per FULLY PROSPECTED province no nation holds - '<province> (col, row)  habitability h  <up to three goods>' - at its most habitable free land tile, most habitable first. Pressing a row picks it and centres the canvas on it; a press inside a candidate province on the canvas picks the same site. A Lander lands at the body's surface, not a tile, so the row IS the site pick. Press a row (a toggle: the chosen row un-picks), then Confirm found base, greyed with 'too few colonists landed here' or 'too little base kit landed here' while either falls short. In-process: apply_space_command({nation, verb=11 found_base, subject=tile}). A refusal answers on the card's message line with the verb's reason.
+**Press.** In-process: apply_space_command({nation, verb=26 launch_lander, subject=the Launchpad it leaves from, target=the tile it lands on}). quote_lander(world, registry, nation, pad, tile) returns every cost, what is held of each and the one reason it is refused, and writes nothing. found_base (verb 11) and embark_colonists (verb 12), the flow this replaces, are always refused (rejected_retired).
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `subject` | `entity_id (tile)` | The tile the base stands on: land on another body's surface. |
+| `subject` | `entity_id (building)` | A Launchpad of the nation's, on a body other than the one it lands on. |
+| `target` | `uint32 (tile)` | The landing tile: land, in a fully prospected province no nation holds. |
 
 **Valid when:**
-- The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands - each enum range-checked as a raw byte, each entity id checked to exist and to be the nation's own - and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing. A refusal by the verb itself is rejected_refused, with `base` naming the reason; it too mutates nothing.
+- The actor is a nation (rejected_unknown_nation otherwise). The seam validates every field as the value that lands and rejects the whole command on any violation (rejected_invalid / rejected_not_owner), mutating nothing. A refusal by the verb itself is rejected_refused, with `base` naming the reason; it too mutates nothing.
 - The nation holds base_founding (the Early Space tree's Off-World Bases) - rejected_tech_locked.
-- The nation holds fewer off-world bases in all than its limit: 2, plus 1 for each held Early Space node carrying the offworld_base_limit modifier (Refuelled Off-World, Transfer Network, Orbital Defence Battery); a razed base does not count - rejected_base_limit (NATIONS.md § Off-world bases).
-- The tile is land on a gridded body other than the star and the nation's home body (rejected_invalid), and the nation has MAPPED it (rejected_unmapped), and has PROSPECTED the province the tile lies in (rejected_unprospected; DISCOVERY.md § Mapping, then prospecting).
-- Nobody owns the tile, no centre or building stands on it, and no nation holds its province (rejected_claimed).
-- The nation's Landers landed on that body's surface carry, between them, at least 2 colonists (thousands; rejected_no_colonists) and 20 machinery held as cargo, the base kit (rejected_no_kit). Both are first-cut stand-ins, not yet authored by a doc.
+- Its off-world bases and its Landers in flight together are fewer than its limit: 2, plus 1 for each held Early Space node carrying the offworld_base_limit modifier; a razed base does not count - rejected_base_limit (NATIONS.md § Off-world bases).
+- The tile is land on a gridded body other than the star and the home world (rejected_invalid), mapped by the nation (rejected_unmapped), its province fully prospected by it (rejected_unprospected) and held by nobody (rejected_claimed), with no other Lander of the nation flying there (rejected_in_flight).
+- The pad is complete, staffed and not idled (rejected_no_pad), on another body (rejected_same_body) that is not blockaded for the nation (rejected_blockaded); a route joins the two (rejected_no_route) within a rocket's range one way (rejected_range).
+- One of the nation's centres on the pad's body holds more than the 10 thousand colonists it carries (rejected_no_people); the most populous is drawn from, ties to the lower id.
+- The market the pad trades at can sell the lot whole under the fair-price ceiling (rejected_no_market, rejected_goods_short): a Launchpad's construction basket and the starter goods, 20 water, 20 food rations, 10 machinery, 10 propellant.
+- The pad holds one whole rocket (rejected_no_rocket) and the boost for the path one way at the Lander's weight, 100 (rejected_boost_short); the treasury covers the goods at the posted price and the Launchpad's build credits (rejected_treasury).
 
-**Expected output.** applied: a body with no provinces is partitioned (prospecting has already partitioned any body it touched); the base's province becomes the nation's (every unowned tile, and the holder); a population centre with every landed colonist stands on the tile; the body's market is founded there if it had none; a Track is laid from the tile; the colonists and the kit are spent. From then on the base buys its life support (water and food rations per thousand, by the habitability its tile lacks) off its own market each month, or shrinks. Saved (world_save_version 88).
+**Expected output.** applied: the goods leave the shelf, the credits the treasury, one rocket and the boost the pad, and the colonists their centre; a one-way flight of kind lander stands in world::rocket_flights. The day it comes down it founds the base: the province becomes the nation's, a population centre with every colonist stands on the tile, the body's market is founded if it had none, a Track is laid, the Launchpad stands complete at Round trip only, and the starter goods are on the base's shelf. If the province was claimed on the way it takes the nearest province that still qualifies; with none it is lost with all aboard. On a body where the nation already has a Launchpad the parts land on the shelf as goods.
 
 **Reason to select.** Open ground on another body: build, extract and trade there as at home.
 
 ### `gameplay.space_unit_move` — The Selection band's space-unit card (SELECTION.md § The space-unit element): the Move press, the fleet card's ship tick boxes, the destination list, the 'Move costs delta-v x of y' line and Confirm move; and a right-click on a node or body of the Circumplanetary or Solar canvas (CIRCUMPLANETARY.md § Right-click to move).
 
-**Press.** Press Move: a TOGGLE - lit, it lists every node the unit can be sent to with the path's delta-v and days (greyed '(over budget)' where the budget cannot pay); pressing it again while lit disarms it. Press a destination row (a toggle: the chosen row un-picks) to see the move's delta-v against the budget, then Confirm move. On the fleet card the move takes the ticked ships, or the whole fleet when none is ticked: the whole fleet goes as one move_fleet; ticked ships go as one move_unit each; either way the list and the preview are held to the weakest budget among them. OR, with the player's own ships selected, RIGHT-CLICK a node on the Circumplanetary canvas (a ring, a diamond or its slot row; a body there means its low orbit, or its surface when every ship ordered is a Lander) or a body on the Solar canvas (its low orbit, a Lander's surface): the same move on the same ships, sent at once with no preview step. A refusal (already there, no route, a surface for a hull other than a Lander, over budget with its delta-v x of y, in transit) shows as a tooltip at the pointer and sends nothing; with no own ship selected a right-click is no order. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb move_unit (13) or move_fleet (14), subject = the unit, node = the destination.
+**Press.** Press Move: a TOGGLE - lit, it lists every node the unit can be sent to with the path's delta-v and days (greyed '(over budget)' where the budget cannot pay); pressing it again while lit disarms it. Press a destination row (a toggle: the chosen row un-picks) to see the move's delta-v against the budget, then Confirm move. On the fleet card the move takes the ticked ships, or the whole fleet when none is ticked: the whole fleet goes as one move_fleet; ticked ships go as one move_unit each; either way the list and the preview are held to the weakest budget among them. OR, with the player's own ships selected, RIGHT-CLICK a node on the Circumplanetary canvas (a ring, a diamond or its slot row; a body there means its low orbit) or a body on the Solar canvas (its low orbit): the same move on the same ships, sent at once with no preview step. A refusal (already there, no route, a surface, over budget with its delta-v x of y, in transit) shows as a tooltip at the pointer and sends nothing; with no own ship selected a right-click is no order. Applied through apply_space_command (src/world/space_command.hpp, the near-space seam the Space ledger's presses take), validated whole as the value that lands; every verb applies at once. Not yet on the --serve wire. Verb move_unit (13) or move_fleet (14), subject = the unit, node = the destination.
 
 | Arg | Type | Meaning |
 |---|---|---|
 | `subject` | `entity_id` | The unit; for the fleet form, any unit of it (its nation's units at its node, not in transit). |
-| `node` | `orbital node (body, kind)` | The destination. A surface is a Lander's only. |
+| `node` | `orbital node (body, kind)` | The destination. No unit still built goes to a surface. |
 
 **Valid when:**
 - The unit is the player nation's own and not in transit (a unit in transit cannot be ordered until it arrives).
@@ -1555,7 +1540,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `cls` | `uint8 space_hull` | 0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser. |
+| `cls` | `uint8 space_hull` | 2 Tug, 3 Frigate, 4 Cruiser; 0 Hauler and 1 Lander are retired (rejected_retired). |
 | `target` | `uint32` | 1 = mark the design obsolete, 0 = live again. Any other value is rejected_invalid. |
 
 **Valid when:**
@@ -2606,7 +2591,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Expected output.** Every body with ground washed by the player's survey of it: a disc round the body, grey where unmapped, its mapped share of regions filled teal from 12 o'clock, its prospected share of provinces gold over that, and a tag reading 'N% mapped, p/P prospected'. The home world reads 'home world, known', whole; a body whose survey is complete reads whole. Bodies with no ground (the star, the giants) draw nothing. A caption at the canvas's left edge headed 'Survey' counts how many bodies off the home world are mapped in part and how many prospected, or says none is mapped yet (LENSES.md § Survey lens).
 
-**Reason to select.** What do I know of each body's ground? See at a glance where a Survey satellite still has regions to map and where a Lander or rover has mapped ground left to prospect, without descending to each body.
+**Reason to select.** What do I know of each body's ground? See at a glance where a Survey satellite still has regions to map and where a rover has mapped ground left to prospect, without descending to each body.
 
 ### `lens.trade_flow` — Minimap lens strip, Planetary rung, slot 7 — the exchange glyph (icons::trade_flow, ⇄). LENSES.md § Trade-flow lens.
 
@@ -3587,7 +3572,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - The Space ledger is open.
 
-**Expected output.** Shows that view. Re-clicking the active tab closes the ledger. LAUNCH: the class picker, the destination picker and the quote (ledger.space_launch). ASSETS: one row per satellite, station core, crewed mission and rover of yours that is not lost - class (and a satellite's role), node, state (in transit with its arrival month / active / decaying), upkeep per month, 'in coverage' or 'out of coverage' (coverage is reach only: every order lands at once). A station row selects that station (the Selection band's station element, ledger.selection_station_slot); a satellite row expands in place (ledger.space_retask). STATIONS: the inventory - one row per station you hold, 'Station - <node> (WxH, N modules)'; a row press selects that station and the Selection band manages it (ledger.selection_station_slot). A selector: re-pressing the selected row keeps it selected. PROSPECTING (BL-1836, ledgers/space.md § The Prospecting view): a body combo heads the view (ledger.space_prospect_body) - every body that can be prospected (any body with ground other than the home world), mapped or not; the chosen body is drawn as a flat map fit to the column, its prospected provinces in their terrain colours with province borders and unprospected ground dark (hovering a prospected province names it; a press on the map opens that body's Planetary canvas - a door, not a toggle). Under the map: 'p of n provinces prospected' (or 'Nothing prospected yet'), 'Mapped m / r regions from orbit', 'Found: <goods>' (the goods its prospected provinces hold), then (BL-1815, ledgers/space.md § Prospecting: how, and who) who prospects there and how to start: 'Prospecting: <n rover(s)>, <n Lander(s)>[, <n Survey satellite(s)>] - p provinces a month' naming the nation's active rovers and landed Landers on the body's surface and their combined rate (read from the prospecting rule, space_prospect_rate); with none, 'Nothing prospects here.' and what to send - 'Send a rover: Launch view, class Rover, to this body's surface.' and 'Or land a Lander: raise one at a Launchpad (Military ledger, Recruit, Space), then move it to this surface.'; when every mapped province is prospected, 'Prospecting waits for mapping: a Survey satellite at this body, or an Observatory with it in coverage, maps more.'; 'Every province prospected.' when the body is done. Then 'N provinces open to a base' (fully prospected, held by no nation). CREW: the astronaut pool, its cap (per running Astronaut Training Centre), the centres built and running, astronauts trained per month (0 at the cap), then each station's crew aboard against crew needed and each crewed mission's crew.
+**Expected output.** Shows that view. Re-clicking the active tab closes the ledger. LAUNCH: the class picker, the destination picker and the quote (ledger.space_launch). ASSETS: one row per satellite, station core, crewed mission and rover of yours that is not lost - class (and a satellite's role), node, state (in transit with its arrival month / active / decaying), upkeep per month, 'in coverage' or 'out of coverage' (coverage is reach only: every order lands at once). A station row selects that station (the Selection band's station element, ledger.selection_station_slot); a satellite row expands in place (ledger.space_retask). STATIONS: the inventory - one row per station you hold, 'Station - <node> (WxH, N modules)'; a row press selects that station and the Selection band manages it (ledger.selection_station_slot). A selector: re-pressing the selected row keeps it selected. PROSPECTING (BL-1836, ledgers/space.md § The Prospecting view): a body combo heads the view (ledger.space_prospect_body) - every body that can be prospected (any body with ground other than the home world), mapped or not; the chosen body is drawn as a flat map fit to the column, its prospected provinces in their terrain colours with province borders and unprospected ground dark (hovering a prospected province names it; a press on the map opens that body's Planetary canvas - a door, not a toggle). Under the map: 'p of n provinces prospected' (or 'Nothing prospected yet'), 'Mapped m / r regions from orbit', 'Found: <goods>' (the goods its prospected provinces hold), then (BL-1815, ledgers/space.md § Prospecting: how, and who) who prospects there and how to start: 'Prospecting: <n rover(s)>[, <n Survey satellite(s)>] - p provinces a month' naming the nation's active rovers on the body's surface and their combined rate (read from the prospecting rule, space_prospect_rate); with none, 'Nothing prospects here.' and what to send - 'Send a rover: Launch view, class Rover, to this body's surface.'; when every mapped province is prospected, 'Prospecting waits for mapping: a Survey satellite at this body, or an Observatory with it in coverage, maps more.'; 'Every province prospected.' when the body is done. Then 'N provinces open to a base' (fully prospected, held by no nation). CREW: the astronaut pool, its cap (per running Astronaut Training Centre), the centres built and running, astronauts trained per month (0 at the cap), then each station's crew aboard against crew needed and each crewed mission's crew.
 
 **Reason to select.** Move between the five questions the ledger answers.
 
@@ -3605,7 +3590,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Expected output.** The view shows that body: its flat map (prospected provinces in their terrain colours with province borders, unprospected ground dark), then its lines - provinces prospected of the total, regions mapped, goods found, who prospects there and at what rate or what to send, and the provinces open to a base (ledger.space_tab, PROSPECTING). A SELECTOR, exempt from the toggle rule: re-pressing the chosen body keeps it chosen. The choice holds while the ledger is open and across reopenings; a body the combo no longer offers falls back to the first. Default: the first body offered.
 
-**Reason to select.** See which provinces of a body are prospected and where the known ground lies, to decide where a rover or Lander goes next or where a base can be founded.
+**Reason to select.** See which provinces of a body are prospected and where the known ground lies, to decide where a rover goes next or where a base can be founded.
 
 ### `ledger.space_launch` — Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the pad selector (BL-1807; drawn when the nation holds two or more working pads), the boost header ('Boost b / cap  (+r a day)': what the chosen pad has banked, its cap and its daily intake; 'Boost - no staffed Launchpad on this body.' without one), the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press.
 
@@ -4047,13 +4032,13 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** See how each goal stands and go to it.
 
-### `ledger.military_space_design` — Military ledger (nav rail slot 7), Design tab, Space theatre: one LINE per hull class - Hauler, Lander, Tug, Frigate, Cruiser - reading the hull and its saved design's name when it has one ('Frigate: Lancer'); a hull with no saved design is dimmed. The design's delta-v, cargo, firepower, armour and hull points (or 'No saved design', the Cruiser 'built at a Shipyard only') are the row's HOVER, not a second line (BL-1819). Under the rows, 'Obsolete designs': a checkbox per hull with a saved design, labelled with its title.
+### `ledger.military_space_design` — Military ledger (nav rail slot 7), Design tab, Space theatre: one LINE per hull class a nation may build - Tug, Frigate, Cruiser - reading the hull and its saved design's name when it has one ('Frigate: Lancer'); a hull with no saved design is dimmed. The design's delta-v, cargo, firepower, armour and hull points (or 'No saved design', the Cruiser 'built at a Shipyard only') are the row's HOVER, not a second line (BL-1819). Under the rows, 'Obsolete designs': a checkbox per hull with a saved design, labelled with its title.
 
 **Press.** Press a hull row: a TOGGLE that opens the space design canvas on that hull (ledger.space_design_canvas); pressing the row of the hull the canvas is open on closes it. Tick or untick an Obsolete designs checkbox: queues gameplay.space_set_design_obsolete for that hull (a spectator's checkboxes are disabled).
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull the canvas opens on. |
+| `hull` | `2 Tug, 3 Frigate, 4 Cruiser; 0 Hauler and 1 Lander are retired (rejected_retired)` | The hull the canvas opens on. |
 | `obsolete` | `bool, per hull with a saved design` | BL-1819: the checkbox's new state - ticked marks the design obsolete (Recruit's Space tab hides it behind 'Show obsolete (n)'), unticked makes it live again. It refuses nothing: an obsolete design can still be raised when shown. |
 
 **Valid when:**
@@ -4063,14 +4048,14 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** Open a hull's design to trade reach against payload and armour before raising a ship.
 
-### `ledger.space_design_canvas` — The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node.
+### `ledger.space_design_canvas` — The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node.
 
 **Press.** Press a slot box: a TOGGLE that opens that slot's module list (the lit box folds it). Press a module row: fits it in the hull's draft (a one-of-n selector; the fitted row does nothing; a module not researched is disabled and names the node that opens it). Hover a module row: the stats strip previews the design with it fitted. Type in the name field: the design's name (at most 32 characters; blank = no name, the design reads as its hull). Save design queues set_unit_design through apply_space_command (verb 13, cls = the hull, design = an item per slot, name = the field's text; a name over 32 bytes or with a control byte is rejected_invalid). Revert drops the hull's draft and the edited name. The return control, Escape, the opening press again, or closing the Military ledger closes the canvas.
 
 | Arg | Type | Meaning |
 |---|---|---|
 | `name` | `text, at most 32 bytes` | BL-1819: the design's name, given at Save. Editing it is a change Save commits (Save enables on a name change alone); Revert restores the saved name. |
-| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull the canvas shows. |
+| `hull` | `2 Tug, 3 Frigate, 4 Cruiser; 0 Hauler and 1 Lander are retired (rejected_retired)` | The hull the canvas shows. |
 | `slot` | `0 Drive, 1 Tanks, 2 Armament, 3 Armour, 4 Bay, 5 Debris arm` | The slot box pressed; only the hull's own slots are drawn. |
 | `module` | `a catalogue item id that fits the slot and the hull` | The module row pressed. |
 
@@ -4090,7 +4075,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 | Arg | Type | Meaning |
 |---|---|---|
 | `site` | `a Launchpad building id or a station id` | The site row pressed; the hull rows raise there. |
-| `hull` | `0 Hauler, 1 Lander, 2 Tug, 3 Frigate, 4 Cruiser` | The hull raised. Build days: Hauler 90, Lander 135, Tug 90, Frigate 180, Cruiser 360. |
+| `hull` | `2 Tug, 3 Frigate, 4 Cruiser; 0 Hauler and 1 Lander are retired (rejected_retired)` | The hull raised. Build days: Tug 90, Frigate 180, Cruiser 360. |
 
 **Valid when:**
 - The Military ledger is open on Recruit, Space theatre, with a site chosen (the first by default).

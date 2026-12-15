@@ -164,6 +164,8 @@ the **Off-World Bases** technology, straight after Remote Prospecting
 
 **The base opens with its Launchpad standing**, so it can take rockets from its first day. That pad
 starts, as every pad does, at Round trip only (`../economy/TRADE.md` § The receiving pad's setting).
+A nation holds one Launchpad a body, so a later base on a body where it has one puts the parts on its
+shelf instead.
 
 **From the base, the body works like the home world.** The base is a population centre and the
 nation's capital on that body: it claims the province it stands on, its Logistic Points carry along
@@ -188,9 +190,10 @@ limit of **2 off-world bases in all**, across every body. Each later Early Space
 adds **1**: Refuelled Off-World, Transfer Network and Orbital Defence Battery, one in each of the
 tree's three trees (`../economy/tech/EARLY_SPACE_TREE.md`; the node's `offworld_base_limit`
 modifier). A base counts while its nation holds its tile and it is not razed, so a razed base frees
-its place and a captured one counts for its captor. At the limit the founding is refused, and the
-Found base press greys with the count and the limit as its reason. The limit binds every nation
-alike: a rival's founding is refused at it exactly as the player's is.
+its place and a captured one counts for its captor. A Lander in flight counts as the base it will
+found. At the limit the launch is refused, and the Launch Lander press greys with the count and the
+limit as its reason. The limit binds every nation alike: a rival's Lander is refused at it exactly as
+the player's is.
 
 **A base must be kept alive.** Its population needs the habitability its body gives
 (`../CLIMATE.md`) and, where that falls short, life-support goods bought off its own market each

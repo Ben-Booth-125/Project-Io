@@ -52,15 +52,13 @@ body the combo no longer offers falls back to the first body with mapped ground,
 **The chosen body says what is prospecting there, and how to start** (Ben, 2026-12-03; BL-1815
 (prospecting tab actions)). Under its map, the chosen body answers "how do I prospect here?":
 
-- **Its prospectors, named.** The nation's active rovers and landed Landers on the body's surface,
-  by kind and count — *Prospecting: 1 rover, 2 Landers* — and the rate the nation prospects at there,
+- **Its prospectors, named.** The nation's active rovers on the body's surface,
+  by count — *Prospecting: 2 rovers* — and the rate the nation prospects at there,
   *n provinces a month*, the Survey satellites' share included and named when there is one. The rate
   is read from the prospecting rule, never written into the view, so it follows the rule when the
   rule moves.
 - **None there: what to send, and where it comes from.** A rover is launched from this ledger's
-  Launch view (class Rover, the body's surface as its destination). A Lander is raised at a
-  Launchpad on the Military ledger's Recruit Space tab, then moved to the body's surface from its
-  card. The view says both.
+  Launch view (class Rover, the body's surface as its destination). The view says so.
 - **Ground left, but not mapped.** When every mapped province is prospected, the view says
   prospecting waits for mapping and names what maps: a Survey satellite at one of the body's nodes,
   or an Observatory with the body in coverage. Its prospectors are still named.
