@@ -183,6 +183,15 @@ void grant_far_space(world& w, entity_id nation)
     for (const io::es::effect& e : io::es::effects)
         if (e.kind == io::es::effect_kind::mechanic && e.node >= 0 && e.node < io::es::node_count)
             st.es_held.set(static_cast<std::size_t>(e.node));
+    // BL-1922: these rows price the AUTHORED rocket, so no node that changes one is held
+    // (rocket_works_harness proves the nodes move the stats).
+    for (const io::es::effect& e : io::es::effects)
+    {
+        const std::string_view s = e.subject;
+        if (e.kind == io::es::effect_kind::modifier && e.node >= 0 && e.node < io::es::node_count
+            && (s == "rocket_payload" || s == "rocket_range" || s == "rocket_wear" || s == "flight_boost"))
+            st.es_held.reset(static_cast<std::size_t>(e.node));
+    }
 }
 
 void build(fixture& f)
