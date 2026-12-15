@@ -133,15 +133,16 @@ inline bool rocket_pad_fields_set(const building_component& b)
 float rocket_pad_room(const building_component& b, const rocket_params& p);
 
 /// BL-1922: do @p nation's pads bid for rockets now - it holds Rocketry, the research age is
-/// open, and a running pad of its has room?
-bool nation_pads_want_rockets(const world& w, entity_id nation, const rocket_params& p);
+/// open, and a running pad of its ON @p body has room? Only those pads can draw what a works
+/// there lists; a pad on another body is no reason to keep one running.
+bool nation_pads_want_rockets(const world& w, entity_id nation, entity_id body, const rocket_params& p);
 
-/// BL-1922 - THE TOP-UP (TRADE.md § The rocket is a good): what @p nation pays a building
-/// running @p rc whose month comes to @p net, so that it breaks even. 0 unless @p rc makes
-/// rockets, it ran this month (@p ran), it lost, and a pad of its nation still has room.
+/// BL-1922 - THE TOP-UP (TRADE.md § The rocket is a good): what @p nation pays a building on
+/// @p body running @p rc whose month comes to @p net, so that it breaks even. 0 unless @p rc makes
+/// rockets, it ran this month (@p ran), it lost, and a pad of its nation on that body still has room.
 /// Never above the loss. PURE, and the ONE definition: the realised reading, every forecast,
 /// the workforce solver and the nation's books all ask it.
-float rocket_works_topup(const world& w, const rocket_params& p, entity_id nation, const recipe* rc,
+float rocket_works_topup(const world& w, const rocket_params& p, entity_id nation, entity_id body, const recipe* rc,
                          float net, bool ran);
 
 /// Does @p pad hold a whole rocket?

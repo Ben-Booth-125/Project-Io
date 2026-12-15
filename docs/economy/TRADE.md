@@ -128,7 +128,7 @@ Lander, or a space unit raised at a pad takes one whole rocket from that pad, be
 does not bring it back.
 
 **A nation tops its rocket makers up to break even, automatically.** In a month a Rocket Works runs
-at a loss while its nation's pads still have room for rockets, the nation pays it the loss and no
+at a loss while its nation's pads on that body still have room for rockets, the nation pays it the loss and no
 more: never a profit, and nothing once the pads are full. The building's card shows it as a row, and
 every forecast of a Rocket Works counts it. It is not a setting.
 

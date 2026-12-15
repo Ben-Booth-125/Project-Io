@@ -83,7 +83,7 @@ enum class trade_refusal : std::uint8_t
     no_route,    ///< Same body, and no viable leg reaches it.
     front_closed, ///< BL-1505: same body, and every leg crosses a front the shipper is at war across.
     costly,      ///< Routed, but the haul eats the margin.
-    no_propellant, ///< A space lane, but the pool cannot fuel the launch.
+    no_propellant, ///< Retired (BL-1923): no trade crosses space here. The slot is kept.
     no_room,     ///< Clears the margin, but cannot absorb more at the landed cost.
     no_funds,    ///< The rule would send, but the corporation cannot pay for the convoy.
     room,        ///< The rule would send; held by one-destination-per-pass or the LP cap.

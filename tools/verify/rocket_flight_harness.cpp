@@ -627,6 +627,60 @@ void rule_rows(const recipe_registry& reg)
         check(near_to(rocket_boost_price(w, reg, f.home_pad), basket[PR] * 64.0 + basket[SC] * 310.0, 1e-2)
                   && rocket_boost_price(w, reg, f.home_pad) > 64.0f,
               "P1", fmt("one boost at the pad costs %.1f to replace", rocket_boost_price(w, reg, f.home_pad)));
+        // A pad on another method is priced by what THAT method burns.
+        w.buildings.at(f.home_pad).boost_method = 2;
+        const std::array<float, resource_count> other = pad_intake_basket(reg.space_assets(), 2);
+        check(pad_boost_method(w, f.a, w.buildings.at(f.home_pad)) == 2 && other[SC] == 0.0f
+                  && near_to(rocket_boost_price(w, reg, f.home_pad), other[PR] * 64.0, 1e-2),
+              "P2", fmt("on propellant alone one boost costs %.1f", rocket_boost_price(w, reg, f.home_pad)));
+    }
+    { // O3 an order to one pad before a paying mix to another
+        fixture f;
+        ready(f, 1.0f, 1000.0f); // ore pays to the moon
+        world& w = f.w;
+        f.far_pad = add_pad(w, f.a, f.far_tile, 1.0f); // a later id than the moon's
+        w.buildings.at(f.far_pad).one_way_arrivals = true;
+        offer(w, f.home_mkt, f.far_mkt, COPPER, 50.0f, 50.0f, 10.0f); // sells at a loss there
+        set_rocket_order(w, f.a, f.home_pad, f.far_pad, rt::copper_ore, 10.0f);
+        world dry = w;
+        const auto q = month(w, reg);
+        check(q.size() == 1 && q[0].to_pad == f.far_pad && near_to(aboard(q[0].load, COPPER), 10.0, 1e-3), "O3a",
+              "one rocket, an order to the far pad and a paying load to the moon: the order flies");
+        dry.buildings.at(f.home_pad).rockets = 2.0f;
+        dry.buildings.at(f.home_pad).boost = 1.0f; // the order waits; so does everything else there
+        dry.buildings.at(f.moon_pad).one_way_arrivals = true;
+        const auto none = month(dry, reg);
+        const bool waits = none.empty() && quote_rocket_trip(dry, reg, f.a, f.home_pad, f.far_pad).block == rocket_trip_block::boost_short;
+        dry.buildings.at(f.home_pad).boost = q[0].boost() * 0.95f;
+        const bool mix_could = quote_rocket_trip(dry, reg, f.a, f.home_pad, f.moon_pad).flies();
+        check(waits && mix_could && month(dry, reg).empty(), "O3b",
+              "while that order waits for boost, a load to the moon the bank could lift does not take it");
+    }
+    { // U1 the purse
+        fixture f;
+        ready(f, 1.0f, 1000.0f);
+        world& w = f.w;
+        w.nations.at(f.a).treasury = 1000.0f;
+        w.state_ledger[f.a].committed = 700.0f;
+        const float ledger = quote(f, reg).load.cost;
+        economy_report rep;
+        rep.pad_spend[f.a] = 200.0f;
+        std::map<entity_id, float> committed;
+        std::vector<rocket_trip_quote> q;
+        set_rocket_order(w, f.a, f.home_pad, f.moon_pad, rt::iron_ore, 100.0f);
+        run_rocket_launches(w, reg, rep, committed, &q);
+        check(near_to(ledger, 300.0, 1e-2) && q.size() == 1 && near_to(q[0].load.cost, 100.0, 1e-2), "U1",
+              fmt("of 1000, 700 is owed to the nation's works: %.0f of cargo; the pads drew 200: %.0f", ledger,
+                  q.empty() ? -1.0f : q[0].load.cost));
+    }
+    { // G2 a second pad on one body, as a war hands over
+        fixture f;
+        ready(f, 0.0f, 1000.0f);
+        world& w = f.w;
+        const entity_id second = add_pad(w, f.a, f.home_tile, 1.0f);
+        w.buildings.at(second).rockets = 1.0f;
+        const auto q = month(w, reg);
+        check(q.size() == 1 && q[0].from_pad == second, "G2", "a second pad on the home body launches too");
     }
 }
 
@@ -817,6 +871,26 @@ void hazard_rows(const recipe_registry& reg)
         const rocket_day_report back = until(w, reg, 10, home_one);
         check(over && back.home == 1 && near_to(w.buildings.at(f.home_pad).rockets, 1.0f - p.wear, 1e-5), "H5",
               "its home pad gone, it waits in orbit over home");
+    }
+    { // H6 a pad rebuilt under a new id
+        fixture f;
+        ready(f, 1.0f, 1000.0f);
+        world& w = f.w;
+        set_rocket_order(w, f.a, f.moon_pad, f.home_pad, rt::silica, 5.0f);
+        month(w, reg);
+        const building_component was = w.buildings.at(f.moon_pad);
+        auto& assets = w.nations.at(f.a).state_assets;
+        assets.erase(std::remove(assets.begin(), assets.end(), f.moon_pad), assets.end());
+        w.buildings.erase(f.moon_pad);
+        const bool waits = days(w, reg, 40).landed == 0;
+        const entity_id rebuilt = w.create_entity();
+        w.buildings.emplace(rebuilt, was);
+        assets.push_back(rebuilt);
+        const rocket_day_report r = until(w, reg, 10, landed_one);
+        check(waits && r.landed == 1 && the_flight(w).to_pad == rebuilt, "H6a",
+              "its far pad demolished and built again, it lands at the new one");
+        month(w, reg);
+        check(w.rocket_orders.empty(), "H6b", "an order from the pad that is gone ends with the month");
     }
     { // N3 a Lander
         fixture f;

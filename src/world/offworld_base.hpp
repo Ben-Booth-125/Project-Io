@@ -295,8 +295,8 @@ offworld_base_op found_offworld_base(world& w, const recipe_registry& reg, entit
 /// BL-1924, THE OLD STREAM'S CONVERSION (world_save.cpp, streams older than v121): the
 /// Hauler and Lander hulls are retired. @p colonists (unit id -> thousands aboard) go back
 /// to their nation's most populous home centre; the crews of those hulls, flying or under
-/// construction, rejoin the astronaut pool; the cargo aboard goes back on the shelf it was
-/// bought off and its convoy ends; their designs, labels, units and raise orders are dropped.
+/// construction, rejoin the astronaut pool (the save's reader has already set their cargo
+/// down); their designs, labels, units and raise orders are dropped.
 void retire_carrier_hulls(world& w, const std::map<entity_id, int32_t>& colonists);
 
 /// The base's owner (its tile's nation), body and tile; null for an unknown centre.

@@ -45,8 +45,9 @@ class recipe_registry;
 // is the NEXT payload's worth, never the same goods twice.
 //
 // THE MONTH (`run_rocket_launches`, the end of the trade pass): every nation
-// ascending, every ordered pair of its running pads on different bodies (one pad
-// per nation per body, the lowest id), launches while the quote flies. The cargo is
+// ascending, every ordered pair of its running pads on different bodies launches while
+// the quote flies: first every pair with an order due, then the paying mix. A pad whose
+// order waits for boost launches nothing else that month. The cargo is
 // bought through `report.purchases` / `report.wants`, as a trade's is.
 //
 // THE DAY (`run_rocket_day`): see rocket_trade.hpp. A cargo lands as an ARRIVED

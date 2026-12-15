@@ -1151,9 +1151,13 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
     // a loss the dial should cut.
     const recipe* const works_rc = b.type == building_type::processing_facility ? reg.get_recipe(b.recipe) : nullptr;
     entity_id works_nation = null_entity;
+    entity_id works_body   = null_entity;
     if (works_rc != nullptr && works_rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
         if (const auto nit = w.tile_to_nation.find(b.tile); nit != w.tile_to_nation.end())
+        {
             works_nation = nit->second;
+            works_body   = w.tiles.at(b.tile).body;
+        }
 
     // The modelled net at one candidate target. Hoisted out of the search loop so
     // the building's CURRENT target can be priced by the identical model — the
@@ -1217,7 +1221,7 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
         const float net = revenue - input_cost - opex.maintenance - opex.wages;
         return works_nation == null_entity
             ? net
-            : net + rocket_works_topup(w, reg.rockets(), works_nation, works_rc, net, wt > 0 && eff > 0.0f);
+            : net + rocket_works_topup(w, reg.rockets(), works_nation, works_body, works_rc, net, wt > 0 && eff > 0.0f);
     };
 
     // BL-1322 (PRODUCTION.md § Workforce target and the auto-solver, Ben
@@ -2361,6 +2365,8 @@ void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, econ
             b.boost = std::min(cap, b.boost + intake * run);
             bid_rockets();
         }
+        if (pads_spent > 0.0f)
+            report.pad_spend[n] = pads_spent;
     }
 }
 
@@ -6196,6 +6202,9 @@ int advance_quarter_to(world& w, const recipe_registry& reg, int day_in_quarter,
             // BL-1923: so does a rocket in flight.
             for (int k = d + 1; k <= last && (!w.space_units.empty() || !w.stations.empty() || !w.rocket_flights.empty()); ++k)
             {
+                // The space day reads the day's own calendar (a Lander's pad stamps its
+                // completion), so construction closes the day before it, as the walk above does.
+                advance_construction_to(w, reg, k - 1);
                 run_space_day(w, reg);
             }
             // Nothing military left to walk: construction takes the rest in one call,

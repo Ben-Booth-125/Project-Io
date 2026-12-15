@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <set>
 
 // BL-1923 - see rocket_flights.hpp for the design. This is the arithmetic.
 
@@ -163,27 +164,39 @@ float next_return_profit(const world& w, const recipe_registry& reg, const rocke
     return std::isfinite(p) ? p : 0.0f;
 }
 
-/// Each running pad of @p nation, one per body (the lowest id), ascending pad id.
+/// Every running pad of @p nation, ascending pad id. Its builder allows one a body, but a war
+/// can hand over a second.
 std::vector<entity_id> launch_pads_of(const world& w, entity_id nation)
 {
-    std::map<entity_id, entity_id> by_body;
-    for (const entity_id bid : w.nations.at(nation).state_assets)
-    {
-        const auto bit = w.buildings.find(bid);
-        if (bit == w.buildings.end() || !rocket_pad_running(bit->second))
-            continue;
-        const auto tit = w.tiles.find(bit->second.tile);
-        if (tit == w.tiles.end())
-            continue;
-        const auto [it, fresh] = by_body.emplace(tit->second.body, bid);
-        if (!fresh && bid < it->second)
-            it->second = bid;
-    }
     std::vector<entity_id> out;
-    for (const auto& [body, pad] : by_body)
-        out.push_back(pad);
+    for (const entity_id bid : w.nations.at(nation).state_assets)
+        if (const auto bit = w.buildings.find(bid); bit != w.buildings.end() && rocket_pad_running(bit->second)
+            && w.tiles.count(bit->second.tile) != 0)
+            out.push_back(bid);
     std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
     return out;
+}
+
+/// The pad a flight bound for @p pad on @p body uses now: @p pad itself while it is the
+/// nation's, else the nation's lowest-id pad there (one rebuilt, or held after a war), else
+/// @p pad still, and the flight waits.
+entity_id standing_pad(const world& w, entity_id nation, entity_id pad, entity_id body)
+{
+    if (rocket_pad_body(w, nation, pad) == body)
+        return pad;
+    entity_id best = null_entity;
+    if (const auto nit = w.nations.find(nation); nit != w.nations.end())
+        for (const entity_id bid : nit->second.state_assets) // a pure minimum: the order cannot matter
+        {
+            const auto bit = w.buildings.find(bid);
+            if (bit == w.buildings.end() || bit->second.type != building_type::launchpad
+                || bit->second.ticks_remaining > 0 || (best != null_entity && bid > best))
+                continue;
+            if (rocket_pad_body(w, nation, bid) == body)
+                best = bid;
+        }
+    return best != null_entity ? best : pad;
 }
 
 /// Put @p f on its way to @p to, the next node of its path.
@@ -298,7 +311,8 @@ float rocket_boost_price(const world& w, const recipe_registry& reg, entity_id p
     const auto mit = w.markets.find(pad_market(w, pad));
     if (mit == w.markets.end())
         return 0.0f;
-    const std::array<float, resource_count> basket = pad_intake_basket(reg.space_assets());
+    const std::array<float, resource_count> basket = pad_intake_basket(
+        reg.space_assets(), pad_boost_method(w, owner_nation_of(w, pad), w.buildings.at(pad)));
     double price = 0.0;
     for (std::size_t r = 0; r < resource_count; ++r)
         if (basket[r] > 0.0f)
@@ -374,7 +388,7 @@ rocket_trip_quote quote_rocket_trip(const world& w, const recipe_registry& reg, 
     r.to_pad      = to_pad;
     r.from_market = q.from_market;
     r.to_market   = q.to_market;
-    r.purse       = std::max(0.0f, w.nations.at(nation).treasury - std::max(0.0f, committed));
+    r.purse       = std::max(0.0f, purse_room_ungated_of(w, nation) - std::max(0.0f, committed));
     r.order_cap   = s.payload;
     r.total_cap   = cap;
     r.margin      = reg.dispatch_margin();
@@ -466,8 +480,18 @@ uint32_t launch_rocket_trip(world& w, const recipe_registry& reg, economy_report
 int run_rocket_launches(world& w, const recipe_registry& reg, economy_report& report,
                         std::map<entity_id, float>& committed, std::vector<rocket_trip_quote>* launched)
 {
-    for (auto& [id, o] : w.rocket_orders)
-        o.sent = 0.0f; // a new month
+    for (auto it = w.rocket_orders.begin(); it != w.rocket_orders.end();) // ascending
+    {
+        // An order between pads the nation no longer holds can never fly again.
+        if (rocket_pad_body(w, it->second.nation, it->second.from_pad) == null_entity
+            || rocket_pad_body(w, it->second.nation, it->second.to_pad) == null_entity)
+        {
+            it = w.rocket_orders.erase(it);
+            continue;
+        }
+        it->second.sent = 0.0f; // a new month
+        ++it;
+    }
     std::vector<entity_id> nations;
     for (const auto& [nid, nc] : w.nations)
         if (!nc.ended)
@@ -479,21 +503,32 @@ int run_rocket_launches(world& w, const recipe_registry& reg, economy_report& re
         const std::vector<entity_id> pads = launch_pads_of(w, nid);
         if (pads.size() < 2)
             continue;
+        // What the month has already agreed to: the trades before this, and what the pads drew.
         float& agreed = committed[nid];
-        for (const entity_id from : pads)
-            for (const entity_id to : pads)
-            {
-                // Each launch takes a whole rocket, so the pad's count bounds the loop.
-                while (from != to && rocket_pad_has_rocket(w, from))
+        if (const auto sit = report.pad_spend.find(nid); sit != report.pad_spend.end())
+            agreed += sit->second;
+        // STANDING ORDERS FIRST, over every pair, then the paying mix. A pad whose order waits
+        // for boost launches nothing else this month, so the bank fills for it.
+        std::set<entity_id> held;
+        for (const bool orders : {true, false})
+            for (const entity_id from : pads)
+                for (const entity_id to : pads)
                 {
-                    const rocket_trip_quote q = quote_rocket_trip(w, reg, nid, from, to, agreed);
-                    if (launch_rocket_trip(w, reg, report, q, &agreed) == 0)
-                        break;
-                    ++n;
-                    if (launched != nullptr)
-                        launched->push_back(q);
+                    // Each launch takes a whole rocket, so the pad's count bounds the loop.
+                    while (from != to && held.count(from) == 0 && rocket_pad_has_rocket(w, from))
+                    {
+                        const rocket_trip_quote q = quote_rocket_trip(w, reg, nid, from, to, agreed);
+                        if (orders && q.load.orders.empty())
+                            break;
+                        if (orders && q.block == rocket_trip_block::boost_short)
+                            held.insert(from);
+                        if (launch_rocket_trip(w, reg, report, q, &agreed) == 0)
+                            break;
+                        ++n;
+                        if (launched != nullptr)
+                            launched->push_back(q);
+                    }
                 }
-            }
     }
     return n;
 }
@@ -533,6 +568,11 @@ void run_rocket_day(world& w, const recipe_registry& reg, rocket_day_report* out
         {
             w.rocket_flights.erase(it); // nobody's
             continue;
+        }
+        if (f.kind == rocket_flight_kind::trade)
+        {
+            f.from_pad = standing_pad(w, f.nation, f.from_pad, f.from_body);
+            f.to_pad   = standing_pad(w, f.nation, f.to_pad, f.to_body);
         }
         if (f.hop_days > 0)
         {

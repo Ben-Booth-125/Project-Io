@@ -682,6 +682,9 @@ struct economy_report
     /// of the nation step, after the prices cleared. `rocket_topups_booked` says it was:
     /// until then a reading of a works asks the top-up live, after it reads this.
     std::map<entity_id, float> rocket_topups;
+    /// What `run_pad_intake` drew for each nation's pads this tick, at posted prices: money the
+    /// rockets' purse counts as spent (rocket_flights.cpp). Same tick only: neither saved nor read later.
+    std::map<entity_id, float> pad_spend;
     bool                       rocket_topups_booked = false;
 };
 

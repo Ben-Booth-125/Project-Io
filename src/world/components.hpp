@@ -93,7 +93,7 @@ enum class resource_type : uint8_t
     // IT IS NOT FREE ANY MORE: BL-107 landed 2026-08-22 (world_save.cpp, magic
     // + `world_save_version`), so from then on a new resource_type value is a
     // save-format break and needs a version bump + migration.
-    propellant            = 26, ///< Launch propellant; consumed per space-mode convoy dispatch.
+    propellant            = 26, ///< Launch propellant; a Launchpad makes boost from it, a space unit's tank holds it.
     // --- Tier 2/3: processing chain roster (BL-340, 2026-08-11) ---
     //
     // Closes the minable-but-unsellable asymmetry on silica/copper_ore/

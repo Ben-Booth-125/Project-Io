@@ -33,7 +33,8 @@ void charge_topup(building_profit& out, const world& w, const recipe_registry& r
     }
     const recipe* rc = reg.get_recipe(b.recipe);
     if (rc != nullptr && rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
-        out.topup = rocket_works_topup(w, reg.rockets(), owner_nation_of(w, id), rc, out.net(), ran);
+        if (const auto tit = w.tiles.find(b.tile); tit != w.tiles.end())
+            out.topup = rocket_works_topup(w, reg.rockets(), owner_nation_of(w, id), tit->second.body, rc, out.net(), ran);
 }
 } // namespace
 
@@ -505,7 +506,7 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
     // BL-1922: a Rocket Works forecast at a loss is topped up by the ground's nation.
     if (type == building_type::processing_facility)
         if (const auto nit = w.tile_to_nation.find(tile_id); nit != w.tile_to_nation.end())
-            out.topup = rocket_works_topup(w, reg.rockets(), nit->second, reg.get_recipe(recipe_id), out.net(),
+            out.topup = rocket_works_topup(w, reg.rockets(), nit->second, w.tiles.at(tile_id).body, reg.get_recipe(recipe_id), out.net(),
                                            out.revenue > 0.0f);
     return out;
 }

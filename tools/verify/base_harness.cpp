@@ -640,6 +640,21 @@ void rows_mission()
                   e.w.population_centres.at(centre).population));
     }
 
+    {
+        // M3e: the month walked a day at a time, as the app walks it, and in one call, as a
+        // catch-up does, leave one world: the pad's completion day is the day it came down.
+        fixture a = in_flight, b = in_flight;
+        (void)advance_quarter_to(a.w, reg, k_construction_quarter_days, 0);
+        for (int d = 1; d <= k_construction_quarter_days; ++d)
+            (void)advance_quarter_to(b.w, reg, d, 0);
+        int day = 0;
+        for (const entity_id id : a.w.nations.at(a.a).state_assets)
+            if (id != a.pad)
+                day = a.w.buildings.at(id).completion_day;
+        check(a.w.offworld_bases.size() == 1 && day > 1 && a.w.state_hash(0) == b.w.state_hash(0), "M3e",
+              fmt("down on day %d of the month: one call and thirty leave the same world", day));
+    }
+
     // M4: the province taken on the way.
     const auto hold = [](fixture& x, uint32_t pid) {
         for (const entity_id t : x.w.provinces.find(pid)->tiles)

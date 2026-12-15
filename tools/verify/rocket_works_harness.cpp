@@ -593,9 +593,10 @@ int main()
         w.markets.at(f.market).price[RO] = 0.4f * base[RO];
         check(estimate_building_reading(w, reg, month(f, 0.0f, rid), f.works).topup == 0.0f, "T7",
               "a works that made nothing gets nothing");
-        check(rocket_works_topup(w, rp, f.a, reg.get_recipe(reg.recipe_id("spacecraft_components")), -50.0f, true) == 0.0f
-                  && rocket_works_topup(w, rp, f.b, rc, -50.0f, true) == 0.0f
-                  && rocket_works_topup(w, rp, f.a, rc, -50.0f, true) == 50.0f,
+        check(rocket_works_topup(w, rp, f.a, f.home, reg.get_recipe(reg.recipe_id("spacecraft_components")), -50.0f, true) == 0.0f
+                  && rocket_works_topup(w, rp, f.b, f.home, rc, -50.0f, true) == 0.0f
+                  && rocket_works_topup(w, rp, f.a, f.home, rc, -50.0f, true) == 50.0f
+                  && rocket_works_topup(w, rp, f.a, f.star, rc, -50.0f, true) == 0.0f,
               "T8", "another recipe, and a nation without Rocketry, get nothing; a loss of 50 is paid 50");
 
         // The forecasts, beside a world whose only difference is full pads.

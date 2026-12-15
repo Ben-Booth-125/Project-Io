@@ -400,7 +400,7 @@ site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& 
     q.profit.topup = 0.0f;
     if (type == building_type::processing_facility && q.profit.has_data && !q.starved)
         if (const auto nit = w.tile_to_nation.find(tile); nit != w.tile_to_nation.end())
-            q.profit.topup = rocket_works_topup(w, reg.rockets(), nit->second, reg.get_recipe(recipe_id),
+            q.profit.topup = rocket_works_topup(w, reg.rockets(), nit->second, w.tiles.at(tile).body, reg.get_recipe(recipe_id),
                                                 q.profit.net(), q.profit.revenue > 0.0f);
     return q;
 }
