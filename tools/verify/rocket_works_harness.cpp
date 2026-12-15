@@ -470,7 +470,8 @@ int main()
         check(order(f.a, f.pad, k_boost_method_count) == space_command_result::rejected_invalid
                   && order(f.a, f.pad, 256u) == space_command_result::rejected_invalid && method() == 0,
               "M3", "an index past the table is invalid (256 too, which a narrowing cast would read as 0)");
-        check(order(f.a, f.pad_b, 1) != space_command_result::applied && f.w.buildings.at(f.pad_b).boost_method == 0
+        check(!set_pad_boost_method(f.w, f.a, f.pad_b, 1) && !set_pad_boost_method(f.w, f.a, f.works, 1)
+                  && order(f.a, f.pad_b, 1) != space_command_result::applied && f.w.buildings.at(f.pad_b).boost_method == 0
                   && order(f.a, f.works, 1) != space_command_result::applied
                   && f.w.buildings.at(f.works).boost_method == 0,
               "M4", "another nation's pad, and a building that is no pad, are refused");
