@@ -2752,6 +2752,8 @@ void app::handle_key_down(const SDL_KeyboardEvent& key)
             m_ui.construction.road_arm_tile = null_entity;    // an armed tool disarms before its ledger goes
         else if (m_ui.pending_march_unit != null_entity)
             m_ui.pending_march_unit = null_entity;
+        else if (m_ui.fleet.found_armed)
+            m_ui.fleet.found_armed = false;                   // the Lander's landing-site pick (BL-1926)
         else if (m_ui.site_finder.armed && m_ui.site_finder.live)
             m_ui.site_finder.armed = false;                   // the finder's chosen building, while it owns the map press
         else if (ui::any_panel_open(m_ui))

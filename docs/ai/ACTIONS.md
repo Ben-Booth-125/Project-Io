@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*319 entries — 88 gameplay · 46 canvas · 15 lens · 118 ledger · 52 chrome.*
+*323 entries — 88 gameplay · 46 canvas · 15 lens · 122 ledger · 52 chrome.*
 
 ---
 
@@ -1407,7 +1407,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 ### `gameplay.space_launch_lander` — The near-space command seam, in-process: apply_space_command (src/world/space_command.hpp); the verb is offworld_base.hpp's launch_lander, and its pure twin quote_lander prices it.
 
-**Press.** In-process: apply_space_command({nation, verb=26 launch_lander, subject=the Launchpad it leaves from, target=the tile it lands on}). quote_lander(world, registry, nation, pad, tile) returns every cost, what is held of each and the one reason it is refused, and writes nothing. found_base (verb 11) and embark_colonists (verb 12), the flow this replaces, are always refused (rejected_retired).
+**Press.** In-process: apply_space_command({nation, verb=26 launch_lander, subject=the Launchpad it leaves from, target=the tile it lands on}). quote_lander(world, registry, nation, pad, tile) returns every cost, what is held of each and the one reason it is refused, and writes nothing. found_base (verb 11) and embark_colonists (verb 12), the flow this replaces, are always refused (rejected_retired). In the app: the body element's Launch (ledger.selection_lander_launch).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -3993,6 +3993,61 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** See how each goal stands and go to it.
 
+### `ledger.selection_launch_lander` — Selection band, a body's element, beside its Survey section: the Launch Lander press (docs/ui/SELECTION.md § The body element's order is Launch Lander).
+
+**Press.** Select a body, then press 'Launch Lander'. It is a toggle: a second press folds the order away, as Esc does and as selecting anything else does.
+
+**Valid when:**
+- App is in game, a nation is seated and not spectating, and the selected body is neither the star nor the home world.
+- Off, with one line saying the first thing missing: the Off-World Bases technology; the body mapped from orbit; a province prospected there (a rover does that) and still free; a Launchpad of the player's on another body; room under the base limit, Landers in flight counted.
+
+**Expected output.** Unfolds the order in the element and opens the body's surface canvas with every province a base could stand in washed. Issues no command.
+
+**Reason to select.** To see what a base on this body would cost, from which Launchpad, and to order it.
+
+### `ledger.selection_lander_pad` — The unfolded Launch Lander order: the From dropdown of the player's Launchpads on other bodies.
+
+**Press.** Open the dropdown and press a Launchpad. A selector: the chosen row stays chosen.
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `pad` | `entity_id (building)` | A Launchpad of the player's, named by body and place. One that cannot launch is listed with its reason. |
+
+**Valid when:**
+- The Launch Lander order is unfolded.
+
+**Expected output.** The order is priced from that pad: its market, rockets, boost, people and travel days. Issues no command.
+
+**Reason to select.** To launch from the pad that holds the rocket, the boost and the goods.
+
+### `ledger.selection_lander_site` — The unfolded Launch Lander order: the landing-site list, and the washed provinces on the body's surface canvas.
+
+**Press.** Press a row, or any ground of a washed province on the map. A toggle: pressing the chosen one un-picks it.
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `site` | `province` | A fully prospected province no nation holds. The row gives its landing tile and the goods in its ground. |
+
+**Valid when:**
+- The Launch Lander order is unfolded.
+- No Lander of the player's is already flying to that province (its row is greyed).
+
+**Expected output.** The Lander will come down there: the row lights, the province is washed brighter, and a row press frames it on the map. Issues no command.
+
+**Reason to select.** The base claims the whole province it lands in, so pick the ground worth holding.
+
+### `ledger.selection_lander_launch` — The unfolded Launch Lander order: the Launch press above the price.
+
+**Press.** Press 'Launch'.
+
+**Valid when:**
+- A landing site is picked.
+- Everything gameplay.space_launch_lander requires: the press is off with the quote's one reason otherwise, and the short costs read red.
+
+**Expected output.** Issues gameplay.space_launch_lander for the chosen pad and site. Every cost is spent, the order folds, and the element says the Lander is on its way and the day it is due. A notice follows when it lands or is lost (chrome.war_notice).
+
+**Reason to select.** Found the base.
+
 ### `ledger.military_space_design` — Military ledger (nav rail slot 7), Design tab, Space theatre: one LINE per hull class a nation may build - Tug, Frigate, Cruiser - reading the hull and its saved design's name when it has one ('Frigate: Lancer'); a hull with no saved design is dimmed. The design's delta-v, cargo, firepower, armour and hull points (or 'No saved design', the Cruiser 'built at a Shipyard only') are the row's HOVER, not a second line (BL-1819). Under the rows, 'Obsolete designs': a checkbox per hull with a saved design, labelled with its title.
 
 **Press.** Press a hull row: a TOGGLE that opens the space design canvas on that hull (ledger.space_design_canvas); pressing the row of the hull the canvas is open on closes it. Tick or untick an Obsolete designs checkbox: queues gameplay.space_set_design_obsolete for that hull (a spectator's checkboxes are disabled).
@@ -4267,14 +4322,14 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** To go straight from what wants attention to where it is answered. Offers of peace or friendship are not alerts (Ben, 2026-11-05).
 
-### `chrome.war_notice` — War notice, top centre of the canvas area below the alert strip: one per war the player's nation has become party to, by either side's declaration, naming both parties (docs/ui/LAYOUT.md § War notice).
+### `chrome.war_notice` — War notice, top centre of the canvas area below the alert strip: one per war the player's nation has become party to, by either side's declaration, naming both parties; and one per Lander of the player's that landed or was lost (docs/ui/LAYOUT.md § War notice).
 
-**Press.** Press 'Dismiss', or 'Answer' on a war declared on the player and not yet answered, or 'Open Wars' on any other.
+**Press.** Press 'Dismiss', or 'Answer' on a war declared on the player and not yet answered, 'Open Wars' on any other war, or 'Go to base' on a Lander that landed.
 
 **Valid when:**
-- App is in game, a nation is seated, and a war the player's nation is party to has opened since the world was created or loaded.
+- App is in game, a nation is seated, and a war the player's nation is party to has opened since the world was created or loaded; or a Lander of the player's ended its flight since then.
 
-**Expected output.** Dismiss removes that notice. Answer opens the Diplomacy ledger's answer flow (ledger.diplomacy_answer) on that war; Open Wars opens the Wars tab; both also remove the notice. The notice leaves by itself if the war ends. It issues no command, and neither pauses nor changes the simulation.
+**Expected output.** Dismiss removes that notice. Answer opens the Diplomacy ledger's answer flow (ledger.diplomacy_answer) on that war; Open Wars opens the Wars tab; both also remove the notice. Go to base frames the new base on its surface canvas, selects its tile and removes the notice. The notice leaves by itself if the war ends. It issues no command, and neither pauses nor changes the simulation.
 
 **Reason to select.** To learn that a war has begun where the eye already is, and step straight to answering it.
 

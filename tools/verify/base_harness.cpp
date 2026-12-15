@@ -691,6 +691,10 @@ void rows_mission()
                   && people(x.w) == heads && x.w.nations.at(x.a).state_assets.size() == 2,
               "M4", fmt("claimed by Beta on the way: the base stands in the nearest of %zu provinces that still qualify, "
                         "pad and all", sites.size()));
+        const auto& rep = x.w.lander_reports; // BL-1926
+        check(rep.size() == 1 && rep[0].fate == lander_fate::landed && rep[0].diverted && rep[0].tile == best_tile
+                  && rep[0].centre == c,
+              "M4b", "the landing is reported with the base it founded, and as diverted");
     }
     // M5: every province taken.
     {
@@ -708,6 +712,10 @@ void rows_mission()
         x.w.rocket_flights.erase(fid);
         check(same && x.w.offworld_bases.empty() && people(x.w) == heads - 10, "M5",
               "no province left: nothing is written, and the ten thousand aboard are lost with the flight");
+        const auto& rep = x.w.lander_reports; // BL-1926: the player's notice
+        check(rep.size() == 1 && rep[0].fate == lander_fate::no_ground && rep[0].nation == x.a && rep[0].body == x.moon
+                  && rep[0].colonists == 10 && rep[0].centre == null_entity,
+              "M5b", "its end is reported once, as no ground left, and the report is not in the saved bytes");
     }
     // M6: a flight holds a place under the limit, and its province.
     {

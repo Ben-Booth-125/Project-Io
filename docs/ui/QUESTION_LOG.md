@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**113 surfaces** — 6 settled, 107 awaiting Ben's wording.
+**114 surfaces** — 6 settled, 108 awaiting Ben's wording.
 
 ---
 
@@ -75,6 +75,14 @@ alphabetical order.
 **Because:** Ben, 2026-11-25: battles take one to two months, and a unit is ten sub-units of 100 men whose line wears down sub-unit by sub-unit as the enemy's fire is drawn onto them (Ben, 2026-11-27; MILITARY.md § Battles, Sub-units). The battle card answers whether to stay; its per-unit bars cannot show which formations still hold the line, which have fallen back and which are gone, or how both sides wore down over weeks. The viewer draws the player's units on the left and the opponent's on the right, each unit a block of its ten sub-units in three states (in line, fallen back, destroyed), live only (Ben, 2026-11-27), under a timeline of both sides' readiness curves over the whole fight with the dug-in days shaded. Hits are implied by what changes on the sub-units, never drawn as lines (Ben's call on the mockup). It reads the battle's own day record and never simulates, so it cannot disagree with the fight. It carries no press: a unit leaves a fight by marching away (Ben, 2026-11-27). It opens only for the player's own fights, so a rival's composition stays as private as the card keeps it (BL-068).
 
 *Demanded by BL-1750, BL-1749 · `src/ui/battle_viewer.cpp`, `src/ui/battle_viewer.hpp`, `src/ui/body_surface_canvas.cpp`, `src/world/battle_system.hpp` · id `battle_viewer`*
+
+### Launch Lander on a body's Selection element, beside its survey section: the press with the one line saying what is missing; unfolded, the Launchpad dropdown, the landing-site list and the whole price against what is held, with Launch; folded, a line for each Lander on its way there.
+
+**Answers:** Can I put a base on this body, what is stopping me, what would it cost me from which Launchpad, and when does it arrive?
+
+**Because:** Ben, 2026-12-15: a Lander is unlocked beside the exploration options, by clicking the body, with a dropdown of Launchpads and a cost in credits and goods, rockets and boost among them. The body is where the wish to found a base starts, and it already says how far the survey has got, so the next step reads in the same place. One missing thing at a time, because a list of five locks is a wall and the first is the only one worth acting on. The price is the simulation's own quote, so the press never promises what the order would refuse.
+
+*Demanded by BL-1926 · `src/ui/lander_panel.cpp`, `src/ui/selection_panel.cpp`, `src/ui/alerts.cpp`, `src/ui/ui_state.hpp` · id `body_launch_lander`*
 
 ### Capital star (Planetary canvas: every nation's capital tile, on the plain canvas and most lenses)
 
@@ -664,7 +672,7 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 **Because:** A base is the only way a nation holds ground on another body (NATIONS.md § Off-world bases), and it claims the whole province it lands in, so the province is the grain of the choice. Only fully prospected, unheld provinces qualify; drawn on the ground itself, beside the deposits prospecting has revealed, they are compared where what decides between them can be seen.
 
-*Demanded by BL-1610 · `src/ui/body_surface_canvas.cpp`, `src/ui/ui_state.hpp` · id `space_unit_base_orders`*
+*Demanded by BL-1610, BL-1926 · `src/ui/body_surface_canvas.cpp`, `src/ui/lander_panel.cpp`, `src/ui/ui_state.hpp` · id `space_unit_base_orders`*
 
 ### The space-unit Selection element: the shared space-unit summary (owner, hull, design, node or transit, propellant against its tank, docking, standing bombard order) and, for the player's own unit, its orders - Move (a toggle opening the reachable destinations, each with its delta-v against the propellant held, an unaffordable one disabled; a chosen destination previews 'Move costs delta-v x of y' and a Confirm), Dock (only where a player station stands), Undock, Refuel, and Bombard (a toggle listing the provinces on the body that hold a target, or lifting a standing order). A fleet of more than one draws as the army group element's frame with an orders column (BL-1794): a header (lead hull, owner, ship count, node or transit, go to), the fleet mark drawn large, the fleet's stat grid (each stat its mean, its range beneath), one row per ship with a tick box, its delta-v as a bar against a full tank, propellant, hull points and cargo - a row's name opening that ship's own card, which leads back - and the orders column, applied to the ticked ships or the whole fleet when none is ticked. A single ship's card takes the same frame (BL-1811): its header with its state, its mark drawn large, its own stat grid, its row, the modules it is fitted with and the kit each is raised from (an armament's ordnance among them), and its orders column
 
@@ -778,11 +786,11 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 *Demanded by BL-1443 · `src/ui/body_surface_canvas.cpp`, `src/ui/ui_state.hpp`, `src/ui/presentation.hpp`, `src/core/app.cpp` · id `unit_right_click_orders`*
 
-### War notice: top centre of the canvas area, below the alert strip; one per war the player's nation has become party to, and one per nation ended by a war the player fought (the player's own end reads 'The campaign is lost', with Spectate and Return to menu)
+### War notice: top centre of the canvas area, below the alert strip; one per war the player's nation has become party to, and one per nation ended by a war the player fought (the player's own end reads 'The campaign is lost', with Spectate and Return to menu); and one per Lander of the player's that landed or was lost
 
-**Answers:** Has a war just started that involves me, and with whom? Has a war I fought ended a nation, and is it mine?
+**Answers:** Has a war just started that involves me, and with whom? Has a war I fought ended a nation, and is it mine? Did my Lander arrive, and if not, why?
 
-**Because:** Ben, 2026-11-09: a rival declared on him and he could not tell why his front read Not hostile. The alert strip names nobody and the chat line scrolls away at speed, so the one moment that changes what his fronts may do passed unmarked. The notice earns canvas space because it names both parties, waits to be dismissed, and is the door to the free answer. It is announced only for a war that opens in play, and it pauses nothing. A nation's end (NATIONS.md § Elimination) is the largest thing a war can do, and the player's own end is the campaign's end: it has to be said where he is looking, with the two ways on.
+**Because:** Ben, 2026-11-09: a rival declared on him and he could not tell why his front read Not hostile. The alert strip names nobody and the chat line scrolls away at speed, so the one moment that changes what his fronts may do passed unmarked. The notice earns canvas space because it names both parties, waits to be dismissed, and is the door to the free answer. It is announced only for a war that opens in play, and it pauses nothing. A nation's end (NATIONS.md § Elimination) is the largest thing a war can do, and the player's own end is the campaign's end: it has to be said where he is looking, with the two ways on. A Lander (BL-1926) ends its flight days after the press, off screen, with a base or a loss: the player is told once, with the door to the base or the reason it was lost.
 
 *Demanded by Ben's 2026-11-09 playtest; BL-1562 (war both hostile, elimination) · `src/ui/alerts.cpp`, `src/ui/ui_state.hpp`, `src/core/app.cpp` · id `war_notice`*
 

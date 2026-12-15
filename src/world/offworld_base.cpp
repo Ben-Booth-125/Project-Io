@@ -710,6 +710,13 @@ void run_offworld_base_quarter(world& w, const offworld_base_params& p, offworld
 
 // BL-1924 (see the header, THE LANDING). Lost with all aboard = nothing written: the
 // people and the goods left their ground at the launch, and the flight day erases `f`.
+void note_lander_report(world& w, const lander_report& r)
+{
+    if (w.lander_reports.size() >= k_lander_reports_max)
+        w.lander_reports.erase(w.lander_reports.begin());
+    w.lander_reports.push_back(r);
+}
+
 void land_rocket_lander(world& w, const recipe_registry& reg, const rocket_flight& f)
 {
     const auto nit = w.nations.find(f.nation);
@@ -736,6 +743,18 @@ void land_rocket_lander(world& w, const recipe_registry& reg, const rocket_fligh
         tile = best;
     }
     const offworld_base_op op = found_offworld_base(w, reg, f.nation, tile, f.colonists);
+    lander_report lr; // BL-1926: the player's notice
+    lr.fate      = op.result == offworld_base_result::ok ? lander_fate::landed : lander_fate::no_ground;
+    lr.nation    = f.nation;
+    lr.body      = f.to_body;
+    lr.colonists = f.colonists;
+    if (lr.fate == lander_fate::landed)
+    {
+        lr.tile     = tile;
+        lr.centre   = op.centre;
+        lr.diverted = tile != f.tile;
+    }
+    note_lander_report(w, lr);
     if (op.result != offworld_base_result::ok)
         return;
     const auto shelf = w.markets.find(op.market);

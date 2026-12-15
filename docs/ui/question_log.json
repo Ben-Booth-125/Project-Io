@@ -1295,9 +1295,9 @@
    "status": "drafted"
   },
   "war_notice": {
-   "surface": "War notice: top centre of the canvas area, below the alert strip; one per war the player's nation has become party to, and one per nation ended by a war the player fought (the player's own end reads 'The campaign is lost', with Spectate and Return to menu)",
-   "answers": "Has a war just started that involves me, and with whom? Has a war I fought ended a nation, and is it mine?",
-   "because": "Ben, 2026-11-09: a rival declared on him and he could not tell why his front read Not hostile. The alert strip names nobody and the chat line scrolls away at speed, so the one moment that changes what his fronts may do passed unmarked. The notice earns canvas space because it names both parties, waits to be dismissed, and is the door to the free answer. It is announced only for a war that opens in play, and it pauses nothing. A nation's end (NATIONS.md § Elimination) is the largest thing a war can do, and the player's own end is the campaign's end: it has to be said where he is looking, with the two ways on.",
+   "surface": "War notice: top centre of the canvas area, below the alert strip; one per war the player's nation has become party to, and one per nation ended by a war the player fought (the player's own end reads 'The campaign is lost', with Spectate and Return to menu); and one per Lander of the player's that landed or was lost",
+   "answers": "Has a war just started that involves me, and with whom? Has a war I fought ended a nation, and is it mine? Did my Lander arrive, and if not, why?",
+   "because": "Ben, 2026-11-09: a rival declared on him and he could not tell why his front read Not hostile. The alert strip names nobody and the chat line scrolls away at speed, so the one moment that changes what his fronts may do passed unmarked. The notice earns canvas space because it names both parties, waits to be dismissed, and is the door to the free answer. It is announced only for a war that opens in play, and it pauses nothing. A nation's end (NATIONS.md § Elimination) is the largest thing a war can do, and the player's own end is the campaign's end: it has to be said where he is looking, with the two ways on. A Lander (BL-1926) ends its flight days after the press, off screen, with a base or a loss: the player is told once, with the door to the base or the reason it was lost.",
    "backlog_item": "Ben's 2026-11-09 playtest; BL-1562 (war both hostile, elimination)",
    "files": [
     "src/ui/alerts.cpp",
@@ -1498,10 +1498,12 @@
    "answers": "Where on this body can a base stand, and which of those places do I want?",
    "because": "A base is the only way a nation holds ground on another body (NATIONS.md § Off-world bases), and it claims the whole province it lands in, so the province is the grain of the choice. Only fully prospected, unheld provinces qualify; drawn on the ground itself, beside the deposits prospecting has revealed, they are compared where what decides between them can be seen.",
    "backlog_item": [
-    "BL-1610"
+    "BL-1610",
+    "BL-1926"
    ],
    "files": [
     "src/ui/body_surface_canvas.cpp",
+    "src/ui/lander_panel.cpp",
     "src/ui/ui_state.hpp"
    ],
    "status": "drafted"
@@ -1812,6 +1814,21 @@
    "files": [
     "src/core/app_net.cpp",
     "src/ui/startup_screens.cpp"
+   ],
+   "status": "drafted"
+  },
+  "body_launch_lander": {
+   "surface": "Launch Lander on a body's Selection element, beside its survey section: the press with the one line saying what is missing; unfolded, the Launchpad dropdown, the landing-site list and the whole price against what is held, with Launch; folded, a line for each Lander on its way there.",
+   "answers": "Can I put a base on this body, what is stopping me, what would it cost me from which Launchpad, and when does it arrive?",
+   "because": "Ben, 2026-12-15: a Lander is unlocked beside the exploration options, by clicking the body, with a dropdown of Launchpads and a cost in credits and goods, rockets and boost among them. The body is where the wish to found a base starts, and it already says how far the survey has got, so the next step reads in the same place. One missing thing at a time, because a list of five locks is a wall and the first is the only one worth acting on. The price is the simulation's own quote, so the press never promises what the order would refuse.",
+   "backlog_item": [
+    "BL-1926"
+   ],
+   "files": [
+    "src/ui/lander_panel.cpp",
+    "src/ui/selection_panel.cpp",
+    "src/ui/alerts.cpp",
+    "src/ui/ui_state.hpp"
    ],
    "status": "drafted"
   }

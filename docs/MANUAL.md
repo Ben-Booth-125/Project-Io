@@ -365,6 +365,20 @@ intelligence channel.
 
 *Authority: `docs/ui/DISCOVERY.md`.*
 
+**Founding a base on another body.** A **Lander** carries people, a Launchpad and starter supplies from
+one body to another and founds a base where it comes down. Select the body you want: beside its survey,
+**Launch Lander** says the one thing you are still missing. You need the Off-World Bases technology,
+the body mapped from orbit, a province there prospected by a rover, and a Launchpad of your own on
+another body.
+
+Press it to choose the Launchpad it leaves from and the province it lands in, from the list or on the
+map. The price stands beside them: credits, goods off that pad's market, one rocket, boost and people,
+each against what you hold. All of it is spent at launch and the rocket does not come back. A hostile
+armed ship can destroy a Lander on the way. You may hold only so many bases, and a Lander in flight
+counts as one.
+
+*Authority: `docs/politics/NATIONS.md` § Off-world bases.*
+
 ### 4.9 Units and combat
 
 Units are hired at a military base from an era-keyed roster. A battle opens whenever hostile units

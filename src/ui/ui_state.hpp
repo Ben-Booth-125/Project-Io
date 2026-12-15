@@ -5,6 +5,7 @@
 #include "world/campaign_battle.hpp" // battle_day_record - the battle viewer's copy (BL-1750)
 #include "world/corp_command.hpp" // corp_command — the seam the ledger presses queue onto
 #include "world/entity.hpp"
+#include "world/rocket_trade.hpp" // lander_report - the Lander notices (BL-1926)
 #include "world/sentiment.hpp"    // sentiment_value — the Diplomacy ledger's trend samples
 #include "world/space_command.hpp" // space_command — the Space ledger's presses queue onto it
 
@@ -621,6 +622,10 @@ struct war_notice_state
     /// frame, and the undismissed notices of nations whose last war the player fought.
     std::set<entity_id>    ended_seen;
     std::vector<entity_id> ended_open;
+    /// BL-1926: the Lander ends already noticed (`world::lander_reports`, by flight id)
+    /// and the undismissed notices of the player's own.
+    std::set<uint32_t>         landers_seen;
+    std::vector<lander_report> landers_open;
     /// The campaign-lost notice's "Return to menu" press, read and cleared by app::render.
     bool request_menu = false;
 };
@@ -684,6 +689,11 @@ struct space_fleet_ui_state
     // draws the candidate sites and a press there picks one.
     bool      found_armed   = false;
     entity_id found_tile    = null_entity; ///< The site chosen (a toggle), null none.
+    // BL-1926: Launch Lander on the body element (lander_panel.hpp). The pick belongs to
+    // one selected body, and leaves with its selection.
+    entity_id found_body    = null_entity; ///< The body the pick is for.
+    entity_id lander_pad    = null_entity; ///< The Launchpad chosen to launch from.
+    entity_id lander_row_tile = null_entity; ///< The site the list last scrolled to.
     // BL-1813 (SPACE_RIGHT_CLICK_MOVE): a right-click on a space canvas. The last
     // refusal, shown as a tooltip near where it was pressed, and the moves issued.
     std::string rc_refusal;

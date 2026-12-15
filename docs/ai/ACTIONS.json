@@ -1912,13 +1912,13 @@
   {
    "id": "chrome.war_notice",
    "family": "chrome",
-   "surface": "War notice, top centre of the canvas area below the alert strip: one per war the player's nation has become party to, by either side's declaration, naming both parties (docs/ui/LAYOUT.md § War notice).",
-   "press": "Press 'Dismiss', or 'Answer' on a war declared on the player and not yet answered, or 'Open Wars' on any other.",
+   "surface": "War notice, top centre of the canvas area below the alert strip: one per war the player's nation has become party to, by either side's declaration, naming both parties; and one per Lander of the player's that landed or was lost (docs/ui/LAYOUT.md § War notice).",
+   "press": "Press 'Dismiss', or 'Answer' on a war declared on the player and not yet answered, 'Open Wars' on any other war, or 'Go to base' on a Lander that landed.",
    "args": [],
    "preconditions": [
-    "App is in game, a nation is seated, and a war the player's nation is party to has opened since the world was created or loaded."
+    "App is in game, a nation is seated, and a war the player's nation is party to has opened since the world was created or loaded; or a Lander of the player's ended its flight since then."
    ],
-   "expected_output": "Dismiss removes that notice. Answer opens the Diplomacy ledger's answer flow (ledger.diplomacy_answer) on that war; Open Wars opens the Wars tab; both also remove the notice. The notice leaves by itself if the war ends. It issues no command, and neither pauses nor changes the simulation.",
+   "expected_output": "Dismiss removes that notice. Answer opens the Diplomacy ledger's answer flow (ledger.diplomacy_answer) on that war; Open Wars opens the Wars tab; both also remove the notice. Go to base frames the new base on its surface canvas, selects its tile and removes the notice. The notice leaves by itself if the war ends. It issues no command, and neither pauses nor changes the simulation.",
    "reason_to_select": "To learn that a war has begun where the eye already is, and step straight to answering it."
   },
   {
@@ -5193,10 +5193,73 @@
    "reason_to_select": "Read the next age: what reaching space opens, what keys each branch, and whether the gate is met."
   },
   {
+   "id": "ledger.selection_launch_lander",
+   "family": "ledger",
+   "surface": "Selection band, a body's element, beside its Survey section: the Launch Lander press (docs/ui/SELECTION.md § The body element's order is Launch Lander).",
+   "press": "Select a body, then press 'Launch Lander'. It is a toggle: a second press folds the order away, as Esc does and as selecting anything else does.",
+   "args": [],
+   "preconditions": [
+    "App is in game, a nation is seated and not spectating, and the selected body is neither the star nor the home world.",
+    "Off, with one line saying the first thing missing: the Off-World Bases technology; the body mapped from orbit; a province prospected there (a rover does that) and still free; a Launchpad of the player's on another body; room under the base limit, Landers in flight counted."
+   ],
+   "expected_output": "Unfolds the order in the element and opens the body's surface canvas with every province a base could stand in washed. Issues no command.",
+   "reason_to_select": "To see what a base on this body would cost, from which Launchpad, and to order it."
+  },
+  {
+   "id": "ledger.selection_lander_pad",
+   "family": "ledger",
+   "surface": "The unfolded Launch Lander order: the From dropdown of the player's Launchpads on other bodies.",
+   "press": "Open the dropdown and press a Launchpad. A selector: the chosen row stays chosen.",
+   "args": [
+    {
+     "name": "pad",
+     "type": "entity_id (building)",
+     "meaning": "A Launchpad of the player's, named by body and place. One that cannot launch is listed with its reason."
+    }
+   ],
+   "preconditions": [
+    "The Launch Lander order is unfolded."
+   ],
+   "expected_output": "The order is priced from that pad: its market, rockets, boost, people and travel days. Issues no command.",
+   "reason_to_select": "To launch from the pad that holds the rocket, the boost and the goods."
+  },
+  {
+   "id": "ledger.selection_lander_site",
+   "family": "ledger",
+   "surface": "The unfolded Launch Lander order: the landing-site list, and the washed provinces on the body's surface canvas.",
+   "press": "Press a row, or any ground of a washed province on the map. A toggle: pressing the chosen one un-picks it.",
+   "args": [
+    {
+     "name": "site",
+     "type": "province",
+     "meaning": "A fully prospected province no nation holds. The row gives its landing tile and the goods in its ground."
+    }
+   ],
+   "preconditions": [
+    "The Launch Lander order is unfolded.",
+    "No Lander of the player's is already flying to that province (its row is greyed)."
+   ],
+   "expected_output": "The Lander will come down there: the row lights, the province is washed brighter, and a row press frames it on the map. Issues no command.",
+   "reason_to_select": "The base claims the whole province it lands in, so pick the ground worth holding."
+  },
+  {
+   "id": "ledger.selection_lander_launch",
+   "family": "ledger",
+   "surface": "The unfolded Launch Lander order: the Launch press above the price.",
+   "press": "Press 'Launch'.",
+   "args": [],
+   "preconditions": [
+    "A landing site is picked.",
+    "Everything gameplay.space_launch_lander requires: the press is off with the quote's one reason otherwise, and the short costs read red."
+   ],
+   "expected_output": "Issues gameplay.space_launch_lander for the chosen pad and site. Every cost is spent, the order folds, and the element says the Lander is on its way and the day it is due. A notice follows when it lands or is lost (chrome.war_notice).",
+   "reason_to_select": "Found the base."
+  },
+  {
    "id": "gameplay.space_launch_lander",
    "family": "gameplay",
    "surface": "The near-space command seam, in-process: apply_space_command (src/world/space_command.hpp); the verb is offworld_base.hpp's launch_lander, and its pure twin quote_lander prices it.",
-   "press": "In-process: apply_space_command({nation, verb=26 launch_lander, subject=the Launchpad it leaves from, target=the tile it lands on}). quote_lander(world, registry, nation, pad, tile) returns every cost, what is held of each and the one reason it is refused, and writes nothing. found_base (verb 11) and embark_colonists (verb 12), the flow this replaces, are always refused (rejected_retired).",
+   "press": "In-process: apply_space_command({nation, verb=26 launch_lander, subject=the Launchpad it leaves from, target=the tile it lands on}). quote_lander(world, registry, nation, pad, tile) returns every cost, what is held of each and the one reason it is refused, and writes nothing. found_base (verb 11) and embark_colonists (verb 12), the flow this replaces, are always refused (rejected_retired). In the app: the body element's Launch (ledger.selection_lander_launch).",
    "args": [
     {
      "name": "subject",

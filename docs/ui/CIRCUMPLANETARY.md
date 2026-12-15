@@ -120,6 +120,9 @@ of them. What is particular to this rung:
 - **Hover** a body circle: tooltip with the body's name, type, and — for a moon —
   its orbital radius measured from the anchor, not from the star (§ Visual
   elements).
+- **A selected moon or planet offers Launch Lander** on its Selection element (`SELECTION.md` § The
+  body element's order is Launch Lander). The landing site is not picked on this rung: the press
+  opens the body's surface canvas, where the ground is (`PLANETARY.md`, Base candidate sites).
 - **A press with no anchor has nothing to act on.** When `active_body` is unknown
   the canvas shows a "No body selected" notice instead of a view (§ The anchor).
 - **Default framing** fits the anchor's moons — `max_moon_au` about the anchor

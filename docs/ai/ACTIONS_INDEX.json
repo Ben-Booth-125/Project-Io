@@ -427,7 +427,7 @@
   ],
   [
    "chrome.war_notice",
-   "War notice, top centre of the canvas area below the alert strip: one per war the player's nation has become party to, by either side's declaration, naming both parties (docs/ui/LAYOUT.md § War notice)."
+   "War notice, top centre of the canvas area below the alert strip: one per war the player's nation has become party to, by either side's declaration, naming both parties; and one per Lander of the player's that landed or was lost (docs/ui/LAYOUT.md § War notice)."
   ],
   [
    "chrome.pin_toggle",
@@ -1136,6 +1136,22 @@
   [
    "canvas.tech_tree_age_tab",
    "The research canvas's age switch: two tabs top-right, 'Digitisation' and 'Early Space' (read 'Early Space (locked)' while the gate into space is unmet)."
+  ],
+  [
+   "ledger.selection_launch_lander",
+   "Selection band, a body's element, beside its Survey section: the Launch Lander press (docs/ui/SELECTION.md § The body element's order is Launch Lander)."
+  ],
+  [
+   "ledger.selection_lander_pad",
+   "The unfolded Launch Lander order: the From dropdown of the player's Launchpads on other bodies."
+  ],
+  [
+   "ledger.selection_lander_site",
+   "The unfolded Launch Lander order: the landing-site list, and the washed provinces on the body's surface canvas."
+  ],
+  [
+   "ledger.selection_lander_launch",
+   "The unfolded Launch Lander order: the Launch press above the price."
   ],
   [
    "gameplay.space_launch_lander",

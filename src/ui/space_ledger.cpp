@@ -1791,6 +1791,8 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
 
 } // namespace
 
+const char* lander_refusal_text(offworld_base_result r) { return base_refusal(r); }
+
 std::string space_outcome_text(const space_command& c, const space_command_outcome& o)
 {
     const char* what = verb_name(c.verb);
