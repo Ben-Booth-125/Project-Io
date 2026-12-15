@@ -196,6 +196,11 @@ construction_result construct_for(world& w, const recipe_registry& reg,
     if (!reg.building_available(type))
         return construction_result::era_locked;
 
+    // An extraction method is a site's, never a works' recipe (PRODUCTION.md § Extraction
+    // methods, BL-1867): refused here, the one door, so no wire order can seat one.
+    if (const ::recipe* rc = reg.get_recipe(recipe); rc != nullptr && rc->extraction)
+        return construction_result::invalid_tile;
+
     // ONE METHOD PER STACK (Ben, 2026-11-11; PRODUCTION.md § One building per product):
     // a processing building joining a stack of its product on this tile runs the
     // stack's method, whatever method the caller priced. Asked first, so every gate
@@ -343,6 +348,9 @@ construction_result construct_for(world& w, const recipe_registry& reg,
     if (type == building_type::extraction_site)
     {
         bc.target_resource = target;
+        // ONE METHOD PER STACK (PRODUCTION.md § Extraction methods, BL-1867): a site joining
+        // a worked deposit digs as its stack does.
+        bc.recipe = extraction_stack_method(w, reg, tile, target);
     }
     else if (type == building_type::processing_facility)
     {

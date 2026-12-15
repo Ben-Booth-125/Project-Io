@@ -575,7 +575,11 @@ the header, owner name and the `private` row, in the first column alone.
    for the 2 buildings here, one way"). A building with one method, or a stack still retooling,
    draws it closed, its hover saying why. Choosing a step is the Construction ledger's
    Buildings-view grid's own press, so the two surfaces cannot disagree, and a refusal is said
-   beneath it. Any other building names its method as text. The workforce slider the
+   beneath it. The player's own extraction site carries the same dropdown (Ben, 2026-12-15;
+   `../economy/PRODUCTION.md` § Extraction methods). A step research has not opened is listed
+   locked, naming its technology ("Upgrade to Mechanised - 17 cr, one way. Needs Offshore
+   Drilling"), and its hover says what the stack would draw a month. Its inputs join the Money
+   column's rows. Any other building names its method as text. The workforce slider the
    card briefly carried (2026-10-13, round 2) stays retired with player workforce control.
 
 2. **The action grid retargets to the building as a slim rail** (Ben, 2026-12-08) — one column

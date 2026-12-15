@@ -56,8 +56,8 @@ the cost model, and reported; Ben rules on the reading.
 | 0.6 | rare earth ore, fibre, charcoal, planks, clean water |
 | 0.5 | steel, refined fuel, iron blooms, hides; any good not listed |
 | 0.4 | food rations, propellant, refined copper, ceramics, ship hulls |
-| 0.3 | tobacco, coffee, silicon, ordnance, armoured vehicles, artillery pieces |
-| 0.25 | machinery |
+| 0.3 | tobacco, coffee, silicon, ordnance, armoured vehicles, artillery pieces, automobiles |
+| 0.25 | machinery, engines |
 | 0.2 | furs, trade goods, REE alloy, alloys, consumer goods, tools, rigging, leather, cloth |
 | 0.15 | small arms, airframes |
 | 0.1 | spices, computers, spacecraft components, medical supplies, guided weapons, drones |
@@ -368,8 +368,8 @@ Products are the highest-value goods and the primary driver of market price dive
 | Drones | Computers + alloys | Arms Works | 31.4 |
 | Airframes | Alloys + machinery + computers | Arms Works | 44.2 |
 | Ship hulls | Steel + alloys + machinery | Arms Works | 31.8 |
-| **Engines** | **Steel + machinery + refined copper** | **Engine Works** | set by the margin anchor |
-| **Automobiles** | **Engines + steel + computers** | **Automobile Works** | set by the margin anchor |
+| **Engines** | **Steel + machinery + refined copper** | **Engine Works** | 35.5 |
+| **Automobiles** | **Engines + steel + computers** | **Automobile Works** | 55.6 |
 
 **Engines and automobiles (Ben, 2026-12-11).** An engine is the industrial band's machine good: the
 Mechanised extraction method draws it (`PRODUCTION.md` § Extraction methods) and the Automobile

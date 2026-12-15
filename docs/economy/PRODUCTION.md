@@ -81,6 +81,18 @@ same labour**. Ben: extraction should produce more with tools or engines.
   site yields between the root rate and the method's rate in proportion (§ A shortfall scales
   output; it never idles). An unsupplied Mechanised site is a hand-dug site, not a stopped one.
 * **Labour is the root's.** The workforce a site needs does not change with its method.
+* **Mechanised is opened by research (Ben, 2026-12-15).** It is not open from day one: an early
+  technology of the Digitisation tree's extraction branch opens it, **Offshore Drilling**
+  (`DG-PR-EX-A`, `tech/DIGITISATION_TREE.md`), as Wind Power opens the Wind Turbine. Tooled needs
+  no technology. Generation places no site on a method: every world opens with its mines dug by hand.
+* **A method's input imports as a processor's does** (`MARKETS.md` § An empty shelf imports), so
+  the first mine to step is not stuck waiting for the first engine. Its bid is what the first
+  Engine Works answers. One difference: a shelf that opens the month holding too little does not
+  import for a site. It scales the site's output back instead.
+* **The inputs are sized so an importing mine can still gain.** Fed only by imports, a step costs
+  half of what it adds on coal, the cheapest fuel ore, at base prices. Dearer ores gain more, and an
+  Engine Works on the same market cuts the bill to about a third.
+* **A site joining a worked stack runs the stack's method**, at no upgrade cost.
 
 Why: a mine was the one building no industry sold to. Methods give engines, fuel and tools a
 buyer at the bottom of the chain, so an industrial nation's mines are its customers.

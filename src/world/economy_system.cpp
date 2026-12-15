@@ -177,6 +177,72 @@ float extraction_nominal(const world& w, const recipe_registry& reg,
     return ground == 1.0f ? modified : modified * ground;
 }
 
+// PRODUCTION.md § Extraction methods (BL-1867). Contracts in economy_system.hpp.
+float extraction_method_shelf_fill(const recipe_registry& reg, const market_component& mkt,
+                                   const recipe& m, float root_units)
+{
+    const float res_mult = reg.price_band().reservation_mult;
+    float fill = 1.0f;
+    for (std::size_t r = 0; r < resource_count; ++r)
+    {
+        const float need = extraction_method_need(m, r, root_units);
+        if (!(need > 0.0f) || shelf_imports(mkt, r)) // an empty shelf imports: never the binding input
+            continue;
+        const float held = shelf_admits(mkt, r, res_mult, /*off_buys=*/true)
+                         ? std::max(0.0f, mkt.inventory[r]) : 0.0f;
+        fill = std::min(fill, held / need);
+    }
+    return fill;
+}
+
+std::uint16_t extraction_stack_method(const world& w, const recipe_registry& reg, entity_id tile,
+                                      resource_type target)
+{
+    for (const entity_id m : placement_rules::stack_members(w, tile, building_type::extraction_site, target))
+        if (const auto it = w.buildings.find(m); it != w.buildings.end()
+            && reg.extraction_method(it->second.recipe) != nullptr)
+            return it->second.recipe;
+    return no_recipe;
+}
+
+float extraction_stack_root(const world& w, const recipe_registry& reg, entity_id tile,
+                            resource_type target, const building_component* except)
+{
+    float root = 0.0f;
+    for (const entity_id m : placement_rules::stack_members(w, tile, building_type::extraction_site, target))
+    {
+        const auto it = w.buildings.find(m);
+        if (it == w.buildings.end() || &it->second == except || it->second.decommissioned
+            || it->second.ticks_remaining > 0 || it->second.state_idle)
+            continue;
+        root += std::max(0.0f, extraction_nominal(w, reg, it->second, 1.0f));
+    }
+    return root;
+}
+
+float extraction_full_units(const recipe_registry& reg, const building_component& b, float root_units)
+{
+    const recipe* m = reg.extraction_method(b.recipe);
+    return m != nullptr ? root_units * m->output_multiplier : root_units;
+}
+
+float method_input_unit_cost(const recipe_registry& reg, const market_component& mkt, std::size_t r)
+{
+    return shelf_imports(mkt, r)
+        ? import_price(mkt, r, reg.price_band().import_mult, reg.price_band().ceil_mult) * k_import_quantity_mult
+        : posted_price(mkt, r);
+}
+
+float extraction_method_input_cost(const recipe_registry& reg, const market_component& mkt,
+                                   const recipe& m, float root_units, float fill)
+{
+    float cost = 0.0f;
+    for (std::size_t r = 0; r < resource_count; ++r)
+        if (const float need = extraction_method_need(m, r, root_units); need > 0.0f)
+            cost += need * fill * method_input_unit_cost(reg, mkt, r);
+    return cost;
+}
+
 // PRODUCTION.md § Power is an input (Ben, 2026-12-11). Contract in economy_system.hpp.
 float building_power_need(const recipe_registry& reg, const building_component& b,
                           float contention)
@@ -334,7 +400,8 @@ namespace {
 building_report run_extraction(world& w, const recipe_registry& reg,
                                entity_id corp, entity_id building_id,
                                const building_component& b, float contention,
-                               const stack_draw* stack, float power_run = 1.0f)
+                               const stack_draw* stack, float power_run = 1.0f,
+                               float method_scalar = 1.0f)
 {
     building_report rep;
     rep.building        = building_id;
@@ -376,8 +443,11 @@ building_report run_extraction(world& w, const recipe_registry& reg,
     // site in a stack yields in full (BL-193; the per-site decay was retired, Ben
     // 2026-10-26: "There's already depletion") — a stack of k makes k x, and the
     // brake is the shared taper below, sized against the stack's combined draw.
-    const float nominal = extraction_nominal(w, reg, b, contention, corp)
-                        * placement_rules::stack_output_scalar(stack != nullptr ? stack->rank : 1);
+    const float root_nominal = extraction_nominal(w, reg, b, contention, corp)
+                             * placement_rules::stack_output_scalar(stack != nullptr ? stack->rank : 1);
+    // PRODUCTION.md § Extraction methods: what its method's inputs bought over the hand
+    // rate (Pass 4d). A hand-dug or unsupplied site takes no arithmetic.
+    const float nominal = method_scalar == 1.0f ? root_nominal : root_nominal * method_scalar;
     if (nominal <= 0.0f)
     {
         rep.idle = true; // unstaffed, no deposit of the target, or fully hazardous
@@ -1146,6 +1216,10 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
 
     const auto tit = w.tiles.find(b.tile);
 
+    // What else of a method site's stack draws on the same inputs (0 for a hand-dug site).
+    const float stack_beside = b.type == building_type::extraction_site && reg.extraction_method(b.recipe) != nullptr
+        ? extraction_stack_root(w, reg, b.tile, b.target_resource, &b) : 0.0f;
+
     // The modelled net at one candidate target. Hoisted out of the search loop so
     // the building's CURRENT target can be priced by the identical model — the
     // caller needs the difference, and re-deriving it outside got the sign wrong
@@ -1178,8 +1252,18 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
             // realises (BL-346). Every rank now yields in full (Ben, 2026-10-26).
             const float decay = placement_rules::stack_output_scalar(stack_rank);
             const float k    = e.base_rate * rich * eff * (1.0f - tit->second.hazard_level) * decay;
-            const float q    = k * wts;
-            revenue = q * price_of(ri, q - k * now); // supply delta vs this building's current output
+            const float root = k * wts;
+            float q = root, q_now = k * now;
+            // PRODUCTION.md § Extraction methods: the yield the shelf would supply at each
+            // target, and its bill at posted prices.
+            if (const recipe* m = reg.extraction_method(b.recipe); m != nullptr && mkt != nullptr)
+            {
+                const float fill = extraction_method_shelf_fill(reg, *mkt, *m, root + stack_beside);
+                q          = root * extraction_method_scalar(*m, fill);
+                q_now      = k * now * extraction_method_scalar(*m, extraction_method_shelf_fill(reg, *mkt, *m, k * now + stack_beside));
+                input_cost = extraction_method_input_cost(reg, *mkt, *m, root, fill);
+            }
+            revenue = q * price_of(ri, q - q_now); // supply delta vs this building's current output
         }
         else if (b.type == building_type::processing_facility)
         {
@@ -2009,10 +2093,25 @@ recipe_switch_result try_switch_recipe(world& w, const recipe_registry& reg,
     // back down from an upgrade is `one_way`. A building with no method set keeps the
     // old fallback - permitted at the variant cost, alone - so this seam never
     // crashes on missing data.
-    const recipe* old_r = reg.get_recipe(b.recipe);
+    //
+    // AN EXTRACTION SITE'S METHOD (BL-1867; PRODUCTION.md § Extraction methods) takes the same
+    // door: its stack is the tile's sites on the same deposit, its root is Hand (stored as
+    // no recipe at all), and its only step is the upgrade its era authors.
+    const bool    site  = b.type == building_type::extraction_site;
+    const recipe* old_r = reg.get_recipe(site ? reg.extraction_method_id(b.recipe) : b.recipe);
     const recipe* new_r = reg.get_recipe(new_recipe_id);
+    if (new_r->extraction != site)
+        return recipe_switch_result::cross_group;
+    if (site && (old_r == nullptr || !era_permits(reg.era(), new_r->era)))
+        return recipe_switch_result::invalid;
     method_step step = method_step::variant;
-    if (old_r != nullptr)
+    if (site)
+    {
+        step = reg.method_step_between(reg.extraction_method_id(b.recipe), new_recipe_id);
+        if (step != method_step::upgrade)
+            return recipe_switch_result::one_way;
+    }
+    else if (old_r != nullptr)
     {
         if (old_r->group != new_r->group)
             return recipe_switch_result::cross_group;
@@ -2024,7 +2123,10 @@ recipe_switch_result try_switch_recipe(world& w, const recipe_registry& reg,
     // ONE METHOD PER STACK: the switch is the whole stack's - every building of this
     // product on the tile - and none of them may be mid-retool.
     std::vector<building_component*> stack;
-    if (old_r != nullptr)
+    if (site)
+        for (const entity_id m : placement_rules::stack_members(w, b.tile, b.type, b.target_resource))
+            stack.push_back(&w.buildings.at(m));
+    else if (old_r != nullptr)
         for (const entity_id m : product_stack_members(w, reg, b.tile, old_r->group))
             stack.push_back(&w.buildings.at(m));
     if (std::find(stack.begin(), stack.end(), &b) == stack.end())
@@ -2075,7 +2177,8 @@ recipe_switch_result try_switch_recipe(world& w, const recipe_registry& reg,
     for (building_component* m : stack)
     {
         m->recipe                 = new_recipe_id;
-        m->active_recipe_index    = static_cast<int>(new_recipe_id); // registry index == id (recipe_at)
+        if (!site)
+            m->active_recipe_index = static_cast<int>(new_recipe_id); // registry index == id (recipe_at)
         m->loss_streak            = 0;                                // give the new recipe a chance
         m->recipe_switch_cooldown = sw.cooldown_ticks;
     }
@@ -3283,6 +3386,27 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // `plan_short_shelves` (economy_system.hpp) gives each draw on a contended
     // shelf a FLOOR; the draw takes its need from what the shelf holds beyond the
     // floors of the draws after it; pass 5b below tops up the draws left short.
+    // PRODUCTION.md § Extraction methods (BL-1867): a site on a method draws its inputs off
+    // the same shelves, so its claim joins this list - listed ahead of the processors,
+    // because what it got sets its stack's taper before anything digs (Pass 4d). The floors
+    // hold back every processor's equal share that has one; Pass 5b tops a short site up
+    // after the processors.
+    struct method_site
+    {
+        entity_id     owner   = null_entity;
+        entity_id     market  = null_entity;
+        const recipe* method  = nullptr;
+        float         root    = 0.0f; // the hand rate this tick, before any taper
+        float         taper   = 1.0f; // the stack's taper at the method's full yield
+        std::size_t   claim   = static_cast<std::size_t>(-1); // its claimant row
+        float         fill    = 0.0f;
+        float         scalar  = 1.0f;
+        float         units   = 0.0f; // the units of output its drawn inputs were for
+        std::size_t   row     = static_cast<std::size_t>(-1); // its report row
+        building_report wants;        // what it bid (wanted / suppressed), for its report row
+    };
+    std::map<entity_id, method_site> method_sites; // ascending building id
+    std::vector<entity_id>           method_order; // visit order
     std::vector<shelf_claimant> claimants;
     shelf_ration_plan proc_plan;
     std::unordered_map<entity_id, std::size_t> proc_claimant; // building -> claimant row
@@ -3290,6 +3414,75 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     std::vector<std::size_t> proc_report_row;
     {
         const float res_mult = reg.price_band().reservation_mult;
+        for (const entity_id corp : corp_ids)
+            for (const entity_id building_id : *assets_of(w, corp))
+            {
+                const auto bit = w.buildings.find(building_id);
+                if (bit == w.buildings.end())
+                    continue;
+                const building_component& b = bit->second;
+                if (b.type != building_type::extraction_site || b.recipe == no_recipe
+                    || b.decommissioned || b.ticks_remaining > 0 || b.state_idle)
+                    continue;
+                const recipe*   m    = reg.extraction_method(b.recipe);
+                const entity_id body = building_body(w, b);
+                const entity_id mkt  = market_for_tile(w, b.tile);
+                const auto      tit  = w.tiles.find(b.tile);
+                if (m == nullptr || body == null_entity || mkt == null_entity || tit == w.tiles.end())
+                    continue;
+                const auto  sit  = stack_by_building.find(building_id);
+                const int   rank = (sit != stack_by_building.end()) ? sit->second.rank : 1;
+                const float root = extraction_nominal(w, reg, b, labour_for(building_id, corp, body), corp)
+                                 * placement_rules::stack_output_scalar(rank);
+                if (!(root > 0.0f))
+                    continue;
+                method_site ms;
+                ms.owner  = corp;
+                ms.market = mkt;
+                ms.method = m;
+                ms.root   = root;
+                if (!placement_rules::is_depositless_site(w, b.tile, b.target_resource))
+                {
+                    // A deposit too nearly spent for the method's rate asks for nothing and
+                    // is dug by hand to its end.
+                    const float all = (sit != stack_by_building.end()) ? sit->second.combined_nominal : root;
+                    const float remaining =
+                        tit->second.resource_remaining[static_cast<std::size_t>(b.target_resource)];
+                    ms.taper = std::clamp(remaining / (deposit_taper_ticks * all * m->output_multiplier),
+                                          0.0f, 1.0f);
+                    if (ms.taper < deposit_min_taper)
+                        ms.taper = 0.0f;
+                }
+                const market_component& mc = w.markets.at(mkt);
+                shelf_claimant c;
+                c.building = building_id;
+                c.market   = mkt;
+                for (std::size_t r = 0; r < resource_count; ++r)
+                {
+                    const float need = extraction_method_need(*m, r, root * ms.taper);
+                    if (!(need > 0.0f))
+                        continue;
+                    c.need[r]  = need;
+                    c.gates[r] = !shelf_imports(mc, r); // an empty shelf imports: it gates nothing
+                    // The bid, as a processor's input bids: on the price where the fair-price
+                    // ceiling admits it, else to the haulers alone.
+                    if (shelf_admits(mc, r, res_mult, /*off_buys=*/true))
+                    {
+                        c.claim[r]         = need;
+                        ms.wants.wanted[r] = need;
+                    }
+                    else
+                        ms.wants.suppressed[r] = need;
+                }
+                // A row even where the ceiling silenced every bid: an empty shelf still imports.
+                if (ms.taper > 0.0f)
+                {
+                    ms.claim = claimants.size();
+                    claimants.push_back(c);
+                }
+                method_order.push_back(building_id);
+                method_sites.emplace(building_id, std::move(ms));
+            }
         for (const entity_id corp : corp_ids)
         {
             for (const entity_id building_id : *assets_of(w, corp))
@@ -3443,6 +3636,96 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
         return (it != power_draws.end()) ? it->second.fill : 1.0f;
     };
 
+    // PRODUCTION.md § Power is an input: a site's power coverage under the two thresholds.
+    const auto power_run_of = [&](entity_id bid) -> float {
+        const float fill = power_fill_of(bid);
+        return (fill >= reg.t_full()) ? 1.0f : ((fill >= reg.t_idle()) ? fill : 0.0f);
+    };
+
+    // ── Pass 4d: METHOD INPUTS (PRODUCTION.md § Extraction methods, BL-1867). Each site on
+    // a method posts its full-run want as any input's, then draws what its shelf offers it,
+    // up to what the power it has lets it run. The share it got (its scarcest input) buys
+    // that share of the method's extra yield; with none it digs at the hand rate. An input
+    // whose shelf is empty imports, as a processor's does (MARKETS.md § An empty shelf
+    // imports), so only a shelf holding too little runs a site short. Then every stack
+    // holding such a site re-sizes its shared taper on what its members will really dig, so a
+    // method drains the deposit as fast as it yields. A world with no site on a method does nothing here.
+    for (const entity_id bid : method_order)
+    {
+        method_site& ms = method_sites.at(bid);
+        const std::pair<entity_id, entity_id> key{ms.owner, ms.market};
+        auto& want_row = report.wants[key];
+        auto& proc_row = report.processor_wants[key];
+        bool  silenced = false;
+        for (std::size_t r = 0; r < resource_count; ++r)
+        {
+            want_row[r] += ms.wants.wanted[r];
+            proc_row[r] += ms.wants.wanted[r] + ms.wants.suppressed[r];
+            silenced = silenced || ms.wants.suppressed[r] > 0.0f;
+        }
+        if (silenced)
+        {
+            auto& hw = report.hauler_wants[key];
+            for (std::size_t r = 0; r < resource_count; ++r)
+                hw[r] += ms.wants.suppressed[r];
+        }
+        const float ran = power_run_of(bid);
+        if (ms.claim == static_cast<std::size_t>(-1) || !(ran > 0.0f))
+            continue;
+        market_component&     mc = w.markets.at(ms.market);
+        const shelf_claimant& c  = claimants[ms.claim];
+        float fill    = 1.0f;
+        float binding = std::numeric_limits<float>::infinity();
+        for (std::size_t r = 0; r < resource_count; ++r)
+        {
+            if (!(c.need[r] > 0.0f) || !c.gates[r])
+                continue;
+            const float held  = proc_plan.any ? proc_plan.reserved_after[ms.claim][r] : 0.0f;
+            const float offer = c.claim[r] > 0.0f ? std::max(0.0f, mc.inventory[r] - held) : 0.0f;
+            const float cov   = offer / (c.need[r] * ran);
+            if (cov < binding)
+            {
+                binding                 = cov;
+                ms.wants.limiting_input = static_cast<resource_type>(r);
+            }
+            fill = std::min(fill, cov);
+        }
+        if (!(fill > 0.0f))
+            continue;
+        ms.fill   = fill;
+        ms.units  = ms.root * ms.taper * ms.method->output_multiplier * ran * fill;
+        ms.scalar = extraction_method_scalar(*ms.method, fill);
+        auto& bought = report.purchases[key];
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (c.need[r] > 0.0f && !c.gates[r])
+                report.imports[key][r] += c.need[r] * ran * fill * k_import_quantity_mult;
+            else if (c.need[r] > 0.0f)
+            {
+                const float take = std::min(std::max(0.0f, mc.inventory[r]), c.need[r] * ran * fill);
+                mc.inventory[r]  = std::max(0.0f, mc.inventory[r] - take);
+                bought[r] += take;
+            }
+    }
+    if (!method_sites.empty())
+        for (const auto& [first, last] : stack_runs)
+        {
+            float extra = 0.0f;
+            for (std::size_t i = first; i < last; ++i)
+                if (const auto it = method_sites.find(sites[i].id); it != method_sites.end())
+                    extra += it->second.root * (it->second.scalar - 1.0f);
+            const auto tit = w.tiles.find(sites[first].tile);
+            if (!(extra > 0.0f) || tit == w.tiles.end())
+                continue;
+            const float combined  = stack_by_building.at(sites[first].id).combined_nominal + extra;
+            const float remaining = tit->second.resource_remaining[sites[first].target];
+            for (std::size_t i = first; i < last; ++i)
+            {
+                stack_draw& sd      = stack_by_building.at(sites[i].id);
+                sd.combined_nominal = combined;
+                sd.taper            = std::clamp(remaining / (deposit_taper_ticks * combined), 0.0f, 1.0f);
+            }
+        }
+
     // ── Pass 5: production.
     for (const entity_id corp : corp_ids)
     {
@@ -3473,19 +3756,34 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                     // No entry means this site is not stacked with anything — the
                     // common case — and run_extraction tapers it against its own
                     // nominal, which is what a stack of one shares anyway (BL-347).
+                    const auto ms  = method_sites.find(building_id);
                     const auto sit = stack_by_building.find(building_id);
                     const stack_draw* stack =
                         (sit != stack_by_building.end()) ? &sit->second : nullptr;
                     // PRODUCTION.md § Power is an input: a site's only input is power,
                     // so its fill is its coverage under the same two thresholds.
-                    const float fill = power_fill_of(building_id);
-                    const float power_run = (fill >= reg.t_full()) ? 1.0f
-                                          : ((fill >= reg.t_idle()) ? fill : 0.0f);
+                    const float power_run = power_run_of(building_id);
                     if (const auto pd = power_draws.find(building_id); pd != power_draws.end())
                         pd->second.row = report.buildings.size();
                     report.buildings.push_back(
                         run_extraction(w, reg, corp, building_id, b,
-                                       labour_for(building_id, corp, body), stack, power_run));
+                                       labour_for(building_id, corp, body), stack, power_run,
+                                       ms != method_sites.end() ? ms->second.scalar : 1.0f));
+                    if (ms != method_sites.end())
+                    {
+                        building_report& row = report.buildings.back();
+                        ms->second.row       = report.buildings.size() - 1;
+                        row.method_fill      = ms->second.fill;
+                        row.method_scalar    = ms->second.scalar;
+                        row.method_units     = ms->second.units;
+                        row.wanted           = ms->second.wants.wanted;
+                        row.suppressed       = ms->second.wants.suppressed;
+                        if (ms->second.fill < 1.0f && ms->second.claim != static_cast<std::size_t>(-1))
+                        {
+                            row.has_limiting   = true;
+                            row.limiting_input = ms->second.wants.limiting_input;
+                        }
+                    }
                     if (power_run < 1.0f && !report.buildings.back().active)
                     {
                         report.buildings.back().has_limiting   = true;
@@ -3532,6 +3830,72 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     if (proc_plan.any)
     {
         shelf_phase_audit& audit = report.shelf_audit[1];
+        // A SITE'S SECOND TURN (BL-1867): what its shelf still holds buys more of the method's
+        // yield, so no stock is stranded. Only a shelf that OPENED empty imports: one that
+        // held too little scales the site back (PRODUCTION.md § Extraction methods), and the
+        // forecasts read it so. The site has dug, so the extra comes off the reserve now at
+        // the full rate: a deposit inside its last taper band digs as its first turn left it,
+        // because more yield there would also re-size the taper the whole stack dug at.
+        const auto top_up_method = [&](entity_id bid, method_site& ms) -> bool {
+            if (ms.claim == static_cast<std::size_t>(-1) || ms.row == static_cast<std::size_t>(-1)
+                || !(ms.fill < 1.0f) || ms.taper < 1.0f)
+                return false;
+            building_report& row = report.buildings[ms.row];
+            const float      ran = power_run_of(bid);
+            if (!row.active || !(row.output_quantity > 0.0f) || !(ran > 0.0f))
+                return false;
+            market_component&     mc = w.markets.at(ms.market);
+            const shelf_claimant& c  = claimants[ms.claim];
+            const float res_mult     = reg.price_band().reservation_mult;
+            float more = 1.0f - ms.fill;
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                if (!(c.need[r] > 0.0f) || !c.gates[r])
+                    continue;
+                const float held = shelf_admits(mc, r, res_mult, /*off_buys=*/true)
+                                 ? std::max(0.0f, mc.inventory[r]) : 0.0f;
+                more = std::min(more, held / (c.need[r] * ran));
+            }
+            if (!(more > 1e-5f))
+                return false;
+            const building_component& b = w.buildings.at(bid);
+            const float scalar = extraction_method_scalar(*ms.method, ms.fill + more);
+            float extra = row.output_quantity * (scalar / ms.scalar - 1.0f);
+            if (!placement_rules::is_depositless_site(w, b.tile, b.target_resource))
+            {
+                float& remaining =
+                    w.tiles.at(b.tile).resource_remaining[static_cast<std::size_t>(b.target_resource)];
+                if (!(extra > 0.0f) || !(remaining >= extra))
+                    return false; // the reserve is spent: nothing to buy inputs for
+                remaining -= extra;
+            }
+            const std::pair<entity_id, entity_id> key{ms.owner, ms.market};
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                if (!(c.need[r] > 0.0f))
+                    continue;
+                const float need = c.need[r] * ran * more;
+                if (!c.gates[r])
+                {
+                    report.imports[key][r] += need * k_import_quantity_mult;
+                    continue;
+                }
+                const float take = std::min(std::max(0.0f, mc.inventory[r]), need);
+                mc.inventory[r]  = std::max(0.0f, mc.inventory[r] - take);
+                report.purchases[key][r] += take;
+            }
+            w.land_goods(ms.owner, ms.market, static_cast<std::size_t>(b.target_resource), extra);
+            ms.fill += more;
+            ms.units += ms.root * ms.taper * ms.method->output_multiplier * ran * more;
+            ms.scalar = scalar;
+            row.output_quantity += extra;
+            row.method_fill   = ms.fill;
+            row.method_scalar = ms.scalar;
+            row.method_units  = ms.units;
+            if (!(ms.fill < 1.0f - 1e-5f))
+                row.has_limiting = false;
+            return true;
+        };
         auto top_up_all = [&]() {
             int n = 0;
             for (std::size_t i = 0; i < claimants.size(); ++i)
@@ -3547,6 +3911,8 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                                       power_fill_of(claimants[i].building)))
                     ++n;
             }
+            for (const entity_id bid : method_order)
+                n += top_up_method(bid, method_sites.at(bid)) ? 1 : 0;
             return n;
         };
         for (int sweep = 0; sweep < 8; ++sweep)
@@ -3685,7 +4051,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     phase_stamp(5); // production (pass 5, the row index)
 
     // BL-1227 (AI_OPPONENT.md § 2B; DISCOVERY.md, Ben 2026-10-08: a running plant
-    // and what it consumes are observable): what each RUNNING processor drew
+    // and what it consumes are observable): what each RUNNING processor, or site on a method, drew
     // this pass is an unposted bid on its market. An idled plant produced
     // nothing and records nothing.
     for (const auto& [key, q] : running_consumer_draws(w, reg, report))

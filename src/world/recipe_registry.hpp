@@ -175,7 +175,25 @@ struct recipe
     /// node's `unlock_recipe` effect names it). It is on the play list only:
     /// `recipe_registry::play_recipe_at`.
     bool research_opened = false;
+
+    /// AN EXTRACTION METHOD (BL-1867; Ben, 2026-12-11; PRODUCTION.md § Extraction methods):
+    /// a way of working a deposit, authored `extraction = true`, not a processing recipe.
+    /// It names no outputs (a site makes its tile's good), its `inputs` are PER UNIT OF
+    /// OUTPUT, and `output_multiplier` is its yield over the hand rate when fully supplied.
+    /// The browse lists never hold one, so no door, seeder or scorer reads it as a works.
+    /// A site storing `no_recipe` runs the root (Hand); the root's id is never stored.
+    bool  extraction        = false;
+    float output_multiplier = 1.0f;
 };
+
+/// BL-1867: the share of its method's bonus a site earns on a shelf fill of @p fill (0..1):
+/// the output over the hand rate, between 1 (nothing supplied) and `output_multiplier`.
+/// Linear, with no idle threshold: a site never falls below the hand rate.
+inline float extraction_method_scalar(const recipe& m, float fill)
+{
+    const float f = fill > 0.0f ? (fill < 1.0f ? fill : 1.0f) : 0.0f; // NaN reads 0
+    return 1.0f + (m.output_multiplier - 1.0f) * f;
+}
 
 /// What moving a processing building between two of its methods is (Ben,
 /// 2026-11-11; PRODUCTION.md § Upgrades and variants). `recipe_registry::
@@ -1192,6 +1210,38 @@ public:
         return no_recipe;
     }
 
+    /// BL-1867: the extraction method a site storing @p id runs, or nullptr for the root
+    /// (Hand, stored as `no_recipe`) and for any id that is no extraction method.
+    const recipe* extraction_method(uint16_t id) const
+    {
+        const recipe* r = get_recipe(id);
+        return (r != nullptr && r->extraction && !r->upgrade_of.empty()) ? r : nullptr;
+    }
+    /// The extraction root's id (Hand), or `no_recipe` in a registry that authors none.
+    uint16_t extraction_root_id() const
+    {
+        for (std::size_t i = 0; i < m_recipes.size(); ++i)
+            if (m_recipes[i].extraction && m_recipes[i].upgrade_of.empty())
+                return static_cast<uint16_t>(i);
+        return no_recipe;
+    }
+    /// The id a site's stored method reads as for `method_step_between`: its own method,
+    /// or the root's id where it stores none.
+    uint16_t extraction_method_id(uint16_t stored) const
+    {
+        return extraction_method(stored) != nullptr ? stored : extraction_root_id();
+    }
+    /// BL-1867: the extraction methods this era permits, ids in authored order, the root
+    /// first. Each still asks `recipe_unlocked`.
+    std::vector<uint16_t> extraction_methods() const
+    {
+        std::vector<uint16_t> out;
+        for (std::size_t i = 0; i < m_recipes.size(); ++i)
+            if (m_recipes[i].extraction && era_permits(m_era, m_recipes[i].era))
+                out.push_back(static_cast<uint16_t>(i));
+        return out;
+    }
+
     /// One building per product (Ben, 2026-11-11; PRODUCTION.md § Upgrades and
     /// variants): what moving a building from method @p from to method @p to is.
     /// `upgrade` when @p to names @p from as the method it upgrades (one way);
@@ -1829,7 +1879,8 @@ private:
         m_allowed.clear();
         m_play_allowed.clear();
         for (std::size_t i = 0; i < m_recipes.size(); ++i)
-            if (!m_recipes[i].retired && era_permits(m_era, m_recipes[i].era))
+            if (!m_recipes[i].retired && !m_recipes[i].extraction // BL-1867: never a works
+                && era_permits(m_era, m_recipes[i].era))
             {
                 m_play_allowed.push_back(i); // a retired slot is never browsable (BL-1438)
                 if (!m_recipes[i].research_opened)

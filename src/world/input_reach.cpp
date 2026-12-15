@@ -121,7 +121,7 @@ float building_output(const world& w, const recipe_registry& reg, entity_id bid,
             if (r != pr)
                 return 0.0f;
             if (!actual)
-                return extraction_nominal(w, reg, b, 1.0f) * stack;
+                return extraction_full_units(reg, b, extraction_nominal(w, reg, b, 1.0f)) * stack;
             const building_report* br = row_of(*report, bid);
             return (br != nullptr && br->active) ? br->output_quantity : 0.0f;
         }
@@ -132,7 +132,7 @@ float building_output(const world& w, const recipe_registry& reg, entity_id bid,
         if (!(share > 0.0f))
             return 0.0f;
         if (!actual)
-            return extraction_nominal(w, reg, b, 1.0f) * stack * share;
+            return extraction_full_units(reg, b, extraction_nominal(w, reg, b, 1.0f)) * stack * share;
         const building_report* br = row_of(*report, bid);
         if (br == nullptr || !br->active)
             return 0.0f;
@@ -145,6 +145,22 @@ bool building_produces(const world& w, const recipe_registry& reg,
                        const building_component& b, std::size_t r)
 {
     return building_output(w, reg, null_entity, b, r, nullptr) > 0.0f;
+}
+
+/// PRODUCTION.md § Extraction methods (BL-1867): what a standing site's method draws of @p r
+/// at its full supply. 0 for a hand-dug site.
+static float method_site_draw(const world& w, const recipe_registry& reg, const building_component& b,
+                              std::size_t r)
+{
+    const recipe* m = reg.extraction_method(b.recipe);
+    if (b.type != building_type::extraction_site || m == nullptr || !(m->inputs[r] > 0.0f) || !standing(b))
+        return 0.0f;
+    const auto tit = w.tiles.find(b.tile);
+    if (tit == w.tiles.end()
+        || (!placement_rules::is_depositless_site(w, b.tile, b.target_resource)
+            && !(tit->second.resource_remaining[static_cast<std::size_t>(b.target_resource)] > 0.0f)))
+        return 0.0f;
+    return std::max(0.0f, extraction_method_need(*m, r, extraction_nominal(w, reg, b, 1.0f)));
 }
 
 float building_draw(const recipe_registry& reg, const building_component& b, std::size_t r)
@@ -296,11 +312,12 @@ void contribute(const world& w, const recipe_registry& reg, const input_reach& i
             const bool may_make = (rc != nullptr)
                 ? (rc->outputs[r] > 0.0f)
                 : (r == static_cast<std::size_t>(b.target_resource));
-            const bool may_take = rc != nullptr && rc->inputs[r] > 0.0f;
+            const float md = rc == nullptr ? method_site_draw(w, reg, b, r) : 0.0f; // BL-1867
+            const bool may_take = md > 0.0f || (rc != nullptr && rc->inputs[r] > 0.0f);
             if (!may_make && !may_take)
                 continue;
             const float o = building_output(w, reg, bid, b, r, ir.report, rank);
-            const float d = committed_draw(reg, b, r); // BL-1234: a pending plant's too
+            const float d = rc == nullptr ? md : committed_draw(reg, b, r); // BL-1234: a pending plant's too
             if (o > 0.0f || d > 0.0f)
                 emit(r, o, d);
         }
@@ -683,7 +700,9 @@ reachable_spare reachable_supply(world& w, const recipe_registry& reg, input_rea
             self_out  = building_output(w, reg, self, sit->second, r, ir.report,
                                         sit->second.type == building_type::extraction_site
                                             ? placement_rules::stack_rank(w, self) : 1);
-            self_draw = committed_draw(reg, sit->second, r); // the index's own reading
+            self_draw = sit->second.type == building_type::extraction_site // the index's own reading
+                            ? method_site_draw(w, reg, sit->second, r)
+                            : committed_draw(reg, sit->second, r);
             self_mkt  = market_for_tile(w, sit->second.tile);
         }
     // Each market's output with the asker's taken out; then each reached

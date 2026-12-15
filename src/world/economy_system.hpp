@@ -102,6 +102,15 @@ struct building_report
     float power_fill  = 1.0f;
     float power_drawn = 0.0f;
 
+    /// PRODUCTION.md § Extraction methods (BL-1867): the share of its method's input need
+    /// this site drew this tick, and the output over the hand rate that bought it (1 and 1
+    /// for a hand-dug site). Report-only; saved with the app's last report,
+    /// because the card's input rows read it.
+    float method_fill   = 1.0f;
+    float method_scalar = 1.0f;
+    /// The units of output its drawn inputs were for: it drew `inputs[r] * method_units`.
+    float method_units  = 0.0f;
+
     /// Processing: what this draw filed with the market this tick, per good, split as
     /// `run_processing` split it: `wanted` bid on the price, `suppressed` was silenced
     /// by the fair-price ceiling. Report-only, read by `quote_site` alone; saved with the
@@ -1273,6 +1282,44 @@ recipe_switch_result try_switch_recipe(world& w, const recipe_registry& reg,
 float extraction_nominal(const world& w, const recipe_registry& reg,
                          const building_component& b, float contention,
                          entity_id corp = null_entity);
+
+/// PRODUCTION.md § Extraction methods (BL-1867; Ben, 2026-12-11): what a site's method
+/// wants of good @p r to run in full, for a site whose HAND rate this tick is
+/// @p root_units (`extraction_nominal` x stack share x taper x power run). The inputs are
+/// per unit of OUTPUT, so the method's own yield multiplies them.
+inline float extraction_method_need(const recipe& m, std::size_t r, float root_units)
+{
+    return m.inputs[r] > 0.0f ? m.inputs[r] * m.output_multiplier * root_units : 0.0f;
+}
+
+/// The share of @p m's inputs a site on market @p mkt would draw this month off the shelf as
+/// it stands, for a hand rate of @p root_units: the scarcest input, each counted only where
+/// the fair-price ceiling admits it, and in full where an empty shelf imports it (MARKETS.md
+/// § An empty shelf imports). The forecasts' reading; the tick shares a short shelf (Pass 4d).
+float extraction_method_shelf_fill(const recipe_registry& reg, const market_component& mkt,
+                                   const recipe& m, float root_units);
+
+/// The method the stack working @p target on @p tile digs by, which a site joining it takes;
+/// `no_recipe` for a hand-dug stack or bare ground.
+std::uint16_t extraction_stack_method(const world& w, const recipe_registry& reg, entity_id tile,
+                                      resource_type target);
+
+/// The hand rate of that stack's working sites at full labour, @p except left out: what else
+/// draws the method's inputs beside it. A forecast sizes the shelf against the whole stack.
+float extraction_stack_root(const world& w, const recipe_registry& reg, entity_id tile,
+                            resource_type target, const building_component* except = nullptr);
+
+/// What site @p b makes a month with its method fully supplied, for a hand rate of
+/// @p root_units: the hand rate itself on a site with no method.
+float extraction_full_units(const recipe_registry& reg, const building_component& b, float root_units);
+
+/// What a unit of input good @p r costs on @p mkt as the tick bills it: the posted price, or
+/// an import's where the shelf holds none (its price times the 1.5x an import draws).
+float method_input_unit_cost(const recipe_registry& reg, const market_component& mkt, std::size_t r);
+
+/// What a fill of @p fill costs on @p mkt, each input at `method_input_unit_cost`.
+float extraction_method_input_cost(const recipe_registry& reg, const market_component& mkt,
+                                   const recipe& m, float root_units, float fill);
 
 /// PRODUCTION.md § Power is an input (Ben, 2026-12-11): the power building @p b
 /// wants over a full run this tick. Its type's authored monthly power (the band's

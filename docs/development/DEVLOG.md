@@ -10,6 +10,19 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-15 — Mines run methods that burn engines and fuel
+
+**Runtime:** one long day; Full (a side session on claude/extraction-methods-b67cf9, unmerged).
+
+- BL-1867 (engines and extraction methods) built: engines and automobiles with a works each, the Tooled and Mechanised methods, the gate at Offshore Drilling, the rival step, the card. World save v122, envelope v36.
+- The first input figures (0.002 engines, 0.01 fuel) lost money on coal and iron. Halved and more, by a rule: fed only by imports the step costs half of what it adds on coal.
+- Over 20 years on two seeds 17 to 129 sites mechanise, in 4 to 10 nations. Nobody builds an Engine Works; every engine is imported.
+- Cold review found eight defects. Two mattered most: the build door took a method on any building, and rivals stepped without pricing the haul. A recheck then showed the shared-shelf test never ran the fix; it was rebuilt and proven by switching the fix off.
+- A harness that reads scripts/*.lua afresh for each world reported two unequal runs because the recipes were edited under it. Do not edit scripts while one runs.
+- Calls NR-1416 to NR-1420. Open: Ben's live click on the card, and the merge.
+
+---
+
 ## 2026-12-13 — The era goods: computers to antimatter, in five waves
 
 **Runtime:** long, two days; Full (a side session in its own worktree, one commit per wave).

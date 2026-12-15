@@ -490,6 +490,10 @@ std::bitset<resource_count> goods_known_to(const world& w, const recipe_registry
 bool recipe_offered(const world& w, const recipe_registry& reg, entity_id viewer,
                     std::uint16_t recipe_id);
 
+/// The display name of the first node whose `unlock_recipe` opens @p recipe ("Offshore
+/// Drilling"), or empty where no node names it: what a locked method says it waits for.
+std::string_view recipe_unlock_node_name(std::string_view recipe);
+
 bool recipe_unlocked(const world& w, const recipe_registry& reg, entity_id corp,
                      std::uint16_t recipe_id);
 

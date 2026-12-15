@@ -523,6 +523,15 @@ money_forecast quote_stack_forecast(world& w, const recipe_registry& reg, site_q
                 f.out_qty[r] += q.profit.revenue / unit;
                 f.out_val[r] += q.profit.revenue;
             }
+            // PRODUCTION.md § Extraction methods (BL-1867): its method's inputs.
+            if (const recipe* m2 = reg.extraction_method(mb.recipe); m2 != nullptr)
+                for (std::size_t i = 0; i < resource_count; ++i)
+                    if (m2->inputs[i] > 0.0f)
+                    {
+                        f.in_qty[i] += m2->inputs[i] * q.profit.method_units;
+                        f.in_val[i] += m2->inputs[i] * q.profit.method_units
+                                     * method_input_unit_cost(reg, kit->second, i);
+                    }
         }
         else if (const recipe* rc = reg.get_recipe(mb.recipe);
                  rc != nullptr && mb.type == building_type::processing_facility)
@@ -648,6 +657,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         p.haul        += mp.haul;
         p.power_qty   += mp.power_qty;
         p.power_cost  += mp.power_cost;
+        p.method_units += mp.method_units;
         add_upkeep_goods(p, mp);
         if (const auto rit = report.building_row.find(m);
             rit != report.building_row.end() && rit->second < report.buildings.size())
@@ -697,7 +707,17 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     struct good_row { resource_type r; float qty; float unit; bool input; bool imported; bool upkeep = false; };
     std::vector<good_row> goods;
     if (bb.type == building_type::extraction_site)
+    {
         goods.push_back({bb.target_resource, made_sum, price_of(static_cast<std::size_t>(bb.target_resource)), false, false});
+        // Its method's inputs, named even at nothing drawn: a mechanised site its market
+        // cannot supply shows the rows it is short of (PRODUCTION.md § Extraction methods).
+        if (const recipe* m2 = reg.extraction_method(bb.recipe); m2 != nullptr)
+            for (std::size_t r = 0; r < resource_count; ++r)
+                if (m2->inputs[r] > 0.0f)
+                    goods.push_back({static_cast<resource_type>(r), m2->inputs[r] * p.method_units,
+                                     mit != w.markets.end() ? method_input_unit_cost(reg, mit->second, r) : 0.0f, true,
+                                     mit != w.markets.end() && shelf_imports(mit->second, r)});
+    }
     else if (const recipe* rec = reg.get_recipe(bb.recipe); rec != nullptr && bb.type == building_type::processing_facility)
     {
         float total = 0.0f;
@@ -1127,6 +1147,17 @@ std::vector<int> method_grid_candidates(const world& w, const recipe_registry& r
     return candidates;
 }
 
+// The buildings one method step moves together: a processing building's product stack, or
+// (BL-1867; PRODUCTION.md § Extraction methods) the sites working one deposit of the tile.
+static std::vector<entity_id> method_stack_members(const world& w, const recipe_registry& reg,
+                                                   const building_component& b)
+{
+    if (b.type == building_type::extraction_site)
+        return placement_rules::stack_members(w, b.tile, b.type, b.target_resource);
+    const recipe* rc = reg.get_recipe(b.recipe);
+    return rc != nullptr ? product_stack_members(w, reg, b.tile, rc->group) : std::vector<entity_id>{};
+}
+
 // One method per stack (Ben, 2026-11-11): the stack's retool lock - the longest
 // recipe-switch cooldown of any member, @p b included - since try_switch_recipe refuses
 // a step while ANY member is still retooling. Zero when none is.
@@ -1134,10 +1165,9 @@ static int stack_switch_cooldown(const world& w, const recipe_registry& reg,
                                  const building_component& b)
 {
     int left = b.recipe_switch_cooldown;
-    if (const recipe* rc = reg.get_recipe(b.recipe); rc != nullptr)
-        for (const entity_id m : product_stack_members(w, reg, b.tile, rc->group))
-            if (const auto it = w.buildings.find(m); it != w.buildings.end())
-                left = std::max(left, it->second.recipe_switch_cooldown);
+    for (const entity_id m : method_stack_members(w, reg, b))
+        if (const auto it = w.buildings.find(m); it != w.buildings.end())
+            left = std::max(left, it->second.recipe_switch_cooldown);
     return left;
 }
 
@@ -1162,9 +1192,9 @@ static method_step_offer method_step_offer_for(const world& w, const recipe_regi
     if (bit == w.buildings.end() || nr == nullptr)
         return o;
     const building_component& b = bit->second;
-    o.kind = reg.method_step_between(b.recipe, to);
-    if (const recipe* cur = reg.get_recipe(b.recipe); cur != nullptr)
-        o.stack = std::max<int>(1, static_cast<int>(product_stack_members(w, reg, b.tile, cur->group).size()));
+    o.kind = reg.method_step_between(b.type == building_type::extraction_site
+                                         ? reg.extraction_method_id(b.recipe) : b.recipe, to);
+    o.stack = std::max<int>(1, static_cast<int>(method_stack_members(w, reg, b).size()));
     const float per = (o.kind == method_step::upgrade) ? reg.recipe_switch().upgrade_cost
                                                        : reg.recipe_switch().switch_cost;
     o.total = per * static_cast<float>(o.stack);
@@ -3777,6 +3807,9 @@ std::string building_method_line(const world& w, const recipe_registry& reg,
     switch (b.type)
     {
         case building_type::extraction_site:
+            // The method is its owner's to know, as a processing building's is.
+            if (const recipe* m = reg.extraction_method(b.recipe); m != nullptr && is_viewer_owned(w, bid))
+                return m->display_name + ": extracting " + resource_name(b.target_resource);
             return std::string("Extracting ") + resource_name(b.target_resource);
         case building_type::processing_facility:
             if (const recipe* rc = reg.get_recipe(b.recipe); rc != nullptr)
@@ -3878,7 +3911,9 @@ void draw_building_recipe_rows(const world& w, const recipe_registry& reg, const
         if (!row.has_figure)
             return k_dash;
         char buf[32];
-        std::snprintf(buf, sizeof buf, "%s%.1f", row.input ? "-" : "+", static_cast<double>(row.per_qtr));
+        // Under 1 a month it keeps two decimals, as the Money column does: 0.04 engines is a draw.
+        std::snprintf(buf, sizeof buf, row.per_qtr > 0.0f && row.per_qtr < 1.0f ? "%s%.2f" : "%s%.1f",
+                      row.input ? "-" : "+", static_cast<double>(row.per_qtr));
         return buf;
     };
     const auto shelf_text = [&](const building_recipe_row& row) -> std::string {
@@ -4113,23 +4148,65 @@ void draw_card_method_steps(world& w, const recipe_registry& reg, ui_state& ui, 
     if (bit == w.buildings.end())
         return;
     const building_component& b = bit->second;
-    const std::vector<int> cands = method_grid_candidates(w, reg, b);
     // Locked while ANY member of the stack is retooling, as the seam refuses it.
     const bool locked = stack_switch_cooldown(w, reg, b) > 0;
-    struct step { std::uint16_t to; method_step_offer offer; };
+    // @p needs: the technology a step waits on; empty once it may be pressed.
+    struct step { std::uint16_t to; method_step_offer offer; std::string needs; std::string draws; };
     std::vector<step> steps;
-    for (const int idx : cands)
+    if (b.type == building_type::extraction_site)
     {
-        const recipe&       ri = reg.play_recipe_at(b.type, idx);
-        const std::uint16_t to = reg.recipe_id(ri.name);
-        if (to == b.recipe)
-            continue;
-        const method_step_offer offer = method_step_offer_for(w, reg, bid, to);
-        if (offer.kind == method_step::none)
-            continue;
-        steps.push_back({to, offer});
-        ui.tile_card.method_steps.push_back(offer.label);
+        // PRODUCTION.md § Extraction methods (BL-1867): every step the era authors, a locked
+        // one listed with the technology that opens it, and what the stack would draw.
+        float root = 0.0f;
+        for (const entity_id m : method_stack_members(w, reg, b))
+            if (const auto it = w.buildings.find(m); it != w.buildings.end()
+                && !it->second.decommissioned && it->second.ticks_remaining <= 0)
+                root += std::max(0.0f, extraction_nominal(w, reg, it->second, 1.0f, viewing_seat(w)));
+        for (const std::uint16_t to : reg.extraction_methods())
+        {
+            method_step_offer offer = method_step_offer_for(w, reg, bid, to);
+            if (offer.kind == method_step::none)
+                continue;
+            const recipe& m = *reg.get_recipe(to);
+            std::string needs;
+            if (!recipe_offered(w, reg, viewing_seat(w), to))
+            {
+                needs = std::string(recipe_unlock_node_name(m.name));
+                if (needs.empty())
+                    needs = "further research";
+                offer.label += ". Needs " + needs;
+            }
+            std::string draws;
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                const float want = extraction_method_need(m, r, root);
+                if (!(want > 0.0f))
+                    continue;
+                char one[96];
+                std::snprintf(one, sizeof one, want < 1.0f ? "%s%.2f %s" : "%s%.1f %s", draws.empty() ? "" : " and ",
+                              static_cast<double>(want), resource_name(static_cast<resource_type>(r)));
+                draws += one;
+            }
+            char made[200];
+            std::snprintf(made, sizeof made, "%.1fx the output with the same workforce, for up to %s a month.",
+                          static_cast<double>(m.output_multiplier), draws.c_str());
+            steps.push_back({to, offer, needs, made});
+            ui.tile_card.method_steps.push_back(offer.label);
+        }
     }
+    else
+        for (const int idx : method_grid_candidates(w, reg, b))
+        {
+            const recipe&       ri = reg.play_recipe_at(b.type, idx);
+            const std::uint16_t to = reg.recipe_id(ri.name);
+            if (to == b.recipe)
+                continue;
+            const method_step_offer offer = method_step_offer_for(w, reg, bid, to);
+            if (offer.kind == method_step::none)
+                continue;
+            steps.push_back({to, offer, {}, {}});
+            ui.tile_card.method_steps.push_back(offer.label);
+        }
     ImGui::SetNextItemWidth(-FLT_MIN);
     ImGui::BeginDisabled(locked || steps.empty());
     if (ImGui::BeginCombo("##card_method", method.c_str()))
@@ -4138,9 +4215,17 @@ void draw_card_method_steps(world& w, const recipe_registry& reg, ui_state& ui, 
         for (const step& st : steps)
         {
             ImGui::PushID(static_cast<int>(st.to));
-            if (ImGui::Selectable(st.offer.label.c_str(), false))
+            if (ImGui::Selectable(st.offer.label.c_str(), false,
+                                  st.needs.empty() ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled))
                 queue_method_switch(bid, st.to); // BL-1879: applied by app::render
-            if (ImGui::IsItemHovered())
+            if (!st.draws.empty())
+            {
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    ImGui::SetTooltip("%s\nShort of either, it works between the hand rate and this one.%s%s%s",
+                                      st.draws.c_str(), st.needs.empty() ? "" : "\nLocked until your nation holds ",
+                                      st.needs.c_str(), st.needs.empty() ? "" : ".");
+            }
+            else if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("%s", st.offer.kind == method_step::upgrade
                     ? "The deeper method: paid in place, kept on this tile and stack, and it does not go back."
                     : "Another way to make the same product from different raws. It switches back at the same cost.");
@@ -4405,7 +4490,8 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
         // The method control: the player's own processing stack (Ben, 2026-11-11), a
         // dropdown above the status line (Ben, 2026-12-08). Any other building names its
         // method as text.
-        if (mine && b.type == building_type::processing_facility)
+        // An extraction site's methods (BL-1867) take the same control.
+        if (mine && (b.type == building_type::processing_facility || b.type == building_type::extraction_site))
             draw_card_method_steps(w, reg, ui, bid, method);
         else
         {

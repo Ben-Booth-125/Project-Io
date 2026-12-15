@@ -1438,6 +1438,66 @@ recipes = {
         qualified_workforce = 0.5,
         mechanic     = "antimatter_containment",
     },
+
+    -- BL-1867 (Ben, 2026-12-11; RESOURCES.md § Engines and automobiles): the industrial band's
+    -- machine good, whose buyers are Mechanised extraction sites and the Automobile Works,
+    -- and the car the top stratum buys.
+    {
+        name         = "engines",
+        display_name = "Engine Works",
+        era          = "industrial",
+        group        = "Engine Works",
+        inputs       = { steel = 1.0, machinery = 1.0, refined_copper = 1.0 },
+        outputs      = { engines = 1.0 },
+        qualified_workforce = 0.35,
+    },
+    {
+        name         = "automobiles",
+        display_name = "Automobile Works",
+        era          = "industrial",
+        group        = "Automobile Works",
+        inputs       = { engines = 1.0, steel = 1.0, computers = 0.5 },
+        outputs      = { automobiles = 1.0 },
+        qualified_workforce = 0.45,
+    },
+
+    -- BL-1867 (Ben, 2026-12-11; PRODUCTION.md § Extraction methods): THE EXTRACTION METHODS.
+    -- `extraction = true` marks a method of the extraction site, not a processing recipe: it
+    -- authors no outputs (a site makes its tile's good), `inputs` are PER UNIT OF OUTPUT, and
+    -- `output_multiplier` is the yield over the hand rate at full supply, on the same labour.
+    -- The browse lists never hold one, so no Build door, seeder or scorer can read it as a
+    -- works. A site storing no recipe runs the root; the root's own id is never stored.
+    {
+        name         = "extraction_hand",
+        display_name = "Hand",
+        group        = "Extraction Site",
+        extraction   = true,
+        output_multiplier = 1.0,
+    },
+    {
+        name         = "extraction_tooled",
+        display_name = "Tooled",
+        era          = "ancient",
+        group        = "Extraction Site",
+        upgrade_of   = "extraction_hand",
+        extraction   = true,
+        output_multiplier = 1.5,
+        inputs       = { tools = 0.002 },
+    },
+    {
+        name         = "extraction_mechanised",
+        display_name = "Mechanised",
+        era          = "industrial",
+        group        = "Extraction Site",
+        upgrade_of   = "extraction_hand",
+        extraction   = true,
+        output_multiplier = 2.0,
+        -- Set against the import price (MARKETS.md § An empty shelf imports, about 3x base): a step
+        -- fed only by imports costs half of what it adds on coal, the cheapest fuel ore, at base.
+        -- At 0.002 / 0.01 it cost more than it added on coal and iron, so no mine went first.
+        inputs       = { engines = 0.001, refined_fuel = 0.004 },
+        research_opened = true, -- Offshore Drilling (DG-PR-EX-A; Ben, 2026-12-15)
+    },
 }
 
 print(string.format("[Lua] recipes.lua loaded  recipe_count=%d", #recipes))

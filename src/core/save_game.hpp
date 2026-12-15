@@ -419,7 +419,15 @@ inline constexpr uint32_t save_game_version_pre_era_goods = 30;
 /// -- no system reads it, and the seat it chose is already in the world's own
 /// `player_entity`. Putting it in the world would move every world digest for a value
 /// nothing simulates.
-inline constexpr uint32_t save_game_version = 35; // BL-1901: v34 plus the seat's draw seed and kind
+///
+/// LAYOUT 36 (BL-1867, engines and automobiles) = v35 with every resource_count-wide array
+/// 68 wide, and each building row of the last report followed by its method fill, scalar and
+/// units (3 f32).
+inline constexpr uint32_t save_game_version = 36;
+/// The first envelope whose report rows carry an extraction site's method draw.
+inline constexpr uint32_t save_game_version_extraction_methods = 36;
+/// BL-1901's v35, the v36 layout with every resource_count-wide array 66 wide.
+inline constexpr uint32_t save_game_version_pre_engines = 35;
 /// BL-1894's v34: 66 wide, report, pins; no seat draw tail.
 inline constexpr uint32_t save_game_version_pre_seat_draw = 34;
 /// Does an envelope of @p version carry the seat draw tail? v35 on.

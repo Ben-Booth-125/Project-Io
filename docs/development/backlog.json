@@ -1324,7 +1324,7 @@
    "design": "Ben, 2026-12-11: \"Yes, do it\" (generation gives every dark grid it fills its own power plant, the player's included, at the cost of a re-bless). Design: CORPORATION_GENERATION.md, \"A plant on every dark grid\"; PRODUCTION.md, \"A dark grid is always short\". Moves generation. Per DELIVERY.md (the re-bless is one act per wave) it leaves the digests red and reports its movement; the pins were already red at its parent e6c823036 (66 world commits since the 2026-12-01 pin). Its own movement, rebless_shape_probe, 16 seeds, e6c823036 -> this item: oil_power_plant 90 -> 113, coal 37 -> 36, processing 1711 -> 1750, decommissioned 1311 -> 1169, under construction 239 -> 206, firms 1576 -> 1492, nation treasury sum -2.4% (p50 -10.7%), player balance +5.5%, rivals in the red 172 -> 176, towns +2.7%, villages -2.3%. All four digests move on all 16 seeds. market_viability quick: G1 91.3, G1t50 88.4, G1b 1.4 (all four seeds pass G1b); kits lit 7 of 8 dark grids (seed 28 major 47002: no fuel in reach)."
   },
   {
-   "status": "designed",
+   "status": "open",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1339,9 +1339,17 @@
    "id": "BL-1867",
    "short_name": "ENGINES_AND_EXTRACTION_METHODS",
    "authority_doc": "docs/economy/PRODUCTION.md",
-   "files": [],
+   "files": [
+    "scripts/recipes.lua",
+    "scripts/economy.lua",
+    "src/world/economy_system.cpp",
+    "src/world/corp_ai.cpp",
+    "src/world/building_profit.cpp",
+    "src/ui/selection_panel.cpp",
+    "tools/verify/extraction_methods.cpp"
+   ],
    "title": "Extraction methods that produce more with tools or engines; engines and automobiles as goods",
-   "design": "Settled 2026-12-11 (Ben, sketch form): PRODUCTION.md § Extraction methods (Hand root; Tooled draws tools x1.5 ancient; Mechanised draws engines + refined fuel x2.0 industrial; same labour, reserve drawn with output, a short input scales back toward the root), RESOURCES.md § Tier 3 (engines: steel + machinery + refined copper at an Engine Works; automobiles: engines + steel + electronics at an Automobile Works), POPULATION.md stratum 4 (automobiles beside refined fuel). WORK: append engines and automobiles to resource_type (save bump), author the two recipes and their base prices off the margin anchor, extraction methods in recipe data with the upgrade tags and a per-site method field (save bump), the tick's input draw and shortfall scaling, the card's method control on an extraction site, haul weights, chain_depth rows, the stratum-4 rung volume. A world-mover: market_viability before and after; re-bless. Rivals step their own extraction stacks through dial_recipe (granted 2026-12-11, NR-1373; AI_OPPONENT.md section 11)."
+   "design": "Settled 2026-12-11 (Ben, sketch form): PRODUCTION.md § Extraction methods (Hand root; Tooled draws tools x1.5 ancient; Mechanised draws engines + refined fuel x2.0 industrial; same labour, reserve drawn with output, a short input scales back toward the root), RESOURCES.md § Tier 3 (engines: steel + machinery + refined copper at an Engine Works; automobiles: engines + steel + electronics at an Automobile Works), POPULATION.md stratum 4 (automobiles beside refined fuel). WORK: append engines and automobiles to resource_type (save bump), author the two recipes and their base prices off the margin anchor, extraction methods in recipe data with the upgrade tags and a per-site method field (save bump), the tick's input draw and shortfall scaling, the card's method control on an extraction site, haul weights, chain_depth rows, the stratum-4 rung volume. A world-mover: market_viability before and after; re-bless. Rivals step their own extraction stacks through dial_recipe (granted 2026-12-11, NR-1373; AI_OPPONENT.md section 11). BUILT 2026-12-15 on claude/extraction-methods-b67cf9, unmerged (Ben merges it): requirements engines-extraction-methods. Mechanised opens at Offshore Drilling (DG-PR-EX-A; Ben, 2026-12-15: an early extraction technology, not day one). OWED: Ben's live click on the card; the calls NR-1416 to NR-1420; at the merge, the digest movers and the save numbers (world v122, envelope v36)."
   },
   {
    "status": "design-owed",

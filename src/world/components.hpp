@@ -320,7 +320,16 @@ enum class resource_type : uint8_t
     // no tree carries, so nothing makes it. world_save_version bumped 115 -> 116: a v115
     // stream is read `k_resource_count_pre_antimatter` wide, this zero.
     antimatter             = 65, ///< Antimatter Works, from fusion cells (placeholder, locked).
-    count                  = 66
+
+    // --- Engines and automobiles (BL-1867; Ben, 2026-12-11) ---
+    //
+    // The industrial band's machine good, drawn by Mechanised extraction sites and by the
+    // Automobile Works, and the car the top stratum buys (RESOURCES.md § Engines and
+    // automobiles). world_save_version bumped to 122: a v120 stream is read
+    // `k_resource_count_pre_engines` wide, these two zero.
+    engines                = 66, ///< Engine Works, from steel + machinery + refined copper.
+    automobiles            = 67, ///< Automobile Works, from engines + steel + computers.
+    count                  = 68
 };
 
 static constexpr std::size_t resource_count = static_cast<std::size_t>(resource_type::count);
@@ -349,6 +358,9 @@ static constexpr std::size_t k_resource_count_pre_late_chain = 59;
 
 /// BL-1894: the roster's width before antimatter was appended (v115 streams).
 static constexpr std::size_t k_resource_count_pre_antimatter = 65;
+
+/// BL-1867: the roster's width before engines and automobiles were appended (v120 streams).
+static constexpr std::size_t k_resource_count_pre_engines = 66;
 
 // ===========================================================================
 // BL-762 — where a resource CAME FROM
@@ -475,6 +487,8 @@ constexpr resource_origin resource_origin_of(resource_type r)
         case resource_type::quantum_processors:
         case resource_type::fusion_cells:
         case resource_type::antimatter:
+        case resource_type::engines:
+        case resource_type::automobiles:
             return resource_origin::manufactured;
 
         case resource_type::count:

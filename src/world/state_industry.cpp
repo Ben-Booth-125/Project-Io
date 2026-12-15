@@ -4,6 +4,7 @@
 
 #include "budget_system.hpp"   // compute_building_opex, body_mean_habitability
 #include "construction.hpp"    // construct_state_building, construction_founding_capex
+#include "economy_system.hpp" // extraction_nominal, extraction_method_need
 #include "input_reach.hpp"     // recipe_inputs_supplied (the founding is chain-feasible)
 #include "placement_rules.hpp" // is_water_tile
 #include "market_clearing.hpp" // market_for_tile
@@ -847,6 +848,16 @@ float state_building_cost_bound(const world& w, const recipe_registry& reg,
             for (std::size_t r = 0; r < resource_count; ++r)
                 need[r] = rc->inputs[r] * batches;
             bound += shelf_cost(need);
+        }
+
+    // A method's inputs at a full fill (PRODUCTION.md § Extraction methods, BL-1867).
+    if (b.type == building_type::extraction_site)
+        if (const ::recipe* m2 = reg.extraction_method(b.recipe); m2 != nullptr)
+        {
+            const auto  oit  = w.tile_to_nation.find(b.tile); // its owner's nodes set its rate
+            const float root = extraction_nominal(w, reg, b, 1.0f,
+                                                  oit != w.tile_to_nation.end() ? oit->second : null_entity);
+            bound += extraction_method_input_cost(reg, *m, *m2, std::max(0.0f, root), 1.0f); // imports priced
         }
 
     // The upkeep goods basket (run_building_upkeep), billed at this market.

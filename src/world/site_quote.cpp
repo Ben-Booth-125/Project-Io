@@ -364,7 +364,19 @@ static site_quote quote_site_run(world& w, const recipe_registry& reg, site_quot
         q.profit.revenue *= q.price_share;
         // BL-1843: the expected bill on the quoted output (the rate the taper leaves).
         if (const float pw = bill_per_weight(w, reg, cx, tile, type, target); pw >= 0.0f)
-            q.profit.haul = rate * lp_haul_weight(target) * pw;
+        {
+            float weight = rate * lp_haul_weight(target);
+            // PRODUCTION.md § Extraction methods (BL-1867): and its method's inputs.
+            std::uint16_t mid_recipe = recipe_id;
+            for (const entity_id s : placement_rules::stack_members(w, tile, type, target))
+                if (const auto sb = w.buildings.find(s); reg.extraction_method(mid_recipe) == nullptr
+                                                         && sb != w.buildings.end())
+                    mid_recipe = sb->second.recipe;
+            if (const recipe* me = reg.extraction_method(mid_recipe); me != nullptr)
+                for (std::size_t i = 0; i < resource_count; ++i)
+                    weight += me->inputs[i] * q.profit.method_units * lp_haul_weight(static_cast<resource_type>(i));
+            q.profit.haul = weight * pw;
+        }
     }
     return q;
 }

@@ -142,12 +142,16 @@
      "DG-PR-EX-A1"
     ]
    ],
-   "advantage": "Oil Platforms may be placed on shelf sea; Oil Platforms +25% extraction rate",
+   "advantage": "Extraction sites may run the Mechanised method; Oil Platforms may be placed on shelf sea; Oil Platforms +25% extraction rate",
    "effects": [
     {
      "kind": "mechanic",
      "key": "offshore_drilling",
      "what": "Oil Platforms may be placed on shelf sea"
+    },
+    {
+     "kind": "unlock_recipe",
+     "recipe": "extraction_mechanised"
     },
     {
      "kind": "modifier",

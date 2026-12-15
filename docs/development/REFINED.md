@@ -1,5 +1,17 @@
 # REFINED — active worklist
 
+## BL-1867 (engines and extraction methods) — opened 2026-12-15
+
+Ben, 2026-12-11, built 2026-12-15 on claude/extraction-methods-b67cf9: mines draw engines and fuel and dig
+twice as fast. Mechanised waits for Offshore Drilling. Requirements: engines-extraction-methods. Calls NR-1416 to NR-1420.
+
+- [x] Goods, recipes, prices, weights, names, icons.
+- [x] Methods in the tick, the estimates, the bill, the reach index, the save (world v122, envelope v36).
+- [x] The gate at Offshore Drilling; the rival step; the card.
+- [x] Harness extraction_methods M1-M12, --twin, --census; cold review, seven of its findings fixed and one hardened.
+- [ ] Ben's live click on the card.
+- [ ] At the merge: re-pin the digest movers; renumber the saves and review ids if taken.
+
 ## Sprint 76 (the distributed economy, v0.5.0) — opened 2026-12-06
 
 Ben, 2026-12-06: close sprint 75, build the distributed economy in the same session, on

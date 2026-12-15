@@ -10019,6 +10019,80 @@
      "evidence": "tile_surveyed(w, nation, tc) via survey_tile_mapped; the home world is mapped for every nation, so the opening does not move: player_seed_sweep --digest-check 16/16 PASS against the current pins - no re-pin was needed. world_determinism ALL PASS; lockstep_twin seed 28 PASS."
     }
    ]
+  },
+  {
+   "brief": "engines-extraction-methods",
+   "title": "BL-1867: engines, automobiles and extraction methods",
+   "difficulty": 5,
+   "importance": "B",
+   "evaluated_difficulty": 5,
+   "status": "pending",
+   "written": "2026-12-15",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Engines and automobiles are appended goods with a works each; prices come off the building price rule; every per-resource table carries them.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "recipe_margin and building_price_rule.lua place both at the rule (35.47, 55.60). chain_depth and recipe_margin fail exactly the rows the unmodified commit fails."
+    },
+    {
+     "id": "R2",
+     "text": "A method multiplies the yield at the same labour, drains the deposit by what it makes, and a short shelf scales it between the root rate and the method rate, never below and never idle.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "tools/verify/extraction_methods M1 to M5, M10, M11: 0 failures."
+    },
+    {
+     "id": "R3",
+     "text": "The step is one way, paid per site and moves the whole stack; the command seam and the build door refuse a method on a works and a works recipe on a site, mutating nothing.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "tools/verify/extraction_methods M6. The build door row was added after cold review found it open."
+    },
+    {
+     "id": "R4",
+     "text": "Mechanised waits for an early technology of the extraction branch; generation places no site on a method.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "tools/verify/extraction_methods M7, M9; tech_tree_store --check; nation_tech_harness T2y and T2y2."
+    },
+    {
+     "id": "R5",
+     "text": "Every forecast agrees with the month that follows, for one site and for a stack on a short shelf.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "tools/verify/extraction_methods M8, M10. Live census audit, mean miss per site: seed 0 15.2% against 17.5% for hand-dug sites; seed 28 117% against 31%, 67% of it from labour shortage, which no estimate reads for any building, and the rest mostly price movement."
+    },
+    {
+     "id": "R6",
+     "text": "A rival steps its own extraction stacks inside the 2026-12-11 grant; the player nation, seated or spectated, is never stepped.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "tools/verify/extraction_methods M12, and --census on seeds 0 and 28."
+    },
+    {
+     "id": "R7",
+     "text": "The world save and envelope round-trip the new width, the method and the report rows; older layouts read; v121 is refused.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "save_roundtrip and save_envelope_roundtrip: 0 failures."
+    },
+    {
+     "id": "R8",
+     "text": "The simulation stays deterministic.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "world_determinism ALL PASS; tools/verify/extraction_methods --twin 0 100: two runs in one process agree every tick with 119 sites mechanised."
+    },
+    {
+     "id": "R9",
+     "text": "An extraction site card offers the method, names the technology it waits for, shows the cost and lists the inputs.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "scripts/verify/extraction_method_card.lua: 0 failures, four captures inspected. The live click is Ben's and is owed."
+    }
+   ]
   }
  ]
 }

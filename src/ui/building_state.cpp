@@ -238,6 +238,31 @@ building_recipe_read read_building_recipe(const world& w, const recipe_registry&
         // A SITE MINES ITS TARGET (economy_system.cpp, run_extraction; PRODUCTION.md
         // § A site mines its target): one row, the good it is named for.
         power_row();
+        // PRODUCTION.md § Extraction methods (BL-1867): the goods its method draws, at what
+        // it drew this month - before a tick reports, at a full supply.
+        if (const recipe* m = reg.extraction_method(b.recipe);
+            m != nullptr && !b.decommissioned && !b.state_idle && b.ticks_remaining <= 0)
+        {
+            const auto mit = w.markets.find(market_for_tile(w, b.tile));
+            const float units = row != nullptr && row->method_fill > 0.0f
+                                    ? row->method_units / row->method_fill // the full want
+                                    : extraction_nominal(w, reg, b, 1.0f) * m->output_multiplier;
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                if (!(m->inputs[r] > 0.0f))
+                    continue;
+                building_recipe_row in;
+                in.good       = static_cast<resource_type>(r);
+                in.has_figure = true;
+                in.per_qtr    = m->inputs[r] * std::max(0.0f, units);
+                in.shelf      = mit != w.markets.end() ? std::max(0.0f, mit->second.inventory[r]) : 0.0f;
+                in.binding    = row != nullptr && row->method_fill < 0.999f && row->has_limiting
+                             && row->limiting_input == in.good;
+                if (in.binding)
+                    in.cause = input_cause_of(w, &reg, b, in.good);
+                out.rows.push_back(in);
+            }
+        }
         building_recipe_row o;
         o.good       = b.target_resource;
         o.input      = false;

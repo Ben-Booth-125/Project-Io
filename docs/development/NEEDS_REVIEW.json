@@ -4123,6 +4123,85 @@
    "recommendation": "A.",
    "resolved": "2026-12-13",
    "resolution": "Ben (2026-12-13, era goods call form): option A, as built."
+  },
+  {
+   "id": "NR-1416",
+   "title": "Mechanised opens at Offshore Drilling",
+   "raised": "2026-12-15",
+   "kind": "decision-taken",
+   "status": "open",
+   "source": "BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)",
+   "what": "Ben ruled an early extraction technology. Offshore Drilling (DG-PR-EX-A) is the branch's first major, and the tree's grammar has majors open recipes.",
+   "why_it_matters": "The technology now opens two unrelated things: the sea rig and the mechanised land mine. It also covers wells and farms.",
+   "options": [
+    "A) Offshore Drilling, as built",
+    "B) Seismic Survey, earlier but a minor",
+    "C) Rename the major so it reads as both"
+   ],
+   "recommendation": "A."
+  },
+  {
+   "id": "NR-1417",
+   "title": "Nobody builds an Engine Works",
+   "raised": "2026-12-15",
+   "kind": "decision-taken",
+   "status": "open",
+   "source": "BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)",
+   "what": "Over 20 years on seeds 0 and 28 no nation built one. The mechanised mines of seed 0 want 3.8 engines a month and those of seed 28 want 0.6, split over nine markets and two. One works makes 2.7 a month, so it would flood any single market; the rival glut forecast is the likely refusal, not traced. Every engine is imported. The posted price shows a works netting about 980 a month at nine markets; that price is the cap a tiny bid pushes to, and the first works would break it.",
+   "why_it_matters": "The chain's first link is bought abroad, so mines become customers of imports and not of industry. The stated purpose is half met.",
+   "options": [
+    "A) Leave it; a player with several mechanised markets can still supply them",
+    "B) A smaller Engine Works batch, so one works suits one market",
+    "C) More engines per unit of ore, at a lower engine price",
+    "D) Let a works count the bids of markets its trade can reach (a wider AI read: a new grant)"
+   ],
+   "recommendation": "B: it changes one recipe and the price rule re-anchors it."
+  },
+  {
+   "id": "NR-1418",
+   "title": "Cars have almost no buyers",
+   "raised": "2026-12-15",
+   "kind": "decision-taken",
+   "status": "open",
+   "source": "BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)",
+   "what": "Only centres of scale 4 and up want cars: 2 to 8 of them in 20 years on seed 0, 0 or 1 on seed 28. They bid about 0.1 cars a month between them; one works makes 2.7.",
+   "why_it_matters": "Automobiles are a good no one makes.",
+   "options": [
+    "A) Leave it until cities grow",
+    "B) Want cars from scale 3",
+    "C) Raise the volume at scale 4"
+   ],
+   "recommendation": "B."
+  },
+  {
+   "id": "NR-1419",
+   "title": "A method's input imports from an empty shelf",
+   "raised": "2026-12-15",
+   "kind": "decision-taken",
+   "status": "open",
+   "source": "BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)",
+   "what": "Method inputs follow the import rule a works' inputs follow. Without it no mine could step before the first engine and no works would start before the first bid: 41 nations held the technology for years and none mechanised. A shelf that opened the month with some, but too little, still scales the mine back; a works tops up by import there.",
+   "why_it_matters": "It is what lets the first mine step, and it is why engines can stay imported.",
+   "options": [
+    "A) Keep",
+    "B) Let a short shelf top up by import too, as a works does"
+   ],
+   "recommendation": "A."
+  },
+  {
+   "id": "NR-1420",
+   "title": "How much engine and fuel a mine burns",
+   "raised": "2026-12-15",
+   "kind": "decision-taken",
+   "status": "open",
+   "source": "BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)",
+   "what": "0.001 engines and 0.004 refined fuel per unit made. Rule: fed only by imports, the step costs half of what it adds on coal at base price. At twice that and more (0.002 and 0.01) it lost money on coal and iron, and 26 to 32 sites stepped against 129.",
+   "why_it_matters": "It sets who mechanises and how large the engine market is.",
+   "options": [
+    "A) Keep",
+    "B) Dearer, so only rich ores step"
+   ],
+   "recommendation": "A."
   }
  ]
 }

@@ -602,12 +602,18 @@ product_stack_retool product_stack_retool_speaker(const world& w, const recipe_r
 {
     product_stack_retool out;
     const auto bit = w.buildings.find(building);
-    if (bit == w.buildings.end() || bit->second.type != building_type::processing_facility)
+    if (bit == w.buildings.end())
         return out;
-    const recipe* rc = reg.get_recipe(bit->second.recipe);
-    if (rc == nullptr)
+    const building_component& me = bit->second;
+    const bool site = me.type == building_type::extraction_site; // BL-1867: its deposit's stack
+    if (!site && me.type != building_type::processing_facility)
         return out;
-    const std::vector<entity_id> mates = product_stack_members(w, reg, bit->second.tile, rc->group);
+    const recipe* rc = site ? nullptr : reg.get_recipe(me.recipe);
+    if (!site && rc == nullptr)
+        return out;
+    const std::vector<entity_id> mates = site
+        ? placement_rules::stack_members(w, me.tile, me.type, me.target_resource)
+        : product_stack_members(w, reg, me.tile, rc->group);
     out.billed = mates.size();
     for (const entity_id m : mates) // ascending: the first eligible is the lowest id
     {
@@ -924,6 +930,18 @@ market_good_draw running_consumer_draws(const world& w, const recipe_registry& r
     market_good_draw out;
     for (const building_report& br : report.buildings)
     {
+        // A site's method draws as a plant does (PRODUCTION.md § Extraction methods, BL-1867).
+        if (br.type == building_type::extraction_site && br.method_units > 0.0f)
+        {
+            const auto    bit = w.buildings.find(br.building);
+            const recipe* m   = bit != w.buildings.end() ? reg.extraction_method(bit->second.recipe) : nullptr;
+            const entity_id at = m != nullptr ? market_for_tile(w, bit->second.tile) : null_entity;
+            if (at != null_entity)
+                for (std::size_t r = 0; r < resource_count; ++r)
+                    if (m->inputs[r] > 0.0f)
+                        out[std::make_pair(at, r)] += m->inputs[r] * br.method_units;
+            continue;
+        }
         float           runs = 0.0f;
         const entity_id mid  = running_consumer_market(w, reg, br, &runs);
         if (mid == null_entity)
@@ -5603,9 +5621,25 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     placement_rules::prospective_stack_rank(w, s.tile, building_type::extraction_site,
                                                             s.target));
                 const float price         = local_price(w, s.tile, ri);
+                // BL-1867: a site joining a stack on a method digs at it (construct_for), so
+                // it is priced at that yield and that bill. A hand-dug stack takes no arithmetic.
+                const recipe* const joined = reg.extraction_method(extraction_stack_method(w, reg, s.tile, s.target));
+                float joined_scalar = 1.0f, joined_cost = 0.0f, joined_weight = 0.0f;
+                if (joined != nullptr)
+                    if (const auto jm = w.markets.find(market_for_tile(w, s.tile)); jm != w.markets.end())
+                    {
+                        const float hand = ex.base_rate * rich * wf * (1.0f - tc.hazard_level) * stack_scalar;
+                        const float fill = extraction_method_shelf_fill(
+                            reg, jm->second, *joined, hand + extraction_stack_root(w, reg, s.tile, s.target));
+                        joined_scalar = extraction_method_scalar(*joined, fill);
+                        joined_cost   = extraction_method_input_cost(reg, jm->second, *joined, hand, fill);
+                        for (std::size_t r = 0; r < resource_count; ++r)
+                            joined_weight += extraction_method_need(*joined, r, hand) * fill
+                                           * lp_haul_weight(static_cast<resource_type>(r));
+                    }
                 const float revenue       = ex.base_rate * rich * wf * (1.0f - tc.hazard_level)
-                                          * stack_scalar * price;
-                const float net           = revenue - ex.maintenance - ex.base_wage * wf;
+                                          * stack_scalar * joined_scalar * price;
+                const float net           = revenue - joined_cost - ex.maintenance - ex.base_wage * wf;
                 if (net <= 0.0f)
                 {
                     trace(extraction_trace_outcome::net_le0, net, 0.0f);
@@ -5644,7 +5678,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 // market_component.supply/demand, the same public aggregates
                 // export_corp_blackboard shows a rival (BL-068).
                 const float added_rate = ex.base_rate * rich * wf * (1.0f - tc.hazard_level)
-                                       * stack_scalar;
+                                       * stack_scalar * joined_scalar;
                 const int   horizon    = authored_build_ticks(ex) + p.forecast_clearing_ticks;
                 float       glut       = forecast_glut_multiplier(w, s.tile, s.target, added_rate, horizon, p, &pending_out());
                 // BL-1227, the chain start (AI_OPPONENT.md § 11): a mine vetoed
@@ -5724,7 +5758,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     // BL-1843: the site's bill comes off its net; a site with no haul
                     // route is not a candidate; a depot is taken where it cuts the bill.
                     const auto src = source_capex(s.tile, building_type::extraction_site, s.target,
-                                                  added_rate * lp_haul_weight(s.target));
+                                                  added_rate * lp_haul_weight(s.target) + joined_weight);
                     if (!src.reachable)
                     {
                         trace(extraction_trace_outcome::no_chain, net, 0.0f);
@@ -6995,6 +7029,103 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             // building's other levers keep the fixed hold.
             if (held_proposed >= 0)
                 continue;
+
+            // THE METHOD STEP ON AN EXTRACTION STACK (BL-1867; AI_OPPONENT.md § 11, Ben
+            // 2026-12-11): the same dial on the actor's own sites, priced as a processing
+            // step is - the gain a month of running the stack at the method against running
+            // it as it stands, each input judged by the supply clause and costed at what it
+            // lands or posts at. Never on the player's nation, spectated or seated. The
+            // extra output meets the build candidates' own glut forecast, because a method
+            // adds supply exactly as a new site does.
+            if (b.type == building_type::extraction_site && !actor.is_player)
+            {
+                const uint16_t now_id = reg.extraction_method_id(b.recipe);
+                std::vector<uint16_t> steps; // the legal, researched steps: none is the common case
+                for (const uint16_t rid : reg.extraction_methods())
+                    if (reg.method_step_between(now_id, rid) == method_step::upgrade
+                        && recipe_unlocked(w, reg, corp, rid))
+                        steps.push_back(rid);
+                if (steps.empty())
+                    continue;
+                const product_stack_retool st = product_stack_retool_speaker(w, reg, bid, dial_set);
+                const auto site_tile = w.tiles.find(b.tile);
+                const entity_id mid  = market_for_tile(w, b.tile);
+                const auto site_mkt  = w.markets.find(mid);
+                if (st.speaker == bid && site_tile != w.tiles.end() && site_mkt != w.markets.end())
+                {
+                    const std::size_t ri = static_cast<std::size_t>(b.target_resource);
+                    // The stack's hand rate at full labour, and what the reserve lets it run at.
+                    float stack_root = 0.0f;
+                    for (const entity_id m : placement_rules::stack_members(w, b.tile, b.type, b.target_resource))
+                    {
+                        const building_component& mb = w.buildings.at(m);
+                        if (mb.ticks_remaining > 0 || mb.decommissioned || mb.state_idle)
+                            continue;
+                        stack_root += std::max(0.0f, extraction_nominal(w, reg, mb, 1.0f, act_nation));
+                    }
+                    const bool  well      = placement_rules::is_depositless_site(w, b.tile, b.target_resource);
+                    const float remaining = site_tile->second.resource_remaining[ri];
+                    const auto  yield_at  = [&](float mult) {
+                        const float draw = stack_root * mult;
+                        const float t = well ? 1.0f : std::clamp(remaining / (deposit_taper_ticks * draw), 0.0f, 1.0f);
+                        return t < deposit_min_taper ? 0.0f : draw * t;
+                    };
+                    uint16_t best_id   = now_id;
+                    float    best_gain = 0.0f;
+                    // BL-1843: the extra ore and the inputs are hauled, and billed, like any.
+                    const lp_haul_quote haul = lp_quote_tile(
+                        w, lp_bill_routes, corp, mid, b.tile,
+                        placement_rules::is_offshore_rig(site_tile->second.substrate, b.type, b.target_resource));
+                    if (stack_root > 0.0f && haul.reachable)
+                        for (const uint16_t rid : steps)
+                        {
+                            const recipe& m = *reg.get_recipe(rid);
+                            const float made  = yield_at(m.output_multiplier);
+                            const float extra = made - yield_at(1.0f);
+                            if (!(extra > 0.0f))
+                                continue;
+                            float cost   = 0.0f;
+                            float weight = extra * lp_haul_weight(b.target_resource);
+                            bool  have   = true;
+                            for (std::size_t r = 0; r < resource_count && have; ++r)
+                            {
+                                const float need = m.inputs[r] * made;
+                                if (!(need > 0.0f))
+                                    continue;
+                                weight += need * lp_haul_weight(static_cast<resource_type>(r));
+                                if (input_imports(w, mid, r)) // MARKETS.md § An empty shelf imports
+                                {
+                                    cost += need * import_unit_cost(w, reg, mid, r);
+                                    continue;
+                                }
+                                float landed = 0.0f;
+                                have = shelf_admits(site_mkt->second, r, reg.price_band().reservation_mult, true)
+                                    && input_supply_covers(w, reg, reach(), mid, r, need, bid, &landed);
+                                cost += need * std::max(landed, posted_price(site_mkt->second, r));
+                            }
+                            if (!have)
+                                continue;
+                            const float glut = forecast_glut_multiplier(w, b.tile, b.target_resource, extra,
+                                                                        p.forecast_clearing_ticks, p, &pending_out());
+                            const float gain = extra * local_price(w, b.tile, ri) * glut - cost
+                                             - lp_bill_for(haul, weight);
+                            if (gain > best_gain) { best_gain = gain; best_id = rid; }
+                        }
+                    if (best_id != now_id && best_gain > margin_gate)
+                    {
+                        candidate c;
+                        c.cmd.tick = tick; c.cmd.corp = corp; c.cmd.as_nation = dial_nation;
+                        c.cmd.verb = corp_verb::set_recipe; c.cmd.subject = bid;
+                        c.cmd.recipe = best_id;
+                        c.spend  = static_cast<float>(st.billed) * reg.recipe_switch().upgrade_cost;
+                        c.score  = best_gain * jitter;
+                        c.reason = corp_decision_reason::dial_recipe;
+                        c.bucket = bucket_for_reason(c.reason);
+                        cands.push_back(c);
+                    }
+                }
+                continue; // a site has no recipe chase below
+            }
 
             // Recipe margin-chase (generalises the tier-0 floored-output rescue).
             // BL-430 DECISION: `gain` below is not offset by economy.recipe_switch's

@@ -1064,6 +1064,32 @@ void item_antimatter(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
         dl->AddCircle(c, r * 0.2f, outline, 0, 1.0f);
 }
 
+void item_engines(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // An engine block in profile: a wide crankcase under three cylinder heads, a flywheel at
+    // the right end.
+    dl->AddRectFilled(at(c, r, -0.85f, -0.05f), at(c, r, 0.55f, 0.7f), fill);
+    for (const float x : {-0.8f, -0.32f, 0.16f})
+        dl->AddRectFilled(at(c, r, x, -0.7f), at(c, r, x + 0.32f, 0.0f), fill);
+    dl->AddCircle(at(c, r, 0.62f, 0.32f), r * 0.32f, fill, 0, item_stroke(r, 0.16f));
+    if (r >= k_item_edge_min_r)
+        dl->AddRect(at(c, r, -0.85f, -0.05f), at(c, r, 0.55f, 0.7f), outline, 0.0f, 0, 1.0f);
+}
+
+void item_automobiles(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // A car in profile: a low body, a raked cabin, two wheels.
+    dl->AddRectFilled(at(c, r, -0.95f, -0.05f), at(c, r, 0.95f, 0.4f), fill, r * 0.12f);
+    dl->AddQuadFilled(at(c, r, -0.3f, -0.55f), at(c, r, 0.3f, -0.55f), at(c, r, 0.6f, 0.0f),
+                      at(c, r, -0.6f, 0.0f), fill);
+    for (const float x : {-0.5f, 0.5f})
+    {
+        dl->AddCircleFilled(at(c, r, x, 0.42f), r * 0.26f, fill);
+        if (r >= k_item_edge_min_r)
+            dl->AddCircle(at(c, r, x, 0.42f), r * 0.26f, outline, 0, 1.0f);
+    }
+}
+
 void item_small_arms(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
 {
     // A rifle in profile, muzzle right: long barrel, a body, a stock dropping behind.
@@ -1361,6 +1387,8 @@ void item_shape(ImDrawList* dl, ImVec2 centre, float r, resource_type res, ImU32
         case resource_type::quantum_processors    : item_quantum_processors(dl, c, r, fill); return; // BL-1893
         case resource_type::fusion_cells          : item_fusion_cells(dl, c, r, fill); return; // BL-1893
         case resource_type::antimatter            : item_antimatter(dl, c, r, fill); return; // BL-1894
+        case resource_type::engines               : item_engines(dl, c, r, fill); return; // BL-1867
+        case resource_type::automobiles           : item_automobiles(dl, c, r, fill); return; // BL-1867
         // RETIRED SLOT: nothing produces it and no market prices it, so no row
         // draws this. The crane is honest if an old save's shelf ever surfaces it.
         case resource_type::construction_capacity: under_construction(dl, c, r, fill); return;

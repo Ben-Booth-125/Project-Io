@@ -937,7 +937,12 @@ bool r_vec_capped(std::istream& i, std::vector<T>& v, F read_one, std::uint64_t 
 }
 
 // Minimum on-disk record sizes (bytes), from the writers below.
-constexpr std::uint64_t k_min_building_report = 3 * 4 + 2 + 2 + 3 + 2 * 4 + 1 + 1 + 4 + 2 * 4 * resource_count;
+/// Its two per-resource arrays are as wide as the stream being read, so an older, narrower
+/// envelope's rows are not over-measured.
+std::uint64_t min_building_report()
+{
+    return 3 * 4 + 2 + 2 + 3 + 2 * 4 + 1 + 1 + 4 + 2 * 4 * bio::stream_array_width<resource_count>();
+}
 constexpr std::uint64_t k_min_lp_nation_row   = 4 + 3 * 4 + 5 * 4 * lp_network_count + 1 + 4;
 constexpr std::uint64_t k_min_lp_source_row   = 3 * 4 + 1 + 4 + 1;
 constexpr std::uint64_t k_min_lp_building_row = 3 * 4 + 1 + 4 * 4;
@@ -963,7 +968,7 @@ bool r_int_array(std::istream& i, std::array<int, N>& a)
     return true;
 }
 
-void w_building_report(std::ostream& o, const building_report& b)
+void w_building_report(std::ostream& o, const building_report& b, bool has_method)
 {
     w_id(o, b.building);
     w_id(o, b.corp);
@@ -981,17 +986,26 @@ void w_building_report(std::ostream& o, const building_report& b)
     w_f32(o, b.run);
     w_f32_array(o, b.wanted);     // BL-1543: quote_site nets the running plant's row
     w_f32_array(o, b.suppressed);
+    if (!has_method)
+        return;                   // the verification writer's old layouts
+    w_f32(o, b.method_fill);      // BL-1867 (v36): an extraction site's method inputs, read by its card
+    w_f32(o, b.method_scalar);
+    w_f32(o, b.method_units);
 }
 
-bool r_building_report(std::istream& i, building_report& b)
+bool r_building_report(std::istream& i, building_report& b, bool has_method)
 {
-    return r_id(i, b.building) && r_id(i, b.corp) && r_id(i, b.body)
+    if (!(r_id(i, b.building) && r_id(i, b.corp) && r_id(i, b.body)
         && r_enum(i, b.type, max_building_type) && r_enum(i, b.target_resource, max_resource)
         && r_u16(i, b.recipe) && r_bool(i, b.active) && r_bool(i, b.idle)
         && r_bool(i, b.exhausted) && r_f32f(i, b.output_quantity)
         && r_f32f(i, b.effective_workforce) && r_bool(i, b.has_limiting)
         && r_enum(i, b.limiting_input, max_resource) && r_f32f(i, b.run)
-        && r_f32f_array(i, b.wanted) && r_f32f_array(i, b.suppressed);
+        && r_f32f_array(i, b.wanted) && r_f32f_array(i, b.suppressed)))
+        return false;
+    // Before v36 no site ran a method: the defaults are the truth.
+    return !has_method
+        || (r_f32f(i, b.method_fill) && r_f32f(i, b.method_scalar) && r_f32f(i, b.method_units));
 }
 
 void w_corp_budget(std::ostream& o, const corp_budget& b)
@@ -1161,10 +1175,12 @@ bool r_corp_standing(std::istream& i, corp_standing& s)
         && r_bool(i, s.capital_disclosed);
 }
 
-void w_last_report(std::ostream& o, const save_envelope& e)
+void w_last_report(std::ostream& o, const save_envelope& e, bool has_method)
 {
     const economy_report& r = e.last_econ_report;
-    w_vec(o, r.buildings, w_building_report);
+    w_vec(o, r.buildings, [has_method](std::ostream& os, const building_report& b) {
+        w_building_report(os, b, has_method);
+    });
     w_map(o, r.budgets, w_idv, w_corp_budget);
     w_map(o, r.workforce_contention, w_id_pair, w_f32v);
     w_map(o, r.building_labour, w_idv, w_f32v);
@@ -1177,11 +1193,14 @@ void w_last_report(std::ostream& o, const save_envelope& e)
 /// distinct building id the world issued, so a row count past it is corrupt. Not
 /// the world's CURRENT building count: the insolvency wind-up runs last in the
 /// tick and can erase buildings the production pass already reported.
-bool r_last_report(std::istream& i, save_envelope& e, std::uint64_t entity_cap)
+bool r_last_report(std::istream& i, save_envelope& e, std::uint64_t entity_cap, bool has_method)
 {
+    const auto read_building = [has_method](std::istream& in, building_report& b) {
+        return r_building_report(in, b, has_method);
+    };
     economy_report& r = e.last_econ_report;
     std::vector<entity_id> unmet;
-    if (!(r_vec_capped(i, r.buildings, r_building_report, k_min_building_report, entity_cap)
+    if (!(r_vec_capped(i, r.buildings, read_building, min_building_report(), entity_cap)
           && r_map(i, r.budgets, r_idv, r_corp_budget)
           && r_map(i, r.workforce_contention, r_id_pair, r_f32v)
           && r_map(i, r.building_labour, r_idv, r_f32v)
@@ -1207,7 +1226,8 @@ std::size_t envelope_resource_width(uint32_t version)
     // BL-1891: 58 from v31 (the era goods); v26 and v29..v30 are the 56 of before.
     return version < save_game_version_kit_goods    ? k_resource_count_pre_kit_goods
          : version < save_game_version_airframes    ? k_resource_count_pre_airframes
-         : version > save_game_version_pre_antimatter ? resource_count
+         : version > save_game_version_pre_engines  ? resource_count
+         : version > save_game_version_pre_antimatter ? k_resource_count_pre_engines // BL-1867: v34, v35
          : version > save_game_version_pre_late_chain ? k_resource_count_pre_antimatter // BL-1894: v33
          : version > save_game_version_pre_intelligence ? k_resource_count_pre_late_chain // BL-1893: v32
          : version > save_game_version_pre_era_goods ? k_resource_count_pre_intelligence // BL-1892: v31
@@ -1264,7 +1284,7 @@ void w_envelope(std::ostream& o, const save_envelope& e, uint32_t version = save
     // save_game_version 27 (SAVE_BUILDING_REPORT): the last report, after the
     // targets, so v25 is a strict prefix. Keep r_envelope in step.
     if (version >= save_game_version_econ_report)
-        w_last_report(o, e);
+        w_last_report(o, e, version >= save_game_version_extraction_methods);
     // save_game_version 28 and 30 (BL-1603): the player's pins, after the report, so v27
     // is a strict prefix. Keep r_envelope in step.
     if (envelope_has_pins(version))
@@ -1306,7 +1326,7 @@ bool r_envelope(std::istream& i, save_envelope& e, uint32_t version,
     // and opens with an empty report, as every load did before v27.
     if (version < save_game_version_econ_report)
         return true;
-    if (!r_last_report(i, e, entity_cap))
+    if (!r_last_report(i, e, entity_cap, version >= save_game_version_extraction_methods))
         return false;
     // save_game_version 28 (BL-1603) -- keep w_envelope in step. A v27 stream ends
     // here and opens with no pins. Every pin is an id the world issued, so a list
@@ -1391,6 +1411,7 @@ bool write_save_game_at(const std::string& path, const world& w, const save_enve
         && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked
         && version != save_game_version_pre_era_goods // BL-1891
+        && version != save_game_version_pre_engines // BL-1867
         && version != save_game_version_pre_antimatter // BL-1894
         && version != save_game_version_pre_late_chain // BL-1893
         && version != save_game_version_pre_intelligence // BL-1892
@@ -1427,6 +1448,8 @@ bool write_save_game_at(const std::string& path, const world& w, const save_enve
         write_world_snapshot_pre_antimatter(w, out); // BL-1894: v33 carries a v115 world
     else if (version == save_game_version_pre_era_goods)
         write_world_snapshot_pre_era_goods(w, out); // BL-1891: v30 carries a v112 world
+    else if (version == save_game_version_pre_engines)
+        write_world_snapshot_pre_engines(w, out); // BL-1867: v35 carries a v120 world
     else if (version == save_game_version_pre_seat_draw)
         write_world_snapshot_pre_seats(w, out); // the multiplayer merge: v34 carries a v116 world
     else
@@ -1514,6 +1537,7 @@ bool read_save_game(const std::string& path, world& w, save_envelope& env,
         && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked
             && version != save_game_version_pre_era_goods // BL-1891: v30, 56 wide
+            && version != save_game_version_pre_engines // BL-1867: v35, 66 wide
             && version != save_game_version_pre_antimatter // BL-1894: v33, 65 wide
             && version != save_game_version_pre_late_chain // BL-1893: v32, 59 wide
             && version != save_game_version_pre_intelligence // BL-1892: v31, 58 wide

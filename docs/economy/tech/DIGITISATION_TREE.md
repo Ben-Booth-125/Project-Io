@@ -64,6 +64,12 @@ majors, of which a nation may hold one.
 any major costs. It has no minors of its own: it needs Fuel Economy II and Fuel Economy III, the
 first node of each arm, so the two paths into it are the branch's own. No minor or mastery needs it.
 
+**Offshore Drilling opens Mechanised extraction (Ben, 2026-12-15).** The Mechanised method
+(`../PRODUCTION.md` § Extraction methods) waits on an early technology of the Extraction branch, not
+on day one. A node that opens a recipe is a major (above), and Offshore Drilling is the branch's
+first: three steps in, and on the way to every other node of the branch, so no nation that works at
+extraction misses it. It adds no node and no cost.
+
 ## Travel themes
 
 A branch's three travel nodes all carry its theme; its mastery carries it at one and a half times
@@ -259,7 +265,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 |---|---|---|---|---|---|
 | `DG-PR-EX-T1` | Field Practice I | travel | 1 | +2% extraction rate at every extraction building | — (open) |
 | `DG-PR-EX-A1` | Seismic Survey | minor | 1 | deposits in your provinces reveal 1 province further; Survey satellites may be launched | Field Practice I |
-| `DG-PR-EX-A` | Offshore Drilling | major | 2 | Oil Platforms may be placed on shelf sea; Oil Platforms +25% extraction rate | Seismic Survey |
+| `DG-PR-EX-A` | Offshore Drilling | major | 2 | Extraction sites may run the Mechanised method; Oil Platforms may be placed on shelf sea; Oil Platforms +25% extraction rate | Seismic Survey |
 | `DG-PR-EX-T3` | Field Practice II | travel | 2 | +2% extraction rate at every extraction building | Offshore Drilling |
 | `DG-PR-EX-T5` | Field Practice III | travel | 2 | +2% extraction rate at every extraction building | Offshore Drilling |
 | `DG-PR-EX-B2` | Rock Bolting | minor | 3 | Mine maintenance -10% | Field Practice II |

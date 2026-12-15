@@ -975,6 +975,21 @@ harness; a path costs a TU that does not use it nothing, and putting them on all
 hand-kept list the next shared header would fall off. **Linking** Lua stays opt-in — a harness
 that constructs a `lua_state` is still hand-declared with `lua54`.
 
+## `extraction_methods` — mines on a method (BL-1867)
+
+M1-M12 run the shipped recipes on a one-market fixture: yield, labour, reserve, a short shelf, demand,
+the one-way step, the technology gate, forecast against month, a stack, a shared shelf, the rival step.
+M9 opens the shipped world. `--rules` runs the fixture alone, in seconds. `--twin <seed> <ticks>` runs
+one world twice and names the first part that splits. `--census <seed> <years> [step]` counts who
+mechanises, what engines are made, whether the step pays and how long deposits last.
+
+Do not edit `scripts/*.lua` while a long harness runs: several load it afresh for each world.
+
+```
+bash tools/verify/build_lua_harness.sh extraction_methods
+./build_gen/verify/extraction_methods.exe --rules
+```
+
 ## `recipe_margin` — every recipe at base price (BL-744, sprint 31)
 
 Authoring-time arithmetic over `scripts/recipes.lua`, `scripts/economy.lua` and

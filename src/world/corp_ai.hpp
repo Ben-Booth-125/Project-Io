@@ -417,6 +417,8 @@ using market_good_draw = std::map<std::pair<entity_id, std::size_t>, float>;
 /// (active, output > 0) on a building still standing, not decommissioned and
 /// complete, contributes its recipe's inputs x the runs it made, at its tile's
 /// market. An idled or decommissioned processor draws nothing and is no buyer.
+/// A site on an extraction method (PRODUCTION.md § Extraction methods) draws its
+/// inputs the same way.
 market_good_draw running_consumer_draws(const world& w, const recipe_registry& reg,
                                         const economy_report& report);
 

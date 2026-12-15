@@ -353,6 +353,8 @@ agree. Two do not, because their building shape fails at a row's size. The rest:
 | Nanomaterials | A tube of hexagon rings seen side on |
 | Quantum Processors | A square die with pins above and below, a ring and a dot at its heart |
 | Fusion Cells | A squat capped canister with an eight-point star on its face |
+| Engines | An engine block: a low body under three cylinder heads, a flywheel at one end |
+| Automobiles | A car in side view: body, cabin and two wheels |
 | Antimatter | A ring holding a dot at its centre, two short bars outside it: a particle in a trap |
 | Construction Capacity | The `under_construction` crane. A retired slot no market prices; drawn only so no id is left blank |
 
