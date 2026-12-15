@@ -2104,8 +2104,8 @@
    "design": "AI_OPPONENT.md § 11, Rivals trade and settle by rocket. Pad settings and boost methods, Launchpads on any body held, Landers; the Hauler and Lander-hull branches of the far-space scorer retire. BUILT 2026-12-15 on claude/interplanetary-trade-55559e. Whether rivals may order life support to their own bases is NR-1432."
   },
   {
-   "status": "open",
-   "glyph": "○",
+   "status": "complete",
+   "glyph": "✓",
    "sprint": null,
    "version_goal": "v0.5.0",
    "written": "2026-12-15",
@@ -2128,7 +2128,7 @@
     "scripts/economy.lua"
    ],
    "title": "Measure rocket trade and set its first dials",
-   "design": "TRADE.md § Trade between bodies: rockets. interbody_trade_quote re-aimed at flights: a worked trip each way on one seed with its margin, the Rocket Works' books with and without the top-up, and market_viability before and after. Every dial set is recorded for Ben."
+   "design": "TRADE.md § Trade between bodies: rockets. interbody_trade_quote re-aimed at flights: a worked trip each way on one seed with its margin, the Rocket Works' books with and without the top-up, and market_viability before and after. Every dial set is recorded for Ben. READ 2026-12-15, seed 0, interbody_trade_quote --run 0 --supplied 24: with home stocked to launch, 18 rockets leave by themselves in 24 months on the first rocket; boost 37.2 credits (372 in an unsupplied 1960, where no trip pays). After 24 months neither way pays: the far shelves are full and no return load is worth carrying. The asteroid is out of the first rocket's round-trip range and is served with full rocket technology. Dials left as authored."
   }
  ]
 }
