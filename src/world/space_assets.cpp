@@ -5,11 +5,13 @@
 #include "nation_tech.hpp"     // nation_has_mechanic (BL-1582: the launch gate)
 #include "orbital_graph.hpp"   // orbital_path, orbital_slot_capacity (BL-1581)
 #include "space_bombard.hpp"    // BL-1599: space_blockaded
+#include "rocket_trade.hpp"     // BL-1922: a launch uses a whole rocket up
 #include "space_tech_keys.hpp"
 #include "world.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <vector>
 
@@ -104,6 +106,57 @@ float space_launch_boost(const space_asset_params& p, space_asset_class cls, dou
     if (!std::isfinite(c) || c < 0.0f || !std::isfinite(pr) || pr < 0.0f || !std::isfinite(n))
         return std::numeric_limits<float>::infinity();
     return n;
+}
+
+namespace
+{
+/// BL-1922 - THE LATER BOOST METHODS (SPACE_ASSETS.md § Boost), method 1 first; method 0 is
+/// the dials'. First cut, in-band. At base prices method 0 costs 29.8 credits a boost, these
+/// 26.9, 22.8 and 18.1. Appended, never reordered: a saved pad holds the index.
+constexpr boost_method k_later_boost_methods[] = {
+    {"Dense propellants", space_keys::boost_dense,
+     {{{resource_type::spacecraft_components, 0.25f}, {resource_type::propellant, 0.75f}}}, 3.0f},
+    // Propellant alone: an off-world base that cracks its own ice needs nothing shipped in.
+    {"Propellant only", space_keys::boost_propellant_only,
+     {{{resource_type::propellant, 1.25f}, {}}}, 2.5f},
+    {"Reusable stages", space_keys::boost_reusable,
+     {{{resource_type::spacecraft_components, 0.10f}, {resource_type::propellant, 0.70f}}}, 4.0f},
+};
+static_assert(std::size(k_later_boost_methods) + 1 == k_boost_method_count
+              && k_boost_method_count - 1 <= k_boost_method_max);
+} // namespace
+
+boost_method boost_method_at(const space_asset_params& p, uint8_t index)
+{
+    if (index > 0 && index < k_boost_method_count)
+        return k_later_boost_methods[index - 1u];
+    const float share = std::isfinite(p.boost_components_share)
+        ? std::clamp(p.boost_components_share, 0.0f, 1.0f) : 0.0f;
+    boost_method m;
+    m.name    = "Expendable stages";
+    m.goods   = {{{resource_type::spacecraft_components, share}, {resource_type::propellant, 1.0f - share}}};
+    m.per_day = std::isfinite(p.boost_per_day) ? std::max(0.0f, p.boost_per_day) : 0.0f;
+    return m;
+}
+
+bool boost_method_open(const world& w, entity_id nation, uint8_t index)
+{
+    return index == 0
+        || (index < k_boost_method_count
+            && nation_has_mechanic(w, nation, k_later_boost_methods[index - 1u].mechanic));
+}
+
+uint8_t pad_boost_method(const world& w, entity_id nation, const building_component& b)
+{
+    return boost_method_open(w, nation, b.boost_method) ? b.boost_method : uint8_t{0};
+}
+
+bool set_pad_boost_method(world& w, entity_id nation, entity_id pad, uint8_t index)
+{
+    if (rocket_pad_body(w, nation, pad) == null_entity || !boost_method_open(w, nation, index))
+        return false;
+    w.buildings.at(pad).boost_method = index;
+    return true;
 }
 
 float space_pad_boost(const world& w, entity_id pad)
@@ -270,7 +323,8 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
         q.result = space_launch_result::rejected_no_launchpad;
         return q;
     }
-    q.boost_held = space_pad_boost(w, q.pad);
+    q.boost_held   = space_pad_boost(w, q.pad);
+    q.rocket_ready = rocket_pad_has_rocket(w, q.pad);
     // BL-1599 (SPACE_FLEETS.md § Blockade): no launch from a blockaded body reaches orbit.
     if (space_blockaded(w, nation, home))
     {
@@ -319,6 +373,12 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
         q.result = space_launch_result::rejected_boost;
         return q;
     }
+    // BL-1922 (TRADE.md § The rocket is a good): every launch uses one whole rocket up.
+    if (!q.rocket_ready)
+    {
+        q.result = space_launch_result::rejected_no_rocket;
+        return q;
+    }
     q.cost = q.credits;
     if (!(nit->second.treasury >= q.cost))
     {
@@ -360,6 +420,7 @@ space_launch_quote launch_space_asset(world& w, const space_asset_params& p,
     a.depart_tick  = econ_tick;
 
     space_spend_boost(w, q.pad, q.boost); // the quote proved the pad holds it
+    rocket_pad_take(w, q.pad);            // and a whole rocket, which does not come back
     w.nations.at(nation).treasury -= q.cost;
     w.space_assets.emplace(a.id, a);
     q.asset = a.id;

@@ -44,7 +44,7 @@
     {
      "key": "NE-IC",
      "name": "Interplanetary Convoys",
-     "travel_theme": "-1% launch propellant",
+     "travel_theme": "-1% flight boost",
      "keyed_by": "DG-NE-SO-Q"
     }
    ]
@@ -175,12 +175,12 @@
      "ES-PR-IP-A2"
     ]
    ],
-   "advantage": "a base may be founded on another body; province building ceiling +50%",
+   "advantage": "unlocks the Lander: a mission that founds a base on another body; province building ceiling +50%",
    "effects": [
     {
      "kind": "mechanic",
      "key": "base_founding",
-     "what": "a base may be founded on another body"
+     "what": "a Lander may be launched to found a base on another body"
     },
     {
      "kind": "modifier",
@@ -418,12 +418,17 @@
      "ES-PR-IP-C2"
     ]
    ],
-   "advantage": "unlocks the Electrolysis Plant: water and power into propellant on its body’s market",
+   "advantage": "unlocks the Electrolysis Plant: water and power into propellant on its body’s market; opens the propellant-only boost method",
    "effects": [
     {
      "kind": "mechanic",
      "key": "electrolysis_plant",
      "what": "the Electrolysis Plant may be built"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_boost_propellant_only",
+     "what": "a Launchpad may make boost from propellant alone"
     }
    ],
    "cost_units": 6
@@ -503,12 +508,16 @@
    "tree": "NE",
    "branch": "NE-IC",
    "requires": [],
-   "advantage": "-1% launch propellant",
+   "advantage": "-1% flight boost",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-1% launch propellant",
-     "waits_on": "launch draw by nation"
+     "kind": "modifier",
+     "subject": "flight_boost",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 0.99
     }
    ],
    "cost_units": 1
@@ -525,12 +534,16 @@
      "ES-NE-IC-T1"
     ]
    ],
-   "advantage": "-1% launch propellant",
+   "advantage": "-1% flight boost",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-1% launch propellant",
-     "waits_on": "launch draw by nation"
+     "kind": "modifier",
+     "subject": "flight_boost",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 0.99
     }
    ],
    "cost_units": 1
@@ -547,8 +560,22 @@
      "ES-NE-IC-T2"
     ]
    ],
-   "advantage": "opens standard propellant tanks (space hull tanks)",
+   "advantage": "opens the dense propellant boost method; +5% rocket range; opens standard propellant tanks (space hull tanks)",
    "effects": [
+    {
+     "kind": "mechanic",
+     "key": "space_boost_dense",
+     "what": "a Launchpad may make boost from dense propellants"
+    },
+    {
+     "kind": "modifier",
+     "subject": "rocket_range",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 1.05
+    },
     {
      "kind": "mechanic",
      "key": "space_tanks_standard",
@@ -569,8 +596,17 @@
      "ES-NE-IC-T2"
     ]
    ],
-   "advantage": "opens the chemical drive (space hull drive)",
+   "advantage": "+5% rocket range; opens the chemical drive (space hull drive)",
    "effects": [
+    {
+     "kind": "modifier",
+     "subject": "rocket_range",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 1.05
+    },
     {
      "kind": "mechanic",
      "key": "space_drive_chemical",
@@ -581,7 +617,7 @@
   },
   {
    "id": "ES-NE-IC-A",
-   "name": "Space Haulers",
+   "name": "Cargo Rockets",
    "tier": "major",
    "ring": 2,
    "tree": "NE",
@@ -594,12 +630,16 @@
      "ES-NE-IC-A2"
     ]
    ],
-   "advantage": "opens the Hauler hull: the space convoy",
+   "advantage": "+50% rocket payload",
    "effects": [
     {
-     "kind": "mechanic",
-     "key": "space_hull_hauler",
-     "what": "the Hauler hull may be designed and raised"
+     "kind": "modifier",
+     "subject": "rocket_payload",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 1.5
     }
    ],
    "cost_units": 6
@@ -616,12 +656,16 @@
      "ES-NE-IC-A"
     ]
    ],
-   "advantage": "-1% launch propellant",
+   "advantage": "-1% flight boost",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-1% launch propellant",
-     "waits_on": "launch draw by nation"
+     "kind": "modifier",
+     "subject": "flight_boost",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 0.99
     }
    ],
    "cost_units": 1
@@ -638,12 +682,16 @@
      "ES-NE-IC-T3"
     ]
    ],
-   "advantage": "-1% launch propellant",
+   "advantage": "-1% flight boost",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-1% launch propellant",
-     "waits_on": "launch draw by nation"
+     "kind": "modifier",
+     "subject": "flight_boost",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 0.99
     }
    ],
    "cost_units": 1
@@ -660,12 +708,16 @@
      "ES-NE-IC-A"
     ]
    ],
-   "advantage": "-1% launch propellant",
+   "advantage": "-1% flight boost",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-1% launch propellant",
-     "waits_on": "launch draw by nation"
+     "kind": "modifier",
+     "subject": "flight_boost",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 0.99
     }
    ],
    "cost_units": 1
@@ -682,12 +734,16 @@
      "ES-NE-IC-T5"
     ]
    ],
-   "advantage": "-1% launch propellant",
+   "advantage": "-1% flight boost",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-1% launch propellant",
-     "waits_on": "launch draw by nation"
+     "kind": "modifier",
+     "subject": "flight_boost",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 0.99
     }
    ],
    "cost_units": 1
@@ -704,8 +760,17 @@
      "ES-NE-IC-T4"
     ]
    ],
-   "advantage": "opens extended propellant tanks (space hull tanks)",
+   "advantage": "+10% rocket range; opens extended propellant tanks (space hull tanks)",
    "effects": [
+    {
+     "kind": "modifier",
+     "subject": "rocket_range",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 1.1
+    },
     {
      "kind": "mechanic",
      "key": "space_tanks_extended",
@@ -726,19 +791,23 @@
      "ES-NE-IC-T4"
     ]
    ],
-   "advantage": "Lander descent propellant -10%",
+   "advantage": "-20% rocket wear a flight",
    "effects": [
     {
-     "kind": "unread",
-     "what": "Lander descent propellant -10%",
-     "waits_on": "space unit propellant draw"
+     "kind": "modifier",
+     "subject": "rocket_wear",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 0.8
     }
    ],
    "cost_units": 2
   },
   {
    "id": "ES-NE-IC-B",
-   "name": "Landers",
+   "name": "Reusable Boosters",
    "tier": "major",
    "ring": 4,
    "tree": "NE",
@@ -751,12 +820,21 @@
      "ES-NE-IC-B2"
     ]
    ],
-   "advantage": "opens the Lander hull: cargo, crew and colonists down to a surface and back",
+   "advantage": "-50% rocket wear a flight; opens the reusable stages boost method",
    "effects": [
     {
+     "kind": "modifier",
+     "subject": "rocket_wear",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 0.5
+    },
+    {
      "kind": "mechanic",
-     "key": "space_hull_lander",
-     "what": "the Lander hull may be designed and raised"
+     "key": "space_boost_reusable",
+     "what": "a Launchpad may make boost with reusable stages"
     }
    ],
    "cost_units": 6
@@ -773,8 +851,17 @@
      "ES-NE-IC-T6"
     ]
    ],
-   "advantage": "opens the debris arm (Tug payload)",
+   "advantage": "-5% flight boost; opens the debris arm (Tug payload)",
    "effects": [
+    {
+     "kind": "modifier",
+     "subject": "flight_boost",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 0.95
+    },
     {
      "kind": "mechanic",
      "key": "space_debris_arm",
@@ -795,8 +882,17 @@
      "ES-NE-IC-T6"
     ]
    ],
-   "advantage": "opens the nuclear thermal drive (space hull drive)",
+   "advantage": "+10% rocket range; opens the nuclear thermal drive (space hull drive)",
    "effects": [
+    {
+     "kind": "modifier",
+     "subject": "rocket_range",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 1.1
+    },
     {
      "kind": "mechanic",
      "key": "space_drive_nuclear_thermal",
@@ -845,12 +941,16 @@
      "ES-NE-IC-C"
     ]
    ],
-   "advantage": "-3% launch propellant; infrastructure buildings raise the province building ceiling +100%; off-world base limit +1",
+   "advantage": "-3% flight boost; infrastructure buildings raise the province building ceiling +100%; off-world base limit +1",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-3% launch propellant",
-     "waits_on": "launch draw by nation"
+     "kind": "modifier",
+     "subject": "flight_boost",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 0.97
     },
     {
      "kind": "modifier",
@@ -886,16 +986,20 @@
      "ES-NE-IC-A"
     ]
    ],
-   "advantage": "launch propellant -5%",
+   "advantage": "flight boost -5%",
    "effects": [
     {
-     "kind": "unread",
-     "what": "launch propellant -5%",
-     "waits_on": "launch draw by nation"
+     "kind": "modifier",
+     "subject": "flight_boost",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 0.95
     }
    ],
    "cost_units": 3,
-   "deed": "a Hauler of yours delivers cargo between two bodies, neither your home world",
+   "deed": "a rocket of yours delivers cargo between two bodies, neither your home world",
    "keys_next_branch": "Deep-Space Convoys",
    "deed_effect": {
     "kind": "unread",

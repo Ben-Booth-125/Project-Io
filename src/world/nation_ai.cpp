@@ -1922,6 +1922,8 @@ far_space_block quote_far_raise(const world& w, const space_unit_params& sup, en
         return far_space_block::shelf_short;
     if (!(space_pad_boost(w, pad) >= space_climb_boost(w, sup, body, st.dry_mass + st.tank)))
         return far_space_block::boost_short;
+    if (!rocket_pad_has_rocket(w, pad)) // BL-1922: a raise uses one up
+        return far_space_block::no_rocket;
     if (w.nations.at(nation).astronauts < st.crew)
         return far_space_block::crew_short;
     upkeep = st.upkeep;

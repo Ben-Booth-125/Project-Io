@@ -1,5 +1,6 @@
 #include "nation_step.hpp"
 
+#include "building_profit.hpp" // BL-1922: book_rocket_topups
 #include "components.hpp"
 #include "condition_set.hpp" // BL-573: evaluate_condition, the contract predicate
 #include "economy_system.hpp"
@@ -54,6 +55,10 @@ void record_market_wants(world& w, const std::vector<market_want>& wants)
 void run_nation_step(world& w, const recipe_registry& reg, economy_report& report,
                      int econ_tick, bool spectating)
 {
+    // BL-1922 (TRADE.md § The rocket is a good): the month's Rocket Works top-ups, booked on
+    // the prices that cleared and the pads as this month's buying left them.
+    book_rocket_topups(w, reg, report);
+
     // ---- 0. Tax and Discontent (BL-1335, NATIONS.md § Taxes and Discontent):
     // the tax was taken in apply_budget (before the returns were filed), so it
     // is already in the treasury this quarter's budget spends; here it is

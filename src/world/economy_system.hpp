@@ -16,6 +16,7 @@
 #include "solar_storm.hpp"     // solar_storm_report (BL-1605)
 #include "network_upkeep.hpp"  // network_purchase (BL-643)
 #include "corp_command.hpp"    // firm_exit_record (BL-743)
+#include "rocket_trade.hpp"    // BL-1922: rocket_params, the pads' rocket store
 #include "logistic_points.hpp" // BL-1309: lp_tick
 #include "logistics.hpp"     // the network: traversal cost, reach, the anchor set
 #include "logistic_points.hpp" // BL-1352: lp_tick, lp_supply_claim — the one LP system
@@ -166,6 +167,13 @@ struct corp_budget
     /// Discontent). A TRANSFER: the same float landed in the treasury. Debited
     /// by the nation step after apply_budget, like `subsidies` is credited.
     float taxes       = 0.0f;
+
+    /// BL-1922 (TRADE.md § The rocket is a good): what the nation paid its Rocket Works to
+    /// bring them up to break even, the sum of its works' rows in
+    /// `economy_report::rocket_topups`. An expense of the nation AND an income of its
+    /// works, whose costs are already in the rows above and out of the same treasury: paid
+    /// and received cancel, so `net()` does not take it a second time.
+    float rocket_topup = 0.0f;
 
     /// The per-tick balance delta: income less every outflow.
     float net() const
@@ -668,6 +676,13 @@ struct economy_report
     /// and census read it; nothing feeds it back into the sim.
     std::vector<firm_exit_record> firm_exits;
 
+    /// BL-1922 (TRADE.md § The rocket is a good): what each nation paid each Rocket Works
+    /// this month to bring it up to break even, by building; the same amounts are its
+    /// `budgets[nation].rocket_topup`. Written once, by `book_rocket_topups` at the head
+    /// of the nation step, after the prices cleared. `rocket_topups_booked` says it was:
+    /// until then a reading of a works asks the top-up live, after it reads this.
+    std::map<entity_id, float> rocket_topups;
+    bool                       rocket_topups_booked = false;
 };
 
 /// Run one economy step over every corporation's buildings: extraction credits
@@ -708,22 +723,25 @@ void advance_refits_days(world& w, int days);
 void advance_refits(world& w);
 
 /// BL-1637 (SPACE_ASSETS.md § Boost): THE PAD'S INTAKE. Every staffed Launchpad of a
-/// nation holding Rocketry draws `boost_per_day` x the tick's days of launch goods
-/// (no more than the room under `boost_cap`) off its own market's shelf in the
-/// recipe ratio and banks them as boost: the full intake is posted as a want
+/// nation holding Rocketry draws its boost method's daily rate x the tick's days of
+/// launch goods (no more than the room under `boost_cap`) off its own market's shelf in
+/// the method's ratio (BL-1922, `boost_method_at`) and banks them as boost: the full intake is posted as a want
 /// (`report.wants`, or `report.hauler_wants` for a good over the fair-price ceiling,
 /// @p reservation_mult, which is not drawn), the draw is booked in
 /// `report.purchases` for the clear to bill, and no nation's draws exceed what its
 /// treasury can pay. Ascending nation id, pads ascending; inert before the research
 /// age opens. Called by run_economy_step after building upkeep; exposed so a
 /// harness can run it alone.
+/// BL-1922 (TRADE.md § The rocket is a good): and the same pads bid for rockets up to
+/// `rocket_params::pad_storage`, posted and billed the same way, the want itself no more
+/// than the treasury can pay for.
 void run_pad_intake(world& w, const space_asset_params& sp, float reservation_mult,
-                    economy_report& report);
+                    economy_report& report, const rocket_params& rp = {});
 
-/// BL-1637: the goods one unit of boost is made of — the basket run_pad_intake
-/// draws, exported so a registry (chain_depth's launch_draw injector) reads the
-/// draw itself rather than a second copy of it.
-std::array<float, resource_count> pad_intake_basket(const space_asset_params& sp);
+/// BL-1637: the goods one unit of boost is made of by boost method @p method — the
+/// basket run_pad_intake draws, exported so a registry (chain_depth's launch_draw
+/// injector) reads the draw itself rather than a second copy of it.
+std::array<float, resource_count> pad_intake_basket(const space_asset_params& sp, uint8_t method = 0);
 
 economy_report run_economy_step(world& w, const recipe_registry& reg,
                                 bool spectating = false);

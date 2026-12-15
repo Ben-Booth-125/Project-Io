@@ -171,6 +171,7 @@ entity_id add_pad(world& w, entity_id nation, entity_id tile, float staffed)
     b.workforce_assigned = staffed;
     b.ticks_remaining = 0;
     b.boost = 100000.0f; // BL-1637: banked, so a trip check is not also a boost check
+    b.rockets = 1000.0f; // BL-1922: rockets to spare, so this is not also a rocket check
     w.buildings.emplace(bid, b);
     w.nations.at(nation).state_assets.push_back(bid);
     return bid;
@@ -732,7 +733,7 @@ int main()
         fixture e;
         build(e);
         for (auto& [bid, bb] : e.w.buildings) // BL-1637: a v84 stream predates the boost
-            bb.boost = 0.0f;
+            bb.boost = bb.rockets = 0.0f; // BL-1922: nor had it rockets
         std::ostringstream oe(std::ios::binary);
         write_world_snapshot_pre_space_convoys(e.w, oe);
         world we;

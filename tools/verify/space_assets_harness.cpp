@@ -1124,7 +1124,7 @@ int main()
         cleared.space_assets.at(sid).transit_from = {};
         cleared.space_assets.at(sid).depart_tick  = 0;
         for (auto& [bid, bb] : cleared.buildings) // BL-1637: a v89 stream predates the boost
-            bb.boost = 0.0f;
+            bb.boost = bb.rockets = 0.0f; // BL-1922: nor had it rockets
         check(sec == 4 + 13 && o89.str().size() + world_save_space_line_gap_bytes(x.w) /* the space merge: main's naval..missile sections */ + sec + lb + pn + us == b.size() && ok89
                   && !space_asset_has_transit_origin(old.space_assets.at(sid))
                   && old.state_hash(0) == cleared.state_hash(0) && cleared.state_hash(0) != x.w.state_hash(0),
@@ -1182,7 +1182,7 @@ int main()
             world w95;
             world drained = x.w;
             for (auto& [bid, bb] : drained.buildings)
-                bb.boost = 0.0f;
+                bb.boost = bb.rockets = 0.0f; // BL-1922: nor had it rockets
             bool empty95 = true;
             const bool ok95 = from_bytes(o95.str(), w95);
             if (ok95)

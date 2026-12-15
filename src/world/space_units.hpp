@@ -309,6 +309,8 @@ enum class space_unit_result : uint8_t
     rejected_boost_short,       ///< The pad holds too little boost for the climb.
     // BL-1812 (refuel fleet message), appended:
     rejected_tank_full,         ///< Refuel: the tank is already full; nothing to draw, nothing written.
+    // BL-1922 (rockets), appended:
+    rejected_no_rocket,         ///< A raise at a pad: the pad holds no whole rocket (TRADE.md § The rocket is a good).
 };
 
 /// What a raise, a move or a refuel did.

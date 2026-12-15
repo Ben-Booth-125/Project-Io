@@ -46,10 +46,10 @@ Digitisation branch, keyed by that branch's quest:
 
 | Tree | Branch | Keyed by | Carries |
 |---|---|---|---|
-| **Production** | In-Situ Propellant | *Propellant at Scale* (Energy) | prospecting, base founding, the Ice Extractor, the Electrolysis Plant |
+| **Production** | In-Situ Propellant | *Propellant at Scale* (Energy) | prospecting, the Lander that founds a base, the Ice Extractor, the Electrolysis Plant |
 | **Production** | Orbital Assembly | *Domestic Chips* (Processing) | intelligence: Data Centres, Applied AI; Quantum Computing |
 | **Production** | Asteroid Prospecting | *Strategic Reserve* (Extraction) | Superconductors; Helium-3 and fusion; Carbon Nanotubes and solid-state cells |
-| **Network** | Interplanetary Convoys | *First Cargo to Orbit* (Signal & Orbit) | the Hauler, Lander and Tug hulls; drives, tanks, the debris arm |
+| **Network** | Interplanetary Convoys | *First Cargo to Orbit* (Signal & Orbit) | what the nation's rockets can do: payload, range, wear, boost; the Tug hull; drives, tanks, the debris arm |
 | **State** | Space Force | *Proven Readiness* (Force) | the Frigate and Cruiser hulls; armament, armour, bombardment, the orbital defence battery, the Shipyard module, the 9 × 7 grid |
 
 **The other five keyed branches are reserved**: *Off-World Exchange*, *Orbital Port & Depots*, *Settlement Charters*, *Planetary Accords* and
@@ -83,7 +83,7 @@ the wedge at the rim.
 | Branch | Theme |
 |---|---|
 | In-Situ Propellant | +1% propellant output |
-| Interplanetary Convoys | −1% launch propellant |
+| Interplanetary Convoys | −1% flight boost |
 | Space Force | +1% strength for every space unit |
 | Orbital Assembly | +1% intelligence output |
 | Asteroid Prospecting | +1% platinum-group metal extraction |
@@ -122,9 +122,7 @@ the system that builds, launches or designs the thing reads the key through the 
 | `electrolysis_plant` | Electrolysis Plants |
 | `space_tanks_standard` | Storable Propellants |
 | `space_drive_chemical` | Restartable Engines |
-| `space_hull_hauler` | Space Haulers |
 | `space_tanks_extended` | Extended Tankage |
-| `space_hull_lander` | Landers |
 | `space_debris_arm` | Rendezvous and Capture |
 | `space_drive_nuclear_thermal` | Nuclear Thermal Rockets |
 | `space_hull_tug` | Orbital Tugs |
@@ -138,11 +136,36 @@ the system that builds, launches or designs the thing reads the key through the 
 | `space_module_shipyard` | Orbital Shipyards |
 | `space_grid_9x7` | Heavy Truss |
 | `space_hull_cruiser` | Cruisers |
+| `space_boost_dense` | Storable Propellants |
+| `space_boost_propellant_only` | Electrolysis Plants |
+| `space_boost_reusable` | Reusable Boosters |
 | `space_drive_fusion` | Helium-3 Fusion |
 
 The goods branches carry no keys but the fusion drive's: they open their buildings and methods by
 `unlock_recipe`, one node naming as many recipes as it opens (`../PRODUCTION.md` § Era goods'
 buildings and methods).
+
+## Rockets upgrade by technology (Ben, 2026-12-15)
+
+Trade between bodies flies by rocket (`../TRADE.md` § Trade between bodies: rockets), so the
+*Interplanetary Convoys* branch raises what a nation's rockets can do, by four modifiers:
+
+| Subject | What it moves | Nodes |
+|---|---|---|
+| `rocket_payload` | the weight one rocket lifts | Cargo Rockets +50% |
+| `rocket_range` | the Δv one fuelling covers | Storable Propellants +5%, Restartable Engines +5%, Extended Tankage +10%, Nuclear Thermal Rockets +10% |
+| `rocket_wear` | the share of a rocket a flight wears out | Precision Landing −20%, Reusable Boosters −50% |
+| `flight_boost` | the boost a flight costs | each Transfer Orbits −1%, Rendezvous and Capture −5%, Transfer Network −3%, Interplanetary Trade −5% |
+
+**The range is set against the distances.** A first rocket makes a near moon out and back and a near
+planet or asteroid one way. The four range nodes together make the near planets and asteroids a
+round trip.
+
+**Three nodes open a boost method** (`../SPACE_ASSETS.md` § Boost): dense propellants, propellant
+alone, and reusable stages.
+
+**Off-World Bases opens the Lander**, straight after *Remote Prospecting*: a mission launched from a
+pad, not a hull.
 
 ## The goods branches (Ben, 2026-12-12)
 
@@ -174,7 +197,7 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 | `ES-PR-IP-T2` | Cryogenics II | travel | 1 | +1% propellant output | Cryogenics I |
 | `ES-PR-IP-A1` | Remote Prospecting | minor | 1 | a surveyed body may be prospected for its deposits | Cryogenics II |
 | `ES-PR-IP-A2` | Habitat Shielding | minor | 1 | off-world base upkeep -10% | Cryogenics II |
-| `ES-PR-IP-A` | Off-World Bases | major | 2 | a base may be founded on another body; province building ceiling +50% | Remote Prospecting + Habitat Shielding |
+| `ES-PR-IP-A` | Off-World Bases | major | 2 | unlocks the Lander: a mission that founds a base on another body; province building ceiling +50% | Remote Prospecting + Habitat Shielding |
 | `ES-PR-IP-T3` | Cryogenics III | travel | 2 | +1% propellant output | Off-World Bases |
 | `ES-PR-IP-T4` | Cryogenics IV | travel | 3 | +1% propellant output | Cryogenics III |
 | `ES-PR-IP-T5` | Cryogenics V | travel | 2 | +1% propellant output | Off-World Bases |
@@ -184,7 +207,7 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 | `ES-PR-IP-B` | Ice Extraction | major | 4 | unlocks the Ice Extractor: water from an icy body | Regolith Drilling + Thermal Ice Mining |
 | `ES-PR-IP-C1` | Cryogenic Transfer | minor | 3 | off-world propellant holding losses -25% | Cryogenics VI |
 | `ES-PR-IP-C2` | Solar Electrolysis | minor | 3 | Electrolysis Plant power draw -10% | Cryogenics VI |
-| `ES-PR-IP-C` | Electrolysis Plants | major | 4 | unlocks the Electrolysis Plant: water and power into propellant on its body’s market | Cryogenic Transfer + Solar Electrolysis |
+| `ES-PR-IP-C` | Electrolysis Plants | major | 4 | unlocks the Electrolysis Plant: water and power into propellant on its body’s market; opens the propellant-only boost method | Cryogenic Transfer + Solar Electrolysis |
 | `ES-PR-IP-M` | Closed Propellant Loop | mastery | 4 | +3% propellant output | Ice Extraction + Electrolysis Plants |
 | `ES-PR-IP-Q` | Refuelled Off-World | quest | 4 | propellant output +10%; off-world base limit +1. **Deed:** a space unit of yours refuels on propellant made off your home world. **Keys next age:** Outer-System Propellant | Electrolysis Plants |
 
@@ -238,23 +261,23 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 
 | Id | Node | Tier | Ring | Advantage | Requires |
 |---|---|---|---|---|---|
-| `ES-NE-IC-T1` | Transfer Orbits I | travel | 1 | -1% launch propellant | — (open) |
-| `ES-NE-IC-T2` | Transfer Orbits II | travel | 1 | -1% launch propellant | Transfer Orbits I |
-| `ES-NE-IC-A1` | Storable Propellants | minor | 1 | opens standard propellant tanks (space hull tanks) | Transfer Orbits II |
-| `ES-NE-IC-A2` | Restartable Engines | minor | 1 | opens the chemical drive (space hull drive) | Transfer Orbits II |
-| `ES-NE-IC-A` | Space Haulers | major | 2 | opens the Hauler hull: the space convoy | Storable Propellants + Restartable Engines |
-| `ES-NE-IC-T3` | Transfer Orbits III | travel | 2 | -1% launch propellant | Space Haulers |
-| `ES-NE-IC-T4` | Transfer Orbits IV | travel | 3 | -1% launch propellant | Transfer Orbits III |
-| `ES-NE-IC-T5` | Transfer Orbits V | travel | 2 | -1% launch propellant | Space Haulers |
-| `ES-NE-IC-T6` | Transfer Orbits VI | travel | 3 | -1% launch propellant | Transfer Orbits V |
-| `ES-NE-IC-B1` | Extended Tankage | minor | 3 | opens extended propellant tanks (space hull tanks) | Transfer Orbits IV |
-| `ES-NE-IC-B2` | Precision Landing | minor | 3 | Lander descent propellant -10% | Transfer Orbits IV |
-| `ES-NE-IC-B` | Landers | major | 4 | opens the Lander hull: cargo, crew and colonists down to a surface and back | Extended Tankage + Precision Landing |
-| `ES-NE-IC-C1` | Rendezvous and Capture | minor | 3 | opens the debris arm (Tug payload) | Transfer Orbits VI |
-| `ES-NE-IC-C2` | Nuclear Thermal Rockets | minor | 3 | opens the nuclear thermal drive (space hull drive) | Transfer Orbits VI |
+| `ES-NE-IC-T1` | Transfer Orbits I | travel | 1 | -1% flight boost | — (open) |
+| `ES-NE-IC-T2` | Transfer Orbits II | travel | 1 | -1% flight boost | Transfer Orbits I |
+| `ES-NE-IC-A1` | Storable Propellants | minor | 1 | opens the dense propellant boost method; +5% rocket range; opens standard propellant tanks (space hull tanks) | Transfer Orbits II |
+| `ES-NE-IC-A2` | Restartable Engines | minor | 1 | +5% rocket range; opens the chemical drive (space hull drive) | Transfer Orbits II |
+| `ES-NE-IC-A` | Cargo Rockets | major | 2 | +50% rocket payload | Storable Propellants + Restartable Engines |
+| `ES-NE-IC-T3` | Transfer Orbits III | travel | 2 | -1% flight boost | Cargo Rockets |
+| `ES-NE-IC-T4` | Transfer Orbits IV | travel | 3 | -1% flight boost | Transfer Orbits III |
+| `ES-NE-IC-T5` | Transfer Orbits V | travel | 2 | -1% flight boost | Cargo Rockets |
+| `ES-NE-IC-T6` | Transfer Orbits VI | travel | 3 | -1% flight boost | Transfer Orbits V |
+| `ES-NE-IC-B1` | Extended Tankage | minor | 3 | +10% rocket range; opens extended propellant tanks (space hull tanks) | Transfer Orbits IV |
+| `ES-NE-IC-B2` | Precision Landing | minor | 3 | -20% rocket wear a flight | Transfer Orbits IV |
+| `ES-NE-IC-B` | Reusable Boosters | major | 4 | -50% rocket wear a flight; opens the reusable stages boost method | Extended Tankage + Precision Landing |
+| `ES-NE-IC-C1` | Rendezvous and Capture | minor | 3 | -5% flight boost; opens the debris arm (Tug payload) | Transfer Orbits VI |
+| `ES-NE-IC-C2` | Nuclear Thermal Rockets | minor | 3 | +10% rocket range; opens the nuclear thermal drive (space hull drive) | Transfer Orbits VI |
 | `ES-NE-IC-C` | Orbital Tugs | major | 4 | opens the Tug hull: clears debris, moves an unpowered asset | Rendezvous and Capture + Nuclear Thermal Rockets |
-| `ES-NE-IC-M` | Transfer Network | mastery | 4 | -3% launch propellant; infrastructure buildings raise the province building ceiling +100%; off-world base limit +1 | Landers + Orbital Tugs |
-| `ES-NE-IC-Q` | Interplanetary Trade | quest | 2 | launch propellant -5%. **Deed:** a Hauler of yours delivers cargo between two bodies, neither your home world. **Keys next age:** Deep-Space Convoys | Space Haulers |
+| `ES-NE-IC-M` | Transfer Network | mastery | 4 | -3% flight boost; infrastructure buildings raise the province building ceiling +100%; off-world base limit +1 | Reusable Boosters + Orbital Tugs |
+| `ES-NE-IC-Q` | Interplanetary Trade | quest | 2 | flight boost -5%. **Deed:** a rocket of yours delivers cargo between two bodies, neither your home world. **Keys next age:** Deep-Space Convoys | Cargo Rockets |
 
 ### State — what the nation can field and hold in space
 

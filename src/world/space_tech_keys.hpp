@@ -49,9 +49,7 @@ inline constexpr std::string_view ice_extractor              = "ice_extractor"; 
 inline constexpr std::string_view electrolysis_plant         = "electrolysis_plant";         // Electrolysis Plants
 inline constexpr std::string_view tanks_standard             = "space_tanks_standard";       // Storable Propellants
 inline constexpr std::string_view drive_chemical             = "space_drive_chemical";       // Restartable Engines
-inline constexpr std::string_view hull_hauler                = "space_hull_hauler";          // Space Haulers
 inline constexpr std::string_view tanks_extended             = "space_tanks_extended";       // Extended Tankage
-inline constexpr std::string_view hull_lander                = "space_hull_lander";          // Landers
 inline constexpr std::string_view debris_arm                 = "space_debris_arm";           // Rendezvous and Capture
 inline constexpr std::string_view drive_nuclear_thermal      = "space_drive_nuclear_thermal"; // Nuclear Thermal Rockets
 inline constexpr std::string_view hull_tug                   = "space_hull_tug";             // Orbital Tugs
@@ -65,6 +63,17 @@ inline constexpr std::string_view orbital_defence_battery    = "orbital_defence_
 inline constexpr std::string_view module_shipyard            = "space_module_shipyard";      // Orbital Shipyards
 inline constexpr std::string_view grid_9x7                   = "space_grid_9x7";             // Heavy Truss
 inline constexpr std::string_view hull_cruiser               = "space_hull_cruiser";         // Cruisers
+inline constexpr std::string_view boost_dense                = "space_boost_dense";          // Storable Propellants
+inline constexpr std::string_view boost_propellant_only      = "space_boost_propellant_only"; // Electrolysis Plants
+inline constexpr std::string_view boost_reusable             = "space_boost_reusable";       // Reusable Boosters
+
+// ---- the two retiring hulls: no key of their own, an alias of a live one -----
+// BL-1922 (Ben, 2026-12-15): cargo rockets replace the Hauler, and the Lander is a mission
+// Off-World Bases opens, so no node carries a hull key for either. Until the hull rows
+// themselves go (space_units.cpp), the Hauler opens with the chemical drive every Hauler
+// design needs anyway, and the Lander with Off-World Bases.
+inline constexpr std::string_view hull_hauler = drive_chemical;
+inline constexpr std::string_view hull_lander = base_founding;
 
 /// The Digitisation tree's space keys, in this file's order.
 inline constexpr std::string_view near_space[] = {
@@ -77,9 +86,10 @@ inline constexpr std::string_view near_space[] = {
 /// The Early Space tree's keys, in this file's order.
 inline constexpr std::string_view far_space[] = {
     prospecting, base_founding, ice_extractor, electrolysis_plant, tanks_standard, drive_chemical,
-    hull_hauler, tanks_extended, hull_lander, debris_arm, drive_nuclear_thermal, hull_tug,
+    tanks_extended, debris_arm, drive_nuclear_thermal, hull_tug,
     armament_kinetic, armour_whipple, hull_frigate, armament_missile, armour_composite,
     orbital_bombardment, orbital_defence_battery, module_shipyard, grid_9x7, hull_cruiser,
+    boost_dense, boost_propellant_only, boost_reusable,
 };
 
 } // namespace space_keys

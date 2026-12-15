@@ -289,6 +289,7 @@ economy = {
                 fusion_reactor = 90.83, -- Power Plant: 225
                 spacecraft_components_nano = 2365.83, -- Spacecraft Assembly Plant: 2500
                 antimatter = 1065.83, -- Antimatter Works: 1200 (BL-1894, the placeholder)
+                rockets = 2365.83, -- Rocket Works: 2500 (BL-1922)
                 wind_turbine = 90.83, -- Power Plant: 225
                 ship_hulls = 2365.83, -- Hull Works: 2500
             },
@@ -868,6 +869,7 @@ economy = {
             -- BL-1893: the late Early Space chain; chips light as computers, fuels as propellant
             orbital_crystals = 1, superconductors = 0.47, helium_3 = 0.6, nanomaterials = 0.47, quantum_processors = 1, fusion_cells = 0.6,
             antimatter = 1, -- BL-1894: the placeholder; a trace in a trap, light as chips
+            rockets = 0.1, -- BL-1922: a whole rocket, as bulky as an airframe
         },
     },
 
@@ -2321,6 +2323,7 @@ economy = {
         quantum_processors    = 0.006712, -- BL-1893 (durable)
         fusion_cells          = 0.034511, -- BL-1893 (consumable)
         antimatter            = 0.006712, -- BL-1894 (durable: held in its trap)
+        rockets               = 0.006712, -- BL-1922 (durable)
     },
 
     -- ===================================================================
@@ -2373,6 +2376,7 @@ economy = {
             "intelligence", -- BL-1892
             "superconductors", "nanomaterials", "quantum_processors", "fusion_cells", -- BL-1893
             "antimatter", -- BL-1894
+            "rockets", -- BL-1922
         },
     },
 

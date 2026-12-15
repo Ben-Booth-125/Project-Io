@@ -306,7 +306,14 @@ bool injector_moves(const recipe_registry& reg, injector i, std::size_t r)
         case injector::launch_draw:
             // BL-1637: a launch spends its pad's boost; the SHELF draw is the pad's
             // intake, so the row reads the intake's own basket and rate.
-            return reg.space_assets().boost_per_day > 0.0f && pad_intake_basket(reg.space_assets())[r] > 0.0f;
+            // BL-1922: under any boost method, and the rockets a pad with room bids for.
+            if (r == static_cast<std::size_t>(resource_type::rockets))
+                return reg.rockets().pad_storage > 0.0f;
+            for (uint8_t m = 0; m < k_boost_method_count; ++m)
+                if (boost_method_at(reg.space_assets(), m).per_day > 0.0f
+                    && pad_intake_basket(reg.space_assets(), m)[r] > 0.0f)
+                    return true;
+            return false;
         // BL-1422: the land kit catalogue's items name the goods a hire, a refit and a
         // wounded unit's refill buy - read off the catalogue itself, so a good no item
         // names any more turns its row red by name.
@@ -421,6 +428,9 @@ const exemption k_actor_consumed[] = {
       "BL-1436 the sixth kit good: manned aircraft airframes (the air kit draw)" },
     { resource_type::ship_hulls, injector::kit_draw,
       "BL-1527 the seventh kit good: later ship hulls (the ship kit draw)" },
+    // BL-1922: terminal - no recipe takes a rocket in - and bought by every pad with room.
+    { resource_type::rockets, injector::launch_draw,
+      "BL-1922 every Launchpad with room in its rocket store (run_pad_intake)" },
 
     // BL-708. Power is produced by the two generation recipes and consumed by
     // NO recipe, so it reads as terminal — but it is not an orphan, and this row
@@ -1214,6 +1224,9 @@ int main()
               "BL-644: the space programme's lump want is not era-gated (the same shape as the "
               "launch draw above); no ancient producer exists, no ancient pool ever holds a lump, "
               "so the derivation never fires there - a want that cannot fill, tracked not stranded" },
+            { resource_type::rockets, era_band::ancient,
+              "BL-1922: the pads' rocket bid asks the research age and Rocketry, not the band (the same shape as "
+              "the two above); no ancient world holds either, so it never fires there" },
         };
         auto known_gap_tracked = [&](std::size_t r, era_band band) {
             for (const known_gap& g : k_known_gaps)

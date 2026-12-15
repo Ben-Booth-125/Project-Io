@@ -161,6 +161,7 @@ std::string space_unit_refusal_text(std::uint8_t result)
         case space_unit_result::rejected_target:                return "nothing there to strike.";
         case space_unit_result::rejected_boost_short:           return "the pad holds too little boost for the climb.";
         case space_unit_result::rejected_tank_full:             return "tank full.";
+        case space_unit_result::rejected_no_rocket:             return "the pad holds no whole rocket.";
     }
     return "refused.";
 }

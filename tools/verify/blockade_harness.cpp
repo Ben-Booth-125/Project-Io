@@ -288,6 +288,7 @@ void build(fixture& f)
     f.moon_pad = add_building(w, f.a, f.moon_tile, building_type::launchpad);
     w.buildings.at(f.home_pad).boost = 100000.0f; // BL-1637: banked, so a launch check is not also a boost check
     w.buildings.at(f.moon_pad).boost = 100000.0f;
+    w.buildings.at(f.home_pad).rockets = w.buildings.at(f.moon_pad).rockets = 1000.0f; // BL-1922: rockets to spare, so this is not also a rocket check
     set_space_unit_design(w, f.a, space_hull::hauler, hauler_d());
     f.home_low  = {f.home, orbital_node_kind::low_orbit};
     f.home_high = {f.home, orbital_node_kind::high_orbit};

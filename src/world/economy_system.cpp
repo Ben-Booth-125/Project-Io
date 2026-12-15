@@ -1146,6 +1146,15 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
 
     const auto tit = w.tiles.find(b.tile);
 
+    // BL-1922 (TRADE.md § The rocket is a good): a Rocket Works that loses while its
+    // nation's pads have room is topped up to break even, so no staffing of it reads as
+    // a loss the dial should cut.
+    const recipe* const works_rc = b.type == building_type::processing_facility ? reg.get_recipe(b.recipe) : nullptr;
+    entity_id works_nation = null_entity;
+    if (works_rc != nullptr && works_rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
+        if (const auto nit = w.tile_to_nation.find(b.tile); nit != w.tile_to_nation.end())
+            works_nation = nit->second;
+
     // The modelled net at one candidate target. Hoisted out of the search loop so
     // the building's CURRENT target can be priced by the identical model — the
     // caller needs the difference, and re-deriving it outside got the sign wrong
@@ -1205,7 +1214,10 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
             }
         }
 
-        return revenue - input_cost - opex.maintenance - opex.wages;
+        const float net = revenue - input_cost - opex.maintenance - opex.wages;
+        return works_nation == null_entity
+            ? net
+            : net + rocket_works_topup(w, reg.rockets(), works_nation, works_rc, net, wt > 0 && eff > 0.0f);
     };
 
     // BL-1322 (PRODUCTION.md § Workforce target and the auto-solver, Ben
@@ -1216,7 +1228,9 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
     for (int wt = 0; wt <= workforce_target_max; wt += (grid_step > 0 ? grid_step : workforce_dial_grid))
     {
         const float net = net_at(wt);
-        if (net > best_net) { best_net = net; best_wt = wt; }
+        // A topped-up works comes to the same nothing at every staffing: then the fullest,
+        // which fills the pads soonest. Any other building keeps the least staffing that ties.
+        if (net > best_net || (works_nation != null_entity && net == best_net)) { best_net = net; best_wt = wt; }
     }
 
     if (out_gain)
@@ -2193,10 +2207,9 @@ void advance_refits(world& w)
 
 // BL-1637 (SPACE_ASSETS.md § Boost; MARKETS.md § Demand channels, property 3):
 // THE PAD'S INTAKE. Every staffed Launchpad of a nation holding Rocketry is a
-// processor: each tick it takes `boost_per_day` x the tick's days (no more than
-// the room under `boost_cap`) of launch goods off ITS OWN market's shelf, in the
-// recipe ratio (`boost_components_share` components, the rest propellant), and
-// banks them as boost. The full intake is posted as a want (`report.wants`, so the
+// processor: each tick it takes its boost method's daily rate x the tick's days (no
+// more than the room under `boost_cap`) of launch goods off ITS OWN market's shelf,
+// in the method's ratio (BL-1922, `boost_method_at`), and banks them as boost. The full intake is posted as a want (`report.wants`, so the
 // clear prices it and plants are called forth), or to the hauler-only register for
 // a good over the fair-price ceiling, which is not drawn. The draw is the
 // processor's run: the share of the intake the scarcer good covers, so the two
@@ -2204,23 +2217,27 @@ void advance_refits(world& w)
 // which the clear bills (`report.purchases`). A full pad posts and draws nothing.
 // Every nation, the player's included: it is a building's input, not a decision.
 // Ascending nation id, each nation's pads ascending id.
-std::array<float, resource_count> pad_intake_basket(const space_asset_params& sp)
+//
+// BL-1922 (TRADE.md § The rocket is a good): AND THE ROCKETS. The same pads bid for
+// every rocket they have room for, whether or not the nation has a use for one, and
+// draw what the shelf holds and the treasury can spare. Rockets are dear and no
+// launch waits on the last of them, so this draw also leaves what the tick's funded
+// buildings are committed to (`state_uncommitted_treasury`).
+std::array<float, resource_count> pad_intake_basket(const space_asset_params& sp, uint8_t method)
 {
     std::array<float, resource_count> basket{};
-    const float share = std::isfinite(sp.boost_components_share)
-        ? std::clamp(sp.boost_components_share, 0.0f, 1.0f) : 0.0f;
-    basket[static_cast<std::size_t>(resource_type::spacecraft_components)] = share;
-    basket[static_cast<std::size_t>(resource_type::propellant)]            = 1.0f - share;
+    for (const boost_good& g : boost_method_at(sp, method).goods)
+        if (g.qty > 0.0f)
+            basket[static_cast<std::size_t>(g.resource)] += g.qty;
     return basket;
 }
 
-void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, economy_report& report)
+void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, economy_report& report,
+                    const rocket_params& rp)
 {
-    const float per_day = std::isfinite(sp.boost_per_day) ? std::max(0.0f, sp.boost_per_day) : 0.0f;
-    const float cap     = std::isfinite(sp.boost_cap) ? std::max(0.0f, sp.boost_cap) : 0.0f;
-    if (!(per_day > 0.0f) || !(cap > 0.0f) || !research_age_open(w))
+    const float cap = std::isfinite(sp.boost_cap) ? std::max(0.0f, sp.boost_cap) : 0.0f;
+    if (!research_age_open(w))
         return;
-    const std::array<float, resource_count> basket = pad_intake_basket(sp);
     std::vector<entity_id> ids;
     ids.reserve(w.nations.size());
     for (const auto& kv : w.nations)
@@ -2245,6 +2262,7 @@ void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, econ
                 if (it->second[r] > 0.0f)
                     committed += it->second[r] * posted_price(pm->second, r);
         }
+        float pads_spent = 0.0f; // of `committed`, what this pass drew
         std::vector<entity_id> pads(nc.state_assets.begin(), nc.state_assets.end());
         std::sort(pads.begin(), pads.end());
         for (const entity_id bid : pads)
@@ -2253,17 +2271,54 @@ void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, econ
             if (bit == w.buildings.end())
                 continue;
             building_component& b = bit->second;
-            if (b.type != building_type::launchpad || b.ticks_remaining > 0 || b.decommissioned
-                || b.state_idle || !(b.workforce_assigned > 0.0f))
+            if (!rocket_pad_running(b))
                 continue;
-            const float room = cap - b.boost;
-            if (!(room > 0.0f))
-                continue; // a full pad stops drawing
             const entity_id mid = market_for_tile(w, b.tile);
             const auto mit = w.markets.find(mid);
             if (mit == w.markets.end())
                 continue;
             market_component& m = mit->second;
+
+            // THE ROCKETS, after the boost below (a lambda, so a pad full of boost
+            // still bids for them).
+            const auto bid_rockets = [&]() {
+                const std::size_t r    = static_cast<std::size_t>(resource_type::rockets);
+                const float       room = rocket_pad_room(b, rp);
+                if (!(room > 0.0f))
+                    return; // a full pad stops bidding
+                const bool admitted = shelf_admits(m, r, res_mult, /*off_buys=*/true);
+                const float price   = posted_price(m, r);
+                const float purse   = std::max(0.0f, std::min(nc.treasury - committed,
+                                                              state_uncommitted_treasury(w, n) - pads_spent));
+                if (!(price > 0.0f) || !std::isfinite(price))
+                    return;
+                // THE BID IS BACKED BY MONEY: the room, or what of it the treasury can pay
+                // for. A price must not rise on a buyer that cannot come.
+                const float want = std::min(room, purse / price);
+                if (!(want > 1.0e-6f))
+                    return;
+                (admitted ? report.wants : report.hauler_wants)[std::make_pair(n, mid)][r] += want;
+                if (!admitted)
+                    return;
+                const float drawn = std::min(want, std::max(0.0f, m.inventory[r]));
+                if (!(drawn > 1.0e-6f))
+                    return;
+                m.inventory[r] -= drawn;
+                report.purchases[std::make_pair(n, mid)][r] += drawn;
+                committed  += drawn * price;
+                pads_spent += drawn * price;
+                b.rockets   = std::min(rp.pad_storage, b.rockets + drawn);
+            };
+
+            const uint8_t method  = pad_boost_method(w, n, b);
+            const float   per_day = boost_method_at(sp, method).per_day;
+            const float   room    = cap - b.boost;
+            if (!(room > 0.0f) || !(per_day > 0.0f))
+            {
+                bid_rockets(); // a full pad stops drawing boost goods
+                continue;
+            }
+            const std::array<float, resource_count> basket = pad_intake_basket(sp, method);
             const float intake = std::min(per_day * static_cast<float>(k_econ_tick_days), room);
             std::vector<std::pair<std::size_t, float>> need;
             for (std::size_t r = 0; r < resource_count; ++r)
@@ -2288,7 +2343,10 @@ void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, econ
             if (bill > 0.0f && std::isfinite(bill))
                 run = std::min(run, std::max(0.0f, nc.treasury - committed) / bill);
             if (!(run > 1.0e-6f) || !std::isfinite(run))
+            {
+                bid_rockets();
                 continue;
+            }
             auto& bought = report.purchases[std::make_pair(n, mid)];
             for (const auto& [r, q] : need)
             {
@@ -2298,8 +2356,10 @@ void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, econ
                 m.inventory[r] -= drawn;
                 bought[r] += drawn;
             }
-            committed += bill * run;
+            committed  += bill * run;
+            pads_spent += bill * run;
             b.boost = std::min(cap, b.boost + intake * run);
+            bid_rockets();
         }
     }
 }
@@ -4237,7 +4297,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     phase_stamp(13); // building_upkeep
 
     // BL-1637: the staffed pads' intake - drawn now, billed at this tick's clear.
-    run_pad_intake(w, reg.space_assets(), reg.price_band().reservation_mult, report);
+    run_pad_intake(w, reg.space_assets(), reg.price_band().reservation_mult, report, reg.rockets());
 
     // BL-1427 (fronts): re-anchor once more at the tick's end, after everything
     // that can move a border or kill a unit, so a save taken between ticks holds
