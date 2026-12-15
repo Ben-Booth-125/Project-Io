@@ -354,6 +354,7 @@ agree. Two do not, because their building shape fails at a row's size. The rest:
 | Quantum Processors | A square die with pins above and below, a ring and a dot at its heart |
 | Fusion Cells | A squat capped canister with an eight-point star on its face |
 | Antimatter | A ring holding a dot at its centre, two short bars outside it: a particle in a trap |
+| Rockets | An upright rocket: a nose, a body, two fins, and a flame bar beneath |
 | Construction Capacity | The `under_construction` crane. A retired slot no market prices; drawn only so no id is left blank |
 
 A good's building (§ 1c) keeps its generic ore chunk or processing square where it has no bespoke

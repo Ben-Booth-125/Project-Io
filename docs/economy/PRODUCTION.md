@@ -485,6 +485,24 @@ is the deeper route, and they switch both ways. Their inputs are disjoint, so th
 guard reads them as a supply route rather than compares their prices. It is also `machinery`'s
 first consumer.
 
+#### Rocket Works
+
+| Inputs | Output | Era |
+|--------|--------|-----|
+| Spacecraft components ×2 + alloys ×2 + machinery ×1 + computers ×1 | Rockets ×0.1 | 1, with Rocketry |
+
+A batch is a tenth of a rocket, so a whole one takes 20 components, 20 alloys, 10 machinery and 10
+computers. One works takes about what one Spacecraft Assembly Plant makes, and finishes a rocket in
+about two months. Its buyers are the Launchpads, and its nation tops it up to break even while they
+have room (`TRADE.md` § The rocket is a good).
+
+**The top-up is an entry on both sides of one treasury.** A nation and its works share their money, so
+the payment moves no credit: the works' books show it as a row that brings the month's net to zero, and
+the nation's books show the same amount as an expense. What the top-up changes is every *decision* that
+reads the works' net: the loss streak that idles a building, the workforce dial, the build forecast, the
+site finder and the rivals' build scorer all read a losing works as break-even while the pads have room.
+With every pad full it is a loser like any other.
+
 #### In-situ and premium routes
 
 Two further routes exist to give `regolith` and `platinum_group_metals` consumers (NR-257). Both
@@ -1128,7 +1146,7 @@ prices. Every family has a band:
 | Extraction: ores, coal, petroleum, water, farms, crops | 200 | 2.5-4 years, varying by good |
 | Basic processing: steel, fuel, copper, food, silicon, water, power | 400-600 | 5 years |
 | Advanced processing: machinery, alloys, computers, consumer goods, medical, rare earth alloy, propellant | 800-1,200 | 5 years |
-| Heavy works: arms, vehicles, artillery, drones, airframes, hulls, ordnance, spacecraft | 1,500-2,500 | 6 years |
+| Heavy works: arms, vehicles, artillery, drones, airframes, hulls, ordnance, spacecraft, rockets | 1,500-2,500 | 6 years |
 
 **A band is a ceiling for the top tiers and a guide below (Ben, 2026-11-25).** An advanced or heavy
 building whose margin would earn more than its band's top allows has its good's price cut to fit (§ The
@@ -1608,6 +1626,7 @@ the one fact that distinguishes one processor from another.
 | Alloy Works | alloys | `alloys` |
 | Ordnance Works | ordnance | `ordnance` (industrial); Smithy `ordnance_from_blooms` (ancient). The two never share a band. |
 | Spacecraft Assembly Plant | spacecraft components | `spacecraft_components` (root); Heavy Assembly `spacecraft_components_heavy` (variant: machinery and steel against alloys and computers, both at required depth 2); Nanocomposite Assembly `spacecraft_components_nano` (variant opened by research, § Era goods' buildings and methods). |
+| Rocket Works | rockets | `rockets`, opened by Rocketry (§ Rocket Works) |
 | Water Treatment Plant | clean water | `clean_water` |
 | Consumer Goods Factory | consumer goods | `consumer_goods` |
 | Pharmaceutical Lab | medical supplies | `medical_supplies` |
