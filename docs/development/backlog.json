@@ -1888,6 +1888,247 @@
    ],
    "title": "The forecast treats missing power as a shortage",
    "design": "Ben, 2026-12-15: 'Yes, treat missing power as a shortage'. quote_site tested recipe inputs and never power, so a building on a dark grid was forecast at a full run. make_site_quote_context now pools each grid's shelf stock and ask as the tick's Pass 4c does, and quote_site applies t_full / t_idle: starved short of power below t_idle, the run scaled between. Quote readers are UI only, so no world moves; the rival scorer is untouched. Measured by tools/verify/power_quote_harness.cpp (seeds 0, 28, 46, three months each): 3,010 forecasts, every one agreeing with the next month on who is short of power, 47 of them short. CLOSED 2026-12-15: Ben checked it live."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1920",
+   "short_name": "ROCKET_CORE",
+   "authority_doc": "docs/economy/TRADE.md",
+   "files": [
+    "src/world/components.hpp",
+    "src/world/rocket_trade.hpp",
+    "src/world/rocket_trade.cpp",
+    "src/world/world_save.cpp",
+    "src/world/world.cpp"
+   ],
+   "title": "The rocket good, the pad's rocket fields, the flight store and their save",
+   "design": "TRADE.md § Trade between bodies: rockets. The shared types every sibling item builds on: resource_type::rockets, building_component's stored rockets / arrival setting / boost method, world::rocket_flights, world::rocket_orders, rocket_params, the Lander payload on a flight, one save version for all of it, and the two commands that write them."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1921",
+   "short_name": "REAL_OFFWORLD_DEMAND",
+   "authority_doc": "docs/economy/MARKETS.md",
+   "files": [
+    "src/world/market_clearing.cpp",
+    "src/world/input_reach.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/building_profit.cpp"
+   ],
+   "title": "Off-world markets bid only for real wants; a body imports only what it makes",
+   "design": "MARKETS.md § Spontaneous market emergence (What clears there) and § An empty shelf imports. Removes inject_interbody_demand; gates every import on a producer of the good on that body, home included. Moves the home economy: measure market_viability before and after."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1920"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 4,
+   "id": "BL-1922",
+   "short_name": "ROCKET_WORKS",
+   "authority_doc": "docs/economy/TRADE.md",
+   "files": [
+    "scripts/recipes.lua",
+    "scripts/economy.lua",
+    "scripts/world_gen.lua",
+    "src/world/economy_system.cpp",
+    "src/world/space_assets.cpp",
+    "docs/economy/tech/early_space_tree.json"
+   ],
+   "title": "Rocket Works, pad storage and bids, wear, boost methods, the automatic top-up, and the tech tree",
+   "design": "TRADE.md § The rocket is a good; SPACE_ASSETS.md § Boost (methods); PRODUCTION.md (the Rocket Works). Every non-trade launch uses one rocket up. The Early Space tree's unread launch-propellant nodes get their reader; Space Haulers and Landers become rocket upgrades."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1920"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 5,
+   "id": "BL-1923",
+   "short_name": "ROCKET_FLIGHTS",
+   "authority_doc": "docs/economy/TRADE.md",
+   "files": [
+    "src/world/rocket_trade.cpp",
+    "src/world/trade.cpp",
+    "src/world/supply_system.cpp",
+    "src/world/space_convoy.cpp",
+    "src/world/space_units.cpp"
+   ],
+   "title": "Mixed-cargo flights from pad to pad, with the return leg and interdiction; Haulers and the straight lane retire",
+   "design": "TRADE.md § What flies, § Boost, § The receiving pad's setting, § In flight; SPACE_FLEETS.md § Space convoys. The inter-body halves of price_trade_leg and commit_trade_shipment, the Hauler quote and the hand cargo verbs are deleted."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1920"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 4,
+   "id": "BL-1924",
+   "short_name": "LANDER_MISSION",
+   "authority_doc": "docs/politics/NATIONS.md",
+   "files": [
+    "src/world/offworld_base.cpp",
+    "src/world/offworld_base.hpp",
+    "src/world/space_command.cpp"
+   ],
+   "title": "The Lander is a mission: one rocket, a kit and a Launchpad",
+   "design": "NATIONS.md § Off-world bases. Fixes the found defect that no player verb could load the 20-machinery base kit, so the player could not found a base at all. Replaces embark_colonists and found_base with launch_lander; the base opens with its Launchpad standing and enough people to staff it (NR-1340)."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1922",
+    "BL-1923"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 4,
+   "id": "BL-1925",
+   "short_name": "ROCKET_TRADE_UI",
+   "authority_doc": "docs/economy/TRADE.md",
+   "files": [
+    "src/ui/selection_panel.cpp",
+    "src/ui/market_ledger.cpp",
+    "src/ui/convoys_ledger.cpp",
+    "src/ui/space_lenses.cpp"
+   ],
+   "title": "The Launchpad card, rocket orders and flights on screen",
+   "design": "TRADE.md § Trade between bodies: rockets. The pad's card: rockets stored, boost and its method, the arrival setting, what the next flight would carry and earn or why none flies, standing orders. Flights listed and drawn."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1924"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1926",
+   "short_name": "LANDER_UI",
+   "authority_doc": "docs/politics/NATIONS.md",
+   "files": [
+    "src/ui/selection_panel.cpp",
+    "src/ui/circum_units.cpp",
+    "src/ui/space_design_canvas.cpp"
+   ],
+   "title": "Launch Lander from a body's Selection element",
+   "design": "NATIONS.md § Off-world bases. Body selected -> Launch Lander -> pad dropdown, site on the surface canvas, the cost with what is short. Retires Embark colonists, Found base, and the Hauler and Lander rows of the designer and the Recruit list."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1923",
+    "BL-1924"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1927",
+   "short_name": "RIVAL_ROCKETS",
+   "authority_doc": "docs/ai/AI_OPPONENT.md",
+   "files": [
+    "src/world/nation_ai.cpp",
+    "src/world/corp_ai.cpp"
+   ],
+   "title": "Rivals trade and settle by rocket",
+   "design": "AI_OPPONENT.md § 11, Rivals trade and settle by rocket. Pad settings and boost methods, Launchpads on any body held, Landers; the Hauler and Lander-hull branches of the far-space scorer retire."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1922",
+    "BL-1923",
+    "BL-1924"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1928",
+   "short_name": "ROCKET_BALANCE",
+   "authority_doc": "docs/economy/TRADE.md",
+   "files": [
+    "tools/verify/interbody_trade_quote.cpp",
+    "scripts/economy.lua"
+   ],
+   "title": "Measure rocket trade and set its first dials",
+   "design": "TRADE.md § Trade between bodies: rockets. interbody_trade_quote re-aimed at flights: a worked trip each way on one seed with its margin, the Rocket Works' books with and without the top-up, and market_viability before and after. Every dial set is recorded for Ben."
   }
  ]
 }

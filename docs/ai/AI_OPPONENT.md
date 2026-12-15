@@ -2420,6 +2420,14 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   next one (a template is a target the scorer fills one launch at a time, not a plan it commits
   to). Pure, seeded, deterministic, replayable, legal verbs only, never a planner.
 
+  **Rivals trade and settle by rocket — granted (Ben, 2026-12-15; `../economy/TRADE.md` § Trade between
+  bodies: rockets, `../politics/NATIONS.md` § Off-world bases).** Carries the 2026-11-10 grant onto the
+  rocket model, where Haulers and Lander hulls are retired: rival nations fly rocket trade by the same
+  automatic rule, choose each pad's arrival setting and boost method, pay the automatic top-up to their
+  Rocket Works, build Launchpads on any body they hold ground on, and launch Landers. **Not admitted:**
+  a Lander, pad setting or standing order chosen for the player's nation; a sequence of missions planned
+  ahead. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.
+
   **A rival keeps its off-world base garrisoned — granted (Ben, 2026-11-10, NR-1206).** The land
   scorer's keep-home rule, which holds a capital province's units at home, also holds the units in a
   rival's off-world base province. A scorer change to land behaviour, admitted for the base province

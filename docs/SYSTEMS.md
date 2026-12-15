@@ -56,13 +56,13 @@ Layer 5 of the economy is the **convoy layer** — the mechanism that couples bo
 
 **Logistical cost.** Each convoy incurs a `base_logistics_cost × distance × qty` budget term, drawn from the Lua economy-constants registry. For space convoys, distance is Euclidean body-centre to body-centre. The cost is the term that makes distant arbitrage marginal and grounds the rule that *logistics affects margin*.
 
-**What ships.** A trade decides — manual routes the owner sets, and auto, which spends the unreserved trade points on the best-margin routes each tick (`docs/economy/TRADE.md` § Auto and reserved trade). A trade between bodies needs the trader's staffed Launchpad on the source body, and each launch spends that pad's boost (`docs/economy/SPACE_ASSETS.md` § Boost).
+**What ships.** A trade decides — manual routes the owner sets, and auto, which spends the unreserved trade points on the best-margin routes each tick (`docs/economy/TRADE.md` § Auto and reserved trade). Between bodies goods fly by rocket from one Launchpad to another, spending boost and no trade points (`docs/economy/TRADE.md` § Trade between bodies: rockets).
 
 **Infrastructure gates per mode.**
 - **Land** — ungated; always available across contiguous land on a body. Roads are a per-tile cost-reducer: the three-tier Track/Road/Highway ladder (BL-146–149, road network + depots; generated lattice in `src/world/road_generation.cpp` plus player placement; `tile_component.road_level` discounts A* traversal).
 - **Sea** — gated on a **Port** building at both endpoints.
 - **Air** — gated on an **Airfield** building at both endpoints.
-- **Space** — gated on a **Launchpad** at the origin and an **Orbital Port** at the destination; requires **Era 1** (per `docs/economy/ERAS.md`).
+- **Space** — a staffed **Launchpad** of the same nation at both ends, a **rocket** and **boost** (`docs/economy/TRADE.md` § Trade between bodies: rockets).
 
 Per-mode `base_logistics_cost` multipliers live in `scripts/economy.lua` (land < sea < air < space). Per-node throughput — what the network permits *per tick*, as opposed to whether a place can be reached — is **Logistic Points** (BL-464, logistic points): a per-tick rate not a stock, a cap not a price, the node half only (`docs/economy/LOGISTICS.md` § Logistic Points).
 
@@ -71,7 +71,7 @@ Per-mode `base_logistics_cost` multipliers live in `scripts/economy.lua` (land <
 ### Infrastructure
 The physical substrate that makes all other systems possible: surface installations, orbital facilities, ports, and relay stations. Infrastructure determines the efficiency and capacity of every system in a given location. Damage has cascading consequences distinct from battlefield losses, and construction cost is shaped by local environment.
 
-The convoy-mode gates above were settled 2026-06-15 ([B4]): land ungated with road as a cost-reducing tile attribute; sea on a Port at both endpoints; air on an Airfield; space on a Launchpad at the origin and an Orbital Port at the destination, Era 1 required. Full detail in `docs/economy/SUPPLY.md`.
+The convoy-mode gates above were settled 2026-06-15 ([B4]): land ungated with road as a cost-reducing tile attribute; sea on a Port at both endpoints; air on an Airfield; space on a Launchpad at both ends. Full detail in `docs/economy/SUPPLY.md`.
 
 ### Workforce
 The labour layer that operates extraction, production, and military assets. The player allocates workforce across competing priorities; shortages create bottlenecks throughout the productive tier. Military units draw from the same pool, creating tension between economic output and force size.

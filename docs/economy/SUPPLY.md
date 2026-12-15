@@ -173,12 +173,8 @@ without reaching a shelf.
    price ([MARKETS.md](MARKETS.md) § Settled: every draw BUYS),
    and the purchase is posted as want at the source like any bid. A shelf priced over the
    ceiling sells the trade nothing.
-2. **On a space leg, it spends the launch.** The trader must hold a staffed Launchpad on the source
-   body, and the launch spends that pad's boost (`SPACE_ASSETS.md` § Boost); nothing more is
-   bought off the shelf for it. A nation holding a Hauler design ships the leg as a **Hauler**
-   instead — the hull readied off the shelf, the lift spent from the pad's boost and the descent
-   burned from the tank, the cargo capped by what the Hauler can fly there and back
-   (`../military/SPACE_FLEETS.md` § Space convoys).
+2. **Cargo between bodies does not ship this way.** It flies by rocket (`TRADE.md` § Trade between
+   bodies: rockets).
 3. **It pays the Logistic Point bill now, as its haul.** Logistic Points are a cost, not a
    capacity (Ben, 2026-12-06): no place caps a cargo. A same-body trade's cargo pays the bill as a
    building's output does, the source market's centre standing as the producing tile (§ Logistical
@@ -252,7 +248,7 @@ Mode is selected by the source/destination pair: inter-body → **space**; intra
 | **Land** | Ungated |
 | **Sea** | A **Port** at each end of the sea leg — not at the source or destination market, which may lie inland behind a land leg. BL-608 (sea port gate) owns the Port; every port a cargo passes through charges handling (§ Logistical cost) |
 | **Air** | **Airfield** building at both endpoints |
-| **Space** | **Launchpad** at origin (`corp_has_launchpad_on`) + **Orbital Port** at destination; Era 1 required (ERAS.md) |
+| **Space** | A staffed **Launchpad** of the same nation at both ends, a rocket and boost (TRADE.md § Trade between bodies: rockets) |
 
 Roads are a land cost-reducer over a **three-tier ladder** (BL-172, road tiers). `road_level` is a `tile_component` field (default 0) that discounts the A\* traversal cost of the tiles a route crosses (`road_traversal_multiplier` = `1 / (1 + 0.5·tier)`):
 
