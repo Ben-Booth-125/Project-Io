@@ -527,6 +527,22 @@ void rows_far_space(const recipe_registry& reg)
                     && picks.size() == 2;
             if (base_of(w, f.a, f.moon))
                 founded_q = q;
+            // BL-1923: no verb loads a base's kit any more (a Lander mission flown as a
+            // rocket will carry it, BL-1924), so the fixture puts it aboard a cargo Lander
+            // ready at home; the steps after it stay the rival's own.
+            const offworld_base_params bp;
+            for (auto& [uid, u] : w.space_units)
+                if (u.owner == f.a && u.hull == space_hull::lander && u.state == space_unit_state::idle
+                    && u.node == orbital_node{f.home, orbital_node_kind::low_orbit} && w.space_hauls.count(uid) == 0
+                    && evaluate_space_design(u.hull, u.design).cargo >= bp.kit_qty)
+                {
+                    space_haul h;
+                    h.owner = f.a;
+                    h.cargo_res = bp.kit_res;
+                    h.target = h.home = u.node;
+                    u.cargo = bp.kit_qty;
+                    w.space_hauls.emplace(uid, h);
+                }
         }
         std::string trail;
         for (const int a : actions_a)
@@ -547,9 +563,8 @@ void rows_far_space(const recipe_registry& reg)
         check(hauler != nullptr && (*hauler)[0] == item("drive.nuclear_thermal") && (*hauler)[1] == item("tanks.extended"),
               "F1", "each slot takes the best researched item: nuclear-thermal drive, extended tanks");
         check(seen.count(static_cast<int>(far_space_action::raise_lander)) && seen.count(static_cast<int>(far_space_action::embark))
-                  && seen.count(static_cast<int>(far_space_action::load_kit))
                   && seen.count(static_cast<int>(far_space_action::lander_move)),
-              "F2", "the Lander steps each chosen when they score: raise, embark, load the kit, move");
+              "F2", "the Lander steps each chosen when they score: raise, embark, move");
         const bool order_ok = seen.count(static_cast<int>(far_space_action::raise_lander))
             && seen.count(static_cast<int>(far_space_action::embark))
             && seen[static_cast<int>(far_space_action::raise_lander)] < seen[static_cast<int>(far_space_action::embark)];
@@ -570,8 +585,6 @@ void rows_far_space(const recipe_registry& reg)
                         && std::fabs(w.nations.at(f.player).treasury - 2000000.0f) < 1.0f;
         check(!player_row && player_untouched && one_verb, "F4",
               "the player's nation, keyed, padded and funded, has no row, no design, no unit; one verb a nation a quarter");
-        check(space_haul_eligible(w, f.a, f.a), "F4b",
-              "convoys: with its Hauler design live, Alpha's inter-body trade ships by Hauler (the trade seam's)");
 
         // After the base: the programme is closed (bases_max 1) - no more Landers raised.
         const int landers = units_of(w, f.a, space_hull::lander);

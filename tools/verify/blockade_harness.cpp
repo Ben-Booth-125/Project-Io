@@ -2,20 +2,20 @@
 // blockade_harness — BL-1599 (blockade and bombardment), the proof
 // ---------------------------------------------------------------------------
 // docs/military/SPACE_FLEETS.md § Blockade, § Bombardment and fire at orbit. The
-// space_convoy_harness fixture: a star, a home planet, its moon, a far planet; one
+// fixture: a star, a home planet, its moon, a far planet; one
 // market each; nation A holding the home and moon ground (tile_to_nation), with a
 // staffed Launchpad on each, a Hauler design and every space key; nation B, every
 // space key, with warships STAGED where a row needs them. Rows:
 //
 //   B1  BLOCKADE: a B missile frigate in home low orbit, B hostile to A, A unarmed
 //       there -> home is blockaded for A (not for B; the home market is, the moon's
-//       is not). A's raise at the pad, a hand LOAD, a hand UNLOAD, a refuel over the
-//       pad and an asset launch are each refused `blockaded`, mutating nothing; a
-//       Hauler trade out of home, and one into it, is not priced.
-//   B1f CONTESTED: an A frigate there lifts the blockade; the load goes through.
-//   B2  ESCORT: an escorted trade Hauler meeting a warring B frigate at a node of its
-//       path OPENS the battle there (the convoy day, before any battle day), waits,
-//       and the battle day then fights it.
+//       is not). A's raise at the pad, a refuel over the pad and an asset launch are
+//       each refused `blockaded`, mutating nothing; a rocket out of home, and one
+//       into it, does not launch (BL-1923).
+//   B1d CONTESTED: an A frigate there lifts the blockade; the rocket and the refuel go.
+//   B2  ESCORT: an escorted rocket meeting a warring B frigate at a node of its path
+//       OPENS the battle there (the flight day, before any battle day), waits, and the
+//       battle day then fights it.
 //   B3  BOMBARD: the verb's refusals (unknown unit, not owner, no key, kinetic
 //       armament, wrong node, a friendly target, a zero target, a Launchpad - whose
 //       condition bites nothing), then an order on
@@ -46,7 +46,7 @@
 #include "world/space_assets.hpp"
 #include "world/space_battle.hpp"
 #include "world/space_bombard.hpp"
-#include "world/space_convoy.hpp"
+#include "world/rocket_flights.hpp"
 #include "world/space_tech_keys.hpp"
 #include "world/space_units.hpp"
 #include "world/stance.hpp"
@@ -289,27 +289,28 @@ void build(fixture& f)
     w.buildings.at(f.home_pad).boost = 100000.0f; // BL-1637: banked, so a launch check is not also a boost check
     w.buildings.at(f.moon_pad).boost = 100000.0f;
     set_space_unit_design(w, f.a, space_hull::hauler, hauler_d());
+    // BL-1923: a rocket on each pad and an order each way, so a trip flies whatever it earns.
+    w.buildings.at(f.home_pad).rockets = w.buildings.at(f.moon_pad).rockets = 2.0f;
+    set_rocket_order(w, f.a, f.home_pad, f.moon_pad, resource_type::iron_ore, 10.0f);
+    set_rocket_order(w, f.a, f.moon_pad, f.home_pad, resource_type::iron_ore, 10.0f);
     f.home_low  = {f.home, orbital_node_kind::low_orbit};
     f.home_high = {f.home, orbital_node_kind::high_orbit};
     f.moon_low  = {f.moon, orbital_node_kind::low_orbit};
     w.current_econ_tick = 1;
 }
 
-float ship(fixture& f, const recipe_registry& reg, float qty)
+/// Launch the rocket home -> moon; the units of cargo aboard.
+float ship(fixture& f, const recipe_registry& reg)
 {
-    logistics_nodes nodes;
-    const convoy_leg leg = price_trade_leg(f.w, reg, nodes, f.a, f.home_mkt, f.moon_mkt, ORE, qty);
     economy_report report;
-    float sent = 0.0f;
-    if (!commit_trade_shipment(f.w, reg, report, f.a, f.home_mkt, f.moon_mkt, ORE, qty, leg, nullptr, &sent))
-        return 0.0f;
-    return sent;
+    const rocket_trip_quote q = quote_rocket_trip(f.w, reg, f.a, f.home_pad, f.moon_pad);
+    return launch_rocket_trip(f.w, reg, report, q) != 0 && !q.load.goods.empty() ? q.load.goods[0].qty : 0.0f;
 }
 
 struct snap
 {
     std::uint64_t hash;
-    std::size_t   units, hauls, assets;
+    std::size_t   units, flights, assets;
     std::uint32_t cursor;
     float ta, hp, ho;
 };
@@ -317,13 +318,13 @@ struct snap
 snap take(const fixture& f)
 {
     const world& w = f.w;
-    return {w.state_hash(0), w.space_units.size(), w.space_hauls.size(), w.space_assets.size(), w.next_entity_id(),
+    return {w.state_hash(0), w.space_units.size(), w.rocket_flights.size(), w.space_assets.size(), w.next_entity_id(),
             w.nations.at(f.a).treasury, w.markets.at(f.home_mkt).inventory[PR], w.markets.at(f.home_mkt).inventory[ORE]};
 }
 
 bool same(const snap& x, const snap& y)
 {
-    return x.hash == y.hash && x.units == y.units && x.hauls == y.hauls && x.assets == y.assets
+    return x.hash == y.hash && x.units == y.units && x.flights == y.flights && x.assets == y.assets
         && x.cursor == y.cursor && x.ta == y.ta && x.hp == y.hp && x.ho == y.ho;
 }
 
@@ -373,14 +374,14 @@ int main()
     build(f);
     world& w = f.w;
 
-    // A's hand Hauler, raised and loaded before any hostility.
+    // A's Hauler, raised before any hostility.
     const space_unit_op raised = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
     const entity_id hand = raised.unit;
-    const space_unit_op loaded = load_space_cargo(w, p, f.a, hand, ORE, 5.0f);
     w.space_units.at(hand).propellant *= 0.5f; // a half tank, so a refuel would buy
-    const bool trade_open = quote_space_haul(w, p, f.a, f.home_mkt, f.moon_mkt).viable;
-    std::printf("setup: hauler raised %d, loaded %d, trade quoted %d\n", static_cast<int>(raised.result),
-                static_cast<int>(loaded.result), trade_open ? 1 : 0);
+    const auto trip = [&](entity_id from, entity_id to) { return quote_rocket_trip(w, reg, f.a, from, to).block; };
+    const bool trade_open = trip(f.home_pad, f.moon_pad) == rocket_trip_block::none
+                         && trip(f.moon_pad, f.home_pad) == rocket_trip_block::none;
+    std::printf("setup: hauler raised %d, rockets fly both ways %d\n", static_cast<int>(raised.result), trade_open ? 1 : 0);
 
     // ---- B1 blockade ---------------------------------------------------------
     std::printf("--- B1 blockade ---\n");
@@ -392,8 +393,6 @@ int main()
               "B1a", "home is blockaded for A (not B, not the moon); the home market is, the moon's is not");
         const snap s0 = take(f);
         const space_unit_op r1 = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
-        const space_unit_op r2 = load_space_cargo(w, p, f.a, hand, ORE, 1.0f);
-        const space_unit_op r3 = unload_space_cargo(w, p, f.a, hand);
         const space_unit_op r4 = refuel_space_unit(w, p, reg.stations(), f.a, hand);
         const space_launch_quote r5 = quote_space_launch(w, space_asset_params{}, f.a, space_asset_class::satellite,
                                                          f.home_low, space_satellite_role::comms);
@@ -401,25 +400,22 @@ int main()
                                                           f.home_low, space_satellite_role::comms);
         const snap s1 = take(f);
         constexpr auto B = space_unit_result::rejected_blockaded;
-        check(r1.result == B && r2.result == B && r3.result == B && r4.result == B
+        check(r1.result == B && r4.result == B
                   && r5.result == space_launch_result::rejected_blockaded
                   && r5l.result == space_launch_result::rejected_blockaded && same(s0, s1),
-              "B1b", fmt("raise %d, load %d, unload %d, refuel %d, launch %d/%d all refused blockaded; nothing written",
-                         static_cast<int>(r1.result), static_cast<int>(r2.result), static_cast<int>(r3.result),
-                         static_cast<int>(r4.result), static_cast<int>(r5.result), static_cast<int>(r5l.result)));
-        logistics_nodes nodes;
-        const convoy_leg out = price_trade_leg(w, reg, nodes, f.a, f.home_mkt, f.moon_mkt, ORE, 5.0f);
-        const convoy_leg in  = price_trade_leg(w, reg, nodes, f.a, f.moon_mkt, f.home_mkt, ORE, 5.0f);
-        check(trade_open && !quote_space_haul(w, p, f.a, f.home_mkt, f.moon_mkt).viable
-                  && !quote_space_haul(w, p, f.a, f.moon_mkt, f.home_mkt).viable && !out.viable && !in.viable,
-              "B1c", "a Hauler trade out of the blockaded body and one into it are not priced (both legs refused)");
+              "B1b", fmt("raise %d, refuel %d, launch %d/%d all refused blockaded; nothing written",
+                         static_cast<int>(r1.result), static_cast<int>(r4.result), static_cast<int>(r5.result), static_cast<int>(r5l.result)));
+        check(trade_open && trip(f.home_pad, f.moon_pad) == rocket_trip_block::blockaded
+                  && trip(f.moon_pad, f.home_pad) == rocket_trip_block::blockaded,
+              "B1c", "a rocket out of the blockaded body and one into it do not launch");
 
         // Contested: an armed A unit there lifts it.
         const entity_id guard = stage_frigate(w, f.a, f.home_low, kinetic_d());
         const bool lifted = !space_blockaded(w, f.a, f.home) && !space_market_blockaded(w, f.home_mkt);
-        const space_unit_op l2 = load_space_cargo(w, p, f.a, hand, ORE, 1.0f);
-        check(lifted && l2.result == space_unit_result::ok, "B1d",
-              fmt("an armed A frigate in the orbit contests it: not blockaded; the load goes through (%d)",
+        const bool flies = trip(f.home_pad, f.moon_pad) == rocket_trip_block::none;
+        const space_unit_op l2 = refuel_space_unit(w, p, reg.stations(), f.a, hand);
+        check(lifted && flies && l2.result == space_unit_result::ok, "B1d",
+              fmt("an armed A frigate in the orbit contests it: not blockaded; the rocket and the refuel go (%d)",
                   static_cast<int>(l2.result)));
         w.space_units.erase(guard);
     }
@@ -434,16 +430,16 @@ int main()
         const orbital_node mid = path.nodes[path.nodes.size() / 2];
         const entity_id raider = stage_frigate(x, g.b, mid, kinetic_d());
         const entity_id escort = stage_frigate(x, g.a, mid, kinetic_d());
-        const float sent = ship(g, reg, 10.0f);
+        const float sent = ship(g, reg);
         stage_war(x, g.b, g.a);
         declare_hostile(x, g.b, g.a);
         int battles = 0, stopped = 0, days_run = 0;
         for (; days_run < 40 && battles == 0; ++days_run)
         {
-            space_unit_day_report r;
-            run_space_unit_day(x, reg.space_units(), reg.stations(), &r); // the convoy day only
-            battles += r.convoy.battles;
-            stopped += r.convoy.stopped;
+            rocket_day_report r;
+            run_rocket_day(x, reg, &r); // the flight day only
+            battles += r.battles;
+            stopped += r.stopped;
         }
         const space_battle* bt = x.space_battles.empty() ? nullptr : &x.space_battles.begin()->second;
         const bool opened = battles == 1 && x.space_battles.size() == 1 && bt->state == space_battle_state::open
@@ -452,7 +448,7 @@ int main()
         space_battle_day_report br;
         run_space_battle_day(x, reg.space_units(), reg.stations(), reg.space_battles(), &br);
         check(sent > 0.0f && opened && stopped == 1 && br.opened == 0 && br.fought == 1 && bt->days == 1,
-              "B2", fmt("sent %.1f; on day %d the escorted Hauler met the raider: the convoy day opened the battle "
+              "B2", fmt("sent %.1f; on day %d the escorted rocket met the raider: the flight day opened the battle "
                         "(%d), it waits (stopped %d); the battle day fought it (opened %d, fought %d)",
                         sent, days_run, battles, stopped, br.opened, br.fought));
         (void)raider;
@@ -575,13 +571,11 @@ int main()
         const float hp = w.space_units.at(m2).hull_points;
         const space_strike_day_report r = day(w, reg);
         const space_unit_op raise = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
-        const space_unit_op load = load_space_cargo(w, p, f.a, hand, ORE, 1.0f);
         check(o2 == space_unit_result::ok && blockaded && sr == stance_result::applied && lifted && r.orders_dropped == 1
                   && r.strikes == 0 && r.battery_shots == 0 && w.space_bombard_orders.empty()
                   && w.buildings.at(plant).condition_permille == cond && w.space_units.at(m2).hull_points == hp
-                  && raise.result == space_unit_result::ok && load.result == space_unit_result::ok
-                  && quote_space_haul(w, p, f.a, f.home_mkt, f.moon_mkt).viable,
-              "B5", "peace lifts it all: no blockade, the raise, load and trade go through, the order is dropped, "
+                  && raise.result == space_unit_result::ok && trip(f.home_pad, f.moon_pad) == rocket_trip_block::none,
+              "B5", "peace lifts it all: no blockade, the raise and the rocket go through, the order is dropped, "
                     "nothing strikes and the battery holds its fire");
         declare_hostile(w, f.b, f.a);
         order_space_bombard(w, f.b, m2, space_bombard_target::building, plant);

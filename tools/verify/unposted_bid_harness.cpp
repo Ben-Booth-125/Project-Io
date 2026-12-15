@@ -13,8 +13,7 @@
 //   U2 network upkeep, nothing held anywhere: its stone/timber bill is wanted.
 //   U3 procurement fulfilment (run_economy_step): the contract's quantity.
 //   U4 a staffed pad's intake (run_pad_intake, BL-1637): its launch goods are posted
-//      as a want though the shelf is empty, demand after the clear; U4d the space
-//      lane spends the pad's boost and buys no fuel.
+//      as a want though the shelf is empty, demand after the clear.
 //   U5 building upkeep, bought off its market's shelf (run_building_upkeep; posted).
 //   U6 the cadence hold: a record up to the scorer's cadence_k old still counts (read
 //      from corp_ai_params, 1 since the monthly ruling, Ben 2026-11-14); one older does not.
@@ -181,7 +180,7 @@ int main()
     // BL-1637 (SPACE_ASSETS.md § Boost): a launch no longer buys its fuel - it spends
     // its pad's boost. The shelf draw is the PAD'S INTAKE, posted as a want even when
     // the shelf is empty, so the launch goods are never a dead market where a pad
-    // stands. U4 asserts the intake's want; U4d that the lane takes no fuel off the shelf.
+    // stands. U4 asserts the intake's want.
     std::printf("U4 a staffed pad's intake posts its launch goods as a want at its market\n");
     {
         fixture f = make_fixture();
@@ -203,42 +202,6 @@ int main()
         check(composite_bid(f.w.markets.at(f.market), prop, f.w.current_econ_tick, 4) > 0.0f,
               "U4 ... and propellant is no longer a dead market at M (it carries a bid)");
     }
-    std::printf("U4d the space lane's launch spends the pad's boost and buys no fuel\n");
-    {
-        fixture f = make_fixture();
-        const recipe_registry reg;
-        const entity_id b2 = f.w.create_entity();
-        body_component b2c{};
-        b2c.name = "Far"; b2c.type = body_type::planet; b2c.grid_width = 1; b2c.grid_height = 1;
-        f.w.bodies[b2] = b2c;
-        const entity_id t2 = f.w.create_entity();
-        tile_component t2c{};
-        t2c.body = b2;
-        f.w.tiles[t2] = t2c;
-        const entity_id m2 = f.w.create_entity();
-        market_component m2c{};
-        m2c.body = b2; m2c.centre_tile = t2;
-        f.w.markets[m2] = m2c;
-        const float launch = lane_launch_boost();
-        const entity_id lp = space_fixture::add_pad(f.w, f.corp, f.tile, 10.0f, 3.0f * launch);
-        market_component& shelf = f.w.markets.at(f.market);
-        shelf.inventory[ri(resource_type::iron_ore)] = 100.0f;
-        const std::array<float, resource_count> before = shelf.inventory;
-        convoy_leg leg;
-        leg.viable = true; leg.mode = convoy_mode::space; leg.cost = 0.0f; leg.travel_ticks = 2;
-        economy_report rep;
-        const bool sent = commit_trade_shipment(f.w, reg, rep, f.corp, f.market, m2,
-                                                ri(resource_type::iron_ore), 10.0f, leg);
-        bool fuel_untouched = true;
-        for (std::size_t r = 0; r < resource_count; ++r)
-            if (r != ri(resource_type::iron_ore))
-                fuel_untouched = fuel_untouched && f.w.markets.at(f.market).inventory[r] == before[r];
-        const auto wit = rep.wants.find(std::make_pair(f.corp, f.market));
-        check(sent && launch > 0.0f && std::fabs(f.w.buildings.at(lp).boost - 2.0f * launch) < 1.0e-3f && fuel_untouched
-                  && wit != rep.wants.end() && wit->second[ri(resource_type::propellant)] == 0.0f,
-              "U4d the shipment launched; the pad's boost paid the launch; no fuel left the shelf or was wanted");
-    }
-
     std::printf("U5 building upkeep is bought off the building's market shelf\n");
     {
         fixture f = make_fixture();
@@ -291,60 +254,6 @@ int main()
               "U6 a later tick's first record overwrites; same-tick records add");
     }
 
-    // U7 — THE SPACE LANE NEEDS A STAFFED PAD HOLDING A LAUNCH'S BOOST (TRADE.md
-    // § A trade, "Between bodies"; BL-1266, BL-1637). The trader once bought the
-    // launch's propellant off the source shelf; a launch now spends its pad's boost
-    // (SPACE_ASSETS.md § Boost). What stands is the gate: `price_trade_leg` is viable
-    // on a space lane only with a staffed Launchpad on the source body holding a
-    // launch's boost - with nothing on the fuel shelf at all.
-    std::printf("U7 the space lane needs a staffed pad holding a launch's boost\n");
-    {
-        const std::size_t prop = ri(resource_type::propellant);
-        const float launch = lane_launch_boost();
-        check(launch > 0.0f, "U7 not vacuous: a lane launch spends boost");
-
-        auto leg_for = [&](bool pad, float boost) {
-            fixture f = make_fixture();
-            space_fixture::hold_every_node(f.w, f.corp); // Rocketry: the lane's other gate
-            const entity_id b2 = f.w.create_entity();
-            body_component b2c{};
-            b2c.name = "Far"; b2c.type = body_type::planet; b2c.grid_width = 1; b2c.grid_height = 1;
-            b2c.orbital_radius_au = 1.0f;
-            f.w.bodies[b2] = b2c;
-            const entity_id t2 = f.w.create_entity();
-            tile_component t2c{};
-            t2c.body = b2;
-            f.w.tiles[t2] = t2c;
-            const entity_id far = f.w.create_entity();
-            market_component m2c{};
-            m2c.body = b2; m2c.centre_tile = t2;
-            for (std::size_t r = 0; r < resource_count; ++r) m2c.base_price[r] = 2.0f;
-            m2c.price = m2c.base_price;
-            f.w.markets[far] = m2c;
-            if (pad)
-            {
-                const entity_id lp = f.w.create_entity();
-                building_component lb{};
-                lb.tile = f.tile; lb.type = building_type::launchpad;
-                lb.workforce_assigned = 10.0f; lb.boost = boost;
-                f.w.buildings[lp] = lb;
-                f.w.nations.at(f.corp).state_assets.push_back(lp);
-            }
-            f.w.markets.at(f.market).inventory[prop]                         = 0.0f; // the shelf is not asked
-            f.w.markets.at(f.market).inventory[ri(resource_type::iron_ore)] = 100.0f;
-            const recipe_registry reg;
-            const logistics_nodes nodes = collect_logistics_nodes(f.w);
-            return price_trade_leg(f.w, reg, nodes, f.corp, f.market, far,
-                                   ri(resource_type::iron_ore), 10.0f);
-        };
-        const convoy_leg ok = leg_for(/*pad=*/true, 5.0f * launch);
-        check(ok.viable && ok.mode == convoy_mode::space,
-              "U7a a staffed pad holding the launch's boost, an empty fuel shelf: the space lane is viable");
-        check(!leg_for(/*pad=*/false, 5.0f * launch).viable,
-              "U7b no pad on the source body: no space lane");
-        check(!leg_for(/*pad=*/true, 0.5f * launch).viable,
-              "U7c a pad holding less than a launch's boost: no space lane");
-    }
     // U8 — NR-986 (Ben, 2026-10-09): at the handoff the seat's dial-idled plants
     // return to auto. Sibling of U-rows only by fixture; the subject is the
     // dial's hold, which the unposted bid's veto also reads.
