@@ -549,6 +549,12 @@ struct price_band_params
     /// `ceil_mult`.
     float import_mult = 0.0f;
 
+    /// BL-1921: does the HOME WORLD keep the import rule too (import_rule.hpp: a body
+    /// imports only what it makes)? Every other body always does. Ben has ruled that home
+    /// is covered (2026-12-15); false holds that half back ONLY until he answers how home
+    /// gets its stone and timber, which no home building makes.
+    bool imports_need_a_maker_at_home = false;
+
     /// BL-1172 — HOW MUCH OF THE SHELF IS SUPPLY, in ticks of demand
     /// (MARKETS.md § Price resolution, Ben 2026-10-03: "the shelf's share of
     /// supply is at most what the market's demand would take off it within k

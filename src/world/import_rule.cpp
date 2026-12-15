@@ -114,6 +114,12 @@ void walk_makers(const world& w, const recipe_registry& reg, std::size_t only, E
     }
 }
 
+/// Is this body held to the rule? Every body but home always is; home by the dial.
+bool needs_a_maker(const world& w, const recipe_registry& reg, entity_id body)
+{
+    return body != w.home_body || reg.price_band().imports_need_a_maker_at_home;
+}
+
 /// The world as it stands.
 bool body_makes_now(const world& w, const recipe_registry& reg, entity_id body, std::size_t r)
 {
@@ -146,13 +152,15 @@ bool body_makes(const world& w, const recipe_registry& reg, entity_id body, std:
 bool shelf_imports(const world& w, const recipe_registry& reg, const market_component& m,
                    std::size_t r)
 {
-    return shelf_may_import(m, r) && body_makes(w, reg, m.body, r);
+    return shelf_may_import(m, r)
+        && (!needs_a_maker(w, reg, m.body) || body_makes(w, reg, m.body, r));
 }
 
 bool shelf_imports_now(const world& w, const recipe_registry& reg, const market_component& m,
                        std::size_t r)
 {
-    return shelf_may_import(m, r) && body_makes_now(w, reg, m.body, r);
+    return shelf_may_import(m, r)
+        && (!needs_a_maker(w, reg, m.body) || body_makes_now(w, reg, m.body, r));
 }
 
 import_makers_scope::import_makers_scope(const world& w, const recipe_registry& reg)

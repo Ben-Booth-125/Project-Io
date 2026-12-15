@@ -55,7 +55,8 @@ import_makers find_import_makers(const world& w, const recipe_registry& reg);
 bool body_makes(const world& w, const recipe_registry& reg, entity_id body, std::size_t r);
 
 /// The whole rule: @p m holds none of @p r, the good may import at all
-/// (`shelf_may_import`), and @p m's body makes it.
+/// (`shelf_may_import`), and @p m's body makes it. The home world's half of that last
+/// clause is asked only while `price_band_params::imports_need_a_maker_at_home` is true.
 bool shelf_imports(const world& w, const recipe_registry& reg, const market_component& m,
                    std::size_t r);
 

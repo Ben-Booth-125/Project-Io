@@ -19,6 +19,9 @@
 //   O  AN OUTPOST'S DEMAND IS ITS OWN: an empty outpost market asks for nothing while home
 //      asks for plenty; with a plant on it, its demand is exactly what that plant's owner
 //      bid there; and it imports an input only once a maker stands on that body.
+//   D  THE HOME DIAL (`price_band.imports_need_a_maker_at_home`). Every row above runs with
+//      it TRUE, the ruled design. FALSE, as shipped: home imports with no maker standing,
+//      the draw, the site, the forecast and the scorer agreeing; an outpost is unmoved.
 //
 // The world is the app's campaign start, settled (harness_params.hpp), so the goods, the
 // makers and the recipes are the shipped ones. Build and run from the repo root:
@@ -165,6 +168,12 @@ int main(int argc, char** argv)
     auto start = std::make_unique<app_start_world>();
     build_app_start_world(lua, wp, *start);
     world&                 w   = start->w;
+    const recipe_registry  held = start->reg; // as shipped, home's half of the rule held back
+    {
+        price_band_params ruled            = start->reg.price_band();
+        ruled.imports_need_a_maker_at_home = true;
+        start->reg.set_price_band(ruled);
+    }
     const recipe_registry& reg = start->reg;
     run_app_validation_settle(w, reg);
     fund_everyone(w);
@@ -544,6 +553,58 @@ int main(int argc, char** argv)
                 check(imported_at(rep, om, c.input) > 0.0f, "O4 with a maker standing on the body, it imports");
             }
         }
+    }
+
+    // ---- D: the home dial ------------------------------------------------------
+    std::printf("\nD  the home dial at false\n");
+    {
+        const std::size_t r = c.input;
+        check(!held.price_band().imports_need_a_maker_at_home, "D0 it ships false");
+        {
+            world t = w;
+            stock(t, c.market, 1.0e6f);
+            market_component& m = t.markets.at(c.market);
+            m.inventory[r]      = 0.0f;
+            close_all(t, c.makers);
+            int wrong = 0;
+            for (std::size_t k = 0; k < resource_count; ++k)
+            {
+                market_component dry = m;
+                dry.inventory[k]     = 0.0f;
+                wrong += shelf_imports(t, held, dry, k) != shelf_may_import(dry, k) ? 1 : 0;
+                wrong += shelf_imports_now(t, held, dry, k) != shelf_may_import(dry, k) ? 1 : 0;
+            }
+            check(wrong == 0, "D1 at home every good answers for its shelf alone, made or not");
+            check(shelf_imports(t, held, m, r) && !shelf_imports(t, reg, m, r),
+                  "D2 the case, its last maker closed: imports at false, not at true");
+            input_reach        ir = make_input_reach(t, held);
+            const input_access a  = input_obtainable(t, held, ir, c.market, nullptr, r, 1.0f, null_entity, false);
+            site_quote_context cx = make_site_quote_context(t, held, nullptr);
+            const building_component& b = t.buildings.at(c.plant);
+            const site_quote q = quote_site(t, held, cx, b.tile, b.type, b.target_resource, b.recipe, 1.0f, c.plant, &b);
+            check(a.obtainable && !(q.starved && static_cast<std::size_t>(q.short_of) == r),
+                  "D3 the scorer and the forecast say so");
+            const economy_report   rep = run_economy_step(t, held, true);
+            const building_report* p   = row_of(rep, c.plant);
+            check(p != nullptr && p->active && imported_at(rep, c.market, r) > 0.0f, "D4 and the plant runs on it");
+        }
+        entity_id tile = null_entity;
+        for (const auto& [tid, tc] : w.tiles)
+            if (tc.body != home && market_for_tile(w, tid) == null_entity && (tile == null_entity || tid < tile))
+                tile = tid;
+        if (tile != null_entity)
+        {
+            world           t  = w;
+            const entity_id om = maybe_spawn_market(t, held, body_at(t, tile), tile);
+            t.buildings.at(c.plant).tile = tile;
+            stock(t, om, 1.0e6f);
+            t.markets.at(om).inventory[r] = 0.0f;
+            const economy_report rep = run_economy_step(t, held, true);
+            check(wanted_at(rep, om, r) > 0.0f && imported_at(rep, om, r) == 0.0f,
+                  "D5 the same plant on an outpost bids for it and imports none");
+        }
+        else
+            check(false, "D5 the system has another body");
     }
 
     std::printf("\nimport_rule_harness: %d checks, %d failure%s\n", g_checks, g_failures, g_failures == 1 ? "" : "s");
