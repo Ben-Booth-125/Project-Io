@@ -25,7 +25,7 @@ line plus a 44 px chart — about 72 px of column — so the view showed 3.5 goo
 
 ## 2. Sub-levels — views & default
 
-Two `nav_button` views, and **Convoys leaves entirely** for a ledger of its own
+Three `nav_button` views, and **Convoys leaves entirely** for a ledger of its own
 ([convoys.md](convoys.md)) — it was never a market question; a convoy is cargo in transit and
 belongs to `SUPPLY.md`.
 
@@ -33,6 +33,7 @@ belongs to `SUPPLY.md`.
 |---|---|---|
 | **Goods** *(default)* | What is each good worth here, and which way is it moving? | A table, one row per traded good the player knows (`RESOURCES.md` § Era goods: a good not yet unlocked is not listed): **shelf bar · item glyph · name · price · price vs base · supply · demand · 8-quarter graph**, the graph flattened INTO the row rather than stacked under it. The graph's axis is `price / base_price`, and **each row scales to its own range with the 1.0 line kept in view** (Ben, 2026-12-10): the window's min and max, widened to include 1.0 and padded by max(0.05, 10% of the span). A shared axis left most rows a flat line or clipped at the cell edge; comparing goods' magnitudes is the **v.Base** and **2 yr** columns' job. Direction is carried by the line's colour. **`body_average_price` does not fit and is dropped** — see below |
 | **Trades** | What am I moving in and out of this market, how much of my trade capacity do I steer, and what could I be moving? | **Five headed sections** in one scroller, the long ones bounded and scrolling inside themselves (`TRADE.md`): **Trade points** (made / manual / auto, the reserve field and **Set reserve**); **My trades** (the player's trades through this market, an `x` per row, the **Add a trade** form folded under it); **Automatic Trades**, the cargo auto trade has in transit to or from this market, gated on the player owning a building on the body; **Potential trades**, the trade pass's own ranking of routes leaving or landing on this market, exports and imports in one list with a direction column, highest profit first, listed whatever trade points the acting nation has, a `+` per row that fills the form and is disabled where it has none here; and **Recent exchanges**, over the exchange record. See § 2b |
+| **Rockets** | What would a rocket between my Launchpads carry and earn, and what do I want carried every month? | One row per ordered pair of the player's Launchpads on different bodies. See § 2c |
 
 **Above the tabs, below the selectors: the market's top section** (Ben, 2026-10-13, superseding
 the 2026-08-29 chip row). **It is as tall as its content, no taller** (Ben, 2026-11-19, superseding
@@ -204,8 +205,33 @@ so the outer scroller still has somewhere to go.
 **Ranking is permitted here**, and this is the one surface where that has been ruled on
 explicitly — `CONCEPT.md` § Player identity and Ben's qualification of it the same day.
 
+## 2c. Rockets — trade between the player's own Launchpads
+
+The rule is [`TRADE.md`](../../economy/TRADE.md) § Trade between bodies: rockets; this is its surface.
+It sits here because this ledger is where the player manages trade between markets. Unlike the other
+two tabs it reads the **whole nation**: a pair of pads is not a question about the market picked above,
+so the Body and Market selectors do not filter it.
+
+**One row for each way round between two bodies**, one pad standing for each body (the running one,
+else the oldest). Folded, a row is two lines: *from > to*, then **Flies, +N cr** or the one reason none
+flies. It opens in place, or on the canvas (`../DRILL_THROUGH.md`), onto:
+
+- **the trip** — round or one way, which the receiving pad's card sets, and the days each way;
+- **the load** — each good's units, weight and cost, then the weight against what one rocket lifts;
+- **the boost** it needs against the boost the pad holds, red when short;
+- **the profit**, its hover splitting cargo, return load, boost and rocket wear;
+- **when it launches, or why it does not**;
+- **the standing orders** for this pair: each good and its units a month, edited in its row and cleared
+  by its `x`, then a good, an amount and **Add**. The same good again replaces its order.
+
+A refused trip shows the figures its quote reached and no others. Every figure is the simulation's own
+quote (`quote_rocket_trip`), the one the month's launch executes: the tab works out nothing.
+
+**With Launchpads on fewer than two bodies** there is no pair, and the tab says what is needed: the
+technology, the first pad, or a base on another body.
+
 ## 3. Lens on open
-Arm **`market`** — the per-body price wash keyed to the selected resource — **fixed** across both views, and **disarm it when the ledger closes** (Ben, 2026-10-13; LENSES.md § The other direction). Goods and Trades are both single-market reads that the price wash reinforces, so there is nothing for the lens to follow. The Convoys view that would have wanted a convoy lens has left for its own ledger, which is where that pairing now lives (`trade_flow`, [convoys.md](convoys.md) § 3) — one of the quieter arguments for the split, since a tab strip cannot arm two lenses and the old third tab always got the wrong one.
+Arm **`market`** — the per-body price wash keyed to the selected resource — **fixed** across every view, and **disarm it when the ledger closes** (Ben, 2026-10-13; LENSES.md § The other direction). Goods and Trades are both single-market reads that the price wash reinforces, so there is nothing for the lens to follow. The Convoys view that would have wanted a convoy lens has left for its own ledger, which is where that pairing now lives (`trade_flow`, [convoys.md](convoys.md) § 3) — one of the quieter arguments for the split, since a tab strip cannot arm two lenses and the old third tab always got the wrong one.
 
 ## 4. Data sources
 Most of it is in `w.markets` (`market_component`: `supply[]`, `demand[]`, `price[]`, `base_price[]`, `body`, `centre_tile`) and `market_plot_history` for the 8-quarter series (Ben, 2026-08-29: *8 quarters, not six months* - a short window is too few points to read a direction from). `record_histories` samples once per econ tick and a tick is a month, so the window is 24 samples, 24 of the 192 retained. `price vs base` is `price[r] / base_price[r]`, already to hand. **`body_average_price` is the one new derivation** — mean `price[r]` across the markets on the selected body, which is a walk the surface can do itself.
@@ -217,7 +243,7 @@ The nation presence row reads `nation_colour(entity_id)` and the set of nations 
 `markets.csv` leads with `market_id, market_label, body_id, …`, so each market row is distinct and a Power BI join on body does not fan out. Read the fixture for its row and market counts rather than pasting a figure (see `_critic_notes.md` for why a pasted fixture figure is a liability). `stockpiles.csv` is near-empty by design — the economy drains pools to market each tick — so it is not a market-ledger input, just noted so it isn't mistaken for one.
 
 ## 5. Close / toggle semantics
-Nav-rail slot-5 icon toggles the ledger open/closed. Re-clicking the **currently-active sub-view tab** (Goods / Trades) **closes the ledger** — `nav_button` takes `&open`; it does not collapse to an overview. Switching *between* tabs just changes view. The Body / Market selectors are cross-cutting and **never** trigger the close (toggle-exempt); Remove and the add form are in-view presses. **Close market** (BL-1841 (markets found and close); `MARKETS.md` § Closing a market) sits under the top section on a market centred on the player's ground, and nowhere else: it dims with the refusal on its hover card (a major's capital market, the body's last market, a market a space haul names, ground only occupied). Closing destroys the shelf's stock and the market's trades, so the press expands in place (`DRILL_THROUGH.md`) into what is lost and Confirm / Cancel; while the confirm is open the press is a toggle and folds it. Opening the ledger closes whichever other ledger held the column (accordion, `close_all_panels`).
+Nav-rail slot-5 icon toggles the ledger open/closed. Re-clicking the **currently-active sub-view tab** (Goods / Trades / Rockets) **closes the ledger** — `nav_button` takes `&open`; it does not collapse to an overview. Switching *between* tabs just changes view. The Body / Market selectors are cross-cutting and **never** trigger the close (toggle-exempt); Remove and the add form are in-view presses. **Close market** (BL-1841 (markets found and close); `MARKETS.md` § Closing a market) sits under the top section on a market centred on the player's ground, and nowhere else: it dims with the refusal on its hover card (a major's capital market, the body's last market, a market a space haul names, ground only occupied). Closing destroys the shelf's stock and the market's trades, so the press expands in place (`DRILL_THROUGH.md`) into what is lost and Confirm / Cancel; while the confirm is open the press is a toggle and folds it. Opening the ledger closes whichever other ledger held the column (accordion, `close_all_panels`).
 
 ## Open questions for Ben
 - **Default market when none picked.** The ledger falls back to `home_body`'s **first market by ascending entity id**. On a multi-market body, is "first market" the right default landing, or should Prices open on the **highest-turnover** market (more informative first glance)?

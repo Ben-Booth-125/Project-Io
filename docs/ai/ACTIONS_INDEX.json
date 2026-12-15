@@ -134,6 +134,10 @@
    "The Circumplanetary canvas (primary view only): the low and high orbit rings around the anchor and each moon, the L1/L2/L4/L5 diamonds of every anchor-moon pair, and the slot-pip row beside each node (CIRCUMPLANETARY.md § Orbital nodes and what sits at them)."
   ],
   [
+   "canvas.hover_rocket",
+   "The Circumplanetary and Solar canvases (primary view only), under the Supply routes lens: the player's rocket marks."
+  ],
+  [
    "canvas.space_asset_select",
    "The Circumplanetary canvas (primary view only): a satellite mark (a small round plate in its owner nation's colour, a solar wing out of each side, its role's mark on the plate) or a station mark (a larger square core on a truss between two solar panels, in its owner's colour, larger for a larger grid), drawn on the orbit of the node it occupies - its ring, or a small halo round an L-point's diamond - and advancing along it with the sim date, as a moon does (a pure function of the date: paused, it holds still). The hover and press target is wherever the mark is drawn this frame. One in transit draws at its destination at half strength, with a dashed segment back to the node it left and a solid marker at its share of the way when that node is on the rung (CIRCUMPLANETARY.md § Orbital nodes and what sits at them)."
   ],
@@ -352,6 +356,14 @@
   [
    "ledger.market_view_tab",
    "Market Ledger, view tab strip at the top"
+  ],
+  [
+   "ledger.market_rocket_trip",
+   "The Market Ledger's 'Rockets' tab: one row for each ordered pair of the player's Launchpads on different bodies, whatever market is picked above."
+  ],
+  [
+   "ledger.selection_pad_rocket_trade",
+   "The Launchpad's card in the Selection element: select a Launchpad of your own (its tile, then its row). SELECTION.md § The Launchpad's card."
   ],
   [
    "ledger.market_goods_sort",
@@ -1140,6 +1152,22 @@
   [
    "gameplay.space_launch_lander",
    "The near-space command seam, in-process: apply_space_command (src/world/space_command.hpp); the verb is offworld_base.hpp's launch_lander, and its pure twin quote_lander prices it."
+  ],
+  [
+   "gameplay.set_pad_arrivals",
+   "The Launchpad's card in the Selection element: select a Launchpad of your own (its tile, then its row). SELECTION.md § The Launchpad's card."
+  ],
+  [
+   "gameplay.set_boost_method",
+   "The Launchpad's card in the Selection element: select a Launchpad of your own (its tile, then its row). SELECTION.md § The Launchpad's card."
+  ],
+  [
+   "gameplay.set_rocket_order",
+   "The Market Ledger's 'Rockets' tab (nav rail slot 5 -> 'Rockets', or 'Rocket trade' on a Launchpad's card), under 'Standing orders' of an opened pair of pads."
+  ],
+  [
+   "gameplay.clear_rocket_order",
+   "The Market Ledger's 'Rockets' tab, an order's row under 'Standing orders' of an opened pair of pads."
   ],
   [
    "canvas.space_fleet_select",

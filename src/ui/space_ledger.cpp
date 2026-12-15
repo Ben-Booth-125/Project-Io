@@ -213,6 +213,14 @@ const char* base_refusal(offworld_base_result r)
     return "refused.";
 }
 
+/// BL-1925: an answer to a press made on the Launchpad's card or the Rockets tab. Those
+/// surfaces say it; this ledger does not repeat it.
+bool is_pad_message(const std::string& s)
+{
+    return s.rfind("Standing order", 0) == 0 || s.rfind("Arriving rockets", 0) == 0
+        || s.rfind("Boost method", 0) == 0;
+}
+
 const char* verb_name(uint8_t v)
 {
     switch (static_cast<space_verb>(v))
@@ -1205,7 +1213,7 @@ void draw_station_budgets(const world& w, const recipe_registry& reg, entity_id 
         ImGui::TextDisabled("a truss launch, %s", fmt::credits(q.cost).c_str());
         draw_boost_need(boost, q); // BL-1788
     }
-    if (levers && !m.message.empty())
+    if (levers && !m.message.empty() && !is_pad_message(m.message))
         ImGui::TextWrapped("%s", m.message.c_str());
 }
 
@@ -2071,7 +2079,7 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
         m.view = 0;
 
     const entity_id nation = viewing_nation(w);
-    if (!m.message.empty())
+    if (!m.message.empty() && !is_pad_message(m.message))
         ImGui::TextWrapped("%s", m.message.c_str());
     ImGui::Separator();
     ImGui::Spacing();

@@ -495,6 +495,10 @@ it frees, laid out as **two columns**, each answering one question:
 height, the table scrolls within its own column, under its fixed column heads and the two Net
 rows; the production column, the province card and the action rail stand still.
 
+**A Rocket Works carries one row more: Rocket top-up**, what its nation pays to cover the works' loss
+(`../economy/TRADE.md` § The rocket is a good). It stands last, at nothing in a month that pays, its
+hover saying it stops at break-even; Net counts it, and Net's hover names it.
+
 There is no Route column (Ben, 2026-12-08): the route to the market centre rides on the Haul
 row's hover, below.
 
@@ -605,6 +609,23 @@ the header, owner name and the `private` row, in the first column alone.
    rival. **Open in ledger is ABSENT on a rival's card**, not merely disabled: the Buildings view
    is the player's estate, so a rival building has no row for the button to aim at. Its cell
    falls back to `glyph_reserved`, so the rail keeps its three cells and nothing reflows.
+
+### The Launchpad's card
+
+The player's own Launchpad is the building card with its left column given to the pad, and wider, since
+its money table is short. The status and the workforce share the first line; then:
+
+- **Rockets** held of what the pad stores, and the **Rocket trade** door, which opens the Market
+  ledger on its Rockets tab (`ledgers/market.md` § 2c) and closes it again;
+- **Boost** held of its cap, and the most it makes a day;
+- **Rockets landing here** — **Round trip only** or **One way trip** (`../economy/TRADE.md` § The
+  receiving pad's setting). The lit one holds; pressing a lit *One way trip* undoes it, back to the
+  resting setting. Each hover says what happens to the rocket and what boost its launch spends;
+- **the boost method**, a list: each method's goods for one boost and their price at this market, and
+  its most boost a day. One whose technology is not held is shut and names it
+  (`../economy/SPACE_ASSETS.md` § Boost).
+
+A rival's Launchpad shows none of it.
 
 ### The unit element's layout
 

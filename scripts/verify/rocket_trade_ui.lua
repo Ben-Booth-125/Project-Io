@@ -10,7 +10,7 @@
 
 local function has(s, needle) return string.find(s or "", needle, 1, true) ~= nil end
 local function press(p) verify.click(p.x, p.y); verify.frames(3) end
-local function park() verify.mouse(-1, -1); verify.frames(2) end
+local function park() verify.hover(2, 2, 2); verify.mouse(-1, -1); verify.frames(2) end
 
 local function rockets_tab()
     verify.show_panel("market", true)
@@ -221,6 +221,15 @@ for _, b in ipairs(verify.buildings()) do
         verify.center_tile(b.x, b.y + 1, 14)
         verify.select_building(b.x, b.y + 1)
         verify.frames(3)
+        local c = verify.tile_card()
+        if c.title ~= "Rocket Works" and c.back_x > 0 then
+            verify.click(c.back_x, c.back_y)
+            verify.frames(3)
+        end
+        for _, btn in ipairs(verify.tile_card().buttons) do
+            if btn.label == "Rocket Works" then press(btn) break end
+        end
+        park()
         break
     end
 end

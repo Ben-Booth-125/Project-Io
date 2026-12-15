@@ -165,6 +165,9 @@ attention, and **each alert clicks through** to the surface that answers it. It 
 - **Units low on supplies** (Ben, 2026-12-10) — the player's standing units whose food, or fuel
   where the unit carries it, is under 667 per mille: the break-even cover, so the stock is
   draining (`../military/MILITARY.md` § Carried supplies). Opens the Military ledger.
+- **Rocket lost**, **Lander lost** — one of the player's destroyed on its way. Opens the Convoys
+  ledger, whose **Lost** heading says where. It is an event, not a standing condition, so it leaves
+  once that ledger has shown it.
 
 It says only what is true now: an alert leaves when its cause does and cannot be dismissed, and the
 strip draws nothing with nothing to say. One press stands for each kind, its count in its words, so

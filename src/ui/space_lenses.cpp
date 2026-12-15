@@ -125,6 +125,8 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
             && circum_node_endpoint(nodes, to, *a, b);
     };
     std::set<std::pair<orbital_node, orbital_node>> lanes_drawn;
+    struct spot { ImVec2 at; int n; std::string tag; };
+    std::vector<spot> spots;
     for (const auto& [id, f] : w.rocket_flights)
     {
         if (f.nation != me)
@@ -163,6 +165,17 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
         dl->AddCircleFilled(at, 9.0f, k_supply_soft);
         dl->AddCircleFilled(at, 4.0f, k_supply);
         dl->AddCircle(at, 4.5f, IM_COL32(10, 12, 22, 255), 0, 1.0f);
+        // One tag to a spot: rockets that left together ride together, so they are counted.
+        spot* here = nullptr;
+        for (spot& s : spots)
+            if (std::fabs(s.at.x - at.x) < 4.0f && std::fabs(s.at.y - at.y) < 4.0f)
+                here = &s;
+        if (here == nullptr)
+        {
+            spots.push_back({ at, 0, {} });
+            here = &spots.back();
+        }
+        ++here->n;
         if (!f.cargo.empty())
         {
             const rocket_cargo* top = &f.cargo.front();
@@ -175,9 +188,15 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
             else
                 std::snprintf(buf, sizeof buf, "%s %.0f +%d", good_abbrev(top->resource), static_cast<double>(top->qty),
                               static_cast<int>(f.cargo.size()) - 1);
-            draw_tag(dl, { at.x + 12.0f, at.y - 13.0f }, buf, k_supply, k_text);
+            here->tag = buf;
         }
         ++marks;
+    }
+    for (const spot& s : spots)
+    {
+        const std::string tag = s.n > 1 ? std::to_string(s.n) + " rockets" : s.tag;
+        if (!tag.empty())
+            draw_tag(dl, { s.at.x + 12.0f, s.at.y - 13.0f }, tag.c_str(), k_supply, k_text);
     }
 
     // Solar: the player's standing lanes between bodies (`w.trade_routes`), each

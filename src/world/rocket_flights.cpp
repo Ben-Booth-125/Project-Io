@@ -372,9 +372,9 @@ const char* rocket_flight_wait_text(rocket_flight_wait r)
     case rocket_flight_wait::none:          return "";
     case rocket_flight_wait::battle:        return "Its escort is fighting";
     case rocket_flight_wait::blockade:      return "A blockade keeps it from landing";
-    case rocket_flight_wait::pad_gone:      return "Its Launchpad is gone or mothballed";
-    case rocket_flight_wait::pad_unstaffed: return "Its Launchpad is not running";
-    case rocket_flight_wait::pad_no_market: return "Its Launchpad stands in no market";
+    case rocket_flight_wait::pad_gone:      return "The Launchpad it is bound for is gone or mothballed";
+    case rocket_flight_wait::pad_unstaffed: return "The Launchpad it is bound for is not running";
+    case rocket_flight_wait::pad_no_market: return "The Launchpad it is bound for stands in no market";
     case rocket_flight_wait::no_path:       return "No way on from here";
     }
     return "";

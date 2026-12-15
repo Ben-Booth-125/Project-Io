@@ -1198,7 +1198,7 @@
     "docs/ui/MENU.md (slot 5)",
     "src/ui/market_ledger.cpp"
    ],
-   "summary": "Rail slot 5: the Goods table (one row per traded good with an inline 8-quarter graph) and the Trades tab, under Body and Market selectors and the market's top section (nation list + Sold here / Traded in / Traded out).",
+   "summary": "Rail slot 5: the Goods table (one row per traded good with an inline 8-quarter graph) the Trades tab and the Rockets tab, under Body and Market selectors and the market's top section (nation list + Sold here / Traded in / Traded out).",
    "interesting_question": "The mock CSV exporter emits one row per market_component with no market_id/region column, so a body with 5 markets (Kepler) produces a 5x-inflated join in the Power BI mock — does that gap only affect the design mockup, or could the same ambiguity affect any future per-market export?",
    "resolution": "Named narrowly as an export-only gap, not a live-code bug: market.md states 'the gap is export-only, for the Power BI mock... Fix: add a market_id (and human region label...) column to the exporter' — the live in-app ledger reads w.markets directly and is unaffected.",
    "checks": [
@@ -1732,12 +1732,13 @@
     "docs/ui/MENU.md (slot 6)",
     "src/ui/convoys_ledger.cpp"
    ],
-   "summary": "Rail slot 6: one flat view listing every convoy of the player's corp in flight, soonest arrival first — cargo and quantity, origin -> destination and mode, a progress bar carrying the ETA in qtr, and the haul cost already paid, with a Hold/Release press per row. No Body/Market selectors. Arms supply_routes on open.",
+   "summary": "Rail slot 6: one flat view listing every convoy of the player's corp in flight, soonest arrival first — cargo and quantity, origin -> destination and mode, a progress bar carrying the ETA in qtr, and the haul cost already paid, with a Hold/Release press per row. No Body/Market selectors. Arms supply_routes on open. The nation's rockets and Landers in flight and its rovers in transit head the list as space journey rows.",
    "interesting_question": "A row read 'Agricultural Produce x0' — a convoy in flight with a haul cost paid, a progress bar running and an apparently empty hold. Can dispatch legitimately commit an empty convoy, or had the ledger revealed a supply-layer bug?",
    "resolution": "Neither: it was a formatting defect in the row, established by measurement rather than argument (tools/verify/convoy_cargo_census.cpp). Both dispatch paths forbid an empty convoy by construction and the census found 1669 dispatches with zero empty holds — but cargo_qty is a float printed with \"x%.0f\", and 4.6% of real convoys carry less than half a unit (measured minimum 0.0097 against a median of 5.62), so every one of them rendered as x0. The quantity is now tiered against that measured distribution with an explicit <0.01 floor, and the no-empty-hold invariant is asserted by the census harness.",
    "checks": [
     "convoys_ledger",
-    "ledger_pass"
+    "ledger_pass",
+    "rocket_trade_ui"
    ]
   },
   {
@@ -2112,11 +2113,12 @@
     "docs/ui/LAYOUT.md § Alert strip",
     "src/ui/alerts.cpp"
    ],
-   "summary": "Top centre of the canvas area, just below the header: one press per thing that wants attention - research not set, idle buildings, wars, low runway, construction stalled, deposit exhausted, trades exceeding trade points. Each opens the surface that answers it; it wraps rather than clips, and draws nothing with nothing to say.",
+   "summary": "Top centre of the canvas area, just below the header: one press per thing that wants attention - research not set, idle buildings, wars, low runway, construction stalled, deposit exhausted, trades exceeding trade points, units low on supplies, a rocket or Lander lost. Each opens the surface that answers it; it wraps rather than clips, and draws nothing with nothing to say.",
    "interesting_question": "A nation with a dozen idle mines has one alert, not twelve. How many does a player need before the strip stops being read, and should the count be the alert?",
-   "resolution": "Aggregated: one press per KIND, the count in its words, the ledger the press opens carrying the rows. Seven kinds is the ceiling, so the strip's worst case is one wrap at the 1280 floor. Not dismissable, by default: it says only what is true now.",
+   "resolution": "Aggregated: one press per KIND, the count in its words, the ledger the press opens carrying the rows. It wraps at the 1280 floor rather than clipping. Not dismissable, by default: it says only what is true now.",
    "checks": [
-    "alert_strip"
+    "alert_strip",
+    "rocket_trade_ui"
    ]
   },
   {
@@ -2376,11 +2378,45 @@
     "docs/ui/ledgers/convoys.md",
     "src/ui/convoys_ledger.cpp"
    ],
-   "summary": "Above the convoy rows, each of the player's cargo cut or raided lately, in the Field channel's words, kept a few ticks.",
+   "summary": "Above the convoy rows, each of the player's cargo cut or raided lately, in the Field channel's words, kept a few ticks. A rocket or Lander destroyed on its way is listed with them.",
    "interesting_question": "",
    "resolution": "",
    "checks": [
     "sea_ui"
+   ]
+  },
+  {
+   "id": "UI-160",
+   "name": "Market: Rockets tab",
+   "kind": "sub-element",
+   "parent": "UI-080",
+   "source": [
+    "docs/ui/ledgers/market.md § Rockets",
+    "docs/economy/TRADE.md § Trade between bodies: rockets",
+    "src/ui/rocket_panel.cpp"
+   ],
+   "summary": "One row per ordered pair of the player's Launchpads on different bodies: from > to and whether a rocket flies or why not. Opened in place or on the canvas: mode and days, the load by good with its weight against the payload, boost needed against held, profit, and the pair's standing orders (add, edit, clear). With pads on fewer than two bodies it says what is needed.",
+   "interesting_question": "A trip that does not pay and a trip that cannot fly both stay on the pad. Does the player learn which?",
+   "resolution": "Yes: the row's second line is the quote's own block in words, one reason at a time, the first the launch would meet.",
+   "checks": [
+    "rocket_trade_ui"
+   ]
+  },
+  {
+   "id": "UI-161",
+   "name": "Launchpad card",
+   "kind": "sub-element",
+   "parent": null,
+   "source": [
+    "docs/ui/SELECTION.md § The Launchpad's card",
+    "docs/economy/SPACE_ASSETS.md § Boost",
+    "src/ui/rocket_panel.cpp"
+   ],
+   "summary": "The building card's left column on the player's own Launchpad: rockets held of storage, boost held of its cap with the daily rate, Round trip only / One way trip for rockets landing here, the boost method list (goods, cost and rate per method, a shut one naming its technology), and the Rocket trade door.",
+   "interesting_question": "The arrivals setting is read on the receiving pad but paid for by the leaving one. Which card should hold it?",
+   "resolution": "The receiving pad's: it is the pad the rocket stays at or leaves. The hover says where the boost is spent.",
+   "checks": [
+    "rocket_trade_ui"
    ]
   }
  ]
