@@ -28,7 +28,7 @@ local function tell(tag)
 end
 local function click(p)
     verify.click(p.x, p.y)
-    verify.mouse(960, 20) -- the header: no tooltip over the element or the map
+    verify.hover(960, 20, 3) -- the header: no tooltip over the element or the map
     verify.frames(3)
 end
 local function missing(tag, words)
@@ -195,11 +195,12 @@ if rival ~= nil then
     p = press("launch_lander")
     if p ~= nil and p.enabled then
         click(p)
-        local s = verify.base_card().sites[1]
+        local s = verify.base_card().sites[4]
         if s ~= nil then click(s) end
         tell("9 open")
         p = press("lander_launch")
-        if p ~= nil and p.enabled then click(p) end
+        verify.expect(p ~= nil and p.enabled, "a second Lander may launch while at war")
+        if p ~= nil then click(p) end
         verify.day_step(60)
         verify.frames(4)
     end
@@ -214,7 +215,7 @@ verify.select_body(staged.body)
 verify.frames(4)
 p = press("launch_lander")
 if p ~= nil and p.enabled then click(p) end
-verify.mouse(640, 20)
+verify.hover(640, 20, 3)
 verify.frames(3)
 verify.capture("lander_ui_13_narrow")
 print("lander_ui: done")
