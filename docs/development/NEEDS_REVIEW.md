@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*244 entries — 97 open, 147 resolved.*
+*247 entries — 100 open, 147 resolved.*
 
 ---
 
@@ -1115,6 +1115,48 @@ The 16 shipped digests (player_seed_sweep --digest-check) fail on all four diges
 - C) Hold the re-pin to sprint close, after the era-goods and qualification-ladder branches land (they move the world again)
 
 > **Recommendation:** A, folded into C: the two branches in flight will move the digests again, so one re-pin at sprint close covers everything; find the stone/timber cause before then.
+
+### NR-1431 — The home world under the import rule: nobody makes stone or timber
+*decision · raised 2026-12-15 · from BL-1921 (real off-world demand)*
+
+Ben ruled that every body, home included, imports only goods being made on it. In the home world traced, no quarry and no timber camp stands: both goods come only from imports. A quarry costs timber and a timber camp costs stone, so with imports gone neither can be built, ports and Marketplaces fall short of upkeep, and no trade ran in play ticks 1-50 on all four seeds read (0, 28, 46, 12). Processors running at handoff fell from 91.3% to 73.9%. The rule ships for every body but home, behind a dial, until this is answered.
+
+**Why it matters.** The ruled design is not fully in force until the home world can stand on its own makers.
+
+- A) Generation founds quarries and timber camps on the home world, so the rule can cover it
+- B) Leave home imports as they are and keep the rule for other bodies
+
+> **Recommendation:** A, once the trial's reading is in.
+
+*Files: `src/world/import_rule.cpp`, `docs/economy/MARKETS.md`*
+
+### NR-1432 — May rivals order food and water to their own off-world bases?
+*decision · raised 2026-12-15 · from BL-1927 (rivals use rockets)*
+
+The grant of 2026-12-15 keeps standing orders for the player. Trade rockets carry only what pays, and a small base's food is seldom worth a trip. In the staged seed 0 reading the one base a rival founded was gone within ten years; starvation is the likely cause and is not traced.
+
+**Why it matters.** Without a way to supply a base, rivals' bases are unlikely to last.
+
+- A) Grant it: a rival may set standing orders for life support to its own bases, nothing else
+- B) Leave it: rivals' bases live on what trade happens to bring
+
+> **Recommendation:** A.
+
+*Files: `src/world/nation_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
+
+### NR-1433 — Verify reads for the rocket and Lander surfaces
+*decision · raised 2026-12-15 · from BL-1925, BL-1926 (rocket trade UI, Launch Lander)*
+
+New verify-only calls, each reporting what a surface draws or staging a fixture. Reads: verify.rocket_pad, rocket_trade, rocket_marks; cargo / wait / lands on convoy_journeys; topup on tile_card; Launch Lander's presses and site rows on fleet_card and base_card. Staging: rocket_trade_fixture, rocket_far_staffed, stage_rocket_loss, and the rocket flag on seed_convoy. Scroll and fold names market_rockets, building_money, rocket_trip.
+
+**Why it matters.** Standing rules: a verify read outside the dated grants is raised, never assumed.
+
+- A) Grant the set
+- B) Name any to remove
+
+> **Recommendation:** A.
+
+*Files: `src/core/verify_api.cpp`, `.claude/rules/io-standing-rules.md`*
 
 ---
 
