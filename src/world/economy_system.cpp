@@ -6124,7 +6124,7 @@ military_day_result run_military_day(world& w, const recipe_registry& reg, int d
 }
 
 namespace {
-/// One space day: the units (transit, docks, convoys), the battles, then the debris
+/// One space day: the units (transit, docks), the rockets in flight, the battles, then the debris
 /// (BL-1595 / BL-1597 / BL-1598). Every step on empty stores does nothing.
 void run_space_day(world& w, const recipe_registry& reg)
 {
@@ -6193,7 +6193,8 @@ int advance_quarter_to(world& w, const recipe_registry& reg, int day_in_quarter,
             const int last = static_cast<int>(std::min<long long>(to, static_cast<long long>(d) - 1 + days_to_next_raise(w)));
             // The space units walk the days the skip below jumps, one at a time.
             // (Stations count: two hostile defended stations at one node fight.)
-            for (int k = d + 1; k <= last && (!w.space_units.empty() || !w.stations.empty()); ++k)
+            // BL-1923: so does a rocket in flight.
+            for (int k = d + 1; k <= last && (!w.space_units.empty() || !w.stations.empty() || !w.rocket_flights.empty()); ++k)
             {
                 run_space_day(w, reg);
             }

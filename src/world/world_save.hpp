@@ -1106,7 +1106,7 @@ inline constexpr uint32_t k_world_save_version_pre_seat_views = k_world_save_ver
 ///     (id, f32 rockets, u8 one way 0/1, u8 boost method);
 ///   - u32 `next_rocket_id`;
 ///   - a u32 count of `rocket_orders`, ascending id, each (u32 id, nation, from pad, to pad,
-///     u8 resource, f32 units a month);
+///     u8 resource, f32 units a month, f32 units flown of it this month);
 ///   - a u32 count of `rocket_flights`, ascending id, each (u32 id, nation, u8 kind, u8 phase,
 ///     u8 one way, from pad, to pad, from body, to body, node (id, u8), next (id, u8), i32 hop
 ///     days, i32 colonists, tile, u32 cargo count, then per good (u8 resource, f32 qty, source
@@ -1432,7 +1432,9 @@ inline constexpr uint32_t k_world_save_version_pre_prospecting = k_world_save_ve
 /// that market and named by no other record, target and home both low orbits.
 /// RETURNING: a Hauler with no cargo, convoy 0, a live destination market, target ==
 /// home, a low orbit. Refused whole otherwise. (Cargo with no record is inert mass, as
-/// a v86 stream's staged cargo reads.) v86 is a STRICT PREFIX of v87 and is read too
+/// a v86 stream's staged cargo reads.) BL-1923: from v121 the count is always 0, and every
+/// record read is DROPPED: an outbound record's convoy lands at its destination market at once,
+/// and the unit stays with nothing aboard. v86 is a STRICT PREFIX of v87 and is read too
 /// (`k_world_save_version_pre_space_convoys`), as a world with nothing aboard.
 /// MERGE NOTE: a parallel lane's bump renumbers this block (this paragraph, the three
 /// constants below, the accepted-version line in `read_world_snapshot`, and the one
@@ -1926,8 +1928,8 @@ std::size_t world_save_space_unit_section_bytes(const world& w);
 
 /// BL-1600: the byte size of the v86 survey-knowledge section (v87 appends the space convoys).
 std::size_t world_save_prospecting_section_bytes(const world& w);
-/// BL-1596: the byte length of the v87 space-convoy section `w` writes - 4 + 32 per
-/// record. The LAST section of a v87 stream.
+/// BL-1596: the byte length of the v87 space-convoy section `w` writes: its count alone,
+/// always 0 (BL-1923).
 std::size_t world_save_space_convoy_section_bytes(const world& w);
 /// BL-1601: the byte length of the v88 off-world base section `w` writes - 4 + 12 per
 /// base (16 from v95, BL-1642: the loss carry), 4 + 8 per colonist entry of a live unit.

@@ -11,13 +11,15 @@
 -- Kepler → Pallas: two well-separated solar bodies; a minimal market is created
 -- on Pallas by seed_convoy so the Solar route line spans the canvas visibly.
 verify.seed_convoy("home", "asteroid", "iron_ore", 50.0)
+-- BL-1923: between bodies a rocket carries cargo, and the Solar rung draws that.
+verify.seed_convoy("home", "asteroid", "iron_ore", 40.0, 0.5, true)
 
 -- Navigate to Solar (two rungs above Kepler surface).
 verify.goto_surface("home")
 verify.command("ascend")   -- Planetary → Circumplanetary
 verify.command("ascend")   -- Circumplanetary → Solar
 
--- Solar: route line between Kepler and Selene.
+-- Solar: the rocket's lane between the two bodies.
 verify.set_overlay("supply")
 verify.capture("supply_lens_solar_route")
 

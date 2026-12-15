@@ -2714,7 +2714,11 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     }
     // ===== END BL-1600 =====
     // ===== BEGIN BL-1596 (v87): THE CARGO ABOARD, the last section =====
-    if (world_stream_has_space_convoys(version))
+    // From v121 always empty (BL-1923: the Hauler's cargo store is retired). An older
+    // stream shape, written only for verification, still carries what a harness staged.
+    if (world_stream_has_space_convoys(version) && world_stream_has_rockets(version))
+        w_u32(out, 0);
+    else if (world_stream_has_space_convoys(version))
     {
         w_u32(out, static_cast<uint32_t>(w.space_hauls.size()));
         for (const auto& [uid, h] : w.space_hauls) // ascending
@@ -3205,6 +3209,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
             w_id(out, o.to_pad);
             w_u8(out, static_cast<uint8_t>(o.resource));
             w_f32(out, o.qty);
+            w_f32(out, o.sent);
         }
         w_u32(out, static_cast<uint32_t>(w.rocket_flights.size()));
         for (const auto& [id, f] : w.rocket_flights)
@@ -3613,7 +3618,7 @@ std::size_t world_save_rockets_section_bytes(const world& w)
     std::size_t n = 4 + 4 + 4 + 4;
     for (const auto& [bid, b] : w.buildings)
         n += rocket_pad_fields_set(b) ? 10 : 0;
-    n += 21 * w.rocket_orders.size();
+    n += 25 * w.rocket_orders.size();
     for (const auto& [id, f] : w.rocket_flights)
         n += 4 + 4 + 3 + 16 + 5 + 5 + 4 + 4 + 4 + 4 + 13 * f.cargo.size();
     return n;
@@ -3781,7 +3786,8 @@ void write_world_snapshot_pre_space_convoys(const world& w, std::ostream& out)
 
 std::size_t world_save_space_convoy_section_bytes(const world& w)
 {
-    return 4 + 32 * w.space_hauls.size();
+    (void)w;
+    return 4; // BL-1923: a count of nothing
 }
 
 void write_world_snapshot_pre_debris(const world& w, std::ostream& out)
@@ -7646,7 +7652,9 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // ===== END BL-1600 =====
     // ===== BEGIN BL-1596 (v87): the cargo aboard. Untrusted, refused whole on any
     // breach of world_save.hpp's v87 paragraph. A v86 (and older) stream ends before
-    // it: nothing aboard. =====
+    // it: nothing aboard.
+    // BL-1923: READ AND DROPPED. The Hauler's trade is retired, so a riding convoy lands
+    // at its destination now (the next tick sells it), and a hull keeps nothing aboard. =====
     if (world_stream_has_space_convoys(version))
     {
         const auto node_ok = [&s](const orbital_node& n) {
@@ -7700,7 +7708,14 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 else if (cargo != 0.0f || h.convoy != 0 || !(h.target == h.home))
                     return false;
             }
-            s.space_hauls.emplace_hint(s.space_hauls.end(), uid, h);
+            if (h.phase == space_haul_phase::outbound)
+                for (convoy_component& c : s.convoys)
+                    if (c.id == h.convoy)
+                    {
+                        c.arrived  = true;
+                        c.progress = 1.0f;
+                    }
+            uit->second.cargo = 0.0f;
         }
     }
     // ===== END BL-1596 =====
@@ -8658,6 +8673,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 || s.nations.count(o.nation) == 0 || !r_id(in, o.from_pad) || o.from_pad == null_entity
                 || !r_id(in, o.to_pad) || o.to_pad == null_entity || o.to_pad == o.from_pad
                 || !r_good(o.resource) || !r_qty(o.qty)
+                || !r_f32(in, o.sent) || !std::isfinite(o.sent) || o.sent < 0.0f || o.sent > k_rocket_qty_max
                 || ++per_nation[o.nation] > k_rocket_orders_per_nation)
                 return false;
             prev = o.id;
@@ -8748,6 +8764,19 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
         (void)fold_legacy_firms(s, firms);
     }
+
+    // BL-1923 (TRADE.md § Trade between bodies: rockets): A MANUAL TRADE BETWEEN BODIES is
+    // refused at the door now, so one an old stream holds is dropped here, after the fold has
+    // given it its nation, and its points go back from that nation's reserve to auto.
+    s.trades.erase(std::remove_if(s.trades.begin(), s.trades.end(),
+                                  [&s](const standing_trade& t) {
+                                      if (s.markets.at(t.from_market).body == s.markets.at(t.to_market).body)
+                                          return false;
+                                      if (const auto nit = s.nations.find(t.owner); nit != s.nations.end())
+                                          nit->second.trade_reserve = std::max(0.0f, nit->second.trade_reserve - t.points);
+                                      return true;
+                                  }),
+                   s.trades.end());
 
     // BL-1443 — ONE NATION PER TILE on an old stream. Pre-v63 rules let two nations'
     // units share a tile; v63 forbids it, and nothing downstream expects it. Resolved

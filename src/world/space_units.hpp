@@ -71,7 +71,7 @@ struct world;
 // or decommissioned, the station gone or not its owner's) DROPS it with its crew
 // returned to the pool, as a dropped land muster refunds its men; a pad raise whose
 // body is blockaded for its owner on the day it would join WAITS, built, until the
-// orbit opens. The instant verbs stay the primitive a trade Hauler is readied by.
+// orbit opens.
 //
 // REFUELLING (`refuel_space_unit`): docked at a station with a working Fuel depot,
 // from the station's depot stock (already paid for; free to draw, as much as it
@@ -90,7 +90,7 @@ struct world;
 // erased from the store, its crew with it. A paid quarter clears the count.
 //
 // BATTLES are space_battle.hpp's (BL-1597); a move ordered for an engaged unit
-// is recorded there as a withdrawal. Cargo and convoys are space_convoy.hpp's (BL-1596).
+// is recorded there as a withdrawal. Cargo between bodies flies by rocket (rocket_flights.hpp).
 //
 // DEBRIS is debris.hpp's (BL-1598): its day step reads `arrivals` below.
 // BLOCKADE AND BOMBARDMENT are space_bombard.hpp's (BL-1599): a launch at a pad and a refuel
@@ -182,7 +182,7 @@ struct space_unit
     int32_t          days_remaining = 0;  ///< In transit: >= 1. Otherwise 0.
     entity_id        station = null_entity; ///< Docked: the station. Otherwise null.
     float            propellant  = 0.0f;  ///< Good units aboard, in [0, tank].
-    float            cargo       = 0.0f;  ///< Mass units carried, in [0, cargo cap]; its good is the unit's `space_haul` (space_convoy.hpp).
+    float            cargo       = 0.0f;  ///< Mass units carried, in [0, cargo cap]; inert mass, but for a Lander's kit (space_convoy.hpp).
     float            hull_points = 0.0f;  ///< In (0, max].
     int32_t          crew        = 0;     ///< Astronauts aboard.
     float            upkeep      = 0.0f;  ///< Credits a tick (a month), fixed at raise.
@@ -440,14 +440,6 @@ float space_unit_firepower(const space_unit& u);
 float space_unit_armour(const space_unit& u);
 float space_unit_max_hull_points(const space_unit& u);
 
-/// What one convoy day did (BL-1596, space_convoy.hpp) — reported, never stored.
-struct space_convoy_day_report
-{
-    int   departed = 0, unloaded = 0, home = 0, lost = 0, stopped = 0, stranded = 0, waiting = 0;
-    float cargo_lost = 0.0f;
-    int   battles = 0; ///< BL-1599: battles an escorted Hauler's meeting opened.
-};
-
 /// What one day did — reported, never stored.
 struct space_unit_day_report
 {
@@ -456,7 +448,6 @@ struct space_unit_day_report
     /// BL-1598: each unit that arrived today and the node it left, ascending unit id
     /// (the debris day charges the nodes its path passed through).
     std::vector<std::pair<entity_id, orbital_node>> arrivals;
-    space_convoy_day_report convoy; ///< BL-1596: the convoys' share of the day.
     int   joined  = 0; ///< BL-1828: hulls whose construction ended and joined the store.
     int   dropped = 0; ///< BL-1828: hulls under construction dropped with their site.
 };
@@ -486,7 +477,7 @@ struct space_unit_quarter_report
 void run_space_unit_quarter(world& w, const space_unit_params& p, const station_params& stp,
                             int econ_tick, space_unit_quarter_report* out = nullptr);
 
-// ---- BL-1596: the lot arithmetic's public faces, for the convoy seam (space_convoy.cpp).
+// ---- The lot arithmetic's public faces.
 
 /// Price @p lot whole off @p market's shelf under `p.reservation_mult`'s ceiling.
 /// False when any good cannot be filled whole; otherwise @p credits is its value.

@@ -433,33 +433,6 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         }
     }
 
-    // Supply lens: draw a line between the two bodies for each inter-body convoy.
-    // w.convoys is populated by dispatch_convoys (supply_system.cpp) each tick.
-    // Primary view only — the minimap is too small.
-    if (apply_view && state.overlay == overlay_mode::supply)
-    {
-        constexpr ImU32 supply_col = IM_COL32(80, 200, 255, 160);
-        for (const auto& cv : w.convoys)
-        {
-            // Resolve the source and destination bodies via their markets.
-            entity_id src_body = null_entity;
-            entity_id dst_body = null_entity;
-            const auto src_mk = w.markets.find(cv.source_market);
-            const auto dst_mk = w.markets.find(cv.dest_market);
-            if (src_mk != w.markets.end()) src_body = src_mk->second.body;
-            if (dst_mk != w.markets.end()) dst_body = dst_mk->second.body;
-            if (src_body == null_entity || dst_body == null_entity || src_body == dst_body)
-                continue;
-            const auto sb = w.bodies.find(src_body);
-            const auto db = w.bodies.find(dst_body);
-            if (sb == w.bodies.end() || db == w.bodies.end())
-                continue;
-            const ImVec2 pos_a = screen_of(src_body);
-            const ImVec2 pos_b = screen_of(dst_body);
-            dl->AddLine(pos_a, pos_b, supply_col, 2.0f);
-        }
-    }
-
     // BL-1796 (space lenses rework): the active lens's answer on this rung, over
     // the bodies and lanes, under the fleets. Primary view only.
     if (apply_view)

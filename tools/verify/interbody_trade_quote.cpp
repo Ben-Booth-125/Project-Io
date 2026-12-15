@@ -8,15 +8,12 @@
 // seated nation is handed both tech trees, credits, astronauts, a staffed Launchpad and
 // Marketplace at its capital's market, and on the home moon and the first asteroid a province, a
 // base centre (4 thousand heads), a staffed Launchpad and a Marketplace, each with banked boost.
-// Home launch goods are stocked so a Hauler can be readied. It prints:
+// Every pad is staged with rockets. It prints:
 //   BODIES  every body's climb, the path from home's low orbit, and the space ores on its ground
-//   QUOTE   per hull kit and lane, both directions: the cap, the days, the ready cost of a fresh
-//           Hauler and of a reused one, the boost, the cost per unit on a FULL hold, and the cost
-//           per unit the ranking reads (`trade_haul_per_unit`, which asks for ONE unit)
+//   QUOTE   per pad pair, both directions: what the rocket quote says (`quote_rocket_trip`)
 //   MARKET  the base market's bids, prices and shelf after --months of play with no cargo sent
-//   RANK    the routes between bodies the ranking would take, on the straight lane and by Hauler
-//   RUN     a manual trade of platinum-group metals moon -> home on every point the base makes,
-//           played --run months: Haulers readied, units landed, credits spent and earned
+//   RUN     a standing order of platinum-group metals moon -> home, played --run months:
+//           rockets in flight and units landed
 // RUN STOCKS the metal on the moon shelf: the moon of seed 0 has no deposit of it. A staged pad also
 // bids for components and propellant, which helps hold their home price at its ceiling.
 // Asserts nothing about magnitudes.
@@ -35,7 +32,7 @@
 #include "world/orbital_graph.hpp"
 #include "world/orbital_system.hpp"
 #include "world/resource_names.hpp"
-#include "world/space_convoy.hpp"
+#include "world/rocket_flights.hpp"
 #include "world/space_units.hpp"
 #include "world/spawn_seat.hpp"
 #include "world/supply_system.hpp"
@@ -58,25 +55,6 @@ namespace {
 using rt = resource_type;
 constexpr std::size_t ix(rt r) { return static_cast<std::size_t>(r); }
 std::string nm(std::size_t r) { return resource_names::name_of(static_cast<rt>(r)); }
-
-uint8_t item(const char* id)
-{
-    const auto& cat = space_item_catalogue();
-    for (std::size_t i = 0; i < cat.size(); ++i)
-        if (std::strcmp(cat[i].id, id) == 0)
-            return static_cast<uint8_t>(i);
-    return k_no_space_item;
-}
-
-space_design hauler(const char* drive, const char* tanks)
-{
-    space_design d;
-    d.fill(k_no_space_item);
-    d[static_cast<std::size_t>(space_unit_slot::drive)] = item(drive);
-    d[static_cast<std::size_t>(space_unit_slot::tanks)] = item(tanks);
-    d[static_cast<std::size_t>(space_unit_slot::bay)]   = item("bay.cargo");
-    return d;
-}
 
 entity_id add_building(world& w, entity_id nation, entity_id tile, building_type t)
 {
@@ -152,65 +130,12 @@ site stage_base(world& w, const recipe_registry& reg, entity_id nation, entity_i
 
 void quote(world& w, const recipe_registry& reg, entity_id n, const site& a, const site& b, const char* label)
 {
-    const std::size_t pgm = ix(rt::platinum_group_metals);
-    const struct { const char* name; const char* drive; const char* tanks; } kits[] = {
-        {"chemical/standard", "drive.chemical", "tanks.standard"},
-        {"chemical/extended", "drive.chemical", "tanks.extended"},
-        {"nuclear/extended", "drive.nuclear_thermal", "tanks.extended"},
-    };
-    const auto nodes = collect_logistics_nodes(w);
-    w.space_unit_designs.erase(n);
-    const convoy_leg lane1 = price_trade_leg(w, reg, nodes, n, a.market, b.market, pgm, 1.0f);
-    std::printf("  QUOTE %-16s straight lane      : viable %d  %.3f cr/unit, %d month(s), %.0f boost a launch, any cargo\n",
-                label, lane1.viable, lane1.cost, lane1.travel_ticks, lane_launch_boost());
-    for (const auto& k : kits)
-    {
-        if (set_space_unit_design(w, n, space_hull::hauler, hauler(k.drive, k.tanks)) != space_unit_result::ok)
-        {
-            std::printf("  QUOTE %-16s %s: design refused\n", label, k.name);
-            continue;
-        }
-        const space_haul_quote q = quote_space_haul(w, reg.space_units(), n, a.market, b.market);
-        if (!q.viable)
-        {
-            std::printf("  QUOTE %-16s Hauler %-17s: NOT VIABLE (cap %.1f, ready %.0f cr)\n", label, k.name, q.cap, q.fixed_credits);
-            continue;
-        }
-        const float full = q.cost_for(q.cap) / q.cap;
-        // The same trip by a Hauler already in orbit with an empty tank: the refuel alone.
-        const space_design_stats st = evaluate_space_design(space_hull::hauler, hauler(k.drive, k.tanks));
-        const float refuel = st.tank * posted_price(w.markets.at(a.market), ix(rt::propellant));
-        const float reuse = (refuel + q.boost_price * q.cap * q.lift_per_unit) / q.cap;
-        trade_haul_memo memo;
-        const float ranked = trade_haul_per_unit(w, reg, nodes, memo, n, a.market, b.market, pgm);
-        std::printf("  QUOTE %-16s Hauler %-17s: cap %.1f, %.0f days, ready %.0f cr + %.0f boost, lift %.2f boost/unit; "
-                    "full hold %.1f cr/unit fresh, %.1f reused; RANKED AT %.0f cr/unit\n",
-                    label, k.name, q.cap, q.days, q.fixed_credits, q.fixed_boost, q.lift_per_unit, full, reuse, ranked);
-    }
-}
-
-void rank_bodies(world& w, const recipe_registry& reg, entity_id n, const char* label)
-{
-    trade_haul_memo memo;
-    const auto nodes = collect_logistics_nodes(w);
-    std::vector<trade_route_offer> offers;
-    rank_trade_routes(w, reg, nodes, memo, n, corp_trade_markets(w, n), offers);
-    int inter = 0, shown = 0;
-    for (const auto& o : offers)
-        if (w.markets.at(o.a).body != w.markets.at(o.b).body)
-            ++inter;
-    std::printf("  RANK %-14s: %zu routes pay, %d between bodies\n", label, offers.size(), inter);
-    for (std::size_t i = 0; i < offers.size() && shown < 12; ++i)
-    {
-        const auto& o = offers[i];
-        if (w.markets.at(o.a).body == w.markets.at(o.b).body)
-            continue;
-        ++shown;
-        std::printf("      #%-4zu %-22s %s -> %s  buy %.2f, sells %.2f, margin %.2f, room %.1f\n", i + 1, nm(o.r).c_str(),
-                    w.bodies.at(w.markets.at(o.a).body).name.c_str(), w.bodies.at(w.markets.at(o.b).body).name.c_str(),
-                    posted_price(w.markets.at(o.a), o.r), o.margin_per_unit + o.landed, o.margin_per_unit,
-                    trade_room(w, reg, o.b, o.r, o.landed));
-    }
+    const rocket_trip_quote q = quote_rocket_trip(w, reg, n, a.pad, b.pad);
+    std::printf("  QUOTE %-16s: dv %.1f + %.1f of %.1f, load %.1f of %.1f weight in %zu goods earning %.0f, return %.0f; "
+                "boost %.1f at %.1f, wear %.0f; trip %.0f; %s\n",
+                label, q.dv_out, q.dv_back, q.range, q.load.weight, q.payload, q.load.goods.size(), q.load.profit(),
+                q.return_profit, q.boost(), q.boost_price, q.wear * q.rocket_price, q.trip_profit(),
+                q.flies() ? "flies" : rocket_trip_block_text(q.block));
 }
 
 void print_market(const world& w, const char* label, entity_id mid, entity_id home)
@@ -320,7 +245,7 @@ int main(int argc, char** argv)
     if (r.market != null_entity) print_market(w, "asteroid base, nothing shipped", r.market, home.market);
 
     for (const site* s : std::array<const site*, 3>{&home, &m, &r})
-        if (s->pad != null_entity) { w.buildings.at(s->pad).boost = 1500.0f; w.buildings.at(s->pad).workforce_assigned = 0.5f; }
+        if (s->pad != null_entity) { w.buildings.at(s->pad).boost = 1500.0f; w.buildings.at(s->pad).rockets = 4.0f; w.buildings.at(s->pad).workforce_assigned = 0.5f; }
     stock_launch_goods(home.market);
     std::printf("  HOME launch prices: components %.2f alloys %.2f machinery %.2f steel %.2f propellant %.2f; PGM %.2f (base %.2f, bid %.2f)\n",
                 posted_price(w.markets.at(home.market), ix(rt::spacecraft_components)), posted_price(w.markets.at(home.market), ix(rt::alloys)),
@@ -342,39 +267,25 @@ int main(int argc, char** argv)
         quote(w, reg, n, home, *s, out.c_str());
         quote(w, reg, n, *s, home, back.c_str());
     }
-    w.space_unit_designs.erase(n);
-    rank_bodies(w, reg, n, "straight lane");
-    (void)set_space_unit_design(w, n, space_hull::hauler, hauler("drive.nuclear_thermal", "tanks.extended"));
-    rank_bodies(w, reg, n, "Hauler");
-
-    // The manual trade, every point the moon base makes.
+    // The standing order.
     if (m.market != null_entity && run > 0)
     {
-        nc.trade_reserve = 1000.0f;
-        standing_trade t;
-        t.id = w.allocate_trade_id();
-        t.owner = n; t.resource = rt::platinum_group_metals;
-        t.from_market = m.market; t.to_market = home.market; t.points = 100.0f;
-        w.trades.push_back(t);
         const std::size_t pgm = ix(rt::platinum_group_metals);
-        std::map<uint32_t, float> cost;
-        double sent = 0.0; std::size_t seen_ships = 0;
+        (void)set_rocket_order(w, n, m.pad, home.pad, rt::platinum_group_metals, 40.0f);
+        double landed = 0.0;
+        std::size_t most = 0;
         step_months(months + 1, run, [&] {
             for (const convoy_component& c : w.convoys)
-                if (c.corp == n && c.mode == convoy_mode::space && cost.emplace(c.id, c.cost_paid).second)
-                    sent += c.cargo_qty;
-            std::size_t ships = 0;
-            for (const auto& [id, u] : w.space_units) ships += u.owner == n && u.hull == space_hull::hauler;
-            seen_ships = std::max(seen_ships, ships);
-            stock_launch_goods(m.market);
+                if (c.corp == n && c.mode == convoy_mode::space && c.arrived && c.cargo_resource == rt::platinum_group_metals)
+                    landed += c.cargo_qty;
+            most = std::max(most, w.rocket_flights.size());
             w.markets.at(m.market).inventory[pgm] = 500.0f;
             w.buildings.at(m.pad).boost = 1500.0f;
+            w.buildings.at(m.pad).rockets = 4.0f;
         });
-        double spent = 0.0;
-        for (const auto& [id, c] : cost) spent += c;
-        std::printf("  RUN moon->home platinum-group metals, %d months, every point the base makes: %zu shipments, %.1f units, "
-                    "most Haulers at once %zu, space side %.0f cr (%.1f a unit); home price at the end %.2f\n",
-                    run, cost.size(), sent, seen_ships, spent, sent > 0.0 ? spent / sent : 0.0, w.markets.at(home.market).price[pgm]);
+        std::printf("  RUN moon->home platinum-group metals, %d months, an order of 40 a month: %.1f landed, most rockets in "
+                    "flight at once %zu; home price at the end %.2f\n",
+                    run, landed, most, w.markets.at(home.market).price[pgm]);
     }
     std::printf("interbody_trade_quote: done\n");
     return 0;

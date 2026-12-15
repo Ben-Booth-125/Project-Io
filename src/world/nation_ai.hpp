@@ -553,7 +553,7 @@ int run_nation_space_ai(world& w, const recipe_registry& reg,
 // as the player does", Ben 2026-11-10; SPACE_FLEETS.md; NATIONS.md § Off-world
 // bases; DISCOVERY.md § Mapping, then prospecting). The near-space pick's sibling
 // faculty: at most ONE far-space verb per nation per quarter, the same verbs the
-// player holds (space_units.hpp, space_convoy.hpp, space_bombard.hpp, the
+// player holds (space_units.hpp, space_bombard.hpp, the
 // found_base / embark_colonists seam), chosen on the world as it stands. In
 // order, the first that is wanted and legal:
 //
@@ -583,21 +583,19 @@ int run_nation_space_ai(world& w, const recipe_registry& reg,
 //                   kit: `found_base` on the prospected, unclaimed land tile
 //                   with the most deposit (ties lowest id).
 //      b. EMBARK    a passenger Lander at home with empty berths.
-//      c. LOAD      a cargo Lander idle at home low orbit with no kit: the kit.
-//      d. MOVE      a Lander idle at home low orbit carrying colonists or the
+//      c. MOVE      a Lander idle at home low orbit carrying colonists or the
 //                   kit (or any Lander, without the base key: to prospect) to
 //                   the target's surface; a full tank first when the move
 //                   cannot be paid (`refuel_space_unit`, a fifth action).
-//      e. RAISE     a Lander when it has none, or (base key held, under
+//      d. RAISE     a Lander when it has none, or (base key held, under
 //                   `far_space_bases_max`) none of the bay the live design has.
 //
-// CONVOYS are the trade scorer's: a nation holding a live Hauler design ships
-// its inter-body trade as a Hauler (space_convoy.hpp), raising one at the pad
-// when none is idle, on the margin the trade scorer already prices. So the
-// Hauler's design is this pick's whole share of a convoy.
+// CARGO BETWEEN BODIES flies by rocket, launched by the trade pass for every nation
+// (rocket_flights.hpp, BL-1923), so it is no part of this pick. No verb here loads a
+// base's kit: a Lander mission flown as a rocket carries it (BL-1924).
 //
 // Every spend passes the near pick's reserve rule (`space_reserve_*`) on a quote
-// of its own (the raise lot, the load lot, the refuel). The fair-price ceiling
+// of its own (the raise lot, the refuel). The fair-price ceiling
 // is the registry's, as the launch seam copies it.
 //
 // NEVER the player's nation — not under spectate either. Not in the settle.
@@ -613,7 +611,6 @@ enum class far_space_action : uint8_t
     raise_warship,
     found_base,
     embark,
-    load_kit,
     lander_move,
     refuel,
     raise_lander,

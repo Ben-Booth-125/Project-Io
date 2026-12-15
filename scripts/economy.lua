@@ -1654,7 +1654,7 @@ economy = {
         rp_per_economy_unit         = 0.0,   -- retired (Ben, 2026-11-13; was 0.03 RP a tick per credit of filed income)
         -- BL-1612 (ERAS.md § Era 1 -> Era 2 gate, condition 3): the propellant a
         -- market on the home body must hold on its shelf before the Early Space
-        -- tree opens to a nation. 1.0 = one launch's draw (launch_draw_per_convoy).
+        -- tree opens to a nation.
         space_gate_min_propellant   = 1.0,
         -- BL-1606 (ERAS.md § Firsts): the one-time research grant, in RP, the
         -- first nation to do each space deed earns (first satellite, crew in

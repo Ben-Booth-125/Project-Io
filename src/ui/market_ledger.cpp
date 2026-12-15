@@ -1247,7 +1247,7 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
     // rate of the data.
     //
     // The estate is part of the key because a BUILD OR A DEMOLITION can open or
-    // shut a lane outright (a Launchpad gates a space leg; a Port a sea one), and
+    // shut a lane outright (a Port gates a sea one), and
     // both are presses — they land between econ ticks, so a key of tick alone would
     // leave the derivation stale for the rest of the quarter.
     const std::vector<entity_id>* owned = assets_of(w, viewing_seat(w)); // BL-1406
@@ -1643,7 +1643,7 @@ void draw_close_market_row(const world& w, ui_state& s, entity_id mid)
         else if (!other)
             why = "The last market on this body: its ground would have nowhere to clear.";
         else
-            why = "A space haul names this market: it stays open until the haul is gone.";
+            why = "Cargo from another body waits here: it stays open until that is sold.";
     }
     else if (r != corp_command_result::applied)
         why = "This market is gone.";

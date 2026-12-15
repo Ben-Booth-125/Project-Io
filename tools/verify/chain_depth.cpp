@@ -177,9 +177,9 @@ constexpr resource_type FAR   = resource_type::alloys;
 // is not — a launch's burn is a C++ constant, and no amount of reading Lua will
 // find it. Rather than re-type it here (a second copy, i.e. the defect) or drop
 // propellant into the red list (a false alarm against a draw that demonstrably
-// runs), BL-648 made the pass EXPORT what it draws: supply_system.hpp's
-// `launch_draw_per_convoy()` is now the single definition that both the gate and
-// the debit read. The residual risk is narrow and worth naming — deleting the
+// runs), BL-648 made the pass EXPORT what it draws: economy_system.hpp's
+// `pad_intake_basket()` is the single definition that both the intake and this
+// registry read. The residual risk is narrow and worth naming — deleting the
 // draw while leaving the vector standing would leave this registry asserting a
 // pass that no longer fires. That is a far smaller surface than a prose string,
 // and R4 below pins the property that matters: the probes read live state.

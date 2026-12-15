@@ -42,7 +42,7 @@ by the cycle without a literal being kept in step by hand.
 | `population` | Per-tile red→green **value mark** (workforce efficiency) + gradient key |
 | `continent` | Planetary plate tint + boundary lift + plate-count key |
 | `scarcity` | Planetary per-market shortfall blocks + key |
-| `supply` — **Supply routes** on the space strips | Solar and Circumplanetary space-convoy lanes and ringed Haulers · Solar per-convoy lines with progress dots and the player's standing lanes weighted by convoys · Circumplanetary convoy-count badge · Planetary per-tile convoy glyph |
+| `supply` — **Supply routes** on the space strips | Solar and Circumplanetary rocket lanes and the rockets in flight on them · Solar the player's standing lanes weighted by convoys · Circumplanetary convoy-count badge · Planetary per-tile convoy glyph |
 | `throughput` — the **Logistics** lens | Planetary: every link of the player nation's chain — roads, rail legs, sea legs — coloured red → yellow → green by supplied over requested where traffic crosses it, steel where it is connected but idle, umber where a road is not tied to the capital + a ring on every source + numbers on every link (supplied over requested; one figure on an idle link) + key. No ground tint; the highlight is stroked along the painted roads' own path. |
 | `culture` | Planetary province fill in the primary culture's lineage hue; a checker of the second culture where it is close + culture key |
 | `trade_flow` | Planetary paths of the player's shipments along the routes they ride (roads, sea lanes, rail), with direction chevrons and a head at the destination + a marker on each short market coloured by why the player's surplus did not go there + class key |
@@ -103,7 +103,7 @@ the rest do not, and a copy drifts from the original silently.
 
 | Lens | Solar | Circumplanetary | Planetary |
 |---|---|---|---|
-| **Supply** (Supply routes) | space-convoy lanes + ringed Haulers; per-convoy route lines with progress dots; standing lanes weighted by convoys | space-convoy lanes + ringed Haulers; per-body convoy-count badge | per-tile convoy glyph |
+| **Supply** (Supply routes) | rocket lanes + rockets in flight; standing lanes weighted by convoys | rocket lanes + rockets in flight; per-body convoy-count badge | per-tile convoy glyph |
 | **Resource** | — | — | contiguous-deposit flat fill + key |
 | **Market** | — | — | catchment tint + city-name key |
 | **Population** | — | — | per-tile workforce-efficiency **heatmap** |
@@ -343,11 +343,10 @@ band's political read.
 **Rung applicability.** Supply is the one lens with a meaningful representation on
 *every* rung, because logistics span the zoom ladder. `supply_system.cpp`
 dispatches convoys into `w.convoys` each tick, and the lens draws them:
-- **Solar** — a line per player convoy in transit with a dot at its share of the way, the
-  player's space convoys, and the player's standing lanes weighted by convoys (§ The space rungs'
-  answers).
-- **Circumplanetary** — a convoy-count badge beside each body's label, and the player's space
-  convoys' lanes and ringed Haulers (§ The space rungs' answers).
+- **Solar** — the player's rockets in flight, and the player's standing lanes weighted by
+  convoys (§ The space rungs' answers).
+- **Circumplanetary** — a convoy-count badge beside each body's label, and the player's
+  rockets in flight (§ The space rungs' answers).
 - **Planetary** — a convoy glyph on the active body's tiles while a player convoy
   touches it (`supply_active` in `body_surface_canvas.cpp`).
 
@@ -516,7 +515,7 @@ the space rungs carry no good picker.
 
 | Lens | Circumplanetary | Solar |
 |---|---|---|
-| **Supply routes** | Every player **space convoy** (a Hauler carrying a trade, `../military/SPACE_FLEETS.md` § Space convoys): the **lane** it flies between its home low orbit and its destination's, with a chevron toward where it is going (fainter while it flies home empty), and its fleet mark **ringed** with a cargo tag; the per-body convoy-count badge. Caption: the count of space convoys. | The same lanes between bodies and ringed marks; every convoy between bodies as a line with a **dot** at its share of the way; and every standing lane of the player's (`w.trade_routes`) as the trade corridor plus a line **weighted by convoys** (log-scaled, capped), fresh lanes blue, cold ones grey, its convoy count tagged at the midpoint. Caption: space convoys, convoys between bodies and standing lanes, counted. |
+| **Supply routes** | Every player **rocket in flight** (`../military/SPACE_FLEETS.md` § Space convoys): the **lane** it flies between the two low orbits, with a chevron toward where it is going (fainter on the way home), and a mark at its share of the hop it is on with a cargo tag; the per-body convoy-count badge. Caption: the count of rockets in flight. | The same lanes between bodies and marks; and every standing lane of the player's (`w.trade_routes`) as the trade corridor plus a line **weighted by convoys** (log-scaled, capped), fresh lanes blue, cold ones grey, its convoy count tagged at the midpoint. Caption: rockets in flight and standing lanes, counted. |
 | **Survey** | Every body with ground **washed** by the player's survey of it (§ Survey lens): a disc round the body, grey where unmapped, its **mapped** share of regions filled teal from 12 o'clock, its **prospected** share of provinces gold over that; a tag reading "N% mapped, p/P prospected". The home world reads "home world, known", whole. Caption: how many bodies off the home world are mapped in part, and how many prospected. | The same, on every body with ground. |
 
 Every read is the player's own view: their convoys, their lanes, and their nation's survey
@@ -524,8 +523,7 @@ knowledge.
 
 **Space traffic draws only under Supply routes** (Ben, 2026-12-03: *"Supply routes could be good,
 to save from keeping convoys always-on"*). On the plain canvas and under Survey the space rungs draw
-no convoy line, lane, corridor or badge. A Hauler stays a fleet mark, since a fleet is a unit the
-player commands (`../military/SPACE_FLEETS.md`), not a convoy view.
+no rocket, lane, corridor or badge.
 
 **Every lens has a glyph on the strip (Ben, 2026-10-07).** Each built lens sits in at least one
 rung row, and each carries its **own** glyph: no lens borrows another lens's mark, and no lens is

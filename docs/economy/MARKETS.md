@@ -244,8 +244,8 @@ market is never closed.
 occupier's for this: an occupier neither founds a market on occupied ground nor closes one centred
 there. Both verbs read the rightful owner.
 
-**Two markets are never closed (Ben, 2026-12-07).** A market a space haul names, loading or
-held, stays open until the haul is gone: the Hauler's record must name a market. And a body's last
+**Two markets are never closed (Ben, 2026-12-07).** A market where cargo from another
+body waits stays open until the clear has sold it (`TRADE.md` § In flight). And a body's last
 market stays open, since its tiles would have nowhere to clear.
 
 ## Spontaneous market emergence
