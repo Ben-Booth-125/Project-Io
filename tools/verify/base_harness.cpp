@@ -1,26 +1,35 @@
 // ---------------------------------------------------------------------------
-// base_harness — BL-1601 (off-world bases)
+// base_harness — BL-1601 (off-world bases), BL-1924 (the Lander mission)
 // ---------------------------------------------------------------------------
 // docs/politics/NATIONS.md § Off-world bases; docs/generation/PROVINCES.md;
 // docs/economy/POPULATION.md; docs/ui/DISCOVERY.md § Mapping, then prospecting.
 // A hand-built fixture on the prospecting_harness / space_units_harness pattern:
-// a star, a home planet (16x8, all Alpha's, a centre, a market and a staffed
-// Launchpad, partitioned as generation partitions it), its airless moon (16x8,
-// habitability 0, NO provinces: its tiles are made after the partition), and two
-// nations; Alpha holds the far-space keys, Beta none. Units are STAGED by writing
-// them directly; the colonists board and the base is founded through the space
-// command seam (src/world/space_command.hpp). Rows:
+// a star, a home planet (16x8, all Alpha's, two centres, a market and a staffed
+// Launchpad holding rockets and boost, partitioned as generation partitions it), its
+// airless moon (16x8, habitability 0, NO provinces: its tiles are made after the
+// partition), and two nations; Alpha holds the far-space keys, Beta none. A base is
+// founded by launching a Lander through the space command seam and handing its flight
+// to `land_rocket_lander`, as the flight day does when it comes down. Rows:
 //
-//   E1  embarking is refused off the home body, without a pad, over the berths, by
-//       another nation and on a cargo Lander; each refusal writes nothing.
-//   E2  embarking draws the heads off the home centre and puts them aboard.
-//   F1  founding is refused: on an unprospected province (BL-1798), without the key, on unmapped ground, without
-//       colonists, without the kit, on water, on the home body, on a tile another
-//       nation holds; each refusal writes nothing (hash and stream unchanged).
+//   M1  every refusal of the launch, its own reason, writing nothing (hash and stream).
+//   M2  the launch: exact credits, goods, rocket, boost and heads; the flight it makes.
+//   M3  the landing: a base, a completed running Launchpad the base's people can staff,
+//       at the Round trip only setting, and the starter goods on the base's shelf.
+//   M3b the pad still runs, and the base is fed, after four economy months.
+//   M4  its province claimed on the way: the nearest province that still qualifies.
+//   M5  no province left: lost with all aboard, nothing written.
+//   M6  a Lander in flight holds a place under the base limit, and its province.
+//   M7  a second base on a body with a pad: its Launchpad's parts land as goods.
+//   M8  a nation gone on the way: nothing founded.
+//   M9  save and reload with a Lander in flight; both worlds land it alike.
+//   X1  the retired verbs and hulls refuse with their reason, writing nothing.
+//   O1  an old stream (v120) with colonists aboard, carriers flying and building, and
+//       their designs: people home, crews pooled, cargo back, the hulls gone.
+//   O2  a v121 stream naming a colonist aboard a unit is refused whole.
+//   F1  founding's own ground checks: each refusal writes nothing.
 //   F2  a founding: a population centre with every colonist on the tile, the tile
 //       and its whole province the nation's (province holder too), the moon
-//       partitioned by its first prospect (BL-1798), a market founded there, a Track laid,
-//       the colonists and the kit spent.
+//       partitioned by its first prospect (BL-1798), a market founded there, a Track laid.
 //   F3  a second founding in the held province is refused (claimed).
 //   B1  a building is placed on base ground by the nation's ordinary build door,
 //       and refused on moon ground outside the base's province.
@@ -28,15 +37,13 @@
 //       the shelf, the treasury pays — and the base reads fed.
 //   L2  starvation: an empty shelf shrinks the base a quarter at a time until it
 //       is razed; a razed base buys nothing more.
-//   L3  colonists aboard a lost unit are pruned at the quarter.
 //   D1  two fixtures driven identically end with equal hash and equal stream.
 //   S1  save round-trip: equal hash, byte-identical, stores equal; the section is
 //       the tail; the v87 prefix of a base-free world reads.
 //   S2  tampered section reads are refused whole.
 //   K0..K5 BL-1817 (base limit by tech): 2 bases in all; the third refused, writing
 //       nothing; every nation alike; a raising node lifts it by 1; a razed base frees it.
-//   G1  no base and no colonist: the stores stay empty and a world without them
-//       hashes as before (the empty-store guard).
+//   G1  no base: the store stays empty and a world without one hashes as before.
 //
 // Build: node tools/verify/build_harness.js base_harness --run
 // ---------------------------------------------------------------------------
@@ -49,10 +56,13 @@
 #include "world/offworld_base.hpp"
 #include "world/province.hpp"
 #include "world/recipe_registry.hpp"
+#include "world/rocket_trade.hpp"
+#include "world/space_assets.hpp"
 #include "world/space_command.hpp"
 #include "world/space_units.hpp"
 #include "world/state_industry.hpp"
 #include "world/survey_system.hpp"
+#include "world/stance.hpp"
 #include "world/world.hpp"
 #include "world/world_save.hpp"
 
@@ -61,6 +71,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -108,9 +119,9 @@ struct fixture
     world     w;
     entity_id star = null_entity, home = null_entity, moon = null_entity;
     entity_id a = null_entity, b = null_entity;
-    entity_id home_centre = null_entity, home_mkt = null_entity;
+    entity_id home_centre = null_entity, small_centre = null_entity, home_mkt = null_entity;
+    entity_id pad = null_entity;
     entity_id moon_tile[GW * GH] = {};
-    entity_id passenger = null_entity, carrier = null_entity;
 };
 
 entity_id add_body(world& w, const char* name, body_type t, entity_id parent, float au, int gw, int gh,
@@ -168,20 +179,37 @@ space_design design_of(const char* bay)
     return d;
 }
 
-entity_id stage_lander(world& w, entity_id owner, const char* bay, orbital_node node, space_unit_state state)
+entity_id stage_unit(world& w, entity_id owner, space_hull hull, const space_design& design, orbital_node node,
+                     space_unit_state state)
 {
     const entity_id id = w.create_entity();
+    const space_design_stats st = evaluate_space_design(hull, design);
     space_unit u;
     u.id = id;
     u.owner = owner;
-    u.hull = space_hull::lander;
-    u.design = design_of(bay);
+    u.hull = hull;
+    u.design = design;
     u.state = state;
     u.node = node;
     u.dest = node;
-    u.hull_points = evaluate_space_design(u.hull, u.design).hull_points;
+    u.hull_points = st.hull_points;
+    u.crew = st.crew;
     w.space_units.emplace(id, u);
     return id;
+}
+
+/// A warship's design: the first item of each slot the Frigate has.
+space_design frigate_design()
+{
+    space_design d;
+    d.fill(k_no_space_item);
+    const auto& cat = space_item_catalogue();
+    for (std::size_t s = 0; s < space_unit_slot_count; ++s)
+        for (std::size_t i = 0; i < cat.size() && d[s] == k_no_space_item; ++i)
+            if (space_hull_has_slot(space_hull::frigate, static_cast<space_unit_slot>(s))
+                && cat[i].slot == static_cast<space_unit_slot>(s))
+                d[s] = static_cast<uint8_t>(i);
+    return d;
 }
 
 recipe_registry make_reg()
@@ -195,6 +223,14 @@ recipe_registry make_reg()
     building_economics hub;
     hub.build_cost = 50.0f; // instant: the subject is what it supplies, not its build
     reg.set_economics(building_type::inland_logistics_hub, hub);
+    // BL-1924: a Launchpad at its authored basket (scripts/economy.lua); its time is long,
+    // so a landed pad that stood by the ordinary build would still be building.
+    building_economics lp;
+    lp.build_cost = 500.0f;
+    lp.build_duration_ticks = 12.0f;
+    lp.resource_build_cost[ri(resource_type::steel)] = 50.0f;
+    lp.resource_build_cost[ri(resource_type::refined_fuel)] = 20.0f;
+    reg.set_economics(building_type::launchpad, lp);
     return reg;
 }
 
@@ -235,6 +271,14 @@ void build(fixture& f)
     pc.population = 50;
     w.population_centres[f.home_centre] = pc;
     w.population_centre_tile[f.home_centre] = home_tile;
+    { // a smaller centre on the same planet: never the one people leave from
+        f.small_centre = w.create_entity();
+        population_centre_component sc;
+        sc.scale = 1;
+        sc.population = 20;
+        w.population_centres[f.small_centre] = sc;
+        w.population_centre_tile[f.small_centre] = w.nations.at(f.a).tiles.at(6 * GW + 9);
+    }
     f.home_mkt = w.create_entity();
     {
         market_component m{};
@@ -249,8 +293,10 @@ void build(fixture& f)
         w.markets.emplace(f.home_mkt, m);
     }
     {
-        const entity_id pad = w.create_entity();
+        const entity_id pad = f.pad = w.create_entity();
         building_component bc{};
+        bc.rockets = 2.5f;
+        bc.boost = 1000.0f;
         bc.tile = home_tile;
         bc.type = building_type::launchpad;
         bc.workforce_assigned = 1.0f;
@@ -282,53 +328,52 @@ void build(fixture& f)
     w.body_tile_index.clear();
     grant_far_space(w, f.a);
     w.nation_tech[f.b];
-
-    f.passenger = stage_lander(w, f.a, "bay.passenger", {f.home, orbital_node_kind::low_orbit}, space_unit_state::idle);
-    f.carrier = stage_lander(w, f.a, "bay.cargo", {f.moon, orbital_node_kind::surface}, space_unit_state::landed);
-    space_unit& cu = w.space_units.at(f.carrier);
-    cu.cargo = 20.0f;
-    space_haul h;
-    h.owner = f.a;
-    h.phase = space_haul_phase::held;
-    h.cargo_res = resource_type::machinery;
-    h.src_market = f.home_mkt;
-    h.target = cu.node;
-    h.home = cu.node;
-    w.space_hauls.emplace(f.carrier, h);
 }
 
 entity_id mt(const fixture& f, int x, int y) { return f.moon_tile[y * GW + x]; }
 
-space_command_outcome embark(fixture& f, entity_id nation, entity_id unit, int32_t n)
+/// Found a base of four thousand on @p tile by the landing's own founding step.
+offworld_base_op found(fixture& f, entity_id nation, entity_id tile)
 {
-    space_command c;
-    c.nation = nation;
-    c.verb = static_cast<uint8_t>(space_verb::embark_colonists);
-    c.subject = unit;
-    c.slot = n;
-    return apply_space_command(f.w, make_reg(), c);
+    return found_offworld_base(f.w, make_reg(), nation, tile, 4);
 }
 
-space_command_outcome found(fixture& f, entity_id nation, entity_id tile)
-{
-    space_command c;
-    c.nation = nation;
-    c.verb = static_cast<uint8_t>(space_verb::found_base);
-    c.subject = tile;
-    return apply_space_command(f.w, make_reg(), c);
-}
-
-/// Board 4, land the Lander on the moon, map the moon whole and (BL-1798: a base
-/// stands only on a fully prospected province) prospect every province of it - the
-/// first prospect partitions the moon.
+/// Map the moon whole and (BL-1798: a base stands only on a fully prospected province)
+/// prospect every province of it - the first prospect partitions the moon.
 void ready(fixture& f)
 {
-    embark(f, f.a, f.passenger, 4);
-    space_unit& u = f.w.space_units.at(f.passenger);
-    u.state = space_unit_state::landed;
-    u.node = u.dest = {f.moon, orbital_node_kind::surface};
     survey_map_regions(f.w, f.a, f.moon, 99);
     survey_prospect_provinces(f.w, f.a, f.moon, 1 << 20);
+}
+
+/// The launch verb, through the seam.
+space_command_outcome launch(fixture& f, entity_id nation, entity_id pad, entity_id tile)
+{
+    space_command c;
+    c.nation = nation;
+    c.verb = static_cast<uint8_t>(space_verb::launch_lander);
+    c.subject = pad;
+    c.target = tile;
+    return apply_space_command(f.w, make_reg(), c);
+}
+
+/// What the flight day does when flight @p id comes down.
+void land(world& w, uint32_t id)
+{
+    const rocket_flight fl = w.rocket_flights.at(id);
+    land_rocket_lander(w, make_reg(), fl);
+    w.rocket_flights.erase(id);
+}
+
+/// Everybody: the heads of every centre, and those aboard a flight.
+long long people(const world& w)
+{
+    long long n = 0;
+    for (const auto& [id, c] : w.population_centres)
+        n += c.population;
+    for (const auto& [id, fl] : w.rocket_flights)
+        n += fl.colonists;
+    return n;
 }
 
 /// The full programme: ready, found at (4, 3), stock the shelf, two quarters.
@@ -353,45 +398,509 @@ bool unchanged(const fixture& f, const std::string& bytes, std::uint64_t h)
     return to_bytes(f.w) == bytes && f.w.state_hash(0) == h;
 }
 
-void rows_embark()
+/// The Early Space node index of store id @p id, or -1.
+int es_node_of(const char* id)
 {
-    std::printf("\nE embarking colonists\n");
-    fixture f; build(f);
+    for (int n = 0; n < io::es::node_count; ++n)
+        if (std::strcmp(io::es::nodes[static_cast<std::size_t>(n)].id, id) == 0)
+            return n;
+    return -1;
+}
+
+/// Stage a base of @p nation on moon tile @p tile straight into the stores (a record,
+/// a centre of one thousand, the tile the nation's).
+entity_id stage_base(fixture& f, entity_id nation, entity_id tile)
+{
+    const entity_id cid = f.w.create_entity();
+    population_centre_component pc;
+    pc.population = 1;
+    f.w.population_centres.emplace(cid, pc);
+    f.w.population_centre_tile[cid] = tile;
+    f.w.offworld_bases[cid] = offworld_base{};
+    f.w.set_tile_nation(tile, nation);
+    return cid;
+}
+
+void rows_mission()
+{
+    std::printf("\nM the Lander mission\n");
+    const recipe_registry reg = make_reg();
+    using R = offworld_base_result;
+
+    // M1: each refusal on its own world, one thing wrong with it.
+    {
+        struct wrong { const char* name; R want; std::function<void(fixture&)> spoil; };
+        lander_quote good;
+        {
+            fixture f; build(f); ready(f);
+            good = quote_lander(f.w, reg, f.a, f.pad, mt(f, 4, 3));
+        }
+        const std::vector<wrong> cases = {
+            {"no key", R::rejected_tech_locked, [](fixture& f) { f.w.nation_tech[f.a].es_held.reset(); }},
+            {"unmapped", R::rejected_unmapped, [](fixture& f) { f.w.survey_knowledge.erase({f.a, f.moon}); }},
+            {"unprospected", R::rejected_unprospected,
+             [](fixture& f) { f.w.survey_knowledge.erase({f.a, f.moon}); survey_map_regions(f.w, f.a, f.moon, 99); }},
+            {"held", R::rejected_claimed, [](fixture& f) { f.w.set_tile_nation(mt(f, 4, 3), f.b); }},
+            {"pad unstaffed", R::rejected_no_pad, [](fixture& f) { f.w.buildings.at(f.pad).workforce_assigned = 0.0f; }},
+            {"pad idle", R::rejected_no_pad, [](fixture& f) { f.w.buildings.at(f.pad).state_idle = true; }},
+            {"pad building", R::rejected_no_pad, [](fixture& f) { f.w.buildings.at(f.pad).ticks_remaining = 1; }},
+            {"pad another's", R::rejected_no_pad,
+             [](fixture& f) { f.w.nations.at(f.a).state_assets.clear(); f.w.nations.at(f.b).state_assets = {f.pad}; }},
+            {"blockaded", R::rejected_blockaded,
+             [](fixture& f) {
+                 stage_unit(f.w, f.b, space_hull::frigate, frigate_design(), {f.home, orbital_node_kind::low_orbit},
+                            space_unit_state::idle);
+                 declare_hostile(f.w, f.b, f.a);
+             }},
+            {"people", R::rejected_no_people, // ten would leave none: a centre keeps at least one
+             [](fixture& f) { f.w.population_centres.at(f.home_centre).population = 10;
+                              f.w.population_centres.at(f.small_centre).population = 10; }},
+            {"no market", R::rejected_no_market, [](fixture& f) { f.w.markets.clear(); }},
+            {"goods", R::rejected_goods_short,
+             [](fixture& f) { f.w.markets.at(f.home_mkt).inventory[ri(resource_type::steel)] = 49.0f; }},
+            {"starter goods", R::rejected_goods_short,
+             [](fixture& f) { f.w.markets.at(f.home_mkt).inventory[ri(resource_type::water)] = 19.0f; }},
+            {"part rocket", R::rejected_no_rocket, [](fixture& f) { f.w.buildings.at(f.pad).rockets = 0.9f; }},
+            {"boost", R::rejected_boost_short,
+             [=](fixture& f) { f.w.buildings.at(f.pad).boost = good.boost * 0.99f; }},
+            {"treasury", R::rejected_treasury,
+             [=](fixture& f) { f.w.nations.at(f.a).treasury = good.credits - 1.0f; }},
+            {"nation gone", R::rejected_unknown_nation, [](fixture& f) { f.w.nations.at(f.a).ended = true; }},
+        };
+        bool all = good.ok();
+        std::string why = all ? "" : fmt(" unspoiled(%d)", static_cast<int>(good.result));
+        for (const wrong& c : cases)
+        {
+            fixture f; build(f); ready(f);
+            c.spoil(f);
+            const std::string b0 = to_bytes(f.w);
+            const std::uint64_t h0 = f.w.state_hash(0);
+            // The verb itself: the seam turns an ended nation away before it.
+            const lander_launch l = launch_lander(f.w, reg, f.a, f.pad, mt(f, 4, 3));
+            const bool ok = l.quote.result == c.want && l.flight == 0 && unchanged(f, b0, h0);
+            all = all && ok;
+            if (!ok) why += fmt(" %s(%d)", c.name, static_cast<int>(l.quote.result));
+        }
+        // Water, the home body, a ghost pad and another nation's pad, at the seam.
+        fixture f; build(f); ready(f);
+        const std::string b0 = to_bytes(f.w);
+        const std::uint64_t h0 = f.w.state_hash(0);
+        const auto is = [&](const space_command_outcome& o, R r, const char* what) {
+            const bool ok = o.result == space_command_result::rejected_refused && o.base == r && unchanged(f, b0, h0);
+            all = all && ok;
+            if (!ok) why += std::string(" ") + what;
+        };
+        is(launch(f, f.a, f.pad, mt(f, GW - 1, 3)), R::rejected_invalid, "water");
+        is(launch(f, f.a, f.pad, f.w.nations.at(f.a).capital_tile), R::rejected_invalid, "home");
+        const auto turned_away = [&](const space_command_outcome& o, space_command_result r, const char* what) {
+            const bool ok = o.result == r && unchanged(f, b0, h0);
+            all = all && ok;
+            if (!ok) why += std::string(" ") + what;
+        };
+        turned_away(launch(f, f.a, 0x00FFFFFFu, mt(f, 4, 3)), space_command_result::rejected_invalid, "ghost-pad");
+        turned_away(launch(f, f.a, f.pad, 0x00FFFFFFu), space_command_result::rejected_invalid, "ghost-tile");
+        turned_away(launch(f, f.b, f.pad, mt(f, 4, 3)), space_command_result::rejected_not_owner, "other-nation");
+        check(all, "M1", fmt("%zu refusals, each its own reason, then water, the home body, a ghost pad and another "
+                             "nation's pad: nothing written", cases.size())
+                             + (why.empty() ? std::string() : " FAILED:" + why));
+        // Out of range: the far body's burn against the same rocket.
+        fixture g; build(g); ready(g);
+        const entity_id far = add_body(g.w, "Far", body_type::planet, null_entity, 400.0f, GW, GH, atmosphere_class::none);
+        const entity_id ft = add_tile(g.w, far, 1, 1, terrain_substrate::regolith, 0.0f);
+        g.w.body_tile_index.clear();
+        survey_map_regions(g.w, g.a, far, 99);
+        survey_prospect_provinces(g.w, g.a, far, 1 << 20);
+        const lander_quote q = quote_lander(g.w, reg, g.a, g.pad, ft);
+        check(q.result == R::rejected_range && q.dv > q.range && q.range > 0.0f, "M1b",
+              fmt("a body at 400 AU: refused (%d), delta-v %.1f against a range of %.1f", static_cast<int>(q.result),
+                  static_cast<double>(q.dv), static_cast<double>(q.range)));
+        // No way there: a giant has no surface node (BL-1822), so no path ends on it.
+        fixture h; build(h); ready(h);
+        const entity_id giant = add_body(h.w, "Giant", body_type::gas_giant, null_entity, 2.0f, GW, GH, atmosphere_class::none);
+        const entity_id gt = add_tile(h.w, giant, 1, 1, terrain_substrate::regolith, 0.0f);
+        h.w.body_tile_index.clear();
+        survey_map_regions(h.w, h.a, giant, 99);
+        survey_prospect_provinces(h.w, h.a, giant, 1 << 20);
+        const lander_quote n = quote_lander(h.w, reg, h.a, h.pad, gt);
+        check(n.result == R::rejected_no_route, "M1c",
+              fmt("a body with no surface to land on: no route (%d)", static_cast<int>(n.result)));
+    }
+
+    // M2: the launch, to the unit.
+    fixture f; build(f); ready(f);
+    const entity_id tile = mt(f, 4, 3);
+    const lander_quote q = quote_lander(f.w, reg, f.a, f.pad, tile);
+    const long long heads = people(f.w);
+    const float t0 = f.w.nations.at(f.a).treasury;
+    const auto shelf0 = f.w.markets.at(f.home_mkt).inventory;
+    const auto o = launch(f, f.a, f.pad, tile);
+    const building_component& pad = f.w.buildings.at(f.pad);
+    std::array<float, resource_count> want{};
+    want[ri(resource_type::steel)] = 50.0f;
+    want[ri(resource_type::refined_fuel)] = 20.0f;
+    want[ri(resource_type::water)] = 20.0f;
+    want[ri(resource_type::food_rations)] = 20.0f;
+    want[ri(resource_type::machinery)] = 10.0f;
+    want[ri(resource_type::propellant)] = 10.0f;
+    bool goods_exact = true;
+    for (std::size_t r = 0; r < resource_count; ++r)
+        goods_exact = goods_exact && f.w.markets.at(f.home_mkt).inventory[r] == shelf0[r] - want[r];
+    const rocket_params& rp = reg.rockets();
+    const float want_boost = rocket_leg_boost(rp, rocket_stats_of(f.w, f.a, rp), q.dv, offworld_base_params{}.lander_weight);
+    const float pad_credits = reg.live_build_credits(building_type::launchpad, resource_type::iron_ore, no_recipe);
+    const float credits = 130.0f * 10.0f + pad_credits;
+    const float paid = t0 - f.w.nations.at(f.a).treasury;
+    check(o.result == space_command_result::applied && o.base == R::ok && goods_exact && pad_credits > 0.0f
+              && std::fabs(paid - credits) < 0.05f && std::fabs(q.credits - credits) < 0.05f
+              && pad.rockets == 1.5f && std::fabs(pad.boost - (1000.0f - want_boost)) < 1e-3f && want_boost > 0.0f
+              && f.w.population_centres.at(f.home_centre).population == 40
+              && f.w.population_centres.at(f.small_centre).population == 20 && people(f.w) == heads,
+          "M2", fmt("paid %.1f credits (130 goods at 10, and the Launchpad's %.1f), one rocket (2.5 -> %.1f), %.1f boost; "
+                    "ten thousand off the larger centre (50 -> %d), everybody accounted for",
+                    static_cast<double>(paid), static_cast<double>(pad_credits), static_cast<double>(pad.rockets),
+                    static_cast<double>(want_boost), f.w.population_centres.at(f.home_centre).population));
+    if (f.w.rocket_flights.size() != 1)
+    {
+        check(false, "M2b", "one flight stands");
+        return;
+    }
+    const uint32_t fid = f.w.rocket_flights.begin()->first;
+    {
+        const rocket_flight& fl = f.w.rocket_flights.at(fid);
+        float aboard = 0.0f;
+        for (const rocket_cargo& c : fl.cargo)
+            aboard += c.qty;
+        check(fl.kind == rocket_flight_kind::lander && fl.one_way && fl.to_pad == null_entity && fl.from_pad == f.pad
+                  && fl.from_body == f.home && fl.to_body == f.moon && fl.tile == tile && fl.colonists == 10
+                  && fl.hop_days == 0 && fl.node.body == f.home && fl.node.kind == orbital_node_kind::surface
+                  && fl.cargo.size() == 4 && aboard == 60.0f
+                  && offworld_base_params{}.lander_weight > rp.payload,
+              "M2b", fmt("the flight: one way, no pad ahead, ten thousand and %.0f units of starter goods aboard, for the "
+                         "chosen tile; its weight %.0f is over a cargo rocket's %.0f", static_cast<double>(aboard),
+                         static_cast<double>(offworld_base_params{}.lander_weight), static_cast<double>(rp.payload)));
+    }
+    const fixture in_flight = f; // M4 on start from here
+
+    // M3: the landing.
+    land(f.w, fid);
+    entity_id centre = null_entity, moon_pad = null_entity;
+    for (const auto& [cid, b] : f.w.offworld_bases)
+        centre = cid;
+    for (const entity_id b : f.w.nations.at(f.a).state_assets)
+        if (b != f.pad)
+            moon_pad = b;
+    const entity_id mkt = market_for_tile(f.w, tile);
+    const bool stands = centre != null_entity && moon_pad != null_entity && f.w.buildings.count(moon_pad) == 1;
+    check(stands && f.w.population_centres.at(centre).population == 10 && offworld_base_tile(f.w, centre) == tile
+              && people(f.w) == heads,
+          "M3", "the Lander founds a base of ten thousand on the chosen tile; nobody is lost");
+    if (!stands)
+        return;
+    {
+        const building_component& mp = f.w.buildings.at(moon_pad);
+        population_centre_component fewer = f.w.population_centres.at(centre);
+        const float supply = centre_labour_units(fewer);
+        fewer.population -= 1;
+        check(rocket_pad_running(mp) && !mp.one_way_arrivals && mp.tile == tile && mp.days_remaining == 0
+                  && mp.build_paid_days == 0 && rocket_pad_body(f.w, f.a, moon_pad) == f.moon
+                  && mp.workforce_assigned == construction_initial_workforce(building_type::launchpad)
+                  && supply >= mp.workforce_assigned && centre_labour_units(fewer) < mp.workforce_assigned,
+              "M3a", fmt("its Launchpad stands built and running on the base's tile, Round trip only; its %.2f staff come "
+                         "out of the base's %.2f labour, and nine thousand would not cover them",
+                         static_cast<double>(mp.workforce_assigned), static_cast<double>(supply)));
+        const auto& inv = f.w.markets.at(mkt).inventory;
+        check(f.w.markets.at(mkt).body == f.moon && inv[ri(resource_type::water)] == 20.0f
+                  && inv[ri(resource_type::food_rations)] == 20.0f && inv[ri(resource_type::machinery)] == 10.0f
+                  && inv[ri(resource_type::propellant)] == 10.0f && inv[ri(resource_type::steel)] == 0.0f,
+              "M3c", "the starter goods are on the base's shelf; the Launchpad's parts are not (they are the pad)");
+    }
+    {
+        // The new pad launches no Lander to its own body: a second base is the home pad's.
+        const std::vector<offworld_base_site> open = offworld_base_candidates(f.w, f.a, f.moon);
+        const lander_quote s = open.empty() ? lander_quote{} : quote_lander(f.w, reg, f.a, moon_pad, open.front().tile);
+        check(s.result == R::rejected_same_body, "M3d",
+              fmt("the base's own pad is refused for a site on its own body (%d)", static_cast<int>(s.result)));
+    }
+    {
+        // Four months of the economy: the pad runs on, and the base is fed off its starter goods.
+        fixture e = f;
+        e.w.nations.at(e.a).treasury = 1.0e6f;
+        bool ran = true, fed = true;
+        for (int m = 1; m <= 4; ++m)
+        {
+            e.w.current_econ_tick = m;
+            run_economy_step(e.w, reg);
+            offworld_base_quarter_report br;
+            run_offworld_base_quarter(e.w, offworld_base_params{}, &br);
+            ran = ran && rocket_pad_running(e.w.buildings.at(moon_pad));
+            fed = fed && br.fed == 1;
+        }
+        check(ran && fed && e.w.population_centres.at(centre).population >= 10, "M3b",
+              fmt("four economy months on: the pad still runs and the base is fed off its own starter goods (%d thousand)",
+                  e.w.population_centres.at(centre).population));
+    }
+
+    // M4: the province taken on the way.
+    const auto hold = [](fixture& x, uint32_t pid) {
+        for (const entity_id t : x.w.provinces.find(pid)->tiles)
+            x.w.set_tile_nation(t, x.b);
+        for (std::size_t i = 0; i < x.w.provinces.provinces.size(); ++i)
+            if (x.w.provinces.provinces[i].id == pid)
+                x.w.province_holder.at(i) = x.b;
+    };
+    {
+        fixture x = in_flight;
+        const uint32_t lost_pid = x.w.provinces.province_of(tile);
+        hold(x, lost_pid);
+        // The nearest candidate by hand: columns wrap, ties to the lower province id.
+        long long best = -1;
+        entity_id best_tile = null_entity;
+        uint32_t  best_pid = 0;
+        const std::vector<offworld_base_site> sites = offworld_base_candidates(x.w, x.a, x.moon);
+        for (const offworld_base_site& s : sites)
+        {
+            const int dx0 = std::abs(x.w.tiles.at(s.tile).grid_x - 4), dx = std::min(dx0, GW - dx0);
+            const int dy = x.w.tiles.at(s.tile).grid_y - 3;
+            const long long d = dx * dx + dy * dy;
+            if (best < 0 || d < best || (d == best && s.province < best_pid))
+            {
+                best = d;
+                best_tile = s.tile;
+                best_pid = s.province;
+            }
+        }
+        land(x.w, fid);
+        const entity_id c = x.w.offworld_bases.empty() ? null_entity : x.w.offworld_bases.begin()->first;
+        check(sites.size() > 1 && c != null_entity && offworld_base_tile(x.w, c) == best_tile && best_pid != lost_pid
+                  && province_holder_for(x.w, lost_pid) == x.b && province_holder_for(x.w, best_pid) == x.a
+                  && people(x.w) == heads && x.w.nations.at(x.a).state_assets.size() == 2,
+              "M4", fmt("claimed by Beta on the way: the base stands in the nearest of %zu provinces that still qualify, "
+                        "pad and all", sites.size()));
+    }
+    // M5: every province taken.
+    {
+        fixture x = in_flight;
+        std::vector<uint32_t> pids;
+        for (const province& p : x.w.provinces.provinces)
+            if (p.body == x.moon)
+                pids.push_back(p.id);
+        for (const uint32_t pid : pids)
+            hold(x, pid);
+        const std::string b0 = to_bytes(x.w);
+        const rocket_flight fl = x.w.rocket_flights.at(fid);
+        land_rocket_lander(x.w, reg, fl);
+        const bool same = to_bytes(x.w) == b0;
+        x.w.rocket_flights.erase(fid);
+        check(same && x.w.offworld_bases.empty() && people(x.w) == heads - 10, "M5",
+              "no province left: nothing is written, and the ten thousand aboard are lost with the flight");
+    }
+    // M6: a flight holds a place under the limit, and its province.
+    {
+        fixture x = in_flight;
+        auto& held = x.w.nation_tech[x.a].es_held;
+        for (const char* id : {"ES-PR-IP-Q", "ES-NE-IC-M", "ES-ST-SF-B"})
+            if (es_node_of(id) >= 0)
+                held.reset(static_cast<std::size_t>(es_node_of(id)));
+        const uint32_t pid = x.w.provinces.province_of(tile);
+        entity_id other = null_entity;
+        for (const offworld_base_site& s : offworld_base_candidates(x.w, x.a, x.moon))
+            if (s.province != pid && other == null_entity)
+                other = s.tile;
+        const std::string b0 = to_bytes(x.w);
+        const std::uint64_t h0 = x.w.state_hash(0);
+        const auto again = launch(x, x.a, x.pad, tile);
+        const bool same = unchanged(x, b0, h0);
+        const bool open = quote_lander(x.w, reg, x.a, x.pad, other).result == R::ok;
+        entity_id spare = null_entity; // ground for a staged base, off both provinces
+        for (const offworld_base_site& s : offworld_base_candidates(x.w, x.a, x.moon))
+            if (s.province != pid && s.tile != other)
+                spare = s.tile;
+        stage_base(x, x.a, spare);
+        const std::string b1 = to_bytes(x.w);
+        const std::uint64_t h1 = x.w.state_hash(0);
+        const auto third = launch(x, x.a, x.pad, other);
+        check(again.base == R::rejected_in_flight && same && open && offworld_base_limit(x.w, x.a) == 2
+                  && offworld_base_count(x.w, x.a) == 1 && landers_in_flight(x.w, x.a) == 1
+                  && landers_in_flight(x.w, x.b) == 0 && third.base == R::rejected_base_limit && unchanged(x, b1, h1),
+              "M6", fmt("a second Lander to the same province is refused (%d); another province is open (%d); one base and "
+                        "one Lander in flight fill a limit of two (%d)", static_cast<int>(again.base), open ? 1 : 0,
+                        static_cast<int>(third.base)));
+    }
+    // M7: a second base beside the first.
+    {
+        fixture x = f;
+        entity_id other = null_entity;
+        for (const offworld_base_site& s : offworld_base_candidates(x.w, x.a, x.moon))
+            if (other == null_entity)
+                other = s.tile;
+        const bool told = !quote_lander(x.w, reg, x.a, x.pad, other).stands_pad && q.stands_pad;
+        const auto o2 = launch(x, x.a, x.pad, other);
+        const std::size_t assets = x.w.nations.at(x.a).state_assets.size();
+        if (o2.result == space_command_result::applied)
+            land(x.w, x.w.rocket_flights.begin()->first);
+        const auto& inv = x.w.markets.at(market_for_tile(x.w, other)).inventory;
+        check(told && o2.result == space_command_result::applied && x.w.offworld_bases.size() == 2
+                  && x.w.nations.at(x.a).state_assets.size() == assets && inv[ri(resource_type::steel)] == 50.0f
+                  && inv[ri(resource_type::refined_fuel)] == 20.0f && people(x.w) == heads,
+              "M7", "a second base on the body stands no second Launchpad: its 50 steel and 20 refined fuel are on the shelf");
+    }
+    // M8: the nation gone.
+    {
+        fixture x = in_flight;
+        x.w.nations.at(x.a).ended = true;
+        const std::string b0 = to_bytes(x.w);
+        land_rocket_lander(x.w, reg, x.w.rocket_flights.at(fid));
+        check(to_bytes(x.w) == b0 && x.w.offworld_bases.empty(), "M8", "its nation ended on the way: nothing is founded");
+    }
+    // M9: saved in flight.
+    {
+        fixture x = in_flight;
+        const std::string b = to_bytes(x.w);
+        world w2;
+        const bool read = from_bytes(b, w2);
+        const bool alike = read && w2.state_hash(0) == x.w.state_hash(0) && to_bytes(w2) == b
+                        && w2.rocket_flights.size() == 1 && w2.rocket_flights.begin()->second.colonists == 10;
+        if (read)
+        {
+            land(x.w, fid);
+            land(w2, fid);
+        }
+        check(alike && w2.offworld_bases.size() == 1 && to_bytes(w2) == to_bytes(x.w)
+                  && w2.state_hash(0) == x.w.state_hash(0),
+              "M9", "saved and reloaded in flight: equal hash and stream, and both worlds land it alike");
+    }
+}
+
+void rows_retired()
+{
+    std::printf("\nX the retired verbs and hulls\n");
+    fixture f; build(f); ready(f);
+    const entity_id u = stage_unit(f.w, f.a, space_hull::lander, design_of("bay.passenger"),
+                                   {f.home, orbital_node_kind::low_orbit}, space_unit_state::idle);
+    f.w.nations.at(f.a).astronauts = 100;
     const std::string b0 = to_bytes(f.w);
     const std::uint64_t h0 = f.w.state_hash(0);
     bool all = true;
     std::string why;
     const auto expect = [&](bool r, const char* what) { all = all && r; if (!r) { why += " "; why += what; } };
-    expect(embark(f, f.a, f.carrier, 2).base == offworld_base_result::rejected_not_lander, "cargo-lander");
-    expect(embark(f, f.b, f.passenger, 2).result == space_command_result::rejected_not_owner, "owner");
-    expect(embark(f, f.a, f.passenger, 7).base == offworld_base_result::rejected_no_berths, "berths");
-    expect(embark(f, f.a, f.passenger, 0).result == space_command_result::rejected_invalid, "zero");
-    expect(embark(f, f.a, f.passenger, 60).base == offworld_base_result::rejected_no_berths, "sixty");
+    for (const space_verb v : {space_verb::found_base, space_verb::embark_colonists})
     {
-        space_unit& u = f.w.space_units.at(f.passenger);
-        u.node = u.dest = {f.moon, orbital_node_kind::low_orbit};
-        expect(embark(f, f.a, f.passenger, 2).base == offworld_base_result::rejected_wrong_node, "off-home");
-        u.node = u.dest = {f.home, orbital_node_kind::low_orbit};
+        space_command c;
+        c.nation = f.a;
+        c.verb = static_cast<uint8_t>(v);
+        c.subject = v == space_verb::found_base ? mt(f, 4, 3) : u;
+        c.slot = 2;
+        const auto o = apply_space_command(f.w, make_reg(), c);
+        expect(o.result == space_command_result::rejected_refused && o.base == offworld_base_result::rejected_retired,
+               v == space_verb::found_base ? "found_base" : "embark_colonists");
     }
+    for (const space_hull h : {space_hull::hauler, space_hull::lander})
     {
-        building_component& pad = f.w.buildings.at(f.w.nations.at(f.a).state_assets.front());
-        pad.workforce_assigned = 0.0f;
-        expect(embark(f, f.a, f.passenger, 2).base == offworld_base_result::rejected_no_pad, "pad");
-        pad.workforce_assigned = 1.0f;
+        expect(set_space_unit_design(f.w, f.a, h, design_of("bay.cargo")) == space_unit_result::rejected_retired, "design");
+        // A design standing in the store (only an old stream could hold one) raises nothing.
+        f.w.space_unit_designs[f.a][static_cast<uint8_t>(h)] = design_of("bay.cargo");
+        expect(space_raise_ready(f.w, f.a, h) == space_unit_result::rejected_retired, "ready");
+        expect(order_space_raise_at_pad(f.w, space_unit_params{}, f.a, h, f.home).result
+                   == space_unit_result::rejected_retired, "raise");
+        expect(f.w.space_raises.empty(), "raised");
+        f.w.space_unit_designs.erase(f.a);
     }
-    check(all && unchanged(f, b0, h0), "E1",
-          "refused: cargo Lander, another nation, over the berths, zero, off the home body, no pad; nothing written"
-              + (why.empty() ? std::string() : " FAILED:" + why));
+    expect(unchanged(f, b0, h0), "wrote");
+    int buildable = 0;
+    for (std::size_t h = 0; h < space_hull_count; ++h)
+        buildable += space_hull_retired(static_cast<space_hull>(h)) ? 0 : 1;
+    expect(buildable == static_cast<int>(space_hulls_buildable) && !space_hull_retired(space_hull::frigate), "count");
+    check(all, "X1", "Found base, Embark colonists, and designing or raising a Hauler or a Lander: refused as retired, "
+                     "nothing written" + (why.empty() ? std::string() : " FAILED:" + why));
+}
 
-    const auto o = embark(f, f.a, f.passenger, 4);
-    const auto o2 = embark(f, f.a, f.passenger, 2);
-    const auto o3 = embark(f, f.a, f.passenger, 1);
-    check(o.result == space_command_result::applied && o2.result == space_command_result::applied
-              && o3.base == offworld_base_result::rejected_no_berths
-              && space_unit_colonists(f.w, f.passenger) == 6
-              && f.w.population_centres.at(f.home_centre).population == 44,
-          "E2", fmt("4 then 2 board (6 berths full, a 7th refused); the home centre 50 -> %d; aboard %d",
-                    f.w.population_centres.at(f.home_centre).population, space_unit_colonists(f.w, f.passenger)));
+/// The bytes of @p x's stream between its off-world base section and its rockets section.
+std::size_t tail_after_bases(const world& x)
+{
+    return world_save_space_firsts_section_bytes(x) + world_save_transit_origin_section_bytes(x)
+         + world_save_launch_boost_section_bytes(x) + world_save_province_names_section_bytes(x)
+         + world_save_unit_stocks_section_bytes(x) + world_save_army_group_section_bytes(x)
+         + world_save_class_sized_section_bytes(x) + world_save_sub_unit_section_bytes(x)
+         + world_save_build_queue_section_bytes(x) + world_save_space_books_section_bytes(x)
+         + world_save_province_prospects_section_bytes(x) + world_save_design_labels_section_bytes(x)
+         + world_save_space_raises_section_bytes(x) + world_save_migration_carry_section_bytes(x)
+         + world_save_carve_pricing_section_bytes(x) + world_save_seats_section_bytes(x)
+         + world_save_rival_held_section_bytes(x);
+}
+
+void rows_old_stream()
+{
+    std::printf("\nO an old stream\n");
+    fixture f; build(f);
+    world& w = f.w;
+    w.nations.at(f.a).astronauts = 5;
+    const orbital_node lo{f.home, orbital_node_kind::low_orbit};
+    const entity_id passenger = stage_unit(w, f.a, space_hull::lander, design_of("bay.passenger"), lo, space_unit_state::idle);
+    const entity_id carrier = stage_unit(w, f.a, space_hull::lander, design_of("bay.cargo"),
+                                         {f.moon, orbital_node_kind::surface}, space_unit_state::landed);
+    w.space_units.at(carrier).cargo = 20.0f;
+    space_haul h;
+    h.owner = f.a;
+    h.phase = space_haul_phase::held;
+    h.cargo_res = resource_type::machinery;
+    h.src_market = f.home_mkt;
+    h.target = h.home = w.space_units.at(carrier).node;
+    w.space_hauls.emplace(carrier, h);
+    const entity_id warship = stage_unit(w, f.a, space_hull::frigate, frigate_design(), lo, space_unit_state::idle);
+    w.space_unit_designs[f.a][static_cast<uint8_t>(space_hull::hauler)] = design_of("bay.cargo");
+    w.space_unit_designs[f.a][static_cast<uint8_t>(space_hull::lander)] = design_of("bay.passenger");
+    w.space_unit_designs[f.a][static_cast<uint8_t>(space_hull::frigate)] = frigate_design();
+    space_raise_order ro;
+    ro.unit = w.space_units.at(passenger);
+    ro.unit.id = w.create_entity();
+    ro.site = f.pad;
+    ro.days_left = 10;
+    ro.days_total = 30;
+    w.space_raises.emplace(ro.unit.id, ro);
+    const int32_t crew = w.space_units.at(passenger).crew + w.space_units.at(carrier).crew + ro.unit.crew;
+    const float machinery = w.markets.at(f.home_mkt).inventory[ri(resource_type::machinery)];
+
+    // Today's writer names nobody aboard a unit, so the passengers are put into the v120
+    // bytes by hand: the colonist count closes the base section.
+    std::ostringstream os(std::ios::binary);
+    write_world_snapshot_pre_rockets(w, os);
+    std::string old = os.str();
+    const std::size_t at = old.size() - tail_after_bases(w) - 4;
+    uint32_t zero = 1;
+    std::memcpy(&zero, &old[at], 4);
+    const uint32_t row[3] = {1u, passenger, 6u};
+    old.replace(at, 4, std::string(reinterpret_cast<const char*>(row), sizeof row));
+
+    world r;
+    const bool read = zero == 0 && from_bytes(old, r);
+    check(read && r.population_centres.at(f.home_centre).population == 56
+              && r.population_centres.at(f.small_centre).population == 20,
+          "O1", fmt("the six thousand aboard go home to the largest centre (%d -> %d)",
+                    w.population_centres.at(f.home_centre).population,
+                    read ? r.population_centres.at(f.home_centre).population : -1));
+    if (read)
+    {
+        const auto dit = r.space_unit_designs.find(f.a);
+        check(crew > 0 && r.nations.at(f.a).astronauts == 5 + crew && r.space_raises.empty() && r.space_units.size() == 1
+                  && r.space_units.count(warship) == 1 && r.space_hauls.empty()
+                  && r.markets.at(f.home_mkt).inventory[ri(resource_type::machinery)] == machinery + 20.0f
+                  && dit != r.space_unit_designs.end() && dit->second.size() == 1
+                  && dit->second.count(static_cast<uint8_t>(space_hull::frigate)) == 1,
+              "O1b", fmt("their %d crew rejoin the pool (5 -> %d), the cargo is back on its shelf, the carriers and their "
+                         "designs and raise order are gone; the Frigate and its design stay", crew,
+                         r.nations.at(f.a).astronauts));
+        const std::string again = to_bytes(r);
+        world r2;
+        check(from_bytes(again, r2) && to_bytes(r2) == again && r2.state_hash(0) == r.state_hash(0), "O1c",
+              "the converted world saves as a v121 stream and reads back byte-identical");
+    }
+    // O2: the same row in today's stream.
+    std::string now = to_bytes(w);
+    const std::size_t at2 = now.size() - world_save_rockets_section_bytes(w) - tail_after_bases(w) - 4;
+    now.replace(at2, 4, std::string(reinterpret_cast<const char*>(row), sizeof row));
+    world bad, good;
+    check(!from_bytes(now, bad) && from_bytes(to_bytes(w), good), "O2",
+          "a v121 stream naming colonists aboard a unit is refused whole; the same stream without them reads");
 }
 
 void rows_found()
@@ -402,55 +911,36 @@ void rows_found()
         bool all = true;
         std::string why;
         const auto expect = [&](bool r, const char* what) { all = all && r; if (!r) { why += " "; why += what; } };
-        // No colonists yet; the left half of the moon mapped (region 0: columns 0..7),
-        // nothing prospected: BL-1798, a base stands only on a fully prospected province.
+        // The left half of the moon mapped (region 0: columns 0..7), nothing prospected:
+        // BL-1798, a base stands only on a fully prospected province.
         survey_map_regions(f.w, f.a, f.moon, 1);
         std::string b0 = to_bytes(f.w);
         std::uint64_t h0 = f.w.state_hash(0);
-        expect(found(f, f.a, mt(f, 4, 3)).base == offworld_base_result::rejected_unprospected, "unprospected");
+        using R = offworld_base_result;
+        expect(found(f, f.a, mt(f, 4, 3)).result == R::rejected_unprospected, "unprospected");
+        expect(found(f, f.a, mt(f, 12, 3)).result == R::rejected_unmapped, "unmapped");
         expect(unchanged(f, b0, h0), "unprospected-wrote");
-        survey_map_regions(f.w, f.a, f.moon, 99);
-        survey_prospect_provinces(f.w, f.a, f.moon, 1 << 20);
-        b0 = to_bytes(f.w);
-        h0 = f.w.state_hash(0);
-        expect(found(f, f.a, mt(f, 4, 3)).base == offworld_base_result::rejected_no_colonists, "colonists");
-        expect(unchanged(f, b0, h0), "colonists-wrote");
         ready(f);
-        f.w.survey_knowledge.erase({f.a, f.moon});
-        survey_map_regions(f.w, f.a, f.moon, 1);
         b0 = to_bytes(f.w);
         h0 = f.w.state_hash(0);
-        expect(found(f, f.b, mt(f, 4, 3)).base == offworld_base_result::rejected_tech_locked, "key");
-        expect(found(f, f.a, mt(f, 12, 3)).base == offworld_base_result::rejected_unmapped, "unmapped");
-        expect(unchanged(f, b0, h0), "key/unmapped-wrote");
-        survey_map_regions(f.w, f.a, f.moon, 99);
-        survey_prospect_provinces(f.w, f.a, f.moon, 1 << 20);
-        b0 = to_bytes(f.w);
-        h0 = f.w.state_hash(0);
-        expect(found(f, f.a, mt(f, GW - 1, 3)).base == offworld_base_result::rejected_invalid, "water");
-        expect(found(f, f.a, f.w.nations.at(f.a).capital_tile).base == offworld_base_result::rejected_invalid, "home");
-        expect(found(f, f.a, 0x00FFFFFFu).result == space_command_result::rejected_invalid, "ghost-tile");
-        {
-            f.w.space_units.at(f.carrier).cargo = 19.0f;
-            expect(found(f, f.a, mt(f, 4, 3)).base == offworld_base_result::rejected_no_kit, "kit");
-            f.w.space_units.at(f.carrier).cargo = 20.0f;
-        }
+        expect(found(f, f.a, mt(f, GW - 1, 3)).result == R::rejected_invalid, "water");
+        expect(found(f, f.a, f.w.nations.at(f.a).capital_tile).result == R::rejected_invalid, "home");
+        expect(found(f, f.a, 0x00FFFFFFu).result == R::rejected_invalid, "ghost-tile");
+        expect(found_offworld_base(f.w, make_reg(), f.a, mt(f, 4, 3), 0).result == R::rejected_invalid, "nobody");
+        expect(found(f, 0x00FFFFFFu, mt(f, 4, 3)).result == R::rejected_unknown_nation, "ghost-nation");
         {
             f.w.set_tile_nation(mt(f, 2, 2), f.b);
             const std::string bb = to_bytes(f.w);
             const std::uint64_t hb = f.w.state_hash(0);
-            expect(found(f, f.a, mt(f, 2, 2)).base == offworld_base_result::rejected_claimed, "held");
+            expect(found(f, f.a, mt(f, 2, 2)).result == R::rejected_claimed, "held");
             expect(unchanged(f, bb, hb), "held-wrote");
             f.w.tile_to_nation.erase(mt(f, 2, 2));
             ++f.w.catchment_generation;
         }
         expect(unchanged(f, b0, h0), "wrote");
-        check(all, "F1", "refused: unprospected (BL-1798), no colonists, no key, unmapped, water, the home body, "
-                         "an unknown tile, short kit, another nation's tile"
+        check(all, "F1", "refused, nothing written: unprospected (BL-1798), unmapped, water, the home body, an "
+                         "unknown tile, nobody aboard, an unknown nation, another nation's tile"
                          + (why.empty() ? std::string() : " FAILED:" + why));
-        check(f.w.offworld_bases.empty() && f.w.provinces.province_of(mt(f, 4, 3)) != 0 && space_unit_colonists(f.w, f.passenger) == 4,
-              "F1b", "every refusal wrote nothing: no base, the colonists aboard; the moon partitioned by its first "
-                     "prospect (BL-1798), not by a founding");
     }
 
     fixture f; build(f);
@@ -460,7 +950,7 @@ void rows_found()
     const entity_id home_holder = province_holder_for(f.w, f.w.provinces.province_of(f.w.nations.at(f.a).capital_tile));
     const entity_id tile = mt(f, 4, 3);
     const auto o = found(f, f.a, tile);
-    const entity_id centre = o.base_centre;
+    const entity_id centre = o.centre;
     const uint32_t pid = f.w.provinces.province_of(tile);
     const province* pr = f.w.provinces.find(pid);
     int owned = 0;
@@ -470,7 +960,7 @@ void rows_found()
     const entity_id m = market_for_tile(f.w, tile);
     const bool market_ok = m != null_entity && f.w.markets.at(m).body == f.moon && f.w.markets.at(m).centre_tile == tile;
     const auto nm = f.w.population_centre_name.find(centre);
-    check(o.result == space_command_result::applied && centre != null_entity
+    check(o.result == offworld_base_result::ok && centre != null_entity
               && f.w.population_centres.at(centre).population == 4 && f.w.population_centre_tile.at(centre) == tile
               && f.w.offworld_bases.count(centre) == 1 && nm != f.w.population_centre_name.end() && nm->second == "Moon Base",
           "F2a", fmt("founded: centre %u with 4 (thousand) on the tile, named '%s'", centre,
@@ -494,11 +984,7 @@ void rows_found()
     }
     check(market_ok && f.w.markets.size() == markets_before + 1 && tile_has_road(f.w.tiles.at(tile)), "F2d",
           fmt("a market founded on the base tile (the body had none: %d, %zu -> %zu); a Track laid on it (edges %u)", market_ok ? 1 : 0, markets_before, f.w.markets.size(), static_cast<unsigned>(f.w.tiles.at(tile).road_edges)));
-    check(space_unit_colonists(f.w, f.passenger) == 0 && f.w.space_colonists.empty()
-              && f.w.space_units.at(f.carrier).cargo == 0.0f && f.w.space_hauls.count(f.carrier) == 0
-              && f.w.space_units.count(f.passenger) == 1,
-          "F2e", "the colonists and the kit spent; the Landers stay, empty");
-    check(found(f, f.a, mt(f, 5, 3)).base == offworld_base_result::rejected_claimed
+    check(found(f, f.a, mt(f, 5, 3)).result == offworld_base_result::rejected_claimed
               || f.w.provinces.province_of(mt(f, 5, 3)) != pid,
           "F3", "a second founding in the held province is refused (claimed)");
 
@@ -536,7 +1022,7 @@ void rows_life_support()
     ready(f);
     const entity_id tile = mt(f, 4, 3);
     const auto o = found(f, f.a, tile);
-    const entity_id centre = o.base_centre;
+    const entity_id centre = o.centre;
     const entity_id m = market_for_tile(f.w, tile);
     market_component& mk = f.w.markets.at(m);
     mk.inventory[ri(resource_type::water)] = 10.0f;
@@ -588,7 +1074,7 @@ void rows_life_support()
         ready(h);
         const entity_id ht = mt(h, 4, 3);
         const auto ho = found(h, h.a, ht);
-        const entity_id hc = ho.base_centre;
+        const entity_id hc = ho.centre;
         market_component& hm = h.w.markets.at(market_for_tile(h.w, ht));
         hm.base_price[ri(resource_type::water)] = 3.0f;
         hm.base_price[ri(resource_type::food_rations)] = 5.0f;
@@ -609,15 +1095,6 @@ void rows_life_support()
               fmt("unfed, unfed, fed x3: %d fed months, population %d of 4 (the carry outlives a fed month)",
                   fed_months, pop));
     }
-
-    fixture g; build(g);
-    embark(g, g.a, g.passenger, 3);
-    g.w.space_units.erase(g.passenger);
-    const std::string before = to_bytes(g.w);
-    const std::uint64_t hb = g.w.state_hash(0);
-    run_offworld_base_quarter(g.w, offworld_base_params{});
-    check(g.w.space_colonists.empty() && to_bytes(g.w) == before && g.w.state_hash(0) == hb, "L3",
-          "colonists aboard a lost unit are pruned at the quarter; they were never in the stream or the hash");
 }
 
 void rows_determinism_and_save()
@@ -629,39 +1106,35 @@ void rows_determinism_and_save()
           "D1", fmt("two identical programmes: equal hash %016llx and stream",
                     static_cast<unsigned long long>(x.w.state_hash(0))));
 
-    // A colonist aboard too, so both halves of the section carry a record.
-    stage_lander(x.w, x.a, "bay.passenger", {x.home, orbital_node_kind::low_orbit}, space_unit_state::idle);
-    const entity_id second = x.w.space_units.rbegin()->first;
-    embark(x, x.a, second, 3);
     const std::string b = to_bytes(x.w);
     world w2;
     const bool ok = from_bytes(b, w2);
-    bool same = ok && w2.offworld_bases.size() == x.w.offworld_bases.size() && w2.space_colonists == x.w.space_colonists;
+    bool same = ok && w2.offworld_bases.size() == x.w.offworld_bases.size();
     if (same)
         for (const auto& [cid, rec] : x.w.offworld_bases)
             same = same && w2.offworld_bases.count(cid) == 1 && w2.offworld_bases.at(cid).founded_tick == rec.founded_tick
                 && w2.offworld_bases.at(cid).unfed_quarters == rec.unfed_quarters;
     check(same && w2.state_hash(0) == x.w.state_hash(0) && to_bytes(w2) == b
               && w2.provinces.provinces.size() == x.w.provinces.provinces.size(),
-          "S1", fmt("round-trip: %zu base, %zu colonist entry; equal hash; byte-identical; the spliced partition reloads",
-                    x.w.offworld_bases.size(), x.w.space_colonists.size()));
+          "S1", fmt("round-trip: %zu base; equal hash; byte-identical; the spliced partition reloads",
+                    x.w.offworld_bases.size()));
 
     const std::size_t sec = world_save_offworld_base_section_bytes(x.w);
     std::ostringstream o87(std::ios::binary);
     write_world_snapshot_pre_offworld_bases(x.w, o87);
-    check(o87.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, x.w) /* the space merge: a v89 stream carries no space section */ + world_save_era_goods_bytes(x.w) /* BL-1891 (v113) */ == b.size() && sec == 8 + 16 + 8, "S1b", // BL-1642: v95's base record is 16 bytes // BL-1606 (v91) follows
+    check(o87.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, x.w) /* the space merge: a v89 stream carries no space section */ + world_save_era_goods_bytes(x.w) /* BL-1891 (v113) */ == b.size() && sec == 8 + 16, "S1b", // BL-1642: v95's base record is 16 bytes // BL-1606 (v91) follows
           fmt("v89 (no space section) %zu, section %zu, today %zu", o87.str().size(), sec, b.size()));
     {
         fixture e; build(e);
         std::ostringstream oe(std::ios::binary);
         write_world_snapshot_pre_offworld_bases(e.w, oe);
         world we;
-        check(from_bytes(oe.str(), we) && we.offworld_bases.empty() && we.space_colonists.empty()
+        check(from_bytes(oe.str(), we) && we.offworld_bases.empty()
                   && world_save_offworld_base_section_bytes(e.w) == 8, // the space merge: v89 drops every space section, so not the space world's hash
-              "S1c", "a base-free world's v89 stream reads, with no base and nobody aboard");
+              "S1c", "a base-free world's v89 stream reads, with no base");
     }
 
-    // Tampers. Section: u32 n, (centre, i32 founded, i32 unfed, i32 carry), u32 n, (unit, i32 count).
+    // Tampers. Section: u32 n, (centre, i32 founded, i32 unfed, i32 carry), u32 0 (colonists aboard: none from v121).
     const std::size_t s0 = b.size() - sec - (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(x.w) + (world_save_migration_carry_section_bytes(x.w) + (world_save_carve_pricing_section_bytes(x.w) + (world_save_seats_section_bytes(x.w) + (world_save_rival_held_section_bytes(x.w) + world_save_rockets_section_bytes(x.w) /* BL-1920 (v121) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */); // BL-1606 (v91) follows
     const std::size_t base0 = s0 + 4;
     const std::size_t col0 = s0 + 4 + 16 + 4;
@@ -680,14 +1153,11 @@ void rows_determinism_and_save()
     { std::string bad = b; put_u32(bad, base0 + 8, static_cast<uint32_t>(-1)); expect(refused(bad), "unfed<0"); }
     { std::string bad = b; put_u32(bad, base0 + 12, 1000u); expect(refused(bad), "carry>=1000"); }
     { std::string bad = b; put_u32(bad, base0 + 12, static_cast<uint32_t>(-1)); expect(refused(bad), "carry<0"); }
-    { std::string bad = b; put_u32(bad, col0, 0x00FFFFFFu); expect(refused(bad), "ghost-unit"); }
-    { std::string bad = b; put_u32(bad, col0, x.carrier); expect(refused(bad), "cargo-bay-unit"); }
-    { std::string bad = b; put_u32(bad, col0 + 4, 7); expect(refused(bad), "over-berths"); }
-    { std::string bad = b; put_u32(bad, col0 + 4, 0); expect(refused(bad), "zero"); }
+    { std::string bad = b; put_u32(bad, col0 - 4, 1); expect(refused(bad), "colonists aboard (v121)"); }
     { std::string bad = b; put_u32(bad, s0, 5); expect(refused(bad), "count"); }
     expect(refused(b.substr(0, b.size() - 1)), "truncated");
-    check(all, "S2", "tampered sections refused whole (ghost centre, a home-world centre, negative founded/unfed, ghost "
-                     "unit, a cargo Lander, over the berths, zero aboard, a bad count, truncation)"
+    check(all, "S2", "tampered sections refused whole (ghost centre, a home-world centre, negative founded/unfed, "
+                     "a colonist count, a bad count, truncation)"
                          + (why.empty() ? std::string() : " FAILED:" + why));
 }
 
@@ -752,29 +1222,6 @@ void rows_economy()
           fmt("with no hub the same mine extracts %.2f: a base makes no points of its own, as no city does", out_without));
 }
 
-/// The Early Space node index of store id @p id, or -1.
-int es_node_of(const char* id)
-{
-    for (int n = 0; n < io::es::node_count; ++n)
-        if (std::strcmp(io::es::nodes[static_cast<std::size_t>(n)].id, id) == 0)
-            return n;
-    return -1;
-}
-
-/// Stage a base of @p nation on moon tile @p tile straight into the stores (a record,
-/// a centre of one thousand, the tile the nation's).
-entity_id stage_base(fixture& f, entity_id nation, entity_id tile)
-{
-    const entity_id cid = f.w.create_entity();
-    population_centre_component pc;
-    pc.population = 1;
-    f.w.population_centres.emplace(cid, pc);
-    f.w.population_centre_tile[cid] = tile;
-    f.w.offworld_bases[cid] = offworld_base{};
-    f.w.set_tile_nation(tile, nation);
-    return cid;
-}
-
 void rows_limit()
 {
     // BL-1817 (BASE_LIMIT_BY_TECH; NATIONS.md § Off-world bases, Ben 2026-12-03): 2
@@ -828,19 +1275,21 @@ void rows_limit()
     const int lim0 = offworld_base_limit(f.w, f.a);
     const std::string b0 = to_bytes(f.w);
     const std::uint64_t h0 = f.w.state_hash(0);
-    const auto third = found(f, f.a, target);
+    const auto third = launch(f, f.a, f.pad, target);
     check(lim0 == 2 && offworld_base_count(f.w, f.a) == 2 && !offworld_base_under_limit(f.w, f.a)
               && third.base == offworld_base_result::rejected_base_limit && unchanged(f, b0, h0), "K1",
-          fmt("no raising node: limit %d, %d held; the third founding is refused (rejected_base_limit) and writes nothing",
+          fmt("no raising node: limit %d, %d held; the third Lander is refused (rejected_base_limit) and writes nothing",
               lim0, offworld_base_count(f.w, f.a)));
     check(offworld_base_limit(f.w, f.b) == 2 && offworld_base_count(f.w, f.b) == 0, "K2",
           "the limit is every nation's: Beta's is 2 too, with none held");
 
     held.set(static_cast<std::size_t>(raise_nodes[0]));
     const int lim1 = offworld_base_limit(f.w, f.a);
-    const auto raised = found(f, f.a, target);
+    const auto raised = launch(f, f.a, f.pad, target);
+    if (!f.w.rocket_flights.empty())
+        land(f.w, f.w.rocket_flights.begin()->first);
     check(lim1 == 3 && raised.result == space_command_result::applied && offworld_base_count(f.w, f.a) == 3, "K3",
-          fmt("Refuelled Off-World held: limit %d, and the same founding now lands (%d held)",
+          fmt("Refuelled Off-World held: limit %d, and the same Lander now lands a base (%d held)",
               lim1, offworld_base_count(f.w, f.a)));
     check(!offworld_base_under_limit(f.w, f.a), "K3b", "at 3 of 3 the limit binds again");
 
@@ -863,16 +1312,18 @@ void rows_guard()
     const std::uint64_t h0 = f.w.state_hash(0);
     const std::string b0 = to_bytes(f.w);
     run_offworld_base_quarter(f.w, offworld_base_params{});
-    check(f.w.offworld_bases.empty() && f.w.space_colonists.empty() && f.w.state_hash(0) == h0 && to_bytes(f.w) == b0,
-          "G1", "no base and nobody aboard: the quarter does nothing at all");
+    check(f.w.offworld_bases.empty() && f.w.state_hash(0) == h0 && to_bytes(f.w) == b0,
+          "G1", "no base: the quarter does nothing at all");
 }
 
 } // namespace
 
 int main()
 {
-    std::printf("base_harness — BL-1601 (off-world bases)\n");
-    rows_embark();
+    std::printf("base_harness — BL-1601 (off-world bases), BL-1924 (the Lander mission)\n");
+    rows_mission();
+    rows_retired();
+    rows_old_stream();
     rows_found();
     rows_life_support();
     rows_determinism_and_save();

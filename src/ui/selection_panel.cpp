@@ -245,7 +245,7 @@ void draw_survey_section(const world& w, entity_id body_id)
                 // The prospectors space_effects.cpp steps and their rate (BL-1820:
                 // the rule's own read, Survey satellites included).
                 const space_prospect_rate_info pri = space_prospect_rate(w, viewing_nation(w), body_id);
-                const int ground = pri.rovers + pri.landers;
+                const int ground = pri.rovers;
                 // A body not yet partitioned (pt.total 0) has nothing prospected and
                 // partitions at its first prospect; mapped ground waits on a prospector.
                 if (pt.total > 0 && prospected >= pt.mapped)
@@ -257,7 +257,7 @@ void draw_survey_section(const world& w, entity_id body_id)
                     ImGui::TextDisabled("Prospecting: %d on the ground, %d province%s a month.", ground,
                                         pri.rate, pri.rate == 1 ? "" : "s");
                 else
-                    ImGui::TextDisabled("Land a Lander or a rover here to prospect.");
+                    ImGui::TextDisabled("Land a rover here to prospect.");
                 break;
             }
         case survey_phase::hidden:

@@ -18,9 +18,7 @@
 --                         satellite in transit to the moon's L4.
 --   space_fleet_fixture   a Frigate design, two Frigates idle in home low orbit, one in
 --                         transit to the moon, a rival Frigate in high orbit, debris there.
---   base_prospect_fixture the moon mapped; a passenger lander (with colonists) and a cargo
---                         lander (with a base kit) landed on it; a passenger lander idle in
---                         home low orbit.
+--   base_prospect_fixture the moon mapped; two rovers active on it.
 --
 -- BL-1791 (space playtest economy) then makes it a programme that runs: space_economy_fixture
 -- banks the pads, crews to the astronaut cap, fits the station a Dock, a Fuel depot, Power,
@@ -56,7 +54,7 @@ print(string.format("space_playtest: fleets - units %d (%d in transit), debris %
                     fl.units or 0, fl.in_transit or 0, tostring(fl.debris)))
 
 local bp = verify.base_prospect_fixture()
-print(string.format("space_playtest: moon base kit staged %s on %s", tostring(bp.staged), tostring(bp.body)))
+print(string.format("space_playtest: moon mapped, rovers staged %s on %s", tostring(bp.staged), tostring(bp.body)))
 
 assert((ns.satellites or 0) > 0 and (fl.units or 0) > 0 and bp.staged,
        "a space fixture staged nothing")
@@ -74,7 +72,7 @@ assert(verify.save("space_playtest.iosave"), "save failed")
 assert(verify.load("space_playtest.iosave"), "the save does not load back")
 print("space_playtest: saved space_playtest.iosave")
 
--- The moon as the year left it: how many provinces the Landers prospected (BL-1798).
+-- The moon as the year left it: how many provinces the rovers prospected (BL-1798).
 verify.goto_surface(bp.body)
 verify.frames(3)
 local pm = verify.prospect_mask()
@@ -158,9 +156,9 @@ do
             verify.expect(l.prospect_chosen == name, "the combo chooses " .. name)
             for _, r in ipairs(l.prospect_rows) do
                 if r.chosen then
-                    print(string.format("space_playtest: prospecting %s - provinces %d/%d, map %d/%d, rovers %d, landers %d, rate %d | %s | %s | %s",
+                    print(string.format("space_playtest: prospecting %s - provinces %d/%d, map %d/%d, rovers %d, rate %d | %s | %s | %s",
                         r.body, r.prospected, r.provinces, l.prospect_map_prospected, l.prospect_map_provinces,
-                        r.rovers, r.landers, r.rate, r.state_text, r.action_text, r.wait_text))
+                        r.rovers, r.rate, r.state_text, r.action_text, r.wait_text))
                     verify.expect(r.state_text ~= "", "the chosen body says who prospects there, or that none does")
                     verify.expect(l.prospect_map_drawn and l.prospect_map_prospected == r.prospected
                                   and l.prospect_map_provinces == r.provinces,
@@ -214,7 +212,7 @@ do
     print(string.format("space_playtest: Recruit Space - %d sites (%d pads), chosen %d, %d rows",
         #led.space_site_rows, pads, led.space_site, #led.space_raises))
     verify.expect(pads > 0, "the site picker lists the home Launchpad")
-    -- The shortest live raise at a pad (a Hauler where one is live).
+    -- The shortest live raise at a pad (a Tug where one is live).
     local pick = nil
     for _, r in ipairs(led.space_raises) do
         verify.expect(r.design_x == nil, "no Recruit row carries a Design press")

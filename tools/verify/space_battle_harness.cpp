@@ -9,16 +9,17 @@
 //
 //   S1  NO HOSTILITY: an A frigate and a B frigate share home low orbit; no stance
 //       row -> no battle, no damage, the world untouched by the day.
-//   S2  UNARMED: A hostile, A's frigate and B's hauler -> no battle (B is not armed).
+//   (BL-1924: the unarmed ship is a Tug, where a Hauler stood.)
+//   S2  UNARMED: A hostile, A's frigate and B's tug -> no battle (B is not armed).
 //   S3  OPENS: B raises a frigate -> one battle opens that day between A and B at the
 //       node, fought once; the hostility is one-directional (A -> B) and still opens it.
 //   S4  THE EXCHANGE: two A frigates (pool 20) against B's frigate (armour 8, hp 50)
-//       and hauler: 12 a day lands on the frigate, B's 10 lands 2 on A's lower-id
+//       and tug: 12 a day lands on the frigate, B's 10 lands 2 on A's lower-id
 //       frigate — exact, per day, from the catalogue.
 //   S5  ARMOUR: the same fire against a composite-armoured B frigate (armour 15)
 //       lands 5 a day; the difference is the armour difference.
 //   S6  ORDER AND LOSS: the frigate (escort) dies first; the day's leftover fire walks
-//       on to the unarmed hauler; units and crew lost are tallied, mass destroyed is
+//       on to the unarmed tug; units and crew lost are tallied, mass destroyed is
 //       dry mass + cargo; B is out (destroyed), the battle decided, the report kept.
 //   S7  DEFENCE: B's station with one Defence module and no unit: the module makes B
 //       armed (a battle opens), fires 12 a day (4 lands through a whipple frigate),
@@ -210,9 +211,9 @@ space_design design_of(std::initializer_list<std::pair<sk, const char*>> items)
 }
 
 // Function-local statics: the catalogue is another TU's static (init order).
-const space_design& hauler_d()
+const space_design& tug_d()
 {
-    static const space_design d = design_of({{sk::drive, "drive.chemical"}, {sk::tanks, "tanks.extended"}, {sk::bay, "bay.cargo"}});
+    static const space_design d = design_of({{sk::drive, "drive.chemical"}, {sk::tanks, "tanks.extended"}, {sk::debris_arm, "arm.capture"}});
     return d;
 }
 const space_design& frigate_d()
@@ -227,7 +228,7 @@ const space_design& frigate_heavy_d()
                                              {sk::armament, "armament.kinetic"}, {sk::armour, "armour.composite"}});
     return d;
 }
-#define k_hauler        hauler_d()
+#define k_tug        tug_d()
 #define k_frigate       frigate_d()
 #define k_frigate_heavy frigate_heavy_d()
 
@@ -259,7 +260,7 @@ void build(fixture& f, bool heavy_b = false)
         nc.astronauts = 80;
         grant_keys(w, n);
         add_pad(w, n, f.home_tile);
-        set_space_unit_design(w, n, space_hull::hauler, k_hauler);
+        set_space_unit_design(w, n, space_hull::tug, k_tug);
     }
     set_space_unit_design(w, f.a, space_hull::frigate, k_frigate);
     set_space_unit_design(w, f.b, space_hull::frigate, heavy_b ? k_frigate_heavy : k_frigate);
@@ -325,7 +326,7 @@ void programme(fixture& f)
     const entity_id a1 = raise(f, f.a, space_hull::frigate);
     raise(f, f.a, space_hull::frigate);
     const entity_id b1 = raise(f, f.b, space_hull::frigate);
-    raise(f, f.b, space_hull::hauler);
+    raise(f, f.b, space_hull::tug);
     defended_station(f, f.b, 1);
     declare_hostile(f.w, f.a, f.b);
     day(f, 2);
@@ -349,9 +350,9 @@ int main()
     {
         const space_design_stats fr = evaluate_space_design(space_hull::frigate, k_frigate);
         const space_design_stats fh = evaluate_space_design(space_hull::frigate, k_frigate_heavy);
-        const space_design_stats ha = evaluate_space_design(space_hull::hauler, k_hauler);
+        const space_design_stats ha = evaluate_space_design(space_hull::tug, k_tug);
         std::printf("frigate: fp %.0f armour %.0f hp %.0f dry %.0f crew %d | heavy: armour %.0f hp %.0f | "
-                    "hauler: hp %.0f dry %.0f crew %d\n",
+                    "tug: hp %.0f dry %.0f crew %d\n",
                     fr.firepower, fr.armour, fr.hull_points, fr.dry_mass, fr.crew, fh.armour, fh.hull_points,
                     ha.hull_points, ha.dry_mass, ha.crew);
     }
@@ -376,11 +377,11 @@ int main()
         fixture f;
         build(f);
         const entity_id a1 = raise(f, f.a, space_hull::frigate);
-        const entity_id bh = raise(f, f.b, space_hull::hauler);
+        const entity_id bh = raise(f, f.b, space_hull::tug);
         declare_hostile(f.w, f.a, f.b);
         const space_battle_day_report r = day(f, 3);
         check(bh != null_entity && f.w.space_battles.empty() && r.opened == 0 && hp(f, bh) == 20.0f && hp(f, a1) == 50.0f,
-              "S2", "A hostile, B present with a hauler only: B is not armed, no battle");
+              "S2", "A hostile, B present with a tug only: B is not armed, no battle");
     }
 
     // ---- S3..S6 the exchange ------------------------------------------------
@@ -391,7 +392,7 @@ int main()
         build(f);
         const entity_id a1 = raise(f, f.a, space_hull::frigate);
         const entity_id a2 = raise(f, f.a, space_hull::frigate);
-        const entity_id bh = raise(f, f.b, space_hull::hauler);
+        const entity_id bh = raise(f, f.b, space_hull::tug);
         const entity_id b1 = raise(f, f.b, space_hull::frigate);
         declare_hostile(f.w, f.a, f.b); // one direction only
         const space_battle_day_report r1 = day(f);
@@ -404,10 +405,10 @@ int main()
         check(hp(f, b1) == 38.0f && hp(f, bh) == 20.0f && hp(f, a1) == 48.0f && hp(f, a2) == 50.0f
                   && b->sides[0].damage_landed == 12.0f && b->sides[1].damage_landed == 2.0f,
               "S4", fmt("A's pool 20 - armour 8 lands 12 on B's frigate (hp %.0f); B's 10 - 8 lands 2 on A's "
-                        "lower-id frigate (hp %.0f / %.0f); the hauler untouched (%.0f)",
+                        "lower-id frigate (hp %.0f / %.0f); the tug untouched (%.0f)",
                         hp(f, b1), hp(f, a1), hp(f, a2), hp(f, bh)));
 
-        // Day 2..4: 12 a day -> 2 hp left; day 5 kills it and 10 spills onto the hauler.
+        // Day 2..4: 12 a day -> 2 hp left; day 5 kills it and 10 spills onto the tug.
         day(f, 3);
         const bool before = hp(f, b1) == 2.0f && hp(f, bh) == 20.0f && hp(f, a1) == 42.0f;
         const int crew_b1 = f.w.space_units.at(b1).crew;
@@ -420,7 +421,7 @@ int main()
                   && b->sides[1].crew_lost == crew_b1 && b->mass_destroyed == fs.dry_mass && b->days == 5
                   && r5.units_lost == 1 && r5.mass_destroyed.size() == 1 && r5.mass_destroyed[0].first == f.low
                   && r5.mass_destroyed[0].second == fs.dry_mass && hp(f, a1) == 40.0f,
-              "S6", fmt("day 5: the escort dies first (crew %d lost), 20-8-2 = 10 spills onto the hauler (hp %.0f); "
+              "S6", fmt("day 5: the escort dies first (crew %d lost), 20-8-2 = 10 spills onto the tug (hp %.0f); "
                         "mass destroyed %.0f (the debris seam); B destroyed, battle decided after %d days",
                         crew_b1, hp(f, bh), b ? b->mass_destroyed : -1.0f, b ? b->days : -1));
         const space_battle_day_report r6 = day(f, 2);
@@ -556,14 +557,14 @@ int main()
         defended_station(f, f.b, 1);
         const entity_id a1 = raise(f, f.a, space_hull::frigate);
         raise(f, f.a, space_hull::frigate);
-        raise(f, f.b, space_hull::hauler);
+        raise(f, f.b, space_hull::tug);
         declare_hostile(f.w, f.a, f.b);
         day(f);
         order_space_unit(f.w, p, f.a, a1, f.high);
         const space_battle* b = only_battle(f);
         const bool staged = b != nullptr && b->withdrawing.size() == 1 && b->module_damage.empty()
                          && b->state == space_battle_state::open;
-        // The hauler (unarmed, ranked before modules) soaked day 1's fire; day 2's
+        // The tug (unarmed, ranked before modules) soaked day 1's fire; day 2's
         // lands on the module, and the first withdrawal flies.
         day(f);
         // Re-stage a withdrawal after day 2 so the stream carries one.

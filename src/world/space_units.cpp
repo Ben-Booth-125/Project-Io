@@ -96,7 +96,7 @@ bool in_transit(const space_unit& u) { return u.state == space_unit_state::in_tr
 /// Whether @p nation holds every key @p h and @p d need.
 bool keys_held(const world& w, entity_id nation, space_hull h, const space_design& d)
 {
-    if (!nation_has_mechanic(w, nation, k_hulls[static_cast<std::size_t>(h)].key))
+    if (space_hull_retired(h) || !nation_has_mechanic(w, nation, k_hulls[static_cast<std::size_t>(h)].key))
         return false;
     for (std::size_t s = 0; s < space_unit_slot_count; ++s)
     {
@@ -326,6 +326,8 @@ space_unit_result raise_gate(const world& w, entity_id nation, space_hull h)
         return space_unit_result::rejected_invalid;
     if (w.nations.find(nation) == w.nations.end())
         return space_unit_result::rejected_unknown_nation;
+    if (space_hull_retired(h))
+        return space_unit_result::rejected_retired;
     const space_design* d = space_unit_design_of(w, nation, h);
     if (d == nullptr || !evaluate_space_design(h, *d).valid)
         return space_unit_result::rejected_no_design;
@@ -495,6 +497,8 @@ space_unit_result set_space_unit_design(world& w, entity_id nation, space_hull h
         return space_unit_result::rejected_invalid;
     if (w.nations.find(nation) == w.nations.end())
         return space_unit_result::rejected_unknown_nation;
+    if (space_hull_retired(h))
+        return space_unit_result::rejected_retired;
     if (!evaluate_space_design(h, d).valid)
         return space_unit_result::rejected_invalid;
     if (!keys_held(w, nation, h, d))

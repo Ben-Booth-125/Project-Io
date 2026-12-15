@@ -116,16 +116,8 @@ space_prospect_rate_info prospect_rate_at(const world& w, entity_id nation, enti
                  && space_served_body(a.node) == body && !solar_storm_satellite_dark(w, a, tick))
             ++r.satellites;
     }
-    for (const auto& [id, u] : w.space_units) // ascending id
-    {
-        (void)id;
-        if (u.owner == nation && u.hull == space_hull::lander && u.state == space_unit_state::landed
-            && u.node.kind == orbital_node_kind::surface && u.node.body == body)
-            ++r.landers;
-    }
-    const int ground = r.rovers + r.landers;
-    if (ground > 0)
-        r.rate = ground * std::max(0, p.prospect_provinces_per_month)
+    if (r.rovers > 0)
+        r.rate = r.rovers * std::max(0, p.prospect_provinces_per_month)
                + r.satellites * std::max(0, p.prospect_per_survey_satellite);
     return r;
 }
@@ -372,13 +364,6 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
                 && a.node.kind == orbital_node_kind::surface)
                 groups.insert({a.owner, a.node.body});
         }
-        for (const auto& [id, u] : w.space_units) // ascending id
-        {
-            (void)id;
-            if (u.hull == space_hull::lander && u.state == space_unit_state::landed
-                && u.node.kind == orbital_node_kind::surface)
-                groups.insert({u.owner, u.node.body});
-        }
         for (const auto& [owner, body] : groups)
         {
             const space_prospect_rate_info ri = prospect_rate_at(w, owner, body, p, econ_tick);
@@ -390,7 +375,7 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
                 else
                 {
                     if (pr == survey_prospect_result::not_mapped)
-                        rep.prospect_unmapped += ri.rovers + ri.landers;
+                        rep.prospect_unmapped += ri.rovers;
                     break;
                 }
             }

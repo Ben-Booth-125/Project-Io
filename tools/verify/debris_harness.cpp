@@ -258,7 +258,6 @@ void build(fixture& f, bool heavy = false)
         nc.astronauts = 80;
         grant_keys(w, n);
         add_pad(w, n, f.home_tile);
-        set_space_unit_design(w, n, space_hull::hauler, hauler_d());
         set_space_unit_design(w, n, space_hull::tug, tug_d());
         set_space_unit_design(w, n, space_hull::frigate, heavy ? frigate_heavy_d() : frigate_d());
     }
@@ -271,6 +270,17 @@ void build(fixture& f, bool heavy = false)
 
 entity_id raise(fixture& f, entity_id n, space_hull h)
 {
+    if (space_hull_retired(h)) // BL-1924: a bystander with no arm, staged over a raised Tug
+    {
+        const entity_id id = raise(f, n, space_hull::tug);
+        const space_design_stats st = evaluate_space_design(h, hauler_d());
+        space_unit& u = f.w.space_units.at(id);
+        u.hull        = h;
+        u.design      = hauler_d();
+        u.propellant  = st.tank;
+        u.hull_points = st.hull_points;
+        return id;
+    }
     return raise_space_unit_at_pad(f.w, space_unit_params{}, n, h, f.home).unit;
 }
 

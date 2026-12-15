@@ -162,6 +162,7 @@ std::string space_unit_refusal_text(std::uint8_t result)
         case space_unit_result::rejected_boost_short:           return "the pad holds too little boost for the climb.";
         case space_unit_result::rejected_tank_full:             return "tank full.";
         case space_unit_result::rejected_no_rocket:             return "the pad holds no whole rocket.";
+        case space_unit_result::rejected_retired:               return "that hull is no longer built.";
     }
     return "refused.";
 }
@@ -178,7 +179,7 @@ bool space_designer_open_on(const ui_state& s, int hull)
 
 void toggle_space_designer(ui_state& s, int hull)
 {
-    if (hull < 0 || hull >= static_cast<int>(space_hull_count))
+    if (hull < 0 || hull >= static_cast<int>(space_hull_count) || space_hull_retired(static_cast<space_hull>(hull)))
         return;
     if (space_designer_open_on(s, hull))
         fold(s);
@@ -212,7 +213,7 @@ void draw_space_design_canvas(const world& w, const recipe_registry& reg, ui_sta
         d.save_pressed = false;
         return;
     }
-    if (h >= static_cast<int>(space_hull_count))
+    if (h >= static_cast<int>(space_hull_count) || space_hull_retired(static_cast<space_hull>(h)))
     {
         fold(s);
         return;

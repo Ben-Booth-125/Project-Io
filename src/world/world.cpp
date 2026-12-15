@@ -1548,14 +1548,9 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_u32(h, o.target);
             }
         }
-        // BL-1601: the off-world bases and the colonists aboard — folded only when
-        // either is held, so a world without them hashes as before. Colonists count
-        // on live units only, as the save writes them: colonists aboard a lost unit
-        // are gone with it (pruned at the quarter).
-        uint32_t live_colonists = 0;
-        for (const auto& [uid, n] : space_colonists)
-            live_colonists += space_units.count(uid) != 0 ? 1u : 0u;
-        if (!offworld_bases.empty() || live_colonists != 0)
+        // BL-1601: the off-world bases — folded only when any is held, so a world
+        // without one hashes as before.
+        if (!offworld_bases.empty())
         {
             fnv1a_u32(h, 0x5F19u); // tag
             fnv1a_u32(h, static_cast<uint32_t>(offworld_bases.size()));
@@ -1566,13 +1561,7 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_u32(h, static_cast<uint32_t>(b.unfed_quarters));
                 fnv1a_u32(h, static_cast<uint32_t>(b.loss_carry_milli)); // BL-1642
             }
-            fnv1a_u32(h, live_colonists);
-            for (const auto& [uid, n] : space_colonists)
-                if (space_units.count(uid) != 0)
-                {
-                    fnv1a_u32(h, uid);
-                    fnv1a_u32(h, static_cast<uint32_t>(n));
-                }
+            fnv1a_u32(h, 0u); // the colonists once counted aboard units (BL-1924: none): the fold's shape stays
         }
         // BL-1606: the space firsts taken — folded only when any is, so a world
         // where none is taken hashes as before.

@@ -22,7 +22,7 @@ verify.frames(2)
 -- The moon mapped whole and nothing prospected, and a rocket in flight between two
 -- bodies (BL-1923).
 local bp = verify.base_prospect_fixture()
-verify.expect(bp.staged, "the base fixture staged the moon and its Landers")
+verify.expect(bp.staged, "the base fixture staged the moon and its rovers")
 verify.seed_convoy("home", "asteroid", "iron_ore", 50.0, 0.5, true)
 
 verify.command("ascend")

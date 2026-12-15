@@ -255,7 +255,7 @@ opened it closes it; so do its return control, Escape and the ledger's close.
   drawing.
 - **The hull, drawn, with its slots on it.** The hull is a schematic across the left of the canvas
   — engine bell at the stern, body, nose. Its slots sit on it stern to bow: drive, tanks, then the
-  payload — a bay on a hauler or lander; armour and armament on a frigate or cruiser; a debris arm
+  payload — armour and armament on a frigate or cruiser; a debris arm
   on a tug. Each slot is a box naming the module fitted, or "(empty)"; a box whose draft differs
   from the saved design is marked changed. The hull's own mass, hull points and crew, and whether
   it launches from a surface, sit under it.

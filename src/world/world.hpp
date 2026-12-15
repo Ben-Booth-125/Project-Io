@@ -1303,9 +1303,8 @@ struct world
     /// `body_survey_knowledge`; survey_system.hpp § Mapping, then prospecting).
     /// SERIALISED (world_save.cpp, the BL-1600 section) and hashed when non-empty.
     std::map<std::pair<entity_id, entity_id>, body_survey_knowledge> survey_knowledge;
-    /// The kit held aboard a landed Lander, keyed by the unit's id (space_convoy.hpp): what
-    /// is left of the Hauler's cargo store (BL-1923), read by the founding alone
-    /// (offworld_base.cpp). NOTHING IN THE GAME WRITES IT. Neither saved nor hashed: an old
+    /// The retired Hauler's cargo store (BL-1923; space_convoy.hpp), kept so a check can
+    /// write an old stream. NOTHING IN THE GAME READS OR WRITES IT. Neither saved nor hashed: an old
     /// stream's records are dropped as they are read (world_save.hpp, the v87 paragraph).
     std::map<entity_id, space_haul> space_hauls;
     /// BL-1920 - every rocket in flight and every standing rocket order, keyed by an id
@@ -1329,10 +1328,6 @@ struct world
     /// the tile its body and owner. SERIALISED (world_save.hpp's BL-1601 block),
     /// hashed when non-empty.
     std::map<entity_id, offworld_base> offworld_bases;
-    /// BL-1601 — the colonists aboard each space unit carrying any (thousands of
-    /// heads), keyed by the unit's id. SERIALISED with the bases (live units only),
-    /// hashed when non-empty.
-    std::map<entity_id, int32_t> space_colonists;
     /// BL-1606 — the space firsts taken, keyed by `space_first_kind` (space_firsts.hpp;
     /// ERAS.md § Firsts): who took each and when. A first is never taken twice.
     /// SERIALISED (world_save.hpp's BL-1606 block), hashed when non-empty.

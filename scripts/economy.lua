@@ -1560,12 +1560,8 @@ economy = {
     -- absent key keeps them. Every other economy.nation_ai key stays at its
     -- struct default. Loader bounds: integers, rejected by name when outside.
     nation_ai = {
-        -- Off-world bases a rival founds toward; at the count it stops raising
-        -- Landers for a base (prospecting and its bases go on). [0, 1024]
+        -- Off-world bases a rival founds toward, by Lander. [0, 1024]
         far_space_bases_max            = 1,
-        -- Colonists (thousands) one embark boards: at least the founding
-        -- minimum, at most the Lander's free berths. [1, 65536]
-        far_space_colonists            = 4,
         -- Armed hulls a rival keeps per nation it is hostile to, and its
         -- ceiling in all: a war is the reason to raise one. [0, 1024]
         far_space_warships_per_hostile = 2,

@@ -961,9 +961,10 @@ void save_rows(const recipe_registry& reg)
         write_world_snapshot_pre_rockets(w, os);
         world r;
         const bool ok = from_bytes(os.str(), r);
-        check(ok && r.space_hauls.empty() && r.space_units.size() == 2 && r.space_units.at(u).cargo == 0.0f
-                  && r.space_units.at(u2).cargo == 0.0f && r.convoys.size() == 1 && r.convoys[0].arrived,
-              "V2a", ok ? "both units stand with nothing aboard; the riding convoy is down at its market" : "the old stream did not read");
+        check(ok && r.space_hauls.empty() && r.space_units.empty() && r.convoys.size() == 1 && r.convoys[0].arrived
+                  && near_to(r.markets.at(f.home_mkt).inventory[ORE], w.markets.at(f.home_mkt).inventory[ORE] + 8.0, 1e-3),
+              "V2a", ok ? "both retired Haulers are gone (BL-1924); the riding convoy is down at its market and the hand-loaded 8 ore "
+                           "is back on the shelf it was bought from" : "the old stream did not read");
         if (ok)
             credit_arrived_convoys(r, 1);
         check(ok && near_to(r.landed(f.a, f.moon_mkt, ORE), 8.0, 1e-5), "V2b", "and its 8 ore land there at the next tick");

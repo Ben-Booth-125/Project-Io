@@ -125,8 +125,7 @@ void draw_space_unit_summary(const world& w, entity_id unit);
 void draw_circum_fleet_card(const world& w, entity_id unit, ImVec2 mouse);
 
 /// The Selection band's card for a selected space unit, with the player's
-/// orders (move with its Δv preview, dock, undock, refuel, bombard, a Lander's
-/// embark and found base) queued to `ui.space.pending`. A fleet of more than one
+/// orders (move with its Δv preview, dock, undock, refuel, bombard) queued to `ui.space.pending`. A fleet of more than one
 /// draws the FLEET CARD (BL-1794; SELECTION.md § The space-unit element): the army
 /// group element's frame - header, the fleet mark large, the fleet's stat grid, a
 /// row per ship with a tick box - and an orders column applied to the ticked ships

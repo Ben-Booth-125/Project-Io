@@ -67,11 +67,10 @@ inline constexpr std::string_view boost_dense                = "space_boost_dens
 inline constexpr std::string_view boost_propellant_only      = "space_boost_propellant_only"; // Electrolysis Plants
 inline constexpr std::string_view boost_reusable             = "space_boost_reusable";       // Reusable Boosters
 
-// ---- the two retiring hulls: no key of their own, an alias of a live one -----
+// ---- the two retired hulls: no key of their own, an alias of a live one -----
 // BL-1922 (Ben, 2026-12-15): cargo rockets replace the Hauler, and the Lander is a mission
-// Off-World Bases opens, so no node carries a hull key for either. Until the hull rows
-// themselves go (space_units.cpp), the Hauler opens with the chemical drive every Hauler
-// design needs anyway, and the Lander with Off-World Bases.
+// Off-World Bases opens, so no node carries a hull key for either. The hull rows stay
+// for old streams (space_units.cpp, `space_hull_retired`); their key opens nothing.
 inline constexpr std::string_view hull_hauler = drive_chemical;
 inline constexpr std::string_view hull_lander = base_founding;
 

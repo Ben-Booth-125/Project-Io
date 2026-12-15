@@ -15,10 +15,9 @@
 #include "space_tech_keys.hpp" // BL-1589: the near-space keys
 #include "stance.hpp"
 #include "stations.hpp"        // BL-1589: the station quote and budget
-#include "offworld_base.hpp"   // BL-1608: the base's colonists, kit and capital
+#include "offworld_base.hpp"   // BL-1608: the bodies a nation holds a base on
 #include "space_battle.hpp"    // BL-1608: space_hostile
 #include "space_bombard.hpp"   // BL-1608: blockade, the bombard verb and pick
-#include "space_convoy.hpp"    // space_haul: a landed Lander's kit
 #include "space_units.hpp"     // BL-1608: designs, raises, moves, refuel
 #include "survey_system.hpp"   // BL-1608: what a nation has mapped and prospected
 #include "unit_designs.hpp"     // BL-1533: ship_kit_item_by_id
@@ -1829,21 +1828,12 @@ uint8_t best_space_item(const world& w, entity_id nation, space_hull h, space_un
     return best;
 }
 
-/// The catalogue index of item @p id, or `k_no_space_item`.
-uint8_t space_item_index(std::string_view id)
+/// The best design the nation can hold for @p h. False when the hull is retired or its
+/// key, or any slot's item, is not held.
+bool best_space_design(const world& w, entity_id nation, space_hull h, space_design& out)
 {
-    const std::vector<space_item>& cat = space_item_catalogue();
-    for (std::size_t i = 0; i < cat.size() && i < k_no_space_item; ++i)
-        if (id == cat[i].id)
-            return static_cast<uint8_t>(i);
-    return k_no_space_item;
-}
-
-/// The best design the nation can hold for @p h (bay @p bay for a carrier).
-/// False when the hull's key, or any slot's item, is not held.
-bool best_space_design(const world& w, entity_id nation, space_hull h, uint8_t bay, space_design& out)
-{
-    if (!nation_has_mechanic(w, nation, space_hull_table()[static_cast<std::size_t>(h)].key))
+    if (space_hull_retired(h)
+        || !nation_has_mechanic(w, nation, space_hull_table()[static_cast<std::size_t>(h)].key))
         return false;
     out.fill(k_no_space_item);
     for (std::size_t s = 0; s < space_unit_slot_count; ++s)
@@ -1851,27 +1841,12 @@ bool best_space_design(const world& w, entity_id nation, space_hull h, uint8_t b
         const space_unit_slot slot = static_cast<space_unit_slot>(s);
         if (!space_hull_has_slot(h, slot))
             continue;
-        const uint8_t it = slot == space_unit_slot::bay ? bay : best_space_item(w, nation, h, slot);
+        const uint8_t it = best_space_item(w, nation, h, slot);
         if (it == k_no_space_item)
             return false;
         out[s] = it;
     }
     return evaluate_space_design(h, out).valid;
-}
-
-/// The nation's off-world bases: centres whose tile it holds.
-int own_base_count(const world& w, entity_id nation)
-{
-    int n = 0;
-    for (const auto& [cid, b] : w.offworld_bases)
-    {
-        (void)b;
-        const entity_id t = offworld_base_tile(w, cid);
-        const auto it = w.tile_to_nation.find(t);
-        if (t != null_entity && it != w.tile_to_nation.end() && it->second == nation)
-            ++n;
-    }
-    return n;
 }
 
 /// The bodies @p nation holds a base on, ascending.
@@ -1890,14 +1865,6 @@ std::vector<entity_id> own_base_bodies(const world& w, entity_id nation)
     std::sort(out.begin(), out.end());
     out.erase(std::unique(out.begin(), out.end()), out.end());
     return out;
-}
-
-float unit_kit_aboard(const world& w, const offworld_base_params& bp, entity_id unit)
-{
-    const auto hit = w.space_hauls.find(unit);
-    if (hit == w.space_hauls.end() || hit->second.phase != space_haul_phase::held || hit->second.cargo_res != bp.kit_res)
-        return 0.0f;
-    return std::max(0.0f, w.space_units.at(unit).cargo);
 }
 
 /// The raise of @p h at @p nation's staffed pad on @p body, priced as the verb
@@ -1984,7 +1951,6 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
         return pick;
     }
     const space_unit_params sup = far_space_params(reg);
-    const offworld_base_params bp; // the seam's own (space_command.cpp found_base)
     const orbital_node home_low{home, orbital_node_kind::low_orbit};
 
     far_space_block wall = far_space_block::nothing_wanted;
@@ -1999,19 +1965,11 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
     };
 
     // What it holds in space, ascending unit id.
-    bool has_pass = false, has_cargo = false, any_lander = false;
     int  armed = 0;
     for (const auto& [id, u] : w.space_units)
     {
         if (u.owner != nation)
             continue;
-        const space_design_stats st = evaluate_space_design(u.hull, u.design);
-        if (u.hull == space_hull::lander)
-        {
-            any_lander = true;
-            has_pass   = has_pass || st.passengers > 0;
-            has_cargo  = has_cargo || st.cargo > 0.0f;
-        }
         if (space_unit_firepower(u) > 0.0f)
             ++armed;
     }
@@ -2023,38 +1981,19 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
         const space_unit& u = o.unit;
         if (u.owner != nation)
             continue;
-        const space_design_stats st = evaluate_space_design(u.hull, u.design);
-        if (u.hull == space_hull::lander)
-        {
-            any_lander = true;
-            has_pass   = has_pass || st.passengers > 0;
-            has_cargo  = has_cargo || st.cargo > 0.0f;
-        }
         if (space_unit_firepower(u) > 0.0f)
             ++armed;
     }
-    const bool programme = nation_has_mechanic(w, nation, space_keys::base_founding)
-                        && own_base_count(w, nation) < std::max(0, p.far_space_bases_max);
-
     // ---- 1. DESIGN --------------------------------------------------------
-    const uint8_t bay_cargo = space_item_index("bay.cargo");
-    const uint8_t bay_pass  = space_item_index("bay.passenger");
-    const space_design* live_lander = space_unit_design_of(w, nation, space_hull::lander);
-    uint8_t lander_bay = bay_cargo;
-    if (programme && !has_pass)
-        lander_bay = bay_pass;
-    else if (has_cargo && live_lander != nullptr)
-        lander_bay = (*live_lander)[static_cast<std::size_t>(space_unit_slot::bay)];
     bool any_hull = false;
     for (std::size_t hi = 0; hi < space_hull_count; ++hi)
     {
         const space_hull h = static_cast<space_hull>(hi);
-        if (!nation_has_mechanic(w, nation, space_hull_table()[hi].key))
+        if (space_hull_retired(h) || !nation_has_mechanic(w, nation, space_hull_table()[hi].key))
             continue;
         any_hull = true;
         space_design best{};
-        const uint8_t bay = h == space_hull::lander ? lander_bay : bay_cargo;
-        if (!best_space_design(w, nation, h, bay, best))
+        if (!best_space_design(w, nation, h, best))
             continue;
         const space_design* live = space_unit_design_of(w, nation, h);
         if (live == nullptr || *live != best)
@@ -2203,187 +2142,7 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
         }
     }
 
-    // ---- 3. BASE AND PROSPECT ----------------------------------------------
-    if (live_lander == nullptr)
-    {
-        pick.block = wall;
-        return pick;
-    }
-    const space_design_stats lst = evaluate_space_design(space_hull::lander, *live_lander);
-    // TARGET: the body it has mapped most of, reachable on a full tank, no base of its own there.
-    entity_id target = null_entity;
-    int       target_mapped = 0;
-    for (const auto& [bid, b] : w.bodies) // order-free: max mapped, ties lowest id
-    {
-        (void)b;
-        if (bid == home || !survey_knowledge_applies(w, bid) || offworld_base_capital(w, nation, bid) != null_entity)
-            continue;
-        const body_survey_knowledge* k = survey_knowledge_of(w, nation, bid);
-        if (k == nullptr || k->regions_mapped <= 0)
-            continue;
-        const orbital_path_result path =
-            orbital_path(w, orbital_graph_params{}, home_low, orbital_node{bid, orbital_node_kind::surface});
-        if (!path.ok || !std::isfinite(path.dv) || static_cast<float>(path.dv) > lst.dv_capacity)
-            continue;
-        if (k->regions_mapped > target_mapped || (k->regions_mapped == target_mapped && bid < target))
-        {
-            target        = bid;
-            target_mapped = k->regions_mapped;
-        }
-    }
-    const orbital_node target_surface{target, orbital_node_kind::surface};
-
-    // a. FOUND: its landed Landers there carry the colonists and the kit.
-    if (programme && target != null_entity)
-    {
-        int64_t colonists = 0;
-        float   kit = 0.0f;
-        for (const auto& [id, u] : w.space_units)
-            if (u.owner == nation && u.hull == space_hull::lander && u.state == space_unit_state::landed
-                && u.node == target_surface)
-            {
-                colonists += space_unit_colonists(w, id);
-                kit += unit_kit_aboard(w, bp, id);
-            }
-        // BL-1817 (BASE_LIMIT_BY_TECH): a LEGALITY check, the verb's own - the founding
-        // refuses at the nation's base limit, so no site is offered past it.
-        if (colonists >= std::max<int32_t>(1, bp.min_colonists) && kit >= bp.kit_qty
-            && offworld_base_under_limit(w, nation, bp))
-        {
-            std::set<entity_id> occupied;
-            for (const auto& [cid, t] : w.population_centre_tile)
-                occupied.insert(t);
-            for (const auto& [bid, b] : w.buildings)
-                occupied.insert(b.tile);
-            entity_id best = null_entity;
-            float     best_d = -1.0f;
-            for (const auto& [tid, tc] : w.tiles) // order-free: max deposit, ties lowest id
-            {
-                if (tc.body != target || is_water(tc.substrate)
-                    || !survey_tile_id_prospected(w, nation, tid)
-                    || w.tile_to_nation.count(tid) != 0 || occupied.count(tid) != 0)
-                    continue;
-                const uint32_t pid = w.provinces.province_of(tid);
-                if (pid != 0 && province_holder_for(w, pid) != null_entity)
-                    continue;
-                float d = 0.0f;
-                for (const float v : tc.resource_deposit)
-                    d += std::max(0.0f, v);
-                if (d > best_d || (d == best_d && tid < best))
-                {
-                    best   = tid;
-                    best_d = d;
-                }
-            }
-            if (best != null_entity)
-            {
-                pick.tile = best;
-                pick.to   = target_surface;
-                return take(far_space_action::found_base);
-            }
-            note(far_space_block::no_target); // nothing prospected yet: the Landers prospect on
-        }
-    }
-
-    // b..d. The Landers at home low orbit (embark also from the home surface).
-    const bool home_pad = space_staffed_pad_on(w, nation, home) != null_entity;
-    for (const auto& [id, u] : w.space_units)
-    {
-        if (u.owner != nation || u.hull != space_hull::lander)
-            continue;
-        const space_design_stats st = evaluate_space_design(u.hull, u.design);
-        const bool at_home_low = u.state == space_unit_state::idle && u.node == home_low;
-        const bool at_home = at_home_low
-            || (u.state == space_unit_state::landed && u.node == orbital_node{home, orbital_node_kind::surface});
-        if (!at_home)
-            continue;
-        const int32_t aboard = space_unit_colonists(w, id);
-        const float   kit    = unit_kit_aboard(w, bp, id);
-        // b. EMBARK
-        if (programme && st.passengers > aboard)
-        {
-            const int32_t goal  = std::max(std::max<int32_t>(1, bp.min_colonists), p.far_space_colonists);
-            const int32_t count = std::min(st.passengers - aboard, goal - aboard);
-            if (count > 0)
-            {
-                if (!home_pad)
-                {
-                    note(far_space_block::no_pad);
-                    continue;
-                }
-                pick.unit  = id;
-                pick.count = count;
-                pick.from  = u.node;
-                return take(far_space_action::embark);
-            }
-        }
-        // d. MOVE to the target's surface: carrying what a base needs, or to prospect.
-        const bool carrying = aboard > 0 || kit >= bp.kit_qty;
-        if (at_home_low && (programme ? carrying : true))
-        {
-            if (target == null_entity)
-            {
-                note(far_space_block::no_target);
-                continue;
-            }
-            if (far_move_paid(w, u, target_surface))
-            {
-                pick.unit = id;
-                pick.from = u.node;
-                pick.to   = target_surface;
-                return take(far_space_action::lander_move);
-            }
-            float c = 0.0f;
-            const far_space_block r = quote_far_refuel(w, sup, nation, u, c);
-            if (r == far_space_block::none && space_reserve_admits(w, nation, p, c, 0.0f))
-            {
-                pick.unit = id;
-                pick.from = u.node;
-                pick.cost = c;
-                return take(far_space_action::refuel);
-            }
-            note(r == far_space_block::none ? far_space_block::reserve : far_space_block::no_dv);
-        }
-    }
-
-    // e. RAISE a Lander: none at all, or (programme) none of the live design's bay.
-    {
-        const bool live_pass = lst.passengers > 0;
-        const bool wanted = !any_lander || (programme && (live_pass ? !has_pass : !has_cargo));
-        if (wanted)
-        {
-            // A cargo Lander for the kit is raised only when, laden on a full tank, it
-            // could fly the kit to the target's surface.
-            space_unit probe;
-            probe.hull       = space_hull::lander;
-            probe.design     = *live_lander;
-            probe.state      = space_unit_state::idle;
-            probe.node       = probe.dest = home_low;
-            probe.propellant = lst.tank;
-            probe.cargo      = (programme && !live_pass) ? std::min(lst.cargo, bp.kit_qty) : 0.0f;
-            if (target == null_entity)
-                note(far_space_block::no_target);
-            else if (!far_move_paid(w, probe, target_surface))
-                note(far_space_block::no_dv);
-            else
-            {
-                float c = 0.0f, up = 0.0f;
-                const far_space_block r = quote_far_raise(w, sup, nation, space_hull::lander, home, c, up);
-                if (r != far_space_block::none)
-                    note(r);
-                else if (!space_reserve_admits(w, nation, p, c, up))
-                    note(far_space_block::reserve);
-                else
-                {
-                    pick.hull = static_cast<uint8_t>(space_hull::lander);
-                    pick.cost = c;
-                    pick.to   = home_low;
-                    return take(far_space_action::raise_lander);
-                }
-            }
-        }
-    }
-
+    // No base step: a base is a Lander mission's (nation_ai.hpp, NO BASE STEP).
     pick.block = wall;
     return pick;
 }
@@ -2423,7 +2182,6 @@ int run_nation_far_space_ai(world& w, const recipe_registry& reg, std::vector<fa
                 break;
             }
             case far_space_action::fleet_move:
-            case far_space_action::lander_move:
             {
                 const space_unit_op op = pick.fleet ? order_space_fleet(w, sup, n, pick.from, pick.to)
                                                     : order_space_unit(w, sup, n, pick.unit, pick.to);
@@ -2432,7 +2190,6 @@ int run_nation_far_space_ai(world& w, const recipe_registry& reg, std::vector<fa
                 break;
             }
             case far_space_action::raise_warship:
-            case far_space_action::raise_lander:
             {
                 // BL-1828: the player's raise verb - the hull is under construction for
                 // its build days before it joins.
@@ -2454,27 +2211,6 @@ int run_nation_far_space_ai(world& w, const recipe_registry& reg, std::vector<fa
                 ok = op.result == space_unit_result::ok;
                 if (ok)
                     pick.cost = op.credits;
-                break;
-            }
-            case far_space_action::embark:
-            case far_space_action::found_base:
-            {
-                space_command c;
-                c.nation = n;
-                if (pick.action == far_space_action::embark)
-                {
-                    c.verb    = static_cast<uint8_t>(space_verb::embark_colonists);
-                    c.subject = pick.unit;
-                    c.slot    = pick.count;
-                }
-                else
-                {
-                    c.verb    = static_cast<uint8_t>(space_verb::found_base);
-                    c.subject = pick.tile;
-                }
-                const space_command_outcome o = apply_space_command(w, reg, c);
-                pick.result = static_cast<uint8_t>(o.base);
-                ok = o.result == space_command_result::applied;
                 break;
             }
         }

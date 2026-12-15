@@ -1116,6 +1116,11 @@ inline constexpr uint32_t k_world_save_version_pre_seat_views = k_world_save_ver
 /// the stream's; a named pad may since be gone, so only null is refused where one is required;
 /// quantities finite, positive, at most `k_rocket_qty_max`; cargo goods distinct. Refused whole
 /// otherwise. v120 is read too (`k_world_save_version_pre_rockets`): arrays 66 wide, no rocket.
+/// BL-1924: the Hauler and Lander hulls retire at this version. A stream older than v121 is
+/// converted once it has read whole (`retire_carrier_hulls`, offworld_base.hpp): colonists
+/// aboard go to their nation's most populous home centre, the crews of those hulls (flying or
+/// under construction) rejoin its astronaut pool, cargo aboard goes back on its source shelf,
+/// and the designs, labels, units and raise orders of those hulls are dropped.
 inline constexpr uint32_t world_save_version = 121;
 
 /// BL-1920: the first version carrying rockets (see above), 67 wide.
@@ -1500,7 +1505,9 @@ inline constexpr uint32_t k_world_save_version_pre_space_bombard = k_world_save_
 /// (unit, i32 colonists) — 8 bytes. A base names a live population centre on a
 /// tile of a non-star body other than the home world; founded_tick >= 0;
 /// unfed_quarters in [0, k_offworld_unfed_max]. A colonist entry names a live
-/// Lander, carrying 1 .. its design's passenger berths. Refused whole otherwise.
+/// Lander, carrying 1 .. its design's passenger berths. Refused whole otherwise. From v121
+/// the colonist count is always 0 (BL-1924: nobody rides aboard a unit) and any other is
+/// refused; an older stream's colonists are put home on load (the v121 paragraph).
 /// Everything else a base is — its ground, its centre, its market, its provinces —
 /// rides the stores that already carry them. v89 is a STRICT PREFIX of v90 and is
 /// read too (`k_world_save_version_pre_offworld_bases`), as a world with no base and

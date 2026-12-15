@@ -13,20 +13,21 @@
 //   M2  another nation's satellite never writes the player's per-body view.
 //   M3  the player's view mirrors its mapping: scanning, regions_done = mapped,
 //       no probe schedule (the orbit-mapped marker in ticks_remaining).
-//   P1  prospecting is refused before mapping: a landed Lander on an unmapped
+//   P1  prospecting is refused before mapping: an active rover on an unmapped
 //       moon prospects nothing and is counted refused; no record is made.
 //   P2  BL-1798 (prospecting rework): the first prospect partitions the moon (its
-//       regolith tiles have no province); a landed Lander prospects one PROVINCE a
+//       regolith tiles have no province); an active rover prospects one PROVINCE a
 //       month (BL-1820), only wholly mapped ones.
 //   P2r BL-1820: the province is a seeded draw, not nearest the landing first; it
 //       replays identically and moves with the month it is seeded with.
-//   R1  BL-1820: a Survey satellite with no prospector prospects nothing; one Lander
+//   R1  BL-1820: a Survey satellite with no prospector prospects nothing; one rover
 //       prospects 1 a month (another nation's satellite adds nothing).
-//   R2  each of the owner's Survey satellites at the body adds 1 a month; a rover
+//   R2  each of the owner's Survey satellites at the body adds 1 a month; a second rover
 //       adds its own 1; a satellite at another body adds nothing.
 //   P3  deposits are revealed only to the prospecting nation: Beta, which mapped
 //       the moon too, has no tile prospected.
-//   P4  an active rover prospects as a Lander does; an in-transit one does not.
+//   P4  an active rover prospects; an in-transit one does not; nor does a landed
+//       space unit (BL-1924: prospecting is the rover's alone).
 //   P5  every region mapped and prospected: the body is surveyed for its nation,
 //       and the player's view reads surveyed.
 //   P6  the home world is mapped and prospected for every nation; the star never
@@ -217,40 +218,6 @@ entity_id stage_rover(world& w, entity_id owner, entity_id body, space_asset_sta
     return id;
 }
 
-space_design lander_design()
-{
-    space_design d;
-    d.fill(k_no_space_item);
-    const auto& cat = space_item_catalogue();
-    const std::pair<space_unit_slot, const char*> items[] = {
-        {space_unit_slot::drive, "drive.chemical"},
-        {space_unit_slot::tanks, "tanks.extended"},
-        {space_unit_slot::bay, "bay.passenger"}};
-    for (const auto& [slot, id] : items)
-        for (std::size_t i = 0; i < cat.size(); ++i)
-            if (std::strcmp(cat[i].id, id) == 0)
-                d[static_cast<std::size_t>(slot)] = static_cast<uint8_t>(i);
-    return d;
-}
-
-entity_id stage_lander(world& w, entity_id owner, entity_id body)
-{
-    const entity_id id = w.create_entity();
-    space_unit u;
-    u.id = id;
-    u.owner = owner;
-    u.hull = space_hull::lander;
-    u.design = lander_design();
-    u.state = space_unit_state::landed;
-    u.node = {body, orbital_node_kind::surface};
-    u.dest = u.node;
-    const space_design_stats st = evaluate_space_design(u.hull, u.design);
-    u.propellant = 0.0f;
-    u.hull_points = st.hull_points;
-    w.space_units.emplace(id, u);
-    return id;
-}
-
 /// One QUARTER of the space-effects pass: BL-1642 made the tick a month, and the
 /// per-quarter region counts are spread over its three months (quarter_count_this_tick),
 /// so quarter @p q runs ticks 3q, 3q+1, 3q+2 and the rows read the quarter's sums.
@@ -289,14 +256,14 @@ int prospected_count(const world& w, entity_id n, entity_id body)
 }
 
 /// Alpha maps the moon with a covered Survey satellite (a Comms satellite gives
-/// the coverage); Beta maps it too; Alpha lands a Lander. Six quarters.
+/// the coverage); Beta maps it too; Alpha lands a rover. Six quarters.
 void programme(fixture& f)
 {
     stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
     stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
     stage_sat(f.w, f.b, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
     stage_sat(f.w, f.b, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
-    stage_lander(f.w, f.a, f.moon);
+    stage_rover(f.w, f.a, f.moon, space_asset_state::active);
     for (int t = 1; t <= 6; ++t)
         step(f.w, t);
 }
@@ -339,17 +306,17 @@ void rows_prospecting()
     std::printf("\nP prospecting on the ground\n");
     {
         fixture f; build(f);
-        stage_lander(f.w, f.a, f.moon);
+        stage_rover(f.w, f.a, f.moon, space_asset_state::active);
         const auto r = month(f.w, 3);
         check(r.prospected_provinces == 0 && r.prospect_unmapped == 1 && survey_knowledge_of(f.w, f.a, f.moon) == nullptr
                   && survey_prospect_province(f.w, f.a, f.moon) == survey_prospect_result::not_mapped
                   && moon_provinces(f) == 0, "P1",
-              "a landed Lander on an unmapped moon: refused, nothing recorded, the moon not partitioned");
+              "an active rover on an unmapped moon: refused, nothing recorded, the moon not partitioned");
     }
     {
         // BL-1798 (prospecting rework): the PROVINCE is prospecting's unit.
         fixture f; build(f);
-        stage_lander(f.w, f.a, f.moon);
+        stage_rover(f.w, f.a, f.moon, space_asset_state::active);
         survey_map_regions(f.w, f.a, f.moon, 4); // the top row of regions: tile rows 0..7
         survey_map_regions(f.w, f.b, f.moon, 8); // Beta has mapped it all
         std::vector<uint32_t> order;
@@ -399,7 +366,7 @@ void rows_prospecting()
         const int before = prospected_count(f.w, f.a, f.moon);
         const auto q = month(f.w, 4);
         check(q.prospected_provinces == 1 && prospected_count(f.w, f.a, f.moon) == before + 1, "P2c",
-              fmt("BL-1820: one month, a landed Lander prospects one province (%d prospected)",
+              fmt("BL-1820: one month, an active rover prospects one province (%d prospected)",
                   prospected_count(f.w, f.a, f.moon)));
 
         check(survey_tile_prospected(f.w, f.a, f.moon, 0, 0) && !survey_tile_prospected(f.w, f.b, f.moon, 0, 0)
@@ -418,6 +385,20 @@ void rows_prospecting()
               "an in-transit rover prospects nothing; an active one prospects a province a month (3 a quarter)");
     }
     {
+        fixture f; build(f);
+        survey_map_regions(f.w, f.a, f.moon, 99);
+        space_unit u; // a Lander of an old stream's: read, never a prospector
+        u.id = f.w.create_entity();
+        u.owner = f.a;
+        u.hull = space_hull::lander;
+        u.state = space_unit_state::landed;
+        u.node = u.dest = {f.moon, orbital_node_kind::surface};
+        f.w.space_units.emplace(u.id, u);
+        const auto r = month(f.w, 3);
+        check(r.prospected_provinces == 0 && space_prospect_rate(f.w, f.a, f.moon).rate == 0, "P4b",
+              "a space unit landed on the mapped moon prospects nothing");
+    }
+    {
         // BL-1820 (prospecting pace; Ben, 2026-12-03): 1 province a month per
         // prospector; each Survey satellite of the owner at the body adds 1 a month,
         // while a prospector is there; another nation's satellite adds nothing.
@@ -434,11 +415,11 @@ void rows_prospecting()
         check(none.first == 0 && space_prospect_rate(f.w, f.a, f.moon).rate == 0, "R1",
               "a Survey satellite with no prospector on the ground prospects nothing (rate 0)");
         f.w.space_assets.clear(); // the rows below stage their satellites one by one
-        stage_lander(f.w, f.a, f.moon);
+        stage_rover(f.w, f.a, f.moon, space_asset_state::active);
         stage_sat(f.w, f.b, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
         const auto one = prospected_in_month(11);
         check(one.first == 1 && one.second == 1 && space_prospect_rate(f.w, f.a, f.moon).rate == 1, "R1b",
-              fmt("one Lander, no satellite of its own (Beta's adds nothing): %d province a month", one.second));
+              fmt("one rover, no satellite of its own (Beta's adds nothing): %d province a month", one.second));
         stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
         const auto two = prospected_in_month(12);
         stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::survey);
@@ -448,9 +429,9 @@ void rows_prospecting()
         const space_prospect_rate_info ri = space_prospect_rate(f.w, f.a, f.moon);
         const auto four = prospected_in_month(14);
         check(two.second == 2 && three.second == 3 && four.second == 4
-                  && ri.rovers == 1 && ri.landers == 1 && ri.satellites == 2 && ri.rate == 4, "R2",
+                  && ri.rovers == 2 && ri.satellites == 2 && ri.rate == 4, "R2",
               fmt("+1 a month per Survey satellite at the body: 1 sat %d, 2 sats %d (a far body's adds none), "
-                  "plus a rover %d (rate read %d)", two.second, three.second, four.second, ri.rate));
+                  "plus a second rover %d (rate read %d)", two.second, three.second, four.second, ri.rate));
     }
     {
         fixture f; build(f);

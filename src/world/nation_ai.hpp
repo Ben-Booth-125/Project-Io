@@ -281,12 +281,10 @@ struct nation_ai_params
     // --- The far-space pick (BL-1608; AI_OPPONENT.md § 11, Ben 2026-11-10) ---
     // Lua: economy.nation_ai (scripts/economy.lua). The reserve rule above
     // (`space_reserve_*`) prices every far-space spend as it prices a launch.
-    /// Off-world bases a rival keeps founding toward. At the count it stops
-    /// raising Landers for a base (its prospecting and its bases go on).
+    /// Off-world bases a rival keeps founding toward, by Lander (`launch_lander`). READ BY
+    /// NOTHING until the rivals' rocket and Lander pick reads it (BL-1924 left the scorer
+    /// with no base step).
     int far_space_bases_max = 1;
-    /// Colonists (thousands) one embark boards: at least the founding minimum,
-    /// at most the Lander's free berths.
-    int far_space_colonists = 4;
     /// Armed hulls a rival keeps per nation it is hostile to, and its ceiling in
     /// all: a war is the reason to raise one, and the count is how many.
     int far_space_warships_per_hostile = 2;
@@ -553,17 +551,15 @@ int run_nation_space_ai(world& w, const recipe_registry& reg,
 // as the player does", Ben 2026-11-10; SPACE_FLEETS.md; NATIONS.md § Off-world
 // bases; DISCOVERY.md § Mapping, then prospecting). The near-space pick's sibling
 // faculty: at most ONE far-space verb per nation per quarter, the same verbs the
-// player holds (space_units.hpp, space_bombard.hpp, the
-// found_base / embark_colonists seam), chosen on the world as it stands. In
+// player holds (space_units.hpp, space_bombard.hpp), chosen on the world as it stands. In
 // order, the first that is wanted and legal:
 //
 //   1. DESIGN    a researched hull with no live design, or whose best design
 //                (below) differs from the live one: `set_space_unit_design`.
 //                Every slot takes the best item it holds the key for (drive:
 //                exhaust; tanks: capacity; armament: firepower; armour: armour;
-//                ties to the lowest catalogue id). A Lander's bay follows the
-//                need: passenger while it has no Lander with berths and its
-//                base programme is open, else cargo. One live design per class.
+//                ties to the lowest catalogue id). Never a retired hull
+//                (`space_hull_retired`). One live design per class.
 //   2. WAR       (hostile to someone, `space_hostile`):
 //      a. BOMBARD   an own missile-armed unit idle in a hostile-held body's low
 //                   orbit, with no standing order: `order_space_bombard` on the
@@ -575,24 +571,11 @@ int run_nation_space_ai(world& w, const recipe_registry& reg,
 //      c. RAISE     a Frigate at its home pad while it keeps fewer armed hulls
 //                   than `far_space_warships_per_hostile` x hostiles (ceiling
 //                   `far_space_warships_max`).
-//   3. BASE AND PROSPECT (a Lander design):
-//      TARGET is the body (survey knowledge applies, not home, no base of its
-//      own there) it has mapped most of, ties to the lowest id, whose surface
-//      the Lander design can reach from home low orbit on a full tank.
-//      a. FOUND     its landed Landers on the target carry the colonists and the
-//                   kit: `found_base` on the prospected, unclaimed land tile
-//                   with the most deposit (ties lowest id).
-//      b. EMBARK    a passenger Lander at home with empty berths.
-//      c. MOVE      a Lander idle at home low orbit carrying colonists or the
-//                   kit (or any Lander, without the base key: to prospect) to
-//                   the target's surface; a full tank first when the move
-//                   cannot be paid (`refuel_space_unit`, a fifth action).
-//      d. RAISE     a Lander when it has none, or (base key held, under
-//                   `far_space_bases_max`) none of the bay the live design has.
-//
-// CARGO BETWEEN BODIES flies by rocket, launched by the trade pass for every nation
-// (rocket_flights.hpp, BL-1923), so it is no part of this pick. No verb here loads a
-// base's kit: a Lander mission flown as a rocket carries it (BL-1924).
+// NO BASE STEP (BL-1924). A base is founded by a Lander mission (offworld_base.hpp
+// `launch_lander`), which this pick does not yet launch: a rival founds no base, and
+// with prospecting now the rover's alone and no rover pick here or in the near-space
+// scorer, it prospects nothing. Cargo
+// between bodies flies by rocket from the trade pass (rocket_flights.hpp, BL-1923).
 //
 // Every spend passes the near pick's reserve rule (`space_reserve_*`) on a quote
 // of its own (the raise lot, the refuel). The fair-price ceiling
@@ -609,11 +592,7 @@ enum class far_space_action : uint8_t
     bombard,
     fleet_move,
     raise_warship,
-    found_base,
-    embark,
-    lander_move,
     refuel,
-    raise_lander,
 };
 
 /// Why a nation took no far-space action this quarter (the first wall it met).
@@ -622,8 +601,8 @@ enum class far_space_block : uint8_t
     none = 0,        ///< It acted.
     no_rocketry,     ///< `space_dispatch` not held.
     no_hull,         ///< No far-space hull key held.
-    no_pad,          ///< A raise, embark or load wanted a staffed home pad it lacks.
-    no_target,       ///< A Lander has no reachable mapped body to fly to.
+    no_pad,          ///< A raise wanted a staffed home pad it lacks.
+    no_target,       ///< Unused since the base step retired (BL-1924); the slot stays.
     no_dv,           ///< A wanted move cannot be paid and no refuel is possible.
     reserve,         ///< The wanted spend would breach the treasury reserve.
     shelf_short,     ///< The wanted lot is not on the shelf (or over the ceiling).
@@ -644,13 +623,12 @@ struct far_space_pick
     uint8_t          hull   = 0xFF;        ///< space_hull, when a hull is named.
     entity_id        unit   = null_entity; ///< The unit acted on (or raised, once applied).
     orbital_node     from{}, to{};         ///< A move.
-    entity_id        tile   = null_entity; ///< found_base.
     entity_id        target = null_entity; ///< bombard: the building.
     float            cost   = 0.0f;        ///< The quote (credits), where a spend.
-    int32_t          count  = 0;           ///< embark: colonists; load: kit units; fleet_move: units.
+    int32_t          count  = 0;           ///< fleet_move: units.
     bool             fleet  = false;       ///< fleet_move: the whole fleet at `from` (every unit there armed).
     space_design     design{};             ///< design: the design set.
-    uint8_t          result = 0;           ///< The verb's own result code (space_unit_result / offworld_base_result).
+    uint8_t          result = 0;           ///< The verb's own result code (space_unit_result).
 };
 
 /// The pick @p nation would make now — PURE (reads @p w, writes nothing).

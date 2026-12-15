@@ -4,7 +4,7 @@
 // docs/military/SPACE_FLEETS.md § Blockade, § Bombardment and fire at orbit. The
 // fixture: a star, a home planet, its moon, a far planet; one
 // market each; nation A holding the home and moon ground (tile_to_nation), with a
-// staffed Launchpad on each, a Hauler design and every space key; nation B, every
+// staffed Launchpad on each, a Tug design, rockets and an order each way, and every space key; nation B, every
 // space key, with warships STAGED where a row needs them. Rows:
 //
 //   B1  BLOCKADE: a B missile frigate in home low orbit, B hostile to A, A unarmed
@@ -210,9 +210,9 @@ space_design design_of(std::initializer_list<std::pair<sk, const char*>> items)
     return d;
 }
 
-space_design hauler_d()
+space_design tug_d()
 {
-    return design_of({{sk::drive, "drive.nuclear_thermal"}, {sk::tanks, "tanks.extended"}, {sk::bay, "bay.cargo"}});
+    return design_of({{sk::drive, "drive.nuclear_thermal"}, {sk::tanks, "tanks.extended"}, {sk::debris_arm, "arm.capture"}});
 }
 space_design kinetic_d()
 {
@@ -289,9 +289,8 @@ void build(fixture& f)
     w.buildings.at(f.home_pad).boost = 100000.0f; // BL-1637: banked, so a launch check is not also a boost check
     w.buildings.at(f.moon_pad).boost = 100000.0f;
     w.buildings.at(f.home_pad).rockets = w.buildings.at(f.moon_pad).rockets = 1000.0f; // BL-1922: rockets to spare, so this is not also a rocket check
-    set_space_unit_design(w, f.a, space_hull::hauler, hauler_d());
-    // BL-1923: a rocket on each pad and an order each way, so a trip flies whatever it earns.
-    w.buildings.at(f.home_pad).rockets = w.buildings.at(f.moon_pad).rockets = 2.0f;
+    set_space_unit_design(w, f.a, space_hull::tug, tug_d());
+    // BL-1923: an order each way, so a trip flies whatever it earns.
     set_rocket_order(w, f.a, f.home_pad, f.moon_pad, resource_type::iron_ore, 10.0f);
     set_rocket_order(w, f.a, f.moon_pad, f.home_pad, resource_type::iron_ore, 10.0f);
     f.home_low  = {f.home, orbital_node_kind::low_orbit};
@@ -375,14 +374,14 @@ int main()
     build(f);
     world& w = f.w;
 
-    // A's Hauler, raised before any hostility.
-    const space_unit_op raised = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
+    // A's Tug, raised before any hostility.
+    const space_unit_op raised = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home);
     const entity_id hand = raised.unit;
     w.space_units.at(hand).propellant *= 0.5f; // a half tank, so a refuel would buy
     const auto trip = [&](entity_id from, entity_id to) { return quote_rocket_trip(w, reg, f.a, from, to).block; };
     const bool trade_open = trip(f.home_pad, f.moon_pad) == rocket_trip_block::none
                          && trip(f.moon_pad, f.home_pad) == rocket_trip_block::none;
-    std::printf("setup: hauler raised %d, rockets fly both ways %d\n", static_cast<int>(raised.result), trade_open ? 1 : 0);
+    std::printf("setup: tug raised %d, rockets fly both ways %d\n", static_cast<int>(raised.result), trade_open ? 1 : 0);
 
     // ---- B1 blockade ---------------------------------------------------------
     std::printf("--- B1 blockade ---\n");
@@ -393,7 +392,7 @@ int main()
                   && space_market_blockaded(w, f.home_mkt) && !space_market_blockaded(w, f.moon_mkt),
               "B1a", "home is blockaded for A (not B, not the moon); the home market is, the moon's is not");
         const snap s0 = take(f);
-        const space_unit_op r1 = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
+        const space_unit_op r1 = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home);
         const space_unit_op r4 = refuel_space_unit(w, p, reg.stations(), f.a, hand);
         const space_launch_quote r5 = quote_space_launch(w, space_asset_params{}, f.a, space_asset_class::satellite,
                                                          f.home_low, space_satellite_role::comms);
@@ -571,7 +570,7 @@ int main()
         const int cond = w.buildings.at(plant).condition_permille;
         const float hp = w.space_units.at(m2).hull_points;
         const space_strike_day_report r = day(w, reg);
-        const space_unit_op raise = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
+        const space_unit_op raise = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home);
         check(o2 == space_unit_result::ok && blockaded && sr == stance_result::applied && lifted && r.orders_dropped == 1
                   && r.strikes == 0 && r.battery_shots == 0 && w.space_bombard_orders.empty()
                   && w.buildings.at(plant).condition_permille == cond && w.space_units.at(m2).hull_points == hp

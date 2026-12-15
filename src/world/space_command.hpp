@@ -57,8 +57,10 @@ enum class space_verb : uint8_t
     retask_satellite = 9,  ///< subject = satellite asset, role.
     move_satellite   = 10, ///< subject = satellite asset, node.
     // BL-1601 (NATIONS.md § Off-world bases), appended:
-    found_base       = 11, ///< subject = the TILE the base is founded on (offworld_base.hpp).
-    embark_colonists = 12, ///< subject = the nation's Lander, slot = colonists (thousands) to board.
+    // RETIRED (BL-1924): a Lander mission founds a base (`launch_lander`). The slots stay,
+    // since the value travels on the wire; the verb refuses with `rejected_retired`.
+    found_base       = 11, ///< RETIRED, always refused.
+    embark_colonists = 12, ///< RETIRED, always refused.
     // ---- BL-1609 (fleet UI): the space-unit verbs (space_units.hpp, space_bombard.hpp),
     // appended.
     set_unit_design  = 13, ///< cls = space_hull, design.
@@ -134,8 +136,8 @@ struct space_command_outcome
     entity_id              station_id = null_entity; ///< The station acted on or founded.
     int                    fitted    = 0;           ///< apply_template: slots launched into.
     int                    skipped   = 0;           ///< apply_template: slots skipped.
-    offworld_base_result   base      = offworld_base_result::rejected_invalid; ///< BL-1601: found_base / embark_colonists.
-    entity_id              base_centre = null_entity; ///< BL-1601: found_base: the base's population centre.
+    offworld_base_result   base      = offworld_base_result::rejected_invalid; ///< launch_lander: its `lander_quote::result`; the retired found_base / embark_colonists: rejected_retired.
+    entity_id              base_centre = null_entity; ///< Always null: a base is founded when its Lander lands.
     // ---- BL-1609: a space-unit verb's answer (space_units.hpp).
     uint8_t                unit      = 0xFF;        ///< A space_unit_result; 0xFF when no unit verb ran.
     entity_id              unit_id   = null_entity; ///< The unit raised or ordered.

@@ -49,7 +49,7 @@ A move along a path costs the path's Δv (`../economy/SPACE_ASSETS.md` § The or
 move the budget cannot pay is refused**, so how far a ship can go is a number the player reads before
 ordering it.
 
-**Loaded is heavier.** Cargo and passengers add mass, so a laden hauler's budget goes less far.
+**Loaded is heavier.** Cargo adds mass, so a laden ship's budget goes less far.
 
 **Refuelling restores the budget**, by buying propellant at the unit's node:
 
@@ -80,7 +80,6 @@ A space unit is in one of four states:
   owner's units, and an ally's** (`../politics/RELATIONS.md`).
 - **In transit** — between two nodes on a link, arriving after the link's days. It cannot be ordered
   until it arrives.
-- **Landed** — a lander at a surface node.
 
 ## Raising and launching (Ben, 2026-11-10)
 

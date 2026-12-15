@@ -17,10 +17,9 @@ struct world;
 // launches, flies, is met and lands. The Hauler that carried trade here (BL-1596) is
 // gone, with its quote, its launch, the hand cargo verbs and its day.
 //
-// `space_haul` STAYS FOR TWO READERS: the save's reader, which takes an old stream's
-// records and drops them (world_save.hpp, the v87 paragraph), and the founding by a
-// landed Lander (offworld_base.cpp), which reads a held record as its kit until the
-// Lander flies as a rocket. Nothing in the game writes one, and none is saved or hashed.
+// `space_haul` STAYS FOR ONE READER: the save's, which takes an old stream's records and
+// drops them (world_save.hpp, the v87 paragraph). Nothing in the game writes one, and none
+// is saved or hashed.
 // ---------------------------------------------------------------------------
 
 enum class space_haul_phase : uint8_t
