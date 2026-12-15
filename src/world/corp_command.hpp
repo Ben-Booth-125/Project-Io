@@ -589,7 +589,7 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
                                        const corp_command& cmd,
                                        entity_id* out_building = nullptr);
 
-/// BL-1874, VERIFICATION ONLY: a watcher told of every command
+/// BL-1899, VERIFICATION ONLY: a watcher told of every command
 /// `apply_corp_command` answered, with its result — so a harness can say which
 /// nations the scorer acted for (a seated nation never; MULTIPLAYER_PRINCIPLES.md
 /// § Seats). PROCESS state, the shape of `rival_march_tally_sink`: never on

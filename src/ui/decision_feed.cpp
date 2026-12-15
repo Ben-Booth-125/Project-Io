@@ -1,5 +1,5 @@
 #include "decision_feed.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px
 
 #include "foldout_column.hpp" // the shell-column host this ledger draws into

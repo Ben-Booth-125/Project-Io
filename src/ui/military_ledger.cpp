@@ -1,5 +1,5 @@
 #include "military_ledger.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "construction_sites.hpp" // site_options — the no-base door onto the site finder
 #include "detail_level.hpp"       // fold — closing the ledger closes the designer

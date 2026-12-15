@@ -632,7 +632,7 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     out.ms_search = ms_between(t_search, fin_clock::now());
     report_step_ms(progress, k_label_search, out.ms_search);
 
-    // BL-1876: the majors are final and the settle is still to run -- the app's seat draw
+    // BL-1901: the majors are final and the settle is still to run -- the app's seat draw
     // reads the world here (const: nothing it does moves a byte of the build).
     if (before_settle)
         before_settle(w, report, out);

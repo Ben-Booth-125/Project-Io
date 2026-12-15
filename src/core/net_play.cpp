@@ -276,7 +276,7 @@ void net_play::remember_token()
 
 void net_play::drop_silent_seats()
 {
-    // BL-1896 (MULTIPLAYER_PRINCIPLES.md § A dropped seat): a seat the session is
+    // BL-1898 (MULTIPLAYER_PRINCIPLES.md § A dropped seat): a seat the session is
     // waiting on that has acked nothing for k_drop_silence_ms is dropped, and its
     // nation goes to the rival layer at the next set, as a lost connection's does.
     // A client loading a snapshot it was just sent is exempt until it acks the

@@ -173,7 +173,7 @@ std::int64_t finish_campaign_weight_ms(const world_params& params);
 /// before its works or its imports arrive. First-cut quantities; the market's from here.
 void seed_arms_reserve(world& w);
 
-/// BL-1876 (STARTUP.md § The seat, "The drawn nation is previewed while generation's final
+/// BL-1901 (STARTUP.md § The seat, "The drawn nation is previewed while generation's final
 /// steps load"): a READ of the finished-but-unsettled world, called once on the calling
 /// thread right before the settle starts. The majors are final by then (the search, the
 /// winner, the reconciliation and every opening step have run) and the settle is the long

@@ -249,7 +249,7 @@ entity_id draw_spawn_seat(const spawn_seat_result& ranked, std::uint32_t seed);
 /// applies the same rule through the same function.
 bool repoint_player(world& w, entity_id nation);
 
-/// BL-1874 (MULTIPLAYER_PRINCIPLES.md § Seats): seat one more human at MAJOR
+/// BL-1899 (MULTIPLAYER_PRINCIPLES.md § Seats): seat one more human at MAJOR
 /// nation @p nation. With nobody seated it takes the first seat
 /// (`world::player_entity`); otherwise it joins `world::extra_seats`. The seat
 /// opens as every seat does: its unfinished construction cancelled and refunded

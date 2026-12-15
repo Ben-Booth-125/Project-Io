@@ -2,7 +2,7 @@
 
 // ---------------------------------------------------------------------------
 // net_transport — the one seam between Io's netcode and a transport library
-// (BL-1877, MP_NETCODE_CORE; NR-1378: ENet)
+// (BL-1902, MP_NETCODE_CORE; NR-1378: ENet)
 // ---------------------------------------------------------------------------
 // docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep. The
 // session layer (net_session.hpp) speaks in whole MESSAGES over one reliable,

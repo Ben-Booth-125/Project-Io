@@ -1,7 +1,7 @@
 #pragma once
 
 // ---------------------------------------------------------------------------
-// net_session — host-ordered deterministic lockstep (BL-1877, MP_NETCODE_CORE)
+// net_session — host-ordered deterministic lockstep (BL-1902, MP_NETCODE_CORE)
 // ---------------------------------------------------------------------------
 // docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep. One
 // instance hosts and ORDERS the commands: each client sends its corp_commands
@@ -278,7 +278,7 @@ inline constexpr std::size_t k_max_press_layout_bytes = 1024;
 
 struct set_entry
 {
-    /// seat (BL-1874 x BL-1877): the host seats `from` in the world's seat set
+    /// seat (BL-1899 x BL-1902): the host seats `from` in the world's seat set
     /// at this step, so every instance seats the same human at the same step
     /// and the scored AI stops playing that nation. Only the host writes one,
     /// when it welcomes a connection; a client never sends it.

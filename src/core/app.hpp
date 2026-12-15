@@ -25,7 +25,7 @@
 #include "ui/canvas_command.hpp"
 #include "ui/history_lapse.hpp"    // BL-829/BL-860: the lapse rounds' time-lapse record
 #include "ui/plot_history.hpp"
-#include "ui/seat_preview.hpp"     // BL-1876: the drawn nation's preview
+#include "ui/seat_preview.hpp"     // BL-1901: the drawn nation's preview
 #include "ui/strategy_readout.hpp"
 #include "world/market_clearing.hpp"
 #include "world/planetology.hpp"
@@ -116,7 +116,7 @@ public:
     /// to the canvas). Call before run() / run_autostart*().
     void set_seat_pick(long long nation) { m_seat_pick_arg = nation; }
 
-    /// BL-1876: `--draw-seed N` -- pin the seat draw's seed, so a launch reproduces
+    /// BL-1901: `--draw-seed N` -- pin the seat draw's seed, so a launch reproduces
     /// the seat a session drew (STARTUP.md § The seat: the seat is reproducible from
     /// (world seed, draw seed)). Turns the early draw on for every path, autostart
     /// included. Call before run() / run_autostart*().
@@ -686,13 +686,13 @@ private:
     // over the settled world once the validation run is over, and only on the
     // interactive path — a path with no player to ask still draws the seat and
     // goes straight to `in_game`. Like every pre-play screen it does not tick.
-    // BL-1876 (Ben, 2026-12-11) retired that screen: every seat is drawn at
+    // BL-1901 (Ben, 2026-12-11) retired that screen: every seat is drawn at
     // random, previewed while the world loads (STARTUP.md § The seat), and
     // `choosing_seat` is opened by no path.
     /// painting_ground (BL-1246): after the seat, while the home body's ground
     /// master finishes baking (STARTUP.md § Handoff).
     ///
-    /// BL-1876 (Ben, 2026-12-11: "Always random, pick screen retired"): `choosing_seat`
+    /// BL-1901 (Ben, 2026-12-11: "Always random, pick screen retired"): `choosing_seat`
     /// is RETIRED with the nation selection screen. The seat is drawn and taken at
     /// the landing; `building` and `painting_ground` show the drawn nation's preview.
     enum class app_screen { menu, generating, building, painting_ground, in_game };
@@ -1045,7 +1045,7 @@ private:
         std::mutex                                       ground_mx;
         std::shared_ptr<const ui::ground::bake_source>   ground_roads;
         entity_id                                        ground_roads_body = null_entity;
-        /// BL-1876 (STARTUP.md § The seat): the drawn nation's preview, published by
+        /// BL-1901 (STARTUP.md § The seat): the drawn nation's preview, published by
         /// the worker from finish_campaign_world's before-settle hook (the draw is
         /// taken there) and read by the main thread under preview_mx. Plain data:
         /// the main thread never reads the world through it.
@@ -1188,7 +1188,7 @@ private:
     spawn_seat_result m_seat_result;
     void seat_player();                ///< Draw the seat and re-point the player-scoped caches.
 
-    // --- The seat is DRAWN AT RANDOM (BL-1876, STARTUP.md § The seat) -------
+    // --- The seat is DRAWN AT RANDOM (BL-1901, STARTUP.md § The seat) -------
     //
     // "Always random, pick screen retired" (Ben, 2026-12-11). The nation
     // selection screen (BL-1076 / BL-1281) is gone: no path opens it. The seat

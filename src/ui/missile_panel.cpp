@@ -1,5 +1,5 @@
 #include "missile_panel.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "player_side.hpp"  // is_player_side
 #include "presentation.hpp" // palette, building_type_name

@@ -13,7 +13,7 @@
 -- passes to record, arm the lens, capture the body and a closer framing.
 -- Run with: ProjectIo --verify scripts/verify/trade_flow_lens.lua
 
-verify.seat_rank() -- BL-1876: no seat screen; rank, then take_seat
+verify.seat_rank() -- BL-1901: no seat screen; rank, then take_seat
 local firm = verify.seat_candidate(0)
 local r = verify.take_seat(firm)
 print("[trade_flow_lens] seat " .. tostring(firm) .. " -> " .. tostring(r))

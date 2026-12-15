@@ -1,5 +1,5 @@
 #include "diplomacy_ledger.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "conduct_words.hpp"  // conduct_words — the factor kinds, read aloud
 #include "ui_scale.hpp" // BL-1495: px
 

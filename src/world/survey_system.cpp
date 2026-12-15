@@ -97,7 +97,7 @@ bool every_province_prospected(const world& w, const body_survey_knowledge& k, e
 /// `world::seat_views` entry - so one seat's mapping never shows on another's map.
 void mirror_player_view(world& w, entity_id nation, entity_id body, const body_survey_knowledge& k)
 {
-    if (nation == null_entity || w.nations.count(nation) == 0 || !holds_seat(w, nation)) // BL-1874: any seat; BL-1880: a dropped seat's view keeps filling
+    if (nation == null_entity || w.nations.count(nation) == 0 || !holds_seat(w, nation)) // BL-1899: any seat; BL-1880: a dropped seat's view keeps filling
         return;
     {
         // Read before the slot is taken, so a seat past the first gains no entry

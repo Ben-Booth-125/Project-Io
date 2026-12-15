@@ -221,8 +221,8 @@ World-movers (BL-1862, BL-1863, BL-1869, BL-1871, BL-1872) read market_viability
 **Goal.** Two instances play one world: N seats, host-ordered lockstep in the engine, join and resync by snapshot, desyncs caught by state hash.
 
 **Planned.**
-- BL-1874 (MP_N_SEATS)
-- BL-1877 (MP_NETCODE_CORE)
+- BL-1899 (MP_N_SEATS)
+- BL-1902 (MP_NETCODE_CORE)
 - BL-1878 (MP_JOIN_AND_RESYNC)
 
 BL-1879 (private lobby), BL-1880 (dropped-seat AI) and BL-1881 (public lobbies) follow in v0.6.0, unslotted.

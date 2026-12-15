@@ -279,7 +279,7 @@ bool repoint_player(world& w, entity_id nation)
     // BL-1407: the seat is a NATION (the player IS its nation).
     if (nation == null_entity || w.nations.find(nation) == w.nations.end())
         return false;
-    // BL-1874: another human's seat is never taken over by a re-point.
+    // BL-1899: another human's seat is never taken over by a re-point.
     if (std::find(w.extra_seats.begin(), w.extra_seats.end(), nation) != w.extra_seats.end())
         return false;
     const entity_id previous = w.player_entity;
@@ -299,7 +299,7 @@ bool repoint_player(world& w, entity_id nation)
 
 bool add_seat(world& w, entity_id nation)
 {
-    // BL-1874: validated whole before anything moves (world.hpp's seat set).
+    // BL-1899: validated whole before anything moves (world.hpp's seat set).
     // BL-1880: raw membership - a seat held by the rival layer is still a seat.
     if (nation == null_entity || !is_major_nation(w, nation) || holds_seat(w, nation)
         || (w.player_entity != null_entity ? 1u : 0u) + w.extra_seats.size() >= k_max_seats)

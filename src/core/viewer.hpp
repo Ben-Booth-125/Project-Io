@@ -1,7 +1,7 @@
 #pragma once
 
 // ---------------------------------------------------------------------------
-// The viewing nation (BL-1874, MP_N_SEATS) - which nation THIS CLIENT looks from
+// The viewing nation (BL-1899, MP_N_SEATS) - which nation THIS CLIENT looks from
 // ---------------------------------------------------------------------------
 // MULTIPLAYER_PRINCIPLES.md § Seats, § Preserve now 5 and 6: under lockstep
 // every client holds the whole world and only whose view is drawn differs. So
@@ -33,11 +33,11 @@ inline entity_id& viewing_override()
 }
 } // namespace io_viewer_detail
 
-/// BL-1874: set the nation this client looks from and commands as (null: fall
+/// BL-1899: set the nation this client looks from and commands as (null: fall
 /// back to the first seat, the single-player default).
 inline void set_viewing_nation(entity_id nation) { io_viewer_detail::viewing_override() = nation; }
 
-/// BL-1874: the raw id this client looks from - the override when set, else
+/// BL-1899: the raw id this client looks from - the override when set, else
 /// `world::player_entity` (the first seat; the viewpoint anchor under
 /// --spectate). The twin of the old `w.player_entity` read.
 inline entity_id viewing_seat(const world& w)
@@ -46,7 +46,7 @@ inline entity_id viewing_seat(const world& w)
     return v != null_entity ? v : w.player_entity;
 }
 
-/// BL-1874: the viewing seat as a NATION, or null when it names none - the
+/// BL-1899: the viewing seat as a NATION, or null when it names none - the
 /// twin of the old `player_nation(w)` read.
 inline entity_id viewing_nation(const world& w)
 {
@@ -54,7 +54,7 @@ inline entity_id viewing_nation(const world& w)
     return w.nations.find(v) != w.nations.end() ? v : null_entity;
 }
 
-/// BL-1874: true iff @p building is owned by the viewing nation - the twin of
+/// BL-1899: true iff @p building is owned by the viewing nation - the twin of
 /// the old `is_player_owned(w, building)` read.
 inline bool is_viewer_owned(const world& w, entity_id building)
 {

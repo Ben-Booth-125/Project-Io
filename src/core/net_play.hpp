@@ -42,17 +42,17 @@ inline constexpr std::uint16_t k_default_port   = 47877;
 /// A step in the app is one TURN of this much wall time, paused or running: a
 /// press lands input-delay turns later (about 100 ms), at any game speed.
 inline constexpr std::uint32_t k_turn_ms        = 50;
-/// BL-1896: a welcomed client the session is waiting on that has acked nothing
+/// BL-1898: a welcomed client the session is waiting on that has acked nothing
 /// for this long is dropped (its nation goes to the rival layer), so the rest play
 /// on in seconds instead of the transport's two to ten minutes.
 inline constexpr std::uint32_t k_drop_silence_ms   = 10000;
-/// BL-1896: a client just sent a snapshot is loading it and acks nothing until it
+/// BL-1898: a client just sent a snapshot is loading it and acks nothing until it
 /// has; it is not dropped for silence until this long after the snapshot went.
 inline constexpr std::uint32_t k_snapshot_grace_ms = 120000;
-/// BL-1896: a client that has heard nothing from the host for this long ends. Twice
+/// BL-1898: a client that has heard nothing from the host for this long ends. Twice
 /// the host's own drop span, since the host sends nothing while it waits on another.
 inline constexpr std::uint32_t k_host_silence_ms   = 2 * k_drop_silence_ms + 5000;
-/// BL-1896: a pump this long after the last one is a hitch on this machine, not
+/// BL-1898: a pump this long after the last one is a hitch on this machine, not
 /// silence from the others; every silence clock restarts.
 inline constexpr std::uint32_t k_hitch_ms          = 2000;
 
@@ -161,7 +161,7 @@ private:
     std::vector<std::pair<conn_id, bytes>> m_held_hellos;
     void host_receive(conn_id c, const bytes& data);
 
-    // BL-1896: wall-clock silence, the app's own (never world state).
+    // BL-1898: wall-clock silence, the app's own (never world state).
     using clock_t = std::chrono::steady_clock;
     struct progress { std::int64_t acked = -2; clock_t::time_point since{}; };
     std::map<conn_id, progress>             m_progress;  ///< host: each seat's last ack and when it moved
@@ -199,7 +199,7 @@ net_play::events net_play::pump(bool at_boundary, SaveFn&& save_now, FillFn&& fi
             host_receive(c, data);
     }
     {
-        // BL-1896: a long gap since the last pump is this machine's hitch; restart
+        // BL-1898: a long gap since the last pump is this machine's hitch; restart
         // every silence clock rather than read it as the others going quiet.
         const auto now = clock_t::now();
         if (m_last_pump != clock_t::time_point{} && now - m_last_pump > std::chrono::milliseconds(k_hitch_ms))
@@ -286,7 +286,7 @@ net_play::events net_play::pump(bool at_boundary, SaveFn&& save_now, FillFn&& fi
                 }
                 for (const bytes& m : framed)
                     m_t->send(c, m);
-                m_snap_sent[c] = {clock_t::now(), h.first_step}; // BL-1896: its load is not silence
+                m_snap_sent[c] = {clock_t::now(), h.first_step}; // BL-1898: its load is not silence
                 for (auto it = m_sent.lower_bound(h.first_step); it != m_sent.end(); ++it)
                     m_t->send(c, it->second);
                 m_ev.notes.push_back(h.reason == snap_reason::resync ? "a player diverged and was resynced"
@@ -299,7 +299,7 @@ net_play::events net_play::pump(bool at_boundary, SaveFn&& save_now, FillFn&& fi
         remember_token();
         if (m_cs->snapshot_ready())
             m_ev.snapshot_arrived = true;
-        // BL-1896: a host that has sent nothing for this long is gone. Only while
+        // BL-1898: a host that has sent nothing for this long is gone. Only while
         // this client is the one waiting: before the WELCOME the host may still be
         // generating its world; while a snapshot is arriving or loading, or sets
         // sit here unapplied (the ground still painting), the host is waiting on

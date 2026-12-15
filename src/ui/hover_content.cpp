@@ -1,5 +1,5 @@
 #include "hover_content.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "hover_card.hpp" // glyph_tooltip / glyph_text (TOOLTIP.md § The symbols)
 #include "building_state.hpp" // BL-1239: the one running-state classification

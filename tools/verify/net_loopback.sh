@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# net_loopback.sh — the loopback proof for host-ordered lockstep (BL-1877, R8)
+# net_loopback.sh — the loopback proof for host-ordered lockstep (BL-1902, R8)
 # and for the snapshot join and the resync (BL-1878, R9-R11).
 #
 # Two ProjectIo instances on this machine: one `--host <port>`, one

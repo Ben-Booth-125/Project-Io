@@ -1,5 +1,5 @@
 #include "circum_units.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "space_design_canvas.hpp" // BL-1799: the Design tab's Space rows open it
 

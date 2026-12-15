@@ -1,5 +1,5 @@
 #include "strategy_readout.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px
 
 #include "charts.hpp"         // draw_stacked_band / draw_value_bar

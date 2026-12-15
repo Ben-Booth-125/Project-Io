@@ -53,7 +53,7 @@ uint64_t world::state_hash(int tick) const
     // folded below (sparse, so a nation that never traded or refunded hashes as
     // before).
     fnv1a_u32(h, player_entity);
-    // BL-1874: the seats past the first, sparse - a one-seat or seatless world
+    // BL-1899: the seats past the first, sparse - a one-seat or seatless world
     // folds nothing here and hashes exactly as before the seat set.
     if (!extra_seats.empty())
     {
@@ -1885,7 +1885,7 @@ entity_id player_actor(const world& w)
 
 bool holds_seat(const world& w, entity_id id)
 {
-    // BL-1874: raw membership of the seat set (world.hpp).
+    // BL-1899: raw membership of the seat set (world.hpp).
     if (id == null_entity)
         return false;
     if (id == w.player_entity)
@@ -2061,14 +2061,14 @@ entity_id body_of_market(const world& w, entity_id market)
 
 namespace {
 
-/// BL-1874: @p viewer as a nation, the way `player_nation` reads the first seat.
+/// BL-1899: @p viewer as a nation, the way `player_nation` reads the first seat.
 entity_id viewer_nation_of(const world& w, entity_id viewer)
 {
     return w.nations.find(viewer) != w.nations.end() ? viewer : null_entity;
 }
 
 /// True if the viewer's nation owns a building on `body` (BL-1407: the player
-/// IS its nation; BL-1874: whichever seat the client looks from).
+/// IS its nation; BL-1899: whichever seat the client looks from).
 bool player_present_on(const world& w, entity_id viewer, entity_id body)
 {
     const auto nit = w.nations.find(viewer_nation_of(w, viewer));
@@ -2091,7 +2091,7 @@ bool player_lane_active_on(const world& w, entity_id viewer, entity_id body)
 {
     for (const auto& cv : w.convoys)
     {
-        if (cv.corp != viewer) // BL-1407: the player's nation's convoys (BL-1874: the viewer's)
+        if (cv.corp != viewer) // BL-1407: the player's nation's convoys (BL-1899: the viewer's)
             continue;
         if (body_of_market(w, cv.source_market) == body ||
             body_of_market(w, cv.dest_market) == body)
@@ -2159,7 +2159,7 @@ bool player_comms_lift(const world& w, entity_id viewer)
 activity_vis body_activity_visibility(const world& w, entity_id body, int now_tick,
                                       int route_fresh_ticks, int glimpse_fresh_ticks)
 {
-    // BL-1874: the first seat's view, exactly as before the seat set.
+    // BL-1899: the first seat's view, exactly as before the seat set.
     return body_activity_visibility_for(w, w.player_entity, body, now_tick, route_fresh_ticks,
                                         glimpse_fresh_ticks);
 }

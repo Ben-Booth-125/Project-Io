@@ -9792,7 +9792,7 @@
   },
   {
    "brief": "sprint-78-multiplayer-groundwork",
-   "title": "Sprint 78 - multiplayer groundwork (v0.6.0): BL-1875, BL-1876",
+   "title": "Sprint 78 - multiplayer groundwork (v0.6.0): BL-1900, BL-1901",
    "difficulty": 4,
    "importance": "A",
    "evaluated_difficulty": 4,
@@ -9801,56 +9801,56 @@
    "requirements": [
     {
      "id": "R1",
-     "text": "BL-1875 (item gate): tools/verify/lockstep_twin builds each seed in app order, gives a second world the first one's tick-boundary snapshot (a joining client), drives both with ONE identical corp_command stream for at least 24 econ ticks, and the two worlds' digests (snapshot bytes + state_hash) agree after every tick on the quick-tier seeds (0, 28, 46, 12); a divergence names the first tick.",
+     "text": "BL-1900 (item gate): tools/verify/lockstep_twin builds each seed in app order, gives a second world the first one's tick-boundary snapshot (a joining client), drives both with ONE identical corp_command stream for at least 24 econ ticks, and the two worlds' digests (snapshot bytes + state_hash) agree after every tick on the quick-tier seeds (0, 28, 46, 12); a divergence names the first tick.",
      "kind": "headless",
      "status": "complete",
      "evidence": "lockstep_twin via par_seeds quick tier on the merged branch (build_gen/verify/par_lockstep78): 4/4 seeds PASS, join@0 agrees 24 ticks, 0 result-mismatches; final host digests 0 BB4DB9F7F81BD3A2, 28 D855A068A7DD9E7B, 46 138A8E7E11F40AC6, 12 89CEBFDB1CEE495B (match the lane run). (2026-12-12)"
     },
     {
      "id": "R2",
-     "text": "BL-1875: a process-wide thread cap for world/* passes (default unchanged); lockstep_twin runs one world at cap 1 and the other at the machine count, and the digests agree every tick. Every threaded pass in src/world is listed in the harness header with why its result is independent of the thread count.",
+     "text": "BL-1900: a process-wide thread cap for world/* passes (default unchanged); lockstep_twin runs one world at cap 1 and the other at the machine count, and the digests agree every tick. Every threaded pass in src/world is listed in the harness header with why its result is independent of the thread count.",
      "kind": "headless",
      "status": "complete",
      "evidence": "world_threads cap: host cap 1 ran 0 passes threaded, clients cap 16 ran 186-532 threaded, and agreed every tick. Cap 0 default leaves all three passes unchanged (cold review). Audit of logistics, market clearing and landscape search in the harness header; no other threaded pass in src/world. (2026-12-12)"
     },
     {
      "id": "R3",
-     "text": "BL-1875: late join - the second world takes the snapshot at a mid-run tick k, receives the commands stamped after k, and agrees with the first every tick after k.",
+     "text": "BL-1900: late join - the second world takes the snapshot at a mid-run tick k, receives the commands stamped after k, and agrees with the first every tick after k.",
      "kind": "headless",
      "status": "complete",
      "evidence": "join@12 from the host snapshot agrees all 12 remaining ticks on 4/4 seeds. Found and fixed a reader bound (materials owed, stale since the month tick) that refused the game's own saves; bound now a century of days, site check no longer multiplies an unchecked field. (2026-12-12)"
     },
     {
      "id": "R4",
-     "text": "BL-1875: not vacuous - the command stream applies a non-trivial number of commands (reported), and a deliberate one-command perturbation on one side is detected at the tick it lands.",
+     "text": "BL-1900: not vacuous - the command stream applies a non-trivial number of commands (reported), and a deliberate one-command perturbation on one side is detected at the tick it lands.",
      "kind": "headless",
      "status": "complete",
      "evidence": "102/91/89/105 commands applied of 144; a client dropping one command is detected at exactly tick 4 on every seed. (2026-12-12)"
     },
     {
      "id": "R5",
-     "text": "BL-1876 (item gate): Begin with no --seat seats the player on a major drawn by a draw seed the session rolls and records in the save, through corp_verb::take_seat; the same world and draw seed seat the same nation; across 16 draw seeds on one world at least two different majors are seated; the world seed alone does not fix the seat.",
+     "text": "BL-1901 (item gate): Begin with no --seat seats the player on a major drawn by a draw seed the session rolls and records in the save, through corp_verb::take_seat; the same world and draw seed seat the same nation; across 16 draw seeds on one world at least two different majors are seated; the world seed alone does not fix the seat.",
      "kind": "headless",
      "status": "complete",
      "evidence": "seat_draw_harness --seed 0 PASS: same draw seed same major, 5 distinct majors over 16 draw seeds, take_seat applied; draw seed rolled app-side (std::random_device in src/core only), --draw-seed N pins it. (2026-12-12)"
     },
     {
      "id": "R6",
-     "text": "BL-1876: the nation selection screen opens on no path; --seat <id> still seats that major and --spectate still seats nobody; the autostart paths take the same draw; save round trip carries the draw seed (format bump) and save_roundtrip, world_determinism and spectator_determinism pass.",
+     "text": "BL-1901: the nation selection screen opens on no path; --seat <id> still seats that major and --spectate still seats nobody; the autostart paths take the same draw; save round trip carries the draw seed (format bump) and save_roundtrip, world_determinism and spectator_determinism pass.",
      "kind": "headless",
      "status": "complete",
      "evidence": "No path opens the seat screen (seat_screen.cpp removed; grep clean). seat_pick.lua 0 failures (--seat refusals move nothing); --spectate seats nobody, now also with --draw-seed. Autostart unchanged: seat_player path untouched, D5 identity, world_determinism ALL PASS, save_roundtrip OK. save_game_version 30->31 with seat_draw_seed/kind tail (v30 still reads, per envelope precedent); save_envelope_roundtrip PASS. spectator_determinism 2 FAIL identical to base f82b14e0b (same rows, same hashes 8CB124BDA336FAEF / 9982B3FA9AE43C37). (2026-12-12)"
     },
     {
      "id": "R7",
-     "text": "BL-1876: while the final generation steps load (settle, texture bake; round 6's tail or the loading screen), the drawn nation's preview shows: name, territory lit on a map, origin sentence, neighbours; settle figures fill in once landed; no reroll and no Confirm. scripts/verify capture plus a LIVE look in the built app.",
+     "text": "BL-1901: while the final generation steps load (settle, texture bake; round 6's tail or the loading screen), the drawn nation's preview shows: name, territory lit on a map, origin sentence, neighbours; settle figures fill in once landed; no reroll and no Confirm. scripts/verify capture plus a LIVE look in the built app.",
      "kind": "visual",
      "status": "complete",
      "evidence": "Headless: seat_preview.lua 0 failures; quick_start.lua (lane run) shows the preview during Settling industry and opens play on the drawn nation. Live look: Ben opened Quick Start in the release build 2026-12-12, \"Preview looks good\"; heading trimmed to YOUR NATION at his word. (2026-12-12)"
     },
     {
      "id": "R8",
-     "text": "BL-1876: ACTIONS.json (gameplay.take_seat, chrome.seat_spectate, the quick-start expected_output), ui_elements.json (UI-124, UI-125 retired; the preview added), question_log.json (the preview's question) and the verify scripts that drove the screen (nation_select, seat_pick, quick_start) are updated; render_actions and render_question_log mirrors regenerate.",
+     "text": "BL-1901: ACTIONS.json (gameplay.take_seat, chrome.seat_spectate, the quick-start expected_output), ui_elements.json (UI-124, UI-125 retired; the preview added), question_log.json (the preview's question) and the verify scripts that drove the screen (nation_select, seat_pick, quick_start) are updated; render_actions and render_question_log mirrors regenerate.",
      "kind": "headless",
      "status": "complete",
      "evidence": "ACTIONS.json (chrome.seat_spectate deleted, take_seat/spectate_cli/quick_start updated, mirror re-rendered), ui_elements UI-156 replaces UI-124/125, question_log seat_preview entry, UI_COVERAGE regenerated; nation_select.lua deleted; quick_start/seat_pick/refunds_flow_shown/trade_flow_lens updated. trade_flow_lens and refunds_flow_shown fail identically on the base build (corporation-era assertions), not this change. (2026-12-12)"
@@ -9868,56 +9868,56 @@
    "requirements": [
     {
      "id": "R1",
-     "text": "BL-1874 (MP_N_SEATS): the world holds a set of seats keyed by nation (0 to 6, distinct majors), carried in state_hash and the save stream (save-stream version bump). A one-seat world hashes as before apart from the format word: no pinned digest or golden moves.",
+     "text": "BL-1899 (MP_N_SEATS): the world holds a set of seats keyed by nation (0 to 6, distinct majors), carried in state_hash and the save stream (save-stream version bump). A one-seat world hashes as before apart from the format word: no pinned digest or golden moves.",
      "kind": "headless",
      "status": "complete",
      "evidence": "world::extra_seats (k_max_seats 6, distinct majors) folded into state_hash only when non-empty, saved as v113 (save_version_reservations.jsonl). save_roundtrip PW rows: a one-seat world writes a 4-byte empty section and an emptied set hashes exactly as the one-seat world; two majors round-trip in seat order; order is hashed; a v112 stream reads as one seat; minor/null/repeat/first-seat/non-nation seats refused whole. world_determinism ALL PASS; no golden moved. player_seed_sweep --guard over 12 seeds ALL PASS. player_seed_sweep --digest-check fails 16/16, D_search included: D_search does not read the snapshot stream (unmoved by every past save bump), so the 2026-12-01 pins were stale before this branch. A re-pin is Ben's call, not part of this item."
     },
     {
      "id": "R2",
-     "text": "BL-1874: every world/* reader that changes the simulation on \"is this the player\" (the AI prohibition, scorer skips, construction clean slate, alerts) reads membership of the seat set. Harness: a two-seat world runs >=24 econ ticks and neither seated nation is auto-acted, while rivals act as before.",
+     "text": "BL-1899: every world/* reader that changes the simulation on \"is this the player\" (the AI prohibition, scorer skips, construction clean slate, alerts) reads membership of the seat set. Harness: a two-seat world runs >=24 econ ticks and neither seated nation is auto-acted, while rivals act as before.",
      "kind": "headless",
      "status": "complete",
      "evidence": "lockstep_twin quick tier, 4 seeds x 2 seats, ALL SHARDS EXIT 0 (build_gen/verify/par_lockstep79): S1 0 scorer commands for any seat and 0 ticks a seat's tax/queue/recipe moved; the S1 control (a copy with the second seat unseated, 6 ticks) sees 27/14/17/35 scorer tries, so S1 can see a leak; S2 rivals applied 864/262/928/644. Cold review fix: take_seat refuses once extra seats exist."
     },
     {
      "id": "R3",
-     "text": "BL-1874: which seat a screen shows is app-side, not world state: UI readers go through a viewing-nation lookup; two worlds viewed from different seats have identical state_hash. --spectate (no seat) is intact.",
+     "text": "BL-1899: which seat a screen shows is app-side, not world state: UI readers go through a viewing-nation lookup; two worlds viewed from different seats have identical state_hash. --spectate (no seat) is intact.",
      "kind": "headless",
      "status": "complete",
      "evidence": "src/world never includes core/viewer.hpp (viewing_seat/viewing_nation/is_viewer_owned, app-side); lockstep_twin S3 runs host and clients viewing different seats with identical hash logs; spectator_determinism keeps its 2 base FAIL rows only (same as base), --spectate intact; the viewer resets on new game and load (app.cpp)."
     },
     {
      "id": "R4",
-     "text": "BL-1874: save_roundtrip, world_determinism, lockstep_twin (quick tier, with a two-seat run) pass; spectator_determinism no worse than its base rows.",
+     "text": "BL-1899: save_roundtrip, world_determinism, lockstep_twin (quick tier, with a two-seat run) pass; spectator_determinism no worse than its base rows.",
      "kind": "headless",
      "status": "complete",
-     "evidence": "Gate 2026-12-12 (scratchpad gate79): save_roundtrip OK incl. 9 PW rows (two extra majors round-trip, a minor/null/repeat/first-seat/non-nation seat refused whole); world_determinism ALL PASS; lockstep_twin quick PASS (above); spectator_determinism 2 FAIL rows = base; seat_draw PASS; save_envelope_roundtrip PASS; seat_preview/seat_pick visual 0 failures; tail-sum harnesses: 8 of 10 pass, base_harness R1b and nation_tech T2p/T2r fail identically at merge base 720784da8 (filed BL-1895)."
+     "evidence": "Gate 2026-12-12 (scratchpad gate79): save_roundtrip OK incl. 9 PW rows (two extra majors round-trip, a minor/null/repeat/first-seat/non-nation seat refused whole); world_determinism ALL PASS; lockstep_twin quick PASS (above); spectator_determinism 2 FAIL rows = base; seat_draw PASS; save_envelope_roundtrip PASS; seat_preview/seat_pick visual 0 failures; tail-sum harnesses: 8 of 10 pass, base_harness R1b and nation_tech T2p/T2r fail identically at merge base 720784da8 (filed BL-1897)."
     },
     {
      "id": "R5",
-     "text": "BL-1877 (MP_NETCODE_CORE): ENet fetched by CMake at a pinned tag (NR-1378), building in build/ and build_rel/, behind one small transport interface in src/core so a later swap touches only that file.",
+     "text": "BL-1902 (MP_NETCODE_CORE): ENet fetched by CMake at a pinned tag (NR-1378), building in build/ and build_rel/, behind one small transport interface in src/core so a later swap touches only that file.",
      "kind": "code",
      "status": "complete",
      "evidence": "ENet v1.3.18 via FetchContent, SHA256 pinned (CMakeLists.txt); only src/core/net_transport.cpp includes ENet; build/ BUILD_OK and build_rel/ BUILD_REL_EXIT 0 on the merged branch."
     },
     {
      "id": "R6",
-     "text": "BL-1877: a session layer: clients send corp_commands to the host; the host stamps each a fixed input delay ahead and broadcasts every tick's set; a client's sim stalls on a tick until its set has arrived. Speed, pause and resume are session commands any player may send; two on one tick apply in host order (NR-1376).",
+     "text": "BL-1902: a session layer: clients send corp_commands to the host; the host stamps each a fixed input delay ahead and broadcasts every tick's set; a client's sim stalls on a tick until its set has arrived. Speed, pause and resume are session commands any player may send; two on one tick apply in host order (NR-1376).",
      "kind": "headless",
      "status": "complete",
      "evidence": "net_session: host stamps step + input delay 2, one TICK_SET per step, client sim_loop stalls on its step limit until the set arrives; time commands are session entries applied in host order (net_wire_harness rows: set_speed 3 then 5, pause then resume on one step -> speed 5 running). Integration: a seat entry (kind 2) seats each welcomed human through the stream at the same step on every instance."
     },
     {
      "id": "R7",
-     "text": "BL-1877: the handshake refuses a different build id or save-stream version; every message is validated as the value that lands, rejected whole, mutating nothing; the host gates which nation a connection may command and refuses a forged actor. Harness: malformed, truncated, oversized and forged-actor messages are each refused with the world hash unchanged.",
+     "text": "BL-1902: the handshake refuses a different build id or save-stream version; every message is validated as the value that lands, rejected whole, mutating nothing; the host gates which nation a connection may command and refuses a forged actor. Harness: malformed, truncated, oversized and forged-actor messages are each refused with the world hash unchanged.",
      "kind": "headless",
      "status": "complete",
      "evidence": "net_wire_harness 191/191 PASS: build-id/stream-version handshake refusal, out-of-phase HELLO, malformed/truncated/oversized/trailing-byte/unknown-kind (3) messages, forged actor and firm verbs each refused whole with the world hash unchanged; client-side rows refuse a hostile TICK_SET buffering nothing. Loopback probe: forged actor 1, malformed 3 refused."
     },
     {
      "id": "R8",
-     "text": "BL-1877: two instances on one machine over loopback, started from the same world seed and draw seed, play >=100 econ ticks with commands from both seats; their per-tick state_hash logs are identical.",
+     "text": "BL-1902: two instances on one machine over loopback, started from the same world seed and draw seed, play >=100 econ ticks with commands from both seats; their per-tick state_hash logs are identical.",
      "kind": "headless",
      "status": "complete",
      "evidence": "tools/verify/net_loopback.sh, build_rel, seed 0, draw seed 1877, TICKS=100: host and join 123 steps (23 paused), 100 econ ticks, 501 entries from each seat, 606 commands applied, hash logs IDENTICAL f4853aa476b7aa88 (build_gen/net_loopback/20261212-085508-s0), 190 s. NET_LOOPBACK PASS."
@@ -9996,7 +9996,7 @@
     },
     {
      "id": "R18",
-     "text": "BL-1896 (drop detection): the host drops a client it is waiting on after 10 s of silence (a snapshot load exempt for 2 min), the AI holds its nation; a client waiting on a silent host ends after 25 s; a pause on the measuring machine restarts the clocks.",
+     "text": "BL-1898 (drop detection): the host drops a client it is waiting on after 10 s of silence (a snapshot load exempt for 2 min), the AI holds its nation; a client waiting on a silent host ends after 25 s; a pause on the measuring machine restarts the clocks.",
      "kind": "visual",
      "status": "complete",
      "verified": "2026-12-14",

@@ -1322,7 +1322,7 @@ target_link_libraries(battle_engagement_harness PRIVATE io_world_obj)
 target_compile_features(battle_engagement_harness PRIVATE cxx_std_20)
 target_compile_options(battle_engagement_harness PRIVATE ${IO_WARNING_FLAGS})
 
-# net_wire_harness (BL-1877, R7) — every netcode message untrusted. Hand-declared
+# net_wire_harness (BL-1902, R7) — every netcode message untrusted. Hand-declared
 # because it links two src/core TUs the world superset excludes: net_session.cpp
 # (the lockstep session and its wire codec) and agent_protocol.cpp (the one wire
 # verb list it shares with --serve). Neither includes ENet, SDL or ImGui, so the

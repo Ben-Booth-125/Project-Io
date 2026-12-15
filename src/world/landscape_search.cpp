@@ -1,5 +1,5 @@
 #include "landscape_search.hpp"
-#include "world_threads.hpp" // BL-1875: the process-wide worker cap
+#include "world_threads.hpp" // BL-1900: the process-wide worker cap
 
 #include "corporation_generation.hpp"
 #include "hard_coded_world.hpp" // generation_progress — the inner bar's write-only tap (BL-1085)
@@ -456,7 +456,7 @@ landscape_search_result search_landscape(const world& base, const recipe_registr
     // world copy per worker), never in the result. D is the largest depth whose
     // tree fits `thread_count` workers; one or two threads give D = 1, which is
     // one proposal per wave, the old walk.
-    // BL-1875: under the process-wide cap (world_threads.hpp); 0 = no cap, p.thread_count.
+    // BL-1900: under the process-wide cap (world_threads.hpp); 0 = no cap, p.thread_count.
     const int threads = world_thread_budget(std::max(1, p.thread_count));
     int depth = 1;
     while (depth < 8 && ((1 << (depth + 1)) - 1) <= threads)

@@ -408,7 +408,7 @@ inline constexpr uint32_t save_game_version_pre_intelligence = 31;
 /// BL-1891: v30, the v31 layout with every resource_count-wide array 56 wide.
 inline constexpr uint32_t save_game_version_pre_era_goods = 30;
 ///
-/// LAYOUT 35 (BL-1876, the seat drawn at random; STARTUP.md § The seat) = v34 PLUS TWO
+/// LAYOUT 35 (BL-1901, the seat drawn at random; STARTUP.md § The seat) = v34 PLUS TWO
 /// FIELDS AT THE ENVELOPE'S TAIL, after the pins: the seat's DRAW SEED (u32) and HOW the
 /// seat was taken (u8, one of the `seat_draw_*` values below). The session rolls the draw
 /// seed at Begin; recording it is what makes a seat reproducible from (world seed, draw
@@ -419,7 +419,7 @@ inline constexpr uint32_t save_game_version_pre_era_goods = 30;
 /// -- no system reads it, and the seat it chose is already in the world's own
 /// `player_entity`. Putting it in the world would move every world digest for a value
 /// nothing simulates.
-inline constexpr uint32_t save_game_version = 35; // BL-1876: v34 plus the seat's draw seed and kind
+inline constexpr uint32_t save_game_version = 35; // BL-1901: v34 plus the seat's draw seed and kind
 /// BL-1894's v34: 66 wide, report, pins; no seat draw tail.
 inline constexpr uint32_t save_game_version_pre_seat_draw = 34;
 /// Does an envelope of @p version carry the seat draw tail? v35 on.
@@ -524,7 +524,7 @@ struct save_envelope
     /// `app::m_last_corp_standings`, whole. Empty on a v25-or-older stream.
     std::vector<corp_standing> last_corp_standings;
 
-    // --- the seat (save_game_version 31; BL-1876) ---------------------------
+    // --- the seat (save_game_version 31; BL-1901) ---------------------------
     /// The draw seed the seat was drawn with (the world seed for `seat_draw_world_seed`,
     /// 0 when nothing was drawn). 0 on a v30-or-older stream.
     uint32_t seat_draw_seed = 0;

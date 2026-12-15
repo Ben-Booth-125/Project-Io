@@ -1065,7 +1065,7 @@ std::vector<outgoing> host_session::on_message(conn_id c, const std::uint8_t* p,
             out.push_back({c, encode_refuse(why), true});
             return out;
         }
-        // BL-1874 x BL-1877: the seat is taken in the world through the stream,
+        // BL-1899 x BL-1902: the seat is taken in the world through the stream,
         // at the step being filled, so every instance seats this human at the
         // same step. It is the nation's first entry, so only a full set (512)
         // can refuse it - and then the connection is not welcomed at all.

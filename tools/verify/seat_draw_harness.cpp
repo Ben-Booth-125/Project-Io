@@ -1,4 +1,4 @@
-// seat_draw_harness — BL-1876 (seats drawn at random), requirement group
+// seat_draw_harness — BL-1901 (seats drawn at random), requirement group
 // sprint-78-multiplayer-groundwork R5. STARTUP.md § The seat.
 //
 // The seat is drawn with the weighted, floor-shortlisted draw the seat has always
@@ -67,7 +67,7 @@ int main(int argc, char** argv)
             return 2;
         }
     }
-    std::printf("seat_draw_harness — BL-1876: world seed %u, %d draw seeds\n", seed, draws);
+    std::printf("seat_draw_harness — BL-1901: world seed %u, %d draw seeds\n", seed, draws);
 
     lua_state    lua;
     world_params p;

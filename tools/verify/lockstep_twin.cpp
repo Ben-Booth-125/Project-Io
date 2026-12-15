@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // lockstep_twin — do two worlds fed ONE command stream stay identical?
-// (BL-1875, MP_TWIN_SIM_HARNESS; needs Lua: build with
+// (BL-1900, MP_TWIN_SIM_HARNESS; needs Lua: build with
 //  tools/verify/build_lua_harness.{sh,bat})
 // ---------------------------------------------------------------------------
 // MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep: every instance runs the
@@ -109,7 +109,7 @@
 // ---------------------------------------------------------------------------
 //
 // ---------------------------------------------------------------------------
-// THE SEAT SET (BL-1874, MP_N_SEATS; MULTIPLAYER_PRINCIPLES.md § Seats). By
+// THE SEAT SET (BL-1899, MP_N_SEATS; MULTIPLAYER_PRINCIPLES.md § Seats). By
 // default the host world holds TWO seats (--seats, 1..6): after the draw seats
 // the first, `add_seat` seats the lowest-id live major not yet seated, BEFORE
 // the fork, so every client takes the set from the host's snapshot (the v113
@@ -155,7 +155,7 @@
 
 #include "scripting/lua_state.hpp"
 #include "core/net_session.hpp" // BL-1880: the stream's codec and step boundary
-#include "core/viewer.hpp" // BL-1874: the app-side viewing nation (S3)
+#include "core/viewer.hpp" // BL-1899: the app-side viewing nation (S3)
 #include "harness_params.hpp"
 #include "world_digest.hpp"
 #include "world/corp_command.hpp"
@@ -322,7 +322,7 @@ std::vector<corp_command> propose_commands(const world& w, std::uint32_t seed, i
     return out;
 }
 
-// --- the seat audit (BL-1874) ------------------------------------------------------
+// --- the seat audit (BL-1899) ------------------------------------------------------
 
 /// Counts what the SCORER put through `apply_corp_command` on the host, split by
 /// whether its actor holds a seat. The harness's own applications are excluded
@@ -754,7 +754,7 @@ struct thread_meter
 struct seed_result
 {
     std::uint32_t       seed = 0;
-    int                 seats = 0;          ///< BL-1874: seats the host held
+    int                 seats = 0;          ///< BL-1899: seats the host held
     int                 seats_wanted = 0;   ///< --seats: a seed that cannot seat them all FAILS
     long long           seat_auto = 0;      ///< S1: scorer commands applied for a seat
     int                 seat_books_moved = 0; ///< S1: ticks a seat's tax or queue moved in the tick
@@ -850,7 +850,7 @@ seed_result run_seed(lua_state& lua, std::uint32_t seed, int ticks, int join_at,
                                                            start->land.search.winner_score);
     world&                 host = start->w;
     const recipe_registry& reg  = start->reg;
-    // BL-1874: the seats past the first, before the fork - the lowest-id live
+    // BL-1899: the seats past the first, before the fork - the lowest-id live
     // majors not yet seated, through the one door a seat is taken by.
     for (const entity_id n : sorted_keys(host.nations))
     {
@@ -1207,7 +1207,7 @@ int main(int argc, char** argv)
     int      perturb_at = 4;
     int      cmds       = 6;
     unsigned threads_b  = std::max(1u, std::thread::hardware_concurrency());
-    int      seats      = 2; // BL-1874: the two-seat run by default
+    int      seats      = 2; // BL-1899: the two-seat run by default
     for (int a = 1; a < argc; ++a)
     {
         const std::string arg  = argv[a];
@@ -1243,7 +1243,7 @@ int main(int argc, char** argv)
         return 2;
     }
 
-    std::printf("lockstep_twin (BL-1875): %zu seed(s), %d ticks, join@k = %d, perturb at %d, "
+    std::printf("lockstep_twin (BL-1900): %zu seed(s), %d ticks, join@k = %d, perturb at %d, "
                 "%d cmds/boundary per seat, %d seat(s); host cap 1, clients cap %u (machine %u)\n",
                 seeds.size(), ticks, join_at, perturb_at, cmds, seats, threads_b,
                 std::thread::hardware_concurrency());

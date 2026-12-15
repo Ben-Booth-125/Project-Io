@@ -1,5 +1,5 @@
 #include "pinned_panel.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "entity_summary.hpp" // the shared stat block a watch card carries
 #include "army_group_ui.hpp"    // BL-1737: a pinned army group's card and selection

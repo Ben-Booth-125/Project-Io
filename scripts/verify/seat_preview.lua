@@ -1,4 +1,4 @@
--- The drawn nation's preview (BL-1876; STARTUP.md § The seat, Ben 2026-12-11,
+-- The drawn nation's preview (BL-1901; STARTUP.md § The seat, Ben 2026-12-11,
 -- NR-1375: "show a preview while the final steps are loading in generation").
 --
 --   ProjectIo --verify scripts/verify/seat_preview.lua

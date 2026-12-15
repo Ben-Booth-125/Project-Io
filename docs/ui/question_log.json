@@ -844,7 +844,7 @@
    "answers": "Which nation am I?",
    "because": "THE SEAT IS DRAWN AT RANDOM (Ben, 2026-12-11: \"Always random, pick screen retired\"; STARTUP.md § The seat), so the question the nation selection screen answered by offering every major is now answered by telling the player which one they were dealt - and the first moment that answer exists is the earliest moment to give it. The draw is taken as soon as the majors are fixed (finish_campaign_world's before-settle hook), so the preview fills the wait that would otherwise show only a bar: the settle, the texture bake, round 6's tail (Ben, 2026-12-11: \"show a preview while the final steps are loading in generation\", NR-1375). It earns its space by carrying only what the player cannot otherwise know before play opens: the nation's NAME; its TERRITORY lit on a map of the home body, so where it stands is read at a glance; its one ORIGIN SENTENCE (the realm and the year it held the ground, NR-939/NR-941), the whole of the history a seat carries; and its NEIGHBOURS, major or minor and whether a grudge runs between them. Treasury and GDP are figures the settle still moves, so they fill in only once it lands rather than showing numbers that are about to change. It is reading, not a choice: no reroll, no Confirm and no press, because a control here would turn a random seat back into a pick. The draw seed is printed small so a seat can be reproduced (--draw-seed). The retired screen's seven-part card, briefing, Confirm and Spectate press are kept in STARTUP.md as the record.",
    "backlog_item": [
-    "BL-1876"
+    "BL-1901"
    ],
    "files": [
     "src/ui/seat_preview.cpp",

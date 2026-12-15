@@ -1493,7 +1493,7 @@
    "blocked_on": null,
    "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
    "requires": [],
-   "id": "BL-1874",
+   "id": "BL-1899",
    "short_name": "MP_N_SEATS",
    "category": "Generation",
    "priority": "A",
@@ -1517,7 +1517,7 @@
    "blocked_on": null,
    "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
    "requires": [],
-   "id": "BL-1875",
+   "id": "BL-1900",
    "short_name": "MP_TWIN_SIM_HARNESS",
    "category": "Verification",
    "priority": "A",
@@ -1541,7 +1541,7 @@
    "blocked_on": null,
    "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
    "requires": [],
-   "id": "BL-1876",
+   "id": "BL-1901",
    "short_name": "RANDOM_SEAT_DRAW",
    "category": "UI",
    "priority": "A",
@@ -1567,10 +1567,10 @@
    "blocked_on": null,
    "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
    "requires": [
-    "BL-1874",
-    "BL-1875"
+    "BL-1899",
+    "BL-1900"
    ],
-   "id": "BL-1877",
+   "id": "BL-1902",
    "short_name": "MP_NETCODE_CORE",
    "category": "Tooling",
    "priority": "A",
@@ -1593,7 +1593,7 @@
    "blocked_on": null,
    "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
    "requires": [
-    "BL-1877"
+    "BL-1902"
    ],
    "id": "BL-1878",
    "short_name": "MP_JOIN_AND_RESYNC",
@@ -1618,7 +1618,7 @@
    "blocked_on": null,
    "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
    "requires": [
-    "BL-1876",
+    "BL-1901",
     "BL-1878"
    ],
    "id": "BL-1879",
@@ -1691,9 +1691,9 @@
    "written": "2026-12-12",
    "parked": false,
    "blocked_on": null,
-   "author": "Claude, from the sprint 79 cold review of BL-1874 (seat per human)",
+   "author": "Claude, from the sprint 79 cold review of BL-1899 (seat per human)",
    "requires": [
-    "BL-1874"
+    "BL-1899"
    ],
    "id": "BL-1882",
    "short_name": "MP_PER_SEAT_VIEWS",
@@ -1711,7 +1711,7 @@
     "src/world/world_save.cpp"
    ],
    "title": "Per-seat knowledge: each human's survey, glimpses, sightings and ledger rows are their own",
-   "design": "MULTIPLAYER_PRINCIPLES.md § Preserve now 5 and 6: knowledge is keyed by nation and a viewer's knowledge is a function of the viewer. The sprint 79 cold review of BL-1874 found the world still holds ONE store each, so a second human shares or loses it: (1) the per-body survey (survey_system.cpp:98) and the convoy glimpse store (supply_system.cpp:533) are now written by EVERY seat, so seat B's survey shows on seat A's screen, and the survey also gates rival site picks (corp_ai.cpp tile_surveyed), so B's surveying moves what rivals build; (2) ships_found_by_player (sea_combat.cpp:1427) stays the first seat's, so seat B is shown A's sightings and loses its own; (3) market clearing folds every seat's exchanges into one 'mine' row (market_clearing.cpp:2001); (4) the trade-flow window, standings is_player/capital_disclosed and the levy author still read the first seat. WORK: key each by nation (a per-seat store, hashed and saved, a save bump), readers take the viewing nation on screen and the owning nation in the sim; a one-seat world must hash and play as today. lockstep_twin with two seats checks seat B's survey never shows on A."
+   "design": "MULTIPLAYER_PRINCIPLES.md § Preserve now 5 and 6: knowledge is keyed by nation and a viewer's knowledge is a function of the viewer. The sprint 79 cold review of BL-1899 found the world still holds ONE store each, so a second human shares or loses it: (1) the per-body survey (survey_system.cpp:98) and the convoy glimpse store (supply_system.cpp:533) are now written by EVERY seat, so seat B's survey shows on seat A's screen, and the survey also gates rival site picks (corp_ai.cpp tile_surveyed), so B's surveying moves what rivals build; (2) ships_found_by_player (sea_combat.cpp:1427) stays the first seat's, so seat B is shown A's sightings and loses its own; (3) market clearing folds every seat's exchanges into one 'mine' row (market_clearing.cpp:2001); (4) the trade-flow window, standings is_player/capital_disclosed and the levy author still read the first seat. WORK: key each by nation (a per-seat store, hashed and saved, a save bump), readers take the viewing nation on screen and the owning nation in the sim; a one-seat world must hash and play as today. lockstep_twin with two seats checks seat B's survey never shows on A."
   },
   {
    "status": "designed",
@@ -1723,7 +1723,7 @@
    "blocked_on": null,
    "author": "Claude, from the sprint 79 gate (fails at the merge base too)",
    "requires": [],
-   "id": "BL-1895",
+   "id": "BL-1897",
    "short_name": "HARNESS_BASE_FAILS",
    "category": "Economy",
    "priority": "B",
@@ -1748,7 +1748,7 @@
    "requires": [
     "BL-1880"
    ],
-   "id": "BL-1896",
+   "id": "BL-1898",
    "short_name": "MP_DROP_DETECT_TIMEOUT",
    "category": "Economy",
    "priority": "B",
@@ -1761,6 +1761,54 @@
    ],
    "title": "Detect a dead seat in seconds, not minutes",
    "design": "A dropped seat is noticed only when the transport gives up on the connection, 120 to 600 s by net_transport.cpp's own constants; until then the host stalls every step on the dead client (about 11 minutes in the BL-1880 loopback). The session should drop a seat that has acked nothing for a short wall-clock span (a few seconds, tuned live) and stamp its unseat then, so the rest play on. A slow but live client must not be dropped: the span is measured against acks, and a client mid-snapshot is exempt."
+  },
+  {
+   "status": "in_progress",
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-14",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (playtest, 2026-12-14); filed by Claude",
+   "requires": [],
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 1,
+   "id": "BL-1895",
+   "short_name": "FORECAST_FALSE_SHORTAGE",
+   "authority_doc": "docs/economy/MARKETS.md",
+   "files": [
+    "src/world/site_quote.cpp"
+   ],
+   "title": "The forecast no longer calls every processor short of its first input",
+   "design": "Ben, 2026-12-14 (playtest): a Food Processor's card read 'Short of agricultural produce' with a full shelf of it and the plant making money, and its money column read Qty 0. Cause: site_quote.cpp own_bid_admitted tested the price against reservation_mult x base, and BL-1875 (no fair-price ceiling) set reservation_mult to 0, so the test failed for every priced input and quote_site called every processor starved. With the ceiling off every bid is admitted, as shelf_admits already reads it. quote_site is read by the Build door, the site finder and the building card only, never by the economy or a rival, so no digest moves."
+  },
+  {
+   "status": "in_progress",
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-14",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (playtest, 2026-12-14); filed by Claude",
+   "requires": [],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 2,
+   "id": "BL-1896",
+   "short_name": "POWER_COSTED",
+   "authority_doc": "docs/economy/PRODUCTION.md",
+   "files": [
+    "src/world/building_profit.hpp",
+    "src/world/building_profit.cpp",
+    "src/world/site_quote.cpp",
+    "src/ui/selection_panel.cpp",
+    "docs/economy/PRODUCTION.md"
+   ],
+   "title": "Every profit reckoning charges power as an input, and the card shows its row",
+   "design": "Ben, 2026-12-14 (playtest; 'Full build for the power change'): BL-1874 (power as an input) bills power apart from the recipe's inputs, so the card's money column had no Power row and neither profit estimate charged it: estimate_building_profit (last month: the card and the rivals' loss-streak idle) and estimate_prospective_profit (the forecast, the Build door and the rival scorer). Both now charge power inside input_cost at the building's own market's posted power price: realised from the tick's power_drawn, prospective from building_power_need at the run priced. building_profit carries power_qty / power_cost (a part of input_cost) so the card draws a Power input row. Written into PRODUCTION.md § Power is an input, 'What it costs'. A world mover: rival build choices and idles read these estimates; measured before/after, digests left red per DELIVERY.md. corp_ai's inline extraction scorer keeps its BL-162 divergence and does not price power."
   }
  ]
 }

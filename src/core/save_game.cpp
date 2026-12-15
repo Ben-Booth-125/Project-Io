@@ -1269,7 +1269,7 @@ void w_envelope(std::ostream& o, const save_envelope& e, uint32_t version = save
     // is a strict prefix. Keep r_envelope in step.
     if (envelope_has_pins(version))
         w_ids(o, e.pins);
-    // save_game_version 31 (BL-1876): the seat's draw seed and kind, after the pins, so
+    // save_game_version 31 (BL-1901): the seat's draw seed and kind, after the pins, so
     // v30 is a strict prefix. Keep r_envelope in step.
     if (envelope_has_seat_draw(version))
     {
@@ -1316,7 +1316,7 @@ bool r_envelope(std::istream& i, save_envelope& e, uint32_t version,
         return true;
     if (!r_vec_capped(i, e.pins, r_idv, k_min_id, entity_cap))
         return false;
-    // save_game_version 31 (BL-1876) -- keep w_envelope in step. A v30 stream ends here
+    // save_game_version 31 (BL-1901) -- keep w_envelope in step. A v30 stream ends here
     // and opens with no seat draw recorded. A kind past the last one is corrupt, refused.
     if (!envelope_has_seat_draw(version))
         return true;

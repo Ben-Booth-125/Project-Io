@@ -2,7 +2,7 @@
 
 // ---------------------------------------------------------------------------
 // net_headless — `--host <port>` / `--join <addr:port>`: the loopback proof
-// (BL-1877, MP_NETCODE_CORE, R8)
+// (BL-1902, MP_NETCODE_CORE, R8)
 // ---------------------------------------------------------------------------
 // Two headless instances play host-ordered lockstep over net_session +
 // net_transport and write one state_hash line per session step. The HOST builds
@@ -15,7 +15,7 @@
 // The host's session table says which nation the joining connection commands:
 // the first major in the seat ranking no live connection holds (a test
 // convenience; the lobby's random draw is BL-1879's). The seat entry the host
-// stamps at the welcome seats it in the world on every instance (BL-1874).
+// stamps at the welcome seats it in the world on every instance (BL-1899).
 //
 // Every ACK carries the client's state_hash; the host compares it with its own
 // and, on the first disagreement, sends a resync snapshot. --net-desync-at

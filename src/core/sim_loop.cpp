@@ -30,7 +30,7 @@ void sim_loop::tick()
 
     // Paused: consume elapsed wall-clock but advance nothing, and drop any
     // backlog so unpausing does not fast-forward.
-    // BL-1877: a clock held at its lockstep step limit is paused for this frame
+    // BL-1902: a clock held at its lockstep step limit is paused for this frame
     // the same way - nothing advances and no backlog builds up behind the stall.
     if (m_speed == 0 || held())
     {
@@ -58,7 +58,7 @@ void sim_loop::tick()
 
     while (m_accum_ms >= step_ms)
     {
-        if (held()) // BL-1877: the stall lands mid-frame; drop what is left
+        if (held()) // BL-1902: the stall lands mid-frame; drop what is left
         {
             m_accum_ms = 0.0;
             break;
@@ -89,7 +89,7 @@ void sim_loop::advance_days(int days)
     // Step the discrete counters through on_sim_step so the day/econ boundary
     // logic stays single-sourced; move the continuous day counter in lockstep
     // so orbital motion and the survey clock see the same elapsed time.
-    // BL-1877: never past the lockstep step limit; the continuous counter moves
+    // BL-1902: never past the lockstep step limit; the continuous counter moves
     // by the steps actually taken.
     int taken = 0;
     for (int i = 0; i < days * sim_ticks_per_day && !held(); ++i, ++taken)

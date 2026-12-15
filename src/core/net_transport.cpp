@@ -1,6 +1,6 @@
 #include "net_transport.hpp"
 
-// THE ONLY FILE THAT INCLUDES ENET (BL-1877; NR-1378). Everything ENet-shaped -
+// THE ONLY FILE THAT INCLUDES ENET (BL-1902; NR-1378). Everything ENet-shaped -
 // hosts, peers, packets, its init refcount - stays behind this line, so a
 // transport swap rewrites this file and the session layer never notices.
 #include <enet/enet.h>

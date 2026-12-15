@@ -2727,7 +2727,7 @@ Both designs add a choice the player makes over their own buildings: an extracti
 ### NR-1413 — Where does multiplayer sit on the roadmap?
 *question · raised 2026-12-11 · from Multiplayer rulings, 2026-12-11*
 
-Ben ruled "build it now" and eight items are filed (BL-1874..BL-1881) with no version goal. ROADMAP.md is the only place that says when.
+Ben ruled "build it now" and eight items are filed (BL-1899..BL-1881) with no version goal. ROADMAP.md is the only place that says when.
 
 **Why it matters.** Without a slot the items float; the twin-sim harness and N seats are cheap to start now and protect determinism for everything after.
 
@@ -2737,7 +2737,7 @@ Ben ruled "build it now" and eight items are filed (BL-1874..BL-1881) with no ve
 
 > **Recommendation:** B: the random draw and the harness are self-contained and land value alone; the netcode wants a sprint of its own.
 
-> **RESOLVED.** Ben: "NR-1374 as proposed" (option B). BL-1875 (twin-sim harness) and BL-1876 (random seat draw) join sprint 77; BL-1874, BL-1877 and BL-1878 (seats, netcode core, join and resync) are slotted for sprint 78. The multiplayer milestone has no version yet. Re-slotted the same day (Ben): BL-1875 and BL-1876 open sprint 78, the seats, netcode core and join items move to sprint 79, all worked in the multiplayer worktree and merged when done.
+> **RESOLVED.** Ben: "NR-1374 as proposed" (option B). BL-1900 (twin-sim harness) and BL-1901 (random seat draw) join sprint 77; BL-1899, BL-1902 and BL-1878 (seats, netcode core, join and resync) are slotted for sprint 78. The multiplayer milestone has no version yet. Re-slotted the same day (Ben): BL-1900 and BL-1901 open sprint 78, the seats, netcode core and join items move to sprint 79, all worked in the multiplayer worktree and merged when done.
 
 *Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
 
@@ -2789,9 +2789,9 @@ The draw seed is rolled by the session at Begin and recorded in the save, so the
 *Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
 
 ### NR-1378 — Transport library for the netcode: ENet, not GameNetworkingSockets
-*decision · raised 2026-12-12 · from Sprint 79 open, BL-1877 (MP_NETCODE_CORE), 2026-12-12*
+*decision · raised 2026-12-12 · from Sprint 79 open, BL-1902 (MP_NETCODE_CORE), 2026-12-12*
 
-BL-1877 left the transport to be picked and recorded. ENet is taken: one small C library, fetched by CMake like SDL3 and Lua, with reliable ordered channels, which is all host-ordered lockstep needs. GameNetworkingSockets brings protobuf and OpenSSL into the Windows build, and its advantages (encryption, Steam relay) only pay once public lobbies need NAT traversal - a later call (BL-1881, public lobbies).
+BL-1902 left the transport to be picked and recorded. ENet is taken: one small C library, fetched by CMake like SDL3 and Lua, with reliable ordered channels, which is all host-ordered lockstep needs. GameNetworkingSockets brings protobuf and OpenSSL into the Windows build, and its advantages (encryption, Steam relay) only pay once public lobbies need NAT traversal - a later call (BL-1881, public lobbies).
 
 **Why it matters.** A transport swap later touches only the session layer if it stays behind one small interface, which the brief requires.
 

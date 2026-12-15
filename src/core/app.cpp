@@ -1,5 +1,5 @@
 #include "app.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "audio/ui_cues.hpp" // SOUND.md: refused presses
 
 #include "png_writer.hpp"
@@ -486,7 +486,7 @@ void app::join_workers(bool on_screen)
 int app::run(autostart_mode autostart)
 {
     const bool windowed_autostart = (autostart != autostart_mode::none);
-    // BL-1876 (STARTUP.md § The seat): the plain interactive path draws the
+    // BL-1901 (STARTUP.md § The seat): the plain interactive path draws the
     // seat with a fresh draw seed, early, and previews it while the world
     // finishes; the windowed autostart walks the wizard for nobody and keeps
     // the world-seed draw after the settle (unless `--draw-seed` pins one).
@@ -1080,7 +1080,7 @@ void app::launch_cold_build()
     const bool want_ground_roads = m_ground_prebake_on && !m_ground_bake_all;
     m_ground_prebake_cold = false;
     m_cold_slot = want_ground_roads ? slot : nullptr;
-    // BL-1876 (STARTUP.md § The seat): the seat draw, taken on the worker the
+    // BL-1901 (STARTUP.md § The seat): the seat draw, taken on the worker the
     // moment the majors are fixed (finish_campaign_world's before-settle hook),
     // so the loading screen previews the drawn nation while the settle runs.
     // Empty on the paths that keep the world-seed draw after the settle.
@@ -1238,7 +1238,7 @@ void app::poll_worldgen()
     // been baking since the roads were laid (BL-1677), and the same landing
     // re-bakes only what the search and the settle moved; if no snapshot was
     // taken it starts now. Either way the rest bakes behind the seat canvas.
-    // BL-1876: the drawn nation the worker published before the settle, if any.
+    // BL-1901: the drawn nation the worker published before the settle, if any.
     std::shared_ptr<const ui::seat_preview> drawn;
     {
         std::lock_guard lk(built->preview_mx);
@@ -1260,7 +1260,7 @@ void app::poll_worldgen()
     // the worker stamped 0..11 (`run_settle`); the first live quarter is 12.
     m_econ_steps = static_cast<uint64_t>(k_campaign_settle_ticks);
 
-    // BL-1876 (STARTUP.md § The seat): THE SEAT IS DRAWN AT RANDOM. The settle
+    // BL-1901 (STARTUP.md § The seat): THE SEAT IS DRAWN AT RANDOM. The settle
     // is over, so the seat can be taken (BEFORE finish_new_game, which is what
     // flips to `in_game` — the first drawn frame must already have a player).
     // Routes, in precedence order:
@@ -1370,7 +1370,7 @@ void app::draw_building_screen()
     poll_worldgen();
     if (m_screen != app_screen::building)
         return; // the landing took the seat and moved on this frame
-    poll_seat_preview(); // BL-1876: the drawn nation, once the worker has drawn it
+    poll_seat_preview(); // BL-1901: the drawn nation, once the worker has drawn it
     float preview_top = 0.0f;
 
     // THE TOP BAND (STARTUP.md § Main menu; Ben, 2026-10-08): the window hangs
@@ -1441,7 +1441,7 @@ void app::draw_building_screen()
             ImGui::PopStyleColor();
         }
 
-        // BL-1876 (STARTUP.md § The seat): once the seat is drawn, the drawn
+        // BL-1901 (STARTUP.md § The seat): once the seat is drawn, the drawn
         // nation's preview takes the carve's place below the bars -- its map is
         // the same home body, with its own territory lit.
         if (!m_seat_preview)
@@ -1606,7 +1606,7 @@ void app::draw_painting_screen()
         paint_top = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
     }
     ImGui::End();
-    // BL-1876: the drawn nation stays shown through the texture bake, its settle
+    // BL-1901: the drawn nation stays shown through the texture bake, its settle
     // figures filled in (a loaded save has no preview: nothing was drawn).
     if (m_seat_preview && !m_loading_save)
         draw_seat_preview_window(paint_top + ui::px(8.0f));
@@ -1903,7 +1903,7 @@ void app::frame_launch_view()
 void app::seat_player()
 {
     // BL-1020: the floor and the rank read phase 6's static score of the winner,
-    // kept from start_new_game_prelude's search. BL-1876: the autostart paths'
+    // kept from start_new_game_prelude's search. BL-1901: the autostart paths'
     // draw, unchanged -- its draw seed IS the world seed, after the settle.
     m_seat_result = seat_player_corporation(m_world, m_active_world_params.seed,
                                             m_landscape_winner_score);
@@ -1914,7 +1914,7 @@ void app::seat_player()
 
 std::uint32_t app::session_draw_seed()
 {
-    // BL-1876 (STARTUP.md § The seat): "The draw is seeded by a draw seed the
+    // BL-1901 (STARTUP.md § The seat): "The draw is seeded by a draw seed the
     // session rolls at Begin and records, so it is reproducible and the world
     // seed alone does not reveal the seat." Rolled HERE, in src/core: the one
     // non-deterministic read in the seat, and it is an input (recorded in the
@@ -2876,7 +2876,7 @@ bool app::save_game_to(const std::string& path)
     env.selected_entity   = m_ui.selected_entity;
     env.selected_province = m_ui.selected_province;
     env.pins              = m_ui.pinned.pins; // save_game_version 28 (BL-1603)
-    env.seat_draw_seed    = m_seat_draw_seed; // save_game_version 31 (BL-1876)
+    env.seat_draw_seed    = m_seat_draw_seed; // save_game_version 31 (BL-1901)
     env.seat_draw_kind    = m_seat_draw_kind;
     env.solar_zoom        = m_ui.solar_zoom;
     env.solar_pan_x       = m_ui.solar_pan_x;
@@ -3016,7 +3016,7 @@ bool app::load_game_from(const std::string& path, std::string* why_out)
     m_ui.selected_province = env.selected_province;
     m_ui.pinned            = pinned_items_state{};
     m_ui.pinned.pins       = env.pins; // save_game_version 28 (BL-1603); stale ids drop at draw
-    m_seat_draw_seed       = env.seat_draw_seed; // save_game_version 31 (BL-1876); 0 / none before
+    m_seat_draw_seed       = env.seat_draw_seed; // save_game_version 31 (BL-1901); 0 / none before
     m_seat_draw_kind       = env.seat_draw_kind;
     m_seat_preview.reset(); // a loaded campaign draws nothing
     m_ui.solar_zoom        = env.solar_zoom;

@@ -2,7 +2,7 @@
 
 // ---------------------------------------------------------------------------
 // world_threads — the process-wide worker cap for world/* threaded passes
-// (BL-1875, MP_TWIN_SIM_HARNESS; MULTIPLAYER_PRINCIPLES.md § The work,
+// (BL-1900, MP_TWIN_SIM_HARNESS; MULTIPLAYER_PRINCIPLES.md § The work,
 // "Deterministic threaded passes").
 // ---------------------------------------------------------------------------
 // Three passes in src/world spread work over threads:

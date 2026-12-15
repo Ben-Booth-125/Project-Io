@@ -1,5 +1,5 @@
 #include "selection_panel.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px, px_const
 
 #include "core/battle_dispatch_text.hpp" // battle_phase_word — SHARED with BL-468's dispatches
@@ -478,6 +478,15 @@ money_forecast quote_stack_forecast(world& w, const recipe_registry& reg, site_q
         f.p.maintenance += q.profit.maintenance;
         f.p.wages       += q.profit.wages;
         f.p.haul        += q.profit.haul;
+        f.p.power_qty   += q.profit.power_qty;
+        f.p.power_cost  += q.profit.power_cost;
+        // PRODUCTION.md § Power is an input: its row among the inputs (its cost is
+        // already inside the quote's input_cost).
+        {
+            constexpr std::size_t pw = static_cast<std::size_t>(resource_type::power);
+            f.in_qty[pw] += q.profit.power_qty;
+            f.in_val[pw] += q.profit.power_cost;
+        }
         if (q.starved && !f.starved)
         {
             f.starved  = true;
@@ -625,6 +634,8 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         p.maintenance += mp.maintenance;
         p.wages       += mp.wages;
         p.haul        += mp.haul;
+        p.power_qty   += mp.power_qty;
+        p.power_cost  += mp.power_cost;
         if (const auto rit = report.building_row.find(m);
             rit != report.building_row.end() && rit->second < report.buildings.size())
             made_sum += report.buildings[rit->second].output_quantity;
@@ -694,6 +705,10 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
             goods.push_back({static_cast<resource_type>(r), rec->inputs[r] * runs, unit, true, imp});
         }
     }
+    // PRODUCTION.md § Power is an input: the power the stack drew, an input row like any
+    // other, at the price it was billed at.
+    if (p.power_qty > 0.0f)
+        goods.push_back({resource_type::power, p.power_qty, p.power_cost / p.power_qty, true, false});
     // Those rows are LAST month's; they move to each row's hover. The rows drawn are
     // the forecast's: the stack's quoted run per good, at the price the quote put on it.
     const std::vector<good_row> last_goods = goods;

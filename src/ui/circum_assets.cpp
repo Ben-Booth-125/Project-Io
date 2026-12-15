@@ -1,5 +1,5 @@
 #include "circum_assets.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "circum_units.hpp" // space_asset_storm_struck (BL-1609)
 

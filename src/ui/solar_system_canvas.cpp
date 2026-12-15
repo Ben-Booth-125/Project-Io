@@ -1,5 +1,5 @@
 #include "solar_system_canvas.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "circum_units.hpp" // BL-1609: the fleet marks
 #include "highlight.hpp"

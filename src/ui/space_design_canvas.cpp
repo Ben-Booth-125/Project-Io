@@ -1,5 +1,5 @@
 #include "space_design_canvas.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "circum_units.hpp"   // space_hull_label
 #include "detail_level.hpp"   // expand / fold / fold_overlay_begin — the full-canvas rung

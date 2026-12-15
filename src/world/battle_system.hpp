@@ -313,7 +313,7 @@ const active_battle* first_battle_at(const world& w, entity_id tile);
 /// them is yours. Flagged for Ben; see the review log.
 const active_battle* first_battle_in(const world& w, uint32_t province);
 
-/// BL-1874: the same picks with "yours" read as @p viewer's (the nation a client
+/// BL-1899: the same picks with "yours" read as @p viewer's (the nation a client
 /// looks from, src/core/viewer.hpp). The two-argument forms are these with the
 /// first seat (`world::player_entity`).
 const active_battle* first_battle_at(const world& w, entity_id tile, entity_id viewer);

@@ -79,7 +79,7 @@ public:
     void restore(uint64_t sim_tick_v, uint64_t day_tick_v, uint64_t econ_tick_v,
                  double elapsed_days_v, int speed_v);
 
-    /// THE LOCKSTEP STALL (BL-1877; MULTIPLAYER_PRINCIPLES.md § Host-ordered
+    /// THE LOCKSTEP STALL (BL-1902; MULTIPLAYER_PRINCIPLES.md § Host-ordered
     /// lockstep: "No client advances past a tick until it holds that tick's
     /// set"). The clock never steps past sim tick @p max_sim_tick: tick() and
     /// advance_days() stop there, and tick() treats a held frame as paused (the
@@ -135,5 +135,5 @@ private:
     uint64_t m_day_tick  = 0;
     uint64_t m_econ_tick = 0;
     double   m_elapsed_days = 0.0; ///< Continuous in-game days; smooth, advanced in tick().
-    uint64_t m_step_limit   = no_step_limit; ///< BL-1877: the lockstep stall.
+    uint64_t m_step_limit   = no_step_limit; ///< BL-1902: the lockstep stall.
 };

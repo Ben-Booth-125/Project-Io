@@ -18,7 +18,7 @@
 verify.window(1920, 1080)
 verify.econ_step(24) -- background firms start building (6 was enough before sprint 50 made firms build only what runs)
 
--- BL-1876: the seat screen is retired; the seat seam is take_seat, as --seat takes it.
+-- BL-1901: the seat screen is retired; the seat seam is take_seat, as --seat takes it.
 local n = verify.seat_rank()
 
 local card = nil

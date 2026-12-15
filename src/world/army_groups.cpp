@@ -88,7 +88,7 @@ corp_command_result set_army_group_check(const world& w, entity_id actor, entity
                                          entity_id group, uint32_t order)
 {
     // The seat's alone (AI_OPPONENT.md § 11: no grant lets a rival group its units).
-    if (actor == null_entity || w.nations.count(actor) == 0 || !is_seated(w, actor)) // BL-1874: any seat
+    if (actor == null_entity || w.nations.count(actor) == 0 || !is_seated(w, actor)) // BL-1899: any seat
         return corp_command_result::rejected_not_owner;
     if (order > 1u || (order == 1u && group != null_entity))
         return corp_command_result::rejected_invalid;

@@ -1,5 +1,5 @@
 #include "tech_tree_panel.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "foldout_column.hpp"
 #include "fonts.hpp"

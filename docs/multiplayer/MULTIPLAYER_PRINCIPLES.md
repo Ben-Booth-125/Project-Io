@@ -139,7 +139,7 @@ drop and the rejoin into the command stream as ticks, so every client hands the 
 back on the same tick. The session does not pause for a drop. A rejoining client takes the
 snapshot, as a late joiner does.
 
-**A dead seat is noticed in seconds (BL-1896, drop detection).** The host drops a client the
+**A dead seat is noticed in seconds (BL-1898, drop detection).** The host drops a client the
 session is waiting on that has acknowledged no step for ten seconds of wall time, and stamps its
 unseat at the next set, so the others play on. A client loading a snapshot it was just sent is
 exempt until it has loaded, at most two minutes. A client waiting on a host that has sent

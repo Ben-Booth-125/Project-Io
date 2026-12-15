@@ -1084,7 +1084,7 @@ bool make_actor(const world& w, entity_id id, ai_actor& out)
         out.home_nation = id;
         out.assets      = &nit->second.state_assets;
         out.focus       = focus_of_nation(nit->second.focus);
-        out.is_player   = is_seated(w, id); // BL-1874: any seat, not only the first
+        out.is_player   = is_seated(w, id); // BL-1899: any seat, not only the first
         return true;
     }
     return false;
@@ -4479,7 +4479,7 @@ void score_nation_war(world& w, const recipe_registry& reg, entity_id nation, in
     // the player's nation"), never an unknown one, never in the settle. Under
     // spectate there is no seat to protect (BL-409; NR-1120), so no nation is the
     // player's here.
-    const bool seated = !spectating && is_seated(w, nation); // BL-1874: any seat
+    const bool seated = !spectating && is_seated(w, nation); // BL-1899: any seat
     if (nation == null_entity || seated || w.nations.find(nation) == w.nations.end()
         || w.nations.at(nation).ended) // BL-1562: an ended nation scores nothing
         return;
@@ -5056,7 +5056,7 @@ float rival_embargo_utility(const world& w, const recipe_registry& reg, entity_i
 
 void score_nation_embargo(world& w, const recipe_registry& reg, entity_id nation, int tick, bool spectating)
 {
-    const bool seated = !spectating && is_seated(w, nation); // BL-1874: any seat
+    const bool seated = !spectating && is_seated(w, nation); // BL-1899: any seat
     if (nation == null_entity || seated || w.nations.find(nation) == w.nations.end()
         || w.nations.at(nation).ended) // BL-1562: an ended nation scores nothing
         return;
@@ -5377,7 +5377,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         // Never for the player's nation or on its ground (NR-1060).
         lp_route_cache lp_bill_routes;
         lp_route_cache_prepare(w, &reg, lp_bill_routes);
-        // BL-1874: no seat's champion, whichever seat.
+        // BL-1899: no seat's champion, whichever seat.
         bool lp_seat_champion = false;
         for (const entity_id s : seated_nations(w))
             if (w.nations.count(s) != 0 && champion_of(w, s) == corp)
@@ -5412,7 +5412,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             out.bill = lp_bill_for(q, std::max(0.0f, weight));
             const auto tn = w.tile_to_nation.find(tile);
             if (!lp_may_source || rig || tn == w.tile_to_nation.end()
-                || (w.nations.count(tn->second) != 0 && is_seated(w, tn->second)) // BL-1874: any seat's ground
+                || (w.nations.count(tn->second) != 0 && is_seated(w, tn->second)) // BL-1899: any seat's ground
                 || !(out.bill > 0.0f) || !(q.weakest_road_factor >= 1.0f) || !(q.transport > 0.0f))
                 return out; // nothing a depot here could cut (already cut, or no road leg to cut)
             int steps = -1;

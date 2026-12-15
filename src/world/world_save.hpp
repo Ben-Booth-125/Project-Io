@@ -1052,7 +1052,7 @@ inline constexpr uint32_t k_world_save_version_era_goods = 113;
 /// BL-1891: v112, every per-resource array 56 wide; otherwise the v113 layout.
 inline constexpr uint32_t k_world_save_version_pre_era_goods = k_world_save_version_era_goods - 1;
 
-/// **117 (BL-1874 (N seats); MULTIPLAYER_PRINCIPLES.md § Seats) - THE SEAT SET.** Appended
+/// **117 (BL-1899 (N seats); MULTIPLAYER_PRINCIPLES.md § Seats) - THE SEAT SET.** Appended
 /// last, after v116's antimatter width: `world::extra_seats`, the seats past the first
 /// (`player_entity`, written at the head as ever), as a u32 count then that many ids in
 /// seat order. Zero in single player (4 bytes). Untrusted: the count at most
@@ -1112,10 +1112,10 @@ inline constexpr uint32_t k_world_save_version_rival_held = 119;
 /// BL-1880: v118, a strict prefix of v119.
 inline constexpr uint32_t k_world_save_version_pre_rival_held = k_world_save_version_rival_held - 1;
 
-/// BL-1874: the first version carrying the seat set section (see above).
+/// BL-1899: the first version carrying the seat set section (see above).
 inline constexpr uint32_t k_world_save_version_seats = 117;
 
-/// BL-1874: v116, a strict prefix of v117.
+/// BL-1899: v116, a strict prefix of v117.
 inline constexpr uint32_t k_world_save_version_pre_seats = k_world_save_version_seats - 1;
 
 /// BL-1841: the first version carrying the carve pricing section (see above).
@@ -1593,7 +1593,7 @@ inline constexpr bool world_stream_has_space_raises(uint32_t v) { return v >= k_
 inline constexpr bool world_stream_has_migration_carry(uint32_t v) { return v >= k_world_save_version_migration_carry && !world_stream_is_space_line(v); }
 /// BL-1841: the carve pricing section.
 inline constexpr bool world_stream_has_carve_pricing(uint32_t v) { return v >= k_world_save_version_carve_pricing && !world_stream_is_space_line(v); }
-/// BL-1874: the seat set section.
+/// BL-1899: the seat set section.
 inline constexpr bool world_stream_has_seats(uint32_t v) { return v >= k_world_save_version_seats && !world_stream_is_space_line(v); }
 /// BL-1882: the seat set section carries each seat's views.
 inline constexpr bool world_stream_has_seat_views(uint32_t v) { return v >= k_world_save_version_seat_views && !world_stream_is_space_line(v); }
@@ -2004,10 +2004,10 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out);
 /// endemic good + 8).
 std::size_t world_save_carve_pricing_section_bytes(const world& w);
 
-/// BL-1874, VERIFICATION ONLY: the v116 stream shape - no seat set section.
+/// BL-1899, VERIFICATION ONLY: the v116 stream shape - no seat set section.
 void write_world_snapshot_pre_seats(const world& w, std::ostream& out);
 
-/// BL-1874: the v117 section's bytes (4 + 4 per seat past the first), BL-1882 (v118): plus,
+/// BL-1899: the v117 section's bytes (4 + 4 per seat past the first), BL-1882 (v118): plus,
 /// per seat past the first, 4 + 17 per fog mirror record + 4 + 8 per glimpse stamp.
 std::size_t world_save_seats_section_bytes(const world& w);
 

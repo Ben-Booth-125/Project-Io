@@ -1,5 +1,5 @@
 #include "market_clearing.hpp"
-#include "world_threads.hpp" // BL-1875: the process-wide worker cap
+#include "world_threads.hpp" // BL-1900: the process-wide worker cap
 
 #include "logistics.hpp" // BL-708: body_reach_field / tile_reach_cost — the grid good's listing gate
 #include "river_generation.hpp" // BL-1346: hex_side_for_offset — a step becomes a side
@@ -625,7 +625,7 @@ std::vector<entity_id> attraction_field(const world& w, entity_id body,
     const std::size_t hw   = std::max<std::size_t>(1, std::thread::hardware_concurrency());
     const std::size_t busy = s_field_threads_busy.load(std::memory_order_relaxed);
     const std::size_t room = hw > busy ? hw - busy : 1;
-    // BL-1875: under the process-wide cap (world_threads.hpp); 0 = no cap, the count above.
+    // BL-1900: under the process-wide cap (world_threads.hpp); 0 = no cap, the count above.
     const std::size_t threads = world_thread_budget(
         std::max<std::size_t>(1, std::min<std::size_t>(room, jobs.size())));
     s_field_threads_busy.fetch_add(threads, std::memory_order_relaxed);

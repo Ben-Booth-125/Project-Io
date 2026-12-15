@@ -1,7 +1,7 @@
 #include "core/agent_protocol.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "core/app.hpp"
-#include "core/net_headless.hpp" // BL-1877: --host / --join, the loopback proof
+#include "core/net_headless.hpp" // BL-1902: --host / --join, the loopback proof
 #include "core/playtest_recorder.hpp" // BL-1747: the monthly virtual-playtest record
 #include "core/sim_loop.hpp"
 #include "scripting/lua_state.hpp"
@@ -1389,7 +1389,7 @@ int main(int argc, char* argv[])
             seat_set  = true;
         }
 
-        // --draw-seed <N>  (BL-1876; STARTUP.md § The seat): pin the seat draw's
+        // --draw-seed <N>  (BL-1901; STARTUP.md § The seat): pin the seat draw's
         // seed, so a launch reproduces the seat a session drew -- the seat is
         // reproducible from (world seed, draw seed). Turns the early draw on for
         // every new-campaign path, autostart included. AN UNTRUSTED INPUT, parsed
@@ -1426,7 +1426,7 @@ int main(int argc, char* argv[])
             draw_seed_set = true;
         }
 
-        // --host <port> | --join <addr:port>  (BL-1877; MULTIPLAYER_PRINCIPLES.md
+        // --host <port> | --join <addr:port>  (BL-1902; MULTIPLAYER_PRINCIPLES.md
         // § Host-ordered lockstep): the headless lockstep session, the loopback
         // proof. Both build the campaign world from --seed (and --draw-seed),
         // play --net-ticks economy ticks (default 100) and write --hash-log.

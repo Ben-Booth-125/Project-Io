@@ -1,5 +1,5 @@
 #include "play_log.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "ui/format.hpp"          // date_from_day: the in-game date
 #include "ui/presentation.hpp"    // building_type_name

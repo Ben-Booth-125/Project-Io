@@ -1,5 +1,5 @@
 #include "balance_ledger.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "hover_card.hpp" // glyph_tooltip / glyph_text (TOOLTIP.md § The symbols)
 #include "ui_scale.hpp" // BL-1495: px, px_const
 

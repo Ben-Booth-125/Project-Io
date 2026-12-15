@@ -224,7 +224,7 @@ std::unique_ptr<built_world> build_world(const headless_args& a)
         finish_campaign_world(bw->w, rep, bw->reg, params, cfg, /*progress=*/nullptr);
 
     // The seat: by the session's draw seed when one is pinned (STARTUP.md § The
-    // seat, BL-1876), else the world-seed draw the autostart paths take.
+    // seat, BL-1901), else the world-seed draw the autostart paths take.
     if (a.draw_seed_set)
     {
         const spawn_seat_result ranked = rank_spawn_candidates(bw->w, fin.search.winner_score);

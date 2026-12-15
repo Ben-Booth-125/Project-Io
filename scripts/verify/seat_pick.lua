@@ -1,4 +1,4 @@
--- The seat as a reproducible game act (BL-1076, BL-1281; BL-1876: the seat is
+-- The seat as a reproducible game act (BL-1076, BL-1281; BL-1901: the seat is
 -- DRAWN AT RANDOM and the nation selection screen is retired -- STARTUP.md
 -- § The seat, Ben 2026-12-11: "Always random, pick screen retired").
 --

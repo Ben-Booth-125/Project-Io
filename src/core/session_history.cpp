@@ -3,7 +3,7 @@
 /// (BL-361); behaviour unchanged.
 
 #include "core/session_history.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "core/app.hpp"      // step_economy_phase_ms — the shared phase accumulators
 #include "core/battle_dispatch_text.hpp" // interception_line — the Convoys ledger's Lost words (BL-1534)

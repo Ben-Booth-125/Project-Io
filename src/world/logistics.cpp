@@ -1,5 +1,5 @@
 #include "logistics.hpp"
-#include "world_threads.hpp" // BL-1875: the process-wide worker cap
+#include "world_threads.hpp" // BL-1900: the process-wide worker cap
 #include "fronts.hpp" // reanchor_fronts: a bridge moves a span
 #include "war.hpp" // BL-1505: at_war
 #include "river_generation.hpp"
@@ -1249,7 +1249,7 @@ void rewarm_flood_fields(world& w)
         j.done = true;
     };
     const unsigned hw = std::max(1u, std::thread::hardware_concurrency());
-    // BL-1875: under the process-wide cap (world_threads.hpp); 0 = no cap, the count above.
+    // BL-1900: under the process-wide cap (world_threads.hpp); 0 = no cap, the count above.
     const int threads = world_thread_budget(
         static_cast<int>(std::min<std::size_t>(std::min(hw, 8u), jobs.size())));
     if (threads <= 1)

@@ -1,5 +1,5 @@
 #include "wing_card.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "icons.hpp"
 #include "missile_panel.hpp" // BL-1431: the card's missile section

@@ -1,5 +1,5 @@
 #include "body_surface_canvas.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "stat_grid.hpp" // unit_seen_by_player: a sighted rival's counter bars
 #include "battle_viewer.hpp" // BL-1750: toggle_battle_viewer - the battle mark's press
 #include "ui_scale.hpp" // BL-1495: px, px_const

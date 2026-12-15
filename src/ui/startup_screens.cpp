@@ -159,7 +159,7 @@ void app::open_new_world_wizard()
     // Nothing is generated yet — the wizard runs on a throwaway preview and only
     // commits when the player reaches its last round and presses "Begin".
     prime_wizard_setup();
-    reset_session_draw_seed(); // BL-1876: a new game draws its seat afresh
+    reset_session_draw_seed(); // BL-1901: a new game draws its seat afresh
     m_wiz_quick_start = false;
     m_wiz_round = 0;
     m_wiz_dirty = true;
@@ -261,7 +261,7 @@ void app::open_quick_start()
     // only place, and Quick Start still skips every other round. Its Begin
     // calls `quick_start`, the cold build.
     prime_wizard_setup();
-    reset_session_draw_seed(); // BL-1876: a new game draws its seat afresh
+    reset_session_draw_seed(); // BL-1901: a new game draws its seat afresh
     m_wiz_quick_start = true;
     m_wiz_round       = wizard_setup_round;
     m_wiz_dirty       = true;
@@ -393,7 +393,7 @@ void app::quick_start()
     // begin_new_game takes its cold case (launch_cold_build --
     // make_hard_coded_world, then finish_campaign_world, the call round 6
     // makes), behind the one loading bar, and poll_worldgen takes the drawn
-    // seat exactly as the wizard's Begin does (BL-1876: no seat canvas). Same settings, same world
+    // seat exactly as the wizard's Begin does (BL-1901: no seat canvas). Same settings, same world
     // (§ Handoff: a cold build and an adopted world open on one state hash).
     //
     // The wizard's one write on the way in is made here too, so the
@@ -958,7 +958,7 @@ void app::launch_wizard_history_run(int lapse_index, bool live_under_verify)
     // the old cache is released now, the new one lands with the world.
     std::shared_ptr<wizard_world_cache> cache;
     std::shared_ptr<std::promise<ui::history_lapse>> round6_record;
-    finish_before_settle_hook                        round6_seat_hook; // BL-1876
+    finish_before_settle_hook                        round6_seat_hook; // BL-1901
     if (lapse_index == wizard_lapse_round_count - 1)
     {
         drop_wizard_world("round 6 is running its build again");
@@ -982,7 +982,7 @@ void app::launch_wizard_history_run(int lapse_index, bool live_under_verify)
         prog.weight_after.store(finish_campaign_weight_ms(m_pending_world_params),
                                 std::memory_order_relaxed);
         m_wiz_world_pending = cache;
-        // BL-1876 (STARTUP.md § The seat): the seat is drawn on this worker the
+        // BL-1901 (STARTUP.md § The seat): the seat is drawn on this worker the
         // moment the majors are fixed, and round 6's tail previews it.
         m_seat_preview.reset();
         m_preview_slot = cache;
@@ -1339,7 +1339,7 @@ void app::drop_wizard_world(const char* why)
     m_wiz_world_pending.reset();
     if (held)
     {
-        // BL-1876: the drawn nation was this world's; it goes with it.
+        // BL-1901: the drawn nation was this world's; it goes with it.
         m_seat_preview.reset();
         m_preview_slot.reset();
         std::printf("[wizard world] released: %s\n", why);
@@ -3427,7 +3427,7 @@ void app::draw_generation_screen()
     }
     ImGui::End();
 
-    // BL-1876 (STARTUP.md § The seat): ROUND 6'S TAIL PREVIEWS THE DRAWN NATION. Once
+    // BL-1901 (STARTUP.md § The seat): ROUND 6'S TAIL PREVIEWS THE DRAWN NATION. Once
     // round 6's worker has drawn the seat (the majors are fixed, the settle still to
     // run) the preview stands in the round's corner for as long as the player stays on
     // it; Begin then carries it to the loading screen and the texture bake.

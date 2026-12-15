@@ -1,5 +1,5 @@
 #include "space_lenses.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "nav_pane.hpp"     // nav_pane_width: the caption clears the nav rail
 #include "presentation.hpp"

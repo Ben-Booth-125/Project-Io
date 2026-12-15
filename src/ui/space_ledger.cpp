@@ -1,5 +1,5 @@
 #include "space_ledger.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "space_design_canvas.hpp" // space_unit_refusal_text
 #include "circum_nodes.hpp"   // orbital_node_display_name

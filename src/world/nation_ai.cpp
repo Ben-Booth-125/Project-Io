@@ -1375,7 +1375,7 @@ std::vector<entity_id> research_ai_nations(const world& w, bool spectating)
     // spectate nobody is seated and the seat's nation is queued for too (Ben,
     // 2026-10-15, AI_OPPONENT.md § 11).
     for (const auto& kv : w.nations)
-        if (!(!spectating && is_seated(w, kv.first)) && !kv.second.ended) // BL-1874: any seat // BL-1562: an ended nation researches nothing
+        if (!(!spectating && is_seated(w, kv.first)) && !kv.second.ended) // BL-1899: any seat // BL-1562: an ended nation researches nothing
             ids.push_back(kv.first);
     std::sort(ids.begin(), ids.end());
     return ids;
@@ -1736,7 +1736,7 @@ int run_nation_space_ai(world& w, const recipe_registry& reg, std::vector<space_
     int issued = 0;
     for (const entity_id n : sorted_nation_ids(w))
     {
-        if (is_seated(w, n)) // BL-1874: any seat
+        if (is_seated(w, n)) // BL-1899: any seat
             continue;
         space_ai_pick pick = choose_space_action(w, reg, n, p);
         if (pick.action != space_ai_action::none)
@@ -2442,7 +2442,7 @@ int run_nation_far_space_ai(world& w, const recipe_registry& reg, std::vector<fa
     int applied = 0;
     for (const entity_id n : sorted_nation_ids(w))
     {
-        if (is_seated(w, n)) // BL-1874: any seat
+        if (is_seated(w, n)) // BL-1899: any seat
             continue;
         far_space_pick pick = choose_far_space_action(w, reg, n, p);
         bool ok = false;
@@ -2598,7 +2598,7 @@ int run_nation_tax_ai(world& w, const recipe_registry& reg, const economy_report
     for (std::size_t index = 0; index < ids.size(); ++index)
     {
         const entity_id n = ids[index];
-        if ((!spectating && is_seated(w, n)) || w.nations.at(n).ended) // BL-1874: any seat // BL-1562: an ended nation sets no rate
+        if ((!spectating && is_seated(w, n)) || w.nations.at(n).ended) // BL-1899: any seat // BL-1562: an ended nation sets no rate
             continue;
         if ((econ_tick % k) != (static_cast<int>(index) % k)) // nation_is_due's stagger
             continue;

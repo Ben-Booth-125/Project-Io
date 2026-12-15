@@ -343,7 +343,7 @@ struct world
     /// seat (`repoint_player`, `corp_verb::take_seat`); null with nobody seated.
     /// Every player verb is sent as this nation (`corp == as_nation`).
     ///
-    /// BL-1874 (MULTIPLAYER_PRINCIPLES.md § Seats): THE FIRST SEAT of the seat
+    /// BL-1899 (MULTIPLAYER_PRINCIPLES.md § Seats): THE FIRST SEAT of the seat
     /// set. The set is this id followed by `extra_seats`; a simulation reader
     /// asks `is_seated(w, nation)`, never this field. A screen asks which nation
     /// ITS CLIENT looks from (`viewing_nation`, src/core/viewer.hpp), which is
@@ -352,7 +352,7 @@ struct world
     /// viewpoint anchor only (the `spectating` flag says nobody is seated).
     entity_id player_entity = null_entity;
 
-    /// BL-1874 (MULTIPLAYER_PRINCIPLES.md § Seats): the seats past the first, in
+    /// BL-1899 (MULTIPLAYER_PRINCIPLES.md § Seats): the seats past the first, in
     /// the order they were taken. Up to `k_max_seats - 1`, each a distinct nation
     /// and never `player_entity`; taken through `add_seat` (spawn_seat.hpp).
     /// Empty in single player, so a one-seat world hashes and saves its seat
@@ -1657,7 +1657,7 @@ struct world
     /// pick) reproduces the seat (`tools/verify/seat_pick_check.js`,
     /// `scripts/verify/seat_pick.lua` S5). Two picks on one world hash apart;
     /// the same pick, or the draw and a pick of the drawn firm, hash alike.
-    /// BL-1874: the seats past the first (`extra_seats`) are folded after it
+    /// BL-1899: the seats past the first (`extra_seats`) are folded after it
     /// ONLY WHEN THERE ARE ANY (a tag, the count, the ids in seat order), so a
     /// one-seat or seatless world hashes exactly as it did before the set.
     ///
@@ -1850,7 +1850,7 @@ bool owner_holds(const world& w, entity_id owner, entity_id building);
 entity_id player_actor(const world& w);
 
 // ---------------------------------------------------------------------------
-// BL-1874 — the seat set (MULTIPLAYER_PRINCIPLES.md § Seats, § Preserve now 5)
+// BL-1899 — the seat set (MULTIPLAYER_PRINCIPLES.md § Seats, § Preserve now 5)
 // ---------------------------------------------------------------------------
 // Up to six humans sit in one world, one major each. The set is
 // `world::player_entity` (the first seat) followed by `world::extra_seats`. A
@@ -2010,7 +2010,7 @@ activity_vis body_activity_visibility(const world& w, entity_id body, int now_ti
                                       int route_fresh_ticks   = route_fresh_ticks_default,
                                       int glimpse_fresh_ticks = glimpse_fresh_ticks_default);
 
-/// BL-1874: the same tier as seen BY @p viewer (raw: the nation a client looks
+/// BL-1899: the same tier as seen BY @p viewer (raw: the nation a client looks
 /// from, `viewing_seat` in src/core/viewer.hpp) — its buildings, convoys, routes
 /// and comms satellites. `body_activity_visibility` is this with the first seat
 /// (`world::player_entity`), which the corp AI's blackboard and single player

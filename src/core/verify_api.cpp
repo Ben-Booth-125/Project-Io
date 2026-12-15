@@ -11,8 +11,8 @@
 #include <chrono>
 #include <thread>
 #include "app.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
-#include "core/save_game.hpp" // BL-1876: the seat_draw_* kinds verify.seat_draw names
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
+#include "core/save_game.hpp" // BL-1901: the seat_draw_* kinds verify.seat_draw names
 #include "world/army_groups.hpp" // BL-1737: verify.army_groups
 #include "core/ground_slice_3d.hpp" // set_unbudgeted: whole 3D ground per capture
 #include "world/nation_tech.hpp"
@@ -1983,7 +1983,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     });
     // Which screen the app is on: "menu", "generating" (the wizard),
     // "building" (the loading bar), "painting_ground" (the texture bake) or
-    // "in_game" (BL-1876: the retired seat screen's "choosing_seat" is gone). Lets a script
+    // "in_game" (BL-1901: the retired seat screen's "choosing_seat" is gone). Lets a script
     // that PRESSES a menu button (quick_start.lua) see where the press led.
     v.set_function("screen", [this]() -> std::string {
         switch (m_screen)
@@ -1998,13 +1998,13 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     });
     // Stand the harness where the interactive run stands before its menu: a
     // person is at the keyboard (a build draws its seat early, with a fresh
-    // draw seed, and previews it -- BL-1876), and scripts/init.lua is loaded, as run()
+    // draw seed, and previews it -- BL-1901), and scripts/init.lua is loaded, as run()
     // loads it first -- the landing's presentation half reads `config` from it
     // (the autostart path makes the same load for the same reason).
     // quick_start.lua needs the person's path from a real menu press.
     v.set_function("as_interactive", [this]() {
         m_lua.load("scripts/init.lua");
-        m_seat_draw_early = true; // BL-1876: the interactive path draws its seat early
+        m_seat_draw_early = true; // BL-1901: the interactive path draws its seat early
     });
 
     // Enter (or leave) the BL-167 New World wizard so a script can capture it. It
@@ -2060,7 +2060,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         m_wiz_dirty = true;
     });
 
-    // --- BL-1876: the seat is drawn at random (STARTUP.md § The seat) -------
+    // --- BL-1901: the seat is drawn at random (STARTUP.md § The seat) -------
     //
     // The nation selection screen is retired (Ben, 2026-12-11: "Always random,
     // pick screen retired"), and with it every binding that drove it

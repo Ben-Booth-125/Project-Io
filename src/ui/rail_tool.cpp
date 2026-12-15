@@ -1,5 +1,5 @@
 #include "rail_tool.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px
 
 #include "construction_panel.hpp" // the SHARED grid: columns, row metric, per-column cards

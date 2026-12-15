@@ -464,7 +464,7 @@ save_envelope make_envelope()
     e.selected_entity   = 23;
     e.selected_province = 91;
     e.pins              = { 23, 17, 5 }; // BL-1603: pin order is the list's order, not ascending
-    e.seat_draw_seed    = 0xC0FFEE17u;   // BL-1876 (v35): the seat's draw seed, a distinct value
+    e.seat_draw_seed    = 0xC0FFEE17u;   // BL-1901 (v35): the seat's draw seed, a distinct value
     e.seat_draw_kind    = seat_draw_session;
 
     // Nine distinct non-dyadic-ish floats: a reader that swapped pan_x and pan_y,
@@ -831,7 +831,7 @@ int main()
               "S5 the ui_state slice's rung, lens and selection survive");
         check(le.pins == env.pins, "S5 the player's pins survive, in pin order (v28, BL-1603)");
         check(le.seat_draw_seed == env.seat_draw_seed && le.seat_draw_kind == env.seat_draw_kind,
-              "S5 the seat's draw seed and kind survive (v35, BL-1876)");
+              "S5 the seat's draw seed and kind survive (v35, BL-1901)");
         check(le.solar_zoom == env.solar_zoom && le.solar_pan_x == env.solar_pan_x
                   && le.solar_pan_y == env.solar_pan_y && le.circum_zoom == env.circum_zoom
                   && le.circum_pan_x == env.circum_pan_x && le.circum_pan_y == env.circum_pan_y
@@ -1589,7 +1589,7 @@ int main()
     }
 
     // -----------------------------------------------------------------------
-    // S15 -- BL-1876 (save_game_version 31): the seat's draw seed and kind ride at
+    // S15 -- BL-1901 (save_game_version 31): the seat's draw seed and kind ride at
     // the tail after the pins. A v30 stream (the strict prefix) reads WHOLE and
     // opens with no seat draw recorded; a kind byte past the last kind is corrupt
     // and REFUSED with the destination untouched.

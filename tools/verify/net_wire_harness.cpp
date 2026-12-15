@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// net_wire_harness — every netcode message is untrusted (BL-1877, R7)
+// net_wire_harness — every netcode message is untrusted (BL-1902, R7)
 // ---------------------------------------------------------------------------
 // docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep: "Every
 // message is wire input, so the untrusted-boundary standing rule applies to every
@@ -103,7 +103,7 @@ void putf(bytes& b, std::size_t at, float f)
 
 int main()
 {
-    std::printf("net_wire_harness (BL-1877, R7): every message untrusted\n");
+    std::printf("net_wire_harness (BL-1902, R7): every message untrusted\n");
 
     // --- a small world: three nations, A hosts ---
     world w;
@@ -175,7 +175,7 @@ int main()
     out = hs.on_message(101, good_hello.data(), good_hello.size());
     check(out.size() == 1 && decode_welcome(out[0].data.data(), out[0].data.size(), wm) && wm.nation == C,
           "control: a second client is seated as C");
-    // BL-1874 x BL-1877: each welcome queues one seat entry for the step being
+    // BL-1899 x BL-1902: each welcome queues one seat entry for the step being
     // filled, so every instance seats that human at the same step.
     const std::size_t seats_q = hs.pending();
     check(seats_q == 2, "each welcome queues one seat entry (B, then C)");

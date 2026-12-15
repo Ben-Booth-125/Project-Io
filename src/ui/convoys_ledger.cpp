@@ -1,5 +1,5 @@
 #include "convoys_ledger.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "foldout_column.hpp"
 #include "market_ledger.hpp" // market_city_name — the endpoints' city identity

@@ -1854,7 +1854,7 @@
    ],
    "summary": "The seat is drawn at random (Ben, 2026-12-11: always random, the pick screen retired), and the drawn nation is shown while generation's final steps load: its name and character, its territory lit on a map of the home body with its capital marked, its one origin sentence, its tile count and population, and its land-border neighbours (major or minor, and any grudge). Treasury and GDP fill in once the settle lands. A framed panel below the loading bar on the building screen and the Loading textures step, and in the lower-right corner of round 6 once its worker has drawn. Reading only: no reroll, no Confirm, no press. It replaces the retired nation selection screen (UI-124) and its seven-part nation card (UI-125).",
    "interesting_question": "The draw is taken before the settle (so it can be shown while the settle runs) but seated after it - can the settle unmake the major it drew?",
-   "resolution": "Majors are final once the reconciliation runs, before the hook; the landing still validates the drawn nation through take_seat and, if it is somehow refused, draws again over the settled ranking with the same draw seed and says so in the log (app::poll_worldgen, BL-1876).",
+   "resolution": "Majors are final once the reconciliation runs, before the hook; the landing still validates the drawn nation through take_seat and, if it is somehow refused, draws again over the settled ranking with the same draw seed and says so in the log (app::poll_worldgen, BL-1901).",
    "checks": [
     "seat_preview",
     "quick_start",

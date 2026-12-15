@@ -1,5 +1,18 @@
 # REFINED — active worklist
 
+## BL-1895 (forecast false shortage) + BL-1896 (power costed) — opened 2026-12-14
+
+Ben, 2026-12-14 (playtest): no Power row in the building card's money column; Qty 0 and
+"Short of agricultural produce" on a stocked, profitable Food Processor. "Full build for the
+power change." No requirement group: verification is the measured gates and a live click.
+
+- [ ] BL-1895 T1: own_bid_admitted admits every bid with the ceiling off; the card's forecast reads the run, not 0.
+- [ ] BL-1896 T1: estimate_building_profit charges the tick's power_drawn at the posted power price.
+- [ ] BL-1896 T2: estimate_prospective_profit charges building_power_need at the run priced; quote_site zeroes it when idle.
+- [ ] BL-1896 T3: the card's money column draws a Power input row, forecast and last month.
+- [ ] BL-1896 T4: measured before/after on main acd4708bb - market_viability full, shape probe, world_determinism.
+- [ ] Both: live click on a powered processor's card in the release build.
+
 ## Sprint 76 (the distributed economy, v0.5.0) — opened 2026-12-06
 
 Ben, 2026-12-06: close sprint 75, build the distributed economy in the same session, on
@@ -2032,11 +2045,11 @@ worked there and merged to main once multiplayer is done. Requirement group
 session merges L1 first (it moves no world digest), then L2, builds, verifies and takes a cold
 review per item.
 
-- [x] **L1 — BL-1875 (twin-sim harness).** Files: `tools/verify/lockstep_twin.cpp` (new), a thread-cap seam in `src/world/` (one small header + `logistics.cpp`, `market_clearing.cpp`), the harness build lists.
+- [x] **L1 — BL-1900 (twin-sim harness).** Files: `tools/verify/lockstep_twin.cpp` (new), a thread-cap seam in `src/world/` (one small header + `logistics.cpp`, `market_clearing.cpp`), the harness build lists.
   - [x] T1 the thread cap: a process-wide `world/*` worker cap, default the current behaviour (R2). provides: the cap setter, named by the lane.
   - [x] T2 the harness: app-order build, snapshot copy, one command stream, digest every tick, first divergence named (R1). consumes: T1 for the cap-1 vs cap-N run.
   - [x] T3 late join at tick k (R3); the perturbation control and the command count (R4); the threaded-pass audit in the header (R2).
-- [x] **L2 — BL-1876 (random seat draw).** Files: `src/core/app.{hpp,cpp}`, `src/ui/seat_screen.cpp` (retired), the loading/round-6 surfaces, `src/core/save_game.*` (draw seed), `src/core/verify_api.cpp`, `docs/ai/ACTIONS.json`, `docs/ui/ui_elements.json`, `docs/ui/question_log.json`, `scripts/verify/*`.
+- [x] **L2 — BL-1901 (random seat draw).** Files: `src/core/app.{hpp,cpp}`, `src/ui/seat_screen.cpp` (retired), the loading/round-6 surfaces, `src/core/save_game.*` (draw seed), `src/core/verify_api.cpp`, `docs/ai/ACTIONS.json`, `docs/ui/ui_elements.json`, `docs/ui/question_log.json`, `scripts/verify/*`.
   - [x] T1 the draw seed: rolled at Begin, recorded in the save (format bump), the draw issued as `take_seat` (R5, R6). provides: the draw entry point.
   - [x] T2 retire `app_screen::choosing_seat` and the Spectate press; `--seat` and `--spectate` unchanged (R6).
   - [x] T3 the preview on the waiting surface (R7). consumes: T1.
@@ -2049,16 +2062,16 @@ review per item.
 
 Design: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md` (§ Host-ordered lockstep, § Seats, § Desync, § Preserve now 5).
 Base: `claude/multiplayer-lobbies-nations-92c630` after the sprint 78 close. Requirement group
-`sprint-79-multiplayer-netcode`. BL-1874 and BL-1877 run in parallel, each in its own worktree;
+`sprint-79-multiplayer-netcode`. BL-1899 and BL-1902 run in parallel, each in its own worktree;
 the seat set and the session layer meet only in the main session's integration. BL-1878 follows
 on the merged branch, since it needs both.
 
-- [x] **L1 — BL-1874 (N seats).** Files: `src/world/world.{hpp,cpp}`, `src/world/world_save.cpp`, the `world/*` readers of `player_entity` / `is_player`, `src/core` and `src/ui` readers through a viewing-nation lookup, `tools/verify/lockstep_twin.cpp` (a two-seat run).
+- [x] **L1 — BL-1899 (N seats).** Files: `src/world/world.{hpp,cpp}`, `src/world/world_save.cpp`, the `world/*` readers of `player_entity` / `is_player`, `src/core` and `src/ui` readers through a viewing-nation lookup, `tools/verify/lockstep_twin.cpp` (a two-seat run).
   - [x] T1 audit every reader of `player_entity` / `is_player` and sort it: simulation (membership of the seat set) or view (the viewing nation). The audit goes in the commit message.
   - [x] T2 the seat set on `world`, hashed and saved (bump); a one-seat world hashes as before (R1).
   - [x] T3 simulation readers to set membership; a two-seat harness run (R2).
   - [x] T4 view readers to an app-side viewing nation; `--spectate` intact (R3); gate harnesses (R4).
-- [x] **L2 — BL-1877 (netcode core).** Files: `CMakeLists.txt` (ENet FetchContent at a pinned tag), `src/core/net_transport.{hpp,cpp}` (the only file that includes ENet), `src/core/net_session.{hpp,cpp}`, `src/core/sim_loop.*` (the stall), `src/main.cpp` (`--host`, `--join`), a harness.
+- [x] **L2 — BL-1902 (netcode core).** Files: `CMakeLists.txt` (ENet FetchContent at a pinned tag), `src/core/net_transport.{hpp,cpp}` (the only file that includes ENet), `src/core/net_session.{hpp,cpp}`, `src/core/sim_loop.*` (the stall), `src/main.cpp` (`--host`, `--join`), a harness.
   - [x] T1 ENet in the build, behind the transport interface (R5).
   - [x] T2 the session: stamping, the per-tick set, the stall, time as session commands (R6).
   - [x] T3 the handshake and the wire validation, with a malformed-message harness (R7).

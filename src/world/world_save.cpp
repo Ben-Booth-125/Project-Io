@@ -3120,7 +3120,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     }
     // ===== END BL-1841 =====
 
-    // ===== BEGIN BL-1874 (v117): THE SEAT SET past the first, the last section =====
+    // ===== BEGIN BL-1899 (v117): THE SEAT SET past the first, the last section =====
     if (world_stream_has_seats(version))
     {
         w_u32(out, static_cast<uint32_t>(w.extra_seats.size()));
@@ -3151,7 +3151,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
                     }
             }
     }
-    // ===== END BL-1874 =====
+    // ===== END BL-1899 =====
 
     // ===== BEGIN BL-1880 (v119): THE SEATS HELD BY THE RIVAL LAYER, the last section =====
     if (world_stream_has_rival_held(version))
@@ -3492,7 +3492,7 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out)
 
 void write_world_snapshot_pre_seats(const world& w, std::ostream& out)
 {
-    // VERIFICATION ONLY (BL-1874): the v116 stream shape - no seat set section.
+    // VERIFICATION ONLY (BL-1899): the v116 stream shape - no seat set section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_seats);
 }
 
@@ -4389,7 +4389,7 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_migration_carry, world_save_migration_carry_section_bytes }, // v111
         // BL-1841: after the migration carry in writer order.
         { 2 * k_space_key + k_world_save_version_carve_pricing, world_save_carve_pricing_section_bytes }, // v112
-        // BL-1874: after the carve pricing in writer order.
+        // BL-1899: after the carve pricing in writer order.
         { 2 * k_space_key + k_world_save_version_seats, world_save_seats_section_bytes }, // v113
         // BL-1880: after the seat set in writer order.
         { 2 * k_space_key + k_world_save_version_rival_held, world_save_rival_held_section_bytes }, // v115
@@ -4416,7 +4416,7 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1892: v114 widens them again (the era goods, intelligence), no section.
     // BL-1893: v115 widens them again (the late Early Space chain), no section.
     // BL-1894: v116 widens them again (antimatter), no section.
-    // BL-1874: v117 the seat set. BL-1882: v118 adds no section (the seat set grows each
+    // BL-1899: v117 the seat set. BL-1882: v118 adds no section (the seat set grows each
     // seat's views, counted in world_save_seats_section_bytes). BL-1880: v119 the seats
     // held by the rival layer. NR-1412: v120 the held seats' research queues.
     static_assert(world_save_version == k_world_save_version_held_research
@@ -4557,7 +4557,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_antimatter // BL-1894: v115, arrays 65 wide
             && version != k_world_save_version_pre_late_chain // BL-1893: v114, arrays 59 wide
             && version != k_world_save_version_pre_intelligence // BL-1892: v113, arrays 58 wide
-            && version != k_world_save_version_pre_seats // BL-1874: v116, one seat or none
+            && version != k_world_save_version_pre_seats // BL-1899: v116, one seat or none
             && version != k_world_save_version_pre_seat_views // BL-1882: v117, no seat's own views
             && version != k_world_save_version_pre_rival_held // BL-1880: v118, no seat held by the rival layer
             && version != k_world_save_version_pre_held_research // NR-1412: v119, no held seat's research queue
@@ -5253,7 +5253,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 return false;
             // Ben, 2026-10-25: materials owed are non-negative and bounded; credits
             // paid at placement are finite, non-negative, and held by a site only.
-            // BL-1875: the bound was `4 * qd` milli-days, written as "a year" when
+            // BL-1900: the bound was `4 * qd` milli-days, written as "a year" when
             // qd was a 90-day quarter; BL-1642 made qd a 30-day month and it fell
             // to 120 days, which a starved site reaches in play (lockstep_twin,
             // seed 0, a rival site owing 144822 at the ninth played tick) - the
@@ -8374,7 +8374,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         s.carve_pricing = std::move(cp);
     }
     // ===== END BL-1841 =====
-    // ===== BEGIN BL-1874 (v117): the seat set past the first. Untrusted, refused whole on
+    // ===== BEGIN BL-1899 (v117): the seat set past the first. Untrusted, refused whole on
     // any breach of world_save.hpp's v113 paragraph. A v112 (and older) stream ends before
     // it: one seat or none. =====
     if (world_stream_has_seats(version))
@@ -8448,7 +8448,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                     s.seat_views.emplace(seat, std::move(v));
             }
     }
-    // ===== END BL-1874 =====
+    // ===== END BL-1899 =====
     // ===== BEGIN BL-1880 (v119): the seats held by the rival layer. Untrusted, refused
     // whole on any breach of world_save.hpp's v115 paragraph. A v114 (and older) stream
     // ends before it: no seat is held. =====

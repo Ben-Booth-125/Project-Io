@@ -32,7 +32,7 @@
 // ---------------------------------------------------------------------------
 
 #include "app.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "process_memory.hpp"
 
 #include "ui/body_surface_canvas.hpp" // planetary_zoom_stepped (the x2 ladder)

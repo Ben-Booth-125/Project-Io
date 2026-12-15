@@ -16,7 +16,7 @@
 --       (app_screen::building) -- no other wizard round drawn.
 --   Q2. The cold build behind that bar (Begin's own cold case,
 --       launch_cold_build: make_hard_coded_world, then finish_campaign_world --
---       not a second generation path) DRAWS THE SEAT AT RANDOM (BL-1876; Ben,
+--       not a second generation path) DRAWS THE SEAT AT RANDOM (BL-1901; Ben,
 --       2026-12-11: "Always random, pick screen retired"): the drawn nation's
 --       preview appears on the loading screen WHILE the build is still running
 --       (the draw is taken before the settle), and the build lands in PLAY on

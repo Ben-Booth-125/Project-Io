@@ -1,5 +1,5 @@
 #include "alerts.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "construction_panel.hpp" // read_construction: the site's own stall test
 #include "diplomacy_ledger.hpp"   // open_declaration: the war notice's Answer

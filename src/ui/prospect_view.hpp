@@ -1,7 +1,7 @@
 #pragma once
 
 #include "world/survey_system.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include <algorithm>
 #include <cstdint>

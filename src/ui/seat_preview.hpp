@@ -1,6 +1,6 @@
 #pragma once
 /// @file seat_preview.hpp
-/// THE DRAWN NATION'S PREVIEW (BL-1876; STARTUP.md § The seat, Ben 2026-12-11, NR-1375).
+/// THE DRAWN NATION'S PREVIEW (BL-1901; STARTUP.md § The seat, Ben 2026-12-11, NR-1375).
 ///
 /// ITS QUESTION: which nation am I? The seat is drawn at random (no pick screen); the draw
 /// is taken as soon as the majors are fixed -- right before the settle, on the worker that

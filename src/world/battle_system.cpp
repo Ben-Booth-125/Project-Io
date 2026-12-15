@@ -536,12 +536,12 @@ const active_battle* find_battle(const world& w, entity_id corp, entity_id tile)
 
 const active_battle* first_battle_at(const world& w, entity_id tile)
 {
-    return first_battle_at(w, tile, w.player_entity); // BL-1874: the first seat
+    return first_battle_at(w, tile, w.player_entity); // BL-1899: the first seat
 }
 
 const active_battle* first_battle_in(const world& w, uint32_t province)
 {
-    return first_battle_in(w, province, w.player_entity); // BL-1874: the first seat
+    return first_battle_in(w, province, w.player_entity); // BL-1899: the first seat
 }
 
 const active_battle* first_battle_at(const world& w, entity_id tile, entity_id viewer)

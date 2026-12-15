@@ -1,5 +1,5 @@
 #include "profile_panel.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px, px_const
 #include "foldout_column.hpp"
 #include "chrome_frame.hpp" // BL-1781

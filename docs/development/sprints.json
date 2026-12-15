@@ -282,16 +282,16 @@
    "status_line": "CLOSED 2026-12-12 on claude/multiplayer-lobbies-nations-92c630, unmerged and unpushed. Both items delivered; live look passed in the Release build.",
    "goal": "Seats are drawn at random with a preview while generation finishes loading, and a harness proves two worlds fed one command stream stay identical, threaded passes included.",
    "planned": [
-    "BL-1875 (MP_TWIN_SIM_HARNESS)",
-    "BL-1876 (RANDOM_SEAT_DRAW)"
+    "BL-1900 (MP_TWIN_SIM_HARNESS)",
+    "BL-1901 (RANDOM_SEAT_DRAW)"
    ],
    "notes": [
-    "Rulings: NR-1413 (slot), NR-1375 (preview while loading), NR-1376 (every player controls time). BL-1876 owes a live click."
+    "Rulings: NR-1413 (slot), NR-1375 (preview while loading), NR-1376 (every player controls time). BL-1901 owes a live click."
    ],
    "retro": {
     "landed": [
-     "BL-1875 (MP_TWIN_SIM_HARNESS): lockstep_twin passes 4/4 quick seeds - snapshot join at 0 and at 12 agree every tick, host at one thread vs clients at sixteen, a dropped command caught at its tick. World thread cap added, default unchanged.",
-     "BL-1876 (RANDOM_SEAT_DRAW): seats drawn by a draw seed through take_seat, nation selection screen retired, drawn-nation preview while the final steps load. Live look passed (Ben, release build); heading trimmed to YOUR NATION."
+     "BL-1900 (MP_TWIN_SIM_HARNESS): lockstep_twin passes 4/4 quick seeds - snapshot join at 0 and at 12 agree every tick, host at one thread vs clients at sixteen, a dropped command caught at its tick. World thread cap added, default unchanged.",
+     "BL-1901 (RANDOM_SEAT_DRAW): seats drawn by a draw seed through take_seat, nation selection screen retired, drawn-nation preview while the final steps load. Live look passed (Ben, release build); heading trimmed to YOUR NATION."
     ],
     "carried": [
      "spectator_determinism (2 rows), trade_flow_lens and refunds_flow_shown fail identically on the base build: corporation-era assertions, not this sprint.",
@@ -316,8 +316,8 @@
    "status_line": "open on claude/multiplayer-lobbies-nations-92c630; merges to main once multiplayer is done",
    "goal": "Two instances play one world: N seats, host-ordered lockstep in the engine, join and resync by snapshot, desyncs caught by state hash.",
    "planned": [
-    "BL-1874 (MP_N_SEATS)",
-    "BL-1877 (MP_NETCODE_CORE)",
+    "BL-1899 (MP_N_SEATS)",
+    "BL-1902 (MP_NETCODE_CORE)",
     "BL-1878 (MP_JOIN_AND_RESYNC)"
    ],
    "notes": [

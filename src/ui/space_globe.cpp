@@ -1,5 +1,5 @@
 #include "space_globe.hpp"
-#include "core/viewer.hpp" // BL-1874: the viewing nation (app-side)
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "core/gpu_effects.hpp" // gfx::renderer: the renderer textures are made on
 #include "terrain_palette.hpp"

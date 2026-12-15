@@ -20,7 +20,7 @@ struct building_profit
 {
     bool  has_data    = false; ///< false when no economy tick has reported this building yet.
     float revenue     = 0.0f;  ///< output this tick × current market price.
-    float input_cost  = 0.0f;  ///< recipe inputs consumed × current market price (processing only).
+    float input_cost  = 0.0f;  ///< recipe inputs consumed × current market price, power included.
     float maintenance = 0.0f;
     float wages       = 0.0f;
     /// BL-1843 (LOGISTICS.md § Logistic Points): the Logistic Point BILL - the credits its
@@ -29,6 +29,13 @@ struct building_profit
     /// on its route at the quoted run. 0 where nothing is modelled (`estimate_prospective_profit`
     /// alone, which the rival scorer reads, does not price it).
     float haul        = 0.0f;
+    /// PRODUCTION.md § Power is an input (Ben, 2026-12-11): the power it drew and what that
+    /// cost, at its own market's posted power price. The cost is PART OF `input_cost`, not
+    /// beside it - power is an input like any other good - and is kept apart only so the
+    /// card can draw its row. Realised: the tick's `power_drawn`. Prospective: its
+    /// `building_power_need` at the run priced.
+    float power_qty   = 0.0f;
+    float power_cost  = 0.0f;
 
     /// Estimated net per-tick contribution: revenue less every outflow.
     float net() const { return revenue - input_cost - maintenance - wages - haul; }
