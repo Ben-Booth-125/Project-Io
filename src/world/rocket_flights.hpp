@@ -129,6 +129,17 @@ struct rocket_trip_quote
     float trip_profit() const { return load.profit() + return_profit - trip_cost(); }
 };
 
+/// Every running Launchpad of @p nation, ascending pad id: the pads the month's pass
+/// launches between. Its builder allows one a body, but a war can hand over a second.
+/// The nation must exist.
+std::vector<entity_id> launch_pads_of(const world& w, entity_id nation);
+
+/// BL-1927: what one payload bought at @p far_pad and flown home to @p home_pad would earn at
+/// today's prices, whatever @p far_pad's arrivals setting: the return half of a round trip,
+/// before its boost. 0 when either is not a Launchpad of the nation's. Pure.
+float rocket_return_load_profit(const world& w, const recipe_registry& reg, entity_id nation,
+                                entity_id home_pad, entity_id far_pad);
+
 /// Quote the trip from @p from_pad to @p to_pad for @p nation. @p committed is what
 /// the nation has already agreed to pay this tick (billed at the clear).
 rocket_trip_quote quote_rocket_trip(const world& w, const recipe_registry& reg, entity_id nation,

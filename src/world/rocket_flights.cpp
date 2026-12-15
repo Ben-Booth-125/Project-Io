@@ -164,8 +164,8 @@ float next_return_profit(const world& w, const recipe_registry& reg, const rocke
     return std::isfinite(p) ? p : 0.0f;
 }
 
-/// Every running pad of @p nation, ascending pad id. Its builder allows one a body, but a war
-/// can hand over a second.
+} // namespace
+
 std::vector<entity_id> launch_pads_of(const world& w, entity_id nation)
 {
     std::vector<entity_id> out;
@@ -177,6 +177,27 @@ std::vector<entity_id> launch_pads_of(const world& w, entity_id nation)
     out.erase(std::unique(out.begin(), out.end()), out.end());
     return out;
 }
+
+float rocket_return_load_profit(const world& w, const recipe_registry& reg, entity_id nation,
+                                entity_id home_pad, entity_id far_pad)
+{
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end() || rocket_pad_body(w, nation, home_pad) == null_entity
+        || rocket_pad_body(w, nation, far_pad) == null_entity)
+        return 0.0f;
+    load_request r;
+    r.nation      = nation;
+    r.from_pad    = far_pad;
+    r.to_pad      = home_pad;
+    r.from_market = pad_market(w, far_pad);
+    r.to_market   = pad_market(w, home_pad);
+    r.purse       = std::max(0.0f, nit->second.treasury);
+    r.order_cap = r.total_cap = rocket_stats_of(w, nation, reg.rockets()).payload;
+    const float p = build_load(w, reg, r).profit();
+    return std::isfinite(p) ? p : 0.0f;
+}
+
+namespace {
 
 /// The pad a flight bound for @p pad on @p body uses now: @p pad itself while it is the
 /// nation's, else the nation's lowest-id pad there (one rebuilt, or held after a war), else

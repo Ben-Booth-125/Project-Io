@@ -2428,6 +2428,18 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   a Lander, pad setting or standing order chosen for the player's nation; a sequence of missions planned
   ahead. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.
 
+  **The rules the scorers follow under it.** Each is read afresh from the world, once a month.
+  *Base:* a nation that may found bases and has fewer than its dial wants (Landers in flight count) takes
+  the body it has mapped most of within its rockets' one-way range, then launches the one thing that body
+  lacks: a Survey satellite, a rover, or a Lander to the site with the most deposit, from the cheapest
+  pad. Every launch leaves its space reserve standing. *Rocket Works:* a nation whose running home pad has
+  room for rockets, with no works of its own and none supplying that pad's market, builds one there, and
+  the decision log says why; the general build scorer asks for a profit, which a works topped up to
+  break-even never shows. *Boost method:* the cheapest per boost at posted prices. *Arrivals:* "One way
+  trip" on a pad away from home when rockets are priced there at no less than at home, and the round trip
+  is out of range or the best return load would not pay its boost; otherwise, and always at home, "Round
+  trip only". Both settings change only when the new reading beats the standing one by a margin.
+
   **A rival keeps its off-world base garrisoned — granted (Ben, 2026-11-10, NR-1206).** The land
   scorer's keep-home rule, which holds a capital province's units at home, also holds the units in a
   rival's off-world base province. A scorer change to land behaviour, admitted for the base province
