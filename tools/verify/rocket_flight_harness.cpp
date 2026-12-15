@@ -980,9 +980,14 @@ void save_rows(const recipe_registry& reg)
         fixture x, y;
         programme(x, reg);
         programme(y, reg);
-        days(x.w, reg, 9);
-        days(y.w, reg, 9);
-        check(!x.w.rocket_flights.empty() && x.w.state_hash(0) == y.w.state_hash(0) && to_bytes(x.w) == to_bytes(y.w), "D1",
+        int apart = x.w.state_hash(0) == y.w.state_hash(0) ? 0 : 1; // the days they differ on
+        for (int d = 0; d < 9; ++d)
+        {
+            days(x.w, reg, 1);
+            days(y.w, reg, 1);
+            apart += x.w.state_hash(0) == y.w.state_hash(0) ? 0 : 1;
+        }
+        check(apart == 0 && !x.w.rocket_flights.empty() && x.w.state_hash(0) == y.w.state_hash(0) && to_bytes(x.w) == to_bytes(y.w), "D1",
               fmt("two runs: hash %016llx, identical stream", static_cast<unsigned long long>(x.w.state_hash(0))));
     }
     { // D2 (BL-354) the drawn orbits drift with the frame rate; the trade reads the tick's
