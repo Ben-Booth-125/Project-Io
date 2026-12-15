@@ -503,11 +503,11 @@
   ],
   [
    "chrome.menu_host_game",
-   "Main menu, primary button column, under New Game"
+   "Main menu, the row under New Game, left half"
   ],
   [
    "chrome.menu_join_game",
-   "Main menu, primary button column, under Host Game"
+   "Main menu, the row under New Game, right half, beside Host"
   ],
   [
    "chrome.lobby_start",

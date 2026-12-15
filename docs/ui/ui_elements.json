@@ -1351,7 +1351,7 @@
    "source": [
     "docs/ui/STARTUP.md § Main menu — draw_main_menu"
    ],
-   "summary": "The app's opening screen (app_screen::menu): a disabled bodies-count slider fixed at 5, New Game, Quick Start and Quit. It carries no world input: the seed and the abundance moved to the wizard's setup round (BL-1279). Host Game and Join Game (BL-1879) open a private multiplayer game: Host Game builds a world as New Game does and hosts it; Join Game takes the host's join code or address.",
+   "summary": "The app's opening screen (app_screen::menu): a disabled bodies-count slider fixed at 5, New Game, Quick Start and Quit. It carries no world input: the seed and the abundance moved to the wizard's setup round (BL-1279). Host and Join (BL-1879), side by side on one row, open a private multiplayer game: Host builds a world as New Game does and hosts it; Join takes the host's join code or address.",
    "interesting_question": "The bodies-count slider is present but disabled, fixed at 5 — why ship a visible-but-inert control rather than simply omitting it until the feature lands?",
    "resolution": "Named as a deliberate phasing choice: STARTUP.md states 'the count knob is phased to a later update,' presenting the slider now as a promise of future scope rather than an omission — though the doc does not explain why visibility-before-function was chosen over waiting to add the control.",
    "checks": [

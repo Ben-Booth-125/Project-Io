@@ -4495,9 +4495,9 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** To go back to a saved campaign from the entry screen, after Exit to Menu or a fresh launch.
 
-### `chrome.menu_host_game` — Main menu, primary button column, under New Game
+### `chrome.menu_host_game` — Main menu, the row under New Game, left half
 
-**Press.** Click Host Game.
+**Press.** Click Host.
 
 **Valid when:**
 - App is on the main menu screen.
@@ -4506,9 +4506,9 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** To start a private multiplayer game that friends join by code or address (MULTIPLAYER_PRINCIPLES.md § Lobbies).
 
-### `chrome.menu_join_game` — Main menu, primary button column, under Host Game
+### `chrome.menu_join_game` — Main menu, the row under New Game, right half, beside Host
 
-**Press.** Click Join Game, type the host's join code or address into the box, then click Connect (or press Enter).
+**Press.** Click Join, type the host's join code or address into the box, then click Connect (or press Enter).
 
 | Arg | Type | Meaning |
 |---|---|---|
@@ -4517,7 +4517,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - App is on the main menu screen and not already in a networked game.
 
-**Expected output.** Connects to the host (up to 5 s), shows "Receiving the host's world" in the Lobby, then opens the host's world as a loaded save does and seats this player as a major drawn at random; the Lobby stands over the paused game until the host presses Start. A code or address that cannot be read, a host that does not answer, or a host on another build says so beneath the box. Cancel closes the box.
+**Expected output.** Connects to the host (up to 5 s), shows "Receiving the host's world" in the Lobby, then opens the host's world as a loaded save does and seats this player as a major drawn at random; the Lobby stands over the paused game until the host presses Start. A code or address that cannot be read, a host that does not answer, or a host on another build says so beneath the box. Cancel, or a second press on Join, closes the box.
 
 **Reason to select.** To join a friend's private multiplayer game.
 
