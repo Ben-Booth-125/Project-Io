@@ -28,7 +28,8 @@ class recipe_registry;
 // ascending id, whatever they lose, each to what is left of its month; then goods
 // by margin per unit of weight (ties: the lower good), each bounded by the source
 // shelf, the treasury, and the room the far market has (`trade_room`, which counts
-// what is already flying there). The margin is same-body trade's own reading with
+// what is already flying there). The mix leaves `base_keep_months` of life support on a
+// shelf the nation's own bases eat from (BL-1929). The margin is same-body trade's own reading with
 // no haul: `dispatch_market_price` there less `posted_price` here, and on the way
 // out it must clear `dispatch_margin()` of the source price as a route's must.
 //

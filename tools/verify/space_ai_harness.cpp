@@ -72,6 +72,8 @@
 //   R4  ROCKET WORKS: built on break-even, logged, once, not where one supplies; its walls.
 //   R5  BOOST METHOD: the cheapest held; twenty-four months of swinging prices do not flap it.
 //   R6  ARRIVALS: one way or round trip, by each clause; the home pad; the same two years.
+//   R7  FOOD AND WATER (BL-1929): ordered when short, for its own base only, cleared when
+//       covered; three years fed against three unfed; whose hands; out of round-trip range.
 //   R8  two runs byte-identical.
 //
 // Build: bash tools/verify/build_lua_harness.sh space_ai_harness   (run from the repo root)
@@ -1053,6 +1055,149 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
         const int held = flips(p.far_space_pad_switch_margin), loose = flips(0.0f);
         check(held <= 1 && loose >= 20, "R6",
               fmt("twenty-four months of a swinging rocket price change the setting %d times (%d with no margin)", held, loose));
+    }
+
+    // ---- R7 food and water for its own base ------------------------------------------------
+    constexpr std::size_t WA = ix(resource_type::water), FR = ix(resource_type::food_rations);
+    const float load = rocket_stats{reg.rockets().payload}.payload;
+    const auto supply = [&](world& w) {
+        std::vector<base_supply_pick> k;
+        run_nation_base_supply_ai(w, reg, &k);
+        return k;
+    };
+    {
+        far_fixture f;
+        const entity_id mm = based(f); // a bare shelf
+        world& w = f.w;
+        const entity_id hp = pad_on(w, f.a, f.home), mp = pad_on(w, f.a, f.moon);
+        const std::string before = to_bytes(w);
+        const auto pure = choose_base_supply_orders(w, reg, f.a, p);
+        check(pure.size() == 2 && to_bytes(w) == before, "R7", "the choice writes nothing");
+        const auto k = supply(w);
+        bool ours = w.rocket_orders.size() == 2;
+        float weight = 0.0f, water = 0.0f, food = 0.0f;
+        for (const auto& [id, o] : w.rocket_orders)
+        {
+            ours   = ours && o.nation == f.a && o.from_pad == hp && o.to_pad == mp;
+            weight += rocket_cargo_weight(ix(o.resource), o.qty);
+            (o.resource == resource_type::water ? water : food) += o.resource == resource_type::water
+                || o.resource == resource_type::food_rations ? o.qty : -1.0e9f;
+        }
+        check(k.size() == 2 && ours && water > 0.0f && food > water && weight <= load * 1.0001f, "R7",
+              fmt("a base with a bare shelf: water %.1f and rations %.1f a month, one rocket's load between them (%.1f of %.0f)",
+                  water, food, weight, load));
+        check(supply(w).empty() && w.rocket_orders.size() == 2, "R7", "asked again with nothing changed, it changes nothing");
+
+        economy_report rep;
+        std::map<entity_id, float> committed;
+        const int flew = run_rocket_launches(w, reg, rep, committed);
+        check(flew == 1 && w.rocket_flights.size() == 1, "R7", fmt("the order flies, though its trip loses (%d launch)", flew));
+        const auto after = supply(w);
+        check(w.rocket_orders.empty() && after.size() == 2 && after[0].qty == 0.0f, "R7", "with that cargo on its way, both orders are cleared");
+        // The player's kinds of order are not its business.
+        set_rocket_order(w, f.a, hp, mp, resource_type::alloys, 3.0f);
+        w.markets.at(mm).inventory[WA] = w.markets.at(mm).inventory[FR] = 1000.0f;
+        check(supply(w).empty() && w.rocket_orders.size() == 1, "R7", "a full shelf wants nothing, and an order for another good is left alone");
+    }
+    {
+        // Three years of months: the orders, the launches, the flight days and the base's own step.
+        const auto years = [&](bool ordered, int* rockets, int* unfed) {
+            far_fixture f;
+            const entity_id mm = based(f);
+            world& w = f.w;
+            w.markets.at(mm).inventory[WA] = w.markets.at(mm).inventory[FR] = 20.0f; // the Lander's own lot
+            const entity_id cid = w.offworld_bases.begin()->first;
+            for (int t = 0; t < 36; ++t)
+            {
+                w.current_econ_tick = k_campaign_settle_ticks + t;
+                home_pad(f).rockets = 2.0f;
+                home_pad(f).boost   = reg.space_assets().boost_cap;
+                economy_report rep;
+                std::map<entity_id, float> committed;
+                *rockets += run_rocket_launches(w, reg, rep, committed);
+                for (int d = 0; d < k_econ_tick_days; ++d)
+                    run_rocket_day(w, reg);
+                for (const convoy_component& c : w.convoys) // what landed goes on the shelf: the trade pass's step
+                    if (c.arrived && c.dest_market == mm)
+                        w.markets.at(mm).inventory[ix(c.cargo_resource)] += c.cargo_qty;
+                w.convoys.clear();
+                if (ordered)
+                    supply(w);
+                offworld_base_quarter_report q;
+                run_offworld_base_quarter(w, offworld_base_params{}, &q);
+                *unfed += q.unfed;
+            }
+            return w.population_centres.at(cid).population;
+        };
+        int r1 = 0, u1 = 0, r0 = 0, u0 = 0;
+        const int fed = years(true, &r1, &u1), starved = years(false, &r0, &u0);
+        check(fed == 10 && u1 == 0 && r1 >= 3 && r1 <= 12, "R7",
+              fmt("three years on orders: %d of 10 thousand live, %d months unfed, %d rockets", fed, u1, r1));
+        check(starved < fed && u0 > 0, "R7", fmt("the same three years without: %d of 10 thousand, %d months unfed", starved, u0));
+    }
+    {
+        // The way home: dear water at home, a year of the base's own on its shelf, then more.
+        far_fixture f;
+        const entity_id mm = based(f);
+        world& w = f.w;
+        market_component& h = w.markets.at(f.market);
+        h.inventory[WA] = 0.0f;
+        h.demand[WA]    = 5000.0f;
+        h.price[WA]     = 60.0f * base[WA];
+        const auto back = [&](float shelf) {
+            w.markets.at(mm).inventory[WA] = shelf;
+            return rocket_return_load_profit(w, reg, f.a, pad_on(w, f.a, f.home), pad_on(w, f.a, f.moon));
+        };
+        const float year = offworld_life_support_at(w, f.a, mm)[WA] * reg.rockets().base_keep_months;
+        check(year > 0.0f && back(year) == 0.0f && back(year + 10.0f) > 0.0f, "R7",
+              fmt("a rocket going home leaves the base its year of water (%.0f units) and takes what is over it", year));
+    }
+    {
+        // Whose hands: a seat's, a dropped seat's, the settle's, and a base that is another's.
+        far_fixture f;
+        based(f);
+        world& w = f.w;
+        w.extra_seats.push_back(f.a);
+        const bool seated = supply(w).empty() && w.rocket_orders.empty();
+        w.rival_held_seats.push_back(f.a);
+        const bool held = supply(w).empty() && w.rocket_orders.empty();
+        w.rival_held_seats.clear();
+        w.extra_seats.clear();
+        w.current_econ_tick = k_campaign_settle_ticks - 1;
+        const bool settle = supply(w).empty();
+        w.current_econ_tick = k_campaign_settle_ticks;
+        const entity_id ground = offworld_base_tile(w, w.offworld_bases.begin()->first);
+        w.tile_to_nation[ground] = f.b;
+        const bool lost = supply(w).empty();
+        w.tile_to_nation[ground] = f.a;
+        check(seated && held && settle && lost && supply(w).size() == 2, "R7",
+              "never for a seat, a dropped human's nation, in the settle, or for a base another nation holds");
+    }
+    {
+        // Past the round trip's range, where a rocket fetches little: one way, or no supply could come.
+        float mass = 0.0f;
+        for (float m = 0.02f; m < 2.0f && mass == 0.0f; m *= 1.1f)
+        {
+            far_fixture g;
+            build_far(g, m);
+            const orbital_node a{g.home, orbital_node_kind::surface}, b{g.moon, orbital_node_kind::surface};
+            const double out_dv = orbital_path(g.w, orbital_graph_params{}, a, b).dv;
+            const double back   = orbital_path(g.w, orbital_graph_params{}, b, a).dv;
+            if (out_dv + back > reg.rockets().range_dv * 1.02 && out_dv < reg.rockets().range_dv * 0.98)
+                mass = m;
+        }
+        far_fixture f;
+        const entity_id mm = based(f, mass);
+        f.w.markets.at(mm).price[RO] = 0.5f * base[RO];
+        const bool one_way = moon_one_way(f);
+        supply(f.w);
+        economy_report rep;
+        std::map<entity_id, float> committed;
+        const int flew = run_rocket_launches(f.w, reg, rep, committed);
+        for (auto& [cid, b] : f.w.offworld_bases)
+            f.w.population_centres.at(cid).razed = true;
+        check(mass > 0.0f && one_way && flew == 1 && !moon_one_way(f), "R7",
+              "out of round-trip range its base's pad takes one-way trips and is supplied; with no base to feed, it goes back");
     }
 }
 

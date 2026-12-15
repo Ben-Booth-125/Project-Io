@@ -328,6 +328,17 @@ struct offworld_base_quarter_report
     float water_bought = 0.0f, food_bought = 0.0f, spent = 0.0f;
 };
 
+/// BL-1929: the life support @p centre needs this month - the water and the food rations, every
+/// other good 0; nothing for an unknown or razed base, or on ground that gives full habitability.
+/// Pure; the month below buys exactly this lot.
+std::array<float, resource_count> offworld_base_life_support(const world& w, entity_id centre,
+                                                             const offworld_base_params& p = {});
+
+/// BL-1929: what the bases fed off @p market need a month: @p nation's, or every nation's for
+/// null. Pure.
+std::array<float, resource_count> offworld_life_support_at(const world& w, entity_id nation, entity_id market,
+                                                           const offworld_base_params& p = {});
+
 /// THE QUARTER (see the header). Empty stores do nothing at all.
 void run_offworld_base_quarter(world& w, const offworld_base_params& p,
                                offworld_base_quarter_report* out = nullptr);

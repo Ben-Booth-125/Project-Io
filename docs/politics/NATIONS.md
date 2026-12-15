@@ -197,7 +197,8 @@ the player's is.
 
 **A base must be kept alive.** Its population needs the habitability its body gives
 (`../CLIMATE.md`) and, where that falls short, life-support goods bought off its own market each
-month — water, food and oxygen. A base that cannot buy them shrinks.
+month — water, food and oxygen. A base that cannot buy them shrinks. A standing order by rocket is how
+its nation keeps that market supplied (`../economy/TRADE.md` § What flies).
 
 ### Elimination — a nation with no ground ends (Ben, 2026-11-09)
 

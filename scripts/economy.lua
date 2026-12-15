@@ -1567,6 +1567,12 @@ economy = {
         -- nearest two methods stand 9.7% apart, so 0.08 still takes each step up, and a
         -- month's price noise inside it changes nothing. [0, 1]
         far_space_pad_switch_margin    = 0.08,
+        -- BL-1929: a rival orders food and water to its own base once either would last less
+        -- than the first figure beyond the flight, and enough of both to last the second.
+        -- An order reaches the shelf about three months after it is set, and rations rot 9% a
+        -- month; seven months for ten thousand people is about one rocket's payload. [0, 120]
+        far_space_base_low_months      = 4,
+        far_space_base_fill_months     = 7,
         -- Armed hulls a rival keeps per nation it is hostile to, and its
         -- ceiling in all: a war is the reason to raise one. [0, 1024]
         far_space_warships_per_hostile = 2,

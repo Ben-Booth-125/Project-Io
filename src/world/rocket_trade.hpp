@@ -115,6 +115,9 @@ struct rocket_params
     float pad_storage = 4.0f; ///< The most rockets a pad stores.
     /// A trip must earn this share over its costs to launch on its own.
     float launch_margin = 0.1f;
+    /// BL-1929: the months of life support the paying mix leaves on a shelf that feeds the
+    /// nation's own off-world bases. A standing order may still take it.
+    float base_keep_months = 12.0f;
 };
 
 /// What @p nation's rockets can do: the dials with its held technology folded in.

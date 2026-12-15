@@ -4149,7 +4149,8 @@
    "title": "May rivals order food and water to their own off-world bases?",
    "raised": "2026-12-15",
    "kind": "decision",
-   "status": "open",
+   "status": "resolved",
+   "resolved": "2026-12-15",
    "source": "BL-1927 (rivals use rockets)",
    "what": "The grant of 2026-12-15 keeps standing orders for the player. Trade rockets carry only what pays, and a small base's food is seldom worth a trip. In the staged seed 0 reading the one base a rival founded was gone within ten years; starvation is the likely cause and is not traced.",
    "why_it_matters": "Without a way to supply a base, rivals' bases are unlikely to last.",
@@ -4162,7 +4163,7 @@
     "src/world/nation_ai.cpp",
     "docs/ai/AI_OPPONENT.md"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-12-15: A - yes, food and water. Granted in AI_OPPONENT.md § 11 and built as BL-1929 (rival base supply). A dropped human's orders are left as they stand."
   },
   {
    "id": "NR-1433",

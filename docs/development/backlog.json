@@ -2129,6 +2129,32 @@
    ],
    "title": "Measure rocket trade and set its first dials",
    "design": "TRADE.md § Trade between bodies: rockets. interbody_trade_quote re-aimed at flights: a worked trip each way on one seed with its margin, the Rocket Works' books with and without the top-up, and market_viability before and after. Every dial set is recorded for Ben. READ 2026-12-15, seed 0, interbody_trade_quote --run 0 --supplied 24: with home stocked to launch, 18 rockets leave by themselves in 24 months on the first rocket; boost 37.2 credits (372 in an unsupplied 1960, where no trip pays). After 24 months neither way pays: the far shelves are full and no return load is worth carrying. The asteroid is out of the first rocket's round-trip range and is served with full rocket technology. Dials left as authored."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15, NR-1432); filed by Claude",
+   "requires": [
+    "BL-1927"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 2,
+   "id": "BL-1929",
+   "short_name": "RIVAL_BASE_SUPPLY",
+   "authority_doc": "docs/ai/AI_OPPONENT.md",
+   "files": [
+    "src/world/nation_ai.cpp",
+    "src/world/offworld_base.cpp",
+    "scripts/economy.lua"
+   ],
+   "title": "Rivals order food and water to their own bases",
+   "design": "AI_OPPONENT.md § 11, A rival may order food and water to its own bases. BUILT 2026-12-15 on claude/interplanetary-trade-55559e: water and rations only, own bases only, never a seat's. Also: the paying mix leaves base_keep_months of life support on a shelf the nation's own bases eat from (every nation, the player's included), and a rival's pad reachable only one way takes one-way trips when a base lives off it. READ, seed 0 with base technology staged, space_launch_census --stage-space --stage-bases: without it the first base (1975) is down to one thousand by the end of 1977 and razed in 1978; with it, two bases stand whole and fed into late 1983 and are lost when their owners run out of money."
   }
  ]
 }

@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*247 entries — 100 open, 147 resolved.*
+*247 entries — 99 open, 148 resolved.*
 
 ---
 
@@ -1129,20 +1129,6 @@ Ben ruled that every body, home included, imports only goods being made on it. I
 > **Recommendation:** A, once the trial's reading is in.
 
 *Files: `src/world/import_rule.cpp`, `docs/economy/MARKETS.md`*
-
-### NR-1432 — May rivals order food and water to their own off-world bases?
-*decision · raised 2026-12-15 · from BL-1927 (rivals use rockets)*
-
-The grant of 2026-12-15 keeps standing orders for the player. Trade rockets carry only what pays, and a small base's food is seldom worth a trip. In the staged seed 0 reading the one base a rival founded was gone within ten years; starvation is the likely cause and is not traced.
-
-**Why it matters.** Without a way to supply a base, rivals' bases are unlikely to last.
-
-- A) Grant it: a rival may set standing orders for life support to its own bases, nothing else
-- B) Leave it: rivals' bases live on what trade happens to bring
-
-> **Recommendation:** A.
-
-*Files: `src/world/nation_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
 
 ### NR-1433 — Verify reads for the rocket and Lander surfaces
 *decision · raised 2026-12-15 · from BL-1925, BL-1926 (rocket trade UI, Launch Lander)*
@@ -3092,4 +3078,20 @@ The Antimatter Works names `antimatter_containment`; no node of either tree carr
 > **Recommendation:** A.
 
 > **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1432 — May rivals order food and water to their own off-world bases?
+*decision · raised 2026-12-15 · from BL-1927 (rivals use rockets)*
+
+The grant of 2026-12-15 keeps standing orders for the player. Trade rockets carry only what pays, and a small base's food is seldom worth a trip. In the staged seed 0 reading the one base a rival founded was gone within ten years; starvation is the likely cause and is not traced.
+
+**Why it matters.** Without a way to supply a base, rivals' bases are unlikely to last.
+
+- A) Grant it: a rival may set standing orders for life support to its own bases, nothing else
+- B) Leave it: rivals' bases live on what trade happens to bring
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Ben, 2026-12-15: A - yes, food and water. Granted in AI_OPPONENT.md § 11 and built as BL-1929 (rival base supply). A dropped human's orders are left as they stand.
+
+*Files: `src/world/nation_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
 

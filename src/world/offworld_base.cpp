@@ -622,6 +622,42 @@ float offworld_base_habitability(const world& w, entity_id centre, float own)
     return offworld_base_fed(w, centre) ? 1.0f : own;
 }
 
+std::array<float, resource_count> offworld_base_life_support(const world& w, entity_id centre,
+                                                             const offworld_base_params& p)
+{
+    std::array<float, resource_count> lot{};
+    const auto pit = w.population_centres.find(centre);
+    const entity_id tile = offworld_base_tile(w, centre);
+    if (w.offworld_bases.count(centre) == 0 || pit == w.population_centres.end() || tile == null_entity
+        || pit->second.razed || pit->second.population <= 0)
+        return lot;
+    const auto tit = w.tiles.find(tile);
+    const float hab = tit != w.tiles.end() ? std::clamp(tit->second.habitability, 0.0f, 1.0f) : 0.0f;
+    const float short_by = 1.0f - hab;
+    lot[static_cast<std::size_t>(resource_type::water)] =
+        std::max(0.0f, p.water_per_k) * static_cast<float>(pit->second.population) * short_by;
+    lot[static_cast<std::size_t>(resource_type::food_rations)] =
+        std::max(0.0f, p.food_per_k) * static_cast<float>(pit->second.population) * short_by;
+    return lot;
+}
+
+std::array<float, resource_count> offworld_life_support_at(const world& w, entity_id nation, entity_id market,
+                                                           const offworld_base_params& p)
+{
+    std::array<float, resource_count> need{};
+    for (const auto& [cid, b] : w.offworld_bases) // ascending centre id
+    {
+        const entity_id tile = offworld_base_tile(w, cid);
+        if (tile == null_entity || (nation != null_entity && owner_of(w, tile) != nation)
+            || market_for_tile(w, tile) != market)
+            continue;
+        const std::array<float, resource_count> lot = offworld_base_life_support(w, cid, p);
+        for (std::size_t r = 0; r < resource_count; ++r)
+            need[r] += lot[r];
+    }
+    return need;
+}
+
 void run_offworld_base_quarter(world& w, const offworld_base_params& p, offworld_base_quarter_report* out)
 {
     if (w.offworld_bases.empty())
@@ -640,15 +676,7 @@ void run_offworld_base_quarter(world& w, const offworld_base_params& p, offworld
         if (pc.razed || pc.population <= 0)
             continue;
         const entity_id owner = owner_of(w, tile);
-        const auto tit = w.tiles.find(tile);
-        const float hab = tit != w.tiles.end() ? std::clamp(tit->second.habitability, 0.0f, 1.0f) : 0.0f;
-        const float short_by = 1.0f - hab;
-
-        std::array<float, resource_count> lot{};
-        lot[static_cast<std::size_t>(resource_type::water)] =
-            std::max(0.0f, p.water_per_k) * static_cast<float>(pc.population) * short_by;
-        lot[static_cast<std::size_t>(resource_type::food_rations)] =
-            std::max(0.0f, p.food_per_k) * static_cast<float>(pc.population) * short_by;
+        const std::array<float, resource_count> lot = offworld_base_life_support(w, cid, p);
         const bool needs = lot[static_cast<std::size_t>(resource_type::water)] > 0.0f
                         || lot[static_cast<std::size_t>(resource_type::food_rations)] > 0.0f;
 

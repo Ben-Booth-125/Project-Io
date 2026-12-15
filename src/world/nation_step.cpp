@@ -227,6 +227,9 @@ void run_nation_step(world& w, const recipe_registry& reg, economy_report& repor
     // ---- 6a''. The pad settings (BL-1927) — each rival pad's boost method and arrivals
     // setting, for the month of rocket trade that follows. Never a seated nation's.
     run_nation_pad_ai(w, reg, &report.pad_setting_picks);
+    // ---- 6a'''. Food and water for a rival's own bases (BL-1929): standing orders, flown
+    // by the next month's rockets. Never a seat's, held or not.
+    run_nation_base_supply_ai(w, reg, &report.base_supply_picks);
 
     // ---- 7. Space assets (BL-1327, SPACE_ASSETS.md) — arrivals, then each
     // placed asset's quarterly upkeep paid whole from its owner's treasury or

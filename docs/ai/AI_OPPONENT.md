@@ -2438,7 +2438,20 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   break-even never shows. *Boost method:* the cheapest per boost at posted prices. *Arrivals:* "One way
   trip" on a pad away from home when rockets are priced there at no less than at home, and the round trip
   is out of range or the best return load would not pay its boost; otherwise, and always at home, "Round
-  trip only". Both settings change only when the new reading beats the standing one by a margin.
+  trip only". Both settings change only when the new reading beats the standing one by a margin. A pad
+  that feeds a base and can only be reached one way takes one-way trips whatever rockets fetch there.
+
+  **A rival may order food and water to its own bases — granted (Ben, 2026-12-15, NR-1432).** A rival
+  nation may set and clear standing orders (`../economy/TRADE.md` § What flies) for **water and food
+  rations only**, from its own home Launchpad to its own pad beside its own off-world base. A trade
+  rocket carries what pays, and a small base's food seldom does, so without this a rival's base lives on
+  luck. **Not admitted:** an order for any other good; an order for anyone else's base; any order for the
+  player's nation, or for a multiplayer human's nation, connected or not — a dropped human's orders stand
+  as they were left. Pure, deterministic, replayable, legal verbs only, never a planner.
+  *The rule:* each month, when either good on the base's shelf and in flight to it would run out within
+  a few months of a rocket's arrival, at what everyone buying there takes and what rots, it orders
+  enough of both to last most of a year, cut to what its rockets lift. Once that is there or on its way,
+  it clears the orders. They fly by the player's rule.
 
   **A rival keeps its off-world base garrisoned — granted (Ben, 2026-11-10, NR-1206).** The land
   scorer's keep-home rule, which holds a capital province's units at home, also holds the units in a

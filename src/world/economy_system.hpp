@@ -646,6 +646,8 @@ struct economy_report
     std::vector<far_space_pick> far_space_picks;
     /// BL-1927: the pad settings rival nations changed this month, ascending nation then pad.
     std::vector<pad_setting_pick> pad_setting_picks;
+    /// BL-1929: the food and water orders rivals set or cleared for their bases this month.
+    std::vector<base_supply_pick> base_supply_picks;
 
     /// What the space-asset step did this quarter (BL-1327; space_assets.hpp):
     /// launches and their cost (the launch debit), arrivals, and the upkeep

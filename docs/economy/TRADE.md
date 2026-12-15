@@ -181,6 +181,9 @@ wear, with the auto trade margin over.
 sells for more at home than it costs where it stands, up to its payload. If nothing does, it goes
 empty.
 
+**The paying mix never strips a base.** Where a market feeds the nation's own off-world bases, the mix
+leaves a year of their water and rations on its shelf. A standing order may still take it.
+
 ### In flight
 
 A rocket in flight is a **flight**: it crosses the orbital graph node by node
@@ -189,7 +192,8 @@ A rocket in flight is a **flight**: it crosses the orbital graph node by node
 cargo, an escort at that node opens a battle and it waits, and a blockade of either body stops it
 launching or landing. A flight whose far pad is gone or unstaffed waits in that body's low orbit.
 
-**Rivals trade by the same rules**, with the same settings (`../ai/AI_OPPONENT.md` § 11).
+**Rivals trade by the same rules**, with the same settings. Their standing orders carry only water and
+food rations, and only to their own bases (Ben, 2026-12-15; `../ai/AI_OPPONENT.md` § 11).
 
 ## Auto and reserved trade
 

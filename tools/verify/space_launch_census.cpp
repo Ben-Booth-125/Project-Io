@@ -41,6 +41,7 @@
 #include "world/nation_ai.hpp" // BL-1927: the far-space pick, previewed
 #include "world/nation_tech.hpp"
 #include "world/offworld_base.hpp"
+#include "world/rocket_flights.hpp" // BL-1929: the supply line of a base
 #include "world/rocket_trade.hpp"
 #include "world/space_tech_keys.hpp"
 #include "world/orbital_system.hpp"
@@ -206,6 +207,48 @@ void print_rocket_census(world& w, const recipe_registry& reg, std::uint32_t see
     std::fflush(stdout);
 }
 
+/// BL-1929: every off-world base, year by year - its people, its months unfed, what its shelf
+/// holds of life support, and the supply line behind it. A census, not a target.
+void print_base_trace(const world& w, const recipe_registry& reg, int year)
+{
+    constexpr std::size_t WA = static_cast<std::size_t>(resource_type::water);
+    constexpr std::size_t FR = static_cast<std::size_t>(resource_type::food_rations);
+    for (const auto& [cid, b] : w.offworld_bases)
+    {
+        const entity_id tile = offworld_base_tile(w, cid);
+        const auto pit = w.population_centres.find(cid);
+        if (tile == null_entity || pit == w.population_centres.end())
+            continue;
+        const entity_id n    = w.tile_to_nation.count(tile) != 0 ? w.tile_to_nation.at(tile) : null_entity;
+        const entity_id body = w.tiles.at(tile).body;
+        const auto far = w.markets.find(market_for_tile(w, tile));
+        entity_id from = null_entity, to = null_entity;
+        if (w.nations.count(n) != 0)
+            for (const entity_id pad : launch_pads_of(w, n))
+                (rocket_pad_body(w, n, pad) == body ? to : from) = pad;
+        int orders = 0, flights = 0;
+        for (const auto& [id, o] : w.rocket_orders) orders  += o.nation == n ? 1 : 0;
+        for (const auto& [id, f] : w.rocket_flights) flights += f.nation == n && f.to_body == body ? 1 : 0;
+        std::printf("  [base] %d: nation %u body %u founded %d: %d thousand, unfed %d, razed %d; shelf water %.1f rations %.1f; "
+                    "far pad running %d; orders %d, flights %d", year, n, body, b.founded_tick, pit->second.population,
+                    b.unfed_quarters, pit->second.razed ? 1 : 0,
+                    far != w.markets.end() ? far->second.inventory[WA] : -1.0f,
+                    far != w.markets.end() ? far->second.inventory[FR] : -1.0f, to != null_entity ? 1 : 0, orders, flights);
+        if (from != null_entity && to != null_entity)
+        {
+            const rocket_trip_quote q = quote_rocket_trip(w, reg, n, from, to);
+            const auto home = w.markets.find(q.from_market);
+            std::printf("; home pad: rockets %.2f, boost %.0f, shelf water %.0f rations %.0f; trip now: block %d, %.1f of %.1f dv",
+                        w.buildings.at(from).rockets, q.boost_held,
+                        home != w.markets.end() ? home->second.inventory[WA] : -1.0f,
+                        home != w.markets.end() ? home->second.inventory[FR] : -1.0f,
+                        static_cast<int>(q.block), q.dv_out + q.dv_back, q.range);
+        }
+        std::printf("\n");
+    }
+    std::fflush(stdout);
+}
+
 struct seed_result
 {
     std::uint32_t seed = 0;
@@ -298,6 +341,8 @@ seed_result run_seed(std::uint32_t seed, int last_year, bool quiet, bool stage_s
                 ++res.by_2000;
         }
         const bool year_end = (step + 1) % k_econ_ticks_per_year == 0;
+        if (!quiet && year_end)
+            print_base_trace(w, reg, year_of(step));
         if (!quiet && year_end && (year_of(step) % 5 == 0 || step == last_tick))
         {
             print_rocket_census(w, reg, seed, year_of(step), step);

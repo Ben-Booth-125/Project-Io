@@ -288,6 +288,10 @@ struct nation_ai_params
     /// it has before a rival changes it, as a share of the standing one. The band that stops
     /// a setting flapping on a month's prices. [0, 1]
     float far_space_pad_switch_margin = 0.08f;
+    /// BL-1929: a rival orders life support to its base once either good would last less than
+    /// `low` months beyond the flight there, and enough of both to last `fill`. [0, 120]
+    int far_space_base_low_months  = 4;
+    int far_space_base_fill_months = 7;
     /// Armed hulls a rival keeps per nation it is hostile to, and its ceiling in
     /// all: a war is the reason to raise one, and the count is how many.
     int far_space_warships_per_hostile = 2;
@@ -686,8 +690,11 @@ int run_nation_far_space_ai(world& w, const recipe_registry& reg,
 //                 (one way being in it) or the best return load earns less than the boost
 //                 it flies home on; otherwise, and always at home, "Round trip only". The
 //                 margin above favours the standing setting in both price tests.
+//                 BL-1929: where only a one-way trip is in range and the pad serves a base
+//                 that needs life support, "One way trip" whatever rockets fetch there: no
+//                 supply could reach that base otherwise.
 //
-// No standing order: those are the player's tool. NEVER a seated nation, spectated or not;
+// NEVER a seated nation, spectated or not;
 // nothing in the settle. Ascending nation id, then pad id; no memory but the setting itself.
 // ---------------------------------------------------------------------------
 
@@ -709,6 +716,45 @@ std::vector<pad_setting_pick> choose_pad_settings(const world& w, const recipe_r
 
 /// The monthly pass, right after the far-space pick. Returns how many settings changed.
 int run_nation_pad_ai(world& w, const recipe_registry& reg, std::vector<pad_setting_pick>* out = nullptr);
+
+// ---------------------------------------------------------------------------
+// BL-1929 — FOOD AND WATER FOR A RIVAL'S OWN BASES (AI_OPPONENT.md § 11, "A rival may order
+// food and water to its own bases", Ben 2026-12-15). Each month, for every running pad of a
+// rival's off its home body whose market feeds a base of its own:
+//
+//   SHORT   the shelf there and the cargo flying to it, of water or of food rations, last
+//           less than `far_space_base_low_months` plus the flight's own months at what that
+//           shelf loses a month: every base's life support off it, every other buyer's bids, and rot.
+//   ORDER   then both, from its lowest running home pad, each up to `far_space_base_fill_months`
+//           plus the flight. Both are cut by one share to the fewest whole payloads that
+//           carry a month's need, so the first rocket cannot fly all water and no food.
+//   CLEAR   any water or food order of its own that is not wanted now.
+//
+// Water and food rations only, its own bases only, through `apply_space_command`. The orders
+// fly by the player's rule, so they wait for a rocket, boost and goods as any order does.
+// NEVER a nation that holds a seat, even one whose human has dropped: that human's orders
+// stand as they were left. Nothing in the settle. Ascending nation id, then pad, then good;
+// no memory but the orders themselves.
+// ---------------------------------------------------------------------------
+
+/// One order set or cleared. Reported, never stored.
+struct base_supply_pick
+{
+    entity_id     nation   = null_entity;
+    entity_id     from     = null_entity;
+    entity_id     to       = null_entity;
+    resource_type resource = resource_type::water;
+    float         qty      = 0.0f; ///< Units a month; 0 clears the order.
+    uint32_t      order    = 0;    ///< The order it changes or clears; 0 = a new one.
+    space_command_result result = space_command_result::rejected_invalid; ///< When issued.
+};
+
+/// The changes @p nation's life-support orders want now. PURE.
+std::vector<base_supply_pick> choose_base_supply_orders(const world& w, const recipe_registry& reg,
+                                                        entity_id nation, const nation_ai_params& p);
+
+/// The monthly pass, right after the pad settings. Returns how many orders changed.
+int run_nation_base_supply_ai(world& w, const recipe_registry& reg, std::vector<base_supply_pick>* out = nullptr);
 
 // ---------------------------------------------------------------------------
 // BL-1335 — THE NATION'S TAX TIER (NATIONS.md § Taxes and Discontent; the

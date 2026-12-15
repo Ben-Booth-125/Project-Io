@@ -3,6 +3,7 @@
 #include "economy_system.hpp" // economy_report, pad_intake_basket
 #include "embargo.hpp"
 #include "nation_tech.hpp"
+#include "offworld_base.hpp" // BL-1929: what the bases on a shelf live on
 #include "orbital_graph.hpp"
 #include "recipe_registry.hpp"
 #include "space_assets.hpp"  // space_pad_boost, space_spend_boost
@@ -115,13 +116,19 @@ rocket_load build_load(const world& w, const recipe_registry& reg, const load_re
     }
     out.order_weight = out.weight;
 
+    // What the nation's own bases there live on stays: the mix loads only what is over it.
+    std::array<float, resource_count> kept{};
+    if (!w.offworld_bases.empty())
+        kept = offworld_life_support_at(w, q.nation, q.from_market);
+    for (float& k : kept)
+        k *= std::max(0.0f, reg.rockets().base_keep_months);
     struct offer { float score; std::size_t r; };
     std::vector<offer> offers;
     for (std::size_t r = 0; r < resource_count; ++r)
     {
         const float unit = rocket_cargo_weight(r, 1.0f);
         const float pa   = posted_price(src, r);
-        if (!(unit > 0.0f) || !(pa > 0.0f) || !(src.inventory[r] - aboard[r] > k_dust))
+        if (!(unit > 0.0f) || !(pa > 0.0f) || !(src.inventory[r] - aboard[r] - kept[r] > k_dust))
             continue;
         const float m = dispatch_market_price(dst, r) - pa;
         if (m > 0.0f && m > q.margin * pa && std::isfinite(m))
@@ -135,7 +142,7 @@ rocket_load build_load(const world& w, const recipe_registry& reg, const load_re
         if (!(q.total_cap - out.weight > 0.0f))
             break;
         const float room = trade_room(w, reg, q.to_market, o.r, posted_price(src, o.r)) - aboard[o.r];
-        take(o.r, room, q.total_cap);
+        take(o.r, std::min(room, src.inventory[o.r] - aboard[o.r] - kept[o.r]), q.total_cap);
     }
     return out;
 }
