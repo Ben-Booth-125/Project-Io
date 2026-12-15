@@ -333,7 +333,7 @@ corp_command_result air_mission_check(const world& w, const recipe_registry& reg
 corp_command_result air_design_check(const world& w, entity_id nation, uint32_t cls,
                                      uint16_t slot, uint16_t item)
 {
-    if (w.nations.find(nation) == w.nations.end() || nation != player_nation(w))
+    if (w.nations.find(nation) == w.nations.end() || !is_seated(w, nation)) // BL-1899: any seat
         return corp_command_result::rejected_not_owner;
     if (cls >= static_cast<uint32_t>(air_class_count) || slot >= k_air_kit_slot_count)
         return corp_command_result::rejected_invalid;

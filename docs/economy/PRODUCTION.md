@@ -940,6 +940,11 @@ it like any other input good."*
 - **Where it shows.** The building card lists Power among the recipe's input rows, with the month's
   need. The market counts the draw as **input demand**, beside the processors' other inputs, not as
   upkeep.
+- **What it costs (Ben, 2026-12-14).** Every profit reckoning charges the power as an input cost, at
+  the building's own market's posted power price: last month's reading (the power it drew), which
+  the card and the rivals' loss-streak idle read; and the forecast and prospective estimate (its
+  need at the run priced), which the Build door, the card and the rival scorer read. The card's money column carries a Power input
+  row. A profit that left power out would show a building earning what its owner is not paid.
 - **How it fills.** As before: the bid is placed on the building's own market, and the grid fills it
   from every shelf on the province grid, pro rata when the grid is short (`LOGISTICS.md` § 3a). A
   building in a province with no grid has no power to buy.

@@ -42,7 +42,7 @@ space programmes in the industrial arc: satellites, rovers, crewed lunar mission
 stations, with their launch and ground infrastructure (`../economy/SPACE_ASSETS.md`).
 
 **Space comes into the product (Ben, 2026-11-10).** The space game is no longer parked for DLC:
-near space is v0.4.0 and far space v0.6.0 (§ The industrial arc's milestones). The paragraph below
+near space is v0.4.0 and far space v0.7.0 (§ The industrial arc's milestones). The paragraph below
 keeps the parked bundle's record; only the playable space game leaves it.
 
 **Space — parked for DLC.** The AI opponent, the national private militia, politics + the Era →
@@ -80,11 +80,17 @@ player can feel, not a list of items.
   economy's open faults are fixed and its open calibrations ruled: labour is held per province
   and the player can see where it comes from and goes, research paces inside its band, rivals
   start the industries a deep chain needs, and Logistic Point seeding and coverage agree.
-- **v0.6.0 — far space** (Ben, 2026-11-10; renumbered from v0.5.0 on 2026-12-06). The whole
+- **v0.6.0 — multiplayer** (Ben, 2026-12-11, inserted before far space: *"Own version first"*).
+  Humans play one world together: host-ordered lockstep with the netcode in the engine, private
+  lobbies joined by address or code, a seat per human drawn at random, and the rival layer holding a
+  dropped human's nation (`../multiplayer/MULTIPLAYER_PRINCIPLES.md`). Public lobbies may follow
+  inside it or after it.
+- **v0.7.0 — far space** (Ben, 2026-11-10; renumbered from v0.5.0 on 2026-12-06 and from v0.6.0
+  on 2026-12-11). The whole
   solar system with the next Eras' technology: bases on other bodies run like the home world, and
   wars span every body a nation holds.
-- **v0.7.0 — another pass on generation** (Ben, 2026-11-12, replacing the polish of
-  2026-11-10; renumbered from v0.6.0 on 2026-12-06). Generation takes too long, and the world it
+- **v0.8.0 — another pass on generation** (Ben, 2026-11-12, replacing the polish of
+  2026-11-10; renumbered from v0.6.0 on 2026-12-06 and from v0.7.0 on 2026-12-11). Generation takes too long, and the world it
   hands over opens poorly balanced: the pass makes generation fast and the opening balanced
   (`../generation/GENERATION_STRATEGY.md`).
 

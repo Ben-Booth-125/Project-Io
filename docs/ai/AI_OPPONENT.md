@@ -1340,7 +1340,9 @@ Four properties are what make it the right seam for Io:
 1. **The model side stays entirely out of process.** `ProjectIo.exe` ships **no HTTP client, no
    API key, no cloud dependency**. The MCP server is a local process; with no client attached
    the game is byte-identical. This is the exact thing NR-039's walk-back rejected — a live API
-   call inside the econ tick — avoided by construction rather than by discipline.
+   call inside the econ tick — avoided by construction rather than by discipline. The one
+   network the engine does carry is multiplayer play between Io instances (Ben, 2026-12-11;
+   `../tech/TECH_FOUNDATIONS.md` § Agent interface); it never reaches a model.
 2. **Model-agnostic by design.** The same server serves a cloud frontier model and a
    locally-hosted small model, with no change on the Io side. That swap *is* the direction in
    § 10d, so the interface must not care which model is attached.
@@ -1601,8 +1603,9 @@ nation on the same staggered cadence.
 
 **The way in is chosen before play, and only before play** (BL-695, live spectate route; Ben,
 2026-10-15). `ProjectIo --spectate` opens the session with nobody seated; it composes with the
-`--autostart` family, with `--load` and with `--host-agent`. The seat screen offers the same choice
-as **Spectate** in place of a nation (`../ui/STARTUP.md` § The seat). There is deliberately **no
+`--autostart` family, with `--load` and with `--host-agent`. The retired seat screen offered the same
+choice as **Spectate** in place of a nation; with seats drawn at random (Ben, 2026-12-11), the flag
+is the way in (`../ui/STARTUP.md` § The seat). There is deliberately **no
 in-game control** that
 enters or leaves the mode. The reason follows directly from the paragraph above: because the
 prohibition's *precondition* is what spectate removes, having-no-owner is a property of the
@@ -2726,3 +2729,21 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   its research cap and paid from its treasury. **Not admitted:** stepping or levelling the player's
   nation's buildings, spectated or seated; another nation's buildings; a sequence of levels planned
   ahead. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.
+  **A dropped human's nation is run by the rival layer — granted (Ben, 2026-12-11;
+  `../multiplayer/MULTIPLAYER_PRINCIPLES.md` § A dropped seat).** A new subject: a nation a human
+  holds, where every grant before it acted only on nations no human held. Raised with the
+  multiplayer proposals and granted: *"Scored AI takes over (new AI grant)."* While a human's
+  connection to a multiplayer session is lost, that human's nation runs under the same
+  scored-utility layer and budget scorer as a rival major, through the same verbs, under every
+  rival grant above and no other. The takeover begins and ends on a tick the host stamps into the
+  command stream, so every client flips on the same tick. When the human rejoins, the human holds
+  the nation again from the next stamped tick, and nothing the layer queued is carried as a plan.
+  The research the layer queued is dropped on rejoin; the queue the human left at the drop stays,
+  in order (Ben, 2026-12-14: "Clear research too").
+  **Widened (Ben, 2026-12-14, NR-1410):** a human who leaves for good, and a human dropped by the
+  host after repeated desyncs, hand their nation to the layer on the same terms as a lost
+  connection: a stamped tick, the same scorers, the same verbs. A leaver who comes back rejoins as
+  a dropped human does.
+  **Not admitted:** acting on a nation whose human is connected; a single-player session, where
+  there is no drop; a sequence of actions planned ahead. Pure, seeded, deterministic, replayable, legal verbs only,
+  never a planner.

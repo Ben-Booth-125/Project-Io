@@ -3,6 +3,7 @@
 #include "components.hpp"
 #include "market_clearing.hpp" // market_for_tile — the score's own catchment partition
 #include "corporation_generation.hpp" // BL-1154: the seat opens unarmed
+#include "survey_system.hpp" // BL-1882: a new seat's fog mirror
 
 #include <algorithm>
 #include <random>
@@ -278,6 +279,9 @@ bool repoint_player(world& w, entity_id nation)
     // BL-1407: the seat is a NATION (the player IS its nation).
     if (nation == null_entity || w.nations.find(nation) == w.nations.end())
         return false;
+    // BL-1899: another human's seat is never taken over by a re-point.
+    if (std::find(w.extra_seats.begin(), w.extra_seats.end(), nation) != w.extra_seats.end())
+        return false;
     const entity_id previous = w.player_entity;
     w.player_entity          = nation;
     // BL-1206 (Ben, 2026-10-07): the seat opens with a clean slate of
@@ -291,6 +295,110 @@ bool repoint_player(world& w, entity_id nation)
     // draw-free: the seeding is a nearest-valid-tile search.
     move_seat_force(w, previous, nation);   // the rule the pick path shares
     return true;
+}
+
+bool add_seat(world& w, entity_id nation)
+{
+    // BL-1899: validated whole before anything moves (world.hpp's seat set).
+    // BL-1880: raw membership - a seat held by the rival layer is still a seat.
+    if (nation == null_entity || !is_major_nation(w, nation) || holds_seat(w, nation)
+        || (w.player_entity != null_entity ? 1u : 0u) + w.extra_seats.size() >= k_max_seats)
+        return false;
+    if (w.player_entity == null_entity)
+        w.player_entity = nation;
+    else
+    {
+        w.extra_seats.push_back(nation);
+        // BL-1882: the new seat's own fog mirror opens on what its nation knows.
+        seed_seat_survey_view(w, nation);
+    }
+    seat_clean_slate(w, nation);
+    move_seat_force(w, null_entity, nation);
+    seat_release_dial_idled(w, nation);
+    return true;
+}
+
+bool hand_seat_to_rival(world& w, entity_id nation)
+{
+    // BL-1880 (AI_OPPONENT.md § 11, "A dropped human's nation is run by the rival
+    // layer"). Only an EXTRA seat: the first seat is the host's or single
+    // player's, and the grant admits neither. Validated whole before anything
+    // moves; a refusal mutates nothing, identically on every instance.
+    if (nation == null_entity
+        || std::find(w.extra_seats.begin(), w.extra_seats.end(), nation) == w.extra_seats.end()
+        || is_rival_held(w, nation))
+        return false;
+    // Nothing else moves at the handover: from this step `is_seated` answers false
+    // for the nation, and the scorer, the budget scorer and the reflexes take it
+    // up on their own cadence, exactly as they take up any rival major.
+    w.rival_held_seats.insert(
+        std::upper_bound(w.rival_held_seats.begin(), w.rival_held_seats.end(), nation), nation);
+    // NR-1412: keep the human's research queue as it stands, so the rejoin can
+    // tell the layer's entries from theirs.
+    world::held_research kept;
+    if (const auto t = w.nation_tech.find(nation); t != w.nation_tech.end())
+    {
+        kept.queue = t->second.queue;
+        kept.es_queue = t->second.es_queue;
+    }
+    w.rival_held_research[nation] = std::move(kept);
+    return true;
+}
+
+bool return_seat_to_human(world& w, entity_id nation)
+{
+    // BL-1880: the human holds the nation again from this step.
+    const auto it = std::lower_bound(w.rival_held_seats.begin(), w.rival_held_seats.end(), nation);
+    if (nation == null_entity || it == w.rival_held_seats.end() || *it != nation)
+        return false;
+    w.rival_held_seats.erase(it);
+    // NR-1412 (Ben, 2026-12-14: "Clear research too"): the research the layer
+    // queued is dropped. Every entry not in the queue the human left at the
+    // handover is the layer's; the human's own keep their current order. The
+    // pool stays (RESEARCH.md: the pool is the head's progress), as on any
+    // unqueue. A node the layer already researched stays researched.
+    if (const auto kept = w.rival_held_research.find(nation); kept != w.rival_held_research.end())
+    {
+        if (const auto t = w.nation_tech.find(nation); t != w.nation_tech.end())
+        {
+            const auto keep_only = [](std::vector<std::uint16_t>& q, const std::vector<std::uint16_t>& own)
+            {
+                q.erase(std::remove_if(q.begin(), q.end(),
+                                       [&own](std::uint16_t n)
+                                       { return std::find(own.begin(), own.end(), n) == own.end(); }),
+                        q.end());
+            };
+            keep_only(t->second.queue, kept->second.queue);
+            keep_only(t->second.es_queue, kept->second.es_queue);
+        }
+        w.rival_held_research.erase(kept);
+    }
+    // NOTHING THE LAYER QUEUED CARRIES AS A PLAN (the grant's terms). The layer
+    // is never a planner, so it keeps no queue of intended acts; what it does
+    // keep is its per-building memory, which a human's buildings never carry:
+    // the anti-thrash cooldown (BL-202) and the loss streak the reflexes read
+    // (BL-079). Both are cleared, so a later drop starts the layer cold. What the
+    // layer already DID - a build begun, a rate set, a node researched - is
+    // done, and stays, as any act on the stream does.
+    if (const std::vector<entity_id>* assets = assets_of(w, nation))
+        for (const entity_id bid : *assets) // per-building write: order-free
+            if (const auto b = w.buildings.find(bid); b != w.buildings.end())
+            {
+                b->second.ai_cooldown = 0;
+                b->second.loss_streak = 0;
+            }
+    // The seat opens as every seat opens (NR-986): the plants the layer's dial
+    // idled return to auto, the seat's own dial.
+    seat_release_dial_idled(w, nation);
+    return true;
+}
+
+void release_extra_seats(world& w)
+{
+    w.extra_seats.clear();
+    w.rival_held_seats.clear();
+    w.rival_held_research.clear(); // NR-1412
+    w.seat_views.clear();
 }
 
 spawn_seat_result seat_player_corporation(world& w, std::uint32_t seed,

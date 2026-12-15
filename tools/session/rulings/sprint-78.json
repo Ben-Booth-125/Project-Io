@@ -1,0 +1,51 @@
+[
+ {
+  "ruling": "Multiplayer is in scope (Ben, 2026-12-11)",
+  "doc": "docs/tech/TECH_FOUNDATIONS.md",
+  "anchor": "Multiplayer is in scope \\(Ben, 2026-12-11\\)",
+  "stale": ["Anything that would put a network client in the engine is out of scope", "[Mm]ultiplayer (is|stays) out of scope"],
+  "owner": "v0.6.0 (BL-1899 MP_N_SEATS .. BL-1881 MP_PUBLIC_LOBBIES)"
+ },
+ {
+  "ruling": "The netcode lives in the engine (Ben, 2026-12-11)",
+  "doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+  "anchor": "The netcode lives in the engine \\(Ben, 2026-12-11\\)",
+  "stale": ["non-binding"],
+  "owner": "sprint 79 (BL-1902, MP_NETCODE_CORE)"
+ },
+ {
+  "ruling": "Every player controls time (Ben, 2026-12-11, NR-1376)",
+  "doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+  "anchor": "every player controls it \\(Ben, 2026-12-11, NR-1376\\)",
+  "stale": [],
+  "owner": "sprint 79 (BL-1902, MP_NETCODE_CORE)"
+ },
+ {
+  "ruling": "Private lobbies come first (Ben, 2026-12-11)",
+  "doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+  "anchor": "Private lobbies come first \\(Ben, 2026-12-11\\)",
+  "stale": [],
+  "owner": "BL-1879 (MP_PRIVATE_LOBBY), BL-1881 (MP_PUBLIC_LOBBIES)"
+ },
+ {
+  "ruling": "Seats are drawn at random; the pick screen is retired (Ben, 2026-12-11)",
+  "doc": "docs/ui/STARTUP.md",
+  "anchor": "The nation selection screen is retired \\(Ben, 2026-12-11\\)",
+  "stale": ["The player picks the seat over the majors", "Choosing a major on the selection screen", "the player picks one \\(the `take_seat`"],
+  "owner": "sprint 78 (BL-1901, RANDOM_SEAT_DRAW)"
+ },
+ {
+  "ruling": "The drawn nation is previewed while generation's final steps load (Ben, 2026-12-11, NR-1375)",
+  "doc": "docs/ui/STARTUP.md",
+  "anchor": "previewed while generation's final steps load \\(Ben, 2026-12-11, NR-1375\\)",
+  "stale": [],
+  "owner": "sprint 78 (BL-1901, RANDOM_SEAT_DRAW)"
+ },
+ {
+  "ruling": "A disconnected human's nation is held by the rival layer (Ben, 2026-12-11)",
+  "doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+  "anchor": "the rival layer holds that human's nation \\(Ben, 2026-12-11\\)",
+  "stale": [],
+  "owner": "BL-1880 (MP_DROPPED_SEAT_AI)"
+ }
+]

@@ -144,6 +144,13 @@ std::vector<int> method_grid_candidates(const world& w, const recipe_registry& r
 recipe_switch_result method_grid_press(world& w, const recipe_registry& reg, entity_id id,
                                        std::uint16_t recipe);
 
+/// BL-1879 (review 2): a Switch press from the grid or the card's method combo is
+/// QUEUED here, not applied in the draw; app::render takes it (`take_method_switch`)
+/// and sends it through the session in a networked game (`corp_verb::set_recipe`),
+/// or runs `method_grid_press` in single player. One press per frame; a later one wins.
+void queue_method_switch(entity_id id, std::uint16_t recipe);
+bool take_method_switch(entity_id& id, std::uint16_t& recipe);
+
 /// The status line the grid draws under building @p id's rows after a refused
 /// press, or "" when there is none.
 const char* method_grid_status(entity_id id);

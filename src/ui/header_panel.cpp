@@ -1,4 +1,5 @@
 #include "header_panel.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px, px_const
 
 #include "corporation_dashboard.hpp" // BL-1415: nation_operating_net
@@ -87,7 +88,7 @@ recruit_readout sea_recruit_readout(const world& w, const recipe_registry& reg, 
 /// an unfolded world (a fixture) still reads the seat corporation's balance.
 float player_treasury(const world& w)
 {
-    const float* p = purse_of(w, player_actor(w));
+    const float* p = purse_of(w, viewing_seat(w));
     return p != nullptr ? *p : 0.0f;
 }
 
@@ -100,7 +101,7 @@ float player_treasury(const world& w)
 /// so the caller falls back to the treasury series.
 bool ledger_net(const world& w, float& net)
 {
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
     if (nation == null_entity) // BL-1407: every world is the nations'
         return false;
     return nation_operating_net(w, nation, net);
@@ -113,7 +114,7 @@ bool ledger_net(const world& w, float& net)
 /// construction takes 200 a quarter is burning (BL-1415 review). False with no row.
 bool ledger_burn(const world& w, float& movement)
 {
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
     if (nation == null_entity)
         return false;
     const auto it = w.state_ledger.find(nation);
@@ -284,11 +285,11 @@ float player_cargo_value(const world& w)
     // price — the price it will land into. BL-1406: the convoy's owner is the
     // player's ACTOR (its nation once folded); the seat corporation's id is kept
     // for a convoy dispatched before the fold.
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     float value = 0.0f;
     for (const convoy_component& c : w.convoys)
     {
-        if ((c.corp != actor && c.corp != w.player_entity) || c.cargo_qty <= 0.0f)
+        if ((c.corp != actor && c.corp != viewing_seat(w)) || c.cargo_qty <= 0.0f)
             continue;
         const auto mit = w.markets.find(c.dest_market);
         if (mit == w.markets.end())
@@ -372,7 +373,7 @@ void draw_header_panel(const world& w,
     // BL-577: this tick's contract income, named in the tooltip because a one-off
     // payment breaks the "assumes the burn holds steady" premise.
     float subsidies = 0.0f;
-    if (const auto bit = report.budgets.find(player_actor(w)); bit != report.budgets.end())
+    if (const auto bit = report.budgets.find(viewing_seat(w)); bit != report.budgets.end())
         subsidies = bit->second.subsidies;
 
     std::string runway_text;
@@ -420,7 +421,7 @@ void draw_header_panel(const world& w,
     // glyph-and-bar floor is RESERVED before the runway is fitted, because the bars
     // never drop (HEADER.md § Fit and degradation). The runway degrades into what is
     // left; it never draws under the readouts.
-    const entity_id         nation = player_nation(w);
+    const entity_id         nation = viewing_nation(w);
     const recruit_params&   rp     = reg.military().recruits;
     const recruit_readout   pools[3] = {
         read_recruit_pool(w, reg, nation, recruit_theatre::land, rp.land_per_base),

@@ -1,4 +1,5 @@
 #include "tech_tree_panel.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "foldout_column.hpp"
 #include "fonts.hpp"
@@ -1127,7 +1128,7 @@ void press_node(const world& w, ui_state& s, entity_id nation, int i)
     if (!off.empty())
     {
         corp_command cmd;
-        cmd.corp  = w.player_entity;
+        cmd.corp  = viewing_seat(w);
         cmd.verb  = corp_verb::unqueue_research;
         cmd.order = static_cast<std::uint32_t>(i);
         s.pending_research_commands.push_back(cmd);
@@ -1147,7 +1148,7 @@ void press_node(const world& w, ui_state& s, entity_id nation, int i)
         return;
     }
     corp_command cmd;
-    cmd.corp  = w.player_entity;
+    cmd.corp  = viewing_seat(w);
     cmd.verb  = corp_verb::queue_research;
     cmd.order = static_cast<std::uint32_t>(i);
     s.pending_research_commands.push_back(cmd);
@@ -1188,7 +1189,7 @@ void target_node(const world& w, ui_state& s, entity_id nation, int i)
         }
     }
     corp_command cmd;
-    cmd.corp = w.player_entity;
+    cmd.corp = viewing_seat(w);
     if (!old.empty())
     {
         cmd.verb = corp_verb::clear_research;
@@ -1332,7 +1333,7 @@ void legend(ImDrawList* dl, ImVec2 origin, float k)
 entity_id research_player_nation(const world& w)
 {
     // BL-1407: the player IS its nation.
-    return player_nation(w);
+    return viewing_nation(w);
 }
 
 // ---------------------------------------------------------------------------
@@ -1463,7 +1464,7 @@ void draw_tech_tree_menu(const world& w, const research_params& p, ui_state& s)
             if (ImGui::Button("Remove last"))
             {
                 corp_command cmd;
-                cmd.corp  = w.player_entity;
+                cmd.corp  = viewing_seat(w);
                 cmd.verb  = corp_verb::unqueue_research;
                 cmd.order = unqueue_last;
                 s.pending_research_commands.push_back(cmd);
@@ -1477,7 +1478,7 @@ void draw_tech_tree_menu(const world& w, const research_params& p, ui_state& s)
             if (ImGui::Button("Clear"))
             {
                 corp_command cmd;
-                cmd.corp = w.player_entity;
+                cmd.corp = viewing_seat(w);
                 cmd.verb = corp_verb::clear_research;
                 s.pending_research_commands.push_back(cmd);
                 s.research_message = "Queue cleared. The pool stays.";
@@ -2066,7 +2067,7 @@ void es_press_node(const world& w, const research_params& p, ui_state& s, const 
     if (!off.empty())
     {
         corp_command cmd;
-        cmd.corp  = w.player_entity;
+        cmd.corp  = viewing_seat(w);
         cmd.verb  = corp_verb::unqueue_space_research;
         cmd.order = static_cast<std::uint32_t>(i);
         s.pending_research_commands.push_back(cmd);
@@ -2085,7 +2086,7 @@ void es_press_node(const world& w, const research_params& p, ui_state& s, const 
         return;
     }
     corp_command cmd;
-    cmd.corp  = w.player_entity;
+    cmd.corp  = viewing_seat(w);
     cmd.verb  = corp_verb::queue_space_research;
     cmd.order = static_cast<std::uint32_t>(i);
     s.pending_research_commands.push_back(cmd);

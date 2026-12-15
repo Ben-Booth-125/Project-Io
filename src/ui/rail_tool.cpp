@@ -1,4 +1,5 @@
 #include "rail_tool.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px
 
 #include "construction_panel.hpp" // the SHARED grid: columns, row metric, per-column cards
@@ -54,7 +55,7 @@ bool touches_track(const world& w, entity_id tile, entity_id owner, bool self)
 entity_id rail_player_nation(const world& w)
 {
     // BL-1407: the player IS its nation.
-    return player_nation(w);
+    return viewing_nation(w);
 }
 
 bool rail_tiles_adjacent(const world& w, entity_id a, entity_id b)

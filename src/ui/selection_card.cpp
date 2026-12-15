@@ -1,4 +1,5 @@
 #include "selection_card.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px, px_const
 
 #include "selection.hpp"        // selection_kind_of — the open/kind gate
@@ -35,8 +36,8 @@ void draw_selection_band(world& w, const recipe_registry& reg,
         // BL-1406 (SELECTION.md § Resting state): the band rests on the player's
         // NATION, through the same builder a nation selection uses; the seat
         // corporation only where no nation resolves (a bare fixture).
-        const entity_id pn = player_nation(w);
-        sel = (pn != null_entity) ? pn : w.player_entity;
+        const entity_id pn = viewing_nation(w);
+        sel = (pn != null_entity) ? pn : viewing_seat(w);
     }
 
     // A DEPOSIT or PLATE selection reaches here with `selected_entity` null and is

@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*317 entries — 91 gameplay · 46 canvas · 15 lens · 118 ledger · 47 chrome.*
+*322 entries — 91 gameplay · 46 canvas · 15 lens · 118 ledger · 52 chrome.*
 
 ---
 
@@ -677,23 +677,26 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Never. There is no way to buy a holding; take ground by conquest.
 
-### `gameplay.take_seat` — The nation selection screen at Begin (STARTUP.md § The seat; Ben, 2026-10-10): the list of the MAJOR nations only (a nation holding a champion; majors and seats are one-to-one, so the rows are the major target's count) beside a map of the home body, the seven-part nation card (territory lit on the map, population and GDP, treasury and budget weights, resource profile and deposits, neighbours with their reading and grudges, and history: pattern tags, a short timeline, and a link into the History ledger filtered to the nation), a nation's briefing, and its Confirm press. The ONE pre-play entry in this dictionary: the wizard's rounds have none (NR-804), but the pick is a game act (Ben, 2026-09-24) - it decides which nation the player IS - so an agent must be able to make it. It is a corp_verb (29) sent AS THE NATION (corp == as_nation == the nation), but the seat is taken ONCE, BEFORE PLAY: the in-play agent hosts (--serve's COMMAND and the live --host-agent seam) refuse it with rejected_state, and an agent makes the pick at launch with `--seat <nation-id>` (every new-campaign path, --autostart included). The screen is shaped for up to six humans and seats one (NR-1025). NOTE FOR A PLANNER: the list order is the majors' static landscape score (the ground the nation's own buildings stand on), and a major below the viability floor is MARKED but offered; a marked major is a harder opening, never an illegal one. BL-1406: the list shows NATIONS - name (marked 'below the floor' where the viability floor marked it) and treasury; the Champion and Industry columns and the card's champion section retired with the champion (STARTUP.md § The seat).
+### `gameplay.take_seat` — Pre-play, no screen: the seat is DRAWN AT RANDOM (STARTUP.md section The seat; Ben, 2026-12-11: 'Always random, pick screen retired'). The nation selection screen that offered every major is retired; the session rolls a draw seed at Begin (recorded in the save, save_game_version 31), the weighted, floor-shortlisted draw names a major as soon as the majors are fixed (before the settle), and the drawn nation is previewed while the settle and the texture bake run. The seat is then taken through THIS verb, so a drawn seat is the same recorded game act an agent issues. The ONE pre-play entry in this dictionary: the wizard's rounds have none (NR-804), but the seat decides which nation the player IS, so an agent must be able to take it. It is a corp_verb (29) sent AS THE NATION (corp == as_nation == the nation), and it is taken ONCE, BEFORE PLAY: the in-play agent hosts (--serve's COMMAND and the live --host-agent seam) refuse it with rejected_state, and an agent names the seat at launch with `--seat <nation-id>` (every new-campaign path, --autostart included) or reproduces a drawn one with `--draw-seed <N>`. NOTE FOR A PLANNER: the draw is weighted toward majors whose ground clears the viability floor; a major below the floor is a harder opening, never an illegal seat.
 
-**Press.** Hover a row to point the map at that nation (its territory lit, its capital, works and home market drawn) and read its card; press the row to open its briefing - the full card stays shown for the selected nation, with Confirm and Back heading the pane and the briefing prose below the card (Ben, 2026-10-15); press Confirm. Back (or pressing the same row again) closes the briefing with nothing changed. On the card, "Open its history in the History ledger" opens the History ledger's Ages view filtered to the nation; pressed again ("Close its history") it closes the ledger - it reads the record and moves nothing. At launch: `ProjectIo --seat <nation-id>` (the nation's entity id, as the `[seat] major <nation> champion <nation>` log lines print it - BL-1407: the champion column repeats the nation).
+**Press.** No press: the seat is drawn. At launch, `ProjectIo --seat <nation-id>` names it (the nation's entity id, as the `[seat] major <nation> champion <nation>` log lines print it - BL-1407: the champion column repeats the nation), or `ProjectIo --draw-seed <N>` pins the draw seed so the same world deals the same seat (the `[seat] the session's draw seed is rolled: <N>` line prints the seed a session rolled).
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `nation` | `entity_id` | The MAJOR nation to become - one of the rows the screen offers. The nation itself is seated (BL-1407: the player IS its nation). A minor nation, or any other entity, is refused. |
+| `nation` | `entity_id` | The MAJOR nation to become (`--seat`). The nation itself is seated (BL-1407: the player IS its nation). A minor nation, or any other entity, is refused. |
+| `draw_seed` | `uint32` | `--draw-seed`: the seed the weighted draw is keyed by. The same world and the same draw seed seat the same nation in the same state; the world seed alone does not fix the seat. |
 
 **Valid when:**
-- Before play: the validation run is over and no seat has been taken. In play the verb is refused whole (rejected_state) by every agent host, before the seam.
-- `--seat` range-checks the id against entity_id's domain before any narrowing and refuses the launch outright on a malformed, negative or out-of-range token - never truncated into some other entity.
-- `nation` is a MAJOR of this world (`nation_component::is_major`) the ranking offers (rejected_invalid otherwise - a minor nation, or an id naming no nation). A major below the viability floor IS offered and IS pickable.
-- A refused pick mutates nothing and seats nobody: a headless run with a refused `--seat` fails rather than falling back to the draw; the interactive path opens the screen instead.
+- Before play: the settle is over and no seat has been taken. In play the verb is refused whole (rejected_state) by every agent host, before the seam.
+- `--seat` range-checks the id against entity_id's domain before any narrowing and refuses the launch outright on a malformed, negative or out-of-range token - never truncated into some other entity. `--draw-seed` likewise refuses anything but a whole number in 0..4294967295.
+- `nation` is a MAJOR of this world (`nation_component::is_major`) the ranking offers (rejected_invalid otherwise - a minor nation, or an id naming no nation). A major below the viability floor IS a legal seat.
+- A refused `--seat` mutates nothing and seats nobody: a headless run fails rather than falling back to the draw; the interactive path falls back to the draw and says so in the log.
+- `--spectate` on the interactive path seats nobody (chrome.spectate_cli); the autostart paths with no `--draw-seed` keep their world-seed draw after the settle, unchanged.
+- BL-1899 (a seat per human; MULTIPLAYER_PRINCIPLES.md § Seats): the verb re-points the FIRST seat only. It is refused (rejected_state) when `nation` is held by another human, and refused whole once a second human is seated - a multiplayer seat arrives through the session stream's seat entry, which the host stamps when it admits a human, never through this verb.
 
-**Expected output.** `world::player_entity` re-points onto the NATION (BL-1407), its unfinished construction is cancelled and refunded to its treasury, its opening force goes (the nation it leaves is armed), the player-scoped balance series opens at the treasury, and play opens framed on its buildings — in the live app, after a "Painting the ground" loading step if the home body's ground master (pre-baking since the world finished) has not yet landed (STARTUP.md § Handoff; the wait never counts as game days, and the headless --autostart and --verify paths do not wait). Nothing else moves: the same world and the same pick give the same player and the same state hash (reproducible from (seed, pick); scripts/verify/seat_pick.lua S5, tools/verify/seat_pick_check.js). world::state_hash folds the seat (`world::player_entity`), so a different pick on the same world is a different state hash and the seat is asserted from the hash alone; the player id printed beside it is a diagnostic. Picking the major the weighted draw would have chosen gives exactly the state the draw gives. The log prints `[seat] picked <nation-id> (take_seat, nation <nation-id>)`; a path with no player to ask prints `[seat] drawn <id> - <why>`. A History ledger the card's link opened closes when play opens.
+**Expected output.** `world::player_entity` re-points onto the NATION (BL-1407), its unfinished construction is cancelled and refunded to its treasury, its opening force goes (the nation it leaves is armed), the player-scoped balance series opens at the treasury, and play opens framed on its buildings - in the live app after the "Loading textures" step if the home body's ground master has not yet landed, with the drawn nation's preview (name, territory lit on the map, origin sentence, neighbours, and treasury and GDP once the settle lands) on the loading bar and that step (STARTUP.md section The seat and section Handoff; the wait never counts as game days, and the headless --autostart and --verify paths do not wait). Nothing else moves: the same world and the same seat give the same player and the same state hash; the same world and the same draw seed give the same seat (scripts/verify/seat_pick.lua, scripts/verify/quick_start.lua). world::state_hash folds the seat, so a different seat on the same world is a different state hash. The save records the draw seed and how the seat was taken (save_game_version 31). The log prints `[seat] drawn <nation> (<name>) by draw seed <N> before the settle` when the draw is taken, then `[seat] drawn <nation-id> by draw seed <N> (take_seat, nation <nation-id>)` when it is seated; `--seat` prints `[seat] picked <nation-id> (take_seat, nation <nation-id>)`; an autostart path with no `--draw-seed` prints `[seat] drawn <id> - no player to ask (autostart)`.
 
-**Reason to select.** Choose the opening position rather than be dealt one: the card shows the nation's ground, people, output and treasury, how its budget is weighted, what its works make and what its home market pays, what lies under its ground, which neighbours resent it, and the history that made it - so a planner can prefer a rich treasury, deep deposits, quiet borders, or industry with depth, or knowingly take a marked major as a harder game.
+**Reason to select.** An agent takes the seat at launch to play a chosen nation (`--seat`), or to replay the seat a human session was dealt (`--draw-seed`). A human is dealt a seat; there is nothing to select.
 
 ### `gameplay.queue_research` — The research panel's ring: SHIFT + left click on a node (Ben, 2026-10-10; there is no Plan mode - a plain click or a hover only inspects). A corp_verb (33, `queue_research`), so an agent issues it through the same seam.
 
@@ -4476,9 +4479,9 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - App is on the main menu screen.
 
-**Expected output.** Opens the New World wizard on its setup round alone (STARTUP.md section Rounds, Ben 2026-10-13): the system size (Compact / Standard / Expansive, Standard selected; Ben, 2026-12-03), the nation targets and the abundance, which the main menu no longer carries, beside a drawing of the system the preset builds. The seed is drawn hidden (no entry, Roll or Copy; Ben, 2026-10-15); the round's Reroll draws another one. The setup round's Begin then builds the world straight through with no other wizard round drawn: the loading bar (app_screen::building) while the cold build runs (make_hard_coded_world, then finish_campaign_world, the same calls the wizard's Begin makes), then the nation selection screen (app_screen::choosing_seat), where the player picks a major nation. The same settings give the same world the wizard would have built. Back on that round returns to the menu.
+**Expected output.** Opens the New World wizard on its setup round alone (STARTUP.md section Rounds, Ben 2026-10-13): the system size (Compact / Standard / Expansive, Standard selected; Ben, 2026-12-03), the nation targets and the abundance, which the main menu no longer carries, beside a drawing of the system the preset builds. The seed is drawn hidden (no entry, Roll or Copy; Ben, 2026-10-15); the round's Reroll draws another one. The setup round's Begin then builds the world straight through with no other wizard round drawn: the loading bar (app_screen::building) while the cold build runs (make_hard_coded_world, then finish_campaign_world, the same calls the wizard's Begin makes), then play on the major nation the seat draw dealt (STARTUP.md section The seat; Ben, 2026-12-11: always random, the pick screen retired): the draw is taken as soon as the majors are fixed, and the loading bar shows the drawn nation's preview (its name, its territory lit on a map of the home body, its origin sentence, its neighbours; treasury and GDP once the settle lands) while the settle and the texture bake finish. No reroll, no pick, no Confirm. The same settings give the same world the wizard would have built. Back on that round returns to the menu.
 
-**Reason to select.** To start play on chosen settings without walking the wizard's rounds; the seat is still chosen.
+**Reason to select.** To start play on chosen settings without walking the wizard's rounds; the seat is drawn at random, as on every new game.
 
 ### `chrome.menu_load` — Main menu, primary button column, between New Game and Quit
 
@@ -4491,6 +4494,76 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Expected output.** Replaces the button with the list of saves by name, newest first, and a Back press; pressing a row opens that save. Opening one shows the loading screen (Loading the save) while the home world's ground bakes, then enters play. A save that cannot be read leaves the list up with the reason beneath it.
 
 **Reason to select.** To go back to a saved campaign from the entry screen, after Exit to Menu or a fresh launch.
+
+### `chrome.menu_host_game` — Main menu, primary button column, under New Game
+
+**Press.** Click Host Game.
+
+**Valid when:**
+- App is on the main menu screen.
+
+**Expected output.** Opens New Game's setup exactly as New Game does and builds the world; when play opens the game hosts it on port 47877 and the Lobby stands over the paused game, showing the join code, the players and their drawn nations. A port already in use says so in the Lobby log and play goes on unhosted.
+
+**Reason to select.** To start a private multiplayer game that friends join by code or address (MULTIPLAYER_PRINCIPLES.md § Lobbies).
+
+### `chrome.menu_join_game` — Main menu, primary button column, under Host Game
+
+**Press.** Click Join Game, type the host's join code or address into the box, then click Connect (or press Enter).
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `target` | `string` | The host's ten-letter join code, or an address as host or host:port (port 47877 when none is given). |
+
+**Valid when:**
+- App is on the main menu screen and not already in a networked game.
+
+**Expected output.** Connects to the host (up to 5 s), shows "Receiving the host's world" in the Lobby, then opens the host's world as a loaded save does and seats this player as a major drawn at random; the Lobby stands over the paused game until the host presses Start. A code or address that cannot be read, a host that does not answer, or a host on another build says so beneath the box. Cancel closes the box.
+
+**Reason to select.** To join a friend's private multiplayer game.
+
+### `chrome.lobby_start` — Lobby window over the paused game, host only
+
+**Press.** Click Start.
+
+**Valid when:**
+- This instance hosts a networked game and the session is paused.
+
+**Expected output.** Resumes the session's clock for every player on the same step and closes the Lobby on every instance as play begins. Players may still join afterwards.
+
+**Reason to select.** Every expected player is in the Lobby and the game should begin.
+
+### `chrome.lobby_close` — Lobby window
+
+**Press.** Click Close.
+
+**Valid when:**
+- The Lobby is open in a networked game.
+
+**Expected output.** Closes the Lobby on this instance only; the session goes on as it was (paused or running).
+
+**Reason to select.** To look at the world while waiting for players.
+
+### `chrome.lobby_leave` — Lobby window
+
+**Press.** Click Leave.
+
+**Valid when:**
+- The Lobby is open, joining or in a networked game.
+
+**Expected output.** A client leaves the session and returns to the main menu. The host stops hosting and plays on alone, unnetworked.
+
+**Reason to select.** To leave a multiplayer game.
+
+### `chrome.speed_networked` — Time controls and the pause keys, in a networked game
+
+**Press.** Press a speed or pause control, as in single player.
+
+**Valid when:**
+- The app is in a networked game.
+
+**Expected output.** Nothing changes on the press itself: it is sent to the session as a time command and every player's clock changes on the same step, about two steps later. Every player may set speed, pause and resume (NR-1376); the Esc menu does not pause a networked game.
+
+**Reason to select.** Same reasons as in single player; in a networked game the choice is everyone's.
 
 ### `chrome.menu_options` — Main menu, primary button column, between Load and Quit
 
@@ -4776,27 +4849,16 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** Resume a campaign directly, or open a fixed world for a capture run without paying generation on every launch — the reason the save format exists (BL-536).
 
-### `chrome.spectate_cli` — Command line. One of the two routes into spectator mode for a human, both at the start of a session; the other is the nation selection screen's Spectate press (chrome.seat_spectate). Before BL-695 the mode was reachable solely from `verify.spectate()` behind --verify, i.e. it was a headless-script capability and not something a person could do.
+### `chrome.spectate_cli` — Command line. The one route into spectator mode for a human, at the start of a session (the nation selection screen's Spectate press retired with the screen; Ben, 2026-12-11). Before BL-695 the mode was reachable solely from `verify.spectate()` behind --verify, i.e. it was a headless-script capability and not something a person could do.
 
 **Press.** Launch with `ProjectIo --spectate`. Composes with --autostart-play, --autostart-windowed, --autostart, --load and --host-agent.
 
 **Valid when:**
-- Set at the start of a session only (this flag, or the seat screen's Spectate press). There is no in-game control that enters or leaves spectate — see expected_output.
+- Set at the start of a session only. There is no in-game control that enters or leaves spectate — see expected_output.
 
 **Expected output.** Opens the session with NOBODY SEATED (AI_OPPONENT.md § 10i): corp_ai_params::spectating is true for every economy tick, so the scored-utility layer evaluates the corp at world::player_entity on the same staggered cadence as every rival, and that field degrades to a camera and ledger anchor carrying no ownership meaning. The watcher sees a full field of seven-plus corporations all playing flat out. Also unlocks the spectate-only God view checkbox in the system menu (chrome.sysmenu_god_view), which is rendered only while this flag is set. ENTRY AT START AND ONLY AT START: § 10i removes the standing prohibition's SUBJECT rather than excepting the rule, which is a property of the whole session — a mid-run flip would change, halfway through, which corps the scorer may legally act on, so no control clears it. Off by default: an unspectated session is unchanged, which tools/verify/spectator_determinism.cpp asserts as its load-bearing property.
 
 **Reason to select.** To WATCH the AI play rather than play against it — see what strategies the scored-utility layer actually produces, and whether coalitions brake a runaway leader (AI_OPPONENT.md § Where restraint comes from), which is a question no seated session can answer because a seated corp is excluded from the scorer.
-
-### `chrome.seat_spectate` — The nation selection screen at Begin (STARTUP.md § The seat): the Spectate button under the screen's header, always shown, beside the line that explains it. The screen's third answer to 'which nation are you?' - none.
-
-**Press.** Press Spectate. No row need be pressed first. The launch-time equivalent is `ProjectIo --spectate` (chrome.spectate_cli).
-
-**Valid when:**
-- The nation selection screen is open: the world is built and settled, and no seat has been taken. The press is pre-play, so the mode is still entered at the start of the session (AI_OPPONENT.md § 10i).
-
-**Expected output.** Play opens on the generated world with NOBODY SEATED: spectating is set for the whole session, exactly as --spectate sets it, and no take_seat is issued (gameplay.take_seat is not called). The scored-utility layer evaluates every corporation; world::player_entity, if the generator left one, is a camera and ledger anchor only. The spectate-only God view checkbox (chrome.sysmenu_god_view) is available. A History ledger the card's link opened closes. The log prints `[seat] Spectate: the world opens with nobody seated`.
-
-**Reason to select.** To watch the world just generated play itself, having read its nations on the card, without relaunching under --spectate.
 
 ### `chrome.spectate_headless_cli` — Command line, no window. Dispatched before any SDL window, renderer or ImGui context exists, like --serve and --export-blackboard.
 

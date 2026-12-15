@@ -32,6 +32,7 @@
 // ---------------------------------------------------------------------------
 
 #include "app.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "process_memory.hpp"
 
 #include "ui/body_surface_canvas.hpp" // planetary_zoom_stepped (the x2 ladder)
@@ -298,7 +299,7 @@ void app::bench_ground_frame()
             // valid unoccupied tile of the home body for an iron extraction
             // site, funds topped up.
             // BL-1407: the player IS its nation; its treasury is topped up.
-            if (float* p = purse_of(m_world, player_actor(m_world)); p != nullptr)
+            if (float* p = purse_of(m_world, viewing_seat(m_world)); p != nullptr)
                 *p = std::max(*p, 1.0e6f);
             std::unordered_set<entity_id> occupied;
             for (const auto& [bid, bc] : m_world.buildings)
@@ -314,7 +315,7 @@ void app::bench_ground_frame()
                                                          m_registry.construction().max_logistics_reach))
                     continue;
                 entity_id built = null_entity;
-                if (construct_nation(m_world, m_registry, player_actor(m_world), tid,
+                if (construct_nation(m_world, m_registry, viewing_seat(m_world), tid,
                                      building_type::extraction_site, resource_type::iron_ore, no_recipe, built)
                     == construction_result::placed)
                 {

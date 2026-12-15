@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "audio/ui_cues.hpp" // SOUND.md: refused presses
 
 #include "png_writer.hpp"
@@ -90,6 +91,7 @@
 #include <chrono> // poll_wizard_surface's zero-wait future probe
 #include <thread> // join_workers' wait (BL-1108)
 #include "world/logistics.hpp"
+#include "world/spawn_seat.hpp" // BL-1879: release_extra_seats
 #include "world/market_clearing.hpp"
 #include "world/orbital_system.hpp"
 #include "world/resource_names.hpp" // BL-652: name the good in the unpriced-basket warning
@@ -338,6 +340,10 @@ app::app()
 }
 
 namespace {
+
+/// BL-1879: the most sim ticks a networked frame steps (a turn at speed V is ~2;
+/// a late joiner catching up spreads its span over frames).
+constexpr int k_net_max_steps_per_frame = 96;
 /// BL-1495 (LAYOUT.md § UI scale; Ben, 2026-11-11): the UI fits the window. The font
 /// is 16 px at 1080 lines and moves with the window height, held to 12..24 px;
 /// chrome scales with it (ui::ui_scale() = px / 16). Whole px, so text stays crisp.
@@ -480,10 +486,11 @@ void app::join_workers(bool on_screen)
 int app::run(autostart_mode autostart)
 {
     const bool windowed_autostart = (autostart != autostart_mode::none);
-    // BL-1076: only a person at the plain interactive path is asked which
-    // corporation they are; the windowed autostart walks the wizard for
-    // nobody, so its tail draws (and says so).
-    m_player_picks_seat = !windowed_autostart;
+    // BL-1901 (STARTUP.md § The seat): the plain interactive path draws the
+    // seat with a fresh draw seed, early, and previews it while the world
+    // finishes; the windowed autostart walks the wizard for nobody and keeps
+    // the world-seed draw after the settle (unless `--draw-seed` pins one).
+    m_seat_draw_early = !windowed_autostart;
     // The play log (core/play_log.hpp): on for a seated session unless the
     // environment says IO_PLAY_LOG=0.
     {
@@ -541,7 +548,20 @@ int app::run(autostart_mode autostart)
     // in flight, generation on the worker — but with the REAL frame loop below
     // drawing the loading screen and making the mid-frame in_game transition. The
     // headless --autostart passes; this covers what it cannot: the ImGui frames.
-    if (windowed_autostart)
+    // --autostart-play goes through QUICK START, as the menu's New Game and Host
+    // Game do (Ben, 2026-12-14: "Yes, switch it"): the round-by-round wizard was
+    // withdrawn from the menu on 2026-11-18, so a live check that walked it was
+    // slower than, and different from, what a player opens. The setup round's
+    // seed roll is the same; begin_new_game takes its cold build.
+    if (windowed_autostart && autostart == autostart_mode::play)
+    {
+        m_pending_world_params = fresh_world_params();
+        open_quick_start();
+        std::printf("[autostart-play] Quick Start, as New Game and Host Game\n");
+        std::fflush(stdout);
+        quick_start();
+    }
+    else if (windowed_autostart)
     {
         m_pending_world_params = fresh_world_params();
         open_new_world_wizard();
@@ -566,6 +586,7 @@ int app::run(autostart_mode autostart)
     while (running && !m_quit_requested)
     {
         process_events(running);
+        net_frame(); // BL-1879: a networked game reads its session every frame, on every screen
 
         // Nothing simulates on the menu or the staged generation screen — just pump
         // events and draw. The sim clock is rebased when the generation screen hands
@@ -598,7 +619,7 @@ int app::run(autostart_mode autostart)
             if (!m_agent_seam.listening())
             {
                 std::string err;
-                if (m_agent_seam.listen(m_agent_port, m_world.player_entity,
+                if (m_agent_seam.listen(m_agent_port, viewing_seat(m_world),
                                         /*as_any=*/false, &err))
                 {
                     std::printf("[agent-seam] listening on 127.0.0.1:%u\n",
@@ -613,7 +634,7 @@ int app::run(autostart_mode autostart)
             }
             if (m_agent_seam.listening())
             {
-                m_agent_seam.set_actor(m_world.player_entity);
+                m_agent_seam.set_actor(viewing_seat(m_world));
                 const agent_seam::pump_events ev =
                     m_agent_seam.pump(m_world, m_registry,
                                       static_cast<int>(m_last_econ_tick));
@@ -638,12 +659,36 @@ int app::run(autostart_mode autostart)
             }
         }
 
-        m_sim_loop.tick();
+        // BL-1879: in a networked game the session paces the clock. Each turn's set
+        // carries the tick every clock may run to; the clock steps straight there
+        // and stands until the next turn (no-op in single player).
+        if (m_net)
+        {
+            // A speed key pressed this frame is caught before a released step can
+            // overwrite the local dial (the after-render catch is for panel presses).
+            net_catch_speed_presses();
+            net_boundary();
+            m_sim_loop.step_to_limit(k_net_max_steps_per_frame);
+        }
+        else
+            m_sim_loop.tick();
 
         // Advance orbital motion by the in-game days elapsed this frame. Freezes
         // automatically while paused, since elapsed_days() stops advancing.
         const double now_days = m_sim_loop.elapsed_days();
-        advance_orbits(m_world, now_days - m_last_orbit_days);
+        if (m_net)
+        {
+            // BL-1879: a frame's elapsed days differ between machines, and the
+            // frame-advanced angle is read by world code (body_pos, the orbital
+            // graph). In a networked game every body stands at its tick-pure angle
+            // for the integer day, the same on every instance.
+            const int day = static_cast<int>(m_sim_loop.day_tick());
+            for (auto& [id, body] : m_world.bodies)
+                if (body.orbital_angular_velocity_rad_per_day != 0.0f)
+                    body.orbital_angle_rad = orbital_angle_at_tick(body, day);
+        }
+        else
+            advance_orbits(m_world, now_days - m_last_orbit_days);
         m_last_orbit_days = now_days;
 
         // Construction is measured in DAYS (Ben, 2026-10-24; PRODUCTION.md
@@ -689,15 +734,7 @@ int app::run(autostart_mode autostart)
         // THE BUILD QUEUE (Ben, 2026-11-25): a site that completed today frees its tile,
         // and the tile's next order starts now - the press the player already gave, made
         // the day it can be. The economy step starts any order this frame did not.
-        if (!m_world.build_queue.empty())
-            if (const queued_start_report qr = start_queued_builds(m_world, m_registry);
-                qr.started > 0 || qr.dropped > 0)
-            {
-                m_ground.touch();
-                if (qr.dropped > 0)
-                    m_ui.construction.last_message =
-                        "A queued building could no longer be built there; its cost was returned.";
-            }
+        start_queue_now();
 
         // Continuous sim time for the intra-body vision beam (BL-152/154). The actual
         // vision refresh (update_body_vision) runs in render(), so both the live loop
@@ -732,6 +769,8 @@ int app::run(autostart_mode autostart)
             advance_construction_today(); // the new quarter's days already elapsed this frame
             m_agent_seam.on_tick_stepped(static_cast<int>(m_last_econ_tick));
         }
+        if (m_net)
+            net_after_econ_step(); // BL-1879: a running step ends at its day boundary
 
         // Windowed autostart: the impatient-player click. During the seconds
         // start_new_game stalls the UI a real player clicks the frozen window;
@@ -763,6 +802,8 @@ int app::run(autostart_mode autostart)
 
         render();
         bench_ground_frame(); // BL-1247: no-op unless --bench-ground
+        if (m_net)
+            net_catch_speed_presses(); // BL-1879: a speed press is a session command
 
         // SOUND.md: the cue watcher reads what this frame produced and writes nothing back.
         {
@@ -1039,7 +1080,16 @@ void app::launch_cold_build()
     const bool want_ground_roads = m_ground_prebake_on && !m_ground_bake_all;
     m_ground_prebake_cold = false;
     m_cold_slot = want_ground_roads ? slot : nullptr;
-    m_worldgen_future = std::async(std::launch::async, [this, slot, want_ground_roads] {
+    // BL-1901 (STARTUP.md § The seat): the seat draw, taken on the worker the
+    // moment the majors are fixed (finish_campaign_world's before-settle hook),
+    // so the loading screen previews the drawn nation while the settle runs.
+    // Empty on the paths that keep the world-seed draw after the settle.
+    m_seat_preview.reset();
+    m_preview_slot = slot;
+    finish_before_settle_hook seat_hook =
+        seat_draw_hook(slot.get(), static_cast<std::int32_t>(m_worldgen_params.epoch_year));
+    m_worldgen_future = std::async(std::launch::async, [this, slot, want_ground_roads,
+                                                        seat_hook = std::move(seat_hook)] {
         // m_works is loaded once at startup and never mutated after, so handing
         // the worker a pointer to it shares nothing mutable (BL-321).
         slot->w = make_hard_coded_world(m_worldgen_params, &slot->report,
@@ -1071,7 +1121,7 @@ void app::launch_cold_build()
         // § Handoff): an adopted world and a cold build open on one state hash.
         slot->finish = finish_campaign_world(slot->w, slot->report, slot->registry,
                                              m_worldgen_params, m_worldgen_cfg,
-                                             &m_worldgen_progress);
+                                             &m_worldgen_progress, seat_hook);
         slot->ready  = true;
         return slot;
     });
@@ -1188,6 +1238,13 @@ void app::poll_worldgen()
     // been baking since the roads were laid (BL-1677), and the same landing
     // re-bakes only what the search and the settle moved; if no snapshot was
     // taken it starts now. Either way the rest bakes behind the seat canvas.
+    // BL-1901: the drawn nation the worker published before the settle, if any.
+    std::shared_ptr<const ui::seat_preview> drawn;
+    {
+        std::lock_guard lk(built->preview_mx);
+        drawn = built->preview;
+    }
+    if (drawn) m_seat_preview = drawn;
     built.reset();
     const bool prebaked = ((adopted && m_ground_prebake_wizard) || (!adopted && m_ground_prebake_cold))
                        && m_ground.resnapshot(m_world, /*assume_surveyed=*/false);
@@ -1203,17 +1260,19 @@ void app::poll_worldgen()
     // the worker stamped 0..11 (`run_settle`); the first live quarter is 12.
     m_econ_steps = static_cast<uint64_t>(k_campaign_settle_ticks);
 
-    // BL-630: the settle is over, so the trailing figures the seat card shows
-    // exist (the floor itself reads phase 6's static score — BL-1020). Seat
-    // BEFORE finish_new_game, which is what flips to `in_game` — the first
-    // drawn frame must already have a player.
-    //
-    // BL-1076: THE PLAYER PICKS. Three routes, in precedence order:
-    //   1. `--seat <id>` — a pick made at launch (an agent's route);
-    //   2. the interactive path — open the selection canvas, whose
-    //      Confirm calls finish_new_game itself;
-    //   3. no player to ask (--autostart*, windowed autostart) — the
-    //      weighted draw, said out loud.
+    // BL-1901 (STARTUP.md § The seat): THE SEAT IS DRAWN AT RANDOM. The settle
+    // is over, so the seat can be taken (BEFORE finish_new_game, which is what
+    // flips to `in_game` — the first drawn frame must already have a player).
+    // Routes, in precedence order:
+    //   1. `--seat <id>` — a seat named at launch (an agent's route);
+    //   2. `--spectate` on the interactive path — nobody is seated;
+    //   3. the early draw (the interactive path, or `--draw-seed`): the nation
+    //      the worker drew before the settle and previewed, taken through
+    //      take_seat; if no preview was published (or it no longer names a
+    //      major) the same draw seed draws again here, said out loud;
+    //   4. the autostart paths: the world-seed draw after the settle, exactly
+    //      as it always was (seat_player), so no pinned seat moves.
+    // The retired nation selection screen opens on no path.
     if (m_seat_pick_arg >= 0)
     {
         m_seat_result = rank_spawn_candidates(m_world, m_landscape_winner_score);
@@ -1221,6 +1280,8 @@ void app::poll_worldgen()
             take_seat_pick(static_cast<entity_id>(m_seat_pick_arg));
         if (r == corp_command_result::applied)
         {
+            m_seat_draw_kind = seat_draw_pinned;
+            m_seat_draw_seed = 0;
             finish_new_game();
             return;
         }
@@ -1230,19 +1291,73 @@ void app::poll_worldgen()
                         ? "rejected_no_corp: the major's champion is gone"
                         : "rejected_invalid: not a major nation of this world");
         std::fflush(stdout);
-        if (!m_player_picks_seat)
+        if (!m_seat_draw_early)
         {
             // Headless: a pick that was refused is a failed run, never
             // a silent fall-back to the draw (the AI-facing-seam rule).
             m_seat_pick_failed = true;
             return;
         }
-        open_seat_screen(); // a person is here: let them choose
+        // A person is here and no screen to send them to: the draw seats them,
+        // and the refusal above is the log's record of why.
+        std::printf("[seat] the interactive path falls back to the draw\n");
+        std::fflush(stdout);
+    }
+    if (m_seat_draw_early && m_ui.spectating)
+    {
+        // --spectate on the interactive path: the session opens with nobody
+        // seated (AI_OPPONENT.md § 10i), a --draw-seed notwithstanding (review,
+        // 2026-12-11: spectating wins); no take_seat is issued, and
+        // world::player_entity is a viewpoint anchor only.
+        m_seat_draw_kind = seat_draw_spectated;
+        m_seat_draw_seed = 0;
+        std::printf("[seat] spectating: the world opens with nobody seated (player_entity %lld "
+                    "kept as the viewpoint anchor only)\n",
+                    static_cast<long long>(viewing_seat(m_world)));
+        std::fflush(stdout);
+        frame_launch_view();
+        finish_new_game();
         return;
     }
-    if (m_player_picks_seat)
+    if (m_seat_draw_early || m_draw_seed_pinned)
     {
-        open_seat_screen();
+        m_seat_result = rank_spawn_candidates(m_world, m_landscape_winner_score);
+        const std::uint32_t ds = drawn ? drawn->draw_seed : session_draw_seed();
+        entity_id nation       = drawn ? drawn->nation : null_entity;
+        m_seat_draw_seed       = ds;
+        m_seat_draw_kind       = seat_draw_session;
+        corp_command_result r  = corp_command_result::rejected_invalid;
+        if (nation != null_entity)
+        {
+            m_seat_drawn_because = "the session's draw seed, before the settle (previewed)";
+            r = take_seat_pick(nation);
+        }
+        if (r != corp_command_result::applied)
+        {
+            // No preview landed (no hook ran), or the nation it drew is no
+            // longer a major after the settle: the same draw seed draws again
+            // over the settled ranking. Said out loud, never patched.
+            const entity_id late = draw_spawn_seat(m_seat_result, ds);
+            std::printf("[seat] %s: drawing again after the settle with draw seed %u -> %u\n",
+                        nation == null_entity ? "no preview was drawn"
+                                              : "the previewed nation is not a major now",
+                        ds, static_cast<unsigned>(late));
+            std::fflush(stdout);
+            m_seat_draw_kind     = seat_draw_session_late;
+            m_seat_drawn_because = "the session's draw seed, after the settle";
+            r = take_seat_pick(late);
+        }
+        m_seat_drawn_because = nullptr;
+        if (m_seat_preview && m_seat_preview->nation == viewing_seat(m_world))
+            m_seat_preview = ui::settle_seat_preview(*m_seat_preview, m_world, m_registry,
+                                                     m_last_econ_report);
+        else
+            m_seat_preview.reset(); // the preview named a nation that was not seated
+        // Nothing could be seated at all (a world with no major): play opens on
+        // whatever the generator flagged, said out loud by finish_seat's lines.
+        if (r != corp_command_result::applied)
+            finish_seat(/*picked=*/false);
+        finish_new_game();
         return;
     }
     m_seat_drawn_because = "no player to ask (autostart)";
@@ -1253,6 +1368,10 @@ void app::poll_worldgen()
 void app::draw_building_screen()
 {
     poll_worldgen();
+    if (m_screen != app_screen::building)
+        return; // the landing took the seat and moved on this frame
+    poll_seat_preview(); // BL-1901: the drawn nation, once the worker has drawn it
+    float preview_top = 0.0f;
 
     // THE TOP BAND (STARTUP.md § Main menu; Ben, 2026-10-08): the window hangs
     // from the top edge, horizontally centred, and its title is padded down so
@@ -1322,9 +1441,16 @@ void app::draw_building_screen()
             ImGui::PopStyleColor();
         }
 
-        draw_building_carve();
+        // BL-1901 (STARTUP.md § The seat): once the seat is drawn, the drawn
+        // nation's preview takes the carve's place below the bars -- its map is
+        // the same home body, with its own territory lit.
+        if (!m_seat_preview)
+            draw_building_carve();
+        preview_top = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
     }
     ImGui::End();
+    if (m_seat_preview)
+        draw_seat_preview_window(preview_top + ui::px(8.0f));
 }
 
 /// BL-1246 (STARTUP.md § Handoff): start the home body's ground master on the
@@ -1454,6 +1580,7 @@ void app::draw_painting_screen()
     m_ground.master_progress(m_world.home_body, ready, total);
     m_paint_wait.weight_total.store(std::max(total, 1), std::memory_order_relaxed);
     m_paint_wait.weight_done.store(ready, std::memory_order_relaxed);
+    float paint_top = 0.0f;
 
     // THE TOP BAND (STARTUP.md § Main menu), as the building screen hangs its bar.
     const ImVec2 disp = ImGui::GetIO().DisplaySize;
@@ -1476,8 +1603,13 @@ void app::draw_painting_screen()
         ImGui::Dummy(ui::px(420.0f, 10.0f));
         ui::draw_generation_wait(m_paint_wait, ui::px(420.0f), "Loading textures",
                                  m_golden_dir.empty());
+        paint_top = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
     }
     ImGui::End();
+    // BL-1901: the drawn nation stays shown through the texture bake, its settle
+    // figures filled in (a loaded save has no preview: nothing was drawn).
+    if (m_seat_preview && !m_loading_save)
+        draw_seat_preview_window(paint_top + ui::px(8.0f));
 
     if (total == 0 || m_ground.master_current(m_world.home_body))
     {
@@ -1495,8 +1627,16 @@ void app::draw_painting_screen()
             sim_loop resumed;
             resumed.restore(m_sim_loop.sim_tick(), m_sim_loop.day_tick(), m_sim_loop.econ_tick(),
                             m_sim_loop.elapsed_days(), m_sim_loop.speed());
+            if (m_net)
+                resumed.set_step_limit(m_sim_loop.step_limit()); // BL-1879: the session's hold survives the wait
             m_sim_loop = resumed;
             m_screen   = app_screen::in_game;
+            if (m_net_abandon_load)
+            {
+                // BL-1879: the host was lost while the joined world painted.
+                m_net_abandon_load = false;
+                exit_to_menu();
+            }
         }
         else
         {
@@ -1713,7 +1853,7 @@ void app::frame_launch_view()
     // (deliberate navigation) cancels it via planetary_center_pending.
     {
         // BL-1407: the player IS its nation; its holdings are the nation's own.
-        const auto pit = m_world.nations.find(player_nation(m_world));
+        const auto pit = m_world.nations.find(viewing_nation(m_world));
         if (pit != m_world.nations.end())
         {
             long long sum_col = 0, sum_row = 0;
@@ -1750,7 +1890,7 @@ void app::frame_launch_view()
     {
         // BL-1407: the seat is a nation, so its capital tile stands where the
         // retired HQ did.
-        if (const auto pit = m_world.nations.find(player_nation(m_world)); pit != m_world.nations.end())
+        if (const auto pit = m_world.nations.find(viewing_nation(m_world)); pit != m_world.nations.end())
         {
             const auto tit = m_world.tiles.find(pit->second.capital_tile);
             if (tit != m_world.tiles.end() && tit->second.body == m_launch_body)
@@ -1763,25 +1903,78 @@ void app::frame_launch_view()
 void app::seat_player()
 {
     // BL-1020: the floor and the rank read phase 6's static score of the winner,
-    // kept from start_new_game_prelude's search.
+    // kept from start_new_game_prelude's search. BL-1901: the autostart paths'
+    // draw, unchanged -- its draw seed IS the world seed, after the settle.
     m_seat_result = seat_player_corporation(m_world, m_active_world_params.seed,
                                             m_landscape_winner_score);
+    m_seat_draw_seed = m_active_world_params.seed;
+    m_seat_draw_kind = seat_draw_world_seed;
     finish_seat(/*picked=*/false);
 }
 
-void app::open_seat_screen()
+std::uint32_t app::session_draw_seed()
 {
-    // BL-1076: rank, seat nobody, and hand the choice to the player. The
-    // ranking is the draw's own (rank_spawn_candidates), so the order the
-    // canvas offers is the order the shortlist has always been walked in.
-    m_seat_result = rank_spawn_candidates(m_world, m_landscape_winner_score);
-    m_seat_ui     = seat_screen_state{};
-    m_screen      = app_screen::choosing_seat;
-    std::printf("[seat] the nation selection screen: %d majors (%d ranked, %d above the floor)%s\n",
-                static_cast<int>(seat_majors().size()),
-                m_seat_result.major_count, m_seat_result.shortlist_size,
-                m_seat_result.floor_unmet ? " (FLOOR UNMET: every firm is marked)" : "");
-    std::fflush(stdout);
+    // BL-1901 (STARTUP.md § The seat): "The draw is seeded by a draw seed the
+    // session rolls at Begin and records, so it is reproducible and the world
+    // seed alone does not reveal the seat." Rolled HERE, in src/core: the one
+    // non-deterministic read in the seat, and it is an input (recorded in the
+    // save), never a value src/world computes. `--draw-seed` pins it.
+    if (m_draw_seed_pinned)
+        return m_draw_seed_arg;
+    if (!m_session_draw_seed_rolled)
+    {
+        std::random_device rd;
+        m_session_draw_seed        = static_cast<std::uint32_t>(rd());
+        m_session_draw_seed_rolled = true;
+        std::printf("[seat] the session's draw seed is rolled: %u (pin it with --draw-seed %u)\n",
+                    m_session_draw_seed, m_session_draw_seed);
+        std::fflush(stdout);
+    }
+    return m_session_draw_seed;
+}
+
+void app::reset_session_draw_seed()
+{
+    m_session_draw_seed_rolled = false;
+    m_session_draw_seed        = 0;
+}
+
+finish_before_settle_hook app::seat_draw_hook(wizard_world_cache* slot, std::int32_t epoch_year)
+{
+    // Only the paths that draw early; a `--seat` names the seat instead, and an
+    // interactive `--spectate` seats nobody, a --draw-seed notwithstanding.
+    const bool early = (m_seat_draw_early || m_draw_seed_pinned)
+                    && !(m_seat_draw_early && m_ui.spectating);
+    if (!early || m_seat_pick_arg >= 0 || slot == nullptr)
+        return {};
+    const std::uint32_t ds = session_draw_seed();
+    // THE WORKER HALF (seat_preview.hpp § The thread boundary): called on the
+    // worker that owns the world, synchronously inside the finish, so the read
+    // races nothing. It copies plain data out and publishes it under the slot's
+    // mutex; the main thread never reads the world through it.
+    return [slot, ds, epoch_year](const world& w, const generation_report& rep,
+                                  const finish_campaign_result& fin) {
+        std::shared_ptr<const ui::seat_preview> p =
+            ui::build_seat_preview(w, rep, fin.search.winner_score, ds, epoch_year);
+        std::printf("[seat] drawn %u (%s) by draw seed %u before the settle: %d majors ranked, "
+                    "%d above the floor; the preview is published\n",
+                    static_cast<unsigned>(p->nation), p->name.c_str(), ds,
+                    p->ranking.major_count, p->ranking.shortlist_size);
+        std::fflush(stdout);
+        std::lock_guard lk(slot->preview_mx);
+        slot->preview = std::move(p);
+    };
+}
+
+void app::poll_seat_preview()
+{
+    const std::shared_ptr<wizard_world_cache> slot = m_preview_slot.lock();
+    if (!slot)
+        return;
+    std::lock_guard lk(slot->preview_mx);
+    if (slot->preview && slot->preview != m_seat_preview
+        && !(m_seat_preview && m_seat_preview->settled && m_seat_preview->nation == slot->preview->nation))
+        m_seat_preview = slot->preview;
 }
 
 std::vector<app::seat_major> app::seat_majors() const
@@ -1804,6 +1997,20 @@ std::vector<app::seat_major> app::seat_majors() const
     return out;
 }
 
+void app::start_queue_now()
+{
+    if (m_world.build_queue.empty())
+        return;
+    if (const queued_start_report qr = start_queued_builds(m_world, m_registry);
+        qr.started > 0 || qr.dropped > 0)
+    {
+        m_ground.touch();
+        if (qr.dropped > 0)
+            m_ui.construction.last_message =
+                "A queued building could no longer be built there; its cost was returned.";
+    }
+}
+
 corp_command_result app::player_command(const corp_command& in, entity_id* out_building)
 {
     // BL-1407 (Ben, 2026-10-23: the player IS its nation): every press the UI
@@ -1812,8 +2019,17 @@ corp_command_result app::player_command(const corp_command& in, entity_id* out_b
     // building, unit, convoy and trade under (disband, withdraw and hold-convoy
     // included). A command that already names the nation is left as it was.
     corp_command cmd = in;
-    if (cmd.corp == m_world.player_entity && player_nation(m_world) != null_entity)
+    if (cmd.corp == viewing_seat(m_world) && viewing_nation(m_world) != null_entity)
         cmd.as_nation = cmd.corp;
+    // BL-1879: in a networked game a press is a session command. It lands on every
+    // instance at a step boundary, through the same seam; here it is only queued.
+    if (m_net)
+    {
+        if (out_building != nullptr)
+            *out_building = null_entity;
+        m_net->submit(cmd);
+        return corp_command_result::applied;
+    }
     const corp_command_result r = apply_corp_command(m_world, m_registry, cmd, out_building);
     m_play_log.command(m_world, cmd, r, m_sim_loop.day_tick(), "player");
     if (r != corp_command_result::applied) audio::note_ui("ui_refused"); // SOUND.md § 3
@@ -1822,13 +2038,19 @@ corp_command_result app::player_command(const corp_command& in, entity_id* out_b
 
 void app::open_play_log(const std::string& loaded_from)
 {
+    if (m_net)
+        return; // BL-1879: a networked game's presses are the session's record, not this log's
     // A seated session only: --verify never allows it, and a spectated session
     // has nobody whose play there is to compare (AI_OPPONENT.md § 10i).
-    if (!m_play_log_allowed || m_ui.spectating || player_nation(m_world) == null_entity)
+    if (!m_play_log_allowed || m_ui.spectating || viewing_nation(m_world) == null_entity)
         return;
     m_play_log.open(m_world, m_last_econ_report, m_active_world_params.seed,
                     static_cast<int>(m_active_world_params.epoch_year), m_sim_loop.day_tick(),
-                    loaded_from.empty() && m_seat_picked_nation != null_entity, loaded_from);
+                    // "picked" means named (`--seat`, verify.take_seat), not
+                    // drawn: every seat now lands through take_seat_pick.
+                    loaded_from.empty() && m_seat_picked_nation != null_entity
+                        && m_seat_draw_kind == seat_draw_pinned,
+                    loaded_from);
 }
 
 corp_command_result app::take_seat_pick(entity_id nation)
@@ -1874,7 +2096,7 @@ void app::finish_seat(bool picked)
     m_balance_history.clear();
     m_income_history.clear();
     m_expenditure_history.clear();
-    if (const float* p = purse_of(m_world, player_actor(m_world)); p != nullptr)
+    if (const float* p = purse_of(m_world, viewing_seat(m_world)); p != nullptr)
         ui::push_capped(m_balance_history, *p);
 
     // Printed alongside the other start_new_game phase lines. AN UNMET FLOOR IS
@@ -1888,20 +2110,24 @@ void app::finish_seat(bool picked)
     // BL-1407: THE SEAT IS ONE MAJOR NATION, stated where it binds: counted, not
     // assumed. A world whose charter walk chartered no champion has no major to
     // seat, and that is said out loud here and never patched.
-    const bool seated_major = is_major_nation(m_world, m_world.player_entity);
+    const bool seated_major = is_major_nation(m_world, viewing_seat(m_world));
     // BL-1076: say HOW the seat was taken. A pick names its nation id so a log
     // reader can re-issue it (`--seat <id>`); a draw names why nobody was asked.
-    // The ranking the canvas offers, in its order, so a log reader (and
+    // The ranking the draw walks, in its order, so a log reader (and
     // tools/verify/seat_pick_check.js) can name another nation to pick.
     for (const spawn_seat_candidate& c : m_seat_result.candidates)
         std::printf("[seat] ranked %u landscape %.4f%s\n", static_cast<unsigned>(c.nation),
                     c.landscape, c.shortlisted ? "" : "  (below the floor)");
-    // BL-1281: the MAJORS the selection screen offers -- the ids `--seat
+    // BL-1281: the MAJORS a seat may take -- the ids `--seat
     // <nation-id>` takes. BL-1407: the "champion" a pick seats is the nation.
     for (const seat_major& m : seat_majors())
         std::printf("[seat] major %u champion %u\n", static_cast<unsigned>(m.nation),
                     static_cast<unsigned>(m.champion));
-    if (picked)
+    if (picked && m_seat_drawn_because != nullptr)
+        std::printf("[seat] drawn %u by draw seed %u (take_seat, nation %u) — %s\n",
+                    static_cast<unsigned>(m_seat_result.seated), m_seat_draw_seed,
+                    static_cast<unsigned>(m_seat_picked_nation), m_seat_drawn_because);
+    else if (picked)
         std::printf("[seat] picked %u (take_seat, nation %u)\n",
                     static_cast<unsigned>(m_seat_result.seated),
                     static_cast<unsigned>(m_seat_picked_nation));
@@ -1931,6 +2157,9 @@ void app::finish_seat(bool picked)
 
 void app::start_new_game_prelude()
 {
+    // Cold review (sprint 79): a new world starts from the single-player
+    // viewpoint; a multiplayer session sets its seat after the world is built.
+    set_viewing_nation(null_entity);
     // Phase timing, printed once per campaign start. Added while diagnosing the
     // AppHangB1 kills (NR-209/NR-210): this whole function runs on the main
     // thread with the UI frozen, so its wall clock IS the unresponsive window
@@ -2001,6 +2230,7 @@ void app::adopt_settle_readings(settle_readings&& r)
     // series' sample days, the rank history) still take nothing from the settle.
     m_last_econ_report    = std::move(r.last.report);
     m_last_corp_standings = std::move(r.last.standings);
+    stamp_standings_for_viewer(m_last_corp_standings, viewing_seat(m_world)); // BL-1882: this client's books
     m_market_history.clear();
     for (const std::vector<settle_market_sample>& row : r.market_ticks)
         for (const settle_market_sample& ms : row)
@@ -2088,7 +2318,7 @@ void app::finish_new_game()
         m_income_history.clear();
         m_expenditure_history.clear();
         // BL-1407: the player's money is its nation's treasury.
-        if (const float* p = purse_of(m_world, player_actor(m_world)); p != nullptr)
+        if (const float* p = purse_of(m_world, viewing_seat(m_world)); p != nullptr)
             ui::push_capped(m_balance_history, *p);
     }
 
@@ -2268,6 +2498,7 @@ void app::step_economy()
     // report for the ledgers (their read slice is saved: save_game.hpp part 5).
     m_last_econ_report    = std::move(tick.report);
     m_last_corp_standings = std::move(tick.standings);
+    stamp_standings_for_viewer(m_last_corp_standings, viewing_seat(m_world)); // BL-1882: this client's books
     ui::battle_viewer_note_dispatches(m_ui, m_last_econ_report.battle_dispatches); // BL-1750: the step's catch-up days
     const auto& flows     = tick.flows;
 
@@ -2582,6 +2813,8 @@ void app::dispatch_action(ui::canvas_command cmd)
             save_game_to(quick_save_path());
             return;
         case ui::canvas_command::quick_load:
+            if (m_net)
+                return; // BL-1879: a networked game's world is the session's, not a file's
             load_game_from(quick_save_path());
             return;
 
@@ -2643,6 +2876,8 @@ bool app::save_game_to(const std::string& path)
     env.selected_entity   = m_ui.selected_entity;
     env.selected_province = m_ui.selected_province;
     env.pins              = m_ui.pinned.pins; // save_game_version 28 (BL-1603)
+    env.seat_draw_seed    = m_seat_draw_seed; // save_game_version 31 (BL-1901)
+    env.seat_draw_kind    = m_seat_draw_kind;
     env.solar_zoom        = m_ui.solar_zoom;
     env.solar_pan_x       = m_ui.solar_pan_x;
     env.solar_pan_y       = m_ui.solar_pan_y;
@@ -2686,6 +2921,7 @@ bool app::save_game_to(const std::string& path)
 
 bool app::load_game_from(const std::string& path, std::string* why_out)
 {
+    set_viewing_nation(null_entity); // cold review (sprint 79): a load never keeps an old seat's view
     if (why_out != nullptr)
         why_out->clear();
     world         w;
@@ -2728,6 +2964,8 @@ bool app::load_game_from(const std::string& path, std::string* why_out)
     m_ground_prebake_wizard = false;
     m_ground_world_live    = true;
     m_world               = std::move(w);
+    if (!m_net)
+        release_extra_seats(m_world); // BL-1879: a save opened alone is a single-player game
     ui::reset_site_finder(); // the last world's grid and quotes name its tiles, not these
     m_generation_report   = std::move(env.report);
     m_active_world_params = env.params;
@@ -2778,6 +3016,9 @@ bool app::load_game_from(const std::string& path, std::string* why_out)
     m_ui.selected_province = env.selected_province;
     m_ui.pinned            = pinned_items_state{};
     m_ui.pinned.pins       = env.pins; // save_game_version 28 (BL-1603); stale ids drop at draw
+    m_seat_draw_seed       = env.seat_draw_seed; // save_game_version 31 (BL-1901); 0 / none before
+    m_seat_draw_kind       = env.seat_draw_kind;
+    m_seat_preview.reset(); // a loaded campaign draws nothing
     m_ui.solar_zoom        = env.solar_zoom;
     m_ui.solar_pan_x       = env.solar_pan_x;
     m_ui.solar_pan_y       = env.solar_pan_y;
@@ -2848,7 +3089,8 @@ void app::sync_escape_menu_pause()
         m_show_options = false;
         // Already paused (by Space, or by an attached agent's clock gate): nothing
         // to restore, so a close leaves it paused.
-        m_menu_paused_it = !m_sim_loop.paused();
+        // BL-1879: a networked game's clock is everyone's: the menu does not stop it.
+        m_menu_paused_it = !m_sim_loop.paused() && !m_net;
         if (m_menu_paused_it)
             dispatch_action(ui::canvas_command::pause_toggle);
     }
@@ -2865,6 +3107,9 @@ void app::sync_escape_menu_pause()
 
 void app::exit_to_menu()
 {
+    if (m_net)
+        net_end(std::string()); // BL-1879: leaving the game leaves its session
+    m_exit_to_menu_requested = false; // net_end may ask for the exit this call already is
     // Off-screen join: on_screen ends the process, and this session goes on.
     join_workers(/*on_screen=*/false);
 
@@ -2966,14 +3211,13 @@ void app::render()
             draw_building_screen();
         else if (m_screen == app_screen::painting_ground)
             draw_painting_screen(); // BL-1246: entering play waits for the home master
-        else if (m_screen == app_screen::choosing_seat)
-            draw_seat_screen(); // BL-1076: the corporation selection canvas
         else if (m_screen == app_screen::generating)
             draw_generation_screen();
         else
         {
             draw_main_menu();
             draw_options_window(ImGui::GetIO().DisplaySize); // the main menu's Options press
+            draw_lobby(); // BL-1879: a joining client waits for the host's world here
         }
 
         // The pre-play screens are frames like any other, so the instrument follows
@@ -3379,6 +3623,23 @@ void app::render()
     // (tile Selection element) or a placement-mode canvas click. Centralised here
     // so the const-world UI surfaces only enqueue; the world mutation happens once,
     // against app's mutable world. See construction.hpp / SELECTION.md.
+    // BL-1879: in a networked game each of these presses is a session press (net_press),
+    // applied on every instance by the same function, as this seat's nation. It lands a
+    // turn or two later; the line says it was ordered, and the map shows the rest.
+    if (m_net && m_ui.construction.pending_tile != null_entity)
+    {
+        net::net_press p;
+        p.what   = net::net_press::op::build;
+        p.tile   = m_ui.construction.pending_tile;
+        p.type   = static_cast<std::uint8_t>(m_ui.construction.pending_type);
+        p.target = static_cast<std::uint8_t>(m_ui.construction.pending_target);
+        p.recipe = m_ui.construction.pending_recipe;
+        m_net->submit_press(p);
+        m_ui.construction.last_message       = "Building ordered.";
+        m_ui.construction.pending_tile       = null_entity;
+        m_ui.construction.pending_keeps_tile = false;
+        m_ui.construction.pending_recipe     = no_recipe;
+    }
     if (m_ui.construction.pending_tile != null_entity)
     {
         entity_id built = null_entity;
@@ -3388,7 +3649,7 @@ void app::render()
         // THE BUILD QUEUE (Ben, 2026-11-25): a press on a tile whose site is still building
         // QUEUES the order rather than refusing it (construct_or_queue_nation).
         const construction_result r =
-            construct_or_queue_nation(m_world, m_registry, player_actor(m_world), m_ui.construction.pending_tile,
+            construct_or_queue_nation(m_world, m_registry, viewing_seat(m_world), m_ui.construction.pending_tile,
                                       m_ui.construction.pending_type, m_ui.construction.pending_target,
                                       m_ui.construction.pending_recipe, built);
         if (r != construction_result::placed && r != construction_result::queued)
@@ -3482,10 +3743,23 @@ void app::render()
     // and the second press resolves which neighbour. No player surface passes
     // `k_road_side_auto` any more; the guess it stood for is what made a tile the player was
     // building OUT of answer "this tile already has an equal or better road".
+    if (m_net && m_ui.construction.pending_road_tile != null_entity)
+    {
+        corp_command cmd; // BL-1879: the verb runs the same place_road, as the nation
+        cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
+        cmd.corp      = viewing_seat(m_world);
+        cmd.verb      = corp_verb::place_road;
+        cmd.tile      = m_ui.construction.pending_road_tile;
+        cmd.road_tier = m_ui.construction.pending_road_tier;
+        cmd.road_side = m_ui.construction.pending_road_side;
+        (void)player_command(cmd);
+        m_ui.construction.last_message      = "Road ordered.";
+        m_ui.construction.pending_road_tile = null_entity;
+    }
     if (m_ui.construction.pending_road_tile != null_entity)
     {
         const construction_result r = place_road(
-            m_world, m_registry, player_actor(m_world), m_ui.construction.pending_road_tile, // BL-1402
+            m_world, m_registry, viewing_seat(m_world), m_ui.construction.pending_road_tile, // BL-1402
             m_ui.construction.pending_road_tier, m_ui.construction.pending_road_side);
         if (r != construction_result::placed) audio::note_ui("ui_refused"); // SOUND.md § 3
         m_play_log.direct(m_world, "place_road", construction_result_name(r), m_sim_loop.day_tick(),
@@ -3535,7 +3809,7 @@ void app::render()
                 || !(mit->second.inventory[static_cast<std::size_t>(resource_type::steel)] >= steel));
         corp_command cmd;
         cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::lay_track;
         cmd.tile      = t;
         cmd.as_nation = ui::rail_player_nation(m_world);
@@ -3554,7 +3828,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::build;
         cmd.type      = building_type::railway_station;
         cmd.tile      = m_ui.construction.pending_station_tile;
@@ -3576,7 +3850,7 @@ void app::render()
     if (m_ui.military.pending_obsolete_row >= 0)
     {
         corp_command cmd;
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::set_unit_obsolete;
         cmd.unit_type = static_cast<std::uint16_t>(m_ui.military.pending_obsolete_row);
         cmd.order     = m_ui.military.pending_obsolete_value ? 1u : 0u;
@@ -3590,7 +3864,7 @@ void app::render()
     if (m_ui.construction.pending_hire_tile != null_entity)
     {
         corp_command cmd;
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::hire_unit;
         cmd.tile      = m_ui.construction.pending_hire_tile;
         cmd.unit_type = m_ui.construction.pending_hire_unit_type;
@@ -3614,7 +3888,7 @@ void app::render()
                 // BL-1463 (MILITARY.md § Recruits): the land pool cannot fill its men.
                 m_ui.construction.last_message =
                     recruit_shortfall_text(hire_unit_recruits(cmd.unit_type),
-                                           recruit_pool(m_world, player_actor(m_world), recruit_theatre::land)) + ".";
+                                           recruit_pool(m_world, viewing_seat(m_world), recruit_theatre::land)) + ".";
                 m_ui.military.raise_refused = true; break;
             default:
                 m_ui.construction.last_message = "Hiring failed.";
@@ -3626,10 +3900,19 @@ void app::render()
     // Execute a demolition queued this frame by the building Selection element. The
     // selection is cleared on success: the entity it pointed at no longer exists, and
     // leaving it dangling would leave the panel resolving a dead id.
+    if (m_net && m_ui.construction.pending_demolish != null_entity)
+    {
+        net::net_press p; // BL-1879
+        p.what    = net::net_press::op::demolish;
+        p.subject = m_ui.construction.pending_demolish;
+        m_net->submit_press(p);
+        m_ui.construction.last_message     = "Demolition ordered.";
+        m_ui.construction.pending_demolish = null_entity;
+    }
     if (m_ui.construction.pending_demolish != null_entity)
     {
         const entity_id doomed = m_ui.construction.pending_demolish;
-        const bool      razed  = demolish_building(m_world, player_actor(m_world), doomed); // BL-1402
+        const bool      razed  = demolish_building(m_world, viewing_seat(m_world), doomed); // BL-1402
         if (!razed) audio::note_ui("ui_refused"); // SOUND.md § 3
         m_play_log.direct(m_world, "demolish", razed ? "applied" : "refused", m_sim_loop.day_tick(),
                           null_entity, doomed, -1, -1, 0);
@@ -3648,10 +3931,22 @@ void app::render()
 
     // THE BUILD HERE "-" (Ben, 2026-11-25): one fewer of a kind on a tile - an order
     // cancelled before a site, a site before a standing building.
+    if (m_net && m_ui.construction.pending_reduce_tile != null_entity)
+    {
+        net::net_press p; // BL-1879
+        p.what   = net::net_press::op::reduce;
+        p.tile   = m_ui.construction.pending_reduce_tile;
+        p.type   = static_cast<std::uint8_t>(m_ui.construction.pending_reduce_type);
+        p.target = static_cast<std::uint8_t>(m_ui.construction.pending_reduce_target);
+        p.recipe = m_ui.construction.pending_reduce_recipe;
+        m_net->submit_press(p);
+        m_ui.construction.last_message        = "Removal ordered.";
+        m_ui.construction.pending_reduce_tile = null_entity;
+    }
     if (m_ui.construction.pending_reduce_tile != null_entity)
     {
         const tile_reduce_result rr =
-            reduce_on_tile(m_world, m_registry, player_actor(m_world), m_ui.construction.pending_reduce_tile,
+            reduce_on_tile(m_world, m_registry, viewing_seat(m_world), m_ui.construction.pending_reduce_tile,
                            m_ui.construction.pending_reduce_type, m_ui.construction.pending_reduce_target,
                            m_ui.construction.pending_reduce_recipe);
         if (rr == tile_reduce_result::none) audio::note_ui("ui_refused"); // SOUND.md § 3
@@ -3678,7 +3973,67 @@ void app::render()
         m_ui.construction.pending_reduce_tile = null_entity; // consume the request
     }
 
+    // The building card's Mothball / Reopen (BL-1879: deferred from the draw).
+    if (m_ui.construction.pending_mothball != null_entity)
+    {
+        const entity_id b = m_ui.construction.pending_mothball;
+        m_ui.construction.pending_mothball = null_entity;
+        if (m_net)
+        {
+            net::net_press p;
+            p.what    = net::net_press::op::mothball;
+            p.subject = b;
+            m_net->submit_press(p);
+        }
+        else if (const auto it = m_world.buildings.find(b); it != m_world.buildings.end())
+        {
+            it->second.decommissioned = !it->second.decommissioned;
+            invalidate_logistics_caches(m_world); // a (un)decommissioned port/hub (un)anchors supply
+        }
+    }
+
+    // The method grid's / card's Switch (BL-1879 review 2: deferred from the draw,
+    // and a session command in a networked game, so every instance retools alike).
+    {
+        entity_id     sw_building = null_entity;
+        std::uint16_t sw_recipe   = no_recipe;
+        if (ui::take_method_switch(sw_building, sw_recipe))
+        {
+            if (m_net)
+            {
+                corp_command cmd;
+                cmd.tick    = static_cast<int>(m_sim_loop.day_tick());
+                cmd.corp    = viewing_seat(m_world);
+                cmd.verb    = corp_verb::set_recipe;
+                cmd.subject = sw_building;
+                cmd.recipe  = sw_recipe;
+                (void)player_command(cmd);
+                m_ui.construction.last_message = "Switch ordered.";
+            }
+            else
+                (void)ui::method_grid_press(m_world, m_registry, sw_building, sw_recipe);
+        }
+    }
+
     // A Construction ledger queue row's cancel (Ben, 2026-11-25).
+    if (m_net && m_ui.construction.pending_cancel_queued >= 0)
+    {
+        const auto i = static_cast<std::size_t>(m_ui.construction.pending_cancel_queued);
+        if (i < m_world.build_queue.size())
+        {
+            const world::queued_build& q = m_world.build_queue[i];
+            net::net_press p; // BL-1879: the order as the presser saw it
+            p.what   = net::net_press::op::cancel_queued;
+            p.index  = static_cast<std::uint32_t>(i);
+            p.tile   = q.tile;
+            p.type   = static_cast<std::uint8_t>(q.type);
+            p.target = static_cast<std::uint8_t>(q.target);
+            p.recipe = q.recipe;
+            m_net->submit_press(p);
+            m_ui.construction.last_message = "Cancel ordered.";
+        }
+        m_ui.construction.pending_cancel_queued = -1;
+    }
     if (m_ui.construction.pending_cancel_queued >= 0)
     {
         const bool ok = cancel_queued_build(m_world, static_cast<std::size_t>(m_ui.construction.pending_cancel_queued));
@@ -3703,7 +4058,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick     = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp     = m_world.player_entity;
+        cmd.corp     = viewing_seat(m_world);
         cmd.verb     = corp_verb::march_unit;
         cmd.subject  = m_ui.pending_march_unit;
         cmd.tile     = m_ui.pending_march_dest_tile; // BL-1443: every march goes to a tile
@@ -3718,7 +4073,7 @@ void app::render()
             {
                 corp_command un;
                 un.tick    = cmd.tick;
-                un.corp    = m_world.player_entity;
+                un.corp    = viewing_seat(m_world);
                 un.verb    = corp_verb::assign_front;
                 un.subject = cmd.subject;
                 un.tile    = null_entity; // unassign: the hand order wins
@@ -3778,7 +4133,7 @@ void app::render()
             for (const entity_id unit : m_ui.pending_unit_order_units)
             {
                 const corp_command_result cr =
-                    march_check(m_world, m_world.player_entity, unit, m_ui.pending_unit_order_tile,
+                    march_check(m_world, viewing_seat(m_world), unit, m_ui.pending_unit_order_tile,
                                 m_ui.pending_unit_order_declare, nullptr, &m_registry.military());
                 any    = any || cr == corp_command_result::applied;
                 walled = walled || cr == corp_command_result::rejected_terrain;
@@ -3805,13 +4160,13 @@ void app::render()
             // joiners (`war_of_member`). Only the leaders' own unanswered war is answered;
             // any other war already across makes them enemies, so the attack needs no
             // declaration and none is sent (a second one would be refused).
-            const war_record* existing = war_of_member(m_world, m_world.player_entity, target);
-            const bool answering = existing != nullptr && existing->defender == m_world.player_entity
+            const war_record* existing = war_of_member(m_world, viewing_seat(m_world), target);
+            const bool answering = existing != nullptr && existing->defender == viewing_seat(m_world)
                                 && existing->declarer == target && !existing->answered;
             const bool already_across = existing != nullptr && !answering;
             corp_command cmd;
             cmd.tick         = tick;
-            cmd.corp         = m_world.player_entity;
+            cmd.corp         = viewing_seat(m_world);
             cmd.verb         = answering ? corp_verb::answer_war : corp_verb::declare_war;
             cmd.counterparty = target;
             cmd.air_provinces = no_air_provinces();
@@ -3829,7 +4184,7 @@ void app::render()
                 : player_command(cmd);
             // Already hostile (the declare raced another): the attack still stands.
             go = r == corp_command_result::applied || already_across
-              || is_hostile(m_world, m_world.player_entity, target);
+              || is_hostile(m_world, viewing_seat(m_world), target);
             if (r == corp_command_result::applied)
             {
                 const char* nm = actor_name(m_world, target);
@@ -3848,7 +4203,7 @@ void app::render()
             {
                 corp_command cmd;
                 cmd.tick     = tick;
-                cmd.corp     = m_world.player_entity;
+                cmd.corp     = viewing_seat(m_world);
                 cmd.verb     = corp_verb::march_unit;
                 cmd.subject  = unit;
                 cmd.tile     = m_ui.pending_unit_order_tile;
@@ -3866,7 +4221,7 @@ void app::render()
                 {
                     corp_command un;
                     un.tick    = tick;
-                    un.corp    = m_world.player_entity;
+                    un.corp    = viewing_seat(m_world);
                     un.verb    = corp_verb::assign_front;
                     un.subject = unit;
                     un.tile    = null_entity; // unassign: the hand order wins
@@ -3907,7 +4262,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick    = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp    = m_world.player_entity;
+        cmd.corp    = viewing_seat(m_world);
         cmd.verb    = corp_verb::halt_unit;
         cmd.subject = m_ui.pending_halt_unit;
         const auto r = player_command(cmd);
@@ -3921,7 +4276,7 @@ void app::render()
         const entity_id doomed = m_ui.pending_disband_unit;
         corp_command    cmd;
         cmd.tick    = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp    = m_world.player_entity;
+        cmd.corp    = viewing_seat(m_world);
         cmd.verb    = corp_verb::disband_unit;
         cmd.subject = doomed;
         const auto r = player_command(cmd);
@@ -3953,7 +4308,7 @@ void app::render()
         {
             corp_command cmd;
             cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-            cmd.corp      = m_world.player_entity;
+            cmd.corp      = viewing_seat(m_world);
             cmd.verb      = p.air ? corp_verb::set_air_design // BL-1450
                           : p.sea ? corp_verb::set_ship_design // BL-1534
                                   : corp_verb::set_unit_design;
@@ -3993,7 +4348,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::hire_ship;
         cmd.tile      = m_ui.military.pending_ship_tile;
         cmd.unit_type = m_ui.military.pending_ship_row;
@@ -4010,7 +4365,7 @@ void app::render()
             case corp_command_result::rejected_no_recruits:
                 m_ui.military.sea_message =
                     recruit_shortfall_text(ship_crew(m_registry, cmd.unit_type),
-                                           recruit_pool(m_world, player_actor(m_world), recruit_theatre::sea)) + ".";
+                                           recruit_pool(m_world, viewing_seat(m_world), recruit_theatre::sea)) + ".";
                 break;
             default:
                 m_ui.military.sea_message = "Raising the ship failed."; break;
@@ -4047,7 +4402,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::hire_wing;
         cmd.tile      = m_ui.military.pending_wing_tile;
         cmd.unit_type = m_ui.military.pending_wing_row;
@@ -4066,7 +4421,7 @@ void app::render()
                 // BL-1463 (MILITARY.md § Recruits): the air pool cannot fill its crew.
                 m_ui.military.air_message =
                     recruit_shortfall_text(wing_crew(m_registry, cmd.unit_type),
-                                           recruit_pool(m_world, player_actor(m_world), recruit_theatre::air)) + ".";
+                                           recruit_pool(m_world, viewing_seat(m_world), recruit_theatre::air)) + ".";
                 break;
             default:
                 m_ui.military.air_message = "Raising the wing failed."; break;
@@ -4079,7 +4434,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick    = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp    = m_world.player_entity;
+        cmd.corp    = viewing_seat(m_world);
         cmd.verb    = corp_verb::assign_air_mission;
         cmd.subject = m_ui.wing.pending_wing;
         cmd.order   = m_ui.wing.pending_mission;
@@ -4113,7 +4468,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick      = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp      = m_world.player_entity;
+        cmd.corp      = viewing_seat(m_world);
         cmd.verb      = corp_verb::refit_unit;
         cmd.subject   = m_ui.pending_refit_unit;
         cmd.unit_type = m_ui.pending_refit_type;
@@ -4139,7 +4494,7 @@ void app::render()
     {
         corp_command cmd;
         cmd.tick  = static_cast<int>(m_sim_loop.day_tick());
-        cmd.corp  = m_world.player_entity;
+        cmd.corp  = viewing_seat(m_world);
         cmd.verb  = corp_verb::set_front_order;
         cmd.tile  = m_ui.pending_front_order_tile;
         cmd.order = m_ui.pending_front_order_value;
@@ -4170,7 +4525,7 @@ void app::render()
         {
             corp_command cmd;
             cmd.tick     = static_cast<int>(m_sim_loop.day_tick());
-            cmd.corp     = m_world.player_entity;
+            cmd.corp     = viewing_seat(m_world);
             cmd.verb     = corp_verb::defend_province;
             cmd.subject  = unit;
             cmd.province = province;
@@ -4199,42 +4554,64 @@ void app::render()
         m_ui.pending_army_group = {};
         std::vector<entity_id> units = op.units;
         std::sort(units.begin(), units.end());
-        entity_id into = op.kind == 2 ? op.target : null_entity;
-        int applied = 0, refused = 0;
-        for (const entity_id unit : units)
+        units.erase(std::unique(units.begin(), units.end()), units.end());
+        if (m_net && !units.empty())
         {
-            corp_command cmd;
-            cmd.tick         = static_cast<int>(m_sim_loop.day_tick());
-            cmd.corp         = m_world.player_entity;
-            cmd.verb         = corp_verb::set_army_group;
-            cmd.subject      = unit;
-            cmd.counterparty = into;
-            cmd.order        = into == null_entity ? 1u : 0u;
-            entity_id made = null_entity;
-            const corp_command_result r = player_command(cmd, &made);
-            if (r == corp_command_result::applied)
-            {
-                ++applied;
-                if (into == null_entity)
-                    into = made;
-            }
-            else
-                ++refused;
+            // BL-1879: the whole loop is one press, so the group the first unit makes
+            // is the one the rest join on every instance.
+            const std::size_t asked = units.size();
+            if (units.size() > net::k_max_press_units)
+                units.resize(net::k_max_press_units);
+            net::net_press p;
+            p.what       = net::net_press::op::army_group;
+            p.group_kind = static_cast<std::uint8_t>(op.kind);
+            p.subject    = op.kind == 2 ? op.target : null_entity;
+            p.units      = units;
+            m_net->submit_press(p);
+            m_ui.construction.last_message = op.kind == 2 ? "Merge ordered." : "Army group ordered.";
+            if (asked > units.size()) // review 2: say so, never drop them silently
+                m_ui.construction.last_message += " Only the first " + std::to_string(units.size()) + " of "
+                                                + std::to_string(asked) + " units: select the rest again.";
         }
-        const std::string name = army_group_name(m_world, into);
-        if (applied == 0)
-            m_ui.construction.last_message = op.kind == 2 ? "Couldn't merge those groups."
-                                                          : "Couldn't form an army group.";
-        else if (op.kind == 1)
-            m_ui.construction.last_message = name + " formed.";
-        else if (op.kind == 2)
-            m_ui.construction.last_message = "Merged into the " + name + ".";
         else
-            m_ui.construction.last_message = "Split off as the " + name + ".";
-        if (refused > 0 && applied > 0)
-            m_ui.construction.last_message += " " + std::to_string(refused) + " refused.";
-        if (into != null_entity)
-            ui::select_army_group(m_world, m_ui, into);
+        {
+            entity_id into = op.kind == 2 ? op.target : null_entity;
+            int applied = 0, refused = 0;
+            for (const entity_id unit : units)
+            {
+                corp_command cmd;
+                cmd.tick         = static_cast<int>(m_sim_loop.day_tick());
+                cmd.corp         = viewing_seat(m_world);
+                cmd.verb         = corp_verb::set_army_group;
+                cmd.subject      = unit;
+                cmd.counterparty = into;
+                cmd.order        = into == null_entity ? 1u : 0u;
+                entity_id made = null_entity;
+                const corp_command_result r = player_command(cmd, &made);
+                if (r == corp_command_result::applied)
+                {
+                    ++applied;
+                    if (into == null_entity)
+                        into = made;
+                }
+                else
+                    ++refused;
+            }
+            const std::string name = army_group_name(m_world, into);
+            if (applied == 0)
+                m_ui.construction.last_message = op.kind == 2 ? "Couldn't merge those groups."
+                                                              : "Couldn't form an army group.";
+            else if (op.kind == 1)
+                m_ui.construction.last_message = name + " formed.";
+            else if (op.kind == 2)
+                m_ui.construction.last_message = "Merged into the " + name + ".";
+            else
+                m_ui.construction.last_message = "Split off as the " + name + ".";
+            if (refused > 0 && applied > 0)
+                m_ui.construction.last_message += " " + std::to_string(refused) + " refused.";
+            if (into != null_entity)
+                ui::select_army_group(m_world, m_ui, into);
+        }
     }
 
     // Assign to front (BL-1427): the unit card's and the unit group's menu — one
@@ -4246,7 +4623,7 @@ void app::render()
         {
             corp_command cmd;
             cmd.tick    = static_cast<int>(m_sim_loop.day_tick());
-            cmd.corp    = m_world.player_entity;
+            cmd.corp    = viewing_seat(m_world);
             cmd.verb    = corp_verb::assign_front;
             cmd.subject = unit;
             cmd.tile    = tile;
@@ -4333,6 +4710,15 @@ void app::render()
     {
         if (m_ui.spectating || cmd.nation == null_entity)
             break;
+        if (m_net)
+        {
+            net::net_press p; // BL-1879: applied as this seat's nation on every instance
+            p.what  = net::net_press::op::space;
+            p.space = cmd;
+            m_net->submit_press(p);
+            m_ui.space.message = "Ordered.";
+            continue;
+        }
         const space_command_outcome o = apply_space_command(m_world, m_registry, cmd);
         m_ui.space.message = ui::space_outcome_text(cmd, o);
         if (static_cast<space_verb>(cmd.verb) == space_verb::refuel_unit)
@@ -4500,6 +4886,8 @@ void app::render()
     // BL-1780: the chrome frame specimens, verify-only (verify.chrome_frame_specimen).
     if (m_chrome_specimen)
         draw_chrome_specimen();
+
+    draw_lobby(); // BL-1879: the lobby stands over the paused game until Start
 
     s_frame_stats.mark_build_end();
     ImGui::Render();

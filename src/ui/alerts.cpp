@@ -1,4 +1,5 @@
 #include "alerts.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "construction_panel.hpp" // read_construction: the site's own stall test
 #include "diplomacy_ledger.hpp"   // open_declaration: the war notice's Answer
@@ -121,7 +122,7 @@ std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
                                      const economy_report& report)
 {
     std::vector<alert_drawn> out;
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
     if (nation == null_entity)
         return out; // nobody seated, or a world with no nation: nothing is the player's
 
@@ -138,11 +139,11 @@ std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
     // The last quarter's verdicts, aggregated. A building the player idled on purpose
     // is a decision, not a surprise, so it does not count; a spent deposit is its own
     // alert rather than an idle one.
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     int idle = 0, exhausted = 0;
     for (const building_report& r : report.buildings)
     {
-        if (r.corp != actor && r.corp != w.player_entity)
+        if (r.corp != actor && r.corp != viewing_seat(w))
             continue;
         const auto bit = w.buildings.find(r.building);
         if (bit == w.buildings.end())
@@ -193,7 +194,7 @@ std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
     int stalled = 0;
     for (const auto& [id, b] : w.buildings)
     {
-        if (b.ticks_remaining <= 0 || !is_player_owned(w, id))
+        if (b.ticks_remaining <= 0 || !is_viewer_owned(w, id))
             continue;
         if (read_construction(w, reg, b.type, b.target_resource, b.recipe, b.tile, b.state_idle,
                               construction_days_left(b)).paused)
@@ -308,7 +309,7 @@ const std::vector<alert_drawn>& alerts_drawn() { return drawn_rows(); }
 void draw_war_notices(const world& w, ui_state& ui, float left, float right)
 {
     war_notice_state& ns = ui.war_notices;
-    const entity_id me = player_nation(w);
+    const entity_id me = viewing_nation(w);
     if (me == null_entity)
         return; // nobody seated (spectating): no war is the player's
     if (!ns.armed)

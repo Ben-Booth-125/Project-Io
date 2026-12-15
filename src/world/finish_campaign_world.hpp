@@ -54,6 +54,7 @@
 #include "world/market_found.hpp"           // major_capital_markets_report (BL-1841)
 
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 struct generation_progress;
@@ -172,8 +173,20 @@ std::int64_t finish_campaign_weight_ms(const world_params& params);
 /// before its works or its imports arrive. First-cut quantities; the market's from here.
 void seed_arms_reserve(world& w);
 
+/// BL-1901 (STARTUP.md § The seat, "The drawn nation is previewed while generation's final
+/// steps load"): a READ of the finished-but-unsettled world, called once on the calling
+/// thread right before the settle starts. The majors are final by then (the search, the
+/// winner, the reconciliation and every opening step have run) and the settle is the long
+/// step still to come, so the app takes its seat draw here and shows the drawn nation while
+/// the settle and the texture bake run. It is handed a CONST world, report and result so
+/// far: it can move nothing, so a finish with a hook and one without leave byte-identical
+/// worlds. Empty (the default): nothing is called.
+using finish_before_settle_hook =
+    std::function<void(const world&, const generation_report&, const finish_campaign_result&)>;
+
 finish_campaign_result finish_campaign_world(world& w, generation_report& report,
                                              recipe_registry& reg,
                                              const world_params& params,
                                              const world_gen_config& cfg,
-                                             generation_progress* progress);
+                                             generation_progress* progress,
+                                             const finish_before_settle_hook& before_settle = {});

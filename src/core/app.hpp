@@ -7,6 +7,7 @@
 #include "audio/mixer.hpp"     // SOUND.md: the mixer
 #include "ground_layer.hpp" // BL-732: baked-ground chunk cache
 #include "play_log.hpp"     // the seated session's write-only play log
+#include "net_play.hpp"     // BL-1879: a networked game inside the app
 #include "sim_loop.hpp"
 #include "scripting/lua_state.hpp"
 #include "ui/ui_state.hpp"
@@ -24,6 +25,7 @@
 #include "ui/canvas_command.hpp"
 #include "ui/history_lapse.hpp"    // BL-829/BL-860: the lapse rounds' time-lapse record
 #include "ui/plot_history.hpp"
+#include "ui/seat_preview.hpp"     // BL-1901: the drawn nation's preview
 #include "ui/strategy_readout.hpp"
 #include "world/market_clearing.hpp"
 #include "world/planetology.hpp"
@@ -113,6 +115,12 @@ public:
     /// pick seats nobody (headless paths fail, the interactive path falls back
     /// to the canvas). Call before run() / run_autostart*().
     void set_seat_pick(long long nation) { m_seat_pick_arg = nation; }
+
+    /// BL-1901: `--draw-seed N` -- pin the seat draw's seed, so a launch reproduces
+    /// the seat a session drew (STARTUP.md § The seat: the seat is reproducible from
+    /// (world seed, draw seed)). Turns the early draw on for every path, autostart
+    /// included. Call before run() / run_autostart*().
+    void set_draw_seed(std::uint32_t seed) { m_draw_seed_pinned = true; m_draw_seed_arg = seed; }
 
     /// BL-705: override `world_params::epoch_year` for every world this process
     /// generates (`--epoch <year>`). Absent = the struct's own default.
@@ -678,9 +686,16 @@ private:
     // over the settled world once the validation run is over, and only on the
     // interactive path — a path with no player to ask still draws the seat and
     // goes straight to `in_game`. Like every pre-play screen it does not tick.
+    // BL-1901 (Ben, 2026-12-11) retired that screen: every seat is drawn at
+    // random, previewed while the world loads (STARTUP.md § The seat), and
+    // `choosing_seat` is opened by no path.
     /// painting_ground (BL-1246): after the seat, while the home body's ground
     /// master finishes baking (STARTUP.md § Handoff).
-    enum class app_screen { menu, generating, building, choosing_seat, painting_ground, in_game };
+    ///
+    /// BL-1901 (Ben, 2026-12-11: "Always random, pick screen retired"): `choosing_seat`
+    /// is RETIRED with the nation selection screen. The seat is drawn and taken at
+    /// the landing; `building` and `painting_ground` show the drawn nation's preview.
+    enum class app_screen { menu, generating, building, painting_ground, in_game };
     app_screen m_screen = app_screen::menu;
     /// Pending `--load` target, consumed by run() before the frame loop.
     std::string m_pending_load;
@@ -1030,6 +1045,12 @@ private:
         std::mutex                                       ground_mx;
         std::shared_ptr<const ui::ground::bake_source>   ground_roads;
         entity_id                                        ground_roads_body = null_entity;
+        /// BL-1901 (STARTUP.md § The seat): the drawn nation's preview, published by
+        /// the worker from finish_campaign_world's before-settle hook (the draw is
+        /// taken there) and read by the main thread under preview_mx. Plain data:
+        /// the main thread never reads the world through it.
+        std::mutex                                       preview_mx;
+        std::shared_ptr<const ui::seat_preview>          preview;
     };
     std::shared_ptr<wizard_world_cache> m_wiz_world_pending;
     std::shared_ptr<wizard_world_cache> m_wiz_world;
@@ -1167,93 +1188,102 @@ private:
     spawn_seat_result m_seat_result;
     void seat_player();                ///< Draw the seat and re-point the player-scoped caches.
 
-    // --- The seat is PICKED (BL-1076, STARTUP.md § The seat) ----------------
+    // --- The seat is DRAWN AT RANDOM (BL-1901, STARTUP.md § The seat) -------
     //
-    // After the validation run the tail no longer draws on the interactive
-    // path: it RANKS (rank_spawn_candidates, nobody seated) and opens the
-    // selection canvas. Confirm on the briefing issues `corp_verb::take_seat`
-    // through take_seat_pick, which is also the route `--seat <id>` and the
-    // verify API take. The draw survives for the paths with no player to ask.
+    // "Always random, pick screen retired" (Ben, 2026-12-11). The nation
+    // selection screen (BL-1076 / BL-1281) is gone: no path opens it. The seat
+    // is drawn with the weighted, floor-shortlisted draw the seat has always
+    // used (rank_spawn_candidates + draw_spawn_seat), keyed by a DRAW SEED the
+    // session rolls at Begin (or `--draw-seed` names), and taken through
+    // `corp_verb::take_seat` (take_seat_pick) so it is a recorded game act.
+    //
+    // WHERE THE DRAW IS TAKEN. On the interactive path (and any run given
+    // `--draw-seed`) it is taken on the worker as soon as the majors are fixed
+    // -- finish_campaign_world's before-settle hook -- and the drawn nation is
+    // previewed while the settle and the texture bake run (ui::seat_preview).
+    // The seat itself is still taken after the settle, so the settle keeps
+    // running with nobody seated. The autostart / headless paths with no
+    // `--draw-seed` keep the draw they always took -- after the settle, keyed by
+    // the world seed (seat_player) -- so no digest, golden or harness moves.
 
-    /// True only on the interactive path (run() with no autostart and no
-    /// `--seat`): the tail opens the canvas instead of drawing.
-    bool m_player_picks_seat = false;
+    /// True on the paths that draw early (the interactive run(), or any run given
+    /// `--draw-seed`), false on the autostart paths' legacy world-seed draw.
+    bool m_seat_draw_early = false;
+    /// `--draw-seed N`: the draw seed pinned at launch (reproduces a seat).
+    bool          m_draw_seed_pinned = false;
+    std::uint32_t m_draw_seed_arg    = 0;
+    /// The session's draw seed: rolled once per new game (std::random_device,
+    /// app-side only -- never in src/world), or the pinned one. Reset when a new
+    /// game opens the wizard, so each campaign draws afresh.
+    bool          m_session_draw_seed_rolled = false;
+    std::uint32_t m_session_draw_seed        = 0;
+    std::uint32_t session_draw_seed();
+    void          reset_session_draw_seed();
+
+    /// HOW THIS CAMPAIGN'S SEAT WAS TAKEN, and its draw seed -- written into the
+    /// save envelope (save_game_version 31) and restored on load. The values are
+    /// save_game.hpp's `seat_draw_*` constants.
+    std::uint32_t m_seat_draw_seed = 0;
+    std::uint8_t  m_seat_draw_kind = 0;
+
+    /// The finish's before-settle hook that draws the seat (with session_draw_seed())
+    /// over @p slot's world and publishes its preview into @p slot (under preview_mx). Empty when this
+    /// session does not draw early. Runs on the worker; reads only that world.
+    finish_before_settle_hook seat_draw_hook(wizard_world_cache* slot, std::int32_t epoch_year);
+    /// The slot whose worker will publish the drawn nation's preview (the cold
+    /// build's, or round 6's). Weak: holding it must not keep a dropped world alive.
+    std::weak_ptr<wizard_world_cache> m_preview_slot;
+    /// The drawn nation's preview, once published; refreshed with the settle's
+    /// figures when the world lands. Presentation only, never saved.
+    std::shared_ptr<const ui::seat_preview> m_seat_preview;
+    /// Adopt a preview the worker has published (main thread, once a frame).
+    void poll_seat_preview();
+    /// The framed preview panel, centred with its top at @p top_y, or in the screen's
+    /// lower-right corner when @p corner (round 6's tail) (seat_preview.cpp).
+    void draw_seat_preview_window(float top_y, bool corner = false);
+    /// The panel's baked map runs, rebuilt when the shown preview changes.
+    struct preview_bake
+    {
+        struct run { int row, c0, c1; uint32_t colour; };
+        const ui::seat_preview* of = nullptr;
+        std::vector<run>        base;
+        std::vector<run>        territory;
+    };
+    preview_bake m_preview_bake;
+    /// The map's last drawn rect (x, y, w, h), for the verify read.
+    float m_preview_map_rect[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
     /// `--seat <nation-id>` (BL-1281: names a MAJOR): a pick made before the tail runs, by whoever
     /// launched the process (an agent's route to the pre-play act). -1 = none.
     /// Parsed in main.cpp as an untrusted input; validated here, against the
     /// majors, by take_seat_pick.
     long long m_seat_pick_arg = -1;
-    /// BL-1281: the major the last pick named (printed beside the champion).
+    /// BL-1281: the major the last take_seat named.
     entity_id m_seat_picked_nation = null_entity;
-    /// Set by the tail when it drew rather than asked, naming why — printed.
+    /// Set by the tail when it drew, naming why — printed.
     const char* m_seat_drawn_because = nullptr;
     /// A headless `--seat` pick was refused: the autostart loops stop and fail.
     bool m_seat_pick_failed = false;
 
-    /// Rank the specialists and open the canvas (m_screen = choosing_seat).
-    void open_seat_screen();
-
-    /// BL-1281 (nation selection; STARTUP.md § The seat, Ben 2026-10-10): ONE
-    /// ROW OF THE NATION SELECTION SCREEN — a MAJOR nation (a nation home to a
-    /// specialist: GLOSSARY.md § Major nation) and its CHAMPION, the specialist
-    /// the pick seats. Derived from `m_seat_result` (the ranking) and the
+    /// BL-1281 (STARTUP.md § The seat): one MAJOR nation the seat may take, in
+    /// the ranking's order. Derived from `m_seat_result` (the ranking) and the
     /// world; never stored, so it cannot drift from the ranking it reads.
     struct seat_major
     {
         entity_id nation    = null_entity;
-        entity_id champion  = null_entity; ///< the corporation take_seat seats
+        entity_id champion  = null_entity; ///< BL-1407: the nation itself
         int       candidate = -1;          ///< its index in m_seat_result.candidates
     };
-    /// The majors, in the champions' rank order. A nation holding more than one
-    /// ranked specialist (majors and seats are one-to-one by design, so this is
-    /// a generation defect, not a case the screen designs for) offers its
-    /// top-ranked one; a specialist with no home nation is no major's champion
-    /// and is not offered.
     std::vector<seat_major> seat_majors() const;
-    /// The pick, as a game act: @p nation must be a MAJOR of this world (one
-    /// the screen offers — a row of `seat_majors`); its champion is seated by
-    /// `corp_verb::take_seat`. An untrusted input: anything else (a minor, a
-    /// corporation id, an id naming nothing) is rejected whole and mutates
+    /// The seat, as a game act: @p nation must be a MAJOR of this world (a row of
+    /// `seat_majors`); it is seated by `corp_verb::take_seat`. An untrusted input:
+    /// anything else (a minor, an id naming nothing) is rejected whole and mutates
     /// nothing. On success re-points the player-scoped caches and frames the
-    /// launch view, exactly as a drawn seat does.
+    /// launch view. The drawn seat, `--seat` and the verify API all come here.
     corp_command_result take_seat_pick(entity_id nation);
-    /// The shared tail of a drawn and a picked seat: rebuild the player-scoped
-    /// caches, print the seat lines, frame the launch view.
+    /// The shared tail of every seat: rebuild the player-scoped caches, print the
+    /// seat lines, frame the launch view.
     void finish_seat(bool picked);
-    /// BL-1334 (spectate from seat screen; STARTUP.md § The seat): the seat
-    /// screen's Spectate press. Opens the generated world in play with NOBODY
-    /// SEATED -- the session `--spectate` opens (AI_OPPONENT.md § 10i) -- and
-    /// never calls take_seat_pick. Still entry at start: the press is on the
-    /// pre-play screen, before the first tick of play, so the mode remains a
-    /// property of the whole session.
-    void spectate_from_seat();
-    /// The seat canvas's draw (src/ui/seat_screen.cpp).
-    void draw_seat_screen();
-
-    /// The canvas's own state. Presentation only; rebuilt by open_seat_screen.
-    struct seat_screen_state
-    {
-        int       hovered  = 0;               ///< Major (row) index the map and card show.
-        entity_id briefing = null_entity;     ///< The NATION whose briefing is open, or none.
-        /// BL-1295: the card's history link pressed — the History ledger is
-        /// drawn over the screen, on its Ages view, filtered to `briefing` /
-        /// the shown nation (ui_state::history_nation_filter). A toggle.
-        bool      history_open = false;
-        entity_id body     = null_entity;     ///< The body the map is baked for.
-        int       gw = 0, gh = 0;             ///< That body's grid.
-        /// Run-merged political base, baked once per body: {row, c0, c1, colour}.
-        struct run { int row, c0, c1; uint32_t colour; };
-        std::vector<run> base;
-        /// BL-1281: the shown nation's TERRITORY, run-merged, re-merged when
-        /// the nation changes — the card's part 1, highlighted on the map.
-        entity_id        territory_of = null_entity;
-        std::vector<run> territory;
-        /// Nations sharing a land border on the baked body, as (lo, hi) id
-        /// pairs, sorted — the card's neighbours. Baked with the base.
-        std::vector<std::pair<entity_id, entity_id>> borders;
-        bool             from_verify  = false; ///< Confirm returns to in_game without finish_new_game.
-    };
-    seat_screen_state m_seat_ui;
     void frame_launch_view();          ///< Frame the opening view and selection on the player's holdings.
     entity_id m_launch_body = null_entity; ///< The body the launch view opens on (setup_world).
 
@@ -1472,6 +1502,63 @@ private:
     /// apply_corp_command for a HUMAN press, recorded in the play log. Every
     /// player press in app.cpp goes through here, so the log sees every control.
     corp_command_result player_command(const corp_command& cmd, entity_id* out_building = nullptr);
+
+    // --- A networked game (BL-1879, MP_PRIVATE_LOBBY; app_net.cpp) -----------------
+    // MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep, § Lobbies. Null in single
+    // player, and then nothing below runs. In a networked game the clock is the
+    // SESSION's: it stands at each month boundary until that step's set is applied,
+    // presses go to the session rather than the world, and a speed press becomes a
+    // time command every instance applies on the same step.
+public:
+    /// Host Game (the menu): host once play opens, on @p port.
+    void request_host(std::uint16_t port) { m_net_host_pending = true; m_net_port = port; }
+    /// A New Game or a load that is not Host Game: an earlier Host press is withdrawn.
+    void cancel_host_request() { m_net_host_pending = false; }
+    bool m_net_abandon_load = false; ///< BL-1879: a client lost its host while the joined world painted
+    /// Join Game: @p target is a join code or "host[:port]". False with a reason
+    /// in m_net_message when it cannot connect.
+    bool join_session(const std::string& target);
+    bool networked() const { return m_net != nullptr; }
+    /// --play-join: join @p target from the menu, retrying every two seconds.
+    void set_pending_join(const std::string& target) { m_pending_join = target; }
+private:
+    std::unique_ptr<net::net_play> m_net;
+    net::session_time m_net_time;             ///< the session's clock, changed only by applied sets
+    bool          m_net_between     = true;   ///< the clock stands at a step boundary
+    int           m_net_speed_shown = 0;      ///< the speed the session put on m_sim_loop
+    bool          m_net_host_pending = false; ///< Host Game pressed: host as play opens
+    std::uint16_t m_net_port        = net::k_default_port;
+    bool          m_net_joining     = false;  ///< a client waiting for the host's world
+    bool          m_lobby_open      = false;  ///< the lobby panel stands over the paused game
+    bool          m_join_open       = false;  ///< the menu's Join box
+    char          m_join_text[64]   = {};
+    std::string   m_net_message;              ///< the last net line for the player
+    std::string   m_join_code;                ///< the host's code, for the lobby
+    std::vector<std::string> m_lobby_log;
+    std::string   m_pending_join;             ///< --play-join's target, until it connects
+    std::chrono::steady_clock::time_point m_pending_join_tried{};
+    /// Every frame, before the in-game branch: read the session; a client opens
+    /// the host's world when it arrives.
+    void net_frame();
+    /// In game, before the clock ticks: apply each set the session releases while
+    /// the clock stands at a boundary.
+    void net_boundary();
+    /// The build queue's starts (Ben, 2026-11-25), run each frame after the day
+    /// passes and, in a networked game, inside every step that moves no time
+    /// (BL-1879 review 2), so a step's hash never depends on frame timing.
+    void start_queue_now();
+    /// After the frame's day passes and economy step: a running step ends at its day boundary.
+    void net_after_econ_step();
+    /// After the frame's UI: a speed press becomes a time command.
+    void net_catch_speed_presses();
+    void net_start_host();
+    void net_end(const std::string& why);
+    /// Write the boundary's save and return its bytes (host).
+    net::bytes net_save_bytes();
+    /// Open @p snap as this client's world (join or resync).
+    bool net_open_snapshot(const net::snapshot_header& h, const net::bytes& snap);
+    void draw_lobby();
+    void draw_join_box();
 };
 
 namespace ui { class frame_stats; }

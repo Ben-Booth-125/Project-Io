@@ -8,16 +8,13 @@
 --   R3 (partly) the lens is reachable by name; the keyboard cycle and the
 --      hovers are a LIVE click (Ben), not this script.
 --
--- Driver: seat the player on the verify world (the seat screen's top-ranked
--- candidate, as seat_pick.lua does), run play ticks so the dispatcher has
+-- Driver: seat the player on the verify world (the ranking's top
+-- candidate, through take_seat as seat_pick.lua does), run play ticks so the dispatcher has
 -- passes to record, arm the lens, capture the body and a closer framing.
 -- Run with: ProjectIo --verify scripts/verify/trade_flow_lens.lua
 
-verify.show_seat_screen(true)
-verify.frames(3)
+verify.seat_rank() -- BL-1901: no seat screen; rank, then take_seat
 local firm = verify.seat_candidate(0)
-verify.show_seat_screen(false)
-verify.frames(1)
 local r = verify.take_seat(firm)
 print("[trade_flow_lens] seat " .. tostring(firm) .. " -> " .. tostring(r))
 

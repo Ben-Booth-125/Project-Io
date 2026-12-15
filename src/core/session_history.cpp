@@ -3,6 +3,7 @@
 /// (BL-361); behaviour unchanged.
 
 #include "core/session_history.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "core/app.hpp"      // step_economy_phase_ms — the shared phase accumulators
 #include "core/battle_dispatch_text.hpp" // interception_line — the Convoys ledger's Lost words (BL-1534)
@@ -29,7 +30,7 @@ void note_convoy_losses(const world& w, const economy_report& report, ::ui_state
     kept.erase(std::remove_if(kept.begin(), kept.end(),
                               [&](const ::convoy_loss& l) { return now - l.tick >= k_ticks_kept; }),
                kept.end());
-    const entity_id me = player_nation(w);
+    const entity_id me = viewing_nation(w);
     for (const interception_record& r : report.interceptions)
     {
         if (r.outcome == interception_outcome::returned_by_front)
@@ -51,7 +52,7 @@ void record_histories(const world& w, const recipe_registry& reg,
     // `purse_of(player_actor)` reads either owner, and the cash flows are keyed
     // by the same owner id.
     {
-        const entity_id actor = player_actor(w);
+        const entity_id actor = viewing_seat(w);
         const float*    purse = purse_of(w, actor);
         ui::push_capped(h.balance, purse != nullptr ? *purse : 0.0f);
 

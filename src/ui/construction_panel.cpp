@@ -1,4 +1,5 @@
 #include "construction_panel.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px
 
 #include <algorithm>
@@ -540,7 +541,7 @@ void construction_site_card(const world& w, const recipe_registry& reg, entity_i
         // building a building, we should see the queue as well"): the tile's orders waiting
         // on it, in the order they will start (PRODUCTION.md § The build queue), each with
         // the credits it holds. The player's own sites only: a rival's orders are private.
-        if (!is_player_owned(w, id))
+        if (!is_viewer_owned(w, id))
             return;
         int n = 0;
         for (const world::queued_build& q : w.build_queue)
@@ -588,7 +589,7 @@ float estimated_quarterly_construction_cost(const world& w, const recipe_registr
     {
         if (b.ticks_remaining <= 0)
             continue; // completed — not "in progress"
-        if (!is_player_owned(w, id))
+        if (!is_viewer_owned(w, id))
             continue;
 
         const entity_id body = (w.tiles.count(b.tile) != 0) ? w.tiles.at(b.tile).body : null_entity;
@@ -623,7 +624,7 @@ float estimated_quarterly_construction_cost(const world& w, const recipe_registr
 // a cancel. Shown here only (Ben: "Construction queue only"). Returns the rows drawn.
 static int draw_queued_orders(const world& w, const recipe_registry& reg, ui_state& ui)
 {
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     int drawn = 0;
     for (std::size_t i = 0; i < w.build_queue.size(); ++i)
     {
@@ -708,7 +709,7 @@ void draw_queue_section(const world& w, const recipe_registry& reg, ui_state& ui
     std::vector<queue_row> rows;
     for (const auto& [id, b] : w.buildings)
     {
-        if (b.ticks_remaining <= 0 || !is_player_owned(w, id))
+        if (b.ticks_remaining <= 0 || !is_viewer_owned(w, id))
             continue;
         queue_row row;
         row.id         = id;
@@ -1018,7 +1019,7 @@ void draw_building_levers(world& w, const recipe_registry& reg, const economy_re
 {
     const entity_id sel = ui.selected_entity;
     const auto bit = w.buildings.find(sel);
-    if (bit == w.buildings.end() || !is_player_owned(w, sel))
+    if (bit == w.buildings.end() || !is_viewer_owned(w, sel))
         return;
 
     ui.construction_ui.levers_for = sel; // what was actually drawn for, not what was asked
@@ -1134,7 +1135,7 @@ void draw_buildings_view(world& w, const recipe_registry& reg,
     // levers' height, measured last frame (one frame late on the first selection,
     // which is the cost of an immediate-mode measurement), and nothing else.
     const bool  levered  = w.buildings.count(ui.selected_entity) != 0
-                           && is_player_owned(w, ui.selected_entity);
+                           && is_viewer_owned(w, ui.selected_entity);
     const float avail_y  = ImGui::GetContentRegionAvail().y;
     const float row_h    = ImGui::GetFrameHeightWithSpacing();
     const float reserve  = levered ? ui.construction_ui.levers_h : 0.0f;
@@ -1355,7 +1356,7 @@ std::vector<building_group> player_building_groups(const world& w,
     std::map<std::string, building_group> by_name;
     for (const auto& [id, b] : w.buildings)
     {
-        if (!is_player_owned(w, id))
+        if (!is_viewer_owned(w, id))
             continue;
         const std::string name = building_group_name(w, reg, b);
         building_group& g = by_name[name];

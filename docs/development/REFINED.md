@@ -1,5 +1,18 @@
 # REFINED — active worklist
 
+## BL-1895 (forecast false shortage) + BL-1896 (power costed) — opened 2026-12-14
+
+Ben, 2026-12-14 (playtest): no Power row in the building card's money column; Qty 0 and
+"Short of agricultural produce" on a stocked, profitable Food Processor. "Full build for the
+power change." No requirement group: verification is the measured gates and a live click.
+
+- [ ] BL-1895 T1: own_bid_admitted admits every bid with the ceiling off; the card's forecast reads the run, not 0.
+- [ ] BL-1896 T1: estimate_building_profit charges the tick's power_drawn at the posted power price.
+- [ ] BL-1896 T2: estimate_prospective_profit charges building_power_need at the run priced; quote_site zeroes it when idle.
+- [ ] BL-1896 T3: the card's money column draws a Power input row, forecast and last month.
+- [ ] BL-1896 T4: measured before/after on main acd4708bb - market_viability full, shape probe, world_determinism.
+- [ ] Both: live click on a powered processor's card in the release build.
+
 ## Sprint 76 (the distributed economy, v0.5.0) — opened 2026-12-06
 
 Ben, 2026-12-06: close sprint 75, build the distributed economy in the same session, on
@@ -2022,3 +2035,64 @@ takes a cold review per item. **Wave 2:** BL-1243 (terrain variant families) aft
 - [x] **Wave 2 — L7, BL-1243 (terrain variant families)** — launched 2026-10-08 on top of 8bfad073 (all six wave-1 lanes merged). Group `terrain-variant-families`.
 
 **Closed 2026-10-10.** Every lane merged. Grown on Ben's walks: BL-1246 (ground one master), BL-1250 (lens washes ground), BL-1251 (tiles hold their own ground), BL-1253 (roads painted), BL-1254 (ground crisper), BL-1256 (ground look C-F), BL-1257 (roads thin lens), BL-1258 (towns denser), BL-1259 (ground disk cache), BL-1260 (canvas wide-rung build), BL-1291 (roads as tile sets), BL-1292 (borders hard edges). Carried to sprint 52: BL-1247 (ground benchmark), BL-1293 (anchor rings clip), BL-1255 (rail rung). Live clicks still owed are the pending rows in requirements.json.
+
+## Sprint 78 — multiplayer groundwork (opened 2026-12-11, v0.6.0)
+
+Ben's multiplayer rulings (2026-12-11); the design is in `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`
+and `docs/ui/STARTUP.md` § The seat. Base: `claude/multiplayer-lobbies-nations-92c630` at 28af3d568;
+worked there and merged to main once multiplayer is done. Requirement group
+`sprint-78-multiplayer-groundwork`. Two lanes in parallel, each in its own worktree; the main
+session merges L1 first (it moves no world digest), then L2, builds, verifies and takes a cold
+review per item.
+
+- [x] **L1 — BL-1900 (twin-sim harness).** Files: `tools/verify/lockstep_twin.cpp` (new), a thread-cap seam in `src/world/` (one small header + `logistics.cpp`, `market_clearing.cpp`), the harness build lists.
+  - [x] T1 the thread cap: a process-wide `world/*` worker cap, default the current behaviour (R2). provides: the cap setter, named by the lane.
+  - [x] T2 the harness: app-order build, snapshot copy, one command stream, digest every tick, first divergence named (R1). consumes: T1 for the cap-1 vs cap-N run.
+  - [x] T3 late join at tick k (R3); the perturbation control and the command count (R4); the threaded-pass audit in the header (R2).
+- [x] **L2 — BL-1901 (random seat draw).** Files: `src/core/app.{hpp,cpp}`, `src/ui/seat_screen.cpp` (retired), the loading/round-6 surfaces, `src/core/save_game.*` (draw seed), `src/core/verify_api.cpp`, `docs/ai/ACTIONS.json`, `docs/ui/ui_elements.json`, `docs/ui/question_log.json`, `scripts/verify/*`.
+  - [x] T1 the draw seed: rolled at Begin, recorded in the save (format bump), the draw issued as `take_seat` (R5, R6). provides: the draw entry point.
+  - [x] T2 retire `app_screen::choosing_seat` and the Spectate press; `--seat` and `--spectate` unchanged (R6).
+  - [x] T3 the preview on the waiting surface (R7). consumes: T1.
+  - [x] T4 dictionary, surface inventory, question log and verify scripts (R8).
+- [x] **Main session.** Merge L1 then L2, `verifier-review`, the integrating build, save_roundtrip / world_determinism / spectator_determinism, lockstep_twin, the visual capture, a cold review per item, a live look at the preview, one commit per item.
+  - [x] merged (L1 ef0e46cfe, L2 e7cc2cda1), integrating build OK, harness gate green bar the base-identical spectator_determinism rows, cold review per item (findings fixed).
+  - [x] live look at the preview: Ben, release build, 2026-12-12 ("Preview looks good"; heading drops "drawn at random").
+
+## Sprint 79 — multiplayer netcode (opened 2026-12-12, v0.6.0)
+
+Design: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md` (§ Host-ordered lockstep, § Seats, § Desync, § Preserve now 5).
+Base: `claude/multiplayer-lobbies-nations-92c630` after the sprint 78 close. Requirement group
+`sprint-79-multiplayer-netcode`. BL-1899 and BL-1902 run in parallel, each in its own worktree;
+the seat set and the session layer meet only in the main session's integration. BL-1878 follows
+on the merged branch, since it needs both.
+
+- [x] **L1 — BL-1899 (N seats).** Files: `src/world/world.{hpp,cpp}`, `src/world/world_save.cpp`, the `world/*` readers of `player_entity` / `is_player`, `src/core` and `src/ui` readers through a viewing-nation lookup, `tools/verify/lockstep_twin.cpp` (a two-seat run).
+  - [x] T1 audit every reader of `player_entity` / `is_player` and sort it: simulation (membership of the seat set) or view (the viewing nation). The audit goes in the commit message.
+  - [x] T2 the seat set on `world`, hashed and saved (bump); a one-seat world hashes as before (R1).
+  - [x] T3 simulation readers to set membership; a two-seat harness run (R2).
+  - [x] T4 view readers to an app-side viewing nation; `--spectate` intact (R3); gate harnesses (R4).
+- [x] **L2 — BL-1902 (netcode core).** Files: `CMakeLists.txt` (ENet FetchContent at a pinned tag), `src/core/net_transport.{hpp,cpp}` (the only file that includes ENet), `src/core/net_session.{hpp,cpp}`, `src/core/sim_loop.*` (the stall), `src/main.cpp` (`--host`, `--join`), a harness.
+  - [x] T1 ENet in the build, behind the transport interface (R5).
+  - [x] T2 the session: stamping, the per-tick set, the stall, time as session commands (R6).
+  - [x] T3 the handshake and the wire validation, with a malformed-message harness (R7).
+  - [x] T4 the loopback proof: two headless instances, same world seed and draw seed, >=100 econ ticks, identical hash logs (R8). Before seats exist the session table, not the world, says which nation a connection commands.
+- [x] **Main session.** Merge L1 then L2; wire the session's connection table to the seat set; build; gate harnesses; cold review per item.
+- [x] **L3 — BL-1878 (join and resync)**, on the merged branch: snapshot join in framed pieces (R9), per-tick hash exchange (R10), reload and replay with a desync folder (R11).
+
+## Sprint 80 — multiplayer you can play (opened 2026-12-13, v0.6.0)
+
+Ben, 2026-12-13: "Begin on these" (BL-1879, BL-1880, BL-1882; BL-1881 public lobbies stays
+blocked on the directory call). Design: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md` § Lobbies,
+§ Seats, § A dropped seat, § Preserve now 5-6; the dropped-seat grant in `docs/ai/AI_OPPONENT.md`
+§ 11. Base: `claude/multiplayer-lobbies-nations-92c630` at 2900648b2. Requirement group
+`sprint-80-multiplayer-play`. Two lanes in their own worktrees; BL-1879 in the main session, since
+it is the integration (the app's frame loop on the session).
+
+- [ ] **L1 — BL-1882 (per-seat views).** Files: `src/world/{survey_system,supply_system,sea_combat,market_clearing,trade}.cpp`, `world.hpp`, `world_save.cpp` (bump), `tools/verify/lockstep_twin.cpp`. A one-seat world hashes as today (the 16 digests unmoved, R12); seat B's survey, sightings and exchanges are B's (R13).
+- [ ] **L2 — BL-1880 (dropped-seat AI).** Files: `src/core/net_session.*` (unseat and reseat entries), `src/core/net_headless.cpp`, `src/world/corp_ai.cpp`, `src/world/nation_ai.cpp`, a held flag in world state (bump), `net_wire_harness`, `lockstep_twin`. Drop and rejoin stamped on one step; between them the scorer acts for the nation, after it does not (R14); no drop hashes as today (R12).
+- [ ] **Main — BL-1879 (private lobby).** Files: `src/core/app.{hpp,cpp}`, a new `src/core/net_play.{hpp,cpp}`, `src/ui/startup_screens.cpp` (Host, Join, the lobby), `src/main.cpp`, `docs/ai/ACTIONS.json`, `docs/ui/ui_elements.json`, `docs/ui/question_log.json`.
+  - [ ] T1 the app on the session: at each economy boundary the frame loop waits for the step's set and applies it before `step_economy`; presses and the time controls route to the session in a networked game (R15).
+  - [ ] T2 each joiner's major drawn from the draw seed, never two the same (R16).
+  - [ ] T3 menu Host and Join; the lobby screen lists the humans and their drawn seats; a join code; Start opens play paused (R17).
+  - [ ] T4 dictionary, surface inventory, question log; a live click with two instances (R17).
+- [ ] **Main session.** Merge L1 then L2; build; gate harnesses (net_wire, lockstep_twin, save_roundtrip, world_determinism, the digest check, the loopbacks); cold review per item; one commit per item.

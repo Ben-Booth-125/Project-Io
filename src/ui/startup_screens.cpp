@@ -159,6 +159,7 @@ void app::open_new_world_wizard()
     // Nothing is generated yet — the wizard runs on a throwaway preview and only
     // commits when the player reaches its last round and presses "Begin".
     prime_wizard_setup();
+    reset_session_draw_seed(); // BL-1901: a new game draws its seat afresh
     m_wiz_quick_start = false;
     m_wiz_round = 0;
     m_wiz_dirty = true;
@@ -260,6 +261,7 @@ void app::open_quick_start()
     // only place, and Quick Start still skips every other round. Its Begin
     // calls `quick_start`, the cold build.
     prime_wizard_setup();
+    reset_session_draw_seed(); // BL-1901: a new game draws its seat afresh
     m_wiz_quick_start = true;
     m_wiz_round       = wizard_setup_round;
     m_wiz_dirty       = true;
@@ -390,8 +392,8 @@ void app::quick_start()
     // second generation path: it is Begin with no wizard behind it, so
     // begin_new_game takes its cold case (launch_cold_build --
     // make_hard_coded_world, then finish_campaign_world, the call round 6
-    // makes), behind the one loading bar, and poll_worldgen lands on the seat
-    // canvas exactly as the wizard's Begin does. Same settings, same world
+    // makes), behind the one loading bar, and poll_worldgen takes the drawn
+    // seat exactly as the wizard's Begin does (BL-1901: no seat canvas). Same settings, same world
     // (§ Handoff: a cold build and an adopted world open on one state hash).
     //
     // The wizard's one write on the way in is made here too, so the
@@ -956,6 +958,7 @@ void app::launch_wizard_history_run(int lapse_index, bool live_under_verify)
     // the old cache is released now, the new one lands with the world.
     std::shared_ptr<wizard_world_cache> cache;
     std::shared_ptr<std::promise<ui::history_lapse>> round6_record;
+    finish_before_settle_hook                        round6_seat_hook; // BL-1901
     if (lapse_index == wizard_lapse_round_count - 1)
     {
         drop_wizard_world("round 6 is running its build again");
@@ -979,6 +982,12 @@ void app::launch_wizard_history_run(int lapse_index, bool live_under_verify)
         prog.weight_after.store(finish_campaign_weight_ms(m_pending_world_params),
                                 std::memory_order_relaxed);
         m_wiz_world_pending = cache;
+        // BL-1901 (STARTUP.md § The seat): the seat is drawn on this worker the
+        // moment the majors are fixed, and round 6's tail previews it.
+        m_seat_preview.reset();
+        m_preview_slot = cache;
+        round6_seat_hook = seat_draw_hook(cache.get(),
+                                          static_cast<std::int32_t>(m_pending_world_params.epoch_year));
         // BL-1084: THE RECORD LANDS AT THE SPAN'S CLOSE, ahead of the world.
         round6_record         = std::make_shared<std::promise<ui::history_lapse>>();
         m_wiz_round6_record   = round6_record->get_future();
@@ -992,7 +1001,8 @@ void app::launch_wizard_history_run(int lapse_index, bool live_under_verify)
     // pre-bake can take it (the live app; never --verify).
     const bool want_ground_roads = cache && m_ground_prebake_on && !m_ground_bake_all;
     auto run = [this, lapse_index, stage, start, cfg, cache, round6_record, cancel,
-                want_ground_roads, params = m_pending_world_params]() -> wizard_landing {
+                want_ground_roads, params = m_pending_world_params,
+                round6_seat_hook = std::move(round6_seat_hook)]() -> wizard_landing {
         generation_progress* const prog = &m_wiz_history_progress[lapse_index];
         // A stopped run hands back nothing: its round went stale, so the
         // landing drops it anyway. Round 6's record channel is always answered,
@@ -1098,7 +1108,7 @@ void app::launch_wizard_history_run(int lapse_index, bool live_under_verify)
         // (STARTUP.md § Handoff), so an adopted world and a cold build open
         // the campaign on one state hash.
         cache->finish = finish_campaign_world(c.w, out->report, cache->registry, params,
-                                              c.gen_cfg, prog);
+                                              c.gen_cfg, prog, round6_seat_hook);
         // THE EARLY RECORD IS THE RECORD: read off the finished report it
         // must be the same one (the tail writes the settlement's nations and
         // history, which the record does not read). Said on every landing.
@@ -1329,6 +1339,9 @@ void app::drop_wizard_world(const char* why)
     m_wiz_world_pending.reset();
     if (held)
     {
+        // BL-1901: the drawn nation was this world's; it goes with it.
+        m_seat_preview.reset();
+        m_preview_slot.reset();
         std::printf("[wizard world] released: %s\n", why);
         std::fflush(stdout);
     }
@@ -1794,12 +1807,50 @@ void app::draw_main_menu()
         const ImVec2 btn = {280.0f, 40.0f};
         const ImVec2 quick_at = ImGui::GetCursorScreenPos();
         if (ImGui::Button("New Game", btn))
+        {
+            cancel_host_request(); // BL-1879: only Host Game hosts
             open_quick_start();
+        }
         m_ui.escape_drawn[ui_state::esc_main_quick_start].x = quick_at.x + btn.x * 0.5f;
         m_ui.escape_drawn[ui_state::esc_main_quick_start].y = quick_at.y + btn.y * 0.5f;
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Set the seed, nations and resources, then build the world\n"
                               "straight through and choose your nation.");
+        ImGui::Dummy(ui::px(0.0f, 6.0f));
+        // MULTIPLAYER (BL-1879; MULTIPLAYER_PRINCIPLES.md § Lobbies): a private lobby.
+        // Host Game builds a world exactly as New Game does, then hosts it; Join Game
+        // takes the host's join code or address.
+        ImGui::BeginDisabled(networked() || m_net_joining);
+        if (ImGui::Button("Host Game", btn))
+        {
+            request_host(net::k_default_port);
+            open_quick_start();
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Build a world, then host it: friends join with the code the lobby shows.\n"
+                              "Every player is drawn a major nation at random.");
+        ImGui::Dummy(ui::px(0.0f, 6.0f));
+        if (!m_join_open)
+        {
+            ImGui::BeginDisabled(m_net != nullptr);
+            if (ImGui::Button("Join Game", btn))
+            {
+                m_join_open = true;
+                m_net_message.clear();
+            }
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Join a friend's game by its join code or address.");
+        }
+        else
+            draw_join_box();
+        if (!m_net_message.empty() && !m_net_joining)
+        {
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + btn.x);
+            ImGui::TextDisabled("%s", m_net_message.c_str());
+            ImGui::PopTextWrapPos();
+        }
         ImGui::Dummy(ui::px(0.0f, 6.0f));
         {
             // Load (STARTUP.md § Main menu; Ben, 2026-11-09): every save, by name. The
@@ -1843,6 +1894,7 @@ void app::draw_main_menu()
                                       {ImGui::GetContentRegionAvail().x, btn.y}))
                     {
                         std::string why; // BL-1641: a refusal with a reason says it here
+                        cancel_host_request(); // BL-1879: a load is never hosted
                         if (load_game_from(shown[static_cast<std::size_t>(i)].path, &why))
                             m_load_list_open = false;
                         else if (!why.empty())
@@ -3375,6 +3427,17 @@ void app::draw_generation_screen()
     }
     ImGui::End();
 
+    // BL-1901 (STARTUP.md § The seat): ROUND 6'S TAIL PREVIEWS THE DRAWN NATION. Once
+    // round 6's worker has drawn the seat (the majors are fixed, the settle still to
+    // run) the preview stands in the round's corner for as long as the player stays on
+    // it; Begin then carries it to the loading screen and the texture bake.
+    if (m_wiz_round == wizard_round_count - 1 && !m_wiz_quick_start)
+    {
+        poll_seat_preview();
+        if (m_seat_preview)
+            draw_seat_preview_window(0.0f, /*corner=*/true);
+    }
+
     // --autostart-windowed: walk the wizard as a player would — dwell ~20 frames
     // a round (so refresh_wizard_preview and the async surface build both run for
     // every round), then press Begin from HERE, inside the wizard's own frame,
@@ -3438,8 +3501,8 @@ void app::draw_generation_screen()
                 && std::chrono::steady_clock::now() - m_autostart_round_t0
                        < std::chrono::milliseconds(dwell_ms);
             // IO_AUTOSTART_BEGIN_DWELL_MS: Begin is held this long after round
-            // 6's world has landed -- the player reading the close, and the
-            // seat canvas a player is shown and the walk skips.
+            // 6's world has landed -- the player reading the close and the
+            // drawn nation's preview.
             static const long long env_begin_dwell_ms = [] {
                 const char* v = SDL_getenv("IO_AUTOSTART_BEGIN_DWELL_MS");
                 return v ? std::atoll(v) : 0LL;

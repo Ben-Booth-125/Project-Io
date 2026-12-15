@@ -502,6 +502,30 @@
    "Main menu, primary button column, between New Game and Quit"
   ],
   [
+   "chrome.menu_host_game",
+   "Main menu, primary button column, under New Game"
+  ],
+  [
+   "chrome.menu_join_game",
+   "Main menu, primary button column, under Host Game"
+  ],
+  [
+   "chrome.lobby_start",
+   "Lobby window over the paused game, host only"
+  ],
+  [
+   "chrome.lobby_close",
+   "Lobby window"
+  ],
+  [
+   "chrome.lobby_leave",
+   "Lobby window"
+  ],
+  [
+   "chrome.speed_networked",
+   "Time controls and the pause keys, in a networked game"
+  ],
+  [
    "chrome.menu_options",
    "Main menu, primary button column, between Load and Quit"
   ],
@@ -643,7 +667,7 @@
   ],
   [
    "gameplay.take_seat",
-   "The nation selection screen at Begin (STARTUP.md § The seat; Ben, 2026-10-10): the list of the MAJOR nations only (a nation holding a champion; majors and seats are one-to-one, so the rows are the major target's count) beside a map of the home body, the seven-part nation card (territory lit on the map, population and GDP, treasury and budget weights, resource profile and deposits, neighbours with their reading and grudges, and history: pattern tags, a short timeline, and a link into the History ledger filtered to the nation), a nation's briefing, and its Confirm press. The ONE pre-play entry in this dictionary: the wizard's rounds have none (NR-804), but the pick is a game act (Ben, 2026-09-24) - it decides which nation the player IS - so an agent must be able to make it. It is a corp_verb (29) sent AS THE NATION (corp == as_nation == the nation), but the seat is taken ONCE, BEFORE PLAY: the in-play agent hosts (--serve's COMMAND and the live --host-agent seam) refuse it with rejected_state, and an agent makes the pick at launch with `--seat <nation-id>` (every new-campaign path, --autostart included). The screen is shaped for up to six humans and seats one (NR-1025). NOTE FOR A PLANNER: the list order is the majors' static landscape score (the ground the nation's own buildings stand on), and a major below the viability floor is MARKED but offered; a marked major is a harder opening, never an illegal one. BL-1406: the list shows NATIONS - name (marked 'below the floor' where the viability floor marked it) and treasury; the Champion and Industry columns and the card's champion section retired with the champion (STARTUP.md § The seat)."
+   "Pre-play, no screen: the seat is DRAWN AT RANDOM (STARTUP.md section The seat; Ben, 2026-12-11: 'Always random, pick screen retired'). The nation selection screen that offered every major is retired; the session rolls a draw seed at Begin (recorded in the save, save_game_version 31), the weighted, floor-shortlisted draw names a major as soon as the majors are fixed (before the settle), and the drawn nation is previewed while the settle and the texture bake run. The seat is then taken through THIS verb, so a drawn seat is the same recorded game act an agent issues. The ONE pre-play entry in this dictionary: the wizard's rounds have none (NR-804), but the seat decides which nation the player IS, so an agent must be able to take it. It is a corp_verb (29) sent AS THE NATION (corp == as_nation == the nation), and it is taken ONCE, BEFORE PLAY: the in-play agent hosts (--serve's COMMAND and the live --host-agent seam) refuse it with rejected_state, and an agent names the seat at launch with `--seat <nation-id>` (every new-campaign path, --autostart included) or reproduces a drawn one with `--draw-seed <N>`. NOTE FOR A PLANNER: the draw is weighted toward majors whose ground clears the viability floor; a major below the floor is a harder opening, never an illegal seat."
   ],
   [
    "gameplay.queue_research",
@@ -671,11 +695,7 @@
   ],
   [
    "chrome.spectate_cli",
-   "Command line. One of the two routes into spectator mode for a human, both at the start of a session; the other is the nation selection screen's Spectate press (chrome.seat_spectate). Before BL-695 the mode was reachable solely from `verify.spectate()` behind --verify, i.e. it was a headless-script capability and not something a person could do."
-  ],
-  [
-   "chrome.seat_spectate",
-   "The nation selection screen at Begin (STARTUP.md § The seat): the Spectate button under the screen's header, always shown, beside the line that explains it. The screen's third answer to 'which nation are you?' - none."
+   "Command line. The one route into spectator mode for a human, at the start of a session (the nation selection screen's Spectate press retired with the screen; Ben, 2026-12-11). Before BL-695 the mode was reachable solely from `verify.spectate()` behind --verify, i.e. it was a headless-script capability and not something a person could do."
   ],
   [
    "chrome.spectate_headless_cli",

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "world/survey_system.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include <algorithm>
 #include <cstdint>
@@ -39,7 +40,7 @@ struct prospect_view
     entity_id                    body  = null_entity;
     bool                         all   = true;    ///< Every tile's deposits are readable.
     const body_survey_knowledge* k     = nullptr; ///< The player nation's record, or null.
-    const survey_state*          s     = nullptr; ///< The body's mirror.
+    survey_state                 s     = {};      ///< The viewing seat's mirror of the body (BL-1882).
     int                          gw = 1, gh = 1;
     /// BL-1798: gw*gh, 1 = the tile lies in a province the player has prospected
     /// (built once per view from those provinces' tiles); empty = none.
@@ -66,13 +67,13 @@ inline prospect_view prospect_view_of(const world& w, entity_id body, bool god_v
     v.body = body;
     const auto bit = w.bodies.find(body);
     if (god_view || bit == w.bodies.end() || !survey_knowledge_applies(w, body)
-        || bit->second.survey.phase == survey_phase::surveyed)
+        || seat_survey_of(w, viewing_seat(w), body).phase == survey_phase::surveyed) // BL-1882
         return v; // all
     v.all   = false;
     v.gw    = std::max(1, bit->second.grid_width);
     v.gh    = std::max(1, bit->second.grid_height);
-    v.s     = &bit->second.survey;
-    v.k     = survey_knowledge_of(w, player_nation(w), body);
+    v.s     = seat_survey_of(w, viewing_seat(w), body);
+    v.k     = survey_knowledge_of(w, viewing_nation(w), body);
     if (v.k != nullptr && !v.k->provinces.empty())
     {
         v.mask.assign(static_cast<std::size_t>(v.gw) * static_cast<std::size_t>(v.gh), 0);

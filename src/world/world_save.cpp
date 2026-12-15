@@ -3120,7 +3120,65 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     }
     // ===== END BL-1841 =====
 
-    // ===== BEGIN BL-1885 (v117): THE QUALIFICATION SCORE, the last section =====
+    // ===== BEGIN BL-1899 (v117): THE SEAT SET past the first, the last section =====
+    if (world_stream_has_seats(version))
+    {
+        w_u32(out, static_cast<uint32_t>(w.extra_seats.size()));
+        for (const entity_id s : w.extra_seats)
+            w_id(out, s);
+        // BL-1882 (v118): each seat past the first's own views, in seat order.
+        if (world_stream_has_seat_views(version))
+            for (const entity_id s : w.extra_seats)
+            {
+                const auto vit = w.seat_views.find(s);
+                const seat_view* v = vit == w.seat_views.end() ? nullptr : &vit->second;
+                w_u32(out, v ? static_cast<uint32_t>(v->survey.size()) : 0u);
+                if (v)
+                    for (const auto& [body, st] : v->survey)
+                    {
+                        w_id(out, body);
+                        w_enum(out, st.phase);
+                        w_int(out, st.regions_total);
+                        w_int(out, st.regions_done);
+                        w_int(out, st.ticks_remaining);
+                    }
+                w_u32(out, v ? static_cast<uint32_t>(v->glimpse_tick.size()) : 0u);
+                if (v)
+                    for (const auto& [body, t] : v->glimpse_tick)
+                    {
+                        w_id(out, body);
+                        w_int(out, t);
+                    }
+            }
+    }
+    // ===== END BL-1899 =====
+
+    // ===== BEGIN BL-1880 (v119): THE SEATS HELD BY THE RIVAL LAYER, the last section =====
+    if (world_stream_has_rival_held(version))
+    {
+        w_u32(out, static_cast<uint32_t>(w.rival_held_seats.size()));
+        for (const entity_id s : w.rival_held_seats)
+            w_id(out, s);
+    }
+    // ===== END BL-1880 =====
+
+    // ===== BEGIN NR-1412 (v120): THE HELD SEATS' RESEARCH QUEUES, the last section =====
+    if (world_stream_has_held_research(version))
+        for (const entity_id s : w.rival_held_seats)
+        {
+            const auto it = w.rival_held_research.find(s);
+            const world::held_research empty{};
+            const world::held_research& q = it != w.rival_held_research.end() ? it->second : empty;
+            w_u32(out, static_cast<uint32_t>(q.queue.size()));
+            for (const std::uint16_t n : q.queue)
+                w_u16(out, n);
+            w_u32(out, static_cast<uint32_t>(q.es_queue.size()));
+            for (const std::uint16_t n : q.es_queue)
+                w_u16(out, n);
+        }
+    // ===== END NR-1412 =====
+
+    // ===== BEGIN BL-1885 (v121): THE QUALIFICATION SCORE, the last section =====
     if (world_stream_has_qualification_score(version))
     {
         std::vector<entity_id> nids;
@@ -3452,13 +3510,66 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out)
 
 void write_world_snapshot_pre_qualification_score(const world& w, std::ostream& out)
 {
-    // VERIFICATION ONLY (BL-1885): the v116 stream shape - no qualification score section.
+    // VERIFICATION ONLY (BL-1885): the v120 stream shape - no qualification score section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_qualification_score);
 }
 
 std::size_t world_save_qualification_score_section_bytes(const world& w)
 {
     return 4 + 12 * w.nations.size();
+}
+
+void write_world_snapshot_pre_seats(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1899): the v116 stream shape - no seat set section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_seats);
+}
+
+void write_world_snapshot_pre_seat_views(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1882): the v117 stream shape - the seat set with no views.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_seat_views);
+}
+
+std::size_t world_save_seats_section_bytes(const world& w)
+{
+    std::size_t n = 4 + 4 * w.extra_seats.size();
+    for (const entity_id s : w.extra_seats) // BL-1882 (v118): each seat's views
+    {
+        n += 8;
+        if (const auto vit = w.seat_views.find(s); vit != w.seat_views.end())
+            n += 17 * vit->second.survey.size() + 8 * vit->second.glimpse_tick.size();
+    }
+    return n;
+}
+
+void write_world_snapshot_pre_rival_held(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1880): the v118 stream shape - no rival-held seats section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_rival_held);
+}
+
+std::size_t world_save_rival_held_section_bytes(const world& w)
+{
+    return 4 + 4 * w.rival_held_seats.size();
+}
+
+void write_world_snapshot_pre_held_research(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (NR-1412): the v119 stream shape - no held seats' research queues.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_held_research);
+}
+
+std::size_t world_save_held_research_section_bytes(const world& w)
+{
+    std::size_t n = 0;
+    for (const entity_id s : w.rival_held_seats)
+    {
+        n += 8;
+        if (const auto it = w.rival_held_research.find(s); it != w.rival_held_research.end())
+            n += 2 * (it->second.queue.size() + it->second.es_queue.size());
+    }
+    return n;
 }
 
 std::size_t world_save_era_goods_bytes(const world& w)
@@ -3470,8 +3581,11 @@ std::size_t world_save_era_goods_bytes(const world& w)
     write_world_snapshot_pre_era_goods(w, narrow);
     const std::size_t carve = w.carve_pricing.body == null_entity
         ? 0 : 4 * (resource_count - k_resource_count_pre_era_goods);
-    // BL-1885: and v117's qualification score section, which v112 lacks too.
-    return wide.str().size() - narrow.str().size() - carve - world_save_qualification_score_section_bytes(w);
+    // The v117..v120 seat sections are in the wide stream and not the narrow one;
+    // they are counted by their own helpers, so they are taken out here.
+    return wide.str().size() - narrow.str().size() - carve - world_save_seats_section_bytes(w)
+         - world_save_rival_held_section_bytes(w) - world_save_held_research_section_bytes(w)
+         - world_save_qualification_score_section_bytes(w); // BL-1885 (v121)
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4305,8 +4419,14 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_migration_carry, world_save_migration_carry_section_bytes }, // v111
         // BL-1841: after the migration carry in writer order.
         { 2 * k_space_key + k_world_save_version_carve_pricing, world_save_carve_pricing_section_bytes }, // v112
-        // BL-1885: after the carve pricing in writer order (v113-v116 add no section).
-        { 2 * k_space_key + k_world_save_version_qualification_score, world_save_qualification_score_section_bytes }, // v117
+        // BL-1899: after the carve pricing in writer order.
+        { 2 * k_space_key + k_world_save_version_seats, world_save_seats_section_bytes }, // v113
+        // BL-1880: after the seat set in writer order.
+        { 2 * k_space_key + k_world_save_version_rival_held, world_save_rival_held_section_bytes }, // v115
+        // NR-1412: after the rival-held seats in writer order.
+        { 2 * k_space_key + k_world_save_version_held_research, world_save_held_research_section_bytes }, // v116
+        // BL-1885: after the held seats' research queues in writer order.
+        { 2 * k_space_key + k_world_save_version_qualification_score, world_save_qualification_score_section_bytes }, // v121
     };
     // BL-1891: v113 adds no section either (it widens the arrays: world_save_era_goods_bytes).
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
@@ -4324,13 +4444,20 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1802: v107 appends the space books. BL-1798: v108 appends the prospected provinces.
     // BL-1819: v109 appends the space design labels. BL-1828: v110 the space raise queue.
     // BL-1840: v111 the migration carry. BL-1841: v112 the carve pricing.
-    // BL-1885: v117 the qualification score, appended after the v116 layout.
     // BL-1891: v113 widens the arrays and adds no section.
-    // BL-1894: v116 widens them again (antimatter), no section.
-    // BL-1893: v115 widens them again (the late Early Space chain: orbital crystals, superconductors, helium-3, nanomaterials, quantum processors and fusion cells), no section.
     // BL-1892: v114 widens them again (the era goods, intelligence), no section.
+    // BL-1885: v121 the qualification score, appended after v120.
+    // BL-1893: v115 widens them again (the late Early Space chain), no section.
+    // BL-1894: v116 widens them again (antimatter), no section.
+    // BL-1899: v117 the seat set. BL-1882: v118 adds no section (the seat set grows each
+    // seat's views, counted in world_save_seats_section_bytes). BL-1880: v119 the seats
+    // held by the rival layer. NR-1412: v120 the held seats' research queues.
     static_assert(world_save_version == k_world_save_version_qualification_score
-                      && k_world_save_version_qualification_score == k_world_save_version_antimatter + 1
+                      && k_world_save_version_qualification_score == k_world_save_version_held_research + 1
+                      && k_world_save_version_held_research == k_world_save_version_rival_held + 1
+                      && k_world_save_version_rival_held == k_world_save_version_seat_views + 1
+                      && k_world_save_version_seat_views == k_world_save_version_seats + 1
+                      && k_world_save_version_seats == k_world_save_version_antimatter + 1
                       && k_world_save_version_antimatter == k_world_save_version_late_chain + 1
                       && k_world_save_version_late_chain == k_world_save_version_intelligence + 1
                       && k_world_save_version_intelligence == k_world_save_version_era_goods + 1
@@ -4460,11 +4587,15 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_space_raises // BL-1828: v109, nothing under construction
             && version != k_world_save_version_pre_migration_carry // BL-1840: v110, every migration carry 0
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
-            && version != k_world_save_version_pre_qualification_score // BL-1885: v116, every score unseeded
+            && version != k_world_save_version_pre_qualification_score // BL-1885: v120, every score unseeded
             && version != k_world_save_version_pre_era_goods // BL-1891: v112, arrays 56 wide
             && version != k_world_save_version_pre_antimatter // BL-1894: v115, arrays 65 wide
             && version != k_world_save_version_pre_late_chain // BL-1893: v114, arrays 59 wide
             && version != k_world_save_version_pre_intelligence // BL-1892: v113, arrays 58 wide
+            && version != k_world_save_version_pre_seats // BL-1899: v116, one seat or none
+            && version != k_world_save_version_pre_seat_views // BL-1882: v117, no seat's own views
+            && version != k_world_save_version_pre_rival_held // BL-1880: v118, no seat held by the rival layer
+            && version != k_world_save_version_pre_held_research // NR-1412: v119, no held seat's research queue
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
             && version != k_world_save_version_space_merge // BL-1641: v93, the same layout as v94
@@ -5155,14 +5286,30 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             if (!(r_i32(in, days) && r_i32(in, rate) && r_i32(in, paid) && r_i32(in, milli)
                   && r_i32(in, cday) && r_i32(in, share) && r_i32(in, owed) && r_f32(in, credit)))
                 return false;
-            // Ben, 2026-10-25: materials owed are non-negative and bounded (a year
-            // of milli-days is far past any reachable figure); credits paid at
-            // placement are finite, non-negative, and held by a site only.
-            if (owed < 0 || owed > 4 * qd * 1000 || !std::isfinite(credit) || credit < 0.0f
+            // Ben, 2026-10-25: materials owed are non-negative and bounded; credits
+            // paid at placement are finite, non-negative, and held by a site only.
+            // BL-1900: the bound was `4 * qd` milli-days, written as "a year" when
+            // qd was a 90-day quarter; BL-1642 made qd a 30-day month and it fell
+            // to 120 days, which a starved site reaches in play (lockstep_twin,
+            // seed 0, a rival site owing 144822 at the ninth played tick) - the
+            // game wrote saves its own reader refused. A site owes at most the
+            // days it has built, so its build duration: the authored days times
+            // the site multiplier (landform up to 2, reach up to 1 + the Lua
+            // reach scale, promotion up to 8 - construction.cpp), today at worst
+            // a tier-5 centre works on a mountain at the reach edge, 90 x 8 x 2 x
+            // 2 = 2880 days. The bound is not tied to those caps, which live in
+            // data, so it is a century of days: a sanity bound against a hostile
+            // snapshot with an order of magnitude over today's worst site, in
+            // days, not in ticks. Raise it if a multiplier ever nears it.
+            constexpr int k_owed_bound_milli = 36500 * 1000;
+            if (owed < 0 || owed > k_owed_bound_milli || !std::isfinite(credit) || credit < 0.0f
                 || (credit > 0.0f && b.ticks_remaining <= 0))
                 return false;
             const bool site_ok = (b.ticks_remaining > 0)
-                ? (days > 0 && days <= b.ticks_remaining * qd && (days + qd - 1) / qd == b.ticks_remaining)
+                // ceil(days / qd) == ticks_remaining implies days <= ticks * qd;
+                // no multiply, so an unchecked ticks_remaining from a hostile
+                // snapshot cannot overflow here.
+                ? (days > 0 && (days + qd - 1) / qd == b.ticks_remaining)
                 : (days == 0);
             if (!site_ok || rate < 0 || rate > 1000 || paid < 0 || paid > qd
                 || milli < 0 || milli >= 1000 || cday < 0 || cday > qd || share < 0 || share > 1000)
@@ -8262,8 +8409,137 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         s.carve_pricing = std::move(cp);
     }
     // ===== END BL-1841 =====
-    // ===== BEGIN BL-1885 (v117): the qualification score. Untrusted, refused whole on any
-    // breach of world_save.hpp's v113 paragraph. A v116 (and older) stream ends before it:
+    // ===== BEGIN BL-1899 (v117): the seat set past the first. Untrusted, refused whole on
+    // any breach of world_save.hpp's v113 paragraph. A v112 (and older) stream ends before
+    // it: one seat or none. =====
+    if (world_stream_has_seats(version))
+    {
+        uint32_t n = 0;
+        // Cold review (sprint 79): only the states add_seat can produce - extra
+        // seats need a first seat, and every seat is a MAJOR nation.
+        if (!r_u32(in, n) || n > k_max_seats - 1 || (n > 0 && s.player_entity == null_entity))
+            return false;
+        std::vector<entity_id> seats;
+        seats.reserve(n);
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id id = null_entity;
+            if (!r_id(in, id) || id == null_entity || id == s.player_entity || !is_major_nation(s, id)
+                || std::find(seats.begin(), seats.end(), id) != seats.end())
+                return false;
+            seats.push_back(id);
+        }
+        s.extra_seats = std::move(seats);
+        // BL-1882 (v118): each seat past the first's own views, refused whole on any breach
+        // of world_save.hpp's v114 paragraph. A v113 stream ends before them: no seat past the
+        // first has a view of its own, and the first seat's live in the old stores.
+        s.seat_views.clear();
+        if (world_stream_has_seat_views(version))
+            for (const entity_id seat : s.extra_seats)
+            {
+                seat_view v;
+                uint32_t ns = 0;
+                if (!r_u32(in, ns) || ns > s.bodies.size())
+                    return false;
+                entity_id prev = null_entity;
+                for (uint32_t k = 0; k < ns; ++k)
+                {
+                    entity_id body = null_entity;
+                    survey_state st;
+                    if (!r_id(in, body) || !r_enum(in, st.phase, max_survey) || !r_int(in, st.regions_total)
+                        || !r_int(in, st.regions_done) || !r_int(in, st.ticks_remaining))
+                        return false;
+                    const auto bit = s.bodies.find(body);
+                    // Review fix: never the home world or the star - the mirror never writes them.
+                    if (bit == s.bodies.end() || (k > 0 && body <= prev) || static_cast<uint8_t>(st.phase) == 1
+                        || body == s.home_body || body == s.star_body)
+                        return false;
+                    const int regions = survey_region_count(bit->second.grid_width, bit->second.grid_height);
+                    if (st.regions_done < 0 || st.regions_done > st.regions_total || st.regions_total > regions)
+                        return false;
+                    const int want_ticks = st.phase == survey_phase::scanning ? k_survey_ticks_orbit_mapped : 0;
+                    if (st.ticks_remaining != want_ticks
+                        || (st.phase == survey_phase::surveyed && st.regions_done != st.regions_total))
+                        return false;
+                    v.survey.emplace_hint(v.survey.end(), body, st);
+                    prev = body;
+                }
+                uint32_t ng = 0;
+                if (!r_u32(in, ng) || ng > s.bodies.size())
+                    return false;
+                prev = null_entity;
+                for (uint32_t k = 0; k < ng; ++k)
+                {
+                    entity_id body = null_entity;
+                    int t = 0;
+                    // Review fix: a day tick is never negative (a reader subtracts it from today).
+                    if (!r_id(in, body) || !r_int(in, t) || s.bodies.count(body) == 0 || (k > 0 && body <= prev)
+                        || t < 0)
+                        return false;
+                    v.glimpse_tick.emplace_hint(v.glimpse_tick.end(), body, t);
+                    prev = body;
+                }
+                if (!v.survey.empty() || !v.glimpse_tick.empty())
+                    s.seat_views.emplace(seat, std::move(v));
+            }
+    }
+    // ===== END BL-1899 =====
+    // ===== BEGIN BL-1880 (v119): the seats held by the rival layer. Untrusted, refused
+    // whole on any breach of world_save.hpp's v115 paragraph. A v114 (and older) stream
+    // ends before it: no seat is held. =====
+    if (world_stream_has_rival_held(version))
+    {
+        uint32_t n = 0;
+        // Only the states hand_seat_to_rival can produce: each held seat an extra
+        // seat of this stream, ascending.
+        if (!r_u32(in, n) || n > k_max_seats - 1 || n > s.extra_seats.size())
+            return false;
+        std::vector<entity_id> held;
+        held.reserve(n);
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id id = null_entity;
+            if (!r_id(in, id) || id == null_entity
+                || std::find(s.extra_seats.begin(), s.extra_seats.end(), id) == s.extra_seats.end()
+                || (!held.empty() && id <= held.back()))
+                return false;
+            held.push_back(id);
+        }
+        s.rival_held_seats = std::move(held);
+    }
+    // ===== END BL-1880 =====
+    // ===== BEGIN NR-1412 (v120): the held seats' research queues, one per held seat in
+    // order. Untrusted, refused whole on any breach of world_save.hpp's v116 paragraph. A
+    // v115 stream ends before it: each held seat keeps an empty queue. =====
+    if (world_stream_has_held_research(version))
+    {
+        std::map<entity_id, world::held_research> kept;
+        const auto read_queue = [&in](std::vector<std::uint16_t>& q, int limit)
+        {
+            uint32_t n = 0;
+            if (!r_u32(in, n) || n > static_cast<uint32_t>(limit))
+                return false;
+            q.resize(n);
+            for (std::uint16_t& e : q)
+                if (!r_u16(in, e) || e >= limit)
+                    return false;
+            return true;
+        };
+        for (const entity_id seat : s.rival_held_seats)
+        {
+            world::held_research q;
+            if (!read_queue(q.queue, io::dg::node_count) || !read_queue(q.es_queue, io::es::node_count))
+                return false;
+            kept.emplace(seat, std::move(q));
+        }
+        s.rival_held_research = std::move(kept);
+    }
+    else
+        for (const entity_id seat : s.rival_held_seats)
+            s.rival_held_research.emplace(seat, world::held_research{});
+    // ===== END NR-1412 =====
+    // ===== BEGIN BL-1885 (v121): the qualification score. Untrusted, refused whole on any
+    // breach of world_save.hpp's v121 paragraph. A v120 (and older) stream ends before it:
     // every score stays unseeded, and the next economy step seeds it. =====
     if (world_stream_has_qualification_score(version))
     {

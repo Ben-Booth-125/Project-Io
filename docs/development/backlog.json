@@ -64,7 +64,7 @@
    "status": "designed",
    "glyph": "○",
    "sprint": 66,
-   "version_goal": "v0.6.0",
+   "version_goal": "v0.7.0",
    "written": "2026-11-10",
    "parked": false,
    "blocked_on": null,
@@ -262,7 +262,7 @@
   {
    "glyph": "~",
    "sprint": 66,
-   "version_goal": "v0.6.0",
+   "version_goal": "v0.7.0",
    "written": "2026-11-19",
    "parked": false,
    "blocked_on": null,
@@ -1484,8 +1484,335 @@
    "design": "Ben, 2026-12-10 (sprint 77 playtest form) (playtest item 20): the Early Space tree is laid out on rings like the Digitisation tree - its three branches as wedges, depth outward - reusing the polar layout machinery instead of three columns. UI only; question_log and goldens move."
   },
   {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": 79,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [],
+   "id": "BL-1899",
+   "short_name": "MP_N_SEATS",
+   "category": "Generation",
+   "priority": "A",
+   "difficulty": 4,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/world/world.hpp",
+    "src/world/world.cpp",
+    "src/world/world_save.cpp"
+   ],
+   "title": "The world holds a seat per human, not one player_entity",
+   "design": "Ben, 2026-12-11 (build multiplayer now). docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § The work, N seats; § Preserve now 5. WORK: widen world::player_entity and the one-is_player invariant to a set of seats keyed by nation; every reader of the seat reads it through a lookup for the viewing nation; state_hash and the save stream carry the set (save bump). Single player is one seat and must hash as before apart from the format word. Requires the --spectate path (no seat) to stay intact."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": 78,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [],
+   "id": "BL-1900",
+   "short_name": "MP_TWIN_SIM_HARNESS",
+   "category": "Verification",
+   "priority": "A",
+   "difficulty": 3,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "tools/verify/",
+    "src/world/logistics.cpp",
+    "src/world/market_clearing.cpp"
+   ],
+   "title": "Two worlds fed one command stream hash alike every tick; threaded passes combine in a fixed order",
+   "design": "Ben, 2026-12-11. docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Desync, § The work (deterministic threaded passes). WORK: a tools/verify harness that builds one world twice (and once from its own save snapshot), feeds both the same corp_command stream across the seed library, and compares world::state_hash every tick, naming the first diverging tick. Audit every threaded pass in world/* (logistics.cpp, market_clearing.cpp and any other std::thread/async user) so its results combine in a fixed order regardless of thread count; run the harness at 1 and N threads. Wrap as a skill (needs Ben's permission)."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": 78,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [],
+   "id": "BL-1901",
+   "short_name": "RANDOM_SEAT_DRAW",
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 3,
+   "authority_doc": "docs/ui/STARTUP.md",
+   "files": [
+    "src/core/app.cpp",
+    "src/world/corporation_generation.cpp",
+    "docs/ai/ACTIONS.json",
+    "docs/ui/ui_elements.json",
+    "docs/ui/question_log.json"
+   ],
+   "title": "Seats are drawn at random; the nation selection screen is retired",
+   "design": "Ben, 2026-12-11: \"Always random, pick screen retired.\" STARTUP.md § The seat. WORK: Begin draws a major from a draw seed the session rolls and records in the save, and issues take_seat; --seat still names one for harnesses; --spectate stays the spectate route. Retire app_screen::choosing_seat, the nation card and the Spectate press; update ACTIONS.json (gameplay.take_seat, chrome.seat_spectate, the quick-start expected_output), ui_elements.json (UI-124, UI-125), question_log.json, and the verify scripts that drive the screen (nation_select, seat_pick, quick_start). Ben, 2026-12-11 (NR-1375): the draw is taken once the landscape search has chosen the world, and the drawn nation is previewed (name, territory lit, origin sentence, neighbours; settle figures fill in) on whatever surface waits on the settle and the texture bake; no reroll, no Confirm; take_seat still lands after the settle. Needs a live click."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": 79,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [
+    "BL-1899",
+    "BL-1900"
+   ],
+   "id": "BL-1902",
+   "short_name": "MP_NETCODE_CORE",
+   "category": "Tooling",
+   "priority": "A",
+   "difficulty": 5,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/core/",
+    "CMakeLists.txt"
+   ],
+   "title": "Host-ordered lockstep netcode in the engine",
+   "design": "Ben, 2026-12-11: \"In engine, amend rule.\" docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep; TECH_FOUNDATIONS.md § Agent interface (Io instances only). WORK: pick and fetch a transport library (GameNetworkingSockets or ENet; record the call); a session layer where clients send corp_commands to the host and the host stamps each a fixed input delay ahead and broadcasts the per-tick set; sim_loop stalls on a tick until its set has arrived; the join handshake refuses a different build or save-stream version; speed and pause travel as session commands. Every message is untrusted wire input (standing rule): validate as the landed value, reject whole, mutate nothing on rejection; the host gates which nation a connection may command. Two instances on one machine over loopback is the first proof. Time (Ben, 2026-12-11, NR-1376): every player may set speed, pause and resume; two time commands on one tick apply in host order."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": 79,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [
+    "BL-1902"
+   ],
+   "id": "BL-1878",
+   "short_name": "MP_JOIN_AND_RESYNC",
+   "category": "Tooling",
+   "priority": "A",
+   "difficulty": 4,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/core/",
+    "src/world/world_save.cpp"
+   ],
+   "title": "A joining or diverged client takes the host snapshot; desyncs are caught by state hash",
+   "design": "Ben, 2026-12-11. docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Lobbies (world reaches a client as the snapshot), § Desync. WORK: send the tick-boundary snapshot to a joining client in framed pieces; clients exchange state_hash each economy tick; a mismatch reloads the host snapshot and replays commands since; each desync writes both snapshots to a desync folder for diagnosis."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [
+    "BL-1901",
+    "BL-1878"
+   ],
+   "id": "BL-1879",
+   "short_name": "MP_PRIVATE_LOBBY",
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 4,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/core/app.cpp",
+    "src/ui/"
+   ],
+   "title": "Private lobbies: host a game, join by address or code, see the seats, start",
+   "design": "Ben, 2026-12-11: \"Private first (join code / IP), public later.\" docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Lobbies. WORK: main-menu Host and Join; the host runs the wizard, then a lobby screen lists connected humans and their drawn seats; Join takes an address or the host's join code; the host's Start seats everyone on one stamped step, through the stream's seat entry (net_session set_entry::kind::seat -> add_seat), and opens play paused. Each joining human's major is DRAWN from the draw seed (MULTIPLAYER_PRINCIPLES § Seats); the headless --host pool hands seats out in seat-ranking order, a test convenience the lobby replaces (2026-12-12). New surface: question_log, ui_elements and ACTIONS.json entries. Needs a live click with two instances."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [
+    "BL-1878"
+   ],
+   "id": "BL-1880",
+   "short_name": "MP_DROPPED_SEAT_AI",
+   "category": "Economy",
+   "priority": "B",
+   "difficulty": 3,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/world/corp_ai.cpp",
+    "src/world/nation_ai.cpp"
+   ],
+   "title": "A disconnected human's nation runs under the rival layer until they rejoin",
+   "design": "Ben, 2026-12-11: \"Scored AI takes over (new AI grant).\" Granted in AI_OPPONENT.md § 11; docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § A dropped seat. WORK: the host stamps drop and rejoin as session commands; between them the nation joins the scorer's actor set under every rival grant; on rejoin it leaves the set on the stamped tick and nothing queued carries as a plan; a rejoining client takes the snapshot. Twin-sim harness covers a drop and rejoin."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-11",
+   "parked": false,
+   "blocked_on": "Directory choice (MULTIPLAYER_PRINCIPLES.md § What is open)",
+   "author": "Ben (multiplayer design form, 2026-12-11); filed by Claude",
+   "requires": [
+    "BL-1879"
+   ],
+   "id": "BL-1881",
+   "short_name": "MP_PUBLIC_LOBBIES",
+   "category": "UI",
+   "priority": "C",
+   "difficulty": 4,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/core/"
+   ],
+   "title": "Public lobbies a directory lists",
+   "design": "Ben, 2026-12-11: public lobbies follow private ones. docs/multiplayer/MULTIPLAYER_PRINCIPLES.md § Lobbies, § What is open (the directory: Steam, Epic Online Services, or Io's own server). Blocked on that call; also weigh full-world knowledge for strangers."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-12",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude, from the sprint 79 cold review of BL-1899 (seat per human)",
+   "requires": [
+    "BL-1899"
+   ],
+   "id": "BL-1882",
+   "short_name": "MP_PER_SEAT_VIEWS",
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/world/survey_system.cpp",
+    "src/world/supply_system.cpp",
+    "src/world/sea_combat.cpp",
+    "src/world/market_clearing.cpp",
+    "src/world/trade.cpp",
+    "src/world/world.hpp",
+    "src/world/world_save.cpp"
+   ],
+   "title": "Per-seat knowledge: each human's survey, glimpses, sightings and ledger rows are their own",
+   "design": "MULTIPLAYER_PRINCIPLES.md § Preserve now 5 and 6: knowledge is keyed by nation and a viewer's knowledge is a function of the viewer. The sprint 79 cold review of BL-1899 found the world still holds ONE store each, so a second human shares or loses it: (1) the per-body survey (survey_system.cpp:98) and the convoy glimpse store (supply_system.cpp:533) are now written by EVERY seat, so seat B's survey shows on seat A's screen, and the survey also gates rival site picks (corp_ai.cpp tile_surveyed), so B's surveying moves what rivals build; (2) ships_found_by_player (sea_combat.cpp:1427) stays the first seat's, so seat B is shown A's sightings and loses its own; (3) market clearing folds every seat's exchanges into one 'mine' row (market_clearing.cpp:2001); (4) the trade-flow window, standings is_player/capital_disclosed and the levy author still read the first seat. WORK: key each by nation (a per-seat store, hashed and saved, a save bump), readers take the viewing nation on screen and the owning nation in the sim; a one-seat world must hash and play as today. lockstep_twin with two seats checks seat B's survey never shows on A."
+  },
+  {
+   "status": "designed",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-12",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude, from the sprint 79 gate (fails at the merge base too)",
+   "requires": [],
+   "id": "BL-1897",
+   "short_name": "HARNESS_BASE_FAILS",
+   "category": "Economy",
+   "priority": "B",
+   "difficulty": 2,
+   "authority_doc": "docs/economy/LOGISTICS.md",
+   "files": [
+    "tools/verify/base_harness.cpp",
+    "tools/verify/nation_tech_harness.cpp"
+   ],
+   "title": "Two economy harness rows fail on the sprint 79 base: base_harness R1b and nation_tech_harness T2p/T2r",
+   "design": "Found 2026-12-12 by the sprint 79 gate; both fail identically at merge base 720784da8 (built and run there), so neither is multiplayer work. base_harness R1b: \"with no hub the same mine extracts 12.00: a base makes no points of its own, as no city does\" fails (30/31). nation_tech_harness T2p \"Route Planning I: the holder's corp prices an overland leg x0.98\" and T2r \"a ported leg discounts its haul, never its port handling\" fail. WORK: find the commit that moved each (bisect on main), fix the cause or bring Ben the re-pin with the cause. Never weaken a row to pass."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": "v0.6.0",
+   "written": "2026-12-14",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (BL-1880 lane report, 2026-12-14)",
+   "requires": [
+    "BL-1880"
+   ],
+   "id": "BL-1898",
+   "short_name": "MP_DROP_DETECT_TIMEOUT",
+   "category": "Economy",
+   "priority": "B",
+   "difficulty": 2,
+   "authority_doc": "docs/multiplayer/MULTIPLAYER_PRINCIPLES.md",
+   "files": [
+    "src/core/net_session.cpp",
+    "src/core/net_transport.cpp",
+    "src/core/net_play.cpp"
+   ],
+   "title": "Detect a dead seat in seconds, not minutes",
+   "design": "A dropped seat is noticed only when the transport gives up on the connection, 120 to 600 s by net_transport.cpp's own constants; until then the host stalls every step on the dead client (about 11 minutes in the BL-1880 loopback). The session should drop a seat that has acked nothing for a short wall-clock span (a few seconds, tuned live) and stamp its unseat then, so the rest play on. A slow but live client must not be dropped: the span is measured against acks, and a client mid-snapshot is exempt."
+  },
+  {
    "status": "in_progress",
-   "glyph": "◐",
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-14",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (playtest, 2026-12-14); filed by Claude",
+   "requires": [],
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 1,
+   "id": "BL-1895",
+   "short_name": "FORECAST_FALSE_SHORTAGE",
+   "authority_doc": "docs/economy/MARKETS.md",
+   "files": [
+    "src/world/site_quote.cpp"
+   ],
+   "title": "The forecast no longer calls every processor short of its first input",
+   "design": "Ben, 2026-12-14 (playtest): a Food Processor's card read 'Short of agricultural produce' with a full shelf of it and the plant making money, and its money column read Qty 0. Cause: site_quote.cpp own_bid_admitted tested the price against reservation_mult x base, and BL-1875 (no fair-price ceiling) set reservation_mult to 0, so the test failed for every priced input and quote_site called every processor starved. With the ceiling off every bid is admitted, as shelf_admits already reads it. quote_site is read by the Build door, the site finder and the building card only, never by the economy or a rival, so no digest moves."
+  },
+  {
+   "status": "in_progress",
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-14",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (playtest, 2026-12-14); filed by Claude",
+   "requires": [],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 2,
+   "id": "BL-1896",
+   "short_name": "POWER_COSTED",
+   "authority_doc": "docs/economy/PRODUCTION.md",
+   "files": [
+    "src/world/building_profit.hpp",
+    "src/world/building_profit.cpp",
+    "src/world/site_quote.cpp",
+    "src/ui/selection_panel.cpp",
+    "docs/economy/PRODUCTION.md"
+   ],
+   "title": "Every profit reckoning charges power as an input, and the card shows its row",
+   "design": "Ben, 2026-12-14 (playtest; 'Full build for the power change'): BL-1874 (power as an input) bills power apart from the recipe's inputs, so the card's money column had no Power row and neither profit estimate charged it: estimate_building_profit (last month: the card and the rivals' loss-streak idle) and estimate_prospective_profit (the forecast, the Build door and the rival scorer). Both now charge power inside input_cost at the building's own market's posted power price: realised from the tick's power_drawn, prospective from building_power_need at the run priced. building_profit carries power_qty / power_cost (a part of input_cost) so the card draws a Power input row. Written into PRODUCTION.md § Power is an input, 'What it costs'. A world mover: rival build choices and idles read these estimates; measured before/after, digests left red per DELIVERY.md. corp_ai's inline extraction scorer keeps its BL-162 divergence and does not price power."
+  },
+  {
+   "status": "complete",
+   "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
    "written": "2026-12-12",
@@ -1512,7 +1839,7 @@
     "src/ui/diplomacy_ledger.cpp"
    ],
    "title": "The qualification ladder: one national score drained by tier-weighted claims, shown as heads per tier",
-   "design": "Ben, 2026-12-12 (forms): POPULATION.md § Qualification. One national qualification score in technical worker-months; a technical head draws 1 a month, advanced 2, expert 3; drained monthly; ceiling 3 x workforce; schooling and universities refill it. Recipes name per-tier fractions (qualified_workforce = technical, advanced_workforce, expert_workforce); every existing need maps to technical. The qualification fraction becomes (employed qualified heads + spare score) / workforce, the reading roads and growth keep. Public per-nation heads per tier plus spare score beside GDP. Learning by doing deferred until the ladder is measured. Digests move; report, do not re-pin."
+   "design": "Ben, 2026-12-12 (forms), revised 2026-12-13 and 2026-12-14: POPULATION.md § Qualification. One national score, a persistent stock of trained people in technical-worker equivalents; a technical head occupies 1, advanced 2, expert 3, and a job holds its share without spending it. 1/480 expires a month (a 40-year working life); the people replace 1/480 of the opening score; schools and universities raise it; ceiling 3 x workforce. The opening scales with history: (0.05 + 0.6 x fraction) x 3 x workforce (NR-1391). Recipes name per-tier fractions and may mix tiers; the ladder follows chain depth. The fraction is (employed qualified heads + unoccupied score) / workforce. Public per-nation heads per tier plus spare score beside GDP. Save v121. Digests move; reported, not re-pinned."
   }
  ]
 }

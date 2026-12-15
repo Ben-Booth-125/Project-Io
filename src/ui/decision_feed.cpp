@@ -1,4 +1,5 @@
 #include "decision_feed.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px
 
 #include "foldout_column.hpp" // the shell-column host this ledger draws into
@@ -516,7 +517,7 @@ void draw_decision_feed(const world& w, ui_state& st, bool* open)
         {
             const bool sel = (c == st.decision_feed_corp);
             ImGui::PushStyleColor(ImGuiCol_Text,
-                                  palette::corp_identity_colour(c, w.player_entity));
+                                  palette::corp_identity_colour(c, viewing_seat(w)));
             if (ImGui::Selectable(corp_name(w, c), sel))
                 st.decision_feed_corp = c;
             ImGui::PopStyleColor();
@@ -622,7 +623,7 @@ void draw_decision_feed(const world& w, ui_state& st, bool* open)
         ImGui::PopStyleColor();
         ImGui::SameLine();
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(
-                               palette::corp_identity_colour(r->corp, w.player_entity)),
+                               palette::corp_identity_colour(r->corp, viewing_seat(w))),
                            "%s", corp_name(w, r->corp));
 
         ImGui::TextWrapped("%s", r->headline.c_str());

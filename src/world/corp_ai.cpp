@@ -306,14 +306,18 @@ resource_type primary_output(const recipe& rc)
     return static_cast<resource_type>(best);
 }
 
-/// Whether `tile` is revealed under its body's survey state (geographic fog).
-bool tile_surveyed(const world& w, const tile_component& tc)
+/// Whether `tile` is mapped for @p nation (geographic fog).
+///
+/// NR-1409 (Ben, 2026-12-14: fix now): a rival reads ITS OWN NATION's survey
+/// knowledge (`survey_tile_mapped`), never a human seat's fog mirror. Before, every
+/// rival read the first seat's mirror (`body_component::survey`), so a human's
+/// mapping moved what rivals built and a second human's did not. The home world is
+/// mapped for every nation, as the mirror opened it, so only off-world picks move.
+bool tile_surveyed(const world& w, entity_id nation, const tile_component& tc)
 {
-    const auto bit = w.bodies.find(tc.body);
-    if (bit == w.bodies.end())
-        return false;
-    const body_component& b = bit->second;
-    return survey_tile_visible(b.survey, b.grid_width, b.grid_height, tc.grid_x, tc.grid_y);
+    if (tc.body == w.home_body)
+        return true; // the fast path: every nation's home world is mapped
+    return survey_tile_mapped(w, nation, tc.body, tc.grid_x, tc.grid_y);
 }
 
 /// One scored candidate action awaiting selection.
@@ -1080,7 +1084,7 @@ bool make_actor(const world& w, entity_id id, ai_actor& out)
         out.home_nation = id;
         out.assets      = &nit->second.state_assets;
         out.focus       = focus_of_nation(nit->second.focus);
-        out.is_player   = id == player_nation(w);
+        out.is_player   = is_seated(w, id); // BL-1899: any seat, not only the first
         return true;
     }
     return false;
@@ -1303,13 +1307,9 @@ ranked_site_map rank_extraction_sites(const world& w, const recipe_registry& reg
         return v;
     };
 
-    // BL-253 follow-on (2026-08-12, the 3x map): tile_surveyed re-looked-up the
-    // body in w.bodies for EVERY tile — 45,240 hash lookups per tick on the new
-    // grid, to fetch the same handful of bodies over and over. Tiles arrive
-    // grouped by body in practice, so a one-entry memo removes almost all of
-    // them. Behaviour-identical: the same body yields the same answer.
-    entity_id             memo_body = null_entity;
-    const body_component* memo_bc   = nullptr;
+    // NR-1409: tile_surveyed takes the home-world fast path with no lookup, so the
+    // one-entry body memo (BL-253 follow-on) it replaced is gone; off-world tiles a
+    // nation holds are few.
 
     // BL-1522: the port sets the rig candidates read, once per nation for this ranking.
     lp_reach_memo rig_memo;
@@ -1339,10 +1339,7 @@ ranked_site_map rank_extraction_sites(const world& w, const recipe_registry& reg
                 hit->second = nation_mechanic(w, tile_nation, placement_rules::k_offshore_mechanic);
             if (!hit->second)
                 continue;
-            const auto bit = w.bodies.find(tc.body);
-            if (bit == w.bodies.end()
-                || !survey_tile_visible(bit->second.survey, bit->second.grid_width,
-                                        bit->second.grid_height, tc.grid_x, tc.grid_y))
+            if (!tile_surveyed(w, tile_nation, tc)) // NR-1409: the picking nation's own survey
                 continue;
             // const_cast: the walk only builds the body's derived raster index.
             if (rig_supply_port_tile(const_cast<world&>(w), tile_nation, tid, nullptr, &rig_memo)
@@ -1353,16 +1350,8 @@ ranked_site_map rank_extraction_sites(const world& w, const recipe_registry& reg
                              resource_type::petroleum, tile_nation});
             continue;
         }
-        if (tc.body != memo_body)
-        {
-            const auto bit = w.bodies.find(tc.body);
-            memo_body = tc.body;
-            memo_bc   = (bit == w.bodies.end()) ? nullptr : &bit->second;
-        }
-        if (memo_bc == nullptr ||
-            !survey_tile_visible(memo_bc->survey, memo_bc->grid_width, memo_bc->grid_height,
-                                 tc.grid_x, tc.grid_y))
-            continue; // geographic fog: unsurveyed tiles are not candidates
+        if (!tile_surveyed(w, tile_nation, tc))
+            continue; // geographic fog (NR-1409: the picking nation's own): unmapped tiles are not candidates
         // Terrain affinity: mountains/canyons expose minerals (TILES.md), read
         // here as a mild suitability bonus. Tile-wide, so it is hoisted out of
         // the per-target loop below.
@@ -2386,7 +2375,7 @@ void score_nation_air(world& w, const recipe_registry& reg, entity_id nation, in
 {
     // Never the player's nation (AI_OPPONENT.md § 11: "Not admitted: any wing,
     // airbase or mission of another nation, the player's included").
-    if (nation == null_entity || nation == player_nation(w) || w.nations.find(nation) == w.nations.end())
+    if (nation == null_entity || is_seated(w, nation) || w.nations.find(nation) == w.nations.end())
         return;
     // Copies: the verbs below may grow the nation's asset list.
     const nation_component nc = w.nations.at(nation);
@@ -2771,7 +2760,7 @@ void score_nation_sea(world& w, const recipe_registry& reg, entity_id nation, in
 {
     // Never the player's nation (AI_OPPONENT.md § 11: "Not admitted: any ship, port or
     // unit of another nation, the player's included").
-    if (nation == null_entity || nation == player_nation(w) || w.nations.find(nation) == w.nations.end())
+    if (nation == null_entity || is_seated(w, nation) || w.nations.find(nation) == w.nations.end())
         return;
     const std::vector<entity_id> ports = own_standing_ports(w, nation);
     std::vector<entity_id> mine;
@@ -3352,7 +3341,7 @@ force_reading read_nation_force(const world& w, const recipe_registry& reg, enti
 void score_nation_force(world& w, const recipe_registry& reg, entity_id nation, int tick,
                         const std::map<entity_id, std::set<entity_id>>& borders)
 {
-    if (nation == null_entity || nation == player_nation(w) || w.nations.find(nation) == w.nations.end())
+    if (nation == null_entity || is_seated(w, nation) || w.nations.find(nation) == w.nations.end())
         return;
     const force_reading r = read_nation_force(w, reg, nation, borders);
     if (!(r.target > 0.0f) || r.running >= r.target)
@@ -3440,7 +3429,7 @@ constexpr int k_rival_bunker_cap = 4;
 void score_nation_bunkers(world& w, const recipe_registry& reg, entity_id nation, int tick)
 {
     // Never the player's nation (AI_OPPONENT.md § 11: "Not admitted: ... or for the player").
-    if (nation == null_entity || nation == player_nation(w) || w.nations.find(nation) == w.nations.end())
+    if (nation == null_entity || is_seated(w, nation) || w.nations.find(nation) == w.nations.end())
         return;
     if (tick < k_campaign_settle_ticks || !reg.building_available(building_type::bunker))
         return;
@@ -3543,7 +3532,7 @@ void score_nation_bunkers(world& w, const recipe_registry& reg, entity_id nation
 
 void score_nation_promotion(world& w, const recipe_registry& reg, entity_id nation, int tick)
 {
-    if (nation == null_entity || nation == player_nation(w) || w.nations.find(nation) == w.nations.end())
+    if (nation == null_entity || is_seated(w, nation) || w.nations.find(nation) == w.nations.end())
         return;
     if (!reg.building_available(building_type::centre_works))
         return;
@@ -3706,7 +3695,7 @@ space_ground_pick score_nation_space_ground(world& w, const recipe_registry& reg
     pick.nation = nation;
     // Never the player's nation (AI_OPPONENT.md § 11: "Not admitted: any space verb
     // for the player's nation"), spectated or not, as run_nation_space_ai.
-    if (nation == null_entity || nation == player_nation(w) || w.nations.find(nation) == w.nations.end())
+    if (nation == null_entity || is_seated(w, nation) || w.nations.find(nation) == w.nations.end())
         return pick;
     if (tick < k_campaign_settle_ticks)
         return pick;
@@ -3851,7 +3840,7 @@ war_hub_pick score_nation_war_hub(world& w, const recipe_registry& reg, entity_i
     pick.nation = nation;
     if (!war_hub_pass_enabled()) // a census switch only (fronts.hpp); the simulation never clears it
         return pick;
-    if (nation == null_entity || nation == player_nation(w) || w.nations.find(nation) == w.nations.end())
+    if (nation == null_entity || is_seated(w, nation) || w.nations.find(nation) == w.nations.end())
         return pick;
     if (tick < k_campaign_settle_ticks)
         return pick;
@@ -4490,8 +4479,8 @@ void score_nation_war(world& w, const recipe_registry& reg, entity_id nation, in
     // the player's nation"), never an unknown one, never in the settle. Under
     // spectate there is no seat to protect (BL-409; NR-1120), so no nation is the
     // player's here.
-    const entity_id player = spectating ? null_entity : player_nation(w);
-    if (nation == null_entity || nation == player || w.nations.find(nation) == w.nations.end()
+    const bool seated = !spectating && is_seated(w, nation); // BL-1899: any seat
+    if (nation == null_entity || seated || w.nations.find(nation) == w.nations.end()
         || w.nations.at(nation).ended) // BL-1562: an ended nation scores nothing
         return;
     if (!sentiment_conduct_live(w))
@@ -5067,8 +5056,8 @@ float rival_embargo_utility(const world& w, const recipe_registry& reg, entity_i
 
 void score_nation_embargo(world& w, const recipe_registry& reg, entity_id nation, int tick, bool spectating)
 {
-    const entity_id player = spectating ? null_entity : player_nation(w);
-    if (nation == null_entity || nation == player || w.nations.find(nation) == w.nations.end()
+    const bool seated = !spectating && is_seated(w, nation); // BL-1899: any seat
+    if (nation == null_entity || seated || w.nations.find(nation) == w.nations.end()
         || w.nations.at(nation).ended) // BL-1562: an ended nation scores nothing
         return;
     if (!sentiment_conduct_live(w))
@@ -5388,9 +5377,12 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         // Never for the player's nation or on its ground (NR-1060).
         lp_route_cache lp_bill_routes;
         lp_route_cache_prepare(w, &reg, lp_bill_routes);
-        const entity_id lp_player_nation = player_nation(w);
-        const bool lp_may_source = !actor.is_player
-            && (lp_player_nation == null_entity || champion_of(w, lp_player_nation) != corp);
+        // BL-1899: no seat's champion, whichever seat.
+        bool lp_seat_champion = false;
+        for (const entity_id s : seated_nations(w))
+            if (w.nations.count(s) != 0 && champion_of(w, s) == corp)
+                lp_seat_champion = true;
+        const bool lp_may_source = !actor.is_player && !lp_seat_champion;
         struct sourcing
         {
             bool      reachable = true;
@@ -5419,7 +5411,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             }
             out.bill = lp_bill_for(q, std::max(0.0f, weight));
             const auto tn = w.tile_to_nation.find(tile);
-            if (!lp_may_source || rig || tn == w.tile_to_nation.end() || tn->second == lp_player_nation
+            if (!lp_may_source || rig || tn == w.tile_to_nation.end()
+                || (w.nations.count(tn->second) != 0 && is_seated(w, tn->second)) // BL-1899: any seat's ground
                 || !(out.bill > 0.0f) || !(q.weakest_road_factor >= 1.0f) || !(q.transport > 0.0f))
                 return out; // nothing a depot here could cut (already cut, or no road leg to cut)
             int steps = -1;
@@ -6405,10 +6398,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     if (const auto hn = w.nations.find(actor.home_nation); hn != w.nations.end())
                     {
                         const auto visible = [&](const tile_component& t) {
-                            const auto bit = w.bodies.find(t.body);
-                            return bit != w.bodies.end()
-                                && survey_tile_visible(bit->second.survey, bit->second.grid_width,
-                                                       bit->second.grid_height, t.grid_x, t.grid_y);
+                            return tile_surveyed(w, actor.home_nation, t); // NR-1409
                         };
                         const auto has_deposit = [](const tile_component& t) {
                             for (const resource_type r : placement_rules::k_extractable)
@@ -8499,7 +8489,7 @@ corp_blackboard export_corp_blackboard(const world& w, entity_id corp, int tick)
         {
             if (placement_rules::is_water_tile(tc.substrate))
                 continue;
-            if (!tile_surveyed(w, tc))
+            if (!tile_surveyed(w, corp, tc)) // NR-1409: the blackboard's own nation
                 continue;
             if (placement_rules::extractable_deposit(tc) <= 0.0f)
                 continue;

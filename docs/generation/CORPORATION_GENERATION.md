@@ -569,12 +569,13 @@ target. The seat is shaped for up to six humans, one major each, and the prototy
 
 ### The spawn shortlist, and the seat
 
-**The player picks the seat over the majors (Ben, 2026-09-09; re-subjected 2026-10-23).** The seat
-canvas at Begin offers **every major nation**, over the landscape the search selected
-(`docs/ui/STARTUP.md` § The seat), ranked by the static score below; the ones below the viability
-floor are **marked, not removed** (Ben, 2026-09-24). A weighted draw survives only for a path with
-no player to ask (a headless or autostarted run), which says so. The champion each major was read
-through retires (Ben, 2026-10-23); a major is read through its own buildings.
+**The seat is drawn at random over the majors (Ben, 2026-12-11: "Always random, pick screen
+retired").** Every major nation stands in the draw, over the landscape the search selected
+(`docs/ui/STARTUP.md` § The seat), ranked by the static score below and weighted by it; the ones
+below the viability floor are shortlisted out of the weights. The draw is keyed by a draw seed
+rolled when the game begins and kept in the save, so (world seed, draw seed) reproduces the seat; a
+path with no player to ask draws against the world seed, which says so. The champion each major was
+read through retires (Ben, 2026-10-23); a major is read through its own buildings.
 
 1. **Generate** — the walk, exactly as above. No nation is the player's yet.
 2. **Search and settle in spectate** — phase 6 scores and applies the landscape, then its single
@@ -582,9 +583,9 @@ through retires (Ben, 2026-10-23); a major is read through its own buildings.
    and it runs inside the Industrialisation round's worker** (Ben, 2026-09-24), so an adopted world
    and a cold build open on one state.
 3. **Shortlist** — every major, ranked by the static landscape score of its ground.
-4. **Seat** — the player picks one (the `take_seat` command; a path with no player to ask draws one
-   against the world seed), and the player flag and `world::player_entity` are re-pointed onto it.
-   The same world and the same pick seat the same nation in the same state.
+4. **Seat** — the draw names one (the `take_seat` command; a path with no player to ask draws
+   against the world seed; `--seat` names one), and the player flag and `world::player_entity` are
+   re-pointed onto it. The same world and the same draw seed seat the same nation in the same state.
 5. **The seat opens with a clean slate of construction (Ben, 2026-10-07; BL-1206, seat day-1
    profit).** During the settle the seated nation's scorer started builds the player never chose.
    At the seat, every building of the seated nation still under construction is cancelled, and

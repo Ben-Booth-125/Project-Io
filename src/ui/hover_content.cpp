@@ -1,4 +1,5 @@
 #include "hover_content.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "hover_card.hpp" // glyph_tooltip / glyph_text (TOOLTIP.md § The symbols)
 #include "building_state.hpp" // BL-1239: the one running-state classification
@@ -364,7 +365,7 @@ void draw_hover_content(const world& w, const ui_state& ui, entity_id eid,
     // attribution and the god-view tell stay on the card.
     if (const auto bld_it = w.buildings.find(eid); bld_it != w.buildings.end())
     {
-        if (is_player_owned(w, eid))
+        if (is_viewer_owned(w, eid))
             hover_building_supply(w, reg, report, eid, bld_it->second);
         else
             hover_building_rival(w, reg, report, eid, bld_it->second,

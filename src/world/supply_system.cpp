@@ -558,8 +558,10 @@ void credit_arrived_convoys(world& w, int tick, std::vector<interception_record>
             // frontier to reveal it" mechanic. Player-only (a glimpse is the player's own
             // commercial reach expanding their sight); sampled here at the discrete
             // completion tick from live orbital positions, then stored (never reconstructed).
-            if (convoy.corp == w.player_entity)
-                record_proximity_glimpses(w, src_body, dest_body, tick);
+            // BL-1882: into the convoy's OWN seat's store (the first seat's is the old one).
+            // BL-1880: a held seat's convoy still fills its view.
+            if (holds_seat(w, convoy.corp))
+                record_proximity_glimpses_for(w, convoy.corp, src_body, dest_body, tick);
         }
     }
 

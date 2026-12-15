@@ -1,4 +1,5 @@
 #include "space_ledger.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "space_design_canvas.hpp" // space_unit_refusal_text
 #include "circum_nodes.hpp"   // orbital_node_display_name
@@ -1850,7 +1851,7 @@ std::string space_refuel_fleet_text(const std::vector<std::pair<space_command, s
 bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state& ui)
 {
     const entity_id   id = ui.selected_entity;
-    const entity_id   me = player_nation(w);
+    const entity_id   me = viewing_nation(w);
     space_ledger_state& m = ui.space;
     const char* const k_hidden = "Not yours: its crew, stock and output are not shown.";
 
@@ -2024,7 +2025,7 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
     if (m.view < 0 || m.view >= space_ledger_state::k_tab_count)
         m.view = 0;
 
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
     if (!m.message.empty())
         ImGui::TextWrapped("%s", m.message.c_str());
     ImGui::Separator();

@@ -52,6 +52,12 @@ public:
     /// seam gates the clock, and a TICK request releases one econ tick
     /// (`advance_days(econ_tick_days)`) without touching the speed dial.
     void advance_days(int days);
+    /// BL-1879: in a networked game the session paces the clock, not the frame.
+    /// Steps the clock towards its step limit, at most @p max_steps this call,
+    /// moving the continuous day counter by the steps taken. No limit set: nothing
+    /// moves. The speed dial is not consulted: the session stamped the limit, and a
+    /// pause in the same turn as a stamp still owes that stamp's ticks.
+    void step_to_limit(int max_steps);
 
     /// Restore the clock from a save (BL-536).
     ///
@@ -72,6 +78,20 @@ public:
     /// @param speed_v        Speed index, clamped to [0, max_speed].
     void restore(uint64_t sim_tick_v, uint64_t day_tick_v, uint64_t econ_tick_v,
                  double elapsed_days_v, int speed_v);
+
+    /// THE LOCKSTEP STALL (BL-1902; MULTIPLAYER_PRINCIPLES.md § Host-ordered
+    /// lockstep: "No client advances past a tick until it holds that tick's
+    /// set"). The clock never steps past sim tick @p max_sim_tick: tick() and
+    /// advance_days() stop there, and tick() treats a held frame as paused (the
+    /// backlog dropped, so a release does not fast-forward). The session raises
+    /// the limit as each boundary's set arrives. Unlimited by default, so a
+    /// single-player clock is untouched. Never saved: it is session state.
+    void set_step_limit(uint64_t max_sim_tick) { m_step_limit = max_sim_tick; }
+    void clear_step_limit() { m_step_limit = no_step_limit; }
+    uint64_t step_limit() const { return m_step_limit; }
+    /// True while the clock stands at its step limit.
+    bool held() const { return m_sim_tick >= m_step_limit; }
+    static constexpr uint64_t no_step_limit = ~uint64_t{0};
 
     int  speed()  const { return m_speed; }
     bool paused() const { return m_speed == 0; }
@@ -115,4 +135,5 @@ private:
     uint64_t m_day_tick  = 0;
     uint64_t m_econ_tick = 0;
     double   m_elapsed_days = 0.0; ///< Continuous in-game days; smooth, advanced in tick().
+    uint64_t m_step_limit   = no_step_limit; ///< BL-1902: the lockstep stall.
 };

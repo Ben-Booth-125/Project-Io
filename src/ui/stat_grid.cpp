@@ -1,4 +1,5 @@
 #include "stat_grid.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px, px_const
 
 #include "player_side.hpp" // is_player_side
@@ -392,7 +393,7 @@ bool unit_seen_by_player(const world& w, entity_id unit)
         return true;
     // Revealed by recon: the last air day's reveal set (world::air_revealed, BL-1449) -
     // the player's air superiority or a recon wing over the unit's province.
-    if (const entity_id me = player_nation(w); me != null_entity && w.air_revealed.count({me, unit}) != 0)
+    if (const entity_id me = viewing_nation(w); me != null_entity && w.air_revealed.count({me, unit}) != 0)
         return true;
     // SIGHTED (Ben, 2026-11-27): one of the player's units stands on a tile beside it - the
     // six hexes a march crosses, the battle's own "adjacent".

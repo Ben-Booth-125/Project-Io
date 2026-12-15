@@ -91,17 +91,24 @@ bool every_province_prospected(const world& w, const body_survey_knowledge& k, e
     return any;
 }
 
-/// The player's mirror into the one per-body store (see the header). Writes only
-/// a body not already `surveyed`: `hidden`, or already mapped from orbit.
+/// A seat's mirror into ITS OWN fog store (see the header). Writes only a body
+/// not already `surveyed`: `hidden`, or already mapped from orbit. BL-1882: the
+/// first seat's store is `body_component::survey`, a seat past the first's is its
+/// `world::seat_views` entry - so one seat's mapping never shows on another's map.
 void mirror_player_view(world& w, entity_id nation, entity_id body, const body_survey_knowledge& k)
 {
-    if (nation == null_entity || nation != player_nation(w))
+    if (nation == null_entity || w.nations.count(nation) == 0 || !holds_seat(w, nation)) // BL-1899: any seat; BL-1880: a dropped seat's view keeps filling
         return;
-    survey_state& s = w.bodies.at(body).survey;
-    const bool orbit_owned = s.phase == survey_phase::hidden
-        || (s.phase == survey_phase::scanning && s.ticks_remaining == k_survey_ticks_orbit_mapped);
-    if (!orbit_owned)
-        return;
+    {
+        // Read before the slot is taken, so a seat past the first gains no entry
+        // for a body its mirror does not move.
+        const survey_state cur = seat_survey_of(w, nation, body);
+        const bool orbit_owned = cur.phase == survey_phase::hidden
+            || (cur.phase == survey_phase::scanning && cur.ticks_remaining == k_survey_ticks_orbit_mapped);
+        if (!orbit_owned)
+            return;
+    }
+    survey_state& s = *seat_survey_slot(w, nation, body);
     const bool all = k.regions_mapped >= k.regions_total && every_province_prospected(w, k, body);
     s.regions_total = k.regions_total;
     s.regions_done  = k.regions_mapped;
@@ -344,6 +351,17 @@ survey_prospect_result survey_prospect_province(world& w, entity_id nation, enti
         *province_out = pid;
     mirror_player_view(w, nation, body, kn);
     return survey_prospect_result::prospected;
+}
+
+void seed_seat_survey_view(world& w, entity_id seat)
+{
+    // BL-1882: only a seat past the first; the first seat's mirror is the old store,
+    // which campaign start and its own history already wrote. Ascending (nation, body).
+    if (!is_extra_seat(w, seat))
+        return;
+    for (const auto& [key, kn] : w.survey_knowledge)
+        if (key.first == seat && w.bodies.count(key.second) != 0)
+            mirror_player_view(w, seat, key.second, kn);
 }
 
 int survey_prospect_provinces(world& w, entity_id nation, entity_id body, int k)

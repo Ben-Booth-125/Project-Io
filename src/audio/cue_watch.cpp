@@ -1,4 +1,5 @@
 #include "cue_watch.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "mixer.hpp"
 #include "ui_cues.hpp"
@@ -112,7 +113,7 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
     if (!f.w || !f.ui) return;
     const world&    w  = *f.w;
     const ui_state& ui = *f.ui;
-    const entity_id me = player_nation(w);
+    const entity_id me = viewing_nation(w);
     std::vector<const char*> cues;
     auto fire = [&](const char* c) { if (m_armed) cues.push_back(c); };
 
@@ -229,7 +230,7 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
         std::set<entity_id> building, stalled;
         for (const auto& [id, b] : w.buildings)
         {
-            if (!is_player_owned(w, id)) continue;
+            if (!is_viewer_owned(w, id)) continue;
             if (b.ticks_remaining > 0)
             {
                 building.insert(id);

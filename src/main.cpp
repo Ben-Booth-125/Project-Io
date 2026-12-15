@@ -1,5 +1,7 @@
 #include "core/agent_protocol.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "core/app.hpp"
+#include "core/net_headless.hpp" // BL-1902: --host / --join, the loopback proof
 #include "core/playtest_recorder.hpp" // BL-1747: the monthly virtual-playtest record
 #include "core/sim_loop.hpp"
 #include "scripting/lua_state.hpp"
@@ -41,6 +43,7 @@
 #endif
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <map>
@@ -181,7 +184,7 @@ int run_serve(int ticks, long long as_corp, bool as_any)
     // the same as it would in-process.
     const entity_id session_actor = (as_corp >= 0)
         ? static_cast<entity_id>(as_corp)
-        : w.player_entity;
+        : viewing_seat(w);
 
     // One econ tick, in one place. The warm-up loop and the TICK opcode used to
     // carry byte-identical copies of this sequence, which is how the survey step
@@ -1386,6 +1389,169 @@ int main(int argc, char* argv[])
             seat_set  = true;
         }
 
+        // --draw-seed <N>  (BL-1901; STARTUP.md § The seat): pin the seat draw's
+        // seed, so a launch reproduces the seat a session drew -- the seat is
+        // reproducible from (world seed, draw seed). Turns the early draw on for
+        // every new-campaign path, autostart included. AN UNTRUSTED INPUT, parsed
+        // as --seat is: the whole token must be digits and the value must fit a
+        // uint32 before any narrowing; anything else refuses the launch.
+        bool          draw_seed_set = false;
+        std::uint32_t draw_seed     = 0;
+        for (int i = 1; i < argc; ++i)
+        {
+            if (std::string(argv[i]) != "--draw-seed")
+                continue;
+            if (i + 1 >= argc)
+            {
+                std::fprintf(stderr, "ProjectIo: --draw-seed needs a number\n");
+                return 1;
+            }
+            const std::string arg  = argv[i + 1];
+            std::size_t       used = 0;
+            long long         v    = -1;
+            try                           { v = std::stoll(arg, &used); }
+            catch (const std::exception&) { used = 0; }
+            const bool all_digits = !arg.empty()
+                && std::all_of(arg.begin(), arg.end(),
+                               [](unsigned char c) { return c >= '0' && c <= '9'; });
+            if (!all_digits || used != arg.size()
+                || v < 0 || v > static_cast<long long>(std::numeric_limits<std::uint32_t>::max()))
+            {
+                std::fprintf(stderr,
+                             "ProjectIo: --draw-seed expects a number in 0..%u (got \"%s\")\n",
+                             std::numeric_limits<std::uint32_t>::max(), arg.c_str());
+                return 1;
+            }
+            draw_seed     = static_cast<std::uint32_t>(v);
+            draw_seed_set = true;
+        }
+
+        // --host <port> | --join <addr:port>  (BL-1902; MULTIPLAYER_PRINCIPLES.md
+        // § Host-ordered lockstep): the headless lockstep session, the loopback
+        // proof. Both build the campaign world from --seed (and --draw-seed),
+        // play --net-ticks economy ticks (default 100) and write --hash-log.
+        // --net-cmds C (generator draws per step), --net-probe (join only: send
+        // one forged / truncated / overlong-TIME / bad-verb message at step 3),
+        // --net-wait S (host: seconds to wait for a client), --net-bind A (host:
+        // listen on one IPv4 interface, e.g. 127.0.0.1). BL-1878: the joiner builds
+        // no world - it takes the host's snapshot; --net-solo-steps N (host: play N
+        // steps alone first, so the client joins late), --net-desync-at STEP (join,
+        // verify-only: diverge once at STEP, so the host's hash check and the resync
+        // are exercised), --net-desync-dir PATH (join: where a desync's two
+        // snapshots are written; default ./desync). EVERY value is an
+        // untrusted input, parsed as --draw-seed is: whole token digits, in range
+        // before any narrowing, or the launch is refused.
+        {
+            const auto parse_num = [](const std::string& s, long long lo, long long hi,
+                                      long long& out) {
+                if (s.empty() || s.size() > 10
+                    || !std::all_of(s.begin(), s.end(),
+                                    [](unsigned char c) { return c >= '0' && c <= '9'; }))
+                    return false;
+                const long long v = std::stoll(s);
+                if (v < lo || v > hi)
+                    return false;
+                out = v;
+                return true;
+            };
+            net::headless_args na;
+            bool net_mode = false, bad = false;
+            for (int i = 1; i < argc && !bad; ++i)
+            {
+                const std::string a    = argv[i];
+                const bool        more = i + 1 < argc;
+                long long         v    = 0;
+                if (a == "--host" || a == "--join")
+                {
+                    if (net_mode || !more) { bad = true; break; }
+                    net_mode   = true;
+                    na.hosting = a == "--host";
+                    std::string tok = argv[++i];
+                    if (!na.hosting)
+                    {
+                        const std::size_t colon = tok.rfind(':');
+                        if (colon == std::string::npos || colon == 0) { bad = true; break; }
+                        na.address = tok.substr(0, colon);
+                        // A host name or dotted address: letters, digits, '.', '-' only.
+                        if (na.address.size() > 253
+                            || !std::all_of(na.address.begin(), na.address.end(), [](unsigned char c) {
+                                   return std::isalnum(c) || c == '.' || c == '-';
+                               }))
+                        { bad = true; break; }
+                        tok = tok.substr(colon + 1);
+                    }
+                    if (!parse_num(tok, 1, 65535, v)) { bad = true; break; }
+                    na.port = static_cast<std::uint16_t>(v);
+                }
+                else if (a == "--seed" && more)
+                {
+                    if (!parse_num(argv[++i], 0, std::numeric_limits<std::uint32_t>::max(), v)) bad = true;
+                    else na.world_seed = static_cast<std::uint32_t>(v);
+                }
+                else if (a == "--net-ticks" && more)
+                {
+                    if (!parse_num(argv[++i], 1, 100000, v)) bad = true;
+                    else na.econ_ticks = static_cast<int>(v);
+                }
+                else if (a == "--net-cmds" && more)
+                {
+                    if (!parse_num(argv[++i], 0, 64, v)) bad = true;
+                    else na.cmds_per_step = static_cast<int>(v);
+                }
+                else if (a == "--net-wait" && more)
+                {
+                    if (!parse_num(argv[++i], 1, 86400, v)) bad = true;
+                    else na.wait_seconds = static_cast<int>(v);
+                }
+                else if (a == "--net-bind" && more)
+                {
+                    // A dotted IPv4 address only: digits and dots, nothing to resolve.
+                    na.bind_address = argv[++i];
+                    if (na.bind_address.empty() || na.bind_address.size() > 15
+                        || !std::all_of(na.bind_address.begin(), na.bind_address.end(),
+                                        [](unsigned char c) { return std::isdigit(c) || c == '.'; }))
+                        bad = true;
+                }
+                else if (a == "--hash-log" && more)
+                    na.hash_log = argv[++i];
+                else if (a == "--net-probe")
+                    na.probe_once = true;
+                else if (a == "--net-solo-steps" && more)
+                {
+                    if (!parse_num(argv[++i], 0, 100000, v)) bad = true;
+                    else na.solo_steps = static_cast<int>(v);
+                }
+                else if (a == "--net-desync-at" && more)
+                {
+                    if (!parse_num(argv[++i], 0, 1000000, v)) bad = true;
+                    else na.desync_at = static_cast<int>(v);
+                }
+                else if (a == "--net-desync-dir" && more)
+                    na.desync_dir = argv[++i];
+            }
+            // --seed and the rest are shared with other modes; a bad value refuses
+            // the launch only when this mode was asked for (a bad --host/--join
+            // token is itself the ask).
+            const bool asked = net_mode || std::any_of(argv + 1, argv + argc, [](const char* s) {
+                return std::string(s) == "--host" || std::string(s) == "--join";
+            });
+            if (bad && asked)
+            {
+                std::fprintf(stderr, "ProjectIo: usage: --host <port> | --join <addr:port>, with "
+                                     "[--seed N] [--draw-seed N] [--net-ticks N] [--net-cmds C] "
+                                     "[--hash-log PATH] [--net-probe] [--net-wait S] [--net-bind IPv4] "
+                                     "[--net-solo-steps N] [--net-desync-at STEP] [--net-desync-dir PATH]; every number "
+                                     "a whole decimal in range\n");
+                return 1;
+            }
+            if (net_mode)
+            {
+                na.draw_seed_set = draw_seed_set;
+                na.draw_seed     = draw_seed;
+                return net::run_headless(na);
+            }
+        }
+
         // --autostart: boot straight into a new campaign, headlessly, and exit.
         // Added 2026-08-12 to reproduce a crash that appears ONLY on the
         // interactive path: --verify calls setup_world directly and therefore
@@ -1401,6 +1567,7 @@ int main(int argc, char* argv[])
                     a.spectate_session();
                 if (epoch_set) a.set_epoch_year(epoch_year);
                 if (seat_set) a.set_seat_pick(seat_corp);
+                if (draw_seed_set) a.set_draw_seed(draw_seed);
                 return a.run(app::autostart_mode::smoke);
             }
 
@@ -1432,26 +1599,61 @@ int main(int argc, char* argv[])
                 app& a = *a_owner;
                 if (epoch_set) a.set_epoch_year(epoch_year);
                 if (seat_set) a.set_seat_pick(seat_corp);
+                if (draw_seed_set) a.set_draw_seed(draw_seed);
                 a.set_bench_ground(dwell_ms, background_s, seed);
                 return a.run(app::autostart_mode::bench_ground);
             }
 
-        // --autostart-play: walk the wizard like the smoke test, then STAY OPEN.
+        // --autostart-play: build through Quick Start (as New Game does; 2026-12-14), then STAY OPEN.
         // Added 2026-08-16 after --autostart-windowed was used to open the game
         // for Ben to look at: it renders 120 frames and exits, so from the far
         // side of the screen it is indistinguishable from a crash ~2 s in. The
         // standing practice is to open the live app whenever he is asked to weigh
         // in on a visual, so that path needs a flag that does not self-terminate.
+        // BL-1879: a networked game in the app. --play-host [port] hosts the world
+        // play opens on (with --autostart-play, the wizard's world); --play-join
+        // <code|host[:port]> joins from the menu, retrying until the host answers.
+        int         play_host_port = -1;
+        std::string play_join;
+        for (int i = 1; i < argc; ++i)
+        {
+            const std::string a = argv[i];
+            if (a == "--play-host")
+            {
+                play_host_port = static_cast<int>(net::k_default_port);
+                if (i + 1 < argc && argv[i + 1][0] != '-')
+                {
+                    const long p = std::strtol(argv[i + 1], nullptr, 10);
+                    if (p < 1 || p > 65535)
+                    {
+                        std::fprintf(stderr, "ProjectIo: --play-host wants a port in 1..65535\n");
+                        return 2;
+                    }
+                    play_host_port = static_cast<int>(p);
+                }
+            }
+            if (a == "--play-join" && i + 1 < argc)
+                play_join = argv[i + 1];
+        }
+        const auto apply_play_net = [&](app& a) {
+            if (play_host_port > 0)
+                a.request_host(static_cast<std::uint16_t>(play_host_port));
+            if (!play_join.empty())
+                a.set_pending_join(play_join);
+        };
+
         for (int i = 1; i < argc; ++i)
             if (std::string(argv[i]) == "--autostart-play")
             {
                 auto a_owner = std::make_unique<app>(); // heap: seven ~180 KB app locals overflowed the 1 MB Debug stack (2026-10-14)
                 app& a = *a_owner;
+                apply_play_net(a);
                 a.host_agent(agent_port);
                 if (spectate)
                     a.spectate_session();
                 if (epoch_set) a.set_epoch_year(epoch_year);
                 if (seat_set) a.set_seat_pick(seat_corp);
+                if (draw_seed_set) a.set_draw_seed(draw_seed);
                 return a.run(app::autostart_mode::play);
             }
 
@@ -1466,6 +1668,7 @@ int main(int argc, char* argv[])
                 app& a = *a_owner;
                 if (epoch_set) a.set_epoch_year(epoch_year);
                 if (seat_set) a.set_seat_pick(seat_corp);
+                if (draw_seed_set) a.set_draw_seed(draw_seed);
                 return a.run_autostart_adopt();
             }
 
@@ -1481,6 +1684,7 @@ int main(int argc, char* argv[])
                     a.spectate_session();
                 if (epoch_set) a.set_epoch_year(epoch_year);
                 if (seat_set) a.set_seat_pick(seat_corp);
+                if (draw_seed_set) a.set_draw_seed(draw_seed);
                 return a.run_autostart();
             }
 
@@ -1500,8 +1704,10 @@ int main(int argc, char* argv[])
                 a.spectate_session();
             if (epoch_set) a.set_epoch_year(epoch_year);
             if (seat_set) a.set_seat_pick(seat_corp);
+            if (draw_seed_set) a.set_draw_seed(draw_seed);
             if (!load_path.empty())
                 a.open_save(load_path);
+            apply_play_net(a);
             return a.run();
         }
     }

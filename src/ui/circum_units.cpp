@@ -1,4 +1,5 @@
 #include "circum_units.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "space_design_canvas.hpp" // BL-1799: the Design tab's Space rows open it
 
@@ -505,7 +506,7 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
 {
     space_fleet_ui_state& f = ui.fleet;
     const space_unit& u = w.space_units.at(card);
-    const entity_id me = player_nation(w);
+    const entity_id me = viewing_nation(w);
     f.subjects = static_cast<int>(subjects.size());
 
     // The room an armed list may take: what the column has left under it, less a
@@ -1112,7 +1113,7 @@ bool space_right_click_move(const world& w, ui_state& ui, orbital_node target, I
 {
     const entity_id id = ui.selected_entity;
     const space_unit* u = find_unit(w, id);
-    const entity_id me = player_nation(w);
+    const entity_id me = viewing_nation(w);
     if (u == nullptr || me == null_entity || u->owner != me || ui.spectating)
         return false; // no own ship selected: a right-click is no order
     space_fleet_ui_state& f = ui.fleet;
@@ -1242,7 +1243,7 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
     f.colonists_aboard = f.free_berths = f.colonists_here = f.colonists_need = -1;
     f.kit_here = f.kit_need = -1.0f;
 
-    const entity_id me      = player_nation(w);
+    const entity_id me      = viewing_nation(w);
     const bool      orders  = me != null_entity && u->owner == me && !ui.spectating;
     const bool      moving  = u->state == space_unit_state::in_transit;
     const bool      fleet_v = fleet.size() > 1 && f.ship_card != id;
@@ -1463,7 +1464,7 @@ void draw_space_hull_designs(const world& w, ui_state& ui)
     space_fleet_ui_state& f = ui.fleet;
     f.hull_rows.clear();
     f.obsolete_rows.clear();
-    const entity_id me = player_nation(w);
+    const entity_id me = viewing_nation(w);
     const auto& hulls = space_hull_table();
     int with_design = 0;
     for (std::size_t hi = 0; hi < space_hull_count; ++hi)

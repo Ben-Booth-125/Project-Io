@@ -1,4 +1,5 @@
 #include "market_clearing.hpp"
+#include "world_threads.hpp" // BL-1900: the process-wide worker cap
 
 #include "logistics.hpp" // BL-708: body_reach_field / tile_reach_cost — the grid good's listing gate
 #include "river_generation.hpp" // BL-1346: hex_side_for_offset — a step becomes a side
@@ -624,7 +625,9 @@ std::vector<entity_id> attraction_field(const world& w, entity_id body,
     const std::size_t hw   = std::max<std::size_t>(1, std::thread::hardware_concurrency());
     const std::size_t busy = s_field_threads_busy.load(std::memory_order_relaxed);
     const std::size_t room = hw > busy ? hw - busy : 1;
-    const std::size_t threads = std::max<std::size_t>(1, std::min<std::size_t>(room, jobs.size()));
+    // BL-1900: under the process-wide cap (world_threads.hpp); 0 = no cap, the count above.
+    const std::size_t threads = world_thread_budget(
+        std::max<std::size_t>(1, std::min<std::size_t>(room, jobs.size())));
     s_field_threads_busy.fetch_add(threads, std::memory_order_relaxed);
     struct busy_release
     {
@@ -2018,18 +2021,23 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
     // "what I bought"). Accumulated in a std::map and flushed in key order once
     // both sites have run, so the ring's order is the map's — deterministic.
     struct exchange_acc { float qty = 0.0f; float value = 0.0f; entity_id corp = null_entity; std::uint16_t parties = 0; };
-    std::map<std::tuple<entity_id, std::size_t, std::uint8_t, bool>, exchange_acc> exchange_rows;
+    // The last key is the SEAT the row is kept apart for: null for every
+    // unseated corporation's folded row, else the seat's own nation (it sorts
+    // after null exactly as the old `true` sorted after `false`).
+    std::map<std::tuple<entity_id, std::size_t, std::uint8_t, entity_id>, exchange_acc> exchange_rows;
     // BL-1402: the player's NATION's own exchanges (its buildings' sales and
     // purchases, NATIONS.md § What a nation owns) are the player's too.
-    const entity_id my_nation = player_nation(w);
-    auto record_exchange = [&w, &exchange_rows, my_nation](entity_id market, std::size_t r, float qty, float price,
+    // BL-1882: "mine" is EACH SEAT'S OWN row - two seats' exchanges never fold
+    // into one (the ring is world state, so it cannot be the viewing client's);
+    // one seat reads exactly as before.
+    auto record_exchange = [&w, &exchange_rows](entity_id market, std::size_t r, float qty, float price,
                                                 entity_id seller, entity_id buyer) {
         if (qty <= 0.0f)
             return;
         const std::uint8_t side = (buyer == null_entity) ? 0 : 1; // 0: sold TO the market
         const entity_id    corp = (side == 0) ? seller : buyer;
-        const bool         mine = corp != null_entity
-                               && (corp == w.player_entity || corp == my_nation);
+        // BL-1882: the seat's own row; BL-1880: a view row, held or not.
+        const entity_id    mine = (corp != null_entity && holds_seat(w, corp)) ? corp : null_entity;
         exchange_acc& a = exchange_rows[std::make_tuple(market, r, side, mine)];
         a.qty   += qty;
         a.value += qty * price;

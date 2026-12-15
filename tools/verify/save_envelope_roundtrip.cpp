@@ -464,6 +464,8 @@ save_envelope make_envelope()
     e.selected_entity   = 23;
     e.selected_province = 91;
     e.pins              = { 23, 17, 5 }; // BL-1603: pin order is the list's order, not ascending
+    e.seat_draw_seed    = 0xC0FFEE17u;   // BL-1901 (v35): the seat's draw seed, a distinct value
+    e.seat_draw_kind    = seat_draw_session;
 
     // Nine distinct non-dyadic-ish floats: a reader that swapped pan_x and pan_y,
     // or read a zoom into a pan, cannot pass.
@@ -828,6 +830,8 @@ int main()
                   && le.selected_province == env.selected_province,
               "S5 the ui_state slice's rung, lens and selection survive");
         check(le.pins == env.pins, "S5 the player's pins survive, in pin order (v28, BL-1603)");
+        check(le.seat_draw_seed == env.seat_draw_seed && le.seat_draw_kind == env.seat_draw_kind,
+              "S5 the seat's draw seed and kind survive (v35, BL-1901)");
         check(le.solar_zoom == env.solar_zoom && le.solar_pan_x == env.solar_pan_x
                   && le.solar_pan_y == env.solar_pan_y && le.circum_zoom == env.circum_zoom
                   && le.circum_pan_x == env.circum_pan_x && le.circum_pan_y == env.circum_pan_y
@@ -1136,9 +1140,9 @@ int main()
     // S12 -- a v25 stream (no tail) still reads whole and opens with an EMPTY
     // report, as every load did before v27.
     // -----------------------------------------------------------------------
-    static_assert(save_game_version == 34 && save_game_version_econ_report == 27
+    static_assert(save_game_version == 35 && save_game_version_econ_report == 27
                       && save_game_version_pre_econ_report == 25,
-                  "S11/S12 pin v27 as the first last-report layout over a v25 prefix (v30 today)");
+                  "S11/S12 pin v27 as the first last-report layout over a v25 prefix (v35 today)");
     {
         world w = make_world();
         save_envelope env = make_envelope();
@@ -1356,7 +1360,7 @@ int main()
         // S14 (BL-1603; the space merge): the pins ride at the tail of v28 (the space
         // branch's layout, 55 wide) and v30; v27 and v29 carry none and open with none.
         // Every one reads its report whole.
-        static_assert(save_game_version == 34 && save_game_version_space_pins == 28
+        static_assert(save_game_version == 35 && save_game_version_space_pins == 28
                           && envelope_has_pins(28) && envelope_has_pins(30) && !envelope_has_pins(29)
                           && !envelope_has_pins(27),
                       "S14 pins v28 and v30 as the pins layouts");
@@ -1429,13 +1433,13 @@ int main()
         {
             std::fstream f(k_path, std::ios::binary | std::ios::in | std::ios::out);
             f.seekp(4, std::ios::beg);
-            const uint32_t v31 = save_game_version + 1;
-            f.write(reinterpret_cast<const char*>(&v31), sizeof(v31));
+            const uint32_t v32 = save_game_version + 1;
+            f.write(reinterpret_cast<const char*>(&v32), sizeof(v32));
         }
         save_envelope be;
         be.speed = 55;
         check(!read_save_game(k_path, vw, be) && be.speed == 55,
-              "S12 a stream stamped v31 (no layout yet) is REFUSED, destination untouched");
+              "S12 a stream stamped v32 (no layout yet) is REFUSED, destination untouched");
     }
 
     // -----------------------------------------------------------------------
@@ -1582,6 +1586,45 @@ int main()
         check(nation_targets_valid(ok), "S10 {6, 6} is valid");
         ok.nation_total_target = -1; ok.major_target = 0;
         check(!nation_targets_valid(ok), "S10 a negative total is invalid");
+    }
+
+    // -----------------------------------------------------------------------
+    // S15 -- BL-1901 (save_game_version 31): the seat's draw seed and kind ride at
+    // the tail after the pins. A v30 stream (the strict prefix) reads WHOLE and
+    // opens with no seat draw recorded; a kind byte past the last kind is corrupt
+    // and REFUSED with the destination untouched.
+    // -----------------------------------------------------------------------
+    {
+        static_assert(save_game_version == 35 && save_game_version_pre_seat_draw == 34
+                          && envelope_has_seat_draw(35) && !envelope_has_seat_draw(34),
+                      "S15 pins v35 as the seat-draw layout over a v34 prefix");
+        world w = make_world();
+        w.set_next_entity_id(9000);
+        save_envelope env = make_envelope();
+        check(write_save_game_at(k_path, w, env, save_game_version_pre_seat_draw),
+              "S15 the verification writer wrote a v34 file");
+        world         vw;
+        save_envelope ve;
+        ve.seat_draw_seed = 7;
+        ve.seat_draw_kind = seat_draw_pinned;
+        const bool vok = read_save_game(k_path, vw, ve);
+        check(vok && ve.pins == env.pins && ve.seat_draw_seed == 0 && ve.seat_draw_kind == seat_draw_none,
+              "S15 a v34 stream reads whole and opens with no seat draw recorded");
+
+        write_save_game(k_path, w, env);
+        {
+            // The kind is the file's LAST byte.
+            const auto size = static_cast<std::uint64_t>(std::filesystem::file_size(k_path));
+            std::fstream f(k_path, std::ios::binary | std::ios::in | std::ios::out);
+            f.seekp(static_cast<std::streamoff>(size - 1), std::ios::beg);
+            const uint8_t bad = static_cast<uint8_t>(seat_draw_kind_max + 1);
+            f.write(reinterpret_cast<const char*>(&bad), 1);
+        }
+        world         bw = make_world();
+        save_envelope be;
+        be.speed = 77;
+        check(!read_save_game(k_path, bw, be) && be.speed == 77,
+              "S15 a seat draw kind past the last kind is REFUSED, destination untouched");
     }
 
     std::remove(k_path);

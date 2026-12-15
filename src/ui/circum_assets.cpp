@@ -1,4 +1,5 @@
 #include "circum_assets.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "circum_units.hpp" // space_asset_storm_struck (BL-1609)
 
@@ -317,7 +318,7 @@ void draw_space_asset_summary(const world& w, entity_id id)
         const int room = std::max(0, st->width() * st->height() - 1);
         ImGui::Text("Modules: %d of %d (%dx%d grid)", modules, room, st->width(), st->height());
         // BL-1793 (rival station incognito): a rival's crew is not shown.
-        if (a->owner == player_nation(w))
+        if (a->owner == viewing_nation(w))
             ImGui::Text("Crew: %d", crew);
     }
     else

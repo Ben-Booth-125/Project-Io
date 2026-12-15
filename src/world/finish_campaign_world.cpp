@@ -200,7 +200,8 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
                                              recipe_registry& reg,
                                              const world_params& params,
                                              const world_gen_config& cfg,
-                                             generation_progress* progress)
+                                             generation_progress* progress,
+                                             const finish_before_settle_hook& before_settle)
 {
     finish_campaign_result out;
 
@@ -630,6 +631,11 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     seed_arms_reserve(w);
     out.ms_search = ms_between(t_search, fin_clock::now());
     report_step_ms(progress, k_label_search, out.ms_search);
+
+    // BL-1901: the majors are final and the settle is still to run -- the app's seat draw
+    // reads the world here (const: nothing it does moves a byte of the build).
+    if (before_settle)
+        before_settle(w, report, out);
 
     // 6. THE SETTLE (BL-978, warm start retired): phase 6's "validate
     //    dynamically, once" -- twelve real econ ticks on the winner, in

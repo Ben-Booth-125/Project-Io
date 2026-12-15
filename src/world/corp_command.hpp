@@ -589,6 +589,21 @@ corp_command_result apply_corp_command(world& w, const recipe_registry& reg,
                                        const corp_command& cmd,
                                        entity_id* out_building = nullptr);
 
+/// BL-1899, VERIFICATION ONLY: a watcher told of every command
+/// `apply_corp_command` answered, with its result — so a harness can say which
+/// nations the scorer acted for (a seated nation never; MULTIPLAYER_PRINCIPLES.md
+/// § Seats). PROCESS state, the shape of `rival_march_tally_sink`: never on
+/// `world`, never saved, never hashed, and nothing in the simulation sets or
+/// reads it. It observes; it cannot change a result.
+struct corp_command_watch
+{
+    void (*fn)(void* ctx, const corp_command& cmd, corp_command_result result) = nullptr;
+    void* ctx = nullptr;
+};
+
+/// The one watcher slot (fn null: nobody watches, the default).
+corp_command_watch& corp_command_watch_sink();
+
 // ---------------------------------------------------------------------------
 // BL-1407 — the acquisition price (BL-628) and firm exit (BL-743) are DELETED
 // with the corporation (FINANCE.md § Whole-firm acquisition, § Firm exit:

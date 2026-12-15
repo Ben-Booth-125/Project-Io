@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*235 entries — 98 open, 137 resolved.*
+*246 entries — 98 open, 148 resolved.*
 
 ---
 
@@ -1103,19 +1103,6 @@ ROADS (BL-1862 roads all six sides): read narrowly - a road crosses any of six s
 
 > **Recommendation:** Keep all; the one most worth a second look is the ROADS reading, since the wide reading would move every off-road path.
 
-### NR-1390 — Qualification score refill rates: 0.25 a month per school, 0.5 per university
-*decision · raised 2026-12-12 · from BL-1885 (qualification ladder), calibration with tools/verify/qualification_census over the 16 library seeds, 36 play months*
-
-The ladder needs a refill rate per schooling building and university, in labour units of technical worker-months (0.25 = 250 technical worker-months a month). No ruling set a range. I set 0.25 and 0.5 so a major's opening schooling refills what its opening chains spend. Measured: opening qualified demand is tiny (400 to 1,400 technical workers world-wide); schooling adds about 2.4 times what is drawn; no nation is throttled in 36 months.
-
-**Why it matters.** At the opening the rates barely matter: the seeded stock (tens of thousands of worker-months) dwarfs the draw. They start to matter when the later ages' advanced and expert recipes land and draw 2 to 3 a head. The rates then decide how many schools a deep economy needs.
-
-- A) Keep 0.25 / 0.5 until the era goods land, then retune against their draw
-- B) Lower them to match the old fraction's pace (a school moved the fraction 0.0005 a quarter, about 0.05 units a month in a typical nation)
-- C) Something else
-
-> **Recommendation:** A: nothing at the opening reads them, and the right number depends on recipes not yet written.
-
 ### NR-1374 — Sprint 77 digest re-bless: the world's shape since the 2026-12-01 pin, with one unexplained mover
 *question · raised 2026-12-12 · from rebless_shape_probe, 16 library seeds at the seat, at the pin cb8b11a6e, three cut points and the tip 477c74140 (BL-1877 dark-grid plants asked for this re-bless)*
 
@@ -1128,6 +1115,19 @@ The 16 shipped digests (player_seed_sweep --digest-check) fail on all four diges
 - C) Hold the re-pin to sprint close, after the era-goods and qualification-ladder branches land (they move the world again)
 
 > **Recommendation:** A, folded into C: the two branches in flight will move the digests again, so one re-pin at sprint close covers everything; find the stone/timber cause before then.
+
+### NR-1390 — Qualification score refill rates: 0.25 a month per school, 0.5 per university
+*decision · raised 2026-12-12 · from BL-1885 (qualification ladder), calibration with tools/verify/qualification_census over the 16 library seeds, 36 play months*
+
+The ladder needs a refill rate per schooling building and university, in labour units of technical worker-months (0.25 = 250 technical worker-months a month). No ruling set a range. I set 0.25 and 0.5 so a major's opening schooling refills what its opening chains spend. Measured: opening qualified demand is tiny (400 to 1,400 technical workers world-wide); schooling adds about 2.4 times what is drawn; no nation is throttled in 36 months.
+
+**Why it matters.** At the opening the rates barely matter: the seeded stock (tens of thousands of worker-months) dwarfs the draw. They start to matter when the later ages' advanced and expert recipes land and draw 2 to 3 a head. The rates then decide how many schools a deep economy needs.
+
+- A) Keep 0.25 / 0.5 until the era goods land, then retune against their draw
+- B) Lower them to match the old fraction's pace (a school moved the fraction 0.0005 a quarter, about 0.05 units a month in a typical nation)
+- C) Something else
+
+> **Recommendation:** A: nothing at the opening reads them, and the right number depends on recipes not yet written.
 
 ---
 
@@ -2737,21 +2737,163 @@ Both designs add a choice the player makes over their own buildings: an extracti
 
 > **RESOLVED.** Ben: "Grant both, option A." Written into AI_OPPONENT.md section 11.
 
-### NR-1391 — Qualification opening score: a fifth of the ceiling plus half the ceiling times the history fraction
-*decision · raised 2026-12-13 · from BL-1885 (qualification ladder), Ben 2026-12-13: start relatively high, scaled by history*
+### NR-1413 — Where does multiplayer sit on the roadmap?
+*question · raised 2026-12-11 · from Multiplayer rulings, 2026-12-11*
 
-Ben asked that the opening score start relatively high and scale with history, without a number. I set the opening to (0.2 + 0.5 x history fraction) x 3 x workforce: a never-industrialised nation opens at 20% of the ceiling, an early industrialiser at up to 70%. The range brackets the 20/35/50% levels offered in the form. Constants k_qualification_open_floor and k_qualification_open_history in economy_system.hpp.
+Ben ruled "build it now" and eight items are filed (BL-1899..BL-1881) with no version goal. ROADMAP.md is the only place that says when.
 
-**Why it matters.** The qualification fraction (heads plus unoccupied score, over the workforce) follows the score, and growth, the upper rungs and road ranking read the fraction. A floor of 0.2 x 3 = 0.6 workforce puts a raw nation at a fraction near 0.6; most nations seed at history fraction 0.05, so most open near 0.67.
+**Why it matters.** Without a slot the items float; the twin-sim harness and N seats are cheap to start now and protect determinism for everything after.
 
-- A) Keep 0.2 / 0.5 and accept slower growth: every nation reads as part-industrialised
-- B) Lower floor so raw nations open clearly below industrialised ones (e.g. 0.05 / 0.6)
-- C) Keep the high score but have growth read the history-seeded fraction or employed heads only, not the unoccupied score
-- D) Something else
+- A) A sprint of its own next: seats, harness, random draw, netcode core
+- B) Start with the random draw and the harness inside the current sprint; netcode in the next
+- C) A later milestone after the economy work in flight
 
-> **Recommendation:** C or B: the demographic transition was anchored on a 1960 fraction near 0.05 for most nations; a high opening score should not quietly halve every nation's birth rate.
+> **Recommendation:** B: the random draw and the harness are self-contained and land value alone; the netcode wants a sprint of its own.
 
-> **RESOLVED.** Ben: "Lower the floor" (option B, 0.05 / 0.6). Written into POPULATION.md section Qualification. Measured after, 16 seeds x 36 months: fraction p10 0.22, p50 0.24, p90 1.0 (21% at 1.0); 0 nations short; market gates pass pooled (G1 81.9, G1t50 83.0, G1b 2.9, G2 164.8, G3 99.8). Shape probe vs base still moves all 16 seeds, about half as far as 0.2 / 0.5: cities seed 3 17 to 10, seed 13 229 to 198; centre population down 1-3%. The median nation grows near 2.3%/yr instead of 2.9%.
+> **RESOLVED.** Ben: "NR-1374 as proposed" (option B). BL-1900 (twin-sim harness) and BL-1901 (random seat draw) join sprint 77; BL-1899, BL-1902 and BL-1878 (seats, netcode core, join and resync) are slotted for sprint 78. The multiplayer milestone has no version yet. Re-slotted the same day (Ben): BL-1900 and BL-1901 open sprint 78, the seats, netcode core and join items move to sprint 79, all worked in the multiplayer worktree and merged when done.
+
+*Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1375 — What does a player see of the nation drawn for them before play?
+*question · raised 2026-12-11 · from Random seat ruling, 2026-12-11*
+
+The pick screen is retired. Its nation card and briefing told the player which nation they are. With a random draw, play could open straight onto the home planet, or a reveal could show the drawn nation's card with one Begin press.
+
+**Why it matters.** A player dropped into an unknown nation with no reading of it starts blind; a reveal keeps the card work alive.
+
+- A) A reveal: the drawn nation's card and origin sentence, one Begin press
+- B) Straight into play; the card lives in the Profile panel
+- C) A reveal plus one reroll
+
+> **Recommendation:** A: it keeps the card, costs one press, and adds no choice back.
+
+> **RESOLVED.** Ben: "show a preview while the final steps are loading in generation." Written into STARTUP.md § The seat and MULTIPLAYER_PRINCIPLES.md § Seats: the draw is taken once the landscape search has chosen the world; the preview shows on whatever surface waits on the settle and texture bake; no reroll and no Confirm.
+
+*Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1376 — Who controls game speed and pause in multiplayer?
+*question · raised 2026-12-11 · from Multiplayer design, 2026-12-11*
+
+Speed tiers I-V and pause become session commands so every client changes on the same tick. Paradox gives the host speed and lets anyone pause.
+
+**Why it matters.** Decides the time-control surface in a lobby and whether a player can stall the session.
+
+- A) Host sets speed; any player may pause
+- B) Host alone controls speed and pause
+- C) Speed by vote; any player may pause
+
+> **Recommendation:** A: the Paradox convention, and the cheapest that stays fair.
+
+> **RESOLVED.** Ben: "all players can control time and send pauses." Written into MULTIPLAYER_PRINCIPLES.md § Host-ordered lockstep: any player may set speed, pause or resume; same-tick time commands apply in host order.
+
+*Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1377 — Three calls taken while writing the multiplayer design
+*decision · raised 2026-12-11 · from MULTIPLAYER_PRINCIPLES.md and STARTUP.md, 2026-12-11*
+
+The draw seed is rolled by the session at Begin and recorded in the save, so the world seed alone does not reveal the seat and a run stays reproducible. The session does not pause when a human drops; the rival layer holds the nation from the stamped tick. Same-build play only: the handshake refuses a different build, so Windows and Linux players in one session are not promised (floating-point results can differ across compilers).
+
+**Why it matters.** Either reverses cheaply now, not once the netcode is built.
+
+> **Recommendation:** Keep both; reverse either here if wrong.
+
+> **RESOLVED.** Ben, 2026-12-14: keep all three.
+
+*Files: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1378 — Transport library for the netcode: ENet, not GameNetworkingSockets
+*decision · raised 2026-12-12 · from Sprint 79 open, BL-1902 (MP_NETCODE_CORE), 2026-12-12*
+
+BL-1902 left the transport to be picked and recorded. ENet is taken: one small C library, fetched by CMake like SDL3 and Lua, with reliable ordered channels, which is all host-ordered lockstep needs. GameNetworkingSockets brings protobuf and OpenSSL into the Windows build, and its advantages (encryption, Steam relay) only pay once public lobbies need NAT traversal - a later call (BL-1881, public lobbies).
+
+**Why it matters.** A transport swap later touches only the session layer if it stays behind one small interface, which the brief requires.
+
+> **Recommendation:** Keep ENet for private lobbies; revisit at BL-1881 (public lobbies).
+
+> **RESOLVED.** Ben, 2026-12-14: keep ENet; revisit at BL-1881 (public lobbies).
+
+*Files: `CMakeLists.txt`, `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1407 — A resync reloads the host's CURRENT boundary, not the boundary of the diverged step
+*decision · raised 2026-12-13 · from Sprint 79, BL-1878 (MP_JOIN_AND_RESYNC), 2026-12-13*
+
+MULTIPLAYER_PRINCIPLES.md § Desync said the diverged client reloads the host's snapshot of that tick boundary. Built: the host serves its CURRENT boundary (at or after the diverged step, at most the input delay later) plus every set already closed past it, exactly the late-join path. Holding a snapshot per step to serve the diverged one would cost a full world serialisation every step. The outcome is the same world: the client stands where the host stands and replays the same sets. The desync folder therefore holds the host's boundary and the client's world as it stood when the resync arrived, which can be a few steps apart; report.txt names both steps and both hashes. The doc now says this.
+
+**Why it matters.** A diagnosis that wants both worlds at the SAME step would need the host to keep the diverged step's snapshot, or the client to keep its previous boundary - a per-step cost.
+
+> **Recommendation:** Keep it; revisit if desync diagnosis needs same-step pairs.
+
+> **RESOLVED.** Ben, 2026-12-14: keep the current-boundary resync.
+
+*Files: `src/core/net_headless.cpp`, `src/core/net_session.cpp`, `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`*
+
+### NR-1408 — The private lobby is the paused game; Start is the first resume; each player is seated when admitted
+*decision · raised 2026-12-14 · from Sprint 80, BL-1879 (MP_PRIVATE_LOBBY), 2026-12-14*
+
+BL-1879 said the host's Start seats everyone on one stamped step and opens play paused. Built instead: Host Game builds a world as New Game does and hosts it as play opens; the session starts paused with the Lobby window over the world; each joiner is seated (drawn from the draw seed) the step the host admits them, exactly as a late joiner is; Start resumes the clock for everyone, and late join stays open. Two smaller calls: the snapshot an app sends is its SAVE (so the calendar, generation report and presentation caches arrive as a loaded save does), which a headless --join cannot read; and a press in a networked game returns applied when it is queued, since it lands two steps later on every instance (a refusal shows only as nothing happening).
+
+**Why it matters.** Seating at admission keeps one path for early and late joiners and needed no new stream entry. A lobby where everyone is seated at once would need a pre-play phase the session does not have.
+
+> **Recommendation:** Keep it; look at the Lobby in the live click and say if Start should do more than start the clock.
+
+> **RESOLVED.** Ben, 2026-12-14: keep the lobby as the paused game, seated on admission, Start resumes.
+
+*Files: `src/core/app_net.cpp`, `src/core/net_play.cpp`, `src/ui/startup_screens.cpp`*
+
+### NR-1409 — Rivals read the first seat's survey; should each read its own nation's?
+*question · raised 2026-12-14 · from Sprint 80, BL-1882 (per-seat views), 2026-12-14*
+
+BL-1882 gave every seat its own survey. The rival layer's tile_surveyed still reads the first seat's survey, as before, so a one-seat world plays byte-identically. A side effect: only the first seat's surveying now moves rival builds; a second human's surveying no longer does.
+
+**Why it matters.** Rivals reading the human's map was always an odd coupling. Fixing it (each rival reads its own nation's survey) changes one-seat play and moves the digests.
+
+> **Recommendation:** Have rivals read their own nation's survey, in its own item with a re-bless; until then the coupling is to the first seat only.
+
+> **RESOLVED.** Ben, 2026-12-14: fix now on this branch. Each rival reads its own nation's survey; one-seat play moves, so the digests are re-pinned with it.
+
+*Files: `src/world/corp_ai.cpp`, `src/world/survey_system.cpp`*
+
+### NR-1410 — A dropped seat's identity on rejoin, and what a leave or a desync drop hands to the AI
+*question · raised 2026-12-14 · from Sprint 80, BL-1880 (dropped-seat AI), 2026-12-14*
+
+Three readings taken by BL-1880: (1) a joiner is offered a rival-held nation first, so a brand-new joiner can take a dropped human's nation; nothing proves the rejoiner is the same person. (2) A seat that sends BYE (leaves for good) or is dropped after repeated desync is NOT handed to the scored AI; that nation stays seated with nobody playing it. (3) While held, other rivals see the nation as any rival.
+
+**Why it matters.** The grant (AI_OPPONENT.md § 11) admits the AI only for a DISCONNECTED human. A leave is not a disconnect, so (2) follows the grant's letter but leaves an unplayed nation.
+
+> **Recommendation:** (1) give each seat a rejoin token in the snapshot so the held nation goes back only to its holder; (2) widen the grant to cover a leave and a desync drop, which is your call.
+
+> **RESOLVED.** Ben, 2026-12-14: (1) a rejoin token per seat, so a held nation goes back only to its holder; (2) widen the grant: a leave and a desync drop hand the nation to the rival layer. Written into AI_OPPONENT.md § 11 and MULTIPLAYER_PRINCIPLES.md § A dropped seat.
+
+*Files: `src/core/net_session.cpp`, `src/world/spawn_seat.cpp`*
+
+### NR-1411 — Re-pin player_seed_sweep D_land / D_settle / D_seat for the multiplayer save bumps
+*question · raised 2026-12-14 · from Sprint 80, BL-1882 + BL-1880, 2026-12-14*
+
+Both lanes bumped the save format (per-seat views, held seats). The three snapshot-byte digests fail 16/16 as a result; D_search passes. Each lane rebuilt the digest's snapshot in the old shape and got 16/16 PASS against the current pins, so play is unchanged and only the bytes moved.
+
+**Why it matters.** A digest that hashes the snapshot bytes moves on every format bump, as the sprint 79 re-pin did.
+
+> **Recommendation:** Re-pin once, after both merges, as a format-only re-pin.
+
+> **RESOLVED.** Ben, 2026-12-14: "Yes, re-pin". Re-pinned once, format only, after the v116 bump (NR-1412) in player_seed_sweep.cpp.
+
+*Files: `tools/verify/world_digest.hpp`*
+
+### NR-1412 — Does the research the AI queued for a dropped seat carry to the human on rejoin?
+*question · raised 2026-12-14 · from Sprint 80, BL-1880 cold review, 2026-12-14*
+
+While a human is dropped, the research AI fills the nation's empty research queue, and enqueue_node can add a node plus its prerequisites. On rejoin those nodes stay at the head of the human's queue. The grant says nothing the layer queued carries as a plan.
+
+**Why it matters.** A multi-node research chain the human did not choose spends their research after they return.
+
+- A) On rejoin, clear the research the layer queued while it held the nation (needs one per-nation marker of where its queue began).
+- B) Keep it: a queued node is an act the layer already took, like a raise order.
+
+> **Recommendation:** A: clear it. The layer only queues into an empty queue, so everything after its first pick is its own.
+
+> **RESOLVED.** Ben, 2026-12-14: "Clear research too" (A). The handover keeps the human's research queue with the held seat (world::rival_held_research, save v116); the rejoin drops every entry the layer added and keeps the human's in order; the pool stays. Written into MULTIPLAYER_PRINCIPLES.md § A dropped seat and AI_OPPONENT.md § 11.
+
+*Files: `src/world/spawn_seat.cpp`, `src/world/nation_ai.cpp`*
 
 ### NR-1395 — A method research opens on top of another does not set its good's base price
 *decision · raised 2026-12-12 · from BL-1891 INTERNET_BATTERIES_SOLAR build, 2026-12-12 (era goods side session)*
@@ -2921,4 +3063,20 @@ The Antimatter Works names `antimatter_containment`; no node of either tree carr
 > **Recommendation:** A.
 
 > **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1391 — Qualification opening score: a fifth of the ceiling plus half the ceiling times the history fraction
+*decision · raised 2026-12-13 · from BL-1885 (qualification ladder), Ben 2026-12-13: start relatively high, scaled by history*
+
+Ben asked that the opening score start relatively high and scale with history, without a number. I set the opening to (0.2 + 0.5 x history fraction) x 3 x workforce: a never-industrialised nation opens at 20% of the ceiling, an early industrialiser at up to 70%. The range brackets the 20/35/50% levels offered in the form. Constants k_qualification_open_floor and k_qualification_open_history in economy_system.hpp.
+
+**Why it matters.** The qualification fraction (heads plus unoccupied score, over the workforce) follows the score, and growth, the upper rungs and road ranking read the fraction. A floor of 0.2 x 3 = 0.6 workforce puts a raw nation at a fraction near 0.6; most nations seed at history fraction 0.05, so most open near 0.67.
+
+- A) Keep 0.2 / 0.5 and accept slower growth: every nation reads as part-industrialised
+- B) Lower floor so raw nations open clearly below industrialised ones (e.g. 0.05 / 0.6)
+- C) Keep the high score but have growth read the history-seeded fraction or employed heads only, not the unoccupied score
+- D) Something else
+
+> **Recommendation:** C or B: the demographic transition was anchored on a 1960 fraction near 0.05 for most nations; a high opening score should not quietly halve every nation's birth rate.
+
+> **RESOLVED.** Ben: "Lower the floor" (option B, 0.05 / 0.6). Written into POPULATION.md section Qualification. Measured after, 16 seeds x 36 months: fraction p10 0.22, p50 0.24, p90 1.0 (21% at 1.0); 0 nations short; market gates pass pooled (G1 81.9, G1t50 83.0, G1b 2.9, G2 164.8, G3 99.8). Shape probe vs base still moves all 16 seeds, about half as far as 0.2 / 0.5: cities seed 3 17 to 10, seed 13 229 to 198; centre population down 1-3%. The median nation grows near 2.3%/yr instead of 2.9%.
 

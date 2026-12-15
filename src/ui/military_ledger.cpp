@@ -1,4 +1,5 @@
 #include "military_ledger.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "construction_sites.hpp" // site_options — the no-base door onto the site finder
 #include "detail_level.hpp"       // fold — closing the ledger closes the designer
@@ -305,8 +306,8 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
 void draw_recruit(const world& w, const recipe_registry& reg, ui_state& s)
 {
     military_ledger_state& m = s.military;
-    const entity_id actor = player_actor(w);
-    const auto mine = [&](entity_id owner) { return owner == actor || owner == w.player_entity; };
+    const entity_id actor = viewing_seat(w);
+    const auto mine = [&](entity_id owner) { return owner == actor || owner == viewing_seat(w); };
 
     // The hire seam's RESULT for the last Raise press (app writes it), above both
     // theatres: the press that asked may sit in either. A REFUSAL is not printed
@@ -558,7 +559,7 @@ void draw_recruit(const world& w, const recipe_registry& reg, ui_state& s)
 void draw_recruit_air(const world& w, const recipe_registry& reg, ui_state& s)
 {
     military_ledger_state& m = s.military;
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     const std::vector<air_roster_row>& table = air_roster_table();
 
     // ── Airbases ── the one door a wing is hired at (a military base hosts none).
@@ -618,7 +619,7 @@ void draw_recruit_air(const world& w, const recipe_registry& reg, ui_state& s)
     const float room  = purse_room_of(w, actor);
     const auto  avail = available_air_rows(w, actor);
     const campaign_roster_gate_input gate_in = campaign_gate_input(w, actor);
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
     const float btn_w = ImGui::CalcTextSize("Raise").x + ImGui::GetStyle().FramePadding.x * 2.0f;
     for (std::size_t i = 0; i < table.size(); ++i)
     {
@@ -717,7 +718,7 @@ void draw_recruit_air(const world& w, const recipe_registry& reg, ui_state& s)
     int shown = 0;
     for (const auto& [wid, wg] : w.wings)
     {
-        if (!(wg.owner == actor || wg.owner == w.player_entity))
+        if (!(wg.owner == actor || wg.owner == viewing_seat(w)))
             continue;
         ++shown;
         ImGui::PushID(static_cast<int>(wid) + 0x50000);
@@ -782,7 +783,7 @@ std::string sea_missions_of(const recipe_registry& reg, ship_class c)
 void draw_recruit_sea(const world& w, const recipe_registry& reg, ui_state& s)
 {
     military_ledger_state& m = s.military;
-    const entity_id actor = player_actor(w);
+    const entity_id actor = viewing_seat(w);
     const std::vector<ship_roster_row>& table = ship_roster_table();
 
     if (m.raise_pressed && m.raise_row < 0 && m.air_raise_row < 0 && !m.sea_raise_refused
@@ -834,7 +835,7 @@ void draw_recruit_sea(const world& w, const recipe_registry& reg, ui_state& s)
     const float room  = purse_room_of(w, actor);
     const auto  avail = available_ship_rows(w, actor);
     const campaign_roster_gate_input gate_in = campaign_gate_input(w, actor);
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
     const float btn_w = ImGui::CalcTextSize("Raise").x + ImGui::GetStyle().FramePadding.x * 2.0f;
     for (std::size_t i = 0; i < table.size(); ++i)
     {
@@ -927,7 +928,7 @@ void draw_recruit_sea(const world& w, const recipe_registry& reg, ui_state& s)
     int shown = 0;
     for (const auto& [sid, sh] : w.ships)
     {
-        if (!(sh.owner == actor || sh.owner == w.player_entity))
+        if (!(sh.owner == actor || sh.owner == viewing_seat(w)))
             continue;
         ++shown;
         ImGui::PushID(static_cast<int>(sid) + 0x90000);
@@ -1081,7 +1082,7 @@ space_raise_reading read_space_raise(const world& w, const recipe_registry& reg,
 void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
 {
     military_ledger_state& m = s.military;
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
     const auto& hulls = space_hull_table();
 
     // The seam's answer to the last space Raise: a result line; a refusal is the
@@ -1374,7 +1375,7 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
 void draw_design_sea(const world& w, const recipe_registry& reg, ui_state& s)
 {
     military_ledger_state& m = s.military;
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
     for (int c = 0; c < ship_class_count; ++c)
     {
         const ship_class sc = static_cast<ship_class>(c);
@@ -1394,7 +1395,7 @@ void draw_design(const world& w, const recipe_registry& reg, ui_state& s)
 {
     // The tab's intro copy is the class rows' tooltip and the Design tab's
     // (Ben, 2026-10-30): the ledger shows controls and data only.
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
     military_ledger_state& m = s.military;
     {
         // every land class but `none`; the ship classes; BL-1609: the five space hulls
@@ -1445,7 +1446,7 @@ void draw_design(const world& w, const recipe_registry& reg, ui_state& s)
         ImGui::TextUnformatted("Unit types");
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", k_obsolete_why);
-        const entity_id actor = player_actor(w);
+        const entity_id actor = viewing_seat(w);
         const std::vector<roster_row>& table = unit_roster_table();
         const roster_band band = campaign_roster_band_for(reg.era());
         std::vector<std::uint16_t> order;
@@ -1523,7 +1524,7 @@ void close_designer_on_ledger_close(ui_state& s, bool open)
 void draw_groups(const world& w, ui_state& s)
 {
     s.army_drawn.ledger_rows.clear();
-    const entity_id nation = player_nation(w);
+    const entity_id nation = viewing_nation(w);
     std::vector<entity_id> groups;
     for (const entity_id g : army_groups_of(w, nation))
         if (!army_group_members(w, g).empty())

@@ -1,6 +1,7 @@
 #include "world.hpp"
 
 #include "solar_storm.hpp" // BL-1605: the activity-fog twin darkens a struck Comms satellite
+#include "survey_system.hpp" // BL-1882: survey_region_count, the per-seat fog default
 
 #include <algorithm>
 #include <cmath>
@@ -52,6 +53,65 @@ uint64_t world::state_hash(int tick) const
     // folded below (sparse, so a nation that never traded or refunded hashes as
     // before).
     fnv1a_u32(h, player_entity);
+    // BL-1899: the seats past the first, sparse - a one-seat or seatless world
+    // folds nothing here and hashes exactly as before the seat set.
+    if (!extra_seats.empty())
+    {
+        fnv1a_u32(h, 0x5EA75u);
+        fnv1a_u32(h, static_cast<uint32_t>(extra_seats.size()));
+        for (const entity_id s : extra_seats)
+            fnv1a_u32(h, s);
+    }
+    // BL-1882: each seat past the first's own fog mirror and glimpses, sparse - an
+    // entry holding neither folds nothing, and a one-seat world holds no entry, so
+    // it hashes exactly as before. Ascending seat, then ascending body.
+    for (const auto& [seat, v] : seat_views)
+    {
+        if ((v.survey.empty() && v.glimpse_tick.empty())
+            || std::find(extra_seats.begin(), extra_seats.end(), seat) == extra_seats.end()) // as saved
+            continue;
+        fnv1a_u32(h, 0x5EA7Fu);
+        fnv1a_u32(h, seat);
+        fnv1a_u32(h, static_cast<uint32_t>(v.survey.size()));
+        for (const auto& [body, s] : v.survey)
+        {
+            fnv1a_u32(h, body);
+            fnv1a_u32(h, static_cast<uint32_t>(s.phase));
+            fnv1a_i32(h, s.regions_total);
+            fnv1a_i32(h, s.regions_done);
+            fnv1a_i32(h, s.ticks_remaining);
+        }
+        fnv1a_u32(h, static_cast<uint32_t>(v.glimpse_tick.size()));
+        for (const auto& [body, t] : v.glimpse_tick)
+        {
+            fnv1a_u32(h, body);
+            fnv1a_i32(h, t);
+        }
+    }
+    // BL-1880: the seats held by the rival layer, sparse - a session with no
+    // drop folds nothing here and hashes exactly as before.
+    if (!rival_held_seats.empty())
+    {
+        fnv1a_u32(h, 0x41E1Du);
+        fnv1a_u32(h, static_cast<uint32_t>(rival_held_seats.size()));
+        for (const entity_id s : rival_held_seats)
+            fnv1a_u32(h, s);
+    }
+    // NR-1412: the human queues kept for the held seats, sparse as above. An
+    // empty kept queue folds nothing, so a missing entry and an empty one (a v115
+    // stream's held seat) hash alike - as the save writes them alike.
+    for (const auto& [nation, q] : rival_held_research) // std::map: ordered
+        if (!q.queue.empty() || !q.es_queue.empty())
+        {
+            fnv1a_u32(h, 0x41E1Eu);
+            fnv1a_u32(h, nation);
+            fnv1a_u32(h, static_cast<uint32_t>(q.queue.size()));
+            for (const std::uint16_t n : q.queue)
+                fnv1a_u32(h, n);
+            fnv1a_u32(h, static_cast<uint32_t>(q.es_queue.size()));
+            for (const std::uint16_t n : q.es_queue)
+                fnv1a_u32(h, n);
+        }
     // Construction days (Ben, 2026-10-24): the one cursor, sparse (0 at every
     // quarter's close, which is where every step-driven hash is taken).
     if (construction_quarter_day != 0)
@@ -1841,6 +1901,129 @@ entity_id player_actor(const world& w)
     return w.player_entity;
 }
 
+bool holds_seat(const world& w, entity_id id)
+{
+    // BL-1899: raw membership of the seat set (world.hpp).
+    if (id == null_entity)
+        return false;
+    if (id == w.player_entity)
+        return true;
+    return std::find(w.extra_seats.begin(), w.extra_seats.end(), id) != w.extra_seats.end();
+}
+
+bool is_rival_held(const world& w, entity_id id)
+{
+    // BL-1880: empty outside a drop, so this is one empty-range test in every
+    // session that never drops.
+    return id != null_entity
+        && std::binary_search(w.rival_held_seats.begin(), w.rival_held_seats.end(), id);
+}
+
+bool is_seated(const world& w, entity_id id)
+{
+    // BL-1880: a seat held by the rival layer is a rival's to the simulation.
+    return holds_seat(w, id) && !is_rival_held(w, id);
+}
+
+std::vector<entity_id> seated_nations(const world& w)
+{
+    std::vector<entity_id> out;
+    out.reserve(1 + w.extra_seats.size());
+    if (w.player_entity != null_entity && !is_rival_held(w, w.player_entity))
+        out.push_back(w.player_entity);
+    for (const entity_id s : w.extra_seats)
+        if (!is_rival_held(w, s)) // BL-1880
+            out.push_back(s);
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// BL-1882 — per-seat views (world.hpp)
+// ---------------------------------------------------------------------------
+
+bool is_extra_seat(const world& w, entity_id id)
+{
+    return id != null_entity && id != w.player_entity
+        && std::find(w.extra_seats.begin(), w.extra_seats.end(), id) != w.extra_seats.end();
+}
+
+survey_state seat_survey_default(const world& w, entity_id body)
+{
+    survey_state s;
+    const auto it = w.bodies.find(body);
+    if (it != w.bodies.end() && (body == w.home_body || body == w.star_body))
+    {
+        // init_survey_states' always-known seeding, field for field.
+        s.phase           = survey_phase::surveyed;
+        s.regions_total   = survey_region_count(it->second.grid_width, it->second.grid_height);
+        s.regions_done    = s.regions_total;
+        s.ticks_remaining = 0;
+    }
+    return s;
+}
+
+survey_state seat_survey_of(const world& w, entity_id seat, entity_id body)
+{
+    if (is_extra_seat(w, seat))
+    {
+        if (const auto vit = w.seat_views.find(seat); vit != w.seat_views.end())
+            if (const auto sit = vit->second.survey.find(body); sit != vit->second.survey.end())
+                return sit->second;
+        return seat_survey_default(w, body);
+    }
+    const auto it = w.bodies.find(body);
+    return it == w.bodies.end() ? survey_state{} : it->second.survey;
+}
+
+survey_state* seat_survey_slot(world& w, entity_id seat, entity_id body)
+{
+    const auto it = w.bodies.find(body);
+    if (it == w.bodies.end())
+        return nullptr;
+    if (!is_extra_seat(w, seat))
+        return &it->second.survey;
+    auto& m = w.seat_views[seat].survey;
+    auto sit = m.find(body);
+    if (sit == m.end())
+        sit = m.emplace(body, seat_survey_default(w, body)).first;
+    return &sit->second;
+}
+
+namespace {
+const seat_view* view_of(const world& w, entity_id seat)
+{
+    if (!is_extra_seat(w, seat))
+        return nullptr;
+    const auto it = w.seat_views.find(seat);
+    return it == w.seat_views.end() ? nullptr : &it->second;
+}
+const seat_view k_empty_seat_view{};
+} // namespace
+
+const std::map<entity_id, int>& seat_glimpse_ticks(const world& w, entity_id seat)
+{
+    if (!is_extra_seat(w, seat))
+        return w.body_last_glimpse_tick;
+    const seat_view* v = view_of(w, seat);
+    return v ? v->glimpse_tick : k_empty_seat_view.glimpse_tick;
+}
+
+const std::set<entity_id>& seat_ships_found(const world& w, entity_id seat)
+{
+    if (!is_extra_seat(w, seat))
+        return w.ships_found_by_player;
+    const seat_view* v = view_of(w, seat);
+    return v ? v->ships_found : k_empty_seat_view.ships_found;
+}
+
+const std::vector<trade_flow_pass>& seat_trade_flow(const world& w, entity_id seat)
+{
+    if (!is_extra_seat(w, seat))
+        return w.player_trade_flow;
+    const seat_view* v = view_of(w, seat);
+    return v ? v->trade_flow : k_empty_seat_view.trade_flow;
+}
+
 entity_id champion_of(const world& w, entity_id nation)
 {
     if (nation == null_entity)
@@ -1896,11 +2079,17 @@ entity_id body_of_market(const world& w, entity_id market)
 
 namespace {
 
-/// True if the player's nation owns a building on `body` (BL-1407: the player
-/// IS its nation).
-bool player_present_on(const world& w, entity_id body)
+/// BL-1899: @p viewer as a nation, the way `player_nation` reads the first seat.
+entity_id viewer_nation_of(const world& w, entity_id viewer)
 {
-    const auto nit = w.nations.find(player_nation(w));
+    return w.nations.find(viewer) != w.nations.end() ? viewer : null_entity;
+}
+
+/// True if the viewer's nation owns a building on `body` (BL-1407: the player
+/// IS its nation; BL-1899: whichever seat the client looks from).
+bool player_present_on(const world& w, entity_id viewer, entity_id body)
+{
+    const auto nit = w.nations.find(viewer_nation_of(w, viewer));
     if (nit == w.nations.end())
         return false;
     for (const entity_id bld : nit->second.state_assets)
@@ -1916,11 +2105,11 @@ bool player_present_on(const world& w, entity_id body)
 }
 
 /// True if a live player convoy is in transit on a lane touching `body`.
-bool player_lane_active_on(const world& w, entity_id body)
+bool player_lane_active_on(const world& w, entity_id viewer, entity_id body)
 {
     for (const auto& cv : w.convoys)
     {
-        if (cv.corp != w.player_entity) // BL-1407: the player's nation's convoys
+        if (cv.corp != viewer) // BL-1407: the player's nation's convoys (BL-1899: the viewer's)
             continue;
         if (body_of_market(w, cv.source_market) == body ||
             body_of_market(w, cv.dest_market) == body)
@@ -1951,11 +2140,11 @@ namespace {
 /// space_effects.cpp; this walks the same header data `nation_has_mechanic` does
 /// (a HELD node carrying the `space_role_comms` mechanic) and the asset store.
 /// space_effects_harness holds the two equal.
-bool player_comms_lift(const world& w)
+bool player_comms_lift(const world& w, entity_id viewer)
 {
     if (w.space_assets.empty())
         return false;
-    const entity_id n = player_nation(w);
+    const entity_id n = viewer_nation_of(w, viewer);
     if (n == null_entity)
         return false;
     bool sat = false;
@@ -1988,11 +2177,19 @@ bool player_comms_lift(const world& w)
 activity_vis body_activity_visibility(const world& w, entity_id body, int now_tick,
                                       int route_fresh_ticks, int glimpse_fresh_ticks)
 {
+    // BL-1899: the first seat's view, exactly as before the seat set.
+    return body_activity_visibility_for(w, w.player_entity, body, now_tick, route_fresh_ticks,
+                                        glimpse_fresh_ticks);
+}
+
+activity_vis body_activity_visibility_for(const world& w, entity_id viewer, entity_id body, int now_tick,
+                                          int route_fresh_ticks, int glimpse_fresh_ticks)
+{
     if (body == null_entity)
         return activity_vis::unknown;
 
     // Visible: the player's own presence or a live lane — the current, direct feed.
-    if (body == w.home_body || player_present_on(w, body) || player_lane_active_on(w, body))
+    if (body == w.home_body || player_present_on(w, viewer, body) || player_lane_active_on(w, viewer, body))
         return activity_vis::visible;
 
     // Otherwise the freshest player route touching this body decides known vs stale.
@@ -2000,7 +2197,7 @@ activity_vis body_activity_visibility(const world& w, entity_id body, int now_ti
     int   freshest   = 0;
     for (const auto& r : w.trade_routes)
     {
-        if (r.corp != w.player_entity)
+        if (r.corp != viewer)
             continue;
         if (r.body_a != body && r.body_b != body)
             continue;
@@ -2014,8 +2211,10 @@ activity_vis body_activity_visibility(const world& w, entity_id body, int now_ti
         // No route of its own — but a proximity glimpse (BL-099) may light it faintly. A
         // glimpse never rises above known_stale (a peek, not a data feed) and decays once
         // its freshness window passes.
-        const auto git = w.body_last_glimpse_tick.find(body);
-        if (git != w.body_last_glimpse_tick.end() && now_tick - git->second <= glimpse_fresh_ticks)
+        // BL-1882: the VIEWER's own glimpses (the first seat's are the old store).
+        const std::map<entity_id, int>& glimpses = seat_glimpse_ticks(w, viewer);
+        const auto git = glimpses.find(body);
+        if (git != glimpses.end() && now_tick - git->second <= glimpse_fresh_ticks)
             return activity_vis::known_stale;
         return activity_vis::unknown;
     }
@@ -2024,7 +2223,7 @@ activity_vis body_activity_visibility(const world& w, entity_id body, int now_ti
     // with the technology and an ACTIVE Comms satellite, the activity fog lifts on
     // every market the player trades with — a body its routes reach reads as the
     // live feed, fresh or cold.
-    if (player_comms_lift(w))
+    if (player_comms_lift(w, viewer))
         return activity_vis::visible;
     return (now_tick - freshest <= route_fresh_ticks) ? activity_vis::known
                                                       : activity_vis::known_stale;
@@ -2065,8 +2264,17 @@ float body_closest_approach_au(const world& w, entity_id body, entity_id lane_a,
 
 void record_proximity_glimpses(world& w, entity_id lane_a, entity_id lane_b, int tick, float radius_au)
 {
+    record_proximity_glimpses_for(w, w.player_entity, lane_a, lane_b, tick, radius_au);
+}
+
+void record_proximity_glimpses_for(world& w, entity_id seat, entity_id lane_a, entity_id lane_b, int tick,
+                                   float radius_au)
+{
     if (lane_a == null_entity || lane_b == null_entity || lane_a == lane_b)
         return;
+    // BL-1882: the seat's own store - the first seat's is the old one.
+    std::map<entity_id, int>& stamps =
+        is_extra_seat(w, seat) ? w.seat_views[seat].glimpse_tick : w.body_last_glimpse_tick;
 
     for (const auto& entry : w.bodies)
     {
@@ -2074,6 +2282,6 @@ void record_proximity_glimpses(world& w, entity_id lane_a, entity_id lane_b, int
         if (id == lane_a || id == lane_b || id == w.star_body)
             continue;
         if (body_closest_approach_au(w, id, lane_a, lane_b) <= radius_au)
-            w.body_last_glimpse_tick[id] = tick; // latest glimpse wins; tick is monotonic
+            stamps[id] = tick; // latest glimpse wins; tick is monotonic
     }
 }

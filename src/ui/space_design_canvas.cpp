@@ -1,4 +1,5 @@
 #include "space_design_canvas.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "circum_units.hpp"   // space_hull_label
 #include "detail_level.hpp"   // expand / fold / fold_overlay_begin — the full-canvas rung
@@ -218,7 +219,7 @@ void draw_space_design_canvas(const world& w, const recipe_registry& reg, ui_sta
     const space_hull hull = static_cast<space_hull>(h);
     const auto&      hulls = space_hull_table();
     const auto&      cat   = space_item_catalogue();
-    const entity_id  me    = player_nation(w);
+    const entity_id  me    = viewing_nation(w);
 
     char title[96];
     std::snprintf(title, sizeof title, "Space design \xe2\x80\x94 %s", hulls[static_cast<std::size_t>(h)].name);

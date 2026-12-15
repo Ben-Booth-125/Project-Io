@@ -125,7 +125,7 @@ owning doc(s) for a source file, ranked by how often work on it cited each — t
 | `docs/ai/STRATEGIES.md` | The meta, authored ahead of the game — research, not authority. |
 | `docs/ai/LANGUAGE_POLICY_FEASIBILITY.md` | Research note: does a language-driven opponent compress and run locally. |
 | `docs/tech/TECH_FOUNDATIONS.md` | Settled technical decisions and the prototype scope/exclusions. Read before any code or architecture suggestion. |
-| `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md` | Which settled decisions keep multiplayer cheap later. Non-binding. |
+| `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md` | **Multiplayer** (in scope, Ben, 2026-12-11): host-ordered lockstep with netcode in the engine, private then public lobbies, random seats, a dropped seat, desync and resync, and what must be preserved for all of it. |
 | `docs/research/*.md` | Research scaffolding (tech effects, ancient ladder, Era 1 landscape, the retired collapse roster, the retired colonial era). Not authority. |
 
 ### UI

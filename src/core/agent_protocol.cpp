@@ -1,4 +1,5 @@
 #include "agent_protocol.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "world/corp_ai.hpp"
 #include "world/world.hpp"
@@ -209,6 +210,13 @@ bool wire_nation_verb(corp_verb v)
         case corp_verb::disband_unit:
         case corp_verb::withdraw_from_battle:
         case corp_verb::raze_centre:
+        // BL-1879: the nation's own diplomacy and market presses, which the app sends as
+        // the seat in single player; a networked game's wire must carry them too.
+        case corp_verb::offer_friendship:
+        case corp_verb::accept_friendship:
+        case corp_verb::return_to_neutral:
+        case corp_verb::found_market:
+        case corp_verb::close_market:
             return true;
         default:
             return false;
@@ -218,6 +226,10 @@ bool wire_nation_verb(corp_verb v)
 } // namespace
 
 namespace agent_protocol {
+
+// BL-1902: the netcode's wire (net_session.cpp) gates the same verb set, so it
+// asks here rather than keeping a second list that would drift from this one.
+bool is_wire_nation_verb(corp_verb v) { return wire_nation_verb(v); }
 
 const char* result_name(corp_command_result r)
 {
@@ -649,7 +661,7 @@ host_op service_line(const std::string& line, world& w, const recipe_registry& r
             const nation_component& nc = w.nations.at(id);
             rows << "{\"id\":" << static_cast<long>(id)
                  << ",\"name\":\"" << nc.name << "\""
-                 << ",\"is_player\":" << (id == w.player_entity ? "true" : "false")
+                 << ",\"is_player\":" << (id == viewing_seat(w) ? "true" : "false")
                  << ",\"home_nation\":" << static_cast<long>(id)
                  << ",\"is_major\":" << (nc.is_major ? "true" : "false")
                  << "}" << '\n';

@@ -396,7 +396,6 @@ inline constexpr uint32_t save_game_magic =
 /// resource_count-wide array 56 wide, the last report, then the pins. The reader takes
 /// v25, v26, v27, v28 (55, report, pins), v29 (56, report, no pins) and v30; a stream
 /// without the pins tail opens with no pins.
-inline constexpr uint32_t save_game_version = 34; // BL-1894: v33's layout, 66 wide
 /// BL-1894: v33, the v34 layout with every resource_count-wide array 65 wide.
 inline constexpr uint32_t save_game_version_pre_antimatter = 33;
 /// // BL-1893: v32's layout, 65 wide
@@ -408,6 +407,31 @@ inline constexpr uint32_t save_game_version_pre_intelligence = 31;
 /// // BL-1891: v30's layout, 58 wide (the era goods)
 /// BL-1891: v30, the v31 layout with every resource_count-wide array 56 wide.
 inline constexpr uint32_t save_game_version_pre_era_goods = 30;
+///
+/// LAYOUT 35 (BL-1901, the seat drawn at random; STARTUP.md § The seat) = v34 PLUS TWO
+/// FIELDS AT THE ENVELOPE'S TAIL, after the pins: the seat's DRAW SEED (u32) and HOW the
+/// seat was taken (u8, one of the `seat_draw_*` values below). The session rolls the draw
+/// seed at Begin; recording it is what makes a seat reproducible from (world seed, draw
+/// seed) without the world seed alone revealing it. At the tail so v34 is a strict prefix:
+/// a v34 (or older accepted) stream ends before them and opens with `seat_draw_none`.
+/// Why the envelope and not the world snapshot: the draw seed is an INPUT the app rolls,
+/// like the descriptor `world_params` the envelope already carries, not simulation state
+/// -- no system reads it, and the seat it chose is already in the world's own
+/// `player_entity`. Putting it in the world would move every world digest for a value
+/// nothing simulates.
+inline constexpr uint32_t save_game_version = 35; // BL-1901: v34 plus the seat's draw seed and kind
+/// BL-1894's v34: 66 wide, report, pins; no seat draw tail.
+inline constexpr uint32_t save_game_version_pre_seat_draw = 34;
+/// Does an envelope of @p version carry the seat draw tail? v35 on.
+inline constexpr bool envelope_has_seat_draw(uint32_t version) { return version >= 35; }
+/// How a campaign's seat was taken (save_game_version 35; `save_envelope::seat_draw_kind`).
+inline constexpr uint8_t seat_draw_none         = 0; ///< unknown: a save from before v35
+inline constexpr uint8_t seat_draw_world_seed   = 1; ///< the autostart draw: the world seed, after the settle
+inline constexpr uint8_t seat_draw_session      = 2; ///< the session's draw seed, before the settle (previewed)
+inline constexpr uint8_t seat_draw_session_late = 3; ///< the session's draw seed, drawn again after the settle
+inline constexpr uint8_t seat_draw_pinned       = 4; ///< named, not drawn: `--seat` or verify.take_seat
+inline constexpr uint8_t seat_draw_spectated    = 5; ///< nobody seated (`--spectate`)
+inline constexpr uint8_t seat_draw_kind_max     = seat_draw_spectated;
 /// The space-mechanics branch's layout (BL-1603): 55 wide, report, pins.
 inline constexpr uint32_t save_game_version_space_pins = 28;
 /// Does an envelope of @p version carry the pins tail? v28 and v30 on (v29 does not).
@@ -499,6 +523,14 @@ struct save_envelope
     economy_report             last_econ_report;
     /// `app::m_last_corp_standings`, whole. Empty on a v25-or-older stream.
     std::vector<corp_standing> last_corp_standings;
+
+    // --- the seat (save_game_version 31; BL-1901) ---------------------------
+    /// The draw seed the seat was drawn with (the world seed for `seat_draw_world_seed`,
+    /// 0 when nothing was drawn). 0 on a v30-or-older stream.
+    uint32_t seat_draw_seed = 0;
+    /// How the seat was taken: one of the `seat_draw_*` values. `seat_draw_none` on a
+    /// v30-or-older stream; a value past `seat_draw_kind_max` is corrupt and refused.
+    uint8_t  seat_draw_kind = seat_draw_none;
 };
 
 /// Rebuild the derived indices of a report whose rows were restored from a save:

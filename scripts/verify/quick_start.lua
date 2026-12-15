@@ -14,10 +14,17 @@
 --       stays legal (the slider's range is cut by the majors).
 --   Q1c. The setup round's Begin leaves for the loading bar
 --       (app_screen::building) -- no other wizard round drawn.
---   Q2. The cold build behind that bar lands on the SEAT canvas, the same
---       screen the wizard's Begin reaches. It is Begin's own cold case
---       (launch_cold_build: make_hard_coded_world, then finish_campaign_world),
---       not a second generation path.
+--   Q2. The cold build behind that bar (Begin's own cold case,
+--       launch_cold_build: make_hard_coded_world, then finish_campaign_world --
+--       not a second generation path) DRAWS THE SEAT AT RANDOM (BL-1901; Ben,
+--       2026-12-11: "Always random, pick screen retired"): the drawn nation's
+--       preview appears on the loading screen WHILE the build is still running
+--       (the draw is taken before the settle), and the build lands in PLAY on
+--       that nation -- no seat screen, no pick. The seat is recorded as the
+--       session's draw, with the draw seed the preview showed.
+--   Q2b. The draw spreads: over 16 draw seeds, the ranking the session's draw
+--       walked deals at least two different majors (R5), and the same draw
+--       seed deals the same one.
 --   Q3. The params flow: the world built was built from the setup round's
 --       targets, and lands on them (nations alive on the homeworld == the
 --       total; major nations == the majors). nation_targets_harness owns the
@@ -36,7 +43,7 @@
 -- settle (minutes in Debug). The loop polls by frames against a wall deadline.
 
 verify.window(1920, 1080)
-verify.as_interactive() -- a person at the keyboard (the seat canvas opens), init.lua loaded
+verify.as_interactive() -- a person at the keyboard (the seat is drawn early), init.lua loaded
 verify.show_menu(true)
 verify.frames(3)
 verify.capture("quick_start_00_menu")
@@ -79,21 +86,52 @@ verify.capture("quick_start_01_building")
 -- No wall clock in the verify Lua state (no `os`), so the cap is a frame
 -- count; the loop ends the moment the build lands.
 local polls = 0
+local preview = nil
 while verify.screen() == "building" and polls < 200000 do
     verify.frames(10)
     polls = polls + 1
     if polls == 300 then
         verify.capture("quick_start_02_building_later")
     end
+    if preview == nil then
+        local p = verify.seat_preview()
+        if p.ready and verify.screen() == "building" then
+            preview = p
+            verify.frames(2)
+            verify.capture("quick_start_02b_preview")
+            print(string.format("[quick_start] preview while building: %d %s, draw seed %d, %d tiles, "
+                                .. "%d neighbours; %s", p.nation, p.name, p.draw_seed, p.tiles,
+                                p.neighbours, p.origin))
+        end
+    end
 end
 s = verify.screen()
-verify.expect(s == "choosing_seat",
-              "the cold build lands on the seat canvas, as the wizard's Begin does (screen: " .. s .. ")")
-local open, candidates = verify.seat_state()
-verify.expect(open and candidates > 0,
-              "the seat canvas offers the specialists (" .. tostring(candidates) .. " candidates)")
+verify.expect(preview ~= nil,
+              "the drawn nation's preview showed on the loading screen while the build ran")
+verify.expect(s == "in_game",
+              "the cold build lands in play on the drawn nation, no seat screen (screen: " .. s .. ")")
+local _, _, player = verify.seat_rank()
+local draw_seed, kind = verify.seat_draw()
+if preview ~= nil then
+    verify.expect(player == preview.nation,
+                  "the player is the previewed nation (" .. tostring(player) .. " == " .. preview.nation .. ")")
+    verify.expect(draw_seed == preview.draw_seed and kind == "session",
+                  "the seat is recorded as the session's draw (" .. kind .. ", draw seed " .. draw_seed .. ")")
+    verify.expect(#preview.name > 0 and preview.map_w > 0 and preview.tiles > 0,
+                  "the preview named the nation and lit its territory on a map")
+end
+local settled = verify.seat_preview()
+verify.expect(settled.ready and settled.settled and settled.nation == player,
+              "the preview takes the settle's figures once the world lands (treasury "
+              .. tostring(settled.treasury) .. ")")
+-- Q2b -- the spread, over the ranking the session's draw walked.
+local distinct, first, again, from = verify.seat_draws(16)
+verify.expect(from == "preview", "the draws read the session's own ranking (" .. from .. ")")
+verify.expect(distinct >= 2,
+              "16 draw seeds on this world deal at least two different majors (" .. distinct .. ")")
+verify.expect(again, "the same draw seed deals the same major (" .. first .. ")")
 verify.frames(3)
-verify.capture("quick_start_03_seat")
+verify.capture("quick_start_03_play")
 
 -- Q3 -- the targets flowed from the setup round into the built world.
 local n_total, n_majors, p_total, p_majors = verify.nation_census()

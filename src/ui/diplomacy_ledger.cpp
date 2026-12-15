@@ -1,4 +1,5 @@
 #include "diplomacy_ledger.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "conduct_words.hpp"  // conduct_words — the factor kinds, read aloud
 #include "ui_scale.hpp" // BL-1495: px
 
@@ -11,7 +12,7 @@
 #include "presentation.hpp"
 
 #include "world/embargo.hpp"         // embargoes — the Embargo / Lift toggle
-#include "world/building_profit.hpp" // estimate_building_profit — the GDP read (seat_screen's)
+#include "world/building_profit.hpp" // estimate_building_profit — the GDP read (once the retired seat screen's)
 #include "world/fronts.hpp"          // current_fronts — front strength
 #include "world/nation_ai.hpp"       // nation_land_borders - who may join on motive
 #include "world/province.hpp"        // province_holder_for
@@ -51,7 +52,7 @@ const char* name_of(const world& w, entity_id n)
 /// else the actor `player_actor` resolves.
 entity_id me_of(const world& w)
 {
-    return w.nations.count(w.player_entity) != 0 ? w.player_entity : player_actor(w);
+    return w.nations.count(viewing_seat(w)) != 0 ? viewing_seat(w) : viewing_seat(w);
 }
 
 /// The nation whose ground market @p market's centre stands on (the trade
@@ -145,7 +146,7 @@ std::vector<uint32_t> provinces_of(const diplomacy_ledger_state& d, entity_id na
     return out; // ascending: the map's order
 }
 
-/// GDP per nation per year — seat_screen's reading (NATIONS.md § GDP): the last
+/// GDP per nation per year — the retired seat screen's reading (NATIONS.md § GDP): the last
 /// cleared quarter's output of every building on the nation's ground at its
 /// market's price, times four. Once per econ tick, only while the ledger draws.
 void refresh_gdp(const world& w, const recipe_registry& reg, const economy_report& rep,
@@ -497,7 +498,7 @@ bool press(diplomacy_ledger_state& d, const char* label, const char* kind, entit
 corp_command command_for(const world& w, corp_verb verb, entity_id other)
 {
     corp_command c;
-    c.corp         = w.player_entity;
+    c.corp         = viewing_seat(w);
     c.verb         = verb;
     c.counterparty = other;
     c.air_provinces = no_air_provinces();

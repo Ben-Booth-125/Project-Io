@@ -2999,9 +2999,14 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // reaches the player's STATE buildings too — the player's own, not a rival's.
     std::vector<std::pair<entity_id, const std::vector<entity_id>*>> auto_solve_sets;
     // BL-1407: the player IS its nation; its buildings are the nation's own.
-    if (const auto pn = w.nations.find(player_nation(w));
-        pn != w.nations.end() && !pn->second.state_assets.empty())
-        auto_solve_sets.emplace_back(pn->first, &pn->second.state_assets);
+    // BL-1899: every seat's dial, ascending nation id (one seat: exactly as before).
+    {
+        std::vector<entity_id> seats = seated_nations(w);
+        std::sort(seats.begin(), seats.end());
+        for (const entity_id s : seats)
+            if (const auto pn = w.nations.find(s); pn != w.nations.end() && !pn->second.state_assets.empty())
+                auto_solve_sets.emplace_back(pn->first, &pn->second.state_assets);
+    }
     // BL-1642: the ruling's step is ONE a quarter (AI_OPPONENT.md § 11, 2026-10-13); on
     // the monthly tick the dial moves one month in three, so its rate is the ruling's.
     // Stays quarterly under the monthly AI turn (Ben, 2026-11-14): this dial sets the
@@ -3999,7 +4004,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             // Under `spectating` (BL-409) the session has no human seat, so the
             // strategic tier already acts for the seat's nation; its reflexes run
             // too, or what the scorer builds there is never idled however it loses.
-            if (owner == player_nation(w) && !spectating)
+            if (!spectating && w.nations.count(owner) != 0 && is_seated(w, owner)) // BL-1899: any seat
                 continue; // the player's nation's buildings are the player's
 
             for (const entity_id bid : *assets_of(w, owner))

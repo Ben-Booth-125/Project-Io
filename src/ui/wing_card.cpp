@@ -1,4 +1,5 @@
 #include "wing_card.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "icons.hpp"
 #include "missile_panel.hpp" // BL-1431: the card's missile section
@@ -237,7 +238,7 @@ bool draw_wing_selection(const world& w, const recipe_registry& reg, ui_state& s
         const ImVec2 hc = ImGui::GetCursorScreenPos();
         const float  ir = fh * 0.40f;
         icons::aircraft(dl, {hc.x + ir, hc.y + fh * 0.5f}, ir,
-                        palette::corp_identity_colour(wg.owner, w.player_entity));
+                        palette::corp_identity_colour(wg.owner, viewing_seat(w)));
         ImGui::SetCursorScreenPos({hc.x + ir * 2.0f + style.ItemSpacing.x, hc.y});
         ImGui::AlignTextToFramePadding();
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s",

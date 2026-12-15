@@ -1,4 +1,5 @@
 #include "pinned_panel.hpp"
+#include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "entity_summary.hpp" // the shared stat block a watch card carries
 #include "army_group_ui.hpp"    // BL-1737: a pinned army group's card and selection
@@ -152,7 +153,7 @@ int end_card(const card_frame& cf, ImU32 edge, pinned_items_state::card& out)
 std::vector<front_pin> derive_front_pins(const world& w)
 {
     std::vector<front_pin> out;
-    const entity_id me = player_nation(w);
+    const entity_id me = viewing_nation(w);
     if (me == null_entity || w.wars.empty())
         return out;
 
@@ -444,7 +445,7 @@ void draw_pinned_panel(const world& w, ui_state& ui, ImVec2 disp)
                 if (f.front_key != null_entity)
                 {
                     ui.selected_entity       = null_entity;
-                    ui.selected_front_nation = player_nation(w);
+                    ui.selected_front_nation = viewing_nation(w);
                     ui.selected_front_key    = f.front_key;
                 }
                 else
