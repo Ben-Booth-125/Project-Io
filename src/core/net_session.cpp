@@ -352,7 +352,7 @@ bool get_press_record(reader& r, net_press& out)
             const std::uint8_t clear = r.u8();
             c.from_body   = r.u32();
             c.amount      = r.f32();
-            if (!r.ok || clear > 1)
+            if (!r.ok || clear > 1 || !std::isfinite(c.amount))
                 return false;
             c.clear  = clear == 1;
             c.nation = null_entity; // the sender's, at apply - never the wire's
