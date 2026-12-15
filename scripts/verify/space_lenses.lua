@@ -120,7 +120,7 @@ retired_draw_nothing("Solar")
 
 supply = arm("supply")
 verify.expect(has(supply.caption, "Supply routes |"), "Supply routes captions itself on Solar")
-verify.expect(has(supply.caption, "1 convoy between bodies"), "the seeded convoy between bodies is drawn")
+verify.expect(has(supply.caption, "1 rocket in flight"), "the staged rocket is counted on Solar")
 verify.expect(supply.marks >= 1, "Supply routes draws on the Solar rung")
 verify.capture("space_lenses_solar_supply")
 
