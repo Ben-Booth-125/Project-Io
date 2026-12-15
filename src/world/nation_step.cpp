@@ -224,6 +224,9 @@ void run_nation_step(world& w, const recipe_registry& reg, economy_report& repor
     // launched this quarter is already the world it reads. Never the player's.
     // BL-1642: one a quarter, on the quarter's last month, as the near pick.
     run_nation_far_space_ai(w, reg, &report.far_space_picks); // Ben, 2026-11-14: monthly
+    // ---- 6a''. The pad settings (BL-1927) — each rival pad's boost method and arrivals
+    // setting, for the month of rocket trade that follows. Never a seated nation's.
+    run_nation_pad_ai(w, reg, &report.pad_setting_picks);
 
     // ---- 7. Space assets (BL-1327, SPACE_ASSETS.md) — arrivals, then each
     // placed asset's quarterly upkeep paid whole from its owner's treasury or

@@ -640,6 +640,8 @@ struct economy_report
     std::vector<space_ai_pick> space_picks;
     /// BL-1608: the quarter's far-space picks, one per non-player nation, ascending id.
     std::vector<far_space_pick> far_space_picks;
+    /// BL-1927: the pad settings rival nations changed this month, ascending nation then pad.
+    std::vector<pad_setting_pick> pad_setting_picks;
 
     /// What the space-asset step did this quarter (BL-1327; space_assets.hpp):
     /// launches and their cost (the launch debit), arrivals, and the upkeep

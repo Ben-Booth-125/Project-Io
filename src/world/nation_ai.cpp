@@ -15,7 +15,9 @@
 #include "space_tech_keys.hpp" // BL-1589: the near-space keys
 #include "stance.hpp"
 #include "stations.hpp"        // BL-1589: the station quote and budget
-#include "offworld_base.hpp"   // BL-1608: the bodies a nation holds a base on
+#include "offworld_base.hpp"   // BL-1608: the bodies a nation holds a base on; BL-1927: the Lander's quote
+#include "economy_system.hpp"  // BL-1927: pad_intake_basket (a boost method's goods)
+#include "rocket_flights.hpp"  // BL-1927: the running pads, the boost price, the return load
 #include "space_battle.hpp"    // BL-1608: space_hostile
 #include "space_bombard.hpp"   // BL-1608: blockade, the bombard verb and pick
 #include "space_units.hpp"     // BL-1608: designs, raises, moves, refuel
@@ -28,6 +30,7 @@
 #include <bitset>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string_view>
 #include <map>
 #include <set>
@@ -1929,6 +1932,209 @@ bool far_move_paid(const world& w, const space_unit& u, orbital_node to)
     return std::isfinite(burn) && burn <= u.propellant;
 }
 
+/// BL-1927: a body a Lander could reach, from the running pad nearest it by thrust cost.
+struct base_reach
+{
+    entity_id body = null_entity;
+    entity_id pad  = null_entity;
+    float     dv   = 0.0f;
+    int       mapped = 0;         ///< Regions the nation has mapped there.
+    std::vector<offworld_base_site> sites;
+    bool      to_prospect = false; ///< Mapped ground no province of which is prospected yet.
+};
+
+/// The thrust cost from @p from's surface to @p to's, or +infinity with no path.
+float surface_dv(const world& w, entity_id from, entity_id to)
+{
+    const orbital_path_result path =
+        orbital_path(w, orbital_graph_params{}, orbital_node{from, orbital_node_kind::surface},
+                     orbital_node{to, orbital_node_kind::surface});
+    return path.ok && std::isfinite(path.dv) ? static_cast<float>(path.dv)
+                                             : std::numeric_limits<float>::infinity();
+}
+
+/// Where a base could go (nation_ai.hpp, THE BASE): the target, or a null body.
+base_reach base_target(const world& w, const recipe_registry& reg, entity_id nation,
+                       const std::vector<entity_id>& pads)
+{
+    const float     range = rocket_stats_of(w, nation, reg.rockets()).range_dv;
+    const entity_id home  = space_home_body_of(w, nation);
+    std::set<entity_id> bound; // bodies a Lander of its own is flying to
+    for (const auto& [id, f] : w.rocket_flights)
+        if (f.nation == nation && f.kind == rocket_flight_kind::lander)
+            bound.insert(f.to_body);
+    std::vector<entity_id> bodies;
+    for (const auto& [bid, b] : w.bodies)
+        if (bid != home && survey_knowledge_applies(w, bid) && bound.count(bid) == 0
+            && offworld_base_capital(w, nation, bid) == null_entity)
+            bodies.push_back(bid);
+    std::sort(bodies.begin(), bodies.end());
+
+    base_reach best;
+    for (const entity_id bid : bodies) // ascending, so a tie keeps the lowest id
+    {
+        base_reach r;
+        r.body = bid;
+        for (const entity_id pad : pads) // ascending
+        {
+            const entity_id from = rocket_pad_body(w, nation, pad);
+            if (from == bid)
+                continue;
+            const float dv = surface_dv(w, from, bid);
+            if (dv <= range && (r.pad == null_entity || dv < r.dv))
+            {
+                r.pad = pad;
+                r.dv  = dv;
+            }
+        }
+        if (r.pad == null_entity)
+            continue;
+        const body_survey_knowledge* k = survey_knowledge_of(w, nation, bid);
+        r.mapped = k != nullptr ? k->regions_mapped : 0;
+        if (best.body != null_entity
+            && (r.mapped != best.mapped ? r.mapped < best.mapped : r.mapped > 0 || !(r.dv < best.dv)))
+            continue;
+        if (r.mapped > 0)
+        {
+            r.sites = offworld_base_candidates(w, nation, bid);
+            const survey_province_tally t = survey_province_counts(w, nation, bid);
+            if (r.sites.empty() && t.total > 0 && t.prospected >= t.total)
+                continue; // prospected out, and every site of it taken
+            // A body never partitioned is partitioned by its first prospecting.
+            r.to_prospect = t.total == 0 || t.mapped > t.prospected;
+        }
+        best = std::move(r);
+    }
+    return best;
+}
+
+/// The site with the most deposit on its province's free ground; ties keep the lowest
+/// province. @p sites ascend by province and are not empty.
+entity_id richest_site(const world& w, const std::vector<offworld_base_site>& sites)
+{
+    entity_id best = null_entity;
+    float     best_d = -1.0f;
+    for (const offworld_base_site& s : sites)
+    {
+        float d = 0.0f;
+        if (const province* pr = w.provinces.find(s.province))
+            for (const entity_id t : pr->tiles)
+                if (const auto tit = w.tiles.find(t); tit != w.tiles.end() && w.tile_to_nation.count(t) == 0)
+                    for (const float v : tit->second.resource_deposit)
+                        d += std::max(0.0f, v);
+        if (d > best_d)
+        {
+            best   = s.tile;
+            best_d = d;
+        }
+    }
+    return best;
+}
+
+/// Does @p nation have an asset of @p cls (a satellite of role @p role) at @p body, or on
+/// its way there? A lost one counts for nothing.
+bool asset_serves(const world& w, entity_id nation, space_asset_class cls, space_satellite_role role, entity_id body)
+{
+    for (const auto& [id, a] : w.space_assets) // any-of
+        if (a.owner == nation && a.cls == cls && a.role == role && a.node.body == body
+            && a.state != space_asset_state::lost)
+            return true;
+    return false;
+}
+
+/// THE BASE (nation_ai.hpp, step 3): the one thing its target lacks. True with @p pick filled
+/// when there is something to launch now; else false, with the wall in @p why.
+bool choose_base_step(const world& w, const recipe_registry& reg, entity_id nation, const nation_ai_params& p,
+                      far_space_pick& pick, far_space_block& why)
+{
+    const std::vector<entity_id> pads = launch_pads_of(w, nation);
+    if (pads.empty())
+    {
+        why = far_space_block::no_pad;
+        return false;
+    }
+    const base_reach t = base_target(w, reg, nation, pads);
+    if (t.body == null_entity)
+    {
+        why = far_space_block::no_target;
+        return false;
+    }
+    pick.body = t.body;
+
+    // ---- a. THE MISSION ----
+    if (!t.sites.empty())
+    {
+        const entity_id tile = richest_site(w, t.sites);
+        lander_quote best;
+        for (const entity_id pad : pads) // ascending: a tie keeps the lowest id
+        {
+            const lander_quote q = quote_lander(w, reg, nation, pad, tile);
+            if (q.ok() ? !best.ok() || q.credits < best.credits : !best.ok() && pad == t.pad)
+                best = q; // the cheapest that flies; else what stops the nearest pad
+        }
+        pick.lander = best.result;
+        pick.pad    = best.pad;
+        if (!best.ok())
+        {
+            why = far_space_block::lander_refused;
+            return false;
+        }
+        if (!space_reserve_admits(w, nation, p, best.credits, 0.0f))
+        {
+            why = far_space_block::reserve;
+            return false;
+        }
+        pick.action = far_space_action::launch_lander;
+        pick.tile   = tile;
+        pick.to     = orbital_node{t.body, orbital_node_kind::surface};
+        pick.cost   = best.credits;
+        return true;
+    }
+
+    // ---- b. THE ROVER, c. THE SURVEY SATELLITE: one launch, priced as the near pick's are. ----
+    const bool rover = t.to_prospect;
+    const space_asset_class    cls  = rover ? space_asset_class::rover : space_asset_class::satellite;
+    const space_satellite_role role = rover ? space_satellite_role::none : space_satellite_role::survey;
+    if (asset_serves(w, nation, cls, role, t.body))
+    {
+        why = rover ? far_space_block::prospecting : far_space_block::surveying;
+        return false;
+    }
+    if (!rover && !nation_has_mechanic(w, nation, space_keys::role_survey))
+    {
+        why = far_space_block::no_survey_key;
+        return false;
+    }
+    space_asset_params sp = reg.space_assets();
+    sp.reservation_mult   = reg.price_band().reservation_mult;
+    const entity_id from  = rocket_pad_body(w, nation, t.pad);
+    // A satellite takes the body's low orbit, or its high one when every low slot is held.
+    const orbital_node_kind kinds[] = {rover ? orbital_node_kind::surface : orbital_node_kind::low_orbit,
+                                       orbital_node_kind::high_orbit};
+    pick.pad = t.pad;
+    for (std::size_t i = 0; i < (rover ? 1u : 2u); ++i)
+    {
+        const orbital_node node{t.body, kinds[i]};
+        const space_launch_quote q = quote_space_launch(w, sp, nation, cls, node, role, from);
+        pick.launch = q.result;
+        if (q.result == space_launch_result::rejected_no_slot)
+            continue;
+        if (q.result != space_launch_result::launched)
+            break;
+        if (!space_reserve_admits(w, nation, p, q.cost, sp.upkeep[static_cast<std::size_t>(cls)]))
+        {
+            why = far_space_block::reserve;
+            return false;
+        }
+        pick.action = rover ? far_space_action::launch_rover : far_space_action::launch_survey;
+        pick.to     = node;
+        pick.cost   = q.cost;
+        return true;
+    }
+    why = far_space_block::launch_refused;
+    return false;
+}
+
 } // namespace
 
 far_space_pick choose_far_space_action(const world& w, const recipe_registry& reg, entity_id nation,
@@ -2003,7 +2209,11 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
             return take(far_space_action::design);
         }
     }
-    if (!any_hull)
+    // BL-1927: a base needs no hull, so a nation with only the base key goes on to step 3.
+    const bool wants_base = nation_has_mechanic(w, nation, space_keys::base_founding)
+        && offworld_base_count(w, nation) + landers_in_flight(w, nation)
+               < std::min(std::max(0, p.far_space_bases_max), offworld_base_limit(w, nation));
+    if (!any_hull && !wants_base)
     {
         pick.block = far_space_block::no_hull;
         return pick;
@@ -2142,7 +2352,17 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
         }
     }
 
-    // No base step: a base is a Lander mission's (nation_ai.hpp, NO BASE STEP).
+    // ---- 3. THE BASE (BL-1927) -----------------------------------------------
+    if (wants_base)
+    {
+        far_space_block why = far_space_block::nothing_wanted;
+        if (choose_base_step(w, reg, nation, p, pick, why))
+        {
+            pick.block = far_space_block::none;
+            return pick;
+        }
+        note(why);
+    }
     pick.block = wall;
     return pick;
 }
@@ -2213,6 +2433,38 @@ int run_nation_far_space_ai(world& w, const recipe_registry& reg, std::vector<fa
                     pick.cost = op.credits;
                 break;
             }
+            // BL-1927: the base step's three, through the command seam.
+            case far_space_action::launch_lander:
+            {
+                space_command c;
+                c.nation  = n;
+                c.verb    = static_cast<uint8_t>(space_verb::launch_lander);
+                c.subject = pick.pad;
+                c.target  = static_cast<uint32_t>(pick.tile);
+                const space_command_outcome o = apply_space_command(w, reg, c);
+                pick.lander = o.base;
+                pick.result = static_cast<uint8_t>(o.base);
+                ok = o.result == space_command_result::applied;
+                break;
+            }
+            case far_space_action::launch_rover:
+            case far_space_action::launch_survey:
+            {
+                const bool rover = pick.action == far_space_action::launch_rover;
+                space_command c;
+                c.nation    = n;
+                c.verb      = static_cast<uint8_t>(space_verb::launch);
+                c.cls       = static_cast<uint8_t>(rover ? space_asset_class::rover : space_asset_class::satellite);
+                c.role      = static_cast<uint8_t>(rover ? space_satellite_role::none : space_satellite_role::survey);
+                c.node_body = pick.to.body;
+                c.node_kind = static_cast<uint8_t>(pick.to.kind);
+                c.from_body = rocket_pad_body(w, n, pick.pad);
+                const space_command_outcome o = apply_space_command(w, reg, c);
+                pick.launch = o.launch;
+                pick.result = static_cast<uint8_t>(o.launch);
+                ok = o.result == space_command_result::applied;
+                break;
+            }
         }
         if (pick.action != far_space_action::none)
         {
@@ -2225,6 +2477,137 @@ int run_nation_far_space_ai(world& w, const recipe_registry& reg, std::vector<fa
             out->push_back(pick);
     }
     return applied;
+}
+
+// ---------------------------------------------------------------------------
+// BL-1927 — the pad settings. Contract in nation_ai.hpp.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+/// What a unit of boost costs by method @p m at @p market's posted prices; +infinity when a
+/// good it takes carries no price there.
+float boost_method_cost(const recipe_registry& reg, const market_component& market, uint8_t m)
+{
+    const std::array<float, resource_count> basket = pad_intake_basket(reg.space_assets(), m);
+    double cost = 0.0;
+    for (std::size_t r = 0; r < resource_count; ++r)
+    {
+        if (!(basket[r] > 0.0f))
+            continue;
+        const float price = posted_price(market, r);
+        if (!(price > 0.0f) || !std::isfinite(price))
+            return std::numeric_limits<float>::infinity();
+        cost += static_cast<double>(basket[r]) * price;
+    }
+    return cost > 0.0 ? static_cast<float>(cost) : std::numeric_limits<float>::infinity();
+}
+
+} // namespace
+
+std::vector<pad_setting_pick> choose_pad_settings(const world& w, const recipe_registry& reg,
+                                                  entity_id nation, const nation_ai_params& p)
+{
+    std::vector<pad_setting_pick> out;
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end() || nit->second.ended || !nation_has_mechanic(w, nation, space_keys::dispatch))
+        return out;
+    const std::vector<entity_id> pads = launch_pads_of(w, nation); // one a body, ascending
+    const entity_id home  = space_home_body_of(w, nation);
+    const float     band  = std::clamp(p.far_space_pad_switch_margin, 0.0f, 1.0f);
+    const auto market_of = [&](entity_id pad) -> const market_component* {
+        const auto mit = w.markets.find(space_market_on_body(w, w.buildings.at(pad).tile, rocket_pad_body(w, nation, pad)));
+        return mit != w.markets.end() ? &mit->second : nullptr;
+    };
+    entity_id home_pad = null_entity;
+    for (const entity_id pad : pads)
+        if (rocket_pad_body(w, nation, pad) == home)
+            home_pad = pad;
+
+    for (const entity_id pad : pads)
+    {
+        const building_component& b = w.buildings.at(pad);
+        const market_component*   m = market_of(pad);
+
+        // ---- THE BOOST METHOD ----
+        if (m != nullptr)
+        {
+            const uint8_t standing = pad_boost_method(w, nation, b);
+            uint8_t best   = standing;
+            float   best_c = std::numeric_limits<float>::infinity();
+            for (uint8_t i = 0; i < k_boost_method_count; ++i) // ties keep the lower index
+            {
+                if (!boost_method_open(w, nation, i))
+                    continue;
+                const float c = boost_method_cost(reg, *m, i);
+                if (c < best_c)
+                {
+                    best   = i;
+                    best_c = c;
+                }
+            }
+            const float was = boost_method_cost(reg, *m, standing);
+            if (best != standing && best_c < was * (1.0f - band))
+                out.push_back({nation, pad, false, best, was, best_c});
+        }
+
+        // ---- ARRIVALS ----
+        bool  one_way = false;
+        float boost_home = 0.0f, back = 0.0f;
+        if (pad != home_pad)
+        {
+            const market_component* hm = home_pad != null_entity ? market_of(home_pad) : nullptr;
+            if (m == nullptr || hm == nullptr)
+                continue; // nothing to judge by while the home pad is stopped: the setting stands
+            const float favour = b.one_way_arrivals ? band : 0.0f; // towards the standing setting
+            const std::size_t rk = static_cast<std::size_t>(resource_type::rockets);
+            const float there = posted_price(*m, rk), here = posted_price(*hm, rk);
+            const rocket_stats rs = rocket_stats_of(w, nation, reg.rockets());
+            const entity_id body  = rocket_pad_body(w, nation, pad);
+            const float dv_out  = surface_dv(w, home, body);
+            const float dv_back = surface_dv(w, body, home);
+            if (there > 0.0f && there >= here * (1.0f - favour) && dv_out <= rs.range_dv)
+            {
+                one_way = !(dv_out + dv_back <= rs.range_dv);
+                if (!one_way)
+                {
+                    // The whole trip's boost leaves the home pad: priced there.
+                    boost_home = rocket_leg_boost(reg.rockets(), rs, dv_back, rs.payload)
+                               * rocket_boost_price(w, reg, home_pad);
+                    back    = rocket_return_load_profit(w, reg, nation, home_pad, pad);
+                    one_way = back < boost_home * (1.0f + favour);
+                }
+            }
+        }
+        if (one_way != b.one_way_arrivals)
+            out.push_back({nation, pad, true, static_cast<uint8_t>(one_way ? 1 : 0), boost_home, back});
+    }
+    return out;
+}
+
+int run_nation_pad_ai(world& w, const recipe_registry& reg, std::vector<pad_setting_pick>* out)
+{
+    if (w.nations.empty() || !research_age_open(w))
+        return 0;
+    int changed = 0;
+    for (const entity_id n : sorted_nation_ids(w))
+    {
+        if (is_seated(w, n)) // any seat; a dropped human's nation is a rival's (BL-1880)
+            continue;
+        for (pad_setting_pick& k : choose_pad_settings(w, reg, n, reg.nation_ai()))
+        {
+            space_command c;
+            c.nation  = n;
+            c.verb    = static_cast<uint8_t>(k.arrivals ? space_verb::set_pad_arrivals : space_verb::set_boost_method);
+            c.subject = k.pad;
+            c.target  = k.value;
+            k.result  = apply_space_command(w, reg, c).result;
+            changed  += k.result == space_command_result::applied ? 1 : 0;
+            if (out)
+                out->push_back(k);
+        }
+    }
+    return changed;
 }
 
 // ---------------------------------------------------------------------------

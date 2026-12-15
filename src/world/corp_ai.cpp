@@ -545,6 +545,7 @@ const char* corp_decision_reason_label(corp_decision_reason r)
         case corp_decision_reason::trade_pin:      return "route margin per point";
         case corp_decision_reason::trade_unpin:    return "route now loses";
         case corp_decision_reason::trade_reserve:  return "reserve matches manual trades";
+        case corp_decision_reason::rocket_works:   return "no works supplies its Launchpad";
     }
     return "unspecified";
 }
@@ -654,6 +655,7 @@ corp_priority_bucket bucket_for_reason(corp_decision_reason reason)
         case corp_decision_reason::best_build:
         case corp_decision_reason::survey_expand:
         case corp_decision_reason::hire_available:
+        case corp_decision_reason::rocket_works:
         default:
             return corp_priority_bucket::nice_to_have; // expansion
     }
@@ -3639,8 +3641,15 @@ void score_nation_promotion(world& w, const recipe_registry& reg, entity_id nati
 //
 //   PAD. Once it holds Rocketry (`space_keys::dispatch`) and has no Launchpad of its
 //   own on its home body (built or building - any not decommissioned).
+//   ROCKET WORKS (BL-1927; "Rivals trade and settle by rocket", Ben 2026-12-15). Once its
+//   running pad on its home body has room for rockets, it owns no Rocket Works, and none -
+//   anybody's, running or building - stands in that pad's market. The general build scorer
+//   asks a positive net, and a works is topped up to exactly nothing (TRADE.md § The rocket
+//   is a good), so it never builds one; the step stands here, with the pad it feeds.
+//   Where: in the pad's market. Its score is the rockets the pad has room for.
 //   CENTRE. Once it holds `space_keys::astronaut_training`, has a COMPLETED pad of its
 //   own on its home body, and no Astronaut Training Centre of its own.
+//   ORDER. As listed; a want it cannot site or pay for gives way to the next.
 //   WHERE. Its own tiles on the home body that the door admits (`can_place_in_world`
 //   with the type's placement gate), nearest its capital - where its market, its
 //   roads and its labour are thickest. Ties to the lowest tile id.
@@ -3652,9 +3661,10 @@ namespace {
 
 /// The tile on @p nation's own ground on @p body nearest its capital that the door
 /// admits for @p type, or null. Squared grid distance (as the airbase's); ties keep
-/// the lowest tile id.
+/// the lowest tile id. @p recipe: a processor's. @p market: only tiles it clears, when named.
 entity_id nearest_own_site(world& w, const recipe_registry& reg, entity_id nation,
-                           entity_id body, building_type type)
+                           entity_id body, building_type type, uint16_t recipe = no_recipe,
+                           entity_id market = null_entity)
 {
     const nation_component& nc = w.nations.at(nation);
     const auto cit = w.tiles.find(nc.capital_tile);
@@ -3679,12 +3689,52 @@ entity_id nearest_own_site(world& w, const recipe_registry& reg, entity_id natio
         return null_entity;
     body_reach_field(w, body);
     const float reach_budget = reg.construction().max_logistics_reach;
-    const placement_gate gate = reg.placement_gate_for(type, no_recipe);
+    const placement_gate gate = reg.placement_gate_for(type, recipe);
     for (const auto& [d, tid] : order)
-        if (placement_rules::can_place_in_world(w, tid, type, resource_type::iron_ore,
+        if ((market == null_entity || market_for_tile(w, tid) == market)
+            && placement_rules::can_place_in_world(w, tid, type, resource_type::iron_ore,
                                                 reach_budget, nation, gate))
             return tid;
     return null_entity;
+}
+
+/// Is @p b a Rocket Works, built or building?
+bool is_rocket_works(const recipe_registry& reg, const building_component& b)
+{
+    const recipe* rc = b.type == building_type::processing_facility ? reg.get_recipe(b.recipe) : nullptr;
+    return rc != nullptr && rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f;
+}
+
+/// The Rocket Works' recipe, the lowest id that makes rockets, or `no_recipe`.
+uint16_t rocket_works_recipe(const recipe_registry& reg)
+{
+    for (std::size_t i = 0; i < reg.recipe_count() && i < no_recipe; ++i)
+        if (const recipe* rc = reg.get_recipe(static_cast<uint16_t>(i));
+            rc != nullptr && rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
+            return static_cast<uint16_t>(i);
+    return no_recipe;
+}
+
+/// BL-1927: the market of @p nation's running pad on @p home when that pad has room for
+/// rockets and no works supplies it, with the room in @p room; else null. An idled or
+/// unfunded works of its own still counts as its own: the dial resumes it.
+entity_id unsupplied_pad_market(const world& w, const recipe_registry& reg, entity_id nation, entity_id home,
+                                float& room)
+{
+    const entity_id pad = space_launch_pad_of(w, nation, home);
+    if (pad == null_entity)
+        return null_entity;
+    room = rocket_pad_room(w.buildings.at(pad), reg.rockets());
+    const entity_id market = market_for_tile(w, w.buildings.at(pad).tile);
+    if (!(room > 0.0f) || market == null_entity)
+        return null_entity;
+    for (const entity_id bid : w.nations.at(nation).state_assets) // any-of
+        if (const auto bit = w.buildings.find(bid); bit != w.buildings.end() && is_rocket_works(reg, bit->second))
+            return null_entity;
+    for (const auto& [bid, b] : w.buildings) // any-of
+        if (is_rocket_works(reg, b) && !b.decommissioned && !b.state_idle && market_for_tile(w, b.tile) == market)
+            return null_entity;
+    return market;
 }
 
 } // namespace
@@ -3762,45 +3812,91 @@ space_ground_pick score_nation_space_ground(world& w, const recipe_registry& reg
             }
     }
 
-    building_type type = building_type::none;
+    // What it wants now, in order.
+    struct want
+    {
+        building_type type;
+        uint16_t      recipe = no_recipe;
+        entity_id     market = null_entity;
+        float         score  = 0.0f;
+    };
+    std::vector<want> wants;
     if (orbit_held)
-        type = building_type::orbital_defence_battery;
+        wants.push_back({building_type::orbital_defence_battery});
     else if (!any_pad && reg.building_available(building_type::launchpad))
-        type = building_type::launchpad;
-    else if (done_pad && !any_centre && nation_has_mechanic(w, nation, space_keys::astronaut_training)
-             && reg.building_available(building_type::astronaut_training_centre))
-        type = building_type::astronaut_training_centre;
-    if (type == building_type::none)
+        wants.push_back({building_type::launchpad});
+    else if (done_pad)
+    {
+        const uint16_t works = rocket_works_recipe(reg); // BL-1927
+        float          room  = 0.0f;
+        if (works != no_recipe && reg.building_available(building_type::processing_facility))
+            if (const entity_id market = unsupplied_pad_market(w, reg, nation, home, room); market != null_entity)
+                wants.push_back({building_type::processing_facility, works, market, room});
+        if (!any_centre && nation_has_mechanic(w, nation, space_keys::astronaut_training)
+            && reg.building_available(building_type::astronaut_training_centre))
+            wants.push_back({building_type::astronaut_training_centre});
+    }
+    if (wants.empty())
     {
         pick.block = space_ground_block::nothing_wanted;
         return pick;
     }
-    pick.type = type;
 
-    const entity_id best = nearest_own_site(w, reg, nation, home, type);
-    if (best == null_entity)
+    space_ground_pick first_wall; // what stops the first want, reported when none is met
+    bool walled = false;
+    for (const want& x : wants)
     {
-        pick.block = space_ground_block::no_site;
-        return pick;
+        pick.type   = x.type;
+        pick.recipe = x.recipe;
+        pick.score  = x.score;
+        pick.tile   = nearest_own_site(w, reg, nation, home, x.type, x.recipe, x.market);
+        pick.cost   = 0.0f;
+        pick.block  = space_ground_block::no_site;
+        if (pick.tile != null_entity)
+        {
+            pick.cost  = construction_capex(w, reg, pick.tile, x.type, resource_type::iron_ore, x.recipe);
+            pick.block = state_uncommitted_treasury(w, nation) >= 2.0f * pick.cost ? space_ground_block::none
+                                                                                  : space_ground_block::treasury;
+        }
+        if (pick.block == space_ground_block::none)
+            break;
+        if (!walled)
+            first_wall = pick;
+        walled = true;
     }
-    pick.tile = best;
-    pick.cost = construction_capex(w, reg, best, type, resource_type::iron_ore);
-    if (!(state_uncommitted_treasury(w, nation) >= 2.0f * pick.cost))
-    {
-        pick.block = space_ground_block::treasury;
-        return pick;
-    }
+    if (pick.block != space_ground_block::none)
+        return first_wall;
     if (!apply) // a preview (the spectate census): the pick, no verb
-    {
-        pick.block = space_ground_block::none;
         return pick;
-    }
+
     corp_command cmd;
     cmd.tick = tick; cmd.corp = nation; cmd.as_nation = nation;
-    cmd.verb = corp_verb::build; cmd.tile = best; cmd.type = type;
+    cmd.verb = corp_verb::build; cmd.tile = pick.tile; cmd.type = pick.type; cmd.recipe = pick.recipe;
     pick.result = apply_corp_command(w, reg, cmd);
-    pick.block  = pick.result == corp_command_result::applied ? space_ground_block::none
-                                                                : space_ground_block::refused;
+    if (pick.result != corp_command_result::applied)
+    {
+        pick.block = space_ground_block::refused;
+        return pick;
+    }
+    if (pick.recipe != no_recipe)
+    {
+        // BL-1927: the works is written to the decision log as the general scorer's builds are.
+        corp_decision d;
+        d.tick          = tick;
+        d.corp          = nation;
+        d.command       = cmd;
+        d.winning_score = pick.score;
+        d.reason        = corp_decision_reason::rocket_works;
+        w.ai_decisions.push(d);
+        decision_trace::record(d);
+        world_history_entry e;
+        e.timestamp = tick;
+        e.topic     = history_topic::decision;
+        e.body      = home;
+        e.corp      = nation;
+        e.event     = narrate_corp_decision(d);
+        w.history_log.push_back(std::move(e));
+    }
     return pick;
 }
 

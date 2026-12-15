@@ -646,6 +646,8 @@ enum class corp_decision_reason : uint8_t
     trade_pin,        ///< A route's margin per point clears the floor; pin a manual trade on it.
     trade_unpin,      ///< A manual trade's route now loses (or cannot run); clear it.
     trade_reserve,    ///< Keep the reserve equal to the manual trades' points.
+    // --- BL-1927 (rivals trade and settle by rocket, AI_OPPONENT.md § 11), appended ---
+    rocket_works,     ///< Its Launchpad has room for rockets and no works supplies its market.
 };
 
 /// One past the highest reason — the count sentinel `decision_feed.cpp` uses to
@@ -653,7 +655,7 @@ enum class corp_decision_reason : uint8_t
 /// Bound to the same append-only rule: appending a reason means moving this
 /// with it.
 inline constexpr uint8_t corp_decision_reason_count =
-    static_cast<uint8_t>(corp_decision_reason::trade_reserve) + 1;
+    static_cast<uint8_t>(corp_decision_reason::rocket_works) + 1;
 
 /// One ring-buffer entry: the command plus its score rationale.
 struct corp_decision

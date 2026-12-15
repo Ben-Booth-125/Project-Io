@@ -677,8 +677,10 @@ enum class space_ground_block : uint8_t
 struct space_ground_pick
 {
     entity_id           nation = null_entity;
-    building_type       type   = building_type::none; ///< launchpad / astronaut_training_centre / none
+    building_type       type   = building_type::none; ///< launchpad / orbital_defence_battery / processing_facility (a Rocket Works) / astronaut_training_centre / none
     entity_id           tile   = null_entity;
+    uint16_t            recipe = no_recipe;           ///< BL-1927: the Rocket Works' recipe; else none
+    float               score  = 0.0f;                ///< BL-1927: a Rocket Works: the rockets its pad has room for
     float               cost   = 0.0f;                ///< construction_capex at the tile
     space_ground_block  block  = space_ground_block::not_scored;
     corp_command_result result = corp_command_result::rejected_invalid;
@@ -688,8 +690,13 @@ struct space_ground_pick
 /// 2026-11-10; SPACE_ASSETS.md § Launching, § Astronauts): a rival nation's space
 /// groundwork - in live play, at most ONE build an evaluation through the build verb:
 /// a Launchpad on its own ground on its home body once it holds Rocketry and has none
-/// there; else an Astronaut Training Centre once it holds the astronaut-training key,
-/// has a completed pad and no centre. The admitted tile nearest its capital, ties to
+/// there; else a ROCKET WORKS (BL-1927; "Rivals trade and settle by rocket", Ben
+/// 2026-12-15) while its running pad there has room for rockets, it owns no works
+/// and none supplies that pad's market - built though its month comes to
+/// nothing, since the top-up pays it to break even (TRADE.md § The rocket is a good), in
+/// that market, and written to the decision log with its own reason; else an Astronaut
+/// Training Centre once it holds the astronaut-training key, has a completed pad and no
+/// centre. A want it cannot site or pay for gives way to the next. The admitted tile nearest its capital, ties to
 /// the lowest id; only while its uncommitted treasury holds twice the capex. Never for
 /// the player's nation. Called by run_corp_strategic_step for each due nation;
 /// exported for the harness. @p apply false is a PREVIEW: the same pick, no verb

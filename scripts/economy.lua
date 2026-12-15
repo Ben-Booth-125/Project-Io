@@ -1562,6 +1562,11 @@ economy = {
     nation_ai = {
         -- Off-world bases a rival founds toward, by Lander. [0, 1024]
         far_space_bases_max            = 1,
+        -- BL-1927: how much better another boost method or arrivals setting must read, as
+        -- a share of the standing one, before a rival changes a pad. At base prices the
+        -- nearest two methods stand 9.7% apart, so 0.08 still takes each step up, and a
+        -- month's price noise inside it changes nothing. [0, 1]
+        far_space_pad_switch_margin    = 0.08,
         -- Armed hulls a rival keeps per nation it is hostile to, and its
         -- ceiling in all: a war is the reason to raise one. [0, 1024]
         far_space_warships_per_hostile = 2,
