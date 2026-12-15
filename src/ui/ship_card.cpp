@@ -278,6 +278,7 @@ void reset_ship_ui(ui_state& s)
     s.military.pending_ship_tile = null_entity;
     s.military.sea_message.clear();
     s.convoy_losses.clear();
+    s.rocket = {}; // BL-1925: the rocket losses and the order form
 }
 
 ship_order_preview preview_ship_order(const world& w, const recipe_registry& reg, const ui_state& ui,

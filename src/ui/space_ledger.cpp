@@ -213,6 +213,14 @@ const char* base_refusal(offworld_base_result r)
     return "refused.";
 }
 
+/// BL-1925: an answer to a press made on the Launchpad's card or the Rockets tab. Those
+/// surfaces say it; this ledger does not repeat it.
+bool is_pad_message(const std::string& s)
+{
+    return s.rfind("Standing order", 0) == 0 || s.rfind("Arriving rockets", 0) == 0
+        || s.rfind("Boost method", 0) == 0;
+}
+
 const char* verb_name(uint8_t v)
 {
     switch (static_cast<space_verb>(v))
@@ -231,6 +239,10 @@ const char* verb_name(uint8_t v)
         case space_verb::found_base:       return "Found base";       // BL-1601
         case space_verb::embark_colonists: return "Embark colonists"; // BL-1601
         case space_verb::launch_lander:    return "Launch Lander";    // BL-1924
+        case space_verb::set_pad_arrivals:   return "Arriving rockets"; // BL-1925
+        case space_verb::set_boost_method:   return "Boost method";
+        case space_verb::set_rocket_order:   return "Standing order";
+        case space_verb::clear_rocket_order: return "Standing order cleared";
         // BL-1609 / BL-1799 / BL-1800: the space-unit verbs.
         case space_verb::set_unit_design:  return "Save design";
         case space_verb::set_design_obsolete: return "Mark obsolete"; // BL-1819
@@ -476,6 +488,13 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, s
     }
     const pad_boost boost = pad_boost_on(w, sp, nation, home);
     draw_boost_header(boost); // BL-1788: what the pad holds and how fast it fills
+    if (const auto pit = w.buildings.find(boost.pad); pit != w.buildings.end()) // BL-1925
+    {
+        ImGui::Text("Rockets %.1f / %.0f", static_cast<double>(pit->second.rockets),
+                    static_cast<double>(reg.rockets().pad_storage));
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Bought off the pad's market while there is room.\nEach launch takes one whole rocket.");
+    }
 
     // The class picker: a SELECTOR — re-pressing the active class does nothing.
     // The buttons wrap to a second line rather than run off the column.
@@ -1194,7 +1213,7 @@ void draw_station_budgets(const world& w, const recipe_registry& reg, entity_id 
         ImGui::TextDisabled("a truss launch, %s", fmt::credits(q.cost).c_str());
         draw_boost_need(boost, q); // BL-1788
     }
-    if (levers && !m.message.empty())
+    if (levers && !m.message.empty() && !is_pad_message(m.message))
         ImGui::TextWrapped("%s", m.message.c_str());
 }
 
@@ -1826,6 +1845,23 @@ std::string space_outcome_text(const space_command& c, const space_command_outco
         return std::string(what) + ": refused - " + space_unit_refusal_text(o.unit);
     if (v == space_verb::found_base || v == space_verb::embark_colonists || v == space_verb::launch_lander)
         return std::string(what) + ": refused - " + base_refusal(o.base);
+    if (v == space_verb::set_pad_arrivals)
+        return std::string(what) + ": refused.";
+    if (v == space_verb::set_boost_method)
+        return std::string(what) + ": refused - its technology is not held.";
+    if (v == space_verb::set_rocket_order || v == space_verb::clear_rocket_order)
+    {
+        const char* why = "";
+        switch (static_cast<rocket_order_result>(o.rocket))
+        {
+            case rocket_order_result::rejected_invalid: why = " - that good or amount cannot fly"; break;
+            case rocket_order_result::rejected_pad:     why = " - it needs your Launchpads on two bodies"; break;
+            case rocket_order_result::rejected_limit:   why = " - you hold the most orders allowed"; break;
+            case rocket_order_result::rejected_unknown: why = " - that order is gone"; break;
+            default: break;
+        }
+        return std::string(what) + ": refused" + why + ".";
+    }
     if (o.station == station_result::rejected_launch)
         return std::string(what) + ": refused - " + launch_refusal(o.launch);
     return std::string(what) + ": refused - " + station_refusal(o.station);
@@ -2045,7 +2081,7 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
         m.view = 0;
 
     const entity_id nation = viewing_nation(w);
-    if (!m.message.empty())
+    if (!m.message.empty() && !is_pad_message(m.message))
         ImGui::TextWrapped("%s", m.message.c_str());
     ImGui::Separator();
     ImGui::Spacing();

@@ -32,6 +32,16 @@ already paid. Held convoys and stalled convoys say so on the bar rather than in 
 newest first: what it was, and who took it, "an unseen raider" where the owner has not found the ship.
 
 ### Space journeys
+**Rockets and Landers head the list** (`TRADE.md` § In flight), soonest landing first: what it is (a
+round trip coming back reads *Rocket, going home*), a line for each good aboard, *from body → to
+body (Space)*, the bar with its days left, and the **day it lands**. One that is held off says
+**waiting** on the bar and why beneath it — its escort is fighting, a blockade, the Launchpad it is
+bound for gone or not running — and promises no day. Its days are the flight's own, counted hop by hop.
+
+**A rocket or Lander destroyed on its way** is listed under **Lost**: from where, to where, at which
+orbital node, with how much aboard. It stays ninety days, the last eight at most, and raises the alert
+strip's *Rocket lost* until this ledger has shown it (`../LAYOUT.md` § Alert strip).
+
 **A rover travelling to another body is in flight, and the ledger shows its journey day by day**
 (Ben, 2026-12-03; BL-1830, rover journey progress: *"show the progress of the journey for rovers
 day by day … the same as cargo later on"*). Each of the nation's rovers in transit gets a row at

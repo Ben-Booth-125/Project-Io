@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**114 surfaces** — 6 settled, 108 awaiting Ben's wording.
+**116 surfaces** — 6 settled, 110 awaiting Ben's wording.
 
 ---
 
@@ -32,7 +32,7 @@ alphabetical order.
 
 **Answers:** What wants my attention right now?
 
-**Because:** The conditions that need acting on were each true somewhere, in a ledger a player had to think to open: an empty research queue, a stalled site, a spent deposit. A player in a 16x campaign finds out from the damage. The strip earns the top centre because it is the one surface that names a problem before the player asks, and it stays honest about its size: it draws nothing with nothing to say, so it costs no canvas in a healthy nation. Each alert is a press to the surface that answers it, because knowing a thing is wrong and being one click from why are the same need; and it never acts, because the player decides (CONCEPT.md § Player identity). The list is seven, each a cause with an answer on the rail: research not set, idle buildings, wars, low runway, construction stalled, deposit exhausted, trades exceeding trade points. Offers were left off (Ben, 2026-11-05). It is not dismissable, because it says only what is true now and leaves when the cause does; a dismissed alert would be a true thing the screen had stopped saying.
+**Because:** The conditions that need acting on were each true somewhere, in a ledger a player had to think to open: an empty research queue, a stalled site, a spent deposit. A player in a 16x campaign finds out from the damage. The strip earns the top centre because it is the one surface that names a problem before the player asks, and it stays honest about its size: it draws nothing with nothing to say, so it costs no canvas in a healthy nation. Each alert is a press to the surface that answers it, because knowing a thing is wrong and being one click from why are the same need; and it never acts, because the player decides (CONCEPT.md § Player identity). The list is seven, each a cause with an answer on the rail: research not set, idle buildings, wars, low runway, construction stalled, deposit exhausted, trades exceeding trade points. Offers were left off (Ben, 2026-11-05). It is not dismissable, because it says only what is true now and leaves when the cause does; a dismissed alert would be a true thing the screen had stopped saying. A lost rocket or Lander joins it (BL-1925): the flight is gone from every list the moment it is destroyed, so without a word the player would only notice goods that never came. It is an event and not a standing condition, so it leaves once the Convoys ledger has shown it.
 
 *Demanded by BL-1515 · `src/ui/alerts.cpp`, `src/ui/header_panel.cpp`, `src/ui/market_ledger.cpp`, `src/core/app.cpp` · id `alert_strip`*
 
@@ -182,11 +182,11 @@ alphabetical order.
 
 ### Convoys ledger - space journey rows
 
-**Answers:** Where is my rover on its way to another body, and how many days until it lands?
+**Answers:** Where are my rockets, Landers and rovers on their way to another body, what do they carry, and on what day does each land - or why is it waiting?
 
-**Because:** Ben, 2026-12-03 (space playtest round four): 'show the progress of the journey for rovers day by day in the supply routes ledger, the same as cargo later on.' A rover's launch to another body takes months, and nothing listed it while it travelled: the Space ledger's Assets view and the canvases show where it is going, not how far along it is. A player waiting on a rover to start prospecting needs the day it lands to plan around. The row is the general space journey form - from, to, share, days left, cost - so space cargo reuses it rather than earning a second surface.
+**Because:** Ben, 2026-12-03 (space playtest round four): 'show the progress of the journey for rovers day by day in the supply routes ledger, the same as cargo later on.' A rover's launch to another body takes months, and nothing listed it while it travelled: the Space ledger's Assets view and the canvases show where it is going, not how far along it is. A player waiting on a rover to start prospecting needs the day it lands to plan around. The row is the general space journey form - from, to, share, days left, cost - so space cargo reuses it rather than earning a second surface. Rockets and Landers head the rows: each adds its cargo and the day it lands, and one held off its body says why, because a blockade or a stopped pad is something the player can act on.
 
-*Demanded by BL-1830 (rover journey progress) · `src/ui/convoys_ledger.cpp`, `src/ui/space_journey.cpp` · id `convoys_space_journeys`*
+*Demanded by BL-1830 (rover journey progress), BL-1925 (rocket trade UI) · `src/ui/convoys_ledger.cpp`, `src/ui/space_journey.cpp`, `src/ui/rocket_panel.cpp` · id `convoys_space_journeys`*
 
 ### AI decision feed
 
@@ -339,6 +339,14 @@ alphabetical order.
 **Because:** The Body and Market combos name a place but say nothing about who is IN it or how busy it is, and a price is not readable without both -- a market served by one nation and a market four nations compete over price the same way on screen and mean entirely different things, and so do a quiet board and a busy one. It sits between the selectors and the tabs because it qualifies the market the combos just chose before the tabs ask a question about it (Ben, 2026-10-13, superseding the 2026-08-29 chip row), and it is AS TALL AS ITS CONTENT, NO TALLER (Ben, 2026-11-19, superseding a fixed ~2/7 of the column that left most of the section empty under three metric lines and pushed Goods and Trades down): the taller of the metric lines and the nation list, the list capped at four rows and scrolling past that. LEFT 3/5: one row per nation, its nation_colour swatch and FULL NAME, scrolling inside the section -- the initials chips asked the player to decode an identity a list can simply state; still no flags, since nation_colour is all that exists. Presence is DERIVED (no store answers it): a building sits on a tile, market_for_tile resolves its catchment market, tile_to_nation its owner, so a nation appears exactly when its ground clears here. RIGHT 2/5: Sold here, Traded in, Traded out, each label and figure on one line (Ben, 2026-10-13: label over figure overran the section at 1280x720), VALUES per month because goods of different kinds do not add. Sold here is the exchange record's newest month of sale rows on this market (quantity x clearing price). Traded in and Traded out are the market's trade value record for the same month (TRADE.md § The trade value record): every corporation's trade cargo arriving here at the last resolved price, and bought here for dispatch at the posted price -- how much of the market's business is trade. The record is not saved, so a loaded game shows an em dash, "No month completed yet", rather than a false zero.
 
 *Demanded by BL-688, BL-1317, BL-1700 · `src/ui/market_ledger.cpp` · id `market_ledger_nation_row`*
+
+### Market Ledger - Rockets tab (and the Launchpad card's 'Rocket trade' door onto it)
+
+**Answers:** What would a rocket between my Launchpads carry and earn, what stops it, and what do I want carried every month?
+
+**Because:** Trade between bodies flies by itself when it pays (TRADE.md § Trade between bodies: rockets), so a player whose rocket stays on the pad needs the one reason it stayed: no rocket, too little boost, no market, a blockade, or a trip that would not pay. The row is the simulation's own quote, the one the month's launch executes, so the screen cannot promise a trip the month refuses. The standing orders sit inside the pair they belong to because an order is for one pair; it is the only lever here, and it is how a base is supplied with what it needs rather than what pays. It is a tab of the Market ledger because it is where the player already manages trade between markets; it reads the whole nation, since a pad pair is not a question about one market.
+
+*Demanded by BL-1925 (rocket trade UI) · `src/ui/rocket_panel.cpp`, `src/ui/market_ledger.cpp` · id `market_ledger_rockets`*
 
 ### Market Ledger - Trades tab (and the market Selection card's 'Trades' door onto it)
 
@@ -554,6 +562,14 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 *Demanded by BL-683, BL-682, BL-431, BL-430, BL-074, BL-1312, BL-1514, BL-1641, BL-1857 · `src/ui/selection_panel.cpp`, `src/ui/selection_panel.hpp`, `src/ui/ui_state.hpp`, `src/ui/building_state.cpp` · id `selection_building_card`*
 
+### Selection band - the Launchpad's card: the building card's left column on a pad of the player's
+
+**Answers:** What can this pad launch now, what happens to a rocket that lands here, and how does it make its boost?
+
+**Because:** A pad's two stores, whole rockets and boost, decide every launch from it, and neither stood on the building that holds them. The two settings belong to the pad and to nothing else: whether a rocket landing here flies home or stays decides the boost the other pad spends, and the method decides what this pad's boost costs. A shut method is listed with the technology that opens it, so the player learns there is a cheaper way before holding it. The column takes the width the money table does not need on a building that sells nothing.
+
+*Demanded by BL-1925 (rocket trade UI) · `src/ui/rocket_panel.cpp`, `src/ui/selection_panel.cpp` · id `selection_launchpad_card`*
+
 ### Bottom-left locator - the zoomed ground under the selection
 
 **Answers:** Where on the map is the thing I selected, and what does the ground around it look like?
@@ -650,9 +666,9 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 *Demanded by BL-1591, BL-1788, BL-1792, BL-1798, BL-1807, BL-1815, BL-1836 · `src/ui/space_ledger.cpp`, `src/ui/nav_pane.cpp`, `src/ui/icons.cpp` · id `space_ledger`*
 
-### The space rungs' lens answers (Circumplanetary and Solar canvases): Supply routes - the space-convoy lanes and ringed Haulers, the convoys between bodies and the standing lanes weighted by convoys on Solar - and Survey's mapped and prospected wash per body, each named by a caption at the canvas's left edge
+### The space rungs' lens answers (Circumplanetary and Solar canvases): Supply routes - the rocket lanes and the rockets on them, each mark opening a card on hover, and the standing lanes weighted by convoys on Solar - and Survey's mapped and prospected wash per body, each named by a caption at the canvas's left edge
 
-**Answers:** Above the surface, where are my space convoys flying and which standing lanes carry my trade - and what do I know of each body's ground?
+**Answers:** Above the surface, where are my rockets flying and which standing lanes carry my trade - and what do I know of each body's ground?
 
 **Because:** Ben, 2026-12-02: 'Map lenses need a rework, I can't see any noticeable change clicking on them.' Each space lens is drawn where its answer lives - on the bodies and nodes themselves - so a press changes the canvas at a glance, and a caption names what is drawn or says honestly that there is nothing yet. Ben, 2026-12-03 (BL-1808, space lens roster): 'currently I don't think markets and market scarcity make sense in space. Supply routes could be good, to save from keeping convoys always-on. Reach is interesting but we don't do anything with that mechanic yet.' So the strips carry two: Supply routes, which is now the only place space traffic draws (the Solar corridors and convoy lines are off the plain canvas), and Survey. A lens with no answer on a rung leaves that rung's strip, so the strip only offers presses that do something (LENSES.md § The space rungs' answers).
 

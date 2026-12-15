@@ -30,8 +30,8 @@
 //
 // THE FORM, NOT THE ROVER. The row is a journey: what travels, from which body
 // to which, how far along and how many days remain, and what it cost. Rovers
-// fill it from `world::space_assets` today; space cargo fills the same struct
-// from its own store later and draws through the same `draw_space_journey_row`.
+// fill it from `world::space_assets`; rockets and Landers fill the same struct from
+// `world::rocket_flights` and draw through the same `draw_space_journey_row`.
 //
 // Immediate-mode: built from the live world each frame and never kept.
 // ---------------------------------------------------------------------------
@@ -59,7 +59,11 @@ struct space_journey_row
     std::string to;               ///< The body it travels to.
     float       share     = 0.0f;
     int         days_left = 0;
-    float       cost_paid = 0.0f; ///< What sending it cost, already paid.
+    float       cost_paid = 0.0f; ///< What sending it cost, already paid; < 0 draws no cost line.
+    // BL-1925 (rocket trade UI): a rocket's row, rocket_panel.hpp `rocket_journey`.
+    std::vector<std::string> cargo; ///< A line per good aboard.
+    std::string lands;              ///< "Lands Feb 3rd, 1961"; "" draws none.
+    std::string wait;               ///< Why it stands where it is; "" while it flies.
 };
 
 /// Every in-transit space asset of class @p cls owned by @p owner, soonest

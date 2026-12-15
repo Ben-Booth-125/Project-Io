@@ -27,6 +27,9 @@ enum class alert_kind
     /// The player's standing units whose food, or fuel where they carry it, is under the
     /// break-even cover (667 per mille): their stocks are draining (Ben, 2026-12-10).
     units_low_supply,
+    /// BL-1925: rockets or Landers of the player's destroyed on their way, until the
+    /// Convoys ledger has shown them.
+    rocket_lost,
 };
 
 /// One alert as drawn this frame, so a check presses the real control.
@@ -39,10 +42,12 @@ struct alert_drawn
 };
 
 /// The strip's rows, recomputed from the live world and the last economy report. Empty
-/// with nobody seated. Pure: a read of what the screen already says elsewhere.
+/// with nobody seated. @p rockets_lost / @p landers_lost: the unread loss notes
+/// (`ui_state::rocket`). Pure: a read of what the screen already says elsewhere.
 std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
                                      const std::vector<float>& balance_history,
-                                     const economy_report& report);
+                                     const economy_report& report,
+                                     int rockets_lost = 0, int landers_lost = 0);
 
 /// Draw the strip, centred between @p left and @p right, just below the header. Draws
 /// nothing with nothing to say, so it never takes canvas input for no reason.

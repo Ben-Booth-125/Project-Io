@@ -4,6 +4,7 @@
 #include "foldout_column.hpp"
 #include "market_ledger.hpp" // market_city_name — the endpoints' city identity
 #include "presentation.hpp"
+#include "rocket_panel.hpp"  // BL-1925: rocket_journeys
 #include "space_journey.hpp" // BL-1830: the space journey row
 #include "text_fit.hpp"
 
@@ -118,6 +119,19 @@ void draw_convoys_ledger(const world& w, ui_state& s, bool& open)
     {
         bool headed = false;
         const float loss_w = ImGui::GetContentRegionAvail().x;
+        // BL-1925: a rocket or Lander destroyed on its way. Shown here, it is read: the
+        // alert that opened this ledger clears.
+        for (auto it = s.rocket.losses.rbegin(); it != s.rocket.losses.rend(); ++it)
+        {
+            if (!headed)
+            {
+                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::air_refused), "Lost");
+                headed = true;
+            }
+            ui::wrap_text(ui::text_box::foldout_column, "convoys.lost", it->line.c_str(), loss_w);
+            it->unread = false;
+            ++s.convoy_loss_rows;
+        }
         for (auto it = s.convoy_losses.rbegin(); it != s.convoy_losses.rend(); ++it)
         {
             if (!it->lost)
@@ -140,8 +154,15 @@ void draw_convoys_ledger(const world& w, ui_state& s, bool& open)
     // BL-1830 (rover journey progress; convoys.md § Space journeys): the nation's rovers
     // travelling to another body, read day by day. They head the list: a space journey
     // runs months where a convoy runs days, and the row has no press to sit beside.
-    const std::vector<space_journey_row> journeys =
+    std::vector<space_journey_row> journeys =
         space_asset_journeys(w, viewing_nation(w), space_asset_class::rover);
+    // BL-1925: the nation's rockets and Landers head them.
+    const std::size_t n_rockets = [&] {
+        std::vector<space_journey_row> rockets = rocket_journeys(w, viewing_nation(w));
+        const std::size_t n = rockets.size();
+        journeys.insert(journeys.begin(), rockets.begin(), rockets.end());
+        return n;
+    }();
 
     if (rows.empty() && journeys.empty())
     {
@@ -156,14 +177,18 @@ void draw_convoys_ledger(const world& w, ui_state& s, bool& open)
 
     const float avail = ImGui::GetContentRegionAvail().x;
 
-    for (const space_journey_row& j : journeys)
+    for (std::size_t ji = 0; ji < journeys.size(); ++ji)
     {
-        ImGui::PushID("journey");
+        const space_journey_row& j = journeys[ji];
+        ImGui::PushID(ji < n_rockets ? "rocket" : "journey");
         ImGui::PushID(static_cast<int>(j.id));
         ui_state::convoy_journey_drawn d;
         draw_space_journey_row(j, avail, &d.overlay);
         d.what = j.what; d.from = j.from; d.to = j.to;
         d.share = j.share; d.days_left = j.days_left;
+        for (const std::string& c : j.cargo)
+            d.cargo += (d.cargo.empty() ? "" : ", ") + c;
+        d.wait = j.wait; d.lands = j.lands;
         s.convoy_journeys.push_back(std::move(d));
         ImGui::Separator();
         ImGui::PopID();

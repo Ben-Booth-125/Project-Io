@@ -1,5 +1,6 @@
 #include "space_journey.hpp"
 
+#include "presentation.hpp"
 #include "text_fit.hpp"
 
 #include <imgui.h>
@@ -64,6 +65,8 @@ std::vector<space_journey_row> space_asset_journeys(const world& w, entity_id ow
 void draw_space_journey_row(const space_journey_row& r, float avail, std::string* overlay_out)
 {
     ImGui::TextUnformatted(r.what.c_str());
+    for (const std::string& c : r.cargo)
+        ui::wrap_text(ui::text_box::foldout_column, "convoys.journey_cargo", c.c_str(), avail);
 
     char route[192];
     std::snprintf(route, sizeof route, "%s -> %s  (Space)", r.from.c_str(), r.to.c_str());
@@ -72,7 +75,9 @@ void draw_space_journey_row(const space_journey_row& r, float avail, std::string
     ImGui::PopStyleColor();
 
     char overlay[48];
-    if (r.days_left <= 0)
+    if (!r.wait.empty())
+        std::snprintf(overlay, sizeof overlay, "waiting");
+    else if (r.days_left <= 0)
         std::snprintf(overlay, sizeof overlay, "%.0f%%  lands today", static_cast<double>(r.share) * 100.0);
     else
         std::snprintf(overlay, sizeof overlay, "%.0f%%  %d %s", static_cast<double>(r.share) * 100.0,
@@ -81,7 +86,16 @@ void draw_space_journey_row(const space_journey_row& r, float avail, std::string
     if (overlay_out != nullptr)
         *overlay_out = overlay;
 
-    ImGui::TextDisabled("Launch cost paid: %.2f", static_cast<double>(r.cost_paid));
+    if (!r.wait.empty())
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(palette::negative));
+        ui::wrap_text(ui::text_box::foldout_column, "convoys.journey_wait", (r.wait + ".").c_str(), avail);
+        ImGui::PopStyleColor();
+    }
+    else if (!r.lands.empty())
+        ImGui::TextDisabled("%s", r.lands.c_str());
+    if (r.cost_paid >= 0.0f)
+        ImGui::TextDisabled("Launch cost paid: %.2f", static_cast<double>(r.cost_paid));
 }
 
 } // namespace ui

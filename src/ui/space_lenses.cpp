@@ -104,6 +104,8 @@ void draw_lane(ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 c, float thick)
                           { m.x - ux * s + uy * s, m.y - uy * s - ux * s }, c);
 }
 
+std::vector<space_rocket_mark> g_rocket_marks; ///< BL-1925: last drawn.
+
 int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
                 const std::vector<space_lens_body>& bodies, const std::vector<circum_node_mark>& nodes,
                 ImVec2 origin, ImVec2 size)
@@ -123,6 +125,8 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
             && circum_node_endpoint(nodes, to, *a, b);
     };
     std::set<std::pair<orbital_node, orbital_node>> lanes_drawn;
+    struct spot { ImVec2 at; int n; std::string tag; };
+    std::vector<spot> spots;
     for (const auto& [id, f] : w.rocket_flights)
     {
         if (f.nation != me)
@@ -157,9 +161,21 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
             placed = circum_node_endpoint(nodes, f.node, {0.0f, 0.0f}, &at);
         if (!placed)
             continue;
+        g_rocket_marks.push_back({ id, at });
         dl->AddCircleFilled(at, 9.0f, k_supply_soft);
         dl->AddCircleFilled(at, 4.0f, k_supply);
         dl->AddCircle(at, 4.5f, IM_COL32(10, 12, 22, 255), 0, 1.0f);
+        // One tag to a spot: rockets that left together ride together, so they are counted.
+        spot* here = nullptr;
+        for (spot& s : spots)
+            if (std::fabs(s.at.x - at.x) < 4.0f && std::fabs(s.at.y - at.y) < 4.0f)
+                here = &s;
+        if (here == nullptr)
+        {
+            spots.push_back({ at, 0, {} });
+            here = &spots.back();
+        }
+        ++here->n;
         if (!f.cargo.empty())
         {
             const rocket_cargo* top = &f.cargo.front();
@@ -172,9 +188,15 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
             else
                 std::snprintf(buf, sizeof buf, "%s %.0f +%d", good_abbrev(top->resource), static_cast<double>(top->qty),
                               static_cast<int>(f.cargo.size()) - 1);
-            draw_tag(dl, { at.x + 12.0f, at.y - 13.0f }, buf, k_supply, k_text);
+            here->tag = buf;
         }
         ++marks;
+    }
+    for (const spot& s : spots)
+    {
+        const std::string tag = s.n > 1 ? std::to_string(s.n) + " rockets" : s.tag;
+        if (!tag.empty())
+            draw_tag(dl, { s.at.x + 12.0f, s.at.y - 13.0f }, tag.c_str(), k_supply, k_text);
     }
 
     // Solar: the player's standing lanes between bodies (`w.trade_routes`), each
@@ -368,6 +390,7 @@ int draw_space_lens(ImDrawList* dl, const world& w, const ui_state& state, canva
                     ImVec2 origin, ImVec2 size)
 {
     g_caption.clear();
+    g_rocket_marks.clear();
     if (!space_lens_on_rung(state.overlay, rung))
         return 0;
     switch (state.overlay)
@@ -381,6 +404,31 @@ int draw_space_lens(ImDrawList* dl, const world& w, const ui_state& state, canva
 const std::string& space_lens_caption()
 {
     return g_caption;
+}
+
+const std::vector<space_rocket_mark>& space_rocket_marks() { return g_rocket_marks; }
+
+uint32_t hit_space_rocket(ImVec2 mouse, int* others)
+{
+    constexpr float k_reach = 10.0f; // the mark's own soft disc
+    uint32_t best = 0;
+    float    near_d = k_reach * k_reach;
+    int      n = 0;
+    for (const space_rocket_mark& m : g_rocket_marks)
+    {
+        const float dx = m.at.x - mouse.x, dy = m.at.y - mouse.y, d = dx * dx + dy * dy;
+        if (d > k_reach * k_reach)
+            continue;
+        ++n;
+        if (best == 0 || d < near_d)
+        {
+            best   = m.id;
+            near_d = d;
+        }
+    }
+    if (others != nullptr)
+        *others = n > 0 ? n - 1 : 0;
+    return best;
 }
 
 } // namespace ui

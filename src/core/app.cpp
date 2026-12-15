@@ -31,6 +31,7 @@
 #include "ui/corporation_dashboard.hpp" // nav slot 1, the four roll-ups (BL-248)
 #include "ui/convoys_ledger.hpp"
 #include "ui/military_ledger.hpp"
+#include "ui/rocket_panel.hpp"  // BL-1925: note_rocket_losses
 #include "ui/battle_viewer.hpp" // BL-1750: the battle viewer popup, and the dispatches it reads
 #include "ui/diplomacy_ledger.hpp"
 #include "ui/space_ledger.hpp"
@@ -720,11 +721,13 @@ int app::run(autostart_mode autostart)
                 // BL-1750: the days' battle dispatches, so a battle the viewer is open on
                 // hands it its whole record when it concludes (and is erased).
                 std::vector<battle_dispatch> day_dispatches;
+                std::vector<rocket_loss>     day_losses; // BL-1925
                 advance_quarter_to(m_world, m_registry,
                                    static_cast<int>(std::min<long long>(into, sim_loop::econ_tick_days)),
                                    military_quarter_day_base(static_cast<int>(m_econ_steps)),
-                                   &day_dispatches);
+                                   &day_dispatches, &day_losses);
                 ui::battle_viewer_note_dispatches(m_ui, day_dispatches);
+                ui::note_rocket_losses(m_world, day_losses, m_ui); // BL-1925
             }
         };
         // Mirror the day tick onto the world BEFORE the day loop, so read-only UI
@@ -2501,6 +2504,7 @@ void app::step_economy()
     m_last_corp_standings = std::move(tick.standings);
     stamp_standings_for_viewer(m_last_corp_standings, viewing_seat(m_world)); // BL-1882: this client's books
     ui::battle_viewer_note_dispatches(m_ui, m_last_econ_report.battle_dispatches); // BL-1750: the step's catch-up days
+    ui::note_rocket_losses(m_world, m_last_econ_report.rocket_losses, m_ui);       // BL-1925: and its rockets lost
     const auto& flows     = tick.flows;
 
     // Post-step presentation (BL-361: extracted to core/session_history.cpp): the
