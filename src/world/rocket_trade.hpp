@@ -183,6 +183,32 @@ void run_rocket_day(world& w, const recipe_registry& reg, rocket_day_report* out
 /// NATIONS.md § Off-world bases). The flight day erases the flight after this returns.
 void land_rocket_lander(world& w, const recipe_registry& reg, const rocket_flight& f);
 
+/// How a Lander's flight ended (BL-1926).
+enum class lander_fate : uint8_t
+{
+    landed = 0, ///< It founded its base.
+    shot_down,  ///< A hostile armed unit destroyed it on the way.
+    no_ground,  ///< It came down and no province there qualified any more.
+};
+
+/// One Lander's end, for the player's notice: `world::lander_reports`. LANDERS ONLY;
+/// a cargo rocket's loss is not this row. Never saved, never hashed, read by no rule.
+struct lander_report
+{
+    uint32_t    flight    = 0;           ///< The `world::rocket_flights` id it flew under.
+    lander_fate fate      = lander_fate::landed;
+    entity_id   nation    = null_entity;
+    entity_id   body      = null_entity; ///< Where it was bound.
+    entity_id   tile      = null_entity; ///< landed: the base's tile.
+    entity_id   centre    = null_entity; ///< landed: the base's centre.
+    bool        diverted  = false;       ///< landed: not on the tile it was sent to.
+    int32_t     colonists = 0;           ///< Thousands aboard.
+};
+
+/// Append @p r to `w.lander_reports`, the oldest dropped past `k_lander_reports_max`.
+void note_lander_report(world& w, const lander_report& r);
+inline constexpr std::size_t k_lander_reports_max = 64;
+
 /// Ceilings the save reader holds the stream to.
 inline constexpr float       k_pad_rockets_max     = 1000.0f;
 inline constexpr uint8_t     k_boost_method_max    = 15;

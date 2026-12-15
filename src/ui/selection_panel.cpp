@@ -61,6 +61,7 @@
 #include "world/recipe_registry.hpp" // recipe/economics lookups for the building element
 #include "world/survey_system.hpp"
 #include "world/space_effects.hpp" // BL-1820: the prospecting rate
+#include "lander_panel.hpp"       // BL-1926: Launch Lander on the body element
 #include "prospect_view.hpp"      // BL-1610: deposits hidden until prospected
 #include "world/trade.hpp"           // building_trade_points — a trade building's method line (BL-1321)
 #include "player_side.hpp"          // BL-1406: is_player_side
@@ -6885,6 +6886,7 @@ void draw_selection_content(world& w, const recipe_registry& reg,
     // frame that draws the tile element.
     ui.ground_neigh_req.valid = false;
     ui.tile_card = {};
+    sync_lander_pick(ui); // BL-1926: the landing-site pick leaves with its body
 
     // BL-598 removed the PROVINCE branch that stood here. BL-511 gave a province
     // its own resolution ahead of `selection_kind_of` — it is not an entity, so
@@ -7103,6 +7105,36 @@ void draw_selection_content(world& w, const recipe_registry& reg,
     {
         draw_nation_selection_body(w, reg, report, ui, ui.selected_entity);
         return;
+    }
+
+    // BL-1926 (SELECTION.md § The body element): the survey section, then Launch Lander
+    // beside it, then the facts. Unfolded, the order takes the facts' room for its price.
+    if (kind == selection_kind::body)
+    {
+        clear_lander_rows(ui);
+        if (lander_offered(w, ui.selected_entity))
+        {
+            const entity_id body = ui.selected_entity;
+            const auto column = [&](const char* id, float width, auto&& draw) {
+                ImGui::BeginChild(id, {width, 0.0f}, false, ImGuiWindowFlags_NoSavedSettings);
+                ImGui::PushTextWrapPos(0.0f);
+                draw();
+                ImGui::PopTextWrapPos();
+                ImGui::EndChild();
+            };
+            const float room = bar_w - style.ItemSpacing.x * 2.0f;
+            column("##body_survey", room * 0.28f, [&] { draw_selection_action(w, reg, ui, kind); });
+            ImGui::SameLine();
+            column("##body_lander", room * 0.36f, [&] { draw_lander_orders(w, reg, ui, body); });
+            ImGui::SameLine();
+            column("##body_right", 0.0f, [&] {
+                if (ui.fleet.found_armed)
+                    draw_lander_price(w, reg, ui, body);
+                else
+                    draw_selection_facts(w, reg, report, ui, kind);
+            });
+            return;
+        }
     }
 
     // ── Action (left, dominant) │ Facts (right, muted) ──

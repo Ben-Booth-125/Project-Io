@@ -2163,11 +2163,12 @@
     "docs/ui/LAYOUT.md § War notice",
     "src/ui/alerts.cpp"
    ],
-   "summary": "Top centre of the canvas area, below the alert strip: one notice per war the player's nation has become party to, by either side's declaration, naming both parties, with Dismiss and a door to answering or to the Wars tab. It pauses nothing and changes nothing.",
+   "summary": "Top centre of the canvas area, below the alert strip: one notice per war the player's nation has become party to, by either side's declaration, naming both parties, with Dismiss and a door to answering or to the Wars tab. It pauses nothing and changes nothing. A Lander of the player's that landed or was lost raises the same notice, with Go to base or why it was lost.",
    "interesting_question": "The alert strip already says At war. What does a notice add that the strip does not?",
    "resolution": "The strip names no one. The notice names both parties, waits to be dismissed, and is the door to the free answer. It draws only for a war that opened in this session, so a loaded war is not news.",
    "checks": [
-    "war_notice"
+    "war_notice",
+    "lander_ui"
    ]
   },
   {
@@ -2347,7 +2348,25 @@
    "interesting_question": "Who picks the site a Lander comes down on?",
    "resolution": "The player, on the ground: the province is the grain of the choice, since the base claims it whole.",
    "checks": [
-    "base_prospect_ui"
+    "base_prospect_ui",
+    "lander_ui"
+   ]
+  },
+  {
+   "id": "UI-158",
+   "name": "Launch Lander (body element)",
+   "kind": "sub-element",
+   "parent": "UI-043",
+   "source": [
+    "docs/ui/SELECTION.md § The body element's order is Launch Lander",
+    "docs/politics/NATIONS.md § Off-world bases",
+    "src/ui/lander_panel.cpp"
+   ],
+   "summary": "Beside a body's survey section: Launch Lander, off with the one thing missing. Unfolded: the Launchpad dropdown, the landing-site list, the price against what is held, and Launch. Folded: each Lander on its way there and the day it is due.",
+   "interesting_question": "Five things can stand between a nation and its first base. Does the element list them all?",
+   "resolution": "No: it says the first one missing, in the order a nation meets them. The rest would be noise until that one is done.",
+   "checks": [
+    "lander_ui"
    ]
   },
   {

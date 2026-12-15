@@ -183,6 +183,12 @@ A nation's end raises the same notice when the player's nation took part in its 
 2026-11-09). When the ended nation is the player's own, the notice says the campaign is lost and
 offers to spectate or return to the menu.
 
+A Lander of the player's raises the same notice when its flight ends (Ben, 2026-12-15;
+`../politics/NATIONS.md` § Off-world bases). Landed, it names the base it founded, says so when it came
+down in another province than the one it was sent to, and offers **Go to base**. Lost, it says whether a
+hostile armed ship destroyed it or no province was left to land in, and how many people were aboard.
+A flight that ended before the world was opened or loaded raises none.
+
 ---
 
 ## UI scale (Ben, 2026-11-05; Ben, 2026-11-10; Ben, 2026-11-11)

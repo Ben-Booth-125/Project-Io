@@ -158,6 +158,11 @@ entity_id rocket_flight_market(const world& w, const rocket_flight& f);
 /// Units of good @p r flying to market @p dest, every nation's. `trade_pending` counts it.
 float rocket_cargo_bound_for(const world& w, entity_id dest, std::size_t r);
 
+/// BL-1926: the flight days until @p f reaches the surface it is bound for, counted as the
+/// flight day counts them: the hop it is on, then every hop of the path left, and the day
+/// it leaves a node it stands at. Longer when a blockade or a battle holds it. -1 = no path.
+int rocket_flight_days_left(const world& w, const rocket_flight& f);
+
 /// What one flight day did. Reported, never stored.
 struct rocket_day_report
 {

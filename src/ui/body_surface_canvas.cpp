@@ -3368,7 +3368,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     uint32_t found_chosen_pid = 0;
     state.fleet.candidate_provinces_drawn = -1;
     state.fleet.candidate_tiles_drawn     = 0;
-    if (state.fleet.found_armed)
+    if (state.fleet.found_armed && state.active_body == state.fleet.found_body)
     {
         for (const offworld_base_site& s : offworld_base_candidates(w, viewing_nation(w), state.active_body))
         {

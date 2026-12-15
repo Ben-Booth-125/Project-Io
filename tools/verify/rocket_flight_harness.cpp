@@ -825,12 +825,31 @@ void hazard_rows(const recipe_registry& reg)
         l.tile = f.moon_tile;
         w.rocket_flights.emplace(w.next_rocket_id++, l);
         world w2 = w;
+        const uint32_t lid = w.rocket_flights.begin()->first;
+        // BL-1926: the days left count down to the day it lands, one a day.
+        const int due = rocket_flight_days_left(w, w.rocket_flights.at(lid));
+        int flown = 0;
+        bool steady = due > 1;
+        {
+            world w3 = w;
+            while (!w3.rocket_flights.empty() && flown < 60)
+            {
+                steady = steady && rocket_flight_days_left(w3, w3.rocket_flights.at(lid)) == due - flown;
+                days(w3, reg, 1);
+                ++flown;
+            }
+        }
+        check(steady && flown == due, "N4", fmt("a Lander due in %d days lands on that day (%d)", due, flown));
         const rocket_day_report r = days(w, reg, 60);
         stage_frigate(w2, f.b, {f.moon, LOW});
         stage_war(w2, f.b, f.a);
         const rocket_day_report r2 = days(w2, reg, 60);
         check(r.landers == 1 && w.rocket_flights.empty() && r2.landers == 0 && r2.lost == 1 && w2.rocket_flights.empty(), "N3",
               "a Lander comes down once and its flight ends; over a hostile fleet it is lost like any other");
+        check(w2.lander_reports.size() == 1 && w2.lander_reports[0].fate == lander_fate::shot_down
+                  && w2.lander_reports[0].flight == lid && w2.lander_reports[0].colonists == 4
+                  && w.lander_reports.size() == 1 && w.lander_reports[0].flight == lid,
+              "N5", "each Lander's end is reported once, under its flight's id");
     }
 }
 

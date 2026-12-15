@@ -1312,6 +1312,10 @@ struct world
     /// rockets). SERIALISED (v121), hashed when non-empty.
     std::map<uint32_t, rocket_flight> rocket_flights;
     std::map<uint32_t, rocket_order>  rocket_orders;
+    /// BL-1926 - how each Lander's flight ended, oldest first (rocket_trade.hpp
+    /// `lander_report`), for the player's notice. TRANSIENT: never saved, never hashed,
+    /// and nothing in `world/*` reads it.
+    std::vector<lander_report> lander_reports;
     /// The next id for either; nonzero and never reused. SERIALISED with them.
     uint32_t next_rocket_id = 1;
     /// BL-1598 — the debris level at each orbital node holding any (debris.hpp;

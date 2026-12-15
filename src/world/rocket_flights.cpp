@@ -515,6 +515,23 @@ float rocket_cargo_bound_for(const world& w, entity_id dest, std::size_t r)
     return n;
 }
 
+int rocket_flight_days_left(const world& w, const rocket_flight& f)
+{
+    const orbital_node goal = surface_of(target_body(f));
+    const orbital_node at   = f.hop_days > 0 ? f.next : f.node;
+    int days = std::max(0, f.hop_days);
+    if (at == goal)
+        return days;
+    const orbital_path_result path = orbital_path(w, orbital_graph_params{}, at, goal);
+    if (!path.ok)
+        return -1;
+    if (f.hop_days <= 0)
+        ++days; // the day it departs
+    for (std::size_t i = 0; i + 1 < path.nodes.size(); ++i)
+        days += hop_days(w, path.nodes[i], path.nodes[i + 1]);
+    return days;
+}
+
 void run_rocket_day(world& w, const recipe_registry& reg, rocket_day_report* out)
 {
     rocket_day_report r;
@@ -549,6 +566,16 @@ void run_rocket_day(world& w, const recipe_registry& reg, rocket_day_report* out
                 ++r.lost; // the rocket and its cargo
                 for (const rocket_cargo& g : f.cargo)
                     r.cargo_lost += g.qty;
+                if (f.kind == rocket_flight_kind::lander) // BL-1926
+                {
+                    lander_report lr;
+                    lr.flight    = id;
+                    lr.fate      = lander_fate::shot_down;
+                    lr.nation    = f.nation;
+                    lr.body      = f.to_body;
+                    lr.colonists = f.colonists;
+                    note_lander_report(w, lr);
+                }
                 w.rocket_flights.erase(it);
                 continue;
             }
@@ -584,6 +611,8 @@ void run_rocket_day(world& w, const recipe_registry& reg, rocket_day_report* out
             {
                 const rocket_flight down = f; // the founding may touch any store
                 land_rocket_lander(w, reg, down);
+                if (!w.lander_reports.empty() && w.lander_reports.back().flight == 0) // BL-1926
+                    w.lander_reports.back().flight = id; // the landing does not know its id
                 w.rocket_flights.erase(id);
                 ++r.landers;
                 continue;
