@@ -109,14 +109,12 @@ struct fixture
     entity_id a = null_entity;
     entity_id home_centre = null_entity, home_mkt = null_entity, home_ice = null_entity;
     entity_id moon_tile[GW * GH] = {};
-    // BL-1806: four passenger Landers, not one. Labour follows the people (Ben,
+    // BL-1806: a base of 24 thousand, not four. Labour follows the people (Ben,
     // 2026-11-25; POPULATION.md § The labour pool): a centre supplies k_labour_share
-    // (5 %) of its heads, so the one Lander's four thousand gave the base 0.2 of the
+    // (5 %) of its heads, so four thousand gave the base 0.2 of the
     // 1.0 its extractor and plant claim, the extractor (the older id) took it all and
     // the plant never ran. The fixture lands what its two plants need.
-    static constexpr int k_passengers = 4;
-    entity_id passenger[k_passengers] = {};
-    entity_id carrier = null_entity;
+    static constexpr int k_heads = 24;
 };
 
 entity_id add_body(world& w, const char* name, body_type t, entity_id parent, float au, float mass,
@@ -233,7 +231,7 @@ space_design design_of(std::initializer_list<std::pair<space_unit_slot, const ch
     return d;
 }
 
-entity_id stage_unit(world& w, entity_id owner, space_hull hull, const char* bay, orbital_node node,
+entity_id stage_unit(world& w, entity_id owner, space_hull hull, const char* arm, orbital_node node,
                      space_unit_state state)
 {
     const entity_id id = w.create_entity();
@@ -242,7 +240,7 @@ entity_id stage_unit(world& w, entity_id owner, space_hull hull, const char* bay
     u.owner = owner;
     u.hull = hull;
     u.design = design_of({{space_unit_slot::drive, "drive.chemical"}, {space_unit_slot::tanks, "tanks.extended"},
-                          {space_unit_slot::bay, bay}});
+                          {space_unit_slot::debris_arm, arm}});
     u.state = state;
     u.node = node;
     u.dest = node;
@@ -374,50 +372,20 @@ void build(fixture& f)
     }
     w.body_tile_index.clear();
     grant_far_space(w, f.a);
-
-    for (entity_id& p : f.passenger)
-        p = stage_unit(w, f.a, space_hull::lander, "bay.passenger", {f.home, orbital_node_kind::low_orbit},
-                       space_unit_state::idle);
-    f.carrier = stage_unit(w, f.a, space_hull::lander, "bay.cargo", {f.moon, orbital_node_kind::surface},
-                           space_unit_state::landed);
-    space_unit& cu = w.space_units.at(f.carrier);
-    cu.cargo = 20.0f;
-    space_haul h;
-    h.owner = f.a;
-    h.phase = space_haul_phase::held;
-    h.cargo_res = resource_type::machinery;
-    h.src_market = f.home_mkt;
-    h.target = cu.node;
-    h.home = cu.node;
-    w.space_hauls.emplace(f.carrier, h);
 }
 
 entity_id mt(const fixture& f, int x, int y) { return f.moon_tile[y * GW + x]; }
 
-/// Board six (thousand) on each passenger Lander, land them, map the moon, found the
-/// base at (4, 3): 24 thousand heads, 1.2 thousand workers. The base's market.
+/// Map and prospect the moon and found the base, its heads off the home centre, by the
+/// landing's own founding step (BL-1924: the Lander mission is base_harness's subject),
+/// at (4, 3): 24 thousand heads, 1.2 thousand workers. The base's market.
 entity_id found_base(fixture& f, const recipe_registry& reg)
 {
-    for (const entity_id p : f.passenger)
-    {
-        space_command c;
-        c.nation = f.a;
-        c.verb = static_cast<uint8_t>(space_verb::embark_colonists);
-        c.subject = p;
-        c.slot = 6; // a passenger bay's berths
-        apply_space_command(f.w, reg, c);
-        space_unit& u = f.w.space_units.at(p);
-        u.state = space_unit_state::landed;
-        u.node = u.dest = {f.moon, orbital_node_kind::surface};
-    }
+    f.w.population_centres.at(f.home_centre).population -= fixture::k_heads;
     survey_map_regions(f.w, f.a, f.moon, 99);
     survey_prospect_provinces(f.w, f.a, f.moon, 1 << 20); // BL-1798: a base stands on a prospected province
-    space_command fb;
-    fb.nation = f.a;
-    fb.verb = static_cast<uint8_t>(space_verb::found_base);
-    fb.subject = mt(f, 4, 3);
-    const space_command_outcome o = apply_space_command(f.w, reg, fb);
-    if (o.result != space_command_result::applied)
+    const offworld_base_op o = found_offworld_base(f.w, reg, f.a, mt(f, 4, 3), fixture::k_heads);
+    if (o.result != offworld_base_result::ok)
         return null_entity;
     const entity_id m = market_for_tile(f.w, mt(f, 4, 3));
     if (m != null_entity)
@@ -688,7 +656,7 @@ void rows_refuel()
     fixture f; build(f);
     const loop_state s = run_loop(f, r);
     // the staffed pad on base ground stands from run_loop (BL-1806: it is the loop's buyer)
-    const entity_id h = stage_unit(f.w, f.a, space_hull::hauler, "bay.cargo", {f.moon, orbital_node_kind::low_orbit},
+    const entity_id h = stage_unit(f.w, f.a, space_hull::tug, "arm.capture", {f.moon, orbital_node_kind::low_orbit},
                                    space_unit_state::idle);
     // A top-up the moon's own production can fill (refuelling is refused whole on a
     // short shelf): the tank 4 short.

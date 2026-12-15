@@ -334,7 +334,7 @@ void draw_recruit(const world& w, const recipe_registry& reg, ui_state& s)
     {
         // BL-1800: Space counts the hulls (the rows a site lists are hulls).
         const int counts[4] = {land_rows, static_cast<int>(air_roster_table().size()),
-                               static_cast<int>(ship_roster_table().size()), static_cast<int>(space_hull_count)};
+                               static_cast<int>(ship_roster_table().size()), static_cast<int>(space_hulls_buildable)};
         theatre_tabs(m, 0, counts);
     }
     if (m.theatre[0] == 3)
@@ -1195,7 +1195,7 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
             int hidden = 0;
             for (std::size_t hi = 0; hi < space_hull_count; ++hi)
                 if (const space_design_label* l = space_design_label_of(w, nation, static_cast<space_hull>(hi));
-                    l != nullptr && l->obsolete)
+                    !space_hull_retired(static_cast<space_hull>(hi)) && l != nullptr && l->obsolete)
                     ++hidden;
             m.space_obsolete_hidden = hidden;
             char label[64];
@@ -1213,6 +1213,8 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
         for (std::size_t hi = 0; hi < space_hull_count; ++hi)
         {
             const space_hull h = static_cast<space_hull>(hi);
+            if (space_hull_retired(h)) // BL-1924
+                continue;
             const space_design_label* lab = space_design_label_of(w, nation, h);
             const bool obsolete = lab != nullptr && lab->obsolete; // BL-1819
             if (obsolete && !m.show_obsolete_space)
@@ -1398,9 +1400,9 @@ void draw_design(const world& w, const recipe_registry& reg, ui_state& s)
     const entity_id nation = viewing_nation(w);
     military_ledger_state& m = s.military;
     {
-        // every land class but `none`; the ship classes; BL-1609: the five space hulls
+        // every land class but `none`; the ship classes; BL-1609: the space hulls a nation may design
         const int counts[4] = {land_class_count - 1, air_class_count, ship_class_count,
-                               static_cast<int>(space_hull_count)};
+                               static_cast<int>(space_hulls_buildable)};
         theatre_tabs(m, 1, counts);
     }
     if (m.theatre[1] == 3)

@@ -3262,7 +3262,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 e["body"] = p.body_name; e["prospected"] = p.prospected; e["provinces"] = p.provinces;
                 e["mapped"] = p.mapped; e["regions"] = p.regions; e["goods"] = p.goods; e["sites"] = p.sites;
                 // BL-1815: the prospectors line, the action and the wait, as the row prints them.
-                e["rovers"] = p.rovers; e["landers"] = p.landers; e["rate"] = p.rate;
+                e["rovers"] = p.rovers; e["rate"] = p.rate;
                 e["state_text"] = p.state_text; e["action_text"] = p.action_text; e["wait_text"] = p.wait_text;
                 // BL-1836 (prospecting body map): whether this is the combo's chosen body,
                 // and its combo item's press while the combo is open (-1 when shut).
@@ -5121,25 +5121,15 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["ships"] = ships;
         return out;
     });
-    // BL-1610: the space-unit card's base orders as the Selection band LAST DREW
-    // them - an armed Found base's site rows (label, centre, the site tile's grid
-    // position, chosen, whether its deposits are read), the colonists and kit lines
-    // (-1 where the card drew none), and whether each order is lit. Only what the
-    // card draws; the presses themselves are fleet_card().presses.
+    // BL-1610: the landing-site pick as LAST DRAWN - its site rows (label, centre, the
+    // site tile's grid position, chosen, whether its deposits are read), whether it is
+    // lit, and the candidate sites the canvas drew. Only what is drawn.
     v.set_function("base_card", [this](sol::this_state ts) -> sol::table {
         sol::state_view lua(ts);
         const auto& f = m_ui.fleet;
         sol::table out = lua.create_table();
         out["unit"]             = static_cast<unsigned>(f.unit);
-        out["embark_armed"]     = f.embark_armed;
-        out["embark_count"]     = f.embark_count;
         out["found_armed"]      = f.found_armed;
-        out["colonists_aboard"] = f.colonists_aboard;
-        out["free_berths"]      = f.free_berths;
-        out["colonists_here"]   = f.colonists_here;
-        out["colonists_need"]   = f.colonists_need;
-        out["kit_here"]         = f.kit_here;
-        out["kit_need"]         = f.kit_need;
         sol::table sites = lua.create_table();
         int i = 1;
         for (const auto& r : f.site_rows)
@@ -5151,8 +5141,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             sites[i++] = row;
         }
         out["sites"] = sites;
-        // BL-1797: the candidate sites the Planetary canvas drew for the armed Found
-        // base - provinces (-1 where it drew none) and washed hexes. Counts only.
+        // BL-1797: the candidate sites the Planetary canvas drew for the armed site
+        // pick - provinces (-1 where it drew none) and washed hexes. Counts only.
         out["canvas_candidates"] = f.candidate_provinces_drawn;
         out["canvas_candidate_tiles"] = f.candidate_tiles_drawn;
         return out;
@@ -5186,11 +5176,9 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // writes straight into the stores (no launch, research or haul verb: those are
     // not what the card check is about), on the home body's first gridded moon:
     // grants the player nation the Off-World Bases key; clears the moon's mirror and
-    // MAPS every region of it for the player (prospecting none); lands two player
-    // Landers on its surface - a passenger Lander carrying the founding's colonists
-    // and a cargo Lander holding the base kit - and puts a third, empty passenger
-    // Lander idle in the home low orbit. Returns the moon's name and the three unit
-    // ids (selection is by the real press), nothing else.
+    // MAPS every region of it for the player (prospecting none); and stands two player
+    // rovers ACTIVE on its surface. Returns the moon's name and how many rovers it
+    // staged, nothing else.
     v.set_function("base_prospect_fixture", [this](sol::this_state ts) -> sol::table {
         sol::state_view lua(ts);
         sol::table out = lua.create_table();
@@ -5215,59 +5203,23 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         m_world.survey_knowledge.erase({pn, moon});
         survey_map_regions(m_world, pn, moon, 1 << 20);
 
-        const auto& cat = space_item_catalogue();
-        const auto design_of = [&](const char* bay) {
-            space_design d;
-            d.fill(k_no_space_item);
-            const std::pair<space_unit_slot, const char*> items[] = {
-                {space_unit_slot::drive, "drive.chemical"}, {space_unit_slot::tanks, "tanks.extended"},
-                {space_unit_slot::bay, bay}};
-            for (const auto& [slot, iid] : items)
-                for (std::size_t i = 0; i < cat.size(); ++i)
-                    if (std::string_view(cat[i].id) == iid)
-                        d[static_cast<std::size_t>(slot)] = static_cast<uint8_t>(i);
-            return d;
-        };
-        const auto stage = [&](const char* bay, orbital_node node, space_unit_state state) {
-            space_unit u;
-            u.id     = m_world.create_entity();
-            u.owner  = pn;
-            u.hull   = space_hull::lander;
-            u.design = design_of(bay);
-            u.state  = state;
-            u.node   = node;
-            u.dest   = node;
-            const space_design_stats st = evaluate_space_design(u.hull, u.design);
-            u.hull_points = st.hull_points;
-            u.propellant  = st.tank;
-            u.crew        = st.crew;
-            u.upkeep      = st.upkeep;
-            m_world.space_units.emplace(u.id, u);
-            return u.id;
-        };
-        const offworld_base_params bp{};
-        const orbital_node surface{moon, orbital_node_kind::surface};
-        const entity_id passenger = stage("bay.passenger", surface, space_unit_state::landed);
-        const entity_id carrier   = stage("bay.cargo", surface, space_unit_state::landed);
-        const entity_id at_home   = stage("bay.passenger", {home, orbital_node_kind::low_orbit}, space_unit_state::idle);
-        m_world.space_colonists[passenger] = std::max<int32_t>(1, bp.min_colonists);
-        m_world.space_units.at(carrier).cargo = bp.kit_qty;
-        space_haul h;
-        h.owner     = pn;
-        h.phase     = space_haul_phase::held;
-        h.cargo_res = bp.kit_res;
-        // The shelf the kit was bought off: a held haul names one, and the save's
-        // reader refuses one that names no market (found 2026-12-02 by space_playtest).
-        h.src_market = space_home_market(m_world, pn);
-        h.target    = surface;
-        h.home      = surface;
-        m_world.space_hauls[carrier] = h;
+        constexpr int k_rovers = 2;
+        for (int i = 0; i < k_rovers; ++i)
+        {
+            space_asset a;
+            a.id           = m_world.create_entity();
+            a.cls          = space_asset_class::rover;
+            a.owner        = pn;
+            a.dest         = {moon, space_slot::surface};
+            a.node         = {moon, orbital_node_kind::surface};
+            a.state        = space_asset_state::active;
+            a.arrival_tick = m_world.current_econ_tick;
+            m_world.space_assets.emplace(a.id, a);
+        }
 
         out["staged"]    = true;
         out["body"]      = m_world.bodies.at(moon).name;
-        out["passenger"] = static_cast<unsigned>(passenger);
-        out["carrier"]   = static_cast<unsigned>(carrier);
-        out["at_home"]   = static_cast<unsigned>(at_home);
+        out["rovers"]    = k_rovers;
         return out;
     });
     // A verify-only STAGING call for the space playtest save (space_playtest.lua):

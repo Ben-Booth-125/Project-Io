@@ -680,11 +680,10 @@ struct space_fleet_ui_state
     entity_id dest_body     = null_entity;
     int       dest_kind     = 1;
     bool      bombard_armed = false; ///< Bombard is lit: the target list shows (a toggle).
-    // BL-1610 (NATIONS.md § Off-world bases): a Lander's two base orders.
-    bool      embark_armed  = false; ///< Embark colonists is lit: the count and its confirm show (a toggle).
-    int       embark_count  = 1;     ///< Thousands to board, held to the free berths.
-    bool      found_armed   = false; ///< Found base is lit: the site list shows (a toggle).
-    entity_id found_tile    = null_entity; ///< The site row chosen (a toggle), null none.
+    // The landing-site pick (NATIONS.md § Off-world bases): lit, the Planetary canvas
+    // draws the candidate sites and a press there picks one.
+    bool      found_armed   = false;
+    entity_id found_tile    = null_entity; ///< The site chosen (a toggle), null none.
     // BL-1813 (SPACE_RIGHT_CLICK_MOVE): a right-click on a space canvas. The last
     // refusal, shown as a tooltip near where it was pressed, and the moves issued.
     std::string rc_refusal;
@@ -695,7 +694,7 @@ struct space_fleet_ui_state
     struct press { std::string name; float x = -1.0f, y = -1.0f; bool enabled = false; std::string reason; };
     std::vector<press> presses;        ///< move, dock / undock, refuel, bombard, confirm_move.
     std::vector<press> target_rows;    ///< Bombard's targets.
-    /// BL-1610: an armed Found base's site rows — one per province of the body with
+    /// BL-1610: an armed site pick's rows — one per province of the body with
     /// ground the founding could take; `name` the row's label, `enabled` the chosen
     /// row; `col`/`row` the site tile, `prospected` whether its deposits are read.
     struct site_row
@@ -706,17 +705,11 @@ struct space_fleet_ui_state
         bool  chosen = false, prospected = false;
     };
     std::vector<site_row> site_rows;
-    /// BL-1797 (moon base siting): what the Planetary canvas drew for an armed Found
-    /// base on the Lander's body - the candidate provinces (-1 when it drew none:
-    /// not armed, or another body) and the hexes it washed. Counts only.
+    /// BL-1797 (moon base siting): what the Planetary canvas drew for an armed site
+    /// pick - the candidate provinces (-1 when it drew none:
+    /// not armed) and the hexes it washed. Counts only.
     int candidate_provinces_drawn = -1;
     int candidate_tiles_drawn     = 0;
-    /// BL-1610: what the base orders drew — colonists aboard this unit and its free
-    /// berths; colonists and base kit aboard the nation's Landers landed at this body,
-    /// against what a founding needs. -1 when the card did not draw the line.
-    int   colonists_aboard = -1, free_berths = -1;
-    int   colonists_here = -1, colonists_need = -1;
-    float kit_here = -1.0f, kit_need = -1.0f;
     struct dest_row
     {
         std::string node;
@@ -839,10 +832,10 @@ struct space_ledger_state
         int   prospected = 0, provinces = 0, mapped = 0, regions = 0, sites = 0;
         std::string goods;
         /// BL-1815 (prospecting tab actions): who prospects there and how to start - the
-        /// active rovers and landed Landers on its surface, their combined provinces every
+        /// active rovers on its surface, their combined provinces every
         /// three months, the line naming them (or "Nothing prospects here."), what to send
         /// when none does, and the mapping wait when mapped ground is all prospected.
-        int   rovers = 0, landers = 0, rate = 0;
+        int   rovers = 0, rate = 0;
         std::string state_text, action_text, wait_text;
         /// BL-1836 (prospecting body map): the row is the body the combo has chosen -
         /// the one whose map and lines the view draws. `x`/`y` is that body's combo

@@ -14,7 +14,6 @@
 #include "view_nav.hpp"   // focus_on_body: the card's 'go to'
 
 #include "world/debris.hpp"
-#include "world/offworld_base.hpp"  // BL-1610: the base orders (embark, found) and their dials
 #include "world/space_assets.hpp"   // space_home_body_of: where colonists board
 #include "world/space_convoy.hpp"   // space_haul: the base kit held aboard a landed Lander
 #include "world/space_tech_keys.hpp" // space_keys::base_founding
@@ -416,9 +415,6 @@ void draw_space_unit_summary(const world& w, entity_id id)
                 static_cast<double>(space_unit_max_hull_points(*u)));
     if (st.cargo > 0.0f)
         ImGui::Text("Cargo: %.0f of %.0f", static_cast<double>(u->cargo), static_cast<double>(st.cargo));
-    if (st.passengers > 0) // BL-1610: a passenger bay's colonists, in thousands
-        ImGui::Text("Colonists: %d thousand of %d berths", static_cast<int>(space_unit_colonists(w, id)),
-                    static_cast<int>(st.passengers));
     if (st.firepower > 0.0f)
         ImGui::Text("Firepower %.0f, armour %.0f", static_cast<double>(st.firepower), static_cast<double>(st.armour));
     const auto bo = w.space_bombard_orders.find(id);
@@ -497,8 +493,7 @@ void dv_cell_bar(float left, float capacity)
 }
 
 /// The orders column (SELECTION.md § The space-unit element, item 4): Move, Dock or
-/// Undock, Refuel, Bombard, and on a Lander Embark colonists and Found base, each
-/// applied to @p subjects - the ticked ships, the whole fleet, or a ship's own card's
+/// Undock, Refuel and Bombard, each applied to @p subjects - the ticked ships, the whole fleet, or a ship's own card's
 /// ship. @p whole_fleet: @p subjects is the whole of a fleet of more than one, so a
 /// move goes as one fleet move held to the weakest budget. @p card is the selected unit.
 void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::vector<entity_id>& subjects,
@@ -546,7 +541,6 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
             f.move_armed = !f.move_armed;
             f.dest_set   = false;
             f.bombard_armed = false;
-            f.embark_armed = f.found_armed = false; // BL-1610: one armed list at a time
         }
         if (lit) ImGui::PopStyleColor();
         if (ImGui::IsItemHovered())
@@ -637,7 +631,6 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
             else
                 f.bombard_armed = !f.bombard_armed;
             f.move_armed = false;
-            f.embark_armed = f.found_armed = false; // BL-1610: one armed list at a time
         }
         if (lit) ImGui::PopStyleColor();
         ImGui::EndDisabled();
@@ -649,268 +642,6 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
                 can_bombard || has_order ? nullptr : "no orbital-missile armament in low orbit");
     }
 
-    // ── BL-1610 (NATIONS.md § Off-world bases; SELECTION.md § The space-unit element):
-    // a Lander's base orders, each a toggle that arms its own list, over the Landers
-    // among the subjects. EMBARK COLONISTS boards people from the nation's home centres
-    // into passenger berths, a thousand to a berth, at its home body (idle in the low
-    // orbit, or landed). FOUND BASE, landed on another body's surface, lists the ground
-    // a founding could take there - a Lander lands at the body's surface node, not on a
-    // tile, so the player picks the site - and confirms it through the seam, refused
-    // with its reason.
-    std::vector<entity_id> landers;
-    for (const entity_id s : subjects)
-        if (w.space_units.at(s).hull == space_hull::lander)
-            landers.push_back(s);
-    if (!landers.empty())
-    {
-        const space_unit&  L  = w.space_units.at(landers.front());
-        const offworld_base_params bp{};
-        int berths = 0, aboard = 0, free = 0;
-        std::vector<std::pair<entity_id, int>> free_of; // each Lander's free berths
-        for (const entity_id l : landers)
-        {
-            const space_unit& o = w.space_units.at(l);
-            const int b = evaluate_space_design(o.hull, o.design).passengers;
-            const int a = static_cast<int>(space_unit_colonists(w, l));
-            berths += b;
-            aboard += a;
-            free   += std::max(0, b - a);
-            free_of.emplace_back(l, std::max(0, b - a));
-        }
-        const entity_id home   = space_home_body_of(w, me);
-        const entity_id body   = L.node.body;
-        const bool      landed = L.state == space_unit_state::landed && L.node.kind == orbital_node_kind::surface;
-
-        if (berths > 0)
-        {
-            f.colonists_aboard = aboard;
-            f.free_berths      = free;
-            const bool at_home = home != null_entity && body == home
-                && ((L.state == space_unit_state::idle && L.node.kind == orbital_node_kind::low_orbit) || landed);
-            const bool pad = at_home && space_staffed_pad_on(w, me, home) != null_entity;
-            const char* why = !at_home  ? "board at your home body: idle in its low orbit, or landed"
-                            : !pad      ? "no staffed Launchpad of yours on your home body"
-                            : free == 0 ? "every berth is taken"
-                                        : nullptr;
-            if (why != nullptr)
-                f.embark_armed = false; // nothing to confirm: the list cannot stay lit
-            const bool lit = f.embark_armed;
-            ImGui::BeginDisabled(why != nullptr);
-            if (lit) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-            if (ImGui::Button("Embark colonists"))
-            {
-                f.embark_armed = !f.embark_armed;
-                f.embark_count = std::max(1, free); // every free berth, the most a founding can use
-                f.found_armed = f.move_armed = f.bombard_armed = false;
-            }
-            if (lit) ImGui::PopStyleColor();
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                glyph_tooltip("%s", why != nullptr ? why
-                                    : "Board colonists from your largest home centre.\n{lab} 1,000 a berth.");
-            publish("embark", why == nullptr, why);
-            if (f.embark_armed)
-            {
-                f.embark_count = std::clamp(f.embark_count, 1, std::max(1, free));
-                ImGui::SetNextItemWidth(std::min(160.0f, list_width()));
-                ImGui::SliderInt("thousand##embark_n", &f.embark_count, 1, std::max(1, free));
-                f.embark_count = std::clamp(f.embark_count, 1, std::max(1, free));
-                char lbl[64];
-                std::snprintf(lbl, sizeof lbl, "Confirm embark %d thousand", f.embark_count);
-                if (ImGui::Button(lbl))
-                {
-                    // Fill the Landers in ascending id, each to its free berths.
-                    int left = f.embark_count;
-                    for (const auto& [l, room] : free_of)
-                    {
-                        const int take = std::min(left, room);
-                        if (take <= 0)
-                            continue;
-                        queue(l, space_verb::embark_colonists, [&](space_command& c) { c.slot = take; });
-                        left -= take;
-                    }
-                    f.embark_armed = false;
-                }
-                publish("confirm_embark", true, nullptr);
-            }
-        }
-
-        if (landed && body != home && body != w.home_body)
-        {
-            // What the nation's Landers landed here carry, as the founding counts it
-            // (offworld_base.cpp): every colonist aboard, and the kit good held aboard.
-            int   here = 0;
-            float kit  = 0.0f;
-            for (const auto& [oid, o] : w.space_units)
-            {
-                if (o.owner != me || o.hull != space_hull::lander || o.state != space_unit_state::landed
-                    || o.node.body != body || o.node.kind != orbital_node_kind::surface)
-                    continue;
-                here += static_cast<int>(space_unit_colonists(w, oid));
-                const auto hit = w.space_hauls.find(oid);
-                if (hit != w.space_hauls.end() && hit->second.phase == space_haul_phase::held
-                    && hit->second.cargo_res == bp.kit_res)
-                    kit += std::max(0.0f, o.cargo);
-            }
-            const int need = std::max<int32_t>(1, bp.min_colonists);
-            f.colonists_here = here;
-            f.colonists_need = need;
-            f.kit_here       = kit;
-            f.kit_need       = bp.kit_qty;
-            const bool tech = nation_has_mechanic(w, me, space_keys::base_founding);
-            // BL-1817 (BASE_LIMIT_BY_TECH): the verb's own limit, greyed with its reason.
-            const int  base_count = offworld_base_count(w, me);
-            const int  base_limit = offworld_base_limit(w, me, bp);
-            const bool room = base_count < base_limit;
-            const bool can_found = tech && room;
-            if (!can_found)
-                f.found_armed = false;
-            const bool lit = f.found_armed;
-            if (berths > 0)
-                ImGui::SameLine();
-            ImGui::BeginDisabled(!can_found);
-            if (lit) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-            if (ImGui::Button("Found base"))
-            {
-                f.found_armed = !f.found_armed;
-                f.found_tile  = null_entity;
-                f.embark_armed = f.move_armed = f.bombard_armed = false;
-                // BL-1797 (moon base siting): lit, it opens the body's surface canvas,
-                // where the candidate sites draw with their deposits readable. The
-                // selection stays on this Lander, so the card stays up beside it.
-                if (f.found_armed)
-                    focus_on_surface(w, ui, body);
-            }
-            if (lit) ImGui::PopStyleColor();
-            ImGui::EndDisabled();
-            char limit_why[128];
-            std::snprintf(limit_why, sizeof limit_why,
-                          "base limit reached: %d of %d bases; later space technology raises it",
-                          base_count, base_limit);
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            {
-                if (!tech)
-                    ImGui::SetTooltip("Needs: Off-World Bases researched.");
-                else if (!room)
-                    ImGui::SetTooltip("Your nation holds %d of %d bases.\nLater space technology raises the limit.",
-                                      base_count, base_limit);
-                else
-                    ImGui::SetTooltip("Choose a fully prospected province for a base.\nIt claims that province.\n"
-                                      "Bases held: %d of %d.", base_count, base_limit);
-            }
-            publish("found_base", can_found,
-                    !tech ? "needs Off-World Bases researched" : !room ? limit_why : nullptr);
-
-            if (f.found_armed)
-            {
-                const ImU32 ok_col  = palette::positive;
-                const ImU32 bad_col = palette::negative;
-                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(here >= need ? ok_col : bad_col),
-                                   "Colonists landed here: %d of %d thousand", here, need);
-                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kit >= bp.kit_qty ? ok_col : bad_col),
-                                   "Base kit landed here: %.0f of %.0f %s", static_cast<double>(kit),
-                                   static_cast<double>(bp.kit_qty), presentation_of(bp.kit_res).name);
-
-                // The CANDIDATES (BL-1797 (moon base siting); NATIONS.md § Off-world
-                // bases: "only fully prospected provinces are candidates"): one row per
-                // province this nation has fully prospected that no nation holds - the
-                // founding claims the whole of it - at its most habitable free tile.
-                // The same list the surface canvas draws (offworld_base_candidates).
-                std::vector<offworld_base_site> sites = offworld_base_candidates(w, me, body);
-                std::stable_sort(sites.begin(), sites.end(),
-                                 [](const offworld_base_site& a, const offworld_base_site& b) { return a.hab > b.hab; });
-                bool chosen_listed = false;
-                for (const offworld_base_site& s : sites)
-                    chosen_listed = chosen_listed || s.tile == f.found_tile;
-                if (!chosen_listed)
-                    f.found_tile = null_entity; // the ground was taken, or the list moved
-
-                // Confirm sits ABOVE the list: a long list (a moon of 148 prospected
-                // provinces) pushed it below the card's visible height.
-                if (f.found_tile != null_entity)
-                {
-                    const char* why = here < need ? "too few colonists landed here"
-                                    : !(kit >= bp.kit_qty) ? "too little base kit landed here"
-                                                           : nullptr;
-                    ImGui::BeginDisabled(why != nullptr);
-                    bool confirmed = false;
-                    if (ImGui::Button("Confirm found base"))
-                    {
-                        const entity_id tile = f.found_tile;
-                        queue(tile, space_verb::found_base, [](space_command&) {}); // subject = the TILE
-                        confirmed = true;
-                    }
-                    ImGui::EndDisabled();
-                    if (why != nullptr && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                        ImGui::SetTooltip("%s", why);
-                    publish("confirm_found", why == nullptr, why);
-                    if (why != nullptr)
-                        ImGui::TextDisabled("Refused: %s.", why);
-                    if (confirmed)
-                    {
-                        f.found_armed = false;
-                        f.found_tile  = null_entity;
-                    }
-                }
-
-                ImGui::TextDisabled("Prospected provinces to found on:");
-                ImGui::BeginChild("##fleet_found", ImVec2(list_width(), list_height(f.found_tile != null_entity ? 2 : 0)),
-                                  ImGuiChildFlags_Borders);
-                for (const offworld_base_site& s : sites)
-                {
-                    // The province names the row, then the site tile and what decides
-                    // the pick: its habitability and the goods the province holds (its
-                    // deposits are read: it is prospected).
-                    std::string goods;
-                    int n_goods = 0;
-                    if (const province* pr = w.provinces.find(s.province))
-                        for (std::size_t r = 0; r < resource_count; ++r)
-                        {
-                            bool any = false;
-                            for (const entity_id t : pr->tiles)
-                                if (const auto tit = w.tiles.find(t);
-                                    tit != w.tiles.end() && tit->second.resource_deposit[r] > 0.0f)
-                                {
-                                    any = true;
-                                    break;
-                                }
-                            if (!any)
-                                continue;
-                            if (n_goods < 3)
-                                goods += std::string(n_goods > 0 ? ", " : "") + presentation_of(static_cast<resource_type>(r)).name;
-                            ++n_goods;
-                        }
-                    if (n_goods > 3)
-                        goods += " +" + std::to_string(n_goods - 3);
-                    char label[200];
-                    std::snprintf(label, sizeof label, "%s (%d, %d)  habitability %.2f  %s",
-                                  province_display_name(w, s.province).c_str(), s.col, s.row,
-                                  static_cast<double>(s.hab), goods.empty() ? "no deposits" : goods.c_str());
-                    const bool chosen = s.tile == f.found_tile;
-                    ImGui::PushID(static_cast<int>(s.tile));
-                    if (ImGui::Selectable(label, chosen))
-                    {
-                        f.found_tile = chosen ? null_entity : s.tile; // the toggle: a chosen row un-picks
-                        if (!chosen)
-                            focus_on_tile(w, ui, s.tile); // frame the pick on the surface canvas
-                    }
-                    ImGui::PopID();
-                    space_fleet_ui_state::site_row r;
-                    r.name = label;
-                    last_centre(r.x, r.y);
-                    r.col = s.col;
-                    r.row = s.row;
-                    r.chosen = chosen;
-                    r.prospected = true; // a candidate is fully prospected (BL-1798)
-                    f.site_rows.push_back(r);
-                }
-                if (sites.empty())
-                    ImGui::TextDisabled("No fully prospected, unclaimed province here yet.");
-                ImGui::EndChild();
-            }
-        }
-    }
-
     if (f.move_armed)
     {
         // The subjects are held to their weakest budget.
@@ -918,15 +649,12 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
         for (const entity_id s : subjects)
             budget = std::min(budget, space_unit_dv_remaining(w.space_units.at(s)));
         ImGui::TextDisabled("Destination (" IO_DV " cost against the budget %.1f):", static_cast<double>(budget));
-        // Every node but its own (a surface is a Lander's only) that a route reaches,
+        // Every node but its own and the surfaces (no unit lands) that a route reaches,
         // cheapest burn first: the top of the list is what the budget reaches.
-        bool all_landers = true;
-        for (const entity_id s : subjects)
-            all_landers = all_landers && w.space_units.at(s).hull == space_hull::lander;
         std::vector<std::pair<orbital_node, orbital_path_result>> reach;
         for (const orbital_node n : orbital_nodes(w))
         {
-            if (n == u.node || (n.kind == orbital_node_kind::surface && !all_landers))
+            if (n == u.node || n.kind == orbital_node_kind::surface)
                 continue;
             orbital_path_result p = orbital_path(w, orbital_graph_params{}, u.node, n);
             if (p.ok)
@@ -1129,11 +857,8 @@ bool space_right_click_move(const world& w, ui_state& ui, orbital_node target, I
     const space_order_subjects os = space_order_subjects_of(w, ui, id);
     if (target == u->node)
         return refuse("Already there.");
-    bool all_landers = true;
-    for (const entity_id s : os.subjects)
-        all_landers = all_landers && w.space_units.at(s).hull == space_hull::lander;
-    if (target.kind == orbital_node_kind::surface && !all_landers)
-        return refuse("Only a Lander goes to a surface.");
+    if (target.kind == orbital_node_kind::surface)
+        return refuse("No space unit goes to a surface.");
     const orbital_path_result p = orbital_path(w, orbital_graph_params{}, u->node, target);
     if (!p.ok)
         return refuse("No route there.");
@@ -1175,16 +900,9 @@ bool space_right_click_move(const world& w, ui_state& ui, orbital_node target, I
     return true;
 }
 
-orbital_node space_right_click_body_node(const world& w, const ui_state& ui, entity_id body)
+orbital_node space_right_click_body_node(const world&, const ui_state&, entity_id body)
 {
-    bool all_landers = false;
-    if (find_unit(w, ui.selected_entity) != nullptr)
-    {
-        all_landers = true;
-        for (const entity_id s : space_order_subjects_of(w, ui, ui.selected_entity).subjects)
-            all_landers = all_landers && w.space_units.at(s).hull == space_hull::lander;
-    }
-    return {body, all_landers ? orbital_node_kind::surface : orbital_node_kind::low_orbit};
+    return {body, orbital_node_kind::low_orbit}; // no unit lands
 }
 
 void draw_space_right_click_refusal(ui_state& ui, ImVec2 mouse)
@@ -1240,8 +958,6 @@ bool draw_space_unit_selection(const world& w, ui_state& ui)
     f.ship_rows.clear();
     f.subjects = 0;
     f.preview_dv = f.preview_budget = -1.0f;
-    f.colonists_aboard = f.free_berths = f.colonists_here = f.colonists_need = -1;
-    f.kit_here = f.kit_need = -1.0f;
 
     const entity_id me      = viewing_nation(w);
     const bool      orders  = me != null_entity && u->owner == me && !ui.spectating;
@@ -1470,6 +1186,8 @@ void draw_space_hull_designs(const world& w, ui_state& ui)
     for (std::size_t hi = 0; hi < space_hull_count; ++hi)
     {
         const space_hull h = static_cast<space_hull>(hi);
+        if (space_hull_retired(h)) // BL-1924
+            continue;
         const space_design* live = me != null_entity ? space_unit_design_of(w, me, h) : nullptr;
         with_design += live != nullptr ? 1 : 0;
         const std::string title = space_design_title(w, me, static_cast<int>(hi));
@@ -1525,6 +1243,8 @@ void draw_space_hull_designs(const world& w, ui_state& ui)
     for (std::size_t hi = 0; hi < space_hull_count; ++hi)
     {
         const space_hull h = static_cast<space_hull>(hi);
+        if (space_hull_retired(h)) // BL-1924
+            continue;
         if (space_unit_design_of(w, me, h) == nullptr)
             continue;
         const space_design_label* l = space_design_label_of(w, me, h);

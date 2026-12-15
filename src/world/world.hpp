@@ -1328,10 +1328,6 @@ struct world
     /// the tile its body and owner. SERIALISED (world_save.hpp's BL-1601 block),
     /// hashed when non-empty.
     std::map<entity_id, offworld_base> offworld_bases;
-    /// BL-1601 — the colonists aboard each space unit carrying any (thousands of
-    /// heads), keyed by the unit's id. SERIALISED with the bases (live units only),
-    /// hashed when non-empty.
-    std::map<entity_id, int32_t> space_colonists;
     /// BL-1606 — the space firsts taken, keyed by `space_first_kind` (space_firsts.hpp;
     /// ERAS.md § Firsts): who took each and when. A first is never taken twice.
     /// SERIALISED (world_save.hpp's BL-1606 block), hashed when non-empty.

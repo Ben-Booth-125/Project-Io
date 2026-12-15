@@ -123,6 +123,18 @@ enum class space_hull : uint8_t
 };
 inline constexpr std::size_t space_hull_count = 5;
 
+/// BL-1924 (SPACE_FLEETS.md § Space convoys; NATIONS.md § Off-world bases): cargo and
+/// colonists cross between bodies aboard rockets, so the Hauler and the Lander are RETIRED
+/// hulls. The values stay, so an old stream reads; no nation may design or raise one
+/// (`rejected_retired`), no list of buildable hulls offers one, and an old stream's are
+/// dropped on load (`retire_carrier_hulls`, offworld_base.hpp).
+inline constexpr bool space_hull_retired(space_hull h)
+{
+    return h == space_hull::hauler || h == space_hull::lander;
+}
+/// The hulls a nation may design and raise.
+inline constexpr std::size_t space_hulls_buildable = space_hull_count - 2;
+
 /// The slot kinds. A design holds one item id per kind; a kind the hull lacks
 /// holds `k_no_space_item`. Append-only (saved).
 enum class space_unit_slot : uint8_t
@@ -309,6 +321,8 @@ enum class space_unit_result : uint8_t
     rejected_boost_short,       ///< The pad holds too little boost for the climb.
     // BL-1812 (refuel fleet message), appended:
     rejected_tank_full,         ///< Refuel: the tank is already full; nothing to draw, nothing written.
+    // BL-1924, appended:
+    rejected_retired,           ///< The hull is retired (`space_hull_retired`): never designed or raised.
 };
 
 /// What a raise, a move or a refuel did.
@@ -330,7 +344,7 @@ struct space_unit_op
     bool      withdrawing = false;
 };
 
-/// THE DESIGN VERB. Rejected whole: unknown nation, hull out of range, a design
+/// THE DESIGN VERB. Rejected whole: unknown nation, hull out of range or retired, a design
 /// the hull cannot hold (`evaluate_space_design(...).valid` false), or any key not held.
 space_unit_result set_space_unit_design(world& w, entity_id nation, space_hull h, const space_design& d);
 

@@ -146,7 +146,7 @@ struct fixture
     entity_id home_mkt = null_entity;
     entity_id home_cap[2] = {};
     entity_id moon_tile[GW * GH] = {};
-    entity_id passenger[2] = {}, carrier[2] = {};
+    entity_id home_centre[2] = {};
     entity_id base_tile[2] = {};
     uint32_t  base_prov[2] = {};
 };
@@ -190,46 +190,6 @@ void grant_far_space(world& w, entity_id nation)
     for (const io::es::effect& e : io::es::effects)
         if (e.kind == io::es::effect_kind::mechanic && e.node >= 0 && e.node < io::es::node_count)
             st.es_held.set(static_cast<std::size_t>(e.node));
-}
-
-space_design design_of(const char* bay)
-{
-    space_design d;
-    d.fill(k_no_space_item);
-    const auto& cat = space_item_catalogue();
-    const std::pair<space_unit_slot, const char*> items[] = {
-        {space_unit_slot::drive, "drive.chemical"}, {space_unit_slot::tanks, "tanks.extended"}, {space_unit_slot::bay, bay}};
-    for (const auto& [slot, id] : items)
-        for (std::size_t i = 0; i < cat.size(); ++i)
-            if (std::strcmp(cat[i].id, id) == 0)
-                d[static_cast<std::size_t>(slot)] = static_cast<uint8_t>(i);
-    return d;
-}
-
-entity_id stage_lander(world& w, entity_id owner, const char* bay, orbital_node node, space_unit_state state)
-{
-    const entity_id id = w.create_entity();
-    space_unit u;
-    u.id = id;
-    u.owner = owner;
-    u.hull = space_hull::lander;
-    u.design = design_of(bay);
-    u.state = state;
-    u.node = node;
-    u.dest = node;
-    u.hull_points = evaluate_space_design(u.hull, u.design).hull_points;
-    w.space_units.emplace(id, u);
-    return id;
-}
-
-space_command_outcome space_cmd(fixture& f, entity_id nation, space_verb v, entity_id subject, int32_t slot = 0)
-{
-    space_command c;
-    c.nation = nation;
-    c.verb = static_cast<uint8_t>(v);
-    c.subject = subject;
-    c.slot = slot;
-    return apply_space_command(f.w, make_reg(), c);
 }
 
 entity_id mt(const fixture& f, int x, int y) { return f.moon_tile[y * GW + x]; }
@@ -305,7 +265,7 @@ void build(fixture& f)
     {
         const entity_id n = i == 0 ? f.a : f.b;
         w.nations.at(n).capital_tile = f.home_cap[i];
-        const entity_id centre = w.create_entity();
+        const entity_id centre = f.home_centre[i] = w.create_entity();
         population_centre_component pc;
         pc.scale = 3;
         pc.population = 50;
@@ -332,42 +292,27 @@ void build(fixture& f)
     {
         const entity_id n = i == 0 ? f.a : f.b;
         grant_far_space(w, n);
-        f.passenger[i] = stage_lander(w, n, "bay.passenger", {f.home, orbital_node_kind::low_orbit}, space_unit_state::idle);
-        f.carrier[i] = stage_lander(w, n, "bay.cargo", {f.moon, orbital_node_kind::surface}, space_unit_state::landed);
-        space_unit& cu = w.space_units.at(f.carrier[i]);
-        cu.cargo = 20.0f;
-        space_haul h;
-        h.owner = n;
-        h.phase = space_haul_phase::held;
-        h.cargo_res = resource_type::machinery;
-        h.src_market = f.home_mkt;
-        h.target = cu.node;
-        h.home = cu.node;
-        w.space_hauls.emplace(f.carrier[i], h);
     }
 }
 
-/// Board 4, land the passenger Lander on the moon, map the moon whole.
+/// Four thousand leave the home centre; the moon mapped and prospected whole.
 void ready(fixture& f, int i)
 {
     const entity_id n = i == 0 ? f.a : f.b;
-    (void)space_cmd(f, n, space_verb::embark_colonists, f.passenger[i], 4);
-    space_unit& u = f.w.space_units.at(f.passenger[i]);
-    u.state = space_unit_state::landed;
-    u.node = u.dest = {f.moon, orbital_node_kind::surface};
+    f.w.population_centres.at(f.home_centre[i]).population -= 4;
     survey_map_regions(f.w, n, f.moon, 99);
     survey_prospect_provinces(f.w, n, f.moon, 1 << 20); // BL-1798: a base stands on a prospected province
 }
 
-/// Both bases founded: Alpha's at (4, 3), Beta's on the lowest-id free moon tile
+/// Both bases founded by the landing's own founding step (BL-1924): Alpha's at (4, 3), Beta's on the lowest-id free moon tile
 /// beside Alpha's ground whose province nobody holds. Returns whether both applied.
 bool found_both(fixture& f)
 {
     ready(f, 0);
     ready(f, 1);
     f.base_tile[0] = mt(f, 4, 3);
-    const auto oa = space_cmd(f, f.a, space_verb::found_base, f.base_tile[0]);
-    if (oa.result != space_command_result::applied)
+    const auto oa = found_offworld_base(f.w, make_reg(), f.a, f.base_tile[0], 4);
+    if (oa.result != offworld_base_result::ok)
         return false;
     f.base_prov[0] = f.w.provinces.province_of(f.base_tile[0]);
     std::vector<entity_id> moon_ids(f.moon_tile, f.moon_tile + GW * GH);
@@ -386,9 +331,9 @@ bool found_both(fixture& f)
     }
     if (f.base_tile[1] == null_entity)
         return false;
-    const auto ob = space_cmd(f, f.b, space_verb::found_base, f.base_tile[1]);
+    const auto ob = found_offworld_base(f.w, make_reg(), f.b, f.base_tile[1], 4);
     f.base_prov[1] = f.w.provinces.province_of(f.base_tile[1]);
-    return ob.result == space_command_result::applied;
+    return ob.result == offworld_base_result::ok;
 }
 
 entity_id add_unit(fixture& f, entity_id owner_nation, entity_id tile, int count)

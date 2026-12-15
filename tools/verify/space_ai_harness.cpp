@@ -54,12 +54,10 @@
 // airless moon, three nations holding every near and far key (choose_far_space_action):
 //   F1  DESIGN: the pick is pure; one live design per researched class, every slot
 //       the best item researched.
-//   F2  LANDERS: raise, embark, load the kit, move - each chosen when it scores.
-//   F3  BASE: a base founded on a prospected moon tile from two Landers; none raised
-//       past far_space_bases_max.
-//   F4  NEVER THE PLAYER, one verb a nation a quarter; a Hauler design makes the
-//       rival's inter-body trade a Hauler convoy (the trade seam's).
-//   F5  WALLS: no far key, no Rocketry, the reserve, no mapped body, the settle.
+//   F2  NO BASE STEP (BL-1924): a rival with money, pads and a mapped moon over sixteen
+//       quarters raises no carrier, founds no base and designs no retired hull.
+//   F4  NEVER THE PLAYER, one verb a nation a quarter.
+//   F5  WALLS: no far key, no Rocketry, the reserve, nothing wanted at peace, the settle.
 //   F6  WAR: Frigates raised to the war's count, a bombard order on the hostile's
 //       building, a fleet away from the war's node ordered to it whole.
 //   F7  BATTERY: a hostile Frigate in home orbit: one orbital defence battery built.
@@ -469,41 +467,31 @@ int units_of(const world& w, entity_id n, space_hull h)
     return c;
 }
 
-bool base_of(const world& w, entity_id n, entity_id body)
-{
-    return offworld_base_capital(w, n, body) != null_entity;
-}
-
 void rows_far_space(const recipe_registry& reg)
 {
     std::printf("\n-- BL-1608 the far-space pick --\n");
     const nation_ai_params& p = reg.nation_ai();
-    std::printf("dials: bases %d, colonists %d, warships %d per hostile (max %d), keep base home %d\n",
-                p.far_space_bases_max, p.far_space_colonists, p.far_space_warships_per_hostile,
+    std::printf("dials: bases %d, warships %d per hostile (max %d), keep base home %d\n",
+                p.far_space_bases_max, p.far_space_warships_per_hostile,
                 p.far_space_warships_max, p.far_space_keep_base_home);
 
-    // ---- F1..F4 the base programme, end to end ------------------------------------------
+    // ---- F1..F4 a rival at peace, sixteen quarters ------------------------------------------
     {
         far_fixture f;
         build_far(f);
         world& w = f.w;
         survey_map_regions(w, f.a, f.moon, 99); // Alpha's Survey satellite mapped the moon
-        const orbital_path_result path = orbital_path(w, orbital_graph_params{},
-                                                      orbital_node{f.home, orbital_node_kind::low_orbit},
-                                                      orbital_node{f.moon, orbital_node_kind::surface});
-        std::printf("    home low orbit -> moon surface: dv %.2f, %.1f days\n", path.dv, path.days);
 
         const unsigned long long h0 = w.state_hash(0);
         const far_space_pick pre = choose_far_space_action(w, reg, f.a, p);
-        check(pre.action == far_space_action::design && pre.hull == static_cast<uint8_t>(space_hull::hauler)
+        check(pre.action == far_space_action::design && pre.hull == static_cast<uint8_t>(space_hull::tug)
                   && w.state_hash(0) == h0,
-              "F1", "the pick is pure, and a keyed rival's first far-space pick designs its first hull (Hauler)");
+              "F1", "the pick is pure, and a keyed rival's first far-space pick designs its first hull still built (Tug)");
 
-        std::map<int, int> seen; // action -> first quarter
         std::vector<int> actions_a;
         bool player_row = false, one_verb = true, player_untouched = true;
-        int founded_q = -1;
-        for (int q = 0; q < 16 && founded_q < 0; ++q)
+        bool raised_any = false;
+        for (int q = 0; q < 16; ++q)
         {
             const std::size_t units0 = w.space_units.size();
             const std::vector<far_space_pick> picks = far_quarter(w, reg, k_campaign_settle_ticks + q);
@@ -515,18 +503,15 @@ void rows_far_space(const recipe_registry& reg)
                 if (k->action != far_space_action::none && k->block != far_space_block::none)
                     std::printf("    q%d Alpha action %d refused (result %d)\n", q, static_cast<int>(k->action),
                                 static_cast<int>(k->result));
-                if (k->action != far_space_action::none && seen.count(static_cast<int>(k->action)) == 0)
-                    seen[static_cast<int>(k->action)] = q;
             }
             int raised = 0;
             for (const far_space_pick& fp : picks)
-                if ((fp.action == far_space_action::raise_lander || fp.action == far_space_action::raise_warship)
+                if (fp.action == far_space_action::raise_warship
                     && fp.block == far_space_block::none)
                     ++raised;
             one_verb = one_verb && w.space_units.size() <= units0 + static_cast<std::size_t>(raised)
                     && picks.size() == 2;
-            if (base_of(w, f.a, f.moon))
-                founded_q = q;
+            raised_any = raised_any || !w.space_units.empty() || !w.space_raises.empty();
         }
         std::string trail;
         for (const int a : actions_a)
@@ -541,73 +526,22 @@ void rows_far_space(const recipe_registry& reg)
                 ++designs;
                 designs_valid = designs_valid && evaluate_space_design(static_cast<space_hull>(h), d).valid;
             }
-        check(designs == static_cast<int>(space_hull_count) && designs_valid, "F1",
+        check(designs == static_cast<int>(space_hulls_buildable) && designs_valid, "F1",
               fmt("one live design per researched class, each valid: %d designs", designs));
-        const space_design* hauler = space_unit_design_of(w, f.a, space_hull::hauler);
-        check(hauler != nullptr && (*hauler)[0] == item("drive.nuclear_thermal") && (*hauler)[1] == item("tanks.extended"),
+        const space_design* frigate = space_unit_design_of(w, f.a, space_hull::frigate);
+        check(frigate != nullptr && (*frigate)[0] == item("drive.nuclear_thermal") && (*frigate)[1] == item("tanks.extended"),
               "F1", "each slot takes the best researched item: nuclear-thermal drive, extended tanks");
-        check(seen.count(static_cast<int>(far_space_action::raise_lander)) && seen.count(static_cast<int>(far_space_action::embark))
-                  && seen.count(static_cast<int>(far_space_action::load_kit))
-                  && seen.count(static_cast<int>(far_space_action::lander_move)),
-              "F2", "the Lander steps each chosen when they score: raise, embark, load the kit, move");
-        const bool order_ok = seen.count(static_cast<int>(far_space_action::raise_lander))
-            && seen.count(static_cast<int>(far_space_action::embark))
-            && seen[static_cast<int>(far_space_action::raise_lander)] < seen[static_cast<int>(far_space_action::embark)];
-        check(order_ok, "F2", "a Lander is raised before colonists board it");
-        check(founded_q >= 0 && base_of(w, f.a, f.moon) && units_of(w, f.a, space_hull::lander) == 2, "F3",
-              fmt("Alpha founds a base on the moon (quarter %d), from two Landers: colonists and kit", founded_q));
-        bool prospected_site = false;
-        if (const entity_id t = offworld_base_capital(w, f.a, f.moon); t != null_entity)
-        {
-            const tile_component& tc = w.tiles.at(t);
-            prospected_site = survey_tile_prospected(w, f.a, f.moon, tc.grid_x, tc.grid_y);
-            std::printf("    base tile (%d, %d), iron %.1f\n", tc.grid_x, tc.grid_y,
-                        tc.resource_deposit[static_cast<std::size_t>(resource_type::iron_ore)]);
-        }
-        check(prospected_site, "F3", "the base stands on a tile Alpha has prospected");
-        player_untouched = units_of(w, f.player, space_hull::lander) == 0 && units_of(w, f.player, space_hull::hauler) == 0
-                        && w.space_unit_designs.count(f.player) == 0
+        check(!raised_any && w.offworld_bases.empty() && w.rocket_flights.empty()
+                  && space_unit_design_of(w, f.a, space_hull::hauler) == nullptr
+                  && space_unit_design_of(w, f.a, space_hull::lander) == nullptr, "F2",
+              "at peace it raises nothing, founds no base and designs neither retired hull (BL-1924)");
+        player_untouched = w.space_unit_designs.count(f.player) == 0
                         && std::fabs(w.nations.at(f.player).treasury - 2000000.0f) < 1.0f;
+        std::printf("    the player's treasury: %.1f\n", w.nations.at(f.player).treasury);
+        for (const auto& [id, u] : w.space_units)
+            player_untouched = player_untouched && u.owner != f.player;
         check(!player_row && player_untouched && one_verb, "F4",
               "the player's nation, keyed, padded and funded, has no row, no design, no unit; one verb a nation a quarter");
-        check(space_haul_eligible(w, f.a, f.a), "F4b",
-              "convoys: with its Hauler design live, Alpha's inter-body trade ships by Hauler (the trade seam's)");
-
-        // After the base: the programme is closed (bases_max 1) - no more Landers raised.
-        const int landers = units_of(w, f.a, space_hull::lander);
-        for (int q = 0; q < 4; ++q)
-            (void)far_quarter(w, reg, k_campaign_settle_ticks + 40 + q);
-        check(units_of(w, f.a, space_hull::lander) == landers, "F3b",
-              "at far_space_bases_max the rival raises no further Lander");
-    }
-
-    // ---- F3a the laden Lander: a moon a laden Lander cannot reach ----------------------
-    {
-        far_fixture f;
-        build_far(f, /*moon_mass=*/1.0f); // an Earth-mass moon: the kit cuts the reach short
-        world& w = f.w;
-        survey_map_regions(w, f.a, f.moon, 99);
-        std::vector<int> trail;
-        far_space_block last = far_space_block::none;
-        for (int q = 0; q < 16; ++q)
-        {
-            const std::vector<far_space_pick> picks = far_quarter(w, reg, k_campaign_settle_ticks + q);
-            if (const far_space_pick* k = far_for(picks, f.a))
-            {
-                trail.push_back(static_cast<int>(k->action));
-                last = k->block;
-            }
-        }
-        std::string t;
-        for (const int x : trail)
-            t += std::to_string(x) + " ";
-        int cargo_landers = 0;
-        for (const auto& [uid, u] : w.space_units)
-            if (u.owner == f.a && u.hull == space_hull::lander && evaluate_space_design(u.hull, u.design).cargo > 0.0f)
-                ++cargo_landers;
-        std::printf("    heavy moon: Alpha's actions %s; last block %d\n", t.c_str(), static_cast<int>(last));
-        check(cargo_landers == 0 && w.space_hauls.empty() && last == far_space_block::no_dv && !base_of(w, f.a, f.moon),
-              "F3a", "a kit no Lander could fly there laden is never bought, nor a cargo Lander raised: no_dv");
     }
 
     // ---- F5 walls ------------------------------------------------------------------------
@@ -630,26 +564,29 @@ void rows_far_space(const recipe_registry& reg)
         for (int q = 0; q < 5; ++q) // the five designs: free
             (void)far_quarter(rs.w, reg, k_campaign_settle_ticks + q);
         rs.w.nations.at(rs.a).treasury = 100.0f;
+        declare_hostile(rs.w, rs.b, rs.a); // a war is the reason to raise one
         const std::string before = to_bytes(rs.w);
         std::vector<far_space_pick> picks;
         rs.w.current_econ_tick = k_campaign_settle_ticks + 5;
         run_nation_far_space_ai(rs.w, reg, &picks);
         const far_space_pick* k = far_for(picks, rs.a);
         check(k != nullptr && k->action == far_space_action::none && k->block == far_space_block::reserve
-                  && units_of(rs.w, rs.a, space_hull::lander) == 0,
-              "F5", fmt("a raise the reserve forbids is refused cleanly (block %d), no Lander",
+                  && std::none_of(rs.w.space_raises.begin(), rs.w.space_raises.end(),
+                                  [&](const auto& o) { return o.second.unit.owner == rs.a; })
+                  && units_of(rs.w, rs.a, space_hull::frigate) == 0,
+              "F5", fmt("a raise the reserve forbids is refused cleanly (block %d), no Frigate",
                         k ? static_cast<int>(k->block) : -1));
 
         far_fixture nt;
-        build_far(nt); // nothing mapped: no target
+        build_far(nt); // at peace, its designs made
         for (int q = 0; q < 5; ++q)
             (void)far_quarter(nt.w, reg, k_campaign_settle_ticks + q);
         const unsigned long long h = nt.w.state_hash(0);
         std::vector<far_space_pick> picks2;
         run_nation_far_space_ai(nt.w, reg, &picks2);
         const far_space_pick* k2 = far_for(picks2, nt.a);
-        check(k2 != nullptr && k2->block == far_space_block::no_target && nt.w.state_hash(0) == h, "F5",
-              "with no mapped body a Lander has no target: no_target, and the world hashes as before");
+        check(k2 != nullptr && k2->action == far_space_action::none && k2->block == far_space_block::nothing_wanted && nt.w.state_hash(0) == h, "F5",
+              "at peace nothing is wanted, and the world hashes as before");
 
         far_fixture st;
         build_far(st);

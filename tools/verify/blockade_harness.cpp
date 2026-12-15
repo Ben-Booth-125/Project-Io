@@ -4,7 +4,8 @@
 // docs/military/SPACE_FLEETS.md § Blockade, § Bombardment and fire at orbit. The
 // space_convoy_harness fixture: a star, a home planet, its moon, a far planet; one
 // market each; nation A holding the home and moon ground (tile_to_nation), with a
-// staffed Launchpad on each, a Hauler design and every space key; nation B, every
+// staffed Launchpad on each, a Tug design, a STAGED Hauler design (BL-1924 retired the
+// hull; the Hauler trade's own rows still need one) and every space key; nation B, every
 // space key, with warships STAGED where a row needs them. Rows:
 //
 //   B1  BLOCKADE: a B missile frigate in home low orbit, B hostile to A, A unarmed
@@ -214,6 +215,10 @@ space_design hauler_d()
 {
     return design_of({{sk::drive, "drive.nuclear_thermal"}, {sk::tanks, "tanks.extended"}, {sk::bay, "bay.cargo"}});
 }
+space_design tug_d()
+{
+    return design_of({{sk::drive, "drive.nuclear_thermal"}, {sk::tanks, "tanks.extended"}, {sk::debris_arm, "arm.capture"}});
+}
 space_design kinetic_d()
 {
     return design_of({{sk::drive, "drive.nuclear_thermal"}, {sk::tanks, "tanks.extended"},
@@ -288,7 +293,9 @@ void build(fixture& f)
     f.moon_pad = add_building(w, f.a, f.moon_tile, building_type::launchpad);
     w.buildings.at(f.home_pad).boost = 100000.0f; // BL-1637: banked, so a launch check is not also a boost check
     w.buildings.at(f.moon_pad).boost = 100000.0f;
-    set_space_unit_design(w, f.a, space_hull::hauler, hauler_d());
+    set_space_unit_design(w, f.a, space_hull::tug, tug_d());
+    // BL-1924: the Hauler is retired, so its design is staged, not set.
+    w.space_unit_designs[f.a][static_cast<uint8_t>(space_hull::hauler)] = hauler_d();
     f.home_low  = {f.home, orbital_node_kind::low_orbit};
     f.home_high = {f.home, orbital_node_kind::high_orbit};
     f.moon_low  = {f.moon, orbital_node_kind::low_orbit};
@@ -373,9 +380,24 @@ int main()
     build(f);
     world& w = f.w;
 
-    // A's hand Hauler, raised and loaded before any hostility.
-    const space_unit_op raised = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
+    // A's hand Hauler, staged (BL-1924: the hull is retired) and loaded before any hostility.
+    const space_unit_op raised = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home);
     const entity_id hand = raised.unit;
+    {
+        space_unit& u = w.space_units.at(hand);
+        const space_design_stats hs = evaluate_space_design(space_hull::hauler, hauler_d());
+        u.hull        = space_hull::hauler;
+        u.design      = hauler_d();
+        u.propellant  = hs.tank;
+        u.hull_points = hs.hull_points;
+    }
+    // And an idle one for the trade: no nation raises a Hauler for it any more.
+    const entity_id idle = w.create_entity();
+    {
+        space_unit u = w.space_units.at(hand);
+        u.id = idle;
+        w.space_units.emplace(idle, u);
+    }
     const space_unit_op loaded = load_space_cargo(w, p, f.a, hand, ORE, 5.0f);
     w.space_units.at(hand).propellant *= 0.5f; // a half tank, so a refuel would buy
     const bool trade_open = quote_space_haul(w, p, f.a, f.home_mkt, f.moon_mkt).viable;
@@ -391,7 +413,7 @@ int main()
                   && space_market_blockaded(w, f.home_mkt) && !space_market_blockaded(w, f.moon_mkt),
               "B1a", "home is blockaded for A (not B, not the moon); the home market is, the moon's is not");
         const snap s0 = take(f);
-        const space_unit_op r1 = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
+        const space_unit_op r1 = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home);
         const space_unit_op r2 = load_space_cargo(w, p, f.a, hand, ORE, 1.0f);
         const space_unit_op r3 = unload_space_cargo(w, p, f.a, hand);
         const space_unit_op r4 = refuel_space_unit(w, p, reg.stations(), f.a, hand);
@@ -434,6 +456,16 @@ int main()
         const orbital_node mid = path.nodes[path.nodes.size() / 2];
         const entity_id raider = stage_frigate(x, g.b, mid, kinetic_d());
         const entity_id escort = stage_frigate(x, g.a, mid, kinetic_d());
+        // BL-1924: no nation raises a Hauler, so the trade's hull is staged at its source.
+        const entity_id carrier = stage_frigate(x, g.a, g.home_low, kinetic_d());
+        {
+            space_unit& u = x.space_units.at(carrier);
+            const space_design_stats hs = evaluate_space_design(space_hull::hauler, hauler_d());
+            u.hull        = space_hull::hauler;
+            u.design      = hauler_d();
+            u.propellant  = hs.tank;
+            u.hull_points = hs.hull_points;
+        }
         const float sent = ship(g, reg, 10.0f);
         stage_war(x, g.b, g.a);
         declare_hostile(x, g.b, g.a);
@@ -574,7 +606,7 @@ int main()
         const int cond = w.buildings.at(plant).condition_permille;
         const float hp = w.space_units.at(m2).hull_points;
         const space_strike_day_report r = day(w, reg);
-        const space_unit_op raise = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
+        const space_unit_op raise = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home);
         const space_unit_op load = load_space_cargo(w, p, f.a, hand, ORE, 1.0f);
         check(o2 == space_unit_result::ok && blockaded && sr == stance_result::applied && lifted && r.orders_dropped == 1
                   && r.strikes == 0 && r.battery_shots == 0 && w.space_bombard_orders.empty()

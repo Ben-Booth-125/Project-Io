@@ -2791,16 +2791,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
             if (world_stream_has_offworld_loss_carry(version))
                 w_i32(out, b.loss_carry_milli); // BL-1642 (v95)
         }
-        uint32_t live = 0;
-        for (const auto& [uid, n] : w.space_colonists)
-            live += w.space_units.count(uid) != 0 ? 1u : 0u;
-        w_u32(out, live);
-        for (const auto& [uid, n] : w.space_colonists) // ascending; a lost unit's are gone
-            if (w.space_units.count(uid) != 0)
-            {
-                w_id(out, uid);
-                w_i32(out, n);
-            }
+        w_u32(out, 0); // BL-1924: the colonists aboard units, a retired store; the count stays in the shape
     }
     // ===== END BL-1601 =====
     // ===== BEGIN BL-1606 (v91): THE SPACE FIRSTS TAKEN, the last section =====
@@ -3824,10 +3815,7 @@ std::size_t world_save_offworld_base_section_bytes(const world& w, uint32_t vers
 {
     // BL-1642: from v95 a base record carries its loss carry (16 bytes); before, 12.
     const std::size_t rec = world_stream_has_offworld_loss_carry(version) ? 16 : 12;
-    std::size_t n = 8 + rec * w.offworld_bases.size();
-    for (const auto& [uid, c] : w.space_colonists)
-        n += w.space_units.count(uid) != 0 ? 8 : 0;
-    return n;
+    return 8 + rec * w.offworld_bases.size();
 }
 
 std::size_t world_save_offworld_base_section_bytes(const world& w)
@@ -7786,7 +7774,9 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // ===== END BL-1599 =====
     // ===== BEGIN BL-1601 (v90): off-world bases and colonists. Untrusted, refused
     // whole on any breach of world_save.hpp's v90 paragraph. A v89 (and older)
-    // stream ends before it: no base, nobody aboard. =====
+    // stream ends before it: no base, nobody aboard. BL-1924: the colonists aboard are kept
+    // aside and put home at the end (`retire_carrier_hulls`); from v121 nobody is aboard. =====
+    std::map<entity_id, int32_t> legacy_colonists;
     if (world_stream_has_offworld_bases(version))
     {
         uint32_t count = 0;
@@ -7817,7 +7807,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 return false;
             s.offworld_bases.emplace_hint(s.offworld_bases.end(), cid, b);
         }
-        if (!r_u32(in, count) || count > s.space_units.size())
+        if (!r_u32(in, count) || count > s.space_units.size() || (world_stream_has_rockets(version) && count != 0))
             return false;
         prev = null_entity;
         for (uint32_t k = 0; k < count; ++k)
@@ -7831,7 +7821,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             if (uit == s.space_units.end() || uit->second.hull != space_hull::lander
                 || n > evaluate_space_design(uit->second.hull, uit->second.design).passengers)
                 return false;
-            s.space_colonists.emplace_hint(s.space_colonists.end(), uid, n);
+            legacy_colonists.emplace_hint(legacy_colonists.end(), uid, n);
         }
     }
     // ===== END BL-1601 =====
@@ -8758,6 +8748,11 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // so save -> load -> save of the fixed world is byte-stable.
     if (version <= k_world_save_version_pre_tile)
         (void)resolve_shared_tiles(s, mil); // BL-1455: never onto a class wall
+
+    // BL-1924: the Hauler and Lander hulls are retired. An older stream's colonists go home,
+    // its carriers' crews rejoin the pool, and their designs, units and raise orders drop.
+    if (!world_stream_has_rockets(version))
+        retire_carrier_hulls(s, legacy_colonists);
 
     // BL-1422: a stream before v74 predates the kit goods - its markets hold them at base
     // price 0 (unbuyable). Priced from the authored table, as generation prices them.

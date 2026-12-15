@@ -109,7 +109,7 @@ stat_bands air_design_stat_bands(const air_combat_stats& shown, const air_combat
 
 /// BL-1794 (SELECTION.md § The space-unit element): a space fleet's bands - Condition
 /// (hull, delta-v budget, propellant), Combat (firepower, armour) where any ship is
-/// armed, Hold (cargo, colonists) where any ship carries one - each cell the fleet's
+/// armed, Hold (cargo) where any ship carries one - each cell the fleet's
 /// mean with its range beneath. Shown for every owner, as the hover card is.
 stat_bands space_fleet_stat_bands(const world& w, const std::vector<entity_id>& fleet);
 
