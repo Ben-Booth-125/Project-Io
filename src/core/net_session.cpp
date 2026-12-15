@@ -258,6 +258,7 @@ void put_press_record(writer& w, const net_press& p)
             w.u8(c.target_kind);
             w.u8(c.clear ? 1 : 0);
             w.u32(c.from_body);
+            w.f32(c.amount);   // BL-1920: a standing rocket order's units a month
             break;
         }
     }
@@ -350,6 +351,7 @@ bool get_press_record(reader& r, net_press& out)
             c.target_kind = r.u8();
             const std::uint8_t clear = r.u8();
             c.from_body   = r.u32();
+            c.amount      = r.f32();
             if (!r.ok || clear > 1)
                 return false;
             c.clear  = clear == 1;
