@@ -1065,6 +1065,8 @@ space_raise_reading read_space_raise(const world& w, const recipe_registry& reg,
                       static_cast<double>(r.banked), static_cast<double>(r.boost));
         r.reason = buf;
     }
+    else if (pad != null_entity && !rocket_pad_has_rocket(w, pad)) // BL-1922
+        r.reason = "The pad holds no whole rocket; it buys them off its market as a Rocket Works makes them.";
     else if (!(nc.treasury >= credits))
         r.reason = "The treasury cannot pay " + fmt::credits(credits) + ".";
     else if (nc.astronauts < st.crew)

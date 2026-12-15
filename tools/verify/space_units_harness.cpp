@@ -174,6 +174,7 @@ entity_id add_pad(world& w, entity_id nation, entity_id tile, float staffed)
     b.workforce_assigned = staffed;
     b.ticks_remaining = 0;
     b.boost = 100000.0f; // BL-1637: banked, so a raise check is not also a boost check
+    b.rockets = 1000.0f; // BL-1922: rockets to spare, so this is not also a rocket check
     w.buildings.emplace(bid, b);
     w.nations.at(nation).state_assets.push_back(bid);
     return bid;

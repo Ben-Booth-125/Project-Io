@@ -3460,7 +3460,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         for (const entity_id b : nc.state_assets)
             if (auto bit = m_world.buildings.find(b);
                 bit != m_world.buildings.end() && bit->second.type == building_type::launchpad)
-                bit->second.boost = space_asset_params{}.boost_cap;
+            {
+                bit->second.boost   = space_asset_params{}.boost_cap;
+                bit->second.rockets = m_registry.rockets().pad_storage; // BL-1922: a launch uses one up
+            }
         bool shelf = false;
         if (const auto mit = m_world.markets.find(space_home_market(m_world, nation)); mit != m_world.markets.end())
         {
@@ -10170,7 +10173,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 if (auto bit = m_world.buildings.find(b);
                     bit != m_world.buildings.end() && bit->second.type == building_type::launchpad)
                 {
-                    bit->second.boost = sp.boost_cap;
+                    bit->second.boost   = sp.boost_cap;
+                    bit->second.rockets = m_registry.rockets().pad_storage; // BL-1922
                     ++pads;
                 }
             return pads;
@@ -10347,7 +10351,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             if (auto bit = m_world.buildings.find(b);
                 bit != m_world.buildings.end() && bit->second.type == building_type::launchpad)
             {
-                bit->second.boost = space_asset_params{}.boost_cap;
+                bit->second.boost   = space_asset_params{}.boost_cap;
+                bit->second.rockets = m_registry.rockets().pad_storage; // BL-1922
                 ++pads;
             }
         return pads;

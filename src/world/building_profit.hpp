@@ -44,9 +44,14 @@ struct building_profit
     std::array<float, resource_count> upkeep_qty{};
     std::array<float, resource_count> upkeep_val{};
     float upkeep_cost = 0.0f; ///< The sum of `upkeep_val`.
+    /// BL-1922 (TRADE.md § The rocket is a good): what its nation pays a Rocket Works that
+    /// ran at a loss while a pad of the nation had room for rockets - the loss, so `net()`
+    /// comes to nothing and no more. Realised: the month's booked payment. Forecast:
+    /// `rocket_works_topup` on the forecast. 0 on every other building.
+    float topup = 0.0f;
 
     /// Estimated net per-tick contribution: revenue less every outflow.
-    float net() const { return revenue - input_cost - maintenance - upkeep_cost - wages - haul; }
+    float net() const { return revenue - input_cost - maintenance - upkeep_cost - wages - haul + topup; }
 };
 
 /// Charge @p out the month's maintenance goods of a @p type building on @p tile: the basket
@@ -81,6 +86,13 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
 /// would change what the AI does, and so the world.
 building_profit estimate_building_reading(const world& w, const recipe_registry& reg,
                                           const economy_report& report, entity_id building_id);
+
+/// BL-1922 (TRADE.md § The rocket is a good): BOOK THE MONTH'S TOP-UPS. Every Rocket Works,
+/// ascending id, is read as its card reads it (`estimate_building_reading`, its maintenance
+/// goods included); what `rocket_works_topup` answers goes into `report.rocket_topups` and
+/// its nation's `budgets` row. Called once a tick at the head of the nation step, after the
+/// clear and the budget. A nation and its works share one treasury, so no credit moves.
+void book_rocket_topups(const world& w, const recipe_registry& reg, economy_report& report);
 
 /// Expected per-tick unit economics of a building that does NOT yet exist, on `tile_id`
 /// (BL-162). Pure read of `world` + `registry` — no economy_report, no RNG, no caches.

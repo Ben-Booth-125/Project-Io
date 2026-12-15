@@ -1,11 +1,13 @@
 #pragma once
 
+#include "components.hpp" // resource_type, building_component (BL-1922)
 #include "entity.hpp"
 #include "orbital_node.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 struct world;
 
@@ -284,6 +286,39 @@ struct space_asset_params
     float reservation_mult = 0.0f;
 };
 
+/// BL-1922 (SPACE_ASSETS.md § Boost, "A pad makes boost by a production method"): ONE WAY
+/// A PAD MAKES BOOST - the goods a unit of boost takes, the most it banks a day, and the
+/// technology that opens it. Data: a method is a row of `k_later_boost_methods`
+/// (space_assets.cpp), never a branch.
+struct boost_good
+{
+    resource_type resource = resource_type::propellant;
+    float         qty      = 0.0f; ///< Units per unit of boost.
+};
+struct boost_method
+{
+    std::string_view          name;
+    std::string_view          mechanic; ///< The key its nation must hold; empty = none beyond Rocketry.
+    std::array<boost_good, 2> goods{};
+    float                     per_day = 0.0f; ///< Boost a staffed pad banks a day at a full draw.
+};
+inline constexpr uint8_t k_boost_method_count = 4;
+
+/// Method @p index. Method 0 is the dials' own (`boost_components_share`, `boost_per_day`),
+/// so it is always there; an index past the table reads as method 0. Pure.
+boost_method boost_method_at(const space_asset_params& p, uint8_t index);
+
+/// May @p nation's pads run method @p index: in the table, and its technology held.
+bool boost_method_open(const world& w, entity_id nation, uint8_t index);
+
+/// The method pad @p b of @p nation's runs: its setting, or method 0 where that is not open
+/// to the nation that holds the pad now (a pad taken from a nation that knew more).
+uint8_t pad_boost_method(const world& w, entity_id nation, const building_component& b);
+
+/// THE SETTING. Put @p nation's Launchpad @p pad on method @p index. False, nothing written,
+/// when the pad is not the nation's or the method is not open to it.
+bool set_pad_boost_method(world& w, entity_id nation, entity_id pad, uint8_t index);
+
 /// BL-1581: may @p cls occupy node kind @p k of a body, given whether that body
 /// is the owner's home? The class/node legality table (see the file comment).
 bool space_launch_legal_node(space_asset_class cls, orbital_node_kind k, bool home_body);
@@ -338,6 +373,8 @@ enum class space_launch_result : uint8_t
     rejected_blockaded,            ///< The home body is blockaded (space_bombard.hpp): no launch reaches orbit.
     // ---- BL-1637, appended ----
     rejected_boost,                ///< The launch pad holds too little boost for the path.
+    // ---- BL-1922, appended ----
+    rejected_no_rocket,            ///< The launch pad holds no whole rocket (TRADE.md § The rocket is a good).
 };
 
 struct space_launch_quote
@@ -351,6 +388,7 @@ struct space_launch_quote
     entity_id           market = null_entity; ///< A satellite move's shelf.
     float               boost  = 0.0f;  ///< BL-1637: the boost the launch spends.
     float               boost_held = 0.0f; ///< BL-1637: the boost the pad holds now.
+    bool                rocket_ready = false; ///< BL-1922: the pad holds a whole rocket, which the launch uses up.
     entity_id           pad    = null_entity; ///< BL-1637: the pad the boost comes off.
     double              dv     = 0.0;   ///< The path's thrust cost.
     double              days   = 0.0;   ///< The path's days.
@@ -394,7 +432,7 @@ inline constexpr float k_pad_boost_max = 1.0e7f;
 /// `launch_space_asset` would return. @p role is a satellite's role (required,
 /// not `none`) and `none` for every other class. Reads only. Checked in this
 /// order, so each refusal is reachable alone: invalid, nation, body, legality,
-/// technology, launchpad, slot, route, boost, treasury.
+/// technology, launchpad, slot, route, boost, rocket, treasury.
 ///
 /// BL-1807 (pad selector; ledgers/space.md, the Launch view): @p from_body is the
 /// body whose pad the launch rises from - its pad's boost is spent, the path and the
@@ -409,8 +447,8 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
                                       space_satellite_role role = space_satellite_role::none,
                                       entity_id from_body = null_entity);
 
-/// THE VERB. Launch @p cls to @p node for @p nation: the boost leaves the home
-/// pad, the whole cost leaves the treasury. Rejected WHOLE — the world is not
+/// THE VERB. Launch @p cls to @p node for @p nation: the boost and one whole rocket
+/// leave the pad, the whole cost leaves the treasury. Rejected WHOLE — the world is not
 /// touched, not even the entity allocator — when the quote is not `launched`.
 ///
 /// THE TICK CONTRACT. The launch tick is `w.current_econ_tick`, read from the

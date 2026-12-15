@@ -259,6 +259,12 @@ space_unit_op raise_at(world& w, const space_unit_params& p, entity_id nation, s
         op.result = space_unit_result::rejected_boost_short;
         return op;
     }
+    // BL-1922 (TRADE.md § The rocket is a good): a raise at a pad uses one whole rocket up.
+    if (pad != null_entity && !rocket_pad_has_rocket(w, pad))
+    {
+        op.result = space_unit_result::rejected_no_rocket;
+        return op;
+    }
     nation_component& nc = w.nations.at(nation);
     if (!(nc.treasury >= q.credits))
     {
@@ -275,6 +281,8 @@ space_unit_op raise_at(world& w, const space_unit_params& p, entity_id nation, s
     take_lot(w, nation, market, lot, q.credits);
     if (climb_boost > 0.0f)
         space_spend_boost(w, pad, climb_boost); // checked above
+    if (pad != null_entity)
+        rocket_pad_take(w, pad); // checked above; it does not come back
     nc.astronauts -= st.crew;
     space_unit u;
     u.id          = w.create_entity();

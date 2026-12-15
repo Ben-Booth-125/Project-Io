@@ -103,12 +103,23 @@ classify_resources(const world& w, const recipe_registry& reg)
     // from the same registry dial derive_space_programme_claims gates on.
     {
         const space_programme_params& sp = reg.space_programme();
-        // BL-1637: or the staffed pads' intake, which posts both goods.
-        const bool standing = std::isfinite(reg.space_assets().boost_per_day) && reg.space_assets().boost_per_day > 0.0f;
-        if (standing || (std::isfinite(sp.components_lump) && sp.components_lump > 0.0f))
+        if (std::isfinite(sp.components_lump) && sp.components_lump > 0.0f)
             c[static_cast<std::size_t>(resource_type::spacecraft_components)].sink_state = true;
-        if (standing || (std::isfinite(sp.propellant_lump) && sp.propellant_lump > 0.0f))
+        if (std::isfinite(sp.propellant_lump) && sp.propellant_lump > 0.0f)
             c[static_cast<std::size_t>(resource_type::propellant)].sink_state = true;
+        // BL-1637, BL-1922: or the staffed pads' intake - every good any boost method takes
+        // at a rate over zero, and the rockets a pad stores.
+        for (uint8_t m = 0; m < k_boost_method_count; ++m)
+        {
+            if (!(boost_method_at(reg.space_assets(), m).per_day > 0.0f))
+                continue;
+            const std::array<float, resource_count> basket = pad_intake_basket(reg.space_assets(), m);
+            for (std::size_t r = 0; r < resource_count; ++r)
+                if (basket[r] > 0.0f)
+                    c[r].sink_state = true;
+        }
+        if (reg.rockets().pad_storage > 0.0f)
+            c[static_cast<std::size_t>(resource_type::rockets)].sink_state = true;
     }
 
     // BL-643: the Infrastructure channel — any non-zero authored rate makes

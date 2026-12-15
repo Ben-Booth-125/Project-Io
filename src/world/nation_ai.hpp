@@ -635,6 +635,7 @@ enum class far_space_block : uint8_t
     refused,         ///< The verb refused what the pick chose.
     nothing_wanted,  ///< Nothing far-space is wanted now.
     boost_short,     ///< BL-1637: the pad holds too little boost for the climb.
+    no_rocket,       ///< BL-1922: the pad holds no whole rocket for the raise.
 };
 
 /// What the far-space pick did for one nation. Reported, never stored.

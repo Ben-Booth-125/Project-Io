@@ -10,6 +10,7 @@
 
 struct world;
 class recipe_registry;
+struct recipe;
 
 // ---------------------------------------------------------------------------
 // Rockets: trade between bodies (BL-1920) - docs/economy/TRADE.md § Trade between
@@ -124,6 +125,21 @@ inline bool rocket_pad_fields_set(const building_component& b)
 {
     return b.rockets != 0.0f || b.one_way_arrivals || b.boost_method != 0;
 }
+
+/// BL-1922: the rockets @p b still has room for; 0 when it is not a running pad.
+float rocket_pad_room(const building_component& b, const rocket_params& p);
+
+/// BL-1922: do @p nation's pads bid for rockets now - it holds Rocketry, the research age is
+/// open, and a running pad of its has room?
+bool nation_pads_want_rockets(const world& w, entity_id nation, const rocket_params& p);
+
+/// BL-1922 - THE TOP-UP (TRADE.md § The rocket is a good): what @p nation pays a building
+/// running @p rc whose month comes to @p net, so that it breaks even. 0 unless @p rc makes
+/// rockets, it ran this month (@p ran), it lost, and a pad of its nation still has room.
+/// Never above the loss. PURE, and the ONE definition: the realised reading, every forecast,
+/// the workforce solver and the nation's books all ask it.
+float rocket_works_topup(const world& w, const rocket_params& p, entity_id nation, const recipe* rc,
+                         float net, bool ran);
 
 /// Does @p pad hold a whole rocket?
 bool rocket_pad_has_rocket(const world& w, entity_id pad);

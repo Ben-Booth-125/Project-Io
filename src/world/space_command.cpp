@@ -251,8 +251,14 @@ space_command_outcome execute(world& w, const recipe_registry& reg, const space_
                                                     : space_command_result::rejected_refused;
             return o;
         }
-        case space_verb::set_boost_method: // BL-1922 wires the methods
-        case space_verb::launch_lander:    // BL-1924 wires the mission
+        case space_verb::set_boost_method: // BL-1922 (SPACE_ASSETS.md § Boost)
+        {
+            space_command_outcome o;
+            o.result = set_pad_boost_method(w, c.nation, c.subject, static_cast<uint8_t>(c.target))
+                           ? space_command_result::applied : space_command_result::rejected_refused;
+            return o;
+        }
+        case space_verb::launch_lander: // BL-1924 wires the mission
         {
             space_command_outcome o;
             o.result = space_command_result::rejected_refused;
@@ -446,7 +452,11 @@ space_command_result validate_space_command(const world& w, const space_command&
             if (v == space_verb::set_pad_arrivals)
                 ok = c.target <= 1;
             else if (v == space_verb::set_boost_method)
-                ok = c.target <= k_boost_method_max;
+            {
+                ok = c.target < k_boost_method_count; // the table, before the narrowing cast
+                if (ok && !boost_method_open(w, c.nation, static_cast<uint8_t>(c.target)))
+                    return space_command_result::rejected_refused; // its technology is not held
+            }
             else if (v == space_verb::launch_lander)
                 ok = c.target != 0 && w.tiles.count(static_cast<entity_id>(c.target)) != 0;
             else

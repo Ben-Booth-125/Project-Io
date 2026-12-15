@@ -147,6 +147,7 @@ const char* launch_refusal(space_launch_result r)
         case space_launch_result::rejected_shelf:                 return "The home market's shelf cannot fill the propellant.";
         case space_launch_result::rejected_blockaded:             return "Your home body is blockaded: no launch reaches orbit.";
         case space_launch_result::rejected_boost:                 return "Your launchpad has not banked enough boost for this launch yet; it banks some each day.";
+        case space_launch_result::rejected_no_rocket:             return "Your launchpad holds no whole rocket; it buys them off its market as a Rocket Works makes them.";
     }
     return "Refused.";
 }
@@ -252,6 +253,7 @@ struct pad_boost
     float     held    = 0.0f;
     float     cap     = 0.0f;
     float     per_day = 0.0f;
+    const char* goods = ""; ///< BL-1922: what its boost method buys.
 };
 
 /// BL-1807: the boost of @p nation's working pad on @p body (no pad: `pad` null).
@@ -261,7 +263,15 @@ pad_boost pad_boost_on(const world& w, const space_asset_params& sp, entity_id n
     b.pad     = space_launch_pad_of(w, nation, body);
     b.held    = b.pad != null_entity ? space_pad_boost(w, b.pad) : 0.0f;
     b.cap     = std::isfinite(sp.boost_cap) ? std::max(0.0f, sp.boost_cap) : 0.0f;
-    b.per_day = std::isfinite(sp.boost_per_day) ? std::max(0.0f, sp.boost_per_day) : 0.0f;
+    uint8_t method = 0; // BL-1922: the pad's own boost method
+    if (const auto it = w.buildings.find(b.pad); it != w.buildings.end())
+        method = pad_boost_method(w, nation, it->second);
+    const boost_method made = boost_method_at(sp, method);
+    b.per_day = made.per_day;
+    b.goods   = "propellant";
+    for (const boost_good& g : made.goods)
+        if (g.resource == resource_type::spacecraft_components && g.qty > 0.0f)
+            b.goods = "spacecraft components and propellant";
     return b;
 }
 
@@ -340,9 +350,9 @@ void draw_boost_header(const pad_boost& b)
     ImGui::Text("Boost %.0f / %.0f  (+%.1f a day)", static_cast<double>(b.held), static_cast<double>(b.cap),
                 static_cast<double>(b.per_day));
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Your Launchpad banks boost each day - spacecraft components and propellant\n"
+        ImGui::SetTooltip("Your Launchpad banks boost each day - %s\n"
                           "bought off its market's shelf - up to its cap. Every launch spends it.\n"
-                          "A short shelf or treasury slows the intake below the full rate.");
+                          "A short shelf or treasury slows the intake below the full rate.", b.goods);
 }
 
 /// A station launch's boost line under its press: what it needs against what the
@@ -557,7 +567,8 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, s
     ImGui::SameLine();
     const bool priced = m.launch_node_set
         && (q.result == space_launch_result::launched || q.result == space_launch_result::rejected_insufficient_treasury
-            || q.result == space_launch_result::rejected_boost || q.cost > 0.0f);
+            || q.result == space_launch_result::rejected_boost
+            || q.result == space_launch_result::rejected_no_rocket || q.cost > 0.0f);
     if (!m.launch_node_set)
         ImGui::TextDisabled("Choose a destination.");
     else if (priced)

@@ -1126,7 +1126,11 @@ int main()
 
         // G5: the completed pad lets the space pick launch: a comms satellite within 4 quarters.
         {
-            space_fixture::add_shelf(w, g.home);
+            // BL-1922: the pad buys the rocket its launch uses up, off this shelf.
+            market_component& shelf = w.markets.at(space_fixture::add_shelf(w, g.home));
+            constexpr std::size_t ro = static_cast<std::size_t>(resource_type::rockets);
+            shelf.base_price[ro] = shelf.price[ro] = 2000.0f;
+            shelf.inventory[ro] = 8.0f;
             const space_ai_pick pre = choose_space_action(w, greg, g.a, p);
             std::printf("    rival A before: action %d block %d cost %.0f\n", static_cast<int>(pre.action),
                         static_cast<int>(pre.block), pre.cost);

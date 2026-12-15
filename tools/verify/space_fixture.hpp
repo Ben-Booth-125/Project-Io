@@ -70,6 +70,8 @@ inline entity_id add_tile(world& w, entity_id body)
 /// BL-1637: the boost a fixture pad banks unless told otherwise — far above any
 /// launch, so a launch-gate check is not also a boost check.
 inline constexpr float k_pad_boost = 100000.0f;
+/// BL-1922: the rockets it holds, likewise far above what any check launches.
+inline constexpr float k_pad_rockets = 1000.0f;
 
 /// A completed Launchpad of @p nation on @p tile, staffed by @p workforce, holding
 /// @p boost (BL-1637).
@@ -83,6 +85,7 @@ inline entity_id add_pad(world& w, entity_id nation, entity_id tile, float workf
     b.workforce_assigned = workforce;
     b.ticks_remaining = 0;
     b.boost = boost;
+    b.rockets = k_pad_rockets;
     w.buildings.emplace(bid, b);
     w.nations.at(nation).state_assets.push_back(bid);
     return bid;

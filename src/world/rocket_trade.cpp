@@ -3,6 +3,8 @@
 #include "lp_bill.hpp"
 #include "modifier_set.hpp"
 #include "nation_tech.hpp"
+#include "recipe_registry.hpp"
+#include "space_tech_keys.hpp"
 #include "world.hpp"
 
 #include <algorithm>
@@ -45,6 +47,33 @@ bool rocket_pad_running(const building_component& b)
 {
     return b.type == building_type::launchpad && b.ticks_remaining <= 0 && !b.decommissioned
         && !b.state_idle && b.workforce_assigned > 0.0f;
+}
+
+float rocket_pad_room(const building_component& b, const rocket_params& p)
+{
+    if (!rocket_pad_running(b) || !std::isfinite(p.pad_storage))
+        return 0.0f;
+    return std::max(0.0f, p.pad_storage - b.rockets);
+}
+
+bool nation_pads_want_rockets(const world& w, entity_id nation, const rocket_params& p)
+{
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end() || !research_age_open(w) || !nation_has_mechanic(w, nation, space_keys::dispatch))
+        return false;
+    for (const entity_id id : nit->second.state_assets) // an any-test: the order cannot matter
+        if (const auto bit = w.buildings.find(id); bit != w.buildings.end() && rocket_pad_room(bit->second, p) > 0.0f)
+            return true;
+    return false;
+}
+
+float rocket_works_topup(const world& w, const rocket_params& p, entity_id nation, const recipe* rc,
+                         float net, bool ran)
+{
+    if (rc == nullptr || !(rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f) || !ran
+        || !(net < 0.0f) || !std::isfinite(net) || !nation_pads_want_rockets(w, nation, p))
+        return 0.0f;
+    return -net;
 }
 
 bool rocket_pad_has_rocket(const world& w, entity_id pad)

@@ -73,7 +73,7 @@ enum class space_verb : uint8_t
     set_design_obsolete = 21, ///< cls = space_hull, target = 1 obsolete / 0 live.
     // ---- BL-1920 (TRADE.md § Trade between bodies: rockets), appended:
     set_pad_arrivals   = 22, ///< subject = the nation's Launchpad, target = 1 one way trip / 0 round trip only.
-    set_boost_method   = 23, ///< subject = the nation's Launchpad, target = a boost method's index.
+    set_boost_method   = 23, ///< subject = the nation's Launchpad, target = a boost method's index (space_assets.hpp); refused unless the nation's technology opens it.
     set_rocket_order   = 24, ///< subject = from pad, target = to pad, slot = a resource_type, amount = units a month.
     clear_rocket_order = 25, ///< target = the order's id.
     launch_lander      = 26, ///< subject = the Launchpad it leaves from, target = the landing tile.
