@@ -24,7 +24,7 @@
 //   V1  SAVE and reload mid-flight: same hash then and after; a tampered order refused
 //   V2  an OLD stream's Hauler cargo is dropped whole, its riding convoy landed; its trade
 //       between bodies dropped with its points
-//   D1  two runs byte-identical
+//   D1  two runs byte-identical; D2 the live orbital angles change nothing
 //   N1  trade points carry nothing between bodies: no leg, and the door refuses
 //   N2  the trade pass launches and the day walk flies: the wiring
 //   N3  a Lander's flight meets the same hazards, is handed over and erased
@@ -594,6 +594,7 @@ void rule_rows(const recipe_registry& reg)
         fixture f;
         ready(f, 2.0f, 1000.0f);
         world& w = f.w;
+        offer(w, f.moon_mkt, f.home_mkt, SIL, 1000.0f, 50.0f, 150.0f); // so it comes back laden
         const rocket_trip_quote q = quote(f, reg);
         const double out  = surface_path(w, f.home, f.moon).dv * (p.dry + p.payload) * p.boost_per_dv_weight;
         const double back = surface_path(w, f.moon, f.home).dv * (p.dry + p.payload) * p.boost_per_dv_weight;
@@ -970,10 +971,10 @@ void save_rows(const recipe_registry& reg)
               fmt("the trade between bodies is dropped and its 3 points leave the reserve of 5 (%.1f left)",
                   ok ? r.nations.at(f.a).trade_reserve : -1.0f));
         w.trades.clear();
-        w.convoys.clear();
-        world n;
-        check(world_save_space_convoy_section_bytes(w) == 4 && from_bytes(to_bytes(w), n) && n.space_hauls.empty(), "V2d",
-              "today's stream writes the section empty");
+        const std::string staged = to_bytes(w);
+        w.space_hauls.clear();
+        check(world_save_space_convoy_section_bytes(w) == 4 && to_bytes(w) == staged, "V2d",
+              "today's stream carries no Hauler cargo, whatever is staged in the store");
     }
     { // D1
         fixture x, y;
@@ -983,6 +984,34 @@ void save_rows(const recipe_registry& reg)
         days(y.w, reg, 9);
         check(!x.w.rocket_flights.empty() && x.w.state_hash(0) == y.w.state_hash(0) && to_bytes(x.w) == to_bytes(y.w), "D1",
               fmt("two runs: hash %016llx, identical stream", static_cast<unsigned long long>(x.w.state_hash(0))));
+    }
+    { // D2 (BL-354) the drawn orbits drift with the frame rate; the trade reads the tick's
+        fixture x, y;
+        for (fixture* f : {&x, &y})
+        {
+            build(*f);
+            f->far_pad = add_pad(f->w, f->a, f->far_tile, 1.0f);
+            f->w.buildings.at(f->far_pad).one_way_arrivals = true;
+            f->w.buildings.at(f->home_pad).rockets = 1.0f;
+            f->w.bodies.at(f->home).orbital_angular_velocity_rad_per_day = 0.017f;
+            f->w.bodies.at(f->far).orbital_angular_velocity_rad_per_day = 0.006f;
+            f->w.current_day_tick = 270;
+            offer(f->w, f->home_mkt, f->far_mkt, ORE, 100.0f, 50.0f, 2000.0f, 1.0e6f);
+        }
+        for (auto& [id, b] : y.w.bodies)
+            b.orbital_angle_rad = 5.777f + 0.13f * static_cast<float>(id);
+        const auto qx = month(x.w, reg), qy = month(y.w, reg);
+        const auto flown = [&](world& w) {
+            int n = 0;
+            while (n < 2000 && days(w, reg, 1).landed == 0)
+                ++n;
+            return n;
+        };
+        const int dx = flown(x.w), dy = flown(y.w);
+        check(qx.size() == 1 && qy.size() == 1 && qx[0].dv_out == qy[0].dv_out && qx[0].boost() == qy[0].boost()
+                  && dx == dy && dx < 2000
+                  && near_to(x.w.buildings.at(x.home_pad).boost, y.w.buildings.at(y.home_pad).boost, 0.0),
+              "D2", fmt("a trip costs %.1f boost and takes %d days whatever the live orbital angles read", qx.empty() ? -1.0f : qx[0].boost(), dx));
     }
 }
 

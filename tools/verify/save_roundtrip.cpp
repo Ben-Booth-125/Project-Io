@@ -3557,6 +3557,7 @@ int main()
             rocket_order o;
             o.id = 4; o.nation = nid; o.from_pad = bid; o.to_pad = bid + 1;
             o.resource = resource_type::machinery; o.qty = 6.5f;
+            o.sent = 2.5f; // BL-1923: the units of it already flown this month
             k.rocket_orders.emplace(o.id, o);
             rocket_flight f;
             f.nation = nid; f.from_pad = bid; f.to_pad = bid + 1;
@@ -3570,11 +3571,11 @@ int main()
             world back;
             const bool ok = from_bytes(b, back);
             check(ok && to_bytes(back) == b && back.state_hash(1) == k.state_hash(1) && k.state_hash(1) != h_set
-                      && back.next_rocket_id == 12 && back.rocket_orders.at(4).qty == 6.5f
+                      && back.next_rocket_id == 12 && back.rocket_orders.at(4).qty == 6.5f && back.rocket_orders.at(4).sent == 2.5f
                       && back.rocket_flights.at(7).cargo.size() == 2 && back.rocket_flights.at(7).cargo[1].cost == 90.0f
                       && back.rocket_flights.at(7).next == f.next && back.buildings.at(bid).rockets == 2.75f
                       && back.buildings.at(bid).one_way_arrivals && back.buildings.at(bid).boost_method == 3
-                      && world_save_rockets_section_bytes(k) == 16 + 10 + 21 + 53 + 2 * 13,
+                      && world_save_rockets_section_bytes(k) == 16 + 10 + 25 + 53 + 2 * 13, // BL-1923: an order is 25 bytes
                   "QE pads, an order and a flight round-trip (bytes and hash equal)");
             std::ostringstream o120(std::ios::binary);
             write_world_snapshot_pre_rockets(k, o120);
@@ -3583,7 +3584,7 @@ int main()
                       && w120.next_rocket_id == 1 && !rocket_pad_fields_set(w120.buildings.at(bid))
                       && w120.state_hash(1) == h_pad && o120.str().size() + rocket_bytes(k) == b.size(),
                   "QE a v120 stream reads 66 wide with no rocket");
-            // count, pad (id, f32, u8, u8), next id, count, order (21), count, flight.
+            // count, pad (id, f32, u8, u8), next id, count, order (25), count, flight.
             const std::size_t at = b.size() - world_save_rockets_section_bytes(k);
             const auto refused = [&](std::size_t off, const void* v, std::size_t n) {
                 std::string bad = b;
@@ -3594,13 +3595,14 @@ int main()
             const float    nanf = std::numeric_limits<float>::quiet_NaN(), neg = -1.0f, over = k_pad_rockets_max * 2.0f;
             const uint8_t  two8 = 2, good = static_cast<uint8_t>(resource_count), method = k_boost_method_max + 1;
             const uint32_t zero = 0, low = 4, many = 0xFFFFFFFFu;
-            const std::size_t ord = 4 + 10 + 4 + 4, fl = ord + 21 + 4;
+            const std::size_t ord = 4 + 10 + 4 + 4, fl = ord + 25 + 4;
             check(refused(8, &nanf, 4) && refused(8, &neg, 4) && refused(8, &over, 4) && refused(12, &two8, 1)
                       && refused(13, &method, 1) && refused(14, &zero, 4) && refused(14, &low, 4),
                   "QE a bad rocket count, setting, method or next id is REFUSED whole");
             check(refused(ord, &zero, 4) && refused(ord + 16, &good, 1) && refused(ord + 17, &nanf, 4)
-                      && refused(ord + 17, &neg, 4) && refused(ord - 4, &many, 4),
-                  "QE an order's null id, unknown good, bad quantity or a count past the ceiling is REFUSED whole");
+                      && refused(ord + 17, &neg, 4) && refused(ord - 4, &many, 4)
+                      && refused(ord + 21, &nanf, 4) && refused(ord + 21, &neg, 4),
+                  "QE an order's null id, unknown good, bad quantity, bad units flown or a count past the ceiling is REFUSED whole");
             const std::size_t cargo0 = fl + 53;
             const uint8_t same_good = static_cast<uint8_t>(resource_type::machinery);
             check(refused(fl, &low, 4) && refused(fl + 8, &two8, 1) && refused(fl + 10, &two8, 1)

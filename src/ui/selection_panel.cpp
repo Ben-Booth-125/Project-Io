@@ -3818,7 +3818,7 @@ std::string building_method_line(const world& w, const recipe_registry& reg,
                           static_cast<double>(reg.logistics_nodes().hub_discount * 100.0f));
             return buf;
         case building_type::launchpad:
-            return "Launches convoys into space";
+            return "Launches rockets and spacecraft";
         case building_type::military_base:
             return "Musters units";
         case building_type::airbase:
@@ -7200,7 +7200,7 @@ std::string candidate_effect_line(const recipe_registry& reg, building_type type
                           static_cast<double>(reg.logistics_nodes().hub_discount * 100.0f));
             return buf;
         case building_type::launchpad:
-            return "Launches convoys into space";
+            return "Launches rockets and spacecraft";
         case building_type::military_base:
             return "Musters units";
         case building_type::airbase:

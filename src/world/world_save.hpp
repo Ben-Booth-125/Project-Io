@@ -1928,8 +1928,8 @@ std::size_t world_save_space_unit_section_bytes(const world& w);
 
 /// BL-1600: the byte size of the v86 survey-knowledge section (v87 appends the space convoys).
 std::size_t world_save_prospecting_section_bytes(const world& w);
-/// BL-1596: the byte length of the v87 space-convoy section `w` writes - 4 + 32 per
-/// record. The LAST section of a v87 stream.
+/// BL-1596: the byte length of the v87 space-convoy section `w` writes: its count alone,
+/// always 0 (BL-1923).
 std::size_t world_save_space_convoy_section_bytes(const world& w);
 /// BL-1601: the byte length of the v88 off-world base section `w` writes - 4 + 12 per
 /// base (16 from v95, BL-1642: the loss carry), 4 + 8 per colonist entry of a live unit.
