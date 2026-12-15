@@ -21,9 +21,12 @@
 // pick-one pair. It answers what boost does once rivals reach space, where the shipped
 // research pace may not reach Rocketry inside the run at all.
 //
+// --stage-bases: staged further (BL-1927), with the two Early Space keys a base takes
+// (prospecting, base founding) as well: how far rivals settle once they can.
+//
 // The calendar: tick 0 is January of the epoch year (1960), a tick is a month (BL-1642).
 //
-//   build_gen/verify/space_launch_census.exe [--seeds a,b,c] [--year Y] [--replay] [--stage-space] [--startups]
+//   build_gen/verify/space_launch_census.exe [--seeds a,b,c] [--year Y] [--replay] [--stage-space] [--stage-bases] [--startups]
 //
 // Build: cmd //c tools\verify\build_lua_harness.bat space_launch_census. Run from the repo root.
 
@@ -33,6 +36,7 @@
 #include "world/corp_ai.hpp"
 #include "world/resource_names.hpp"
 #include "world/digitisation_tree_data.hpp"
+#include "world/early_space_tree_data.hpp"
 #include "world/market_clearing.hpp"
 #include "world/nation_ai.hpp" // BL-1927: the far-space pick, previewed
 #include "world/nation_tech.hpp"
@@ -234,7 +238,7 @@ void hold_with_chain(nation_tech_state& t, int n)
     }
 }
 
-seed_result run_seed(std::uint32_t seed, int last_year, bool quiet, bool stage_space)
+seed_result run_seed(std::uint32_t seed, int last_year, bool quiet, bool stage_space, bool stage_bases)
 {
     seed_result res;
     res.seed = seed;
@@ -264,6 +268,11 @@ seed_result run_seed(std::uint32_t seed, int last_year, bool quiet, bool stage_s
                 for (const std::string_view k : space_keys::near_space)
                     if (node_has_mechanic(i, k))
                         hold_with_chain(t, i);
+            if (stage_bases)
+                for (const io::es::effect& e : io::es::effects)
+                    if (e.kind == io::es::effect_kind::mechanic
+                        && (space_keys::base_founding == e.target || space_keys::prospecting == e.target))
+                        t.es_held.set(static_cast<std::size_t>(e.node));
         }
 
     std::set<entity_id> seen;
@@ -389,7 +398,7 @@ int main(int argc, char** argv)
 {
     std::vector<std::uint32_t> seeds{0};
     int last_year = 2015;
-    bool replay = false, stage_space = false;
+    bool replay = false, stage_space = false, stage_bases = false;
     for (int i = 1; i < argc; ++i)
     {
         if (std::strcmp(argv[i], "--seeds") == 0 && i + 1 < argc)
@@ -412,16 +421,18 @@ int main(int argc, char** argv)
             replay = true;
         else if (std::strcmp(argv[i], "--stage-space") == 0)
             stage_space = true;
+        else if (std::strcmp(argv[i], "--stage-bases") == 0)
+            stage_space = stage_bases = true;
         else if (std::strcmp(argv[i], "--startups") == 0)
             industry_startup_enabled() = true; // Ben, 2026-11-16: the startup switch, measured
     }
     int fails = 0;
     for (const std::uint32_t seed : seeds)
     {
-        const seed_result a = run_seed(seed, last_year, false, stage_space);
+        const seed_result a = run_seed(seed, last_year, false, stage_space, stage_bases);
         if (replay)
         {
-            const seed_result b = run_seed(seed, last_year, true, stage_space);
+            const seed_result b = run_seed(seed, last_year, true, stage_space, stage_bases);
             const bool same = a.hash == b.hash && a.by_end == b.by_end;
             std::printf("  %s  seed %u: replay matches (hash %016llx)\n", same ? "PASS" : "FAIL", seed,
                         static_cast<unsigned long long>(a.hash));

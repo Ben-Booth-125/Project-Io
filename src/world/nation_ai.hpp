@@ -619,7 +619,7 @@ enum class far_space_block : uint8_t
 {
     none = 0,        ///< It acted.
     no_rocketry,     ///< `space_dispatch` not held.
-    no_hull,         ///< No far-space hull key held.
+    no_hull,         ///< No far-space hull key held, and no base wanted.
     no_pad,          ///< A raise wanted a staffed home pad it lacks, or the base step any running pad.
     no_target,       ///< The base step found no body a Lander could reach and settle.
     no_dv,           ///< A wanted move cannot be paid and no refuel is possible.
