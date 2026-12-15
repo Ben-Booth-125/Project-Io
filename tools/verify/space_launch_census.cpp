@@ -10,6 +10,9 @@
 // without pooling markets") is READ off this, never asserted: the bound depends on trade,
 // and a world may legitimately launch late.
 //
+// BL-1927: beside it, the ROCKET LADDER - how many rivals hold a pad, a rocket, a Rocket Works
+// and a base, and what the pure picks say stops the rest (lines tagged [rockets]).
+//
 // The one invariant asserted: --replay runs a seed twice and the state hashes match.
 //
 // --stage-space: a STAGED reading, not the shipped game. At the handover every rival nation
@@ -31,7 +34,10 @@
 #include "world/resource_names.hpp"
 #include "world/digitisation_tree_data.hpp"
 #include "world/market_clearing.hpp"
+#include "world/nation_ai.hpp" // BL-1927: the far-space pick, previewed
 #include "world/nation_tech.hpp"
+#include "world/offworld_base.hpp"
+#include "world/rocket_trade.hpp"
 #include "world/space_tech_keys.hpp"
 #include "world/orbital_system.hpp"
 #include "world/space_assets.hpp"
@@ -114,6 +120,86 @@ pad_read read_pads(const world& w, const space_asset_params& sp, float res_mult,
         }
     }
     return r;
+}
+
+/// BL-1927: how far each rival is along the rocket ladder - Rocketry, a pad, a whole rocket on
+/// it, a Rocket Works, the base key, a base - and, read off the pure picks, what stops the
+/// rest now. A census, not a target.
+void print_rocket_census(world& w, const recipe_registry& reg, std::uint32_t seed, int year, int tick)
+{
+    std::vector<entity_id> ids;
+    for (const auto& [nid, n] : w.nations)
+        if (!n.ended && !is_seated(w, nid))
+            ids.push_back(nid);
+    std::sort(ids.begin(), ids.end());
+    int rocketry = 0, pad = 0, running = 0, rocket = 0, works = 0, works_up = 0, works_run = 0, key = 0, survey_key = 0,
+        base = 0, flying = 0, rover = 0, survey = 0, one_way = 0;
+    std::map<int, int> far, ground, method, lander, launch;
+    for (const entity_id n : ids)
+    {
+        if (!nation_has_mechanic(w, n, space_keys::dispatch))
+            continue;
+        ++rocketry;
+        key        += nation_has_mechanic(w, n, space_keys::base_founding) ? 1 : 0;
+        survey_key += nation_has_mechanic(w, n, space_keys::role_survey) ? 1 : 0;
+        bool p = false, r = false, k = false, wk = false, wu = false, wr = false;
+        for (const entity_id bid : w.nations.at(n).state_assets)
+        {
+            const auto bit = w.buildings.find(bid);
+            if (bit == w.buildings.end())
+                continue;
+            const building_component& b = bit->second;
+            if (b.type == building_type::launchpad)
+            {
+                p = true;
+                r = r || rocket_pad_running(b);
+                k = k || b.rockets >= 1.0f;
+                ++method[b.boost_method];
+                one_way += b.one_way_arrivals ? 1 : 0;
+            }
+            const recipe* rc = b.type == building_type::processing_facility ? reg.get_recipe(b.recipe) : nullptr;
+            if (rc != nullptr && rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
+            {
+                wk = true;
+                wu = wu || b.ticks_remaining <= 0;
+                wr = wr || (b.ticks_remaining <= 0 && !b.decommissioned && !b.state_idle && b.workforce_assigned > 0.0f);
+            }
+        }
+        pad += p; running += r; rocket += k; works += wk; works_up += wu; works_run += wr;
+        base   += offworld_base_count(w, n) > 0 ? 1 : 0;
+        flying += landers_in_flight(w, n);
+        const far_space_pick fp = choose_far_space_action(w, reg, n, reg.nation_ai());
+        ++far[fp.action != far_space_action::none ? -static_cast<int>(fp.action) : static_cast<int>(fp.block)];
+        if (fp.block == far_space_block::lander_refused) ++lander[static_cast<int>(fp.lander)];
+        if (fp.block == far_space_block::launch_refused) ++launch[static_cast<int>(fp.launch)];
+        const space_ground_pick gp = score_nation_space_ground(w, reg, n, tick, /*apply=*/false);
+        ++ground[static_cast<int>(gp.type) * 100 + static_cast<int>(gp.block)];
+    }
+    for (const auto& [id, a] : w.space_assets)
+        if (a.state != space_asset_state::lost && !is_seated(w, a.owner))
+        {
+            rover  += a.cls == space_asset_class::rover ? 1 : 0;
+            survey += a.cls == space_asset_class::satellite && a.role == space_satellite_role::survey ? 1 : 0;
+        }
+    double shelf = 0.0;
+    for (const auto& [mid, m] : w.markets)
+        shelf += m.inventory[static_cast<std::size_t>(resource_type::rockets)];
+    std::printf("  [rockets] seed %u %d: %zu rivals; Rocketry %d; pad %d (running %d); a whole rocket on it %d; "
+                "works %d (standing %d, running %d); survey key %d; base key %d; base %d (Landers in flight %d)\n",
+                seed, year, ids.size(), rocketry, pad, running, rocket, works, works_up, works_run, survey_key, key, base, flying);
+    std::printf("  [rockets]   survey satellites %d, rovers %d, flights ever %u, rockets on shelves %.1f, one-way pads %d; pads by method:",
+                survey, rover, w.next_rocket_id - 1, shelf, one_way);
+    for (const auto& [m, c] : method) std::printf(" [%d]=%d", m, c);
+    std::printf("\n  [rockets]   far pick now (block, or -action):");
+    for (const auto& [b, c] : far) std::printf(" [%d]=%d", b, c);
+    std::printf("; Lander refused:");
+    for (const auto& [b, c] : lander) std::printf(" [%d]=%d", b, c);
+    std::printf("; launch refused:");
+    for (const auto& [b, c] : launch) std::printf(" [%d]=%d", b, c);
+    std::printf("; ground pick now (type*100+block):");
+    for (const auto& [b, c] : ground) std::printf(" [%d]=%d", b, c);
+    std::printf("\n");
+    std::fflush(stdout);
 }
 
 struct seed_result
@@ -205,6 +291,7 @@ seed_result run_seed(std::uint32_t seed, int last_year, bool quiet, bool stage_s
         const bool year_end = (step + 1) % k_econ_ticks_per_year == 0;
         if (!quiet && year_end && (year_of(step) % 5 == 0 || step == last_tick))
         {
+            print_rocket_census(w, reg, seed, year_of(step), step);
             const pad_read pr = read_pads(w, sp, reg.price_band().reservation_mult, player);
             const int staffed = pr.staffed_rival + pr.staffed_player;
             std::printf("  seed %u %d: most nodes %d; Rocketry %d nations; pads building %d; staffed pads rival %d player %d; "
