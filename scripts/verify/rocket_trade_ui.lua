@@ -247,6 +247,9 @@ verify.capture("rocket_works_card")
 verify.scroll_panel("building_money", 1)
 verify.frames(3)
 verify.capture("rocket_works_card_foot")
+-- The card forecasts next month; the Budget states the month just closed, so close three,
+-- by when the glut has taken the price down.
+verify.econ_step(3)
 verify.show_panel("balance", true)
 verify.scroll_panel("balance", 1)
 verify.frames(3)
