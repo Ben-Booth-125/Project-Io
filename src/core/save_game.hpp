@@ -419,7 +419,12 @@ inline constexpr uint32_t save_game_version_pre_era_goods = 30;
 /// -- no system reads it, and the seat it chose is already in the world's own
 /// `player_entity`. Putting it in the world would move every world digest for a value
 /// nothing simulates.
-inline constexpr uint32_t save_game_version = 35; // BL-1901: v34 plus the seat's draw seed and kind
+///
+/// LAYOUT 36 (BL-1920, rockets): `resource_count` moved 66 -> 67, so every resource_count-wide
+/// envelope array is one longer. v35 is read with every such array 66 wide.
+inline constexpr uint32_t save_game_version = 36; // BL-1920: 67 wide
+/// BL-1920: v35, the v36 layout with every resource_count-wide array 66 wide.
+inline constexpr uint32_t save_game_version_pre_rockets = 35;
 /// BL-1894's v34: 66 wide, report, pins; no seat draw tail.
 inline constexpr uint32_t save_game_version_pre_seat_draw = 34;
 /// Does an envelope of @p version carry the seat draw tail? v35 on.

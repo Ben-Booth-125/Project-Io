@@ -230,6 +230,34 @@ space_command_outcome execute(world& w, const recipe_registry& reg, const space_
                                                  static_cast<space_bombard_target>(c.target_kind), c.target,
                                                  c.clear),
                              c.subject);
+        // ---- BL-1920: the Launchpad's rocket verbs.
+        case space_verb::set_pad_arrivals:
+        {
+            space_command_outcome o;
+            o.result = set_pad_arrivals(w, c.nation, c.subject, c.target == 1)
+                           ? space_command_result::applied : space_command_result::rejected_refused;
+            return o;
+        }
+        case space_verb::set_rocket_order:
+        case space_verb::clear_rocket_order:
+        {
+            const rocket_order_result r = static_cast<space_verb>(c.verb) == space_verb::set_rocket_order
+                ? set_rocket_order(w, c.nation, c.subject, static_cast<entity_id>(c.target),
+                                   static_cast<resource_type>(c.slot), c.amount)
+                : clear_rocket_order(w, c.nation, c.target);
+            space_command_outcome o;
+            o.rocket = static_cast<uint8_t>(r);
+            o.result = r == rocket_order_result::ok ? space_command_result::applied
+                                                    : space_command_result::rejected_refused;
+            return o;
+        }
+        case space_verb::set_boost_method: // BL-1922 wires the methods
+        case space_verb::launch_lander:    // BL-1924 wires the mission
+        {
+            space_command_outcome o;
+            o.result = space_command_result::rejected_refused;
+            return o;
+        }
     }
     return {}; // unreachable: validated
 }
@@ -400,6 +428,40 @@ space_command_result validate_space_command(const world& w, const space_command&
                 return c.target_kind <= static_cast<uint8_t>(space_bombard_target::province) && (c.clear || c.target != 0)
                            ? space_command_result::applied : space_command_result::rejected_invalid;
             return space_command_result::applied;
+        }
+        // ---- BL-1920: a Launchpad that exists and is the nation's, then each field.
+        case space_verb::set_pad_arrivals:
+        case space_verb::set_boost_method:
+        case space_verb::set_rocket_order:
+        case space_verb::launch_lander:
+        {
+            const auto bit = w.buildings.find(c.subject);
+            if (c.subject == null_entity || bit == w.buildings.end()
+                || bit->second.type != building_type::launchpad)
+                return space_command_result::rejected_invalid;
+            if (rocket_pad_body(w, c.nation, c.subject) == null_entity)
+                return space_command_result::rejected_not_owner;
+            const space_verb v = static_cast<space_verb>(c.verb);
+            bool ok = false;
+            if (v == space_verb::set_pad_arrivals)
+                ok = c.target <= 1;
+            else if (v == space_verb::set_boost_method)
+                ok = c.target <= k_boost_method_max;
+            else if (v == space_verb::launch_lander)
+                ok = c.target != 0 && w.tiles.count(static_cast<entity_id>(c.target)) != 0;
+            else
+                ok = c.slot >= 0 && static_cast<std::size_t>(c.slot) < resource_count && c.target != 0
+                  && w.buildings.count(static_cast<entity_id>(c.target)) != 0
+                  && std::isfinite(c.amount) && c.amount > 0.0f && c.amount <= k_rocket_qty_max;
+            return ok ? space_command_result::applied : space_command_result::rejected_invalid;
+        }
+        case space_verb::clear_rocket_order:
+        {
+            const auto oit = w.rocket_orders.find(c.target);
+            if (oit == w.rocket_orders.end())
+                return space_command_result::rejected_invalid;
+            return oit->second.nation == c.nation ? space_command_result::applied
+                                                  : space_command_result::rejected_not_owner;
         }
     }
     return space_command_result::rejected_invalid;

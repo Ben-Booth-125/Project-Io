@@ -17,6 +17,7 @@
 #include "space_units.hpp"  // space_unit, space_design (BL-1594/BL-1595, below)
 #include "space_battle.hpp" // space_battle (BL-1597, below)
 #include "space_convoy.hpp" // space_haul (BL-1596, below)
+#include "rocket_trade.hpp" // rocket_flight, rocket_order (BL-1920, below)
 #include "orbital_node.hpp" // orbital_node (BL-1598 space_debris, below)
 #include "space_bombard.hpp" // space_bombard_order (BL-1599, below)
 #include "offworld_base.hpp" // offworld_base (BL-1601, below)
@@ -1306,6 +1307,13 @@ struct world
     /// Hauler's trip, keyed by the unit's id (space_convoy.hpp; SPACE_FLEETS.md
     /// § Space convoys). SERIALISED (world_save.hpp's BL-1596 block), hashed when non-empty.
     std::map<entity_id, space_haul> space_hauls;
+    /// BL-1920 - every rocket in flight and every standing rocket order, keyed by an id
+    /// drawn from `next_rocket_id` (rocket_trade.hpp; TRADE.md § Trade between bodies:
+    /// rockets). SERIALISED (v121), hashed when non-empty.
+    std::map<uint32_t, rocket_flight> rocket_flights;
+    std::map<uint32_t, rocket_order>  rocket_orders;
+    /// The next id for either; nonzero and never reused. SERIALISED with them.
+    uint32_t next_rocket_id = 1;
     /// BL-1598 — the debris level at each orbital node holding any (debris.hpp;
     /// SPACE_ASSETS.md § Debris), node order; only levels above `k_space_debris_floor`.
     /// SERIALISED (world_save.hpp's BL-1598 block, with each asset's wear and each

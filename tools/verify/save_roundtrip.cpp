@@ -187,6 +187,12 @@ std::string to_bytes_legacy(const world& w, const std::map<entity_id, legacy_cor
     return out.str();
 }
 
+/// BL-1920: what a v116..v120 stream lacks of today's - the rockets section and the wider arrays.
+std::size_t rocket_bytes(const world& w)
+{
+    return world_save_rockets_section_bytes(w) + world_save_rocket_width_bytes(w);
+}
+
 /// Read a snapshot from @p bytes into @p w.
 bool from_bytes(const std::string& bytes, world& w)
 {
@@ -1865,7 +1871,7 @@ int main()
         // follows the five at v76 - the five stay five values past 49, airframes one more.
         static_assert(k_resource_count_pre_airframes == k_resource_count_pre_kit_goods + 5
                           && k_resource_count_pre_ship_hulls == k_resource_count_pre_airframes + 1
-                          && k_resource_count_pre_era_goods == k_resource_count_pre_ship_hulls + 1 && k_resource_count_pre_intelligence == k_resource_count_pre_era_goods + 2 && k_resource_count_pre_late_chain == k_resource_count_pre_intelligence + 1 && k_resource_count_pre_antimatter == k_resource_count_pre_late_chain + 6 && resource_count == k_resource_count_pre_antimatter + 1,
+                          && k_resource_count_pre_era_goods == k_resource_count_pre_ship_hulls + 1 && k_resource_count_pre_intelligence == k_resource_count_pre_era_goods + 2 && k_resource_count_pre_late_chain == k_resource_count_pre_intelligence + 1 && k_resource_count_pre_antimatter == k_resource_count_pre_late_chain + 6 && k_resource_count_pre_rockets == k_resource_count_pre_antimatter + 1 && resource_count == k_resource_count_pre_rockets + 1,
                       "PK: the kit goods are five appended values, then airframes (BL-1436), then ship hulls (BL-1527)");
         world k = w;
         entity_id mid = null_entity;
@@ -2327,7 +2333,7 @@ int main()
         // and v88 is read as its strict prefix; every PG size below adds that section.
         // The space merge: today is v93 (every space section after the missiles); v89 is read
         // as its prefix less the space sections.
-        static_assert(world_save_version == k_world_save_version_held_research /* NR-1412 (v120) the held seats' research queues */ && k_world_save_version_held_research == k_world_save_version_rival_held + 1 /* BL-1880 (v119) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v118) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1899 (v117) the seat set */ && k_world_save_version_seats == k_world_save_version_antimatter + 1 /* BL-1899 (v117) over BL-1894 (v116) antimatter, no section */ && k_world_save_version_antimatter == k_world_save_version_late_chain + 1 && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 && k_world_save_version_build_queue == 105 // the build queue (Ben, 2026-11-25), after the sub-units
+        static_assert(world_save_version == k_world_save_version_rockets /* BL-1920 (v121) rockets */ && k_world_save_version_rockets == k_world_save_version_held_research + 1 /* NR-1412 (v120) the held seats' research queues */ && k_world_save_version_held_research == k_world_save_version_rival_held + 1 /* BL-1880 (v119) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v118) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1899 (v117) the seat set */ && k_world_save_version_seats == k_world_save_version_antimatter + 1 /* BL-1899 (v117) over BL-1894 (v116) antimatter, no section */ && k_world_save_version_antimatter == k_world_save_version_late_chain + 1 && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 && k_world_save_version_build_queue == 105 // the build queue (Ben, 2026-11-25), after the sub-units
                           && k_world_save_version_occupier_owns == 104 // BL-1772: the occupier owns taken ground, no section
                           && k_world_save_version_sub_units == 103 // BL-1749: the sub-units and day records
                           && k_world_save_version_land_establishment == 102 // BL-1748: the class-sized units
@@ -2456,7 +2462,7 @@ int main()
     {
         // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
         // monthly tick), so today's stream is v93's layout.
-        static_assert(world_save_version == 120 /* NR-1412: v120 the held seats' research queues; BL-1880: v119 the seats held by the rival layer; BL-1882: v118 the seat views, no section; BL-1899: v117 the seat set; BL-1894: v116 antimatter, no section; BL-1893: v115 the late Early Space chain: orbital crystals, superconductors, helium-3, nanomaterials, quantum processors and fusion cells, no section; BL-1892: v114 the era goods, intelligence, no section; BL-1891: v113 the era goods, no section; BL-1841: v112 the carve pricing; BL-1840: v111 the migration carry; BL-1828: v110 the space raise queue; BL-1819: v109 the design labels; BL-1798: v108 the prospected provinces; BL-1802: v107 the space books; BL-1801: v106 signal delay retired, no section; v105 the build queue (Ben, 2026-11-25); BL-1772: v104 the occupier owns taken ground, no section; BL-1749: v103 the sub-units; BL-1748: v102 the class-sized units; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
+        static_assert(world_save_version == 121 /* BL-1920: v121 rockets; NR-1412: v120 the held seats' research queues; BL-1880: v119 the seats held by the rival layer; BL-1882: v118 the seat views, no section; BL-1899: v117 the seat set; BL-1894: v116 antimatter, no section; BL-1893: v115 the late Early Space chain: orbital crystals, superconductors, helium-3, nanomaterials, quantum processors and fusion cells, no section; BL-1892: v114 the era goods, intelligence, no section; BL-1891: v113 the era goods, no section; BL-1841: v112 the carve pricing; BL-1840: v111 the migration carry; BL-1828: v110 the space raise queue; BL-1819: v109 the design labels; BL-1798: v108 the prospected provinces; BL-1802: v107 the space books; BL-1801: v106 signal delay retired, no section; v105 the build queue (Ben, 2026-11-25); BL-1772: v104 the occupier owns taken ground, no section; BL-1749: v103 the sub-units; BL-1748: v102 the class-sized units; BL-1737: v101 the army groups; BL-1637: v96 appends the pad-boost tail; BL-1706: v97 the sides, no section; BL-1708: v98 the province names; BL-1712: v99 is v98's layout, the trimmed tree; BL-1678: v100 the unit stocks */ && k_world_save_version_space_merge == 93
                           && k_world_save_version_pre_space_merge == 89,
                       "PH pins v93 as the space merge over main's v89");
         static_assert(world_stream_is_space_line(84) && world_stream_is_space_line(87)
@@ -2486,7 +2492,7 @@ int main()
         world w92;
         const bool ok92 = s92 == 92 && from_bytes(b92, w92) && !w92.nations.at(gone).ended
             && w92.ships.empty() && w92.missile_magazines.empty()
-            && b93.size() - b92.size() == world_save_space_line_gap_bytes(k) + world_save_launch_boost_section_bytes(k) + world_save_province_names_section_bytes(k) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(k) /* BL-1678 (v100) */ + world_save_army_group_section_bytes(k) /* BL-1737 (v101) */ + (world_save_class_sized_section_bytes(k) + world_save_sub_unit_section_bytes(k) /* BL-1749 (v103) */) /* BL-1748 (v102) */ + (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */; // BL-1637 (v96)
+            && b93.size() - b92.size() == world_save_space_line_gap_bytes(k) + world_save_launch_boost_section_bytes(k) + world_save_province_names_section_bytes(k) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(k) /* BL-1678 (v100) */ + world_save_army_group_section_bytes(k) /* BL-1737 (v101) */ + (world_save_class_sized_section_bytes(k) + world_save_sub_unit_section_bytes(k) /* BL-1749 (v103) */) /* BL-1748 (v102) */ + (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */; // BL-1637 (v96)
         check(ok92, "PH a space-line v92 stream loads: 55 wide, no naval, carry, ended or missile section; v93 is v92 plus those");
         world again92;
         check(ok92 && from_bytes(to_bytes(w92), again92) && to_bytes(again92) == to_bytes(w92),
@@ -2551,12 +2557,12 @@ int main()
             const bool ok100 = from_bytes(o100.str(), w100);
             check(ok100 && w100.army_groups.empty() && w100.units.at(ids[0]).army_group == null_entity
                       && o100.str().size() + world_save_army_group_section_bytes(k) + (world_save_class_sized_section_bytes(k) + world_save_sub_unit_section_bytes(k) /* BL-1749 (v103) */) /* BL-1748 (v102) */
-                             + (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */ == b.size(),
+                             + (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */ == b.size(),
                   "PJ a v100 stream (the strict prefix) reads as a world with no army group");
 
             // Refusals: the section's last group record starts 16 + 4 bytes from the end
             // (g3, one member). Owner, ordinal and member are each corrupted in turn.
-            const std::size_t at = b.size() - (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) - world_save_class_sized_section_bytes(k) - world_save_sub_unit_section_bytes(k) - (16 + 4); // BL-1748, BL-1749 and the build queue: the sections after it
+            const std::size_t at = b.size() - (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) - world_save_class_sized_section_bytes(k) - world_save_sub_unit_section_bytes(k) - (16 + 4); // BL-1748, BL-1749 and the build queue: the sections after it
             const auto refused = [&](std::size_t off, uint32_t v) {
                 std::string bad = b;
                 std::memcpy(&bad[at + off], &v, sizeof v);
@@ -2616,10 +2622,10 @@ int main()
             const bool ok101 = from_bytes(o101.str(), w101);
             check(ok101 && o101.str().size() + world_save_class_sized_section_bytes(k)
                                + world_save_sub_unit_section_bytes(k) /* BL-1749 (v103) */
-                               + (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */ == b.size()
+                               + (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */ == b.size()
                       && w101.state_hash(1) == unflagged.state_hash(1),
                   "PK a v101 stream (the strict prefix) reads as a world with no unit class-sized");
-            const std::size_t at = b.size() - (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) - world_save_sub_unit_section_bytes(k) - 4; // the last id in the section
+            const std::size_t at = b.size() - (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) - world_save_sub_unit_section_bytes(k) - 4; // the last id in the section
             const auto refused = [&](uint32_t v) {
                 std::string bad = b;
                 std::memcpy(&bad[at], &v, sizeof v);
@@ -2638,7 +2644,7 @@ int main()
     // and reads with neither; a malformed record refuses the stream whole.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_held_research /* NR-1412 (v120) the held seats' research queues */ && k_world_save_version_held_research == k_world_save_version_rival_held + 1 /* BL-1880 (v119) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v118) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1899 (v117) the seat set */ && k_world_save_version_seats == k_world_save_version_antimatter + 1 /* BL-1899 (v117) over BL-1894 (v116) antimatter, no section */ && k_world_save_version_antimatter == k_world_save_version_late_chain + 1 && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 /* the build queue (v105) */ && k_world_save_version_sub_units == 103
+        static_assert(world_save_version == k_world_save_version_rockets /* BL-1920 (v121) rockets */ && k_world_save_version_rockets == k_world_save_version_held_research + 1 /* NR-1412 (v120) the held seats' research queues */ && k_world_save_version_held_research == k_world_save_version_rival_held + 1 /* BL-1880 (v119) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v118) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1899 (v117) the seat set */ && k_world_save_version_seats == k_world_save_version_antimatter + 1 /* BL-1899 (v117) over BL-1894 (v116) antimatter, no section */ && k_world_save_version_antimatter == k_world_save_version_late_chain + 1 && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1 /* the build queue (v105) */ && k_world_save_version_sub_units == 103
                           && k_world_save_version_pre_sub_units == 102
                           && world_stream_has_sub_units(103) && !world_stream_has_sub_units(102),
                       "PL pins v103 as the sub-units over v102");
@@ -2678,7 +2684,7 @@ int main()
             write_world_snapshot_pre_sub_units(k, o102);
             world w102;
             const bool ok102 = from_bytes(o102.str(), w102);
-            check(ok102 && o102.str().size() + world_save_sub_unit_section_bytes(k) + (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */) == b.size()
+            check(ok102 && o102.str().size() + world_save_sub_unit_section_bytes(k) + (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */) == b.size()
                       && w102.units.at(uid).sub_units.empty() && w102.battles.size() == 1
                       && w102.battles[0].days.empty(),
                   "PL a v102 stream (the strict prefix) reads with no sub-units and no day record");
@@ -2686,7 +2692,7 @@ int main()
             // losses, the unit count), its unit: id(4) side(1) n(1) 2 x (u16, i32).
             const auto refused_at = [&](std::size_t from_end, const void* v, std::size_t len) {
                 std::string bad = b;
-                std::memcpy(&bad[b.size() - (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) - from_end], v, len); // the build queue (v105) follows
+                std::memcpy(&bad[b.size() - (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) - from_end], v, len); // the build queue (v105) follows
                 world sentinel;
                 return !from_bytes(bad, sentinel) && sentinel.tiles.empty();
             };
@@ -2713,7 +2719,7 @@ int main()
     // malformed section is refused whole.
     // -----------------------------------------------------------------------
     {
-        static_assert(world_save_version == k_world_save_version_held_research /* NR-1412 (v120) the held seats' research queues */ && k_world_save_version_held_research == k_world_save_version_rival_held + 1 /* BL-1880 (v119) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v118) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1899 (v117) the seat set */ && k_world_save_version_seats == k_world_save_version_antimatter + 1 /* BL-1899 (v117) over BL-1894 (v116) antimatter, no section */ && k_world_save_version_antimatter == k_world_save_version_late_chain + 1 && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
+        static_assert(world_save_version == k_world_save_version_rockets /* BL-1920 (v121) rockets */ && k_world_save_version_rockets == k_world_save_version_held_research + 1 /* NR-1412 (v120) the held seats' research queues */ && k_world_save_version_held_research == k_world_save_version_rival_held + 1 /* BL-1880 (v119) the seats held by the rival layer */ && k_world_save_version_rival_held == k_world_save_version_seat_views + 1 /* BL-1882 (v118) the seat views, no section */ && k_world_save_version_seat_views == k_world_save_version_seats + 1 /* BL-1899 (v117) the seat set */ && k_world_save_version_seats == k_world_save_version_antimatter + 1 /* BL-1899 (v117) over BL-1894 (v116) antimatter, no section */ && k_world_save_version_antimatter == k_world_save_version_late_chain + 1 && k_world_save_version_late_chain == k_world_save_version_intelligence + 1 && k_world_save_version_intelligence == k_world_save_version_era_goods + 1 && k_world_save_version_era_goods == k_world_save_version_carve_pricing + 1 && k_world_save_version_carve_pricing == k_world_save_version_pre_era_goods /* BL-1841 (v112) the carve pricing */ && k_world_save_version_carve_pricing == k_world_save_version_migration_carry + 1 && k_world_save_version_migration_carry == 111 /* BL-1840 (v111) the migration carry */ && k_world_save_version_migration_carry == k_world_save_version_space_raises + 1 /* BL-1828 (v110) the space raise queue */ && k_world_save_version_space_raises == k_world_save_version_design_labels + 1 /* BL-1819 (v109) the design labels */ && k_world_save_version_design_labels == k_world_save_version_province_prospects + 1 && k_world_save_version_province_prospects == k_world_save_version_space_books + 1 && k_world_save_version_space_books == k_world_save_version_signal_retired + 1 /* BL-1801 (v106), no section */ && k_world_save_version_signal_retired == k_world_save_version_build_queue + 1
                           && k_world_save_version_pre_build_queue == 104
                           && world_stream_has_build_queue(105) && !world_stream_has_build_queue(104),
                       "PQ pins v105 as the build queue over v104");
@@ -2748,11 +2754,11 @@ int main()
             world w101;
             const bool ok101 = from_bytes(o101.str(), w101);
             check(ok101 && w101.build_queue.empty()
-                      && o101.str().size() + (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */) == b.size(),
+                      && o101.str().size() + (world_save_build_queue_section_bytes(k) + world_save_space_books_section_bytes(k) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */) == b.size(),
                   "PQ a v104 stream (the strict prefix) reads as a world with nothing queued");
 
             // Refusals: the last order starts 16 bytes before the v107 space books (BL-1802).
-            const std::size_t at = b.size() - world_save_space_books_section_bytes(k) - world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ - world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ - (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */ - 16;
+            const std::size_t at = b.size() - world_save_space_books_section_bytes(k) - world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ - world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ - (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */ - 16;
             const auto refused = [&](std::size_t off, const void* v, std::size_t n) {
                 std::string bad = b;
                 std::memcpy(&bad[at + off], v, n);
@@ -2801,11 +2807,11 @@ int main()
             const bool ok106 = from_bytes(o106.str(), w106);
             check(ok106 && w106.nations.at(nation).space_unbooked == 0.0
                       && w106.nations.at(nation).upkeep_unbooked == 120.25
-                      && o106.str().size() + world_save_space_books_section_bytes(k) + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */ == b.size(),
+                      && o106.str().size() + world_save_space_books_section_bytes(k) + world_save_province_prospects_section_bytes(k) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */ == b.size(),
                   "PS a v106 stream (the strict prefix) reads with no space part split out");
             const auto refused = [&](double v) {
                 std::string bad = b;
-                std::memcpy(&bad[b.size() - world_save_province_prospects_section_bytes(k) /* BL-1798: v108 follows */ - world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ - (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */ - 8], &v, 8);
+                std::memcpy(&bad[b.size() - world_save_province_prospects_section_bytes(k) /* BL-1798: v108 follows */ - world_save_design_labels_section_bytes(k) /* BL-1819 (v109) */ - (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */ - 8], &v, 8);
                 world sentinel;
                 return !from_bytes(bad, sentinel) && sentinel.tiles.empty();
             };
@@ -2867,11 +2873,11 @@ int main()
             const bool ok108 = from_bytes(o108.str(), w108);
             check(ok108 && w108.space_design_labels.empty()
                       && o108.str().size() + world_save_design_labels_section_bytes(k)
-                                 + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */ == b.size(),
+                                 + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) /* BL-1828 (v110) */ == b.size(),
                   "PT a v108 stream (the strict prefix) reads with no design named or obsolete");
             // The label's bytes, from the end of the v109 section: u8 hull, u8 obsolete, u32
             // len, "Lancer" (BL-1828: the v110 section follows).
-            const std::size_t at = b.size() - (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) - (1 + 1 + 4 + 6);
+            const std::size_t at = b.size() - (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) - (1 + 1 + 4 + 6);
             const auto refused = [&](std::size_t off, uint8_t v) {
                 std::string bad = b;
                 bad[at + off] = static_cast<char>(v);
@@ -2952,11 +2958,11 @@ int main()
             world w109;
             const bool ok109 = from_bytes(o109.str(), w109);
             check(ok109 && w109.space_raises.empty()
-                      && o109.str().size() + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) == b.size(),
+                      && o109.str().size() + (world_save_space_raises_section_bytes(k) + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */)) /* BL-1840 (v111) */) == b.size(),
                   "PU a v109 stream (the strict prefix) reads with nothing under construction");
             // The record is the last 53 bytes: id 4, owner 4, hull 1, design 6, state 1 (at 15),
             // ..., days left (at 45), days total (at 49).
-            const std::size_t at = b.size() - (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840: v111 follows */ - 53;
+            const std::size_t at = b.size() - (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840: v111 follows */ - 53;
             const auto refused_i32 = [&](std::size_t off, int32_t v) {
                 std::string bad = b;
                 std::memcpy(&bad[at + off], &v, 4);
@@ -3010,10 +3016,10 @@ int main()
             world w110;
             const bool ok110 = from_bytes(o110.str(), w110);
             check(ok110 && w110.population_centres.at(cid).migration_carry_ppb == 0
-                      && o110.str().size() + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */)) == b.size(),
+                      && o110.str().size() + (world_save_migration_carry_section_bytes(k) + (world_save_carve_pricing_section_bytes(k) /* BL-1841 (v112) */ + world_save_era_goods_bytes(k) /* BL-1891 (v113) */ + world_save_seats_section_bytes(k) /* BL-1899 (v117) */ + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */)) == b.size(),
                   "PV a v110 stream (the strict prefix) reads with every carry 0");
             // The record is the last 8 bytes before BL-1841's v112 section: id 4, carry 4 (at 4).
-            const std::size_t at = b.size() - (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + world_save_rival_held_section_bytes(k) /* BL-1880 (v119) */) /* BL-1899 (v117) */) - 8;
+            const std::size_t at = b.size() - (world_save_carve_pricing_section_bytes(k) + (world_save_seats_section_bytes(k) + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) - 8;
             const auto refused_u32 = [&](std::size_t off, uint32_t v) {
                 std::string bad = b;
                 std::memcpy(&bad[at + off], &v, 4);
@@ -3078,7 +3084,7 @@ int main()
                       && w112.carve_pricing.base_price[sp] == 0.0f
                       && w112.carve_pricing.base_price[0] == 1.5f
                       && w112.carve_pricing.endemics == k.carve_pricing.endemics
-                      && o112.str().size() + world_save_era_goods_bytes(k) + 4 * (resource_count - k_resource_count_pre_era_goods) + world_save_seats_section_bytes(k) + world_save_rival_held_section_bytes(k) + world_save_held_research_section_bytes(k) /* the multiplayer merge: v117..v120 follow */ == b.size()
+                      && o112.str().size() + world_save_era_goods_bytes(k) + 4 * (resource_count - k_resource_count_pre_era_goods) + world_save_seats_section_bytes(k) + (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) + world_save_held_research_section_bytes(k) /* the multiplayer merge: v117..v120 follow */ == b.size()
                       && world_save_era_goods_bytes(k) > 0,
                   "PW a v112 stream reads 56 wide: the era goods zero, everything else as written");
 
@@ -3094,7 +3100,7 @@ int main()
                   "PW with the authored table a v112 world's markets price the era goods");
 
             // The carve pricing's count is the stream's width: a 56 in a v113 stream is refused.
-            const std::size_t at = b.size() - world_save_carve_pricing_section_bytes(k) + 4 - world_save_seats_section_bytes(k) - world_save_rival_held_section_bytes(k) - world_save_held_research_section_bytes(k) /* the multiplayer merge: v117..v120 follow */;
+            const std::size_t at = b.size() - world_save_carve_pricing_section_bytes(k) + 4 - world_save_seats_section_bytes(k) - (world_save_rival_held_section_bytes(k) + world_save_rockets_section_bytes(k) /* BL-1920 (v121) */) - world_save_held_research_section_bytes(k) /* the multiplayer merge: v117..v120 follow */;
             std::string bad = b;
             const uint32_t narrow = static_cast<uint32_t>(k_resource_count_pre_era_goods);
             std::memcpy(&bad[at], &narrow, 4);
@@ -3257,11 +3263,12 @@ int main()
             const bool ok112 = from_bytes(o112.str(), w112);
             check(ok112 && w112.extra_seats.empty() && w112.player_entity == two.player_entity
                       && o112.str().size() + world_save_seats_section_bytes(two)
-                             + world_save_rival_held_section_bytes(two) == b.size(), // BL-1880: v119 follows
+                             + world_save_rival_held_section_bytes(two)
+                             + rocket_bytes(two) == b.size(), // BL-1880: v119, BL-1920: v121 follow
                   "QA a v116 stream (the strict prefix) reads as one seat");
             // The section: count 4, two ids, then each extra seat's views (BL-1882), before v119's (BL-1880).
             const std::size_t at = b.size() - world_save_seats_section_bytes(two)
-                                 - world_save_rival_held_section_bytes(two);
+                                 - world_save_rival_held_section_bytes(two) - world_save_rockets_section_bytes(two);
             const auto refused_u32 = [&](std::size_t off, uint32_t v) {
                 std::string bad = b;
                 std::memcpy(&bad[at + off], &v, 4);
@@ -3343,11 +3350,11 @@ int main()
             const bool ok113 = from_bytes(o113.str(), w113);
             check(ok113 && w113.seat_views.empty() && w113.extra_seats == two.extra_seats
                       && w113.state_hash(1) == h_bare
-                      && o113.str().size() + 4 + 17 + 4 + 8 + world_save_rival_held_section_bytes(two) == b.size(),
+                      && o113.str().size() + 4 + 17 + 4 + 8 + world_save_rival_held_section_bytes(two) + rocket_bytes(two) == b.size(),
                   "QB a v117 stream (the strict prefix) reads with no seat's own views");
             // The view is the 33 bytes before v119's held seats (BL-1880): u32 1, body, phase,
             // total, done, ticks, u32 1, body, tick.
-            const std::size_t at = b.size() - (4 + 17 + 4 + 8) - world_save_rival_held_section_bytes(two);
+            const std::size_t at = b.size() - (4 + 17 + 4 + 8) - world_save_rival_held_section_bytes(two) - world_save_rockets_section_bytes(two);
             const auto refused = [&](std::size_t off, const void* v, std::size_t n) {
                 std::string bad = b;
                 std::memcpy(&bad[at + off], v, n);
@@ -3410,11 +3417,12 @@ int main()
                   "QC a held seat is not seated to the simulation, and still holds its seat");
             std::ostringstream o113(std::ios::binary);
             write_world_snapshot_pre_rival_held(held, o113);
-            const std::size_t v116_bytes = world_save_held_research_section_bytes(held); // NR-1412
+            const std::size_t v116_bytes = world_save_held_research_section_bytes(held) // NR-1412
+                                         + world_save_rockets_section_bytes(held); // BL-1920
             world w113;
             const bool ok113 = from_bytes(o113.str(), w113);
             check(ok113 && w113.rival_held_seats.empty() && w113.extra_seats == held.extra_seats
-                      && o113.str().size() + world_save_rival_held_section_bytes(held) + v116_bytes == b.size(),
+                      && o113.str().size() + world_save_rival_held_section_bytes(held) + v116_bytes + world_save_rocket_width_bytes(held) == b.size(),
                   "QC a v118 stream (the strict prefix) reads as no seat held");
             const std::size_t at = b.size() - world_save_rival_held_section_bytes(held) - v116_bytes;
             const auto refused_u32 = [&](std::size_t off, uint32_t v) {
@@ -3484,10 +3492,10 @@ int main()
             const bool ok115 = from_bytes(o115.str(), w115);
             check(ok115 && w115.rival_held_seats == k.rival_held_seats && w115.rival_held_research.size() == 1
                       && w115.rival_held_research.at(seat).queue.empty()
-                      && o115.str().size() + world_save_held_research_section_bytes(k) == b.size()
+                      && o115.str().size() + world_save_held_research_section_bytes(k) + rocket_bytes(k) == b.size()
                       && w115.state_hash(1) == unkept.state_hash(1),
                   "QD a v119 stream (the strict prefix) reads as an empty kept queue");
-            const std::size_t at = b.size() - world_save_held_research_section_bytes(k);
+            const std::size_t at = b.size() - world_save_held_research_section_bytes(k) - world_save_rockets_section_bytes(k);
             const auto refused = [&](std::size_t off, const void* v, std::size_t n) {
                 std::string bad = b;
                 std::memcpy(&bad[at + off], v, n);
@@ -3510,6 +3518,98 @@ int main()
             check(r.rival_held_research.empty() && r.rival_held_seats.empty(),
                   "QD releasing the seats lets go the kept queues");
         }
+    }
+
+    // QE (BL-1920; TRADE.md § Trade between bodies: rockets) -- v121 appends rockets to the
+    // roster (66 -> 67 wide) and, last, the pads' rocket fields, the standing orders and the
+    // flights. An empty world writes 16 bytes and hashes as before; each store round-trips and
+    // is hashed; v120 reads with none; every field out of its domain is refused whole.
+    // -----------------------------------------------------------------------
+    {
+        static_assert(k_world_save_version_rockets == 121 && k_world_save_version_pre_rockets == 120
+                          && world_stream_has_rockets(121) && !world_stream_has_rockets(120)
+                          && world_stream_resource_width(120) == k_resource_count_pre_rockets
+                          && k_resource_count_pre_rockets == 66,
+                      "QE pins v121 as the rockets over v120");
+        world k = w;
+        check(k.rocket_flights.empty() && k.rocket_orders.empty() && world_save_rockets_section_bytes(k) == 16,
+              "QE a world with no rocket writes an empty section");
+        const uint64_t h0 = k.state_hash(1);
+        const std::string b0 = to_bytes(k);
+        entity_id nid = null_entity, bid = null_entity;
+        for (const auto& [id, n] : k.nations) { (void)n; if (nid == null_entity || id < nid) nid = id; }
+        for (const auto& [id, b] : k.buildings) { (void)b; if (bid == null_entity || id < bid) bid = id; }
+        std::vector<entity_id> bodies;
+        for (const auto& [id, b] : k.bodies) { (void)b; bodies.push_back(id); }
+        std::sort(bodies.begin(), bodies.end());
+        check(nid != null_entity && bid != null_entity && bodies.size() >= 2, "QE the world has a nation, a building and two bodies");
+        if (nid != null_entity && bid != null_entity && bodies.size() >= 2)
+        {
+            k.buildings.at(bid).type = building_type::launchpad;
+            const uint64_t h_pad = k.state_hash(1);
+            building_component& pad = k.buildings.at(bid);
+            pad.rockets          = 2.75f;
+            pad.one_way_arrivals = true;
+            pad.boost_method     = 3;
+            check(k.state_hash(1) != h_pad, "QE a pad's rocket fields are folded into the state hash");
+            const uint64_t h_set = k.state_hash(1);
+            k.next_rocket_id = 12;
+            rocket_order o;
+            o.id = 4; o.nation = nid; o.from_pad = bid; o.to_pad = bid + 1;
+            o.resource = resource_type::machinery; o.qty = 6.5f;
+            k.rocket_orders.emplace(o.id, o);
+            rocket_flight f;
+            f.nation = nid; f.from_pad = bid; f.to_pad = bid + 1;
+            f.from_body = bodies[0]; f.to_body = bodies[1];
+            f.node = { bodies[0], orbital_node_kind::low_orbit };
+            f.next = { bodies[0], orbital_node_kind::high_orbit };
+            f.hop_days = 3;
+            f.cargo = { { resource_type::machinery, 12.0f, 77, 300.0f }, { resource_type::computers, 4.0f, 77, 90.0f } };
+            k.rocket_flights.emplace(7, f);
+            const std::string b = to_bytes(k);
+            world back;
+            const bool ok = from_bytes(b, back);
+            check(ok && to_bytes(back) == b && back.state_hash(1) == k.state_hash(1) && k.state_hash(1) != h_set
+                      && back.next_rocket_id == 12 && back.rocket_orders.at(4).qty == 6.5f
+                      && back.rocket_flights.at(7).cargo.size() == 2 && back.rocket_flights.at(7).cargo[1].cost == 90.0f
+                      && back.rocket_flights.at(7).next == f.next && back.buildings.at(bid).rockets == 2.75f
+                      && back.buildings.at(bid).one_way_arrivals && back.buildings.at(bid).boost_method == 3
+                      && world_save_rockets_section_bytes(k) == 16 + 10 + 21 + 53 + 2 * 13,
+                  "QE pads, an order and a flight round-trip (bytes and hash equal)");
+            std::ostringstream o120(std::ios::binary);
+            write_world_snapshot_pre_rockets(k, o120);
+            world w120;
+            check(from_bytes(o120.str(), w120) && w120.rocket_flights.empty() && w120.rocket_orders.empty()
+                      && w120.next_rocket_id == 1 && !rocket_pad_fields_set(w120.buildings.at(bid))
+                      && w120.state_hash(1) == h_pad && o120.str().size() + rocket_bytes(k) == b.size(),
+                  "QE a v120 stream reads 66 wide with no rocket");
+            // count, pad (id, f32, u8, u8), next id, count, order (21), count, flight.
+            const std::size_t at = b.size() - world_save_rockets_section_bytes(k);
+            const auto refused = [&](std::size_t off, const void* v, std::size_t n) {
+                std::string bad = b;
+                std::memcpy(&bad[at + off], v, n);
+                world sentinel;
+                return !from_bytes(bad, sentinel) && sentinel.tiles.empty();
+            };
+            const float    nanf = std::numeric_limits<float>::quiet_NaN(), neg = -1.0f, over = k_pad_rockets_max * 2.0f;
+            const uint8_t  two8 = 2, good = static_cast<uint8_t>(resource_count), method = k_boost_method_max + 1;
+            const uint32_t zero = 0, low = 4, many = 0xFFFFFFFFu;
+            const std::size_t ord = 4 + 10 + 4 + 4, fl = ord + 21 + 4;
+            check(refused(8, &nanf, 4) && refused(8, &neg, 4) && refused(8, &over, 4) && refused(12, &two8, 1)
+                      && refused(13, &method, 1) && refused(14, &zero, 4) && refused(14, &low, 4),
+                  "QE a bad rocket count, setting, method or next id is REFUSED whole");
+            check(refused(ord, &zero, 4) && refused(ord + 16, &good, 1) && refused(ord + 17, &nanf, 4)
+                      && refused(ord + 17, &neg, 4) && refused(ord - 4, &many, 4),
+                  "QE an order's null id, unknown good, bad quantity or a count past the ceiling is REFUSED whole");
+            const std::size_t cargo0 = fl + 53;
+            const uint8_t same_good = static_cast<uint8_t>(resource_type::machinery);
+            check(refused(fl, &low, 4) && refused(fl + 8, &two8, 1) && refused(fl + 10, &two8, 1)
+                      && refused(fl + 23, &zero, 4) && refused(fl - 4, &many, 4) && refused(fl + 49, &many, 4)
+                      && refused(cargo0 + 1, &nanf, 4) && refused(cargo0 + 13, &same_good, 1)
+                      && refused(cargo0 + 5, &zero, 4) && refused(cargo0 + 9, &neg, 4),
+                  "QE a flight's repeated id, unknown kind, bad body, or bad cargo is REFUSED whole");
+        }
+        check(w.state_hash(1) == h0 && to_bytes(w) == b0, "QE the empty stores leave the hash alone");
     }
 
     std::printf("\n");

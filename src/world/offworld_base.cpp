@@ -530,3 +530,11 @@ void run_offworld_base_quarter(world& w, const offworld_base_params& p, offworld
     if (out != nullptr)
         *out = r;
 }
+
+// BL-1924 fills this: the Lander founds its base.
+void land_rocket_lander(world& w, const recipe_registry& reg, const rocket_flight& f)
+{
+    (void)w;
+    (void)reg;
+    (void)f;
+}

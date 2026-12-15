@@ -6071,6 +6071,7 @@ void run_space_day(world& w, const recipe_registry& reg)
     space_unit_day_report   ud;
     space_battle_day_report bd;
     run_space_unit_day(w, reg.space_units(), reg.stations(), &ud);
+    run_rocket_day(w, reg); // BL-1920: the rockets in flight
     run_space_battle_day(w, reg.space_units(), reg.stations(), reg.space_battles(), &bd);
     run_space_strike_day(w, reg.space_battles()); // BL-1599: standing bombard orders and battery fire
     run_space_debris_day(w, reg.space_debris(), ud, bd);

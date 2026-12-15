@@ -102,6 +102,8 @@ const std::unordered_map<std::string, resource_type>& name_table()
         { "fusion_cells",        resource_type::fusion_cells },
         // BL-1894 — antimatter, the Era 3 placeholder (Ben, 2026-12-12).
         { "antimatter",          resource_type::antimatter },
+        // BL-1920 - rockets (Ben, 2026-12-15).
+        { "rockets",             resource_type::rockets },
     };
     return table;
 }

@@ -1140,7 +1140,7 @@ int main()
     // S12 -- a v25 stream (no tail) still reads whole and opens with an EMPTY
     // report, as every load did before v27.
     // -----------------------------------------------------------------------
-    static_assert(save_game_version == 35 && save_game_version_econ_report == 27
+    static_assert(save_game_version == 36 && save_game_version_econ_report == 27
                       && save_game_version_pre_econ_report == 25,
                   "S11/S12 pin v27 as the first last-report layout over a v25 prefix (v35 today)");
     {
@@ -1360,7 +1360,7 @@ int main()
         // S14 (BL-1603; the space merge): the pins ride at the tail of v28 (the space
         // branch's layout, 55 wide) and v30; v27 and v29 carry none and open with none.
         // Every one reads its report whole.
-        static_assert(save_game_version == 35 && save_game_version_space_pins == 28
+        static_assert(save_game_version == 36 && save_game_version_space_pins == 28
                           && envelope_has_pins(28) && envelope_has_pins(30) && !envelope_has_pins(29)
                           && !envelope_has_pins(27),
                       "S14 pins v28 and v30 as the pins layouts");
@@ -1427,6 +1427,19 @@ int main()
             check(eok && ee.pins == env.pins
                       && ee.last_corp_standings.size() == env.last_corp_standings.size(),
                   "S14e a v33 stream (65 wide, v115 world) reads whole, its report and pins too");
+        }
+        // BL-1920 (rockets): v35, today's layout 66 wide carrying a v120 world, reads whole.
+        static_assert(save_game_version_pre_rockets == 35 && envelope_has_pins(35) && envelope_has_seat_draw(35),
+                      "S14f pins v35 as the 66-wide layout before rockets");
+        {
+            check(write_save_game_at(k_path, w, env, save_game_version_pre_rockets),
+                  "S14f the verification writer wrote a v35 file");
+            world         ew;
+            save_envelope ee;
+            const bool eok = read_save_game(k_path, ew, ee);
+            check(eok && ee.pins == env.pins && ee.seat_draw_seed == env.seat_draw_seed
+                      && ee.last_corp_standings.size() == env.last_corp_standings.size(),
+                  "S14f a v35 stream (66 wide, v120 world) reads whole, its report, pins and seat draw too");
         }
         // A version no build has written is refused.
         write_save_game(k_path, w, env);
@@ -1595,7 +1608,7 @@ int main()
     // and REFUSED with the destination untouched.
     // -----------------------------------------------------------------------
     {
-        static_assert(save_game_version == 35 && save_game_version_pre_seat_draw == 34
+        static_assert(save_game_version == 36 && save_game_version_pre_seat_draw == 34
                           && envelope_has_seat_draw(35) && !envelope_has_seat_draw(34),
                       "S15 pins v35 as the seat-draw layout over a v34 prefix");
         world w = make_world();

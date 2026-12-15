@@ -320,7 +320,14 @@ enum class resource_type : uint8_t
     // no tree carries, so nothing makes it. world_save_version bumped 115 -> 116: a v115
     // stream is read `k_resource_count_pre_antimatter` wide, this zero.
     antimatter             = 65, ///< Antimatter Works, from fusion cells (placeholder, locked).
-    count                  = 66
+
+    // --- Rockets (BL-1920; Ben, 2026-12-15; TRADE.md § Trade between bodies: rockets) ---
+    //
+    // PRODUCED by the Rocket Works; CONSUMED by every Launchpad with room in its store, and
+    // through it by every launch. world_save_version bumped 120 -> 121: a v116..v120 stream is
+    // read `k_resource_count_pre_rockets` wide, this zero.
+    rockets                = 66, ///< Rocket Works. Stored at Launchpads; carries cargo between bodies.
+    count                  = 67
 };
 
 static constexpr std::size_t resource_count = static_cast<std::size_t>(resource_type::count);
@@ -349,6 +356,9 @@ static constexpr std::size_t k_resource_count_pre_late_chain = 59;
 
 /// BL-1894: the roster's width before antimatter was appended (v115 streams).
 static constexpr std::size_t k_resource_count_pre_antimatter = 65;
+
+/// BL-1920: the roster's width before rockets was appended (v116..v120 streams).
+static constexpr std::size_t k_resource_count_pre_rockets = 66;
 
 // ===========================================================================
 // BL-762 — where a resource CAME FROM
@@ -475,6 +485,7 @@ constexpr resource_origin resource_origin_of(resource_type r)
         case resource_type::quantum_processors:
         case resource_type::fusion_cells:
         case resource_type::antimatter:
+        case resource_type::rockets:
             return resource_origin::manufactured;
 
         case resource_type::count:
@@ -1269,6 +1280,15 @@ struct building_component
     /// (`run_pad_intake`), spent by every climb through it. Never traded. 0 on every
     /// other building type. world_save_version 96 (its own trailing section).
     float boost = 0.0f;
+
+    /// BL-1920 (TRADE.md § Trade between bodies: rockets): the rockets a Launchpad
+    /// stores, whole and worn shares. A launch needs a whole one. 0 on every other
+    /// type. SERIALISED with the two below (v121), hashed only when off the defaults.
+    float rockets = 0.0f;
+    /// The pad's arrival setting: false "Round trip only", true "One way trip".
+    bool one_way_arrivals = false;
+    /// The pad's boost production method (SPACE_ASSETS.md § Boost); 0 is the first.
+    uint8_t boost_method = 0;
 
     // --- Construction is measured in DAYS (Ben, 2026-10-24; PRODUCTION.md
     // § Construction is measured in days). A building can finish between quarters.

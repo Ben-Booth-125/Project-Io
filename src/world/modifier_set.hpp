@@ -131,6 +131,13 @@ enum class modifier_subject : uint8_t
                          ///  a node) on the start of 2. WIRED: `offworld_base_limit`
                          ///  (offworld_base.cpp), which the founding verb refuses at. Scope
                          ///  "all". Appended, never inserted.
+    // BL-1920 (TRADE.md § Trade between bodies: rockets), four multipliers on what the
+    // holder's rockets can do. WIRED: `rocket_stats_of` (rocket_trade.cpp). Scope "all".
+    rocket_payload,      ///< The weight one rocket lifts.
+    rocket_range,        ///< The Δv one fuelling covers.
+    rocket_wear,         ///< The share of a rocket a flight wears out.
+    flight_boost,        ///< The boost a flight costs.
+    count,
 };
 
 /// How a modifier combines with the value it moves. The three ops the BL-479

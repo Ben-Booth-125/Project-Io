@@ -71,13 +71,20 @@ enum class space_verb : uint8_t
     bombard          = 20, ///< subject = unit, target_kind = space_bombard_target, target; clear = lift the order.
     // ---- BL-1819 (space designer tidy), appended:
     set_design_obsolete = 21, ///< cls = space_hull, target = 1 obsolete / 0 live.
+    // ---- BL-1920 (TRADE.md § Trade between bodies: rockets), appended:
+    set_pad_arrivals   = 22, ///< subject = the nation's Launchpad, target = 1 one way trip / 0 round trip only.
+    set_boost_method   = 23, ///< subject = the nation's Launchpad, target = a boost method's index.
+    set_rocket_order   = 24, ///< subject = from pad, target = to pad, slot = a resource_type, amount = units a month.
+    clear_rocket_order = 25, ///< target = the order's id.
+    launch_lander      = 26, ///< subject = the Launchpad it leaves from, target = the landing tile.
 };
-inline constexpr uint8_t space_verb_count = static_cast<uint8_t>(space_verb::set_design_obsolete) + 1;
+inline constexpr uint8_t space_verb_count = static_cast<uint8_t>(space_verb::launch_lander) + 1;
 
 /// BL-1609: is @p v one of the space-unit verbs?
 inline bool space_verb_is_unit(space_verb v)
 {
-    return static_cast<uint8_t>(v) >= static_cast<uint8_t>(space_verb::set_unit_design);
+    return static_cast<uint8_t>(v) >= static_cast<uint8_t>(space_verb::set_unit_design)
+        && static_cast<uint8_t>(v) <= static_cast<uint8_t>(space_verb::set_design_obsolete);
 }
 
 /// One command. Unused fields stay at their defaults. Enums are RAW bytes
@@ -104,6 +111,7 @@ struct space_command
     // ---- BL-1807 (pad selector): the body whose pad a launch / found_station rises
     // from (its boost spent, its surface the path's start). null = the home body.
     entity_id from_body   = null_entity;
+    float     amount      = 0.0f;                ///< BL-1920: set_rocket_order: units a month.
 };
 
 /// What a command did.
@@ -134,6 +142,7 @@ struct space_command_outcome
     float                  unit_dv   = 0.0f;        ///< A move: the path's Δv.
     int32_t                unit_days = 0;           ///< A move: transit days. BL-1828: a raise: build days.
     bool                   withdrawing = false;     ///< A move recorded as a battle withdrawal.
+    uint8_t                rocket    = 0xFF;        ///< BL-1920: set / clear_rocket_order: a rocket_order_result.
 };
 
 /// PURE. Validate @p c field by field as the value that lands (see the file

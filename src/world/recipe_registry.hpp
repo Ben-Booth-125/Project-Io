@@ -9,6 +9,7 @@
 #include "space_programme.hpp" // BL-644: space_programme_params — the tenth budget line's purchase lumps
 #include "space_assets.hpp"    // BL-1327: space_asset_params — launch, reach, travel and upkeep dials
 #include "stations.hpp"        // BL-1583/BL-1585: station_params — module roster, core, astronaut dials
+#include "rocket_trade.hpp"    // BL-1920: rocket_params - payload, range, wear, pad storage
 #include "space_units.hpp"     // BL-1594/BL-1595: space_unit_params — launch, repair, depot, upkeep-loss dials
 #include "debris.hpp"          // BL-1598: space_debris_params — debris yield, wear, drag, tugs
 #include "space_battle.hpp"    // BL-1597: space_battle_params — Defence module fire, report history
@@ -1473,6 +1474,9 @@ public:
     /// registry carries space_unit_params' first-cut defaults.
     const space_unit_params& space_units() const { return m_space_units; }
 
+    /// BL-1920 rocket dials (rocket_trade.hpp). No Lua key yet, as its siblings.
+    const rocket_params& rockets() const { return m_rockets; }
+
     /// BL-1597 space-battle dials (space_battle.hpp). No Lua key yet: every
     /// registry carries space_battle_params' first-cut defaults.
     const space_battle_params& space_battles() const { return m_space_battles; }
@@ -1772,6 +1776,7 @@ public:
     void set_space_assets(const space_asset_params& p) { m_space_assets = p; } // BL-1327
     void set_stations(const station_params& p) { m_stations = p; }             // BL-1583
     void set_space_units(const space_unit_params& p) { m_space_units = p; }    // BL-1594
+    void set_rockets(const rocket_params& p) { m_rockets = p; }                // BL-1920
     void set_space_battles(const space_battle_params& p) { m_space_battles = p; } // BL-1597
     void set_space_debris(const space_debris_params& p) { m_space_debris = p; }   // BL-1598
     void set_tax(const tax_params& p) { m_tax = p; } // BL-1335
@@ -2120,6 +2125,7 @@ private:
     space_asset_params m_space_assets = {}; // BL-1327
     station_params     m_stations     = {}; // BL-1583 / BL-1585
     space_unit_params  m_space_units  = {}; // BL-1594 / BL-1595
+    rocket_params       m_rockets       = {}; // BL-1920
     space_battle_params m_space_battles = {}; // BL-1597
     space_debris_params m_space_debris  = {}; // BL-1598
     tax_params m_tax = {}; // BL-1335

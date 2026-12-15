@@ -1098,7 +1098,31 @@ inline constexpr uint32_t k_world_save_version_pre_seat_views = k_world_save_ver
 /// most its tree's `node_count`, each index below it. Refused whole otherwise. v119 is a
 /// STRICT PREFIX of v120 and is read too (`k_world_save_version_pre_held_research`): each
 /// held seat then keeps an empty queue, so its rejoin drops everything the layer queued.
-inline constexpr uint32_t world_save_version = 120;
+///
+/// **121 (BL-1920, Ben 2026-12-15; TRADE.md § Trade between bodies: rockets) - ROCKETS.**
+/// `resource_type` gains rockets at the enum's tail, so `resource_count` moves 66 -> 67 and every
+/// per-resource array grows. Appended last, after v120's section:
+///   - a u32 count of Launchpads with a rocket field off its default, ascending id, each
+///     (id, f32 rockets, u8 one way 0/1, u8 boost method);
+///   - u32 `next_rocket_id`;
+///   - a u32 count of `rocket_orders`, ascending id, each (u32 id, nation, from pad, to pad,
+///     u8 resource, f32 units a month);
+///   - a u32 count of `rocket_flights`, ascending id, each (u32 id, nation, u8 kind, u8 phase,
+///     u8 one way, from pad, to pad, from body, to body, node (id, u8), next (id, u8), i32 hop
+///     days, i32 colonists, tile, u32 cargo count, then per good (u8 resource, f32 qty, source
+///     market, f32 cost)).
+/// Untrusted: every pad a Launchpad of the stream; rockets in [0, `k_pad_rockets_max`]; ids
+/// nonzero, strictly ascending and below the next id, none held by both maps; nations and bodies
+/// the stream's; a named pad may since be gone, so only null is refused where one is required;
+/// quantities finite, positive, at most `k_rocket_qty_max`; cargo goods distinct. Refused whole
+/// otherwise. v120 is read too (`k_world_save_version_pre_rockets`): arrays 66 wide, no rocket.
+inline constexpr uint32_t world_save_version = 121;
+
+/// BL-1920: the first version carrying rockets (see above), 67 wide.
+inline constexpr uint32_t k_world_save_version_rockets = 121;
+
+/// BL-1920: v120, 66 wide, no rocket section.
+inline constexpr uint32_t k_world_save_version_pre_rockets = k_world_save_version_rockets - 1;
 
 /// NR-1412: the first version carrying the held seats' research queues (see above).
 inline constexpr uint32_t k_world_save_version_held_research = 120;
@@ -1599,6 +1623,8 @@ inline constexpr bool world_stream_has_seats(uint32_t v) { return v >= k_world_s
 inline constexpr bool world_stream_has_seat_views(uint32_t v) { return v >= k_world_save_version_seat_views && !world_stream_is_space_line(v); }
 /// BL-1880: the rival-held seats section.
 inline constexpr bool world_stream_has_rival_held(uint32_t v) { return v >= k_world_save_version_rival_held && !world_stream_is_space_line(v); }
+/// BL-1920: the rockets section.
+inline constexpr bool world_stream_has_rockets(uint32_t v) { return v >= k_world_save_version_rockets && !world_stream_is_space_line(v); }
 /// NR-1412: the held seats' research queues section.
 inline constexpr bool world_stream_has_held_research(uint32_t v) { return v >= k_world_save_version_held_research && !world_stream_is_space_line(v); }
 
@@ -1685,7 +1711,8 @@ inline constexpr std::size_t world_stream_resource_width(uint32_t version)
          : version < k_world_save_version_intelligence ? k_resource_count_pre_intelligence // v113: 58
          : version < k_world_save_version_late_chain ? k_resource_count_pre_late_chain // v114: 59
          : version < k_world_save_version_antimatter ? k_resource_count_pre_antimatter // v115: 65
-                                                    : resource_count; // BL-1894: v116 on, 66
+         : version < k_world_save_version_rockets ? k_resource_count_pre_rockets // v116..v120: 66
+                                                    : resource_count; // BL-1920: v121 on, 67
 }
 
 /// BL-1480: the first version carrying the peace-refusals section (see above).
@@ -2025,6 +2052,15 @@ void write_world_snapshot_pre_held_research(const world& w, std::ostream& out);
 
 /// NR-1412: the v120 section's bytes (per held seat, 8 + 2 per queued entry).
 std::size_t world_save_held_research_section_bytes(const world& w);
+
+/// BL-1920, VERIFICATION ONLY: the v120 stream shape - arrays 66 wide, no rockets section.
+void write_world_snapshot_pre_rockets(const world& w, std::ostream& out);
+
+/// BL-1920: the v121 trailing section's bytes.
+std::size_t world_save_rockets_section_bytes(const world& w);
+
+/// BL-1920: what widening the arrays 66 -> 67 adds to today's stream, the section apart.
+std::size_t world_save_rocket_width_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit
