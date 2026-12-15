@@ -122,7 +122,7 @@ std::string read_text(const char* path)
     if (!f)
     {
         // Refuse to measure a default rather than report a vacuous green — the
-        // interbody_pull_harness rule. Every assertion below would pass over an
+        // BL-404 rule. Every assertion below would pass over an
         // empty table, which is the exact failure this harness exists to catch.
         std::printf("FATAL: cannot open %s - run this harness from the repo root.\n"
                     "       An empty table would make every assertion here vacuous.\n",

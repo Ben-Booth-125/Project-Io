@@ -8,6 +8,7 @@
 #include "logistic_points.hpp"
 #include "lp_bill.hpp" // BL-1843: the Logistic Point bill gates production
 
+#include "import_rule.hpp"     // shelf_imports: a body imports only what it makes (BL-1921)
 #include "input_reach.hpp"     // recipe_inputs_obtainable (BL-1206 recipe rescue gate)
 
 #include "battle_system.hpp"   // run_battles (BL-467 engagement trigger)
@@ -734,7 +735,7 @@ building_report run_processing(world& w, const recipe_registry& reg,
         // BL-1209: a short shelf offers this draw its pro-rata share only.
         // MARKETS.md § An empty shelf imports: a shelf holding none offers the
         // whole need, from outside the world (drawn below at 1.5x).
-        const float offer  = shelf_imports(mc, r) ? need : (shelf ? access_of(mc, r) : 0.0f);
+        const float offer  = shelf_imports(w, reg, mc, r) ? need : (shelf ? access_of(mc, r) : 0.0f);
         if (turn != nullptr)
             turn->access[r] = offer;
         const float cov    = (need > 0.0f) ? offer / need : std::numeric_limits<float>::infinity();
@@ -828,7 +829,7 @@ building_report run_processing(world& w, const recipe_registry& reg,
         if (in <= 0.0f)
             continue;
         const float need = in * batches;
-        if (shelf_imports(mc, r)) // MARKETS.md § An empty shelf imports
+        if (shelf_imports(w, reg, mc, r)) // MARKETS.md § An empty shelf imports
         {
             if (need > 0.0f)
                 out.imports[std::make_pair(corp, market_id)][r] += need * k_import_quantity_mult;
@@ -885,7 +886,7 @@ bool top_up_processing(world& w, const recipe_registry& reg, entity_id corp,
         has_input = true;
         const float need  = in * batches_full;
         const bool  shelf = shelf_admits(mc, r, res_mult, /*off_buys=*/true);
-        if (shelf_imports(mc, r))
+        if (shelf_imports(w, reg, mc, r))
             continue; // an empty shelf imports: never the binding input
         const float avail = shelf ? std::max(0.0f, mc.inventory[r]) : 0.0f;
         extra = std::min(extra, avail / need);
@@ -909,7 +910,7 @@ bool top_up_processing(world& w, const recipe_registry& reg, entity_id corp,
         if (in <= 0.0f)
             continue;
         const float need = in * batches;
-        if (shelf_imports(mc, r))
+        if (shelf_imports(w, reg, mc, r))
         {
             if (need > 0.0f)
                 out.imports[std::make_pair(corp, market_id)][r] += need * k_import_quantity_mult;
@@ -935,7 +936,7 @@ bool top_up_processing(world& w, const recipe_registry& reg, entity_id corp,
         if (in <= 0.0f)
             continue;
         const bool  shelf = shelf_admits(mc, r, res_mult, /*off_buys=*/true);
-        if (shelf_imports(mc, r))
+        if (shelf_imports(w, reg, mc, r))
             continue;
         const float cov = (shelf ? std::max(0.0f, mc.inventory[r]) : 0.0f) / (in * batches_full);
         if (cov < scarcest)
@@ -983,7 +984,7 @@ void audit_processing_shelves(const world& w, const recipe_registry& reg, const 
             const float in = rcp->inputs[r];
             if (in <= 0.0f)
                 continue;
-            if (shelf_imports(mc, r))
+            if (shelf_imports(w, reg, mc, r))
                 continue; // the top-up's rule: an empty shelf imports
             const float on_shelf = shelf_admits(mc, r, res_mult, true) ? std::max(0.0f, mc.inventory[r]) : 0.0f;
             more = std::min(more, on_shelf / (in * bf));
@@ -1399,7 +1400,7 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
     // arrives from outside the world — it never binds a site's rate, claims no
     // shelf, and its arrears are bought at the ceiling at 1.5x the quantity.
     auto imports_at = [&](const site_ref& s, std::size_t r) {
-        return s.m != nullptr && shelf_imports(*s.m, r);
+        return s.m != nullptr && shelf_imports(w, reg, *s.m, r);
     };
     constexpr float k_unbounded = std::numeric_limits<float>::max();
     const price_band_params& band = reg.price_band();
@@ -1834,7 +1835,7 @@ void begin_construction_on_placement(world& w, const recipe_registry& reg, entit
     const std::array<float, resource_count> claimed = construction_claims_on(w, reg, mid);
     const float res_mult = reg.price_band().reservation_mult;
     auto avail = [&](std::size_t r) {
-        if (m != nullptr && shelf_imports(*m, r))
+        if (m != nullptr && shelf_imports_now(w, reg, *m, r))
             return std::numeric_limits<float>::max(); // MARKETS.md § An empty shelf imports
         return (m != nullptr && construction_admits(*m, r, res_mult)) // over the ceiling buys
                    ? std::max(0.0f, m->inventory[r] - claimed[r]) : 0.0f;
@@ -2465,6 +2466,11 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             lp_routes_tick = lp_tick_routes(w, &reg);
         return lp_routes_tick;
     };
+
+    // BL-1921 (MARKETS.md § An empty shelf imports): what each body makes, walked once,
+    // after the sites that completed and the treasuries that could not pay have settled
+    // who is producing. Every draw below - sites, processors, upkeep - reads this set.
+    const import_makers_scope import_scope(w, reg);
 
     run_construction(w, reg, report);
     // CENTRE PROMOTION (BL-1776): a Centre Works that completed is taken down once the
@@ -4675,7 +4681,7 @@ bool draw_goods_or_bid(world& w, const recipe_registry& reg, economy_report& rep
         // AN EMPTY SHELF IMPORTS (MARKETS.md): a building's upkeep on a shelf
         // holding none of the good buys the whole need from outside, at 1.5x the
         // quantity, billed at the ceiling. Whether or not the price admitted a bid.
-        if (may_import && shortfall > 0.0f && m != nullptr && shelf_imports(*m, r)
+        if (may_import && shortfall > 0.0f && m != nullptr && shelf_imports(w, reg, *m, r)
             && !(grid.grid(r) && !connected))
         {
             report.imports[std::make_pair(corp, pool_key)][r] += shortfall * k_import_quantity_mult;

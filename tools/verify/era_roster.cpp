@@ -7,7 +7,7 @@
 // the ancient product loads. BL-433 gates that data on an era band.
 //
 // It loads the real scripts rather than hand-building a registry, for the same
-// reason interbody_pull_harness does: the question is what the AUTHORED tags do.
+// reason import_rule_harness does: the question is what the AUTHORED tags do.
 // A hand-built fixture would assert only that the mechanism works on data the
 // harness itself wrote, which is exactly how a mis-tagged entry would slip past.
 //

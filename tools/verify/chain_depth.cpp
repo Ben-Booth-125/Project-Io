@@ -184,11 +184,7 @@ constexpr resource_type FAR   = resource_type::alloys;
 // pass that no longer fires. That is a far smaller surface than a prose string,
 // and R4 below pins the property that matters: the probes read live state.
 //
-// TWO PASSES ARE DELIBERATELY ABSENT, and neither absence is an oversight:
-//   * inject_interbody_demand ORIGINATES nothing. It pulls a fraction of a home
-//     market's *already-injected* unmet demand onto outposts, so its answer for
-//     a good nothing else wants is identically zero. A redistributor cannot be
-//     the reason a good is alive.
+// ONE PASS IS DELIBERATELY ABSENT, and its absence is no oversight:
 //   * procurement (BL-350 request_quote/accept_quote) is a resource-AGNOSTIC
 //     transfer between two corps' pools, elected per command. Admitting it would
 //     substantiate every resource in the roster at once — the exemption table's

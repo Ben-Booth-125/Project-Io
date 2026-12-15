@@ -2195,6 +2195,13 @@ economy = {
         -- above are the record of why it stood. Imports keep the price it gave them.
         reservation_mult = 0.0,
         import_mult      = 2.0,  -- an import's unit price, x base (MARKETS.md § An empty shelf imports)
+        -- BL-1921: does the HOME WORLD, like every other body, import only what some
+        -- building on it makes? Ben has ruled that it does (2026-12-15; MARKETS.md
+        -- states the rule). FALSE holds that half back ONLY until he answers the stone
+        -- and timber question: no home building makes either, every industrial building's
+        -- upkeep draws both, and a quarry costs timber while a timber camp costs stone.
+        -- Every other body keeps the rule at either value.
+        imports_need_a_maker_at_home = false,
         -- BL-1172 (Ben, 2026-10-03, MARKETS.md § Price resolution): the shelf
         -- counts as supply only as far as it can sell — min(inventory, k x
         -- demand), k in econ ticks (one tick is a month, BL-1642; the sweeps
@@ -2383,13 +2390,11 @@ economy = {
 
     -- BL-263 (2026-08-11): spontaneous market emergence — a market appears the
     -- tick the first building completes on a body that has none, seeded from the
-    -- home body's own prices/demand rather than from nothing. See
-    -- maybe_spawn_market / inject_interbody_demand (market_clearing.cpp) and
+    -- home body's own prices rather than from nothing. See
+    -- maybe_spawn_market (market_clearing.cpp) and
     -- docs/economy/MARKETS.md § Spontaneous market emergence.
     market_emergence = {
         price_distance_gain = 0.08, -- opening-price markup per AU from the home body
-        pull_fraction       = 0.50, -- fraction of the home body's unmet demand pulled onto an outpost
-        distance_falloff    = 0.15, -- per-AU falloff denominator on the pulled demand
     },
 
     -- BL-095: construction is gated on local market supply. Each tick a build

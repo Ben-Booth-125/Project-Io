@@ -27,6 +27,7 @@
 #include "ui/history_lapse.hpp"   // lapse_year_label, for the origin sentence (BL-1099)
 #include "ui/presentation.hpp"    // nation_colour: resolved on the main thread only
 #include "ui/style.hpp"
+#include "world/import_rule.hpp"      // import_makers_scope: what each body makes (BL-1921)
 #include "world/building_profit.hpp" // estimate_building_profit -- the GDP read (BL-1281)
 #include "world/era_timelapse.hpp"   // owner_slice_at / owner_none -- the origin sentence's realm
 #include "world/hard_coded_world.hpp" // generation_report
@@ -315,6 +316,7 @@ std::shared_ptr<const seat_preview> settle_seat_preview(const seat_preview& base
     // GDP is NATIONS.md § GDP's reading, as the retired card read it: the last cleared
     // month's output of every building on the nation's ground, valued at its market's
     // price (`estimate_building_profit`'s revenue), times the months of a year.
+    const import_makers_scope import_scope(w, reg); // one walk for every reading below
     for (const auto& [bid, b] : w.buildings)
     {
         const auto n = w.tile_to_nation.find(b.tile);

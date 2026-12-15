@@ -8,6 +8,7 @@
 #include "presentation.hpp"
 #include "chrome_type.hpp"    // BL-1781: titles, section titles, table headers (STYLE.md § 4)
 
+#include "world/import_rule.hpp"      // import_makers_scope: what each body makes (BL-1921)
 #include "world/building_profit.hpp"  // estimate_building_profit (rank table, BL-171)
 #include "world/corp_command.hpp"     // BL-1335: set_tax_tier (the Taxes control's press)
 #include "world/nation_tax.hpp"       // BL-1335: discontent_penalty (the Discontent readout)
@@ -191,6 +192,7 @@ rank_player_buildings_by_profit(const world& w, const recipe_registry& reg,
                                 const economy_report& report)
 {
     std::vector<std::pair<entity_id, float>> out;
+    const import_makers_scope import_scope(w, reg); // one walk for every reading below
     for (const auto& [id, b] : w.buildings)
     {
         if (!is_viewer_owned(w, id))

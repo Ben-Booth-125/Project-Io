@@ -290,18 +290,15 @@ building's output, a trade's arriving cargo, a captured cargo, a procurement del
 the tick's landing register (`world::landed_this_tick`). The clear lists the one, bills the other,
 and sells the landings. In order:
 
-1. **Reset** — every market's `supply` and `demand` arrays zero. Both are per-tick flows. A
-   snapshot of every market's supply is taken *immediately before* the zeroing
-   (`snapshot_market_supply`), because the inter-body pull needs a supply that this pass has not
-   yet computed — see § Spontaneous market emergence.
+1. **Reset** — every market's `supply` and `demand` arrays zero. Both are per-tick flows.
 2. **Every nation's buildings** — generated at world-gen or built since, and run by each nation's
    build scorer (or the player) — land, sell and buy through the ORDINARY steps of this tick.
    There is no separate injection step for background supply: saturation and the live opportunity
    margin are **emergent** from real buildings, not asserted by a function. See § Background
    corporations below.
 3. **Demand injection** — the pure demand-side pulls, after the reset so they are not erased the
-   tick they land. The endemic pull (§ Demand channels) and the inter-body pull (§ Spontaneous
-   market emergence) ride here too; the two that shape every market are:
+   tick they land. The endemic pull (§ Demand channels) rides here too; the two that shape every
+   market are:
    - `inject_population_demand` — each population centre pulls a price-elastic, multi-resource
      DEMAND from its catchment market, over the cumulative rungs its stratum reaches:
      `heads / heads_per_demand_unit × basket[r] × elasticity(price)`, with rungs 4–5 scaled by the
@@ -605,9 +602,9 @@ and nor does a unit's upkeep.
   effect of one unit.
 - **Only when empty.** A shelf holding any stock is drawn as it stands, and the rest of the need
   goes short. Imports begin when that shelf runs dry.
-- **A site is never stuck between the two (Ben, 2026-12-10).** A site's material is always
+- **A site is never stuck between the two (Ben, 2026-12-10).** A material its body makes is always
   obtainable: from the shelf at its posted price while it holds any, imported once it holds
-  none. A build never deadlocks on dear goods.
+  none. A build never deadlocks on dear goods; it does wait for a good nobody on its body makes.
 - **The money leaves the world.** The buyer pays the import price, and no one is paid.
 - **The want is still posted.** An importing draw still bids for the good, so an empty market's
   price still rises. The rising price is the signal a maker answers, and the import only bridges
@@ -615,7 +612,10 @@ and nor does a unit's upkeep.
 - **A body imports only what it makes (Ben, 2026-12-15).** A good imports on a body only while some
   building on that body, of any nation, is producing it; every body keeps this rule, the home world
   included. So an import bridges a shelf that has run dry, and never stands in for an industry the
-  body does not have: that good must be made there, or landed.
+  body does not have: that good must be made there, or landed. *Producing* reads what the building
+  is, not what it sold last month: complete, staffed, funded, not idled, on a recipe or a deposit
+  that yields the good. A maker that is itself short of an input still counts, so two plants that
+  feed each other can restart each other; a spent mine does not.
 - **Of those, every priced good imports, except power and the space ores.** Power is the grid's
   (`LOGISTICS.md` § 3a). Iron-nickel ore, platinum-group metals and regolith are space's to
   supply (`RESOURCES.md`, the era split), so a ground plant that eats them waits for space (Ben,

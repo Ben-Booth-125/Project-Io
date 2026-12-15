@@ -11,6 +11,7 @@
 #include "text_fit.hpp"           // fitted - the market column
 
 #include "world/budget_system.hpp"    // body_mean_habitability - warmed before the grid's workers start
+#include "world/import_rule.hpp"      // import_makers_scope: what each body makes (BL-1921)
 #include "world/building_profit.hpp"  // estimate_prospective_profit - THE profit figure (no second estimator)
 #include "world/input_reach.hpp"      // judged_batches - the plant's use, as the quote judges it
 #include "world/construction.hpp"     // construction_capex / construction_site_multiplier
@@ -1200,6 +1201,8 @@ void step_site_grid(world& w, const recipe_registry& reg, ui_state& ui, const st
 
     // Every frame, before the fork: the cursor- and catchment-stamped indexes, fresh.
     rewarm_shared(w, ui.active_body);
+    // Opened on the main thread before the fork; the workers only read it.
+    const import_makers_scope import_scope(w, reg);
     const std::vector<std::uint64_t> before = grid_watch(w, p, ui.active_body);
     std::exception_ptr failed;
     std::string        failed_what;

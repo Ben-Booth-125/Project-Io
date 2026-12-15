@@ -140,7 +140,7 @@ int main(int argc, char** argv)
     reg.load_from_lua(lua);
     world_gen_config gen_cfg;
     gen_cfg.load_from_lua(lua);
-    // The standing vacuity guard (interbody_pull_harness's lesson): a registry
+    // The standing vacuity guard (BL-404's lesson): a registry
     // that loaded nothing would report every tier as equally worthless, which is
     // a clean-looking answer about an economy that was not there.
     if (reg.recipe_count(building_type::processing_facility) == 0)

@@ -36,6 +36,7 @@
 #include <vector>
 
 struct settlement_state; // settlement.hpp — held by pointer below, never by value
+struct import_makers;    // import_rule.hpp — the goods each body makes (BL-1921)
 struct lp_route_shared;  // lp_bill.hpp — the Logistic Point bill's derived route caches (BL-1843)
 
 /// A DERIVED CACHE a world holds that a COPY of the world starts WITHOUT (BL-1843 fix
@@ -1117,6 +1118,11 @@ struct world
     /// the AI's trade pricing within a tick. Derived, never saved, never hashed; a copy of
     /// the world starts without it (`world_derived_slot`); emptied by clear_derived_state.
     mutable world_derived_slot<lp_route_shared> lp_route_slot;
+
+    /// BL-1921: the goods each body makes, held fixed while an `import_makers_scope`
+    /// (import_rule.hpp) is open, empty otherwise. Never outlives the call that opened it,
+    /// so no save, load or command between ticks ever meets one.
+    mutable world_derived_slot<import_makers> import_makers_slot;
 
     /// Per-body LOGISTICS REACH FIELD (BL-323 S2): raster-indexed weighted cost from each
     /// tile to its nearest supply anchor — a city, a port, or an inland logistics hub.

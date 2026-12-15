@@ -543,6 +543,17 @@ void recipe_registry::load_from_lua(lua_state& lua)
         // Absent -> 0.0 -> no goods draw ever buys, the pre-BL-654 behaviour.
         pb.reservation_mult = price_band->get_or("reservation_mult", pb.reservation_mult);
         pb.import_mult      = price_band->get_or("import_mult", pb.import_mult);
+        // BL-1921: true or false, nothing else - Lua reads 0 as true, so a number here
+        // would quietly mean the opposite of what it says.
+        {
+            const sol::object dial = (*price_band)["imports_need_a_maker_at_home"];
+            if (dial.valid() && dial.get_type() != sol::type::lua_nil)
+            {
+                if (dial.get_type() != sol::type::boolean)
+                    throw std::runtime_error("economy.price_band.imports_need_a_maker_at_home must be true or false");
+                pb.imports_need_a_maker_at_home = dial.as<bool>();
+            }
+        }
         // BL-1172: the shelf's share of supply, in ticks of demand. Absent ->
         // 0 -> listings only, the price law before the ruling.
         pb.shelf_supply_ticks = price_band->get_or("shelf_supply_ticks", pb.shelf_supply_ticks);
@@ -637,8 +648,6 @@ void recipe_registry::load_from_lua(lua_state& lua)
     {
         market_emergence_params me;
         me.price_distance_gain = market_emergence->get_or("price_distance_gain", me.price_distance_gain);
-        me.pull_fraction       = market_emergence->get_or("pull_fraction",       me.pull_fraction);
-        me.distance_falloff    = market_emergence->get_or("distance_falloff",    me.distance_falloff);
         m_market_emergence = me;
     }
 
