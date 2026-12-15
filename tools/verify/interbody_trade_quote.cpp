@@ -154,12 +154,15 @@ void print_market(const world& w, const char* label, entity_id mid, entity_id ho
 int main(int argc, char** argv)
 {
     std::uint32_t seed = 0;
-    int months = 12, run = 24;
+    int months = 12, run = 24, supplied = 0;
+    bool tech = true;
     for (int i = 1; i + 1 < argc; i += 2)
     {
         if (std::strcmp(argv[i], "--seed") == 0) seed = static_cast<std::uint32_t>(std::strtoul(argv[i + 1], nullptr, 10));
         if (std::strcmp(argv[i], "--months") == 0) months = std::atoi(argv[i + 1]);
         if (std::strcmp(argv[i], "--run") == 0) run = std::atoi(argv[i + 1]);
+        if (std::strcmp(argv[i], "--supplied") == 0) supplied = std::atoi(argv[i + 1]);
+        if (std::strcmp(argv[i], "--tech") == 0) tech = std::atoi(argv[i + 1]) != 0;
     }
     lua_state lua;
     world_params wp;
@@ -177,7 +180,8 @@ int main(int argc, char** argv)
     {
         nation_tech_state& t = w.nation_tech[n];
         t.held.set();
-        t.es_held.set();
+        if (tech)
+            t.es_held.set(); // --tech 0: the first rocket, no Early Space node
     }
     nc.treasury = 1.0e7f;
     nc.astronauts = 500;
@@ -266,6 +270,52 @@ int main(int argc, char** argv)
         const std::string out = "home->" + w.bodies.at(s->body).name, back = w.bodies.at(s->body).name + "->home";
         quote(w, reg, n, home, *s, out.c_str());
         quote(w, reg, n, *s, home, back.c_str());
+    }
+    // BL-1928: A SUPPLIED HOME (--supplied M months). The home shelf is kept stocked with what
+    // pads burn and rockets are made of, as working plants would keep it, so their prices
+    // settle; the bases' shelves and banks start empty. Nothing is ordered: what flies is what
+    // the trade pass finds worth flying.
+    if (supplied > 0)
+    {
+        for (const site* s : {&m, &r})
+            if (s->market != null_entity)
+            {
+                for (const rt g : {rt::spacecraft_components, rt::alloys, rt::machinery, rt::steel, rt::computers, rt::propellant, rt::platinum_group_metals})
+                    w.markets.at(s->market).inventory[ix(g)] = 0.0f;
+                w.buildings.at(s->pad).boost = 0.0f;
+                w.buildings.at(s->pad).rockets = 0.0f;
+            }
+        std::map<std::pair<entity_id, std::size_t>, double> sent;
+        std::uint32_t seen = w.next_rocket_id;
+        int launched = 0;
+        step_months(months + 1, supplied, [&] {
+            stock_launch_goods(home.market);
+            w.markets.at(home.market).inventory[ix(rt::rockets)] = 50.0f;
+            for (const auto& [id, f] : w.rocket_flights)
+                if (id >= seen && f.from_pad == home.pad)
+                {
+                    ++launched;
+                    for (const rocket_cargo& g : f.cargo)
+                        sent[{f.to_body, ix(g.resource)}] += g.qty;
+                }
+            seen = w.next_rocket_id;
+        });
+        const market_component& hm = w.markets.at(home.market);
+        std::printf("  SUPPLIED HOME, %d months: %d rockets left home by the trade pass; at home components %.2f propellant %.2f "
+                    "rockets %.2f, home pad boost %.0f rockets %.1f, treasury %.0f\n",
+                    supplied, launched, posted_price(hm, ix(rt::spacecraft_components)), posted_price(hm, ix(rt::propellant)),
+                    posted_price(hm, ix(rt::rockets)), w.buildings.at(home.pad).boost, w.buildings.at(home.pad).rockets, nc.treasury);
+        for (const auto& [k, q] : sent)
+            std::printf("      to %-14s %-22s %.1f\n", w.bodies.at(k.first).name.c_str(), nm(k.second).c_str(), q);
+        for (const site* s : {&m, &r})
+            if (s->market != null_entity)
+            {
+                std::printf("      %s pad: boost %.0f rockets %.1f\n", w.bodies.at(s->body).name.c_str(), w.buildings.at(s->pad).boost,
+                            w.buildings.at(s->pad).rockets);
+                quote(w, reg, n, home, *s, ("supplied home->" + w.bodies.at(s->body).name).c_str());
+                quote(w, reg, n, *s, home, (w.bodies.at(s->body).name + "->supplied home").c_str());
+            }
+        months += supplied;
     }
     // The standing order.
     if (m.market != null_entity && run > 0)
