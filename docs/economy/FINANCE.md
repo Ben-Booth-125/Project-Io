@@ -283,6 +283,11 @@ computers. Rates are per building type, authored in `scripts/economy.lua`, and â
 upkeep â€” a zero entry is skipped exactly as an absent one is, so the shape can land before the
 numbers are settled.
 
+**The building card and the Build door charge both halves (Ben, 2026-12-15).** Their net takes off
+the goods at the building's own market price, beside the credit half and never inside it; the card
+draws each maintenance good as a row of its own (`../ui/SELECTION.md`). They are drawn whether or
+not the building runs. The rival scorer's estimate does not price them, so this moves no rival.
+
 ## Debt interest
 
 **Retired (Ben, 2026-10-23).** It compounded a firm's negative balance each month. A nation does not

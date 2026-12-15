@@ -945,6 +945,10 @@ it like any other input good."*
   the card and the rivals' loss-streak idle read; and the forecast and prospective estimate (its
   need at the run priced), which the Build door, the card and the rival scorer read. The card's money column carries a Power input
   row. A profit that left power out would show a building earning what its owner is not paid.
+- **A forecast short of power says so (Ben, 2026-12-15).** The Build door, the Site Finder, the Method
+  lever and the card's forecast ask whether the grid can power the building, under the same two
+  thresholds as the tick, and quote upkeep alone, short of Power, where it cannot
+  (`../ui/ledgers/construction.md` § What the quote asks). The rival scorer does not ask.
 - **How it fills.** As before: the bid is placed on the building's own market, and the grid fills it
   from every shelf on the province grid, pro rata when the grid is short (`LOGISTICS.md` § 3a). A
   building in a province with no grid has no power to buy.

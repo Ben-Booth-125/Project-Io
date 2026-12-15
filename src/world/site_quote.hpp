@@ -27,6 +27,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 
 class recipe_registry;
 struct economy_report;
@@ -37,6 +38,12 @@ struct site_quote_context
     input_reach        reach;
     pending_output_map pending;
     lp_route_cache     routes; ///< BL-1843: the bill's route fields, built once per context
+    /// BL-1905 (PRODUCTION.md § Power is an input): what next month's power pass will read.
+    /// Copied off the world here, on the calling thread, so a worker's quote only looks up.
+    std::map<std::uint32_t, std::uint32_t> grid_of_province; ///< province -> power grid; absent: dark.
+    std::map<std::uint32_t, float>         power_held;       ///< grid -> power on its shelves now
+    std::map<std::uint32_t, float>         power_asked;      ///< grid -> what its running buildings ask
+    std::map<entity_id, float>             power_ask_of;     ///< each such building's part of the ask
 };
 /// @p report is the last quarter's: a producer that made nothing supplies nothing.
 site_quote_context make_site_quote_context(world& w, const recipe_registry& reg, const economy_report* report);
@@ -44,7 +51,7 @@ site_quote_context make_site_quote_context(world& w, const recipe_registry& reg,
 struct site_quote
 {
     building_profit profit;                 ///< The figure to show. Upkeep alone when starved.
-    bool            starved = false;        ///< An input is not obtainable, so it would not run.
+    bool            starved = false;        ///< An input, power included, is not obtainable, so it would not run.
     resource_type   short_of = resource_type::iron_ore; ///< The first input it cannot get, when starved.
     float           price_share = 1.0f;     ///< The output's forecast price over its posted price.
     /// A processing quote's per-input unit cost, as `profit.input_cost` priced it (the
@@ -67,6 +74,11 @@ struct site_quote
 /// quote takes its real staffing, supply factor and condition, and reads the market with
 /// what the plant listed and bid last quarter taken back out, so a recipe's own footprint
 /// is added to a market that no longer holds this plant's. Null: a building not yet running.
+///
+/// POWER IS ONE OF THE INPUTS (Ben, 2026-12-15): a building that draws power is asked the
+/// tick's own question - its grid's shelves over every running building's ask, this one's
+/// included - under the tick's two thresholds. Under `t_idle` the quote is starved, short of
+/// power; between the two its run, and the power it buys, scale with the fill.
 site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& cx,
                       entity_id tile, building_type type, resource_type target,
                       std::uint16_t recipe_id, float lp_cover, entity_id self = null_entity,

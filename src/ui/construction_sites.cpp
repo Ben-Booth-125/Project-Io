@@ -2391,9 +2391,8 @@ void draw_site_finder(world& w, const recipe_registry& reg, ui_state& ui)
                     std::snprintf(buf, sizeof buf, "No market prices this tile, so there is no estimate.");
                 else if (r.starved)
                     std::snprintf(buf, sizeof buf,
-                                  "It would likely stand idle: this market cannot get it %s at a price it "
-                                  "will pay. Est. net %+d cr / mo is its upkeep alone.",
-                                  resource_name(r.short_of),
+                                  "It would likely stand idle: %s. Est. net %+d cr / mo is its upkeep alone.",
+                                  starved_reason(r.short_of).c_str(),
                                   static_cast<int>(std::lround(r.profit)));
                 else if (r.cover < 1.0f)
                     std::snprintf(buf, sizeof buf,

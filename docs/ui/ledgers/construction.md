@@ -275,6 +275,12 @@ finder open, which rests the whole reward for searching on these figures).
   must offer it at a price a plant pays, and the plant's own bid must not take it over that price.
   This is what a plant would do, not the stricter test a rival builds by: a plant bids goods away
   from other buyers, so a good with no spare output can still feed it.
+- **Power is asked as the tick asks it (Ben, 2026-12-15).** A building that draws power is
+  measured against its province grid: the power on the grid's market shelves over what every running
+  building on it asks, this one included. A grid that covers less than the idle threshold, or a
+  province with no grid, is a shortage of power like any other input's; between the two thresholds
+  the run, and the power it buys, scale with the share covered (`../../economy/PRODUCTION.md` § Power
+  is an input).
 - **A plant that fails that test would likely stand idle** (`../../economy/MARKETS.md` § Settled: every draw BUYS). It quotes its upkeep alone, and the
   hover names the good it is short of.
 

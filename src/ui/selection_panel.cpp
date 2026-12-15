@@ -442,6 +442,17 @@ struct money_forecast
     resource_type   short_of = resource_type::iron_ore;  ///< The first such input.
 };
 
+/// Add @p b's maintenance goods to the stack's summed reading @p sum.
+void add_upkeep_goods(building_profit& sum, const building_profit& b)
+{
+    for (std::size_t r = 0; r < resource_count; ++r)
+    {
+        sum.upkeep_qty[r] += b.upkeep_qty[r];
+        sum.upkeep_val[r] += b.upkeep_val[r];
+    }
+    sum.upkeep_cost += b.upkeep_cost;
+}
+
 money_forecast quote_stack_forecast(world& w, const recipe_registry& reg, site_quote_context& cx,
                                     const economy_report& report, const std::vector<entity_id>& members)
 {
@@ -480,6 +491,7 @@ money_forecast quote_stack_forecast(world& w, const recipe_registry& reg, site_q
         f.p.haul        += q.profit.haul;
         f.p.power_qty   += q.profit.power_qty;
         f.p.power_cost  += q.profit.power_cost;
+        add_upkeep_goods(f.p, q.profit);
         // PRODUCTION.md § Power is an input: its row among the inputs (its cost is
         // already inside the quote's input_cost).
         {
@@ -636,6 +648,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         p.haul        += mp.haul;
         p.power_qty   += mp.power_qty;
         p.power_cost  += mp.power_cost;
+        add_upkeep_goods(p, mp);
         if (const auto rit = report.building_row.find(m);
             rit != report.building_row.end() && rit->second < report.buildings.size())
             made_sum += report.buildings[rit->second].output_quantity;
@@ -655,10 +668,10 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     const building_component& bb = sb->second;
     const bool            forecast = fc.has;
     const building_profit& shown   = forecast ? fc.p : p;
-    const float last_exp = p.input_cost + p.maintenance + p.wages + p.haul;
+    const float last_exp = p.input_cost + p.maintenance + p.upkeep_cost + p.wages + p.haul;
 
     const float       net   = shown.net();
-    const float       exp   = shown.input_cost + shown.maintenance + shown.wages + shown.haul;
+    const float       exp   = shown.input_cost + shown.maintenance + shown.upkeep_cost + shown.wages + shown.haul;
     const std::string net_s = fmt::rate(net, "mo");
     const std::string exp_s = fmt::credits(exp) + " / mo";
     // A figure under 10 cr keeps two decimals: a 0.22 cr haul must not read as nothing.
@@ -681,7 +694,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
             return 0.0f;
         return mit->second.price[r] > 0.0f ? mit->second.price[r] : mit->second.base_price[r];
     };
-    struct good_row { resource_type r; float qty; float unit; bool input; bool imported; };
+    struct good_row { resource_type r; float qty; float unit; bool input; bool imported; bool upkeep = false; };
     std::vector<good_row> goods;
     if (bb.type == building_type::extraction_site)
         goods.push_back({bb.target_resource, made_sum, price_of(static_cast<std::size_t>(bb.target_resource)), false, false});
@@ -711,7 +724,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         goods.push_back({resource_type::power, p.power_qty, p.power_cost / p.power_qty, true, false});
     // Those rows are LAST month's; they move to each row's hover. The rows drawn are
     // the forecast's: the stack's quoted run per good, at the price the quote put on it.
-    const std::vector<good_row> last_goods = goods;
+    std::vector<good_row> last_goods = goods;
     if (forecast)
     {
         goods.clear();
@@ -732,11 +745,34 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
             }
     }
 
+    std::vector<good_row> upkeep_goods;
+    for (std::size_t r = 0; r < resource_count; ++r)
+    {
+        const bool imp = mit != w.markets.end() && shelf_imports(mit->second, r);
+        if (p.upkeep_qty[r] > 0.0f)
+            last_goods.push_back({static_cast<resource_type>(r), p.upkeep_qty[r],
+                                  p.upkeep_val[r] / p.upkeep_qty[r], true, imp, true});
+        if (shown.upkeep_qty[r] > 0.0f)
+            upkeep_goods.push_back({static_cast<resource_type>(r), shown.upkeep_qty[r],
+                                    shown.upkeep_val[r] / shown.upkeep_qty[r], true, imp, true});
+    }
+
     constexpr ImGuiTableFlags tf = ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings
-                                 | ImGuiTableFlags_RowBg;
-    if (!ImGui::BeginTable("##building_money", 4, tf))
+                                 | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY;
+    // THE TABLE SCROLLS, NEVER THE CARD (Ben, 2026-12-15): it takes the height left in the
+    // card and no more, so a stack with many goods scrolls here while the production column
+    // stands still. The column heads and the two Net rows stay put above the scroll.
+    const float em      = ImGui::GetFontSize();
+    const float cell_y  = ImGui::GetStyle().CellPadding.y;
+    const float row_h   = em + 2.0f * cell_y;
+    const float table_h = std::max(row_h * 5.0f, std::floor(ImGui::GetContentRegionAvail().y - cell_y - 1.0f));
+    // The scroll region is a child window: no second coat of the card's own ground.
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
+    const bool table_open = ImGui::BeginTable("##building_money", 4, tf, {0.0f, table_h});
+    ImGui::PopStyleColor();
+    if (!table_open)
         return;
-    const float em = ImGui::GetFontSize();
+    ImGui::TableSetupScrollFreeze(0, 3); // heads, Net / building, Net
     ImGui::TableSetupColumn("Good", ImGuiTableColumnFlags_WidthStretch);
     ImGui::TableSetupColumn("Qty", ImGuiTableColumnFlags_WidthFixed);
     ImGui::TableSetupColumn("Price", ImGuiTableColumnFlags_WidthFixed);
@@ -806,19 +842,20 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         if (forecast && p.has_data)
         {
             ImGui::Separator();
-            ImGui::TextDisabled("Last month: net %s - revenue %s, inputs %s, wages %s, maintenance %s, haul %s.",
+            ImGui::TextDisabled("Last month: net %s - revenue %s, inputs %s, wages %s, maintenance %s and its goods %s, haul %s.",
                                 fmt::rate(p.net(), "mo").c_str(), fmt::credits(p.revenue).c_str(),
                                 fmt::credits(p.input_cost).c_str(), fmt::credits(p.wages).c_str(),
-                                fmt::credits(p.maintenance).c_str(), fmt::credits(p.haul).c_str());
+                                cost(p.maintenance).c_str(), cost(p.upkeep_cost).c_str(),
+                                cost(p.haul).c_str());
             ImGui::TextDisabled("Last month's expenses %s.", fmt::credits(last_exp).c_str());
         }
         ImGui::EndTooltip();
     }
 
-    for (const good_row& g : goods)
-    {
+    const auto draw_good_row = [&](const good_row& g) {
+        const char* kind = g.upkeep ? "Maintenance good" : g.input ? "Input" : "Output";
         ImGui::TableNextRow();
-        ImGui::PushID(static_cast<int>(g.r) * 2 + (g.input ? 1 : 0));
+        ImGui::PushID(static_cast<int>(g.r) * 3 + (g.upkeep ? 2 : g.input ? 1 : 0));
         ImGui::TableSetColumnIndex(0);
         const ImVec2 c0 = ImGui::GetCursorScreenPos();
         // The whole row is the door: a selectable spanning the columns, drawn first.
@@ -835,8 +872,13 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
                  std::max(ui::px(16.0f), ImGui::GetContentRegionAvail().x));
         char buf[48];
         ImGui::TableSetColumnIndex(1);
-        std::snprintf(buf, sizeof buf, "%.1f", static_cast<double>(g.qty));
-        right(buf, mute);
+        // Under one unit keeps two decimals: a building's month of stone is 0.02, not 0.0.
+        const auto qty_text = [](float q) {
+            char b[32];
+            std::snprintf(b, sizeof b, (q > 0.0f && q < 1.0f) ? "%.2f" : "%.1f", static_cast<double>(q));
+            return std::string(b);
+        };
+        right(qty_text(g.qty), mute);
         ImGui::TableSetColumnIndex(2);
         std::snprintf(buf, sizeof buf, "%.2f%s", static_cast<double>(g.unit), g.imported ? "*" : "");
         right(buf, mute);
@@ -847,20 +889,22 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
             ImGui::BeginTooltip();
             if (forecast)
             {
-                ImGui::TextDisabled("%s, %s next month at the quoted run", g.input ? "Input" : "Output",
-                                    g.input ? "bought" : "sold");
+                if (g.upkeep)
+                    ImGui::TextDisabled("%s, bought next month whether or not the building runs", kind);
+                else
+                    ImGui::TextDisabled("%s, %s next month at the quoted run", kind, g.input ? "bought" : "sold");
                 // Last month's actual for this good, when it had one.
                 for (const good_row& lg : last_goods)
-                    if (lg.r == g.r && lg.input == g.input)
+                    if (lg.r == g.r && lg.input == g.input && lg.upkeep == g.upkeep)
                     {
-                        ImGui::TextDisabled("Last month: %.1f at %.2f%s = %s", static_cast<double>(lg.qty),
+                        ImGui::TextDisabled("Last month: %s at %.2f%s = %s", qty_text(lg.qty).c_str(),
                                             static_cast<double>(lg.unit), lg.imported ? " (imported)" : "",
                                             cost(lg.input ? -lg.qty * lg.unit : lg.qty * lg.unit).c_str());
                         break;
                     }
             }
             else
-                ImGui::TextDisabled("%s, %s last month%s", g.input ? "Input" : "Output",
+                ImGui::TextDisabled("%s, %s last month%s", kind,
                                     g.input ? "bought" : "sold",
                                     g.imported ? " - none on the shelf, so imported at the ceiling price, 1.5x the quantity" : "");
             if (mit != w.markets.end())
@@ -871,7 +915,9 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         if (pressed && ui != nullptr && mit != w.markets.end())
             open_market_ledger_at_good(*ui, mid, g.r);
         ImGui::PopID();
-    }
+    };
+    for (const good_row& g : goods)
+        draw_good_row(g);
     if (label_row("Wages", cost(-shown.wages), plain) && forecast && p.has_data)
     {
         ImGui::BeginTooltip();
@@ -884,6 +930,11 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         last_line(-p.maintenance);
         ImGui::EndTooltip();
     }
+    // THE MAINTENANCE GOODS (Ben, 2026-12-15), a row each under the credit half: what the
+    // building buys to stay in repair. Under Maintenance rather than among the inputs, so a
+    // sawmill's timber reads once as its input and once as its repairs.
+    for (const good_row& g : upkeep_goods)
+        draw_good_row(g);
     if (label_row("Haul", cost(-shown.haul), plain))
     {
         draw_haul_formula_tooltip(const_cast<world&>(w), reg, id);
@@ -8008,10 +8059,9 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
             char nbuf[260];
             if (c.group == 0 && c.starved)
                 std::snprintf(nbuf, sizeof nbuf,
-                              "It would likely stand idle: this market cannot get it %s at a price it will "
-                              "pay. Est. net %+d cr / mo is its upkeep alone. The bar is that figure "
-                              "against the best row in this list.",
-                              resource_name(c.short_of), static_cast<int>(c.profit.net()));
+                              "It would likely stand idle: %s. Est. net %+d cr / mo is its upkeep alone. The bar "
+                              "is that figure against the best row in this list.",
+                              starved_reason(c.short_of).c_str(), static_cast<int>(c.profit.net()));
             else if (c.group == 0)
                 std::snprintf(nbuf, sizeof nbuf,
                               "Est. net %+d cr / mo once its output is selling here, at 50%% staffing "
@@ -8023,7 +8073,7 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
                 std::snprintf(nbuf, sizeof nbuf,
                               "No direct revenue - upkeep %d cr / mo. It earns through what it "
                               "enables, so the column stays empty rather than showing a loss.",
-                              static_cast<int>(c.profit.maintenance + c.profit.wages));
+                              static_cast<int>(c.profit.maintenance + c.profit.upkeep_cost + c.profit.wages));
             else
                 std::snprintf(nbuf, sizeof nbuf,
                               "No estimate for this row yet, so the column is empty.");

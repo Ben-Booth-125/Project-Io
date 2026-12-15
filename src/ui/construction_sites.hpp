@@ -27,6 +27,7 @@
 // `update_body_throughput` does) and publishes into `ui_state::site_finder`.
 
 #include "plot_history.hpp"
+#include "presentation.hpp" // resource_name
 #include "ui_state.hpp"
 #include "world/site_quote.hpp"
 
@@ -37,6 +38,15 @@
 #include <vector>
 
 namespace ui {
+
+/// Why a starved quote (`site_quote::starved`) would stand idle, as a clause: power comes off
+/// the province grid, every other input off the market's shelf.
+inline std::string starved_reason(resource_type short_of)
+{
+    if (short_of == resource_type::power)
+        return "no grid can spare it the power";
+    return std::string("this market cannot get it ") + resource_name(short_of) + " at a price it will pay";
+}
 
 /// THE fold a building sits in, for the Build door and the finder alike ("Extraction",
 /// "Processing", "Infrastructure", "Military"), so the two cannot file one building

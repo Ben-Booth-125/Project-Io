@@ -36,10 +36,27 @@ struct building_profit
     /// `building_power_need` at the run priced.
     float power_qty   = 0.0f;
     float power_cost  = 0.0f;
+    /// FINANCE.md § Upkeep is credits AND goods (Ben, 2026-12-15): the maintenance GOODS it
+    /// draws a month - the timber and stone of its repairs, a Port's or Marketplace's coal -
+    /// and what each costs at its own market. Beside `maintenance`, the credit half, never
+    /// inside it. Filled for SURFACES ONLY (`charge_upkeep_goods`: `estimate_building_reading`
+    /// and `quote_site`); zero from the two estimators the rival scorer reads.
+    std::array<float, resource_count> upkeep_qty{};
+    std::array<float, resource_count> upkeep_val{};
+    float upkeep_cost = 0.0f; ///< The sum of `upkeep_val`.
 
     /// Estimated net per-tick contribution: revenue less every outflow.
-    float net() const { return revenue - input_cost - maintenance - wages - haul; }
+    float net() const { return revenue - input_cost - maintenance - upkeep_cost - wages - haul; }
 };
+
+/// Charge @p out the month's maintenance goods of a @p type building on @p tile: the basket
+/// `run_building_upkeep` draws (`building_upkeep_goods`, power excepted - it is an input),
+/// times @p share (a building complete for part of the month draws that part), at the posted
+/// price of the tile's market, or at the import price and 1.5x the quantity where the shelf
+/// holds none. Valued at the FULL draw: the tick reports no per-building fill, so a draw a
+/// short shelf met in part reads a little high. The caller decides whether it draws at all.
+void charge_upkeep_goods(building_profit& out, const world& w, const recipe_registry& reg,
+                         entity_id tile, building_type type, float share = 1.0f);
 
 /// Estimate a building's per-tick unit economics from the latest economy report, its
 /// recipe, and its body-market prices. Returns `has_data == false` when the building

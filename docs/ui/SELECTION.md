@@ -491,6 +491,10 @@ it frees, laid out as **two columns**, each answering one question:
   opens the Market ledger there, aimed at that market and good — a toggle, as every door is.
   No net-over-time chart (it was a placeholder curve, NR-249).
 
+**The table scrolls, never the card (Ben, 2026-12-15).** When it has more rows than the card has
+height, the table scrolls within its own column, under its fixed column heads and the two Net
+rows; the production column, the province card and the action rail stand still.
+
 There is no Route column (Ben, 2026-12-08): the route to the market centre rides on the Haul
 row's hover, below.
 
@@ -518,6 +522,11 @@ the header, owner name and the `private` row, in the first column alone.
      **Net / building** over **Net** (the stack's net profit per month), coloured by sign,
      then one row per output and input good (quantity, price, total), then wages,
      maintenance and haul (NR-248's split, drawn rather than hovered).
+     **Maintenance goods are goods rows (Ben, 2026-12-15).** Directly under the Maintenance row,
+     which is the credit half, stands one row per good the building buys to stay in repair
+     (timber, stone; a Port's or Marketplace's coal), with its quantity, price and total as any
+     good's (`../economy/FINANCE.md` § Upkeep is credits AND goods). Net counts them. A quantity
+     under one unit shows two decimals, so a small draw never reads as 0.0.
      **The column shows next month (Ben, 2026-12-10).** Every figure is a forecast: the Build
      door's quote asked for each running building of the stack (`quote_site` with the building
      as `running`: its real staffing, supply and condition, its own last month taken out of
